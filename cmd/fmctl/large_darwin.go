@@ -18,7 +18,7 @@ func large(p io.ReadWriter) error {
 		return fmt.Errorf("bad large options")
 	}
 	fmt.Println("utc,n,vocab,span,seed,round,order,method,generate_us,encode_us,multiply_us,roundtrip_us,left_bytes,checksum,version")
-	names := []string{"vfp", "literal", "scaled", "fused", "stripe", "literal-fused"}
+	names := []string{"vfp", "literal", "scaled", "fused", "stripe", "literal-fused", "packed"}
 	selected, err := selection(names, "vfp,literal,scaled")
 	if err != nil {
 		return err
@@ -42,7 +42,7 @@ func large(p io.ReadWriter) error {
 				time.Sleep(6 * time.Millisecond)
 				// Include time for generation, verification and a conservative compute margin.
 				terms := n * n * n
-				if mode > 0 && mode != 4 {
+				if mode > 0 && mode != 4 && mode != 6 {
 					terms = min(terms, n*n*((n+*span-1) / *span)*(*vocab*8+12))
 				}
 				readLimit = 4*time.Second + time.Duration(terms)*12*time.Nanosecond + time.Duration(n*n)*600*time.Nanosecond

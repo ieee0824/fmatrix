@@ -13,11 +13,11 @@ import (
 )
 
 var (
-	baseline  = flag.String("base", "vfp", "vfp or stripe")
+	baseline  = flag.String("base", "vfp", "vfp, stripe or packed")
 	control   = flag.String("control", "literal", "literal, literal-fused or scaled")
 	candidate = flag.String("candidate", "scaled", "scaled or fused")
 )
-var labels = map[string]string{"vfp": "VFP", "stripe": "32列VFP", "literal": "通常辞書", "scaled": "倍率共有", "fused": "一括合成", "literal-fused": "通常辞書一括"}
+var labels = map[string]string{"vfp": "VFP", "stripe": "32列VFP", "packed": "256列VFP", "literal": "通常辞書", "scaled": "倍率共有", "fused": "一括合成", "literal-fused": "通常辞書一括"}
 
 type sample struct{ enc, us, size float64 }
 type series struct {
@@ -117,7 +117,7 @@ func main() {
 	if flag.NArg() < 1 {
 		panic("pass paths to the large-mode CSV files")
 	}
-	if !slices.Contains([]string{"vfp", "stripe"}, *baseline) || !slices.Contains([]string{"scaled", "fused"}, *candidate) || !slices.Contains([]string{"literal", "literal-fused", "scaled"}, *control) || *candidate == *control {
+	if !slices.Contains([]string{"vfp", "stripe", "packed"}, *baseline) || !slices.Contains([]string{"scaled", "fused"}, *candidate) || !slices.Contains([]string{"literal", "literal-fused", "scaled"}, *control) || *candidate == *control {
 		panic("bad comparison")
 	}
 	rows, fixture := read(flag.Args())
