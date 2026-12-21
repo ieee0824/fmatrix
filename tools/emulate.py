@@ -107,6 +107,11 @@ def check24(p):
  print('verified 24-bit signed decoding and truncated records',flush=True)
 def testapp(p):
  version=unpack(call(p,2,words(0,1,1,1,1,0,0,0)))[3]
+ if version>=28:
+  from reuse_test import verify_keep
+  verify_keep(call,p)
+  from placement_test import verify_placement
+  verify_placement(call,p)
  if version>=27:
   from patch16_test import verify_patch16
   verify_patch16(call,p)

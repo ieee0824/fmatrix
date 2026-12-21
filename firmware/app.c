@@ -2,7 +2,7 @@
 typedef unsigned char byte;
 typedef unsigned u32;
 #define NOW (*(volatile u32 *)0x20003004)
-enum { MR = 16, KR = 64, NR = 8, APP_VERSION = 27 };
+enum { MR = 16, KR = 64, NR = 8, APP_VERSION = 28 };
 static void clear(float *p, u32 count) {
   for (u32 i = 0; i < count; i++)
     p[i] = 0;
@@ -222,9 +222,12 @@ static int dictionary(float *c, const u32 *src, const u32 *end, const float *b, 
 // Response: elapsed microseconds, repetitions, checksum of C, app version, C.
 __attribute__((section(".entry"))) u32 run(const byte *input, u32 len, byte *output, u32 cap) {
   if (len >= 4 && len <= 4096 &&
-      ((*(const u32 *)input >= 18 && *(const u32 *)input <= 20) || *(const u32 *)input == 28))
+      ((*(const u32 *)input >= 18 && *(const u32 *)input <= 20) || *(const u32 *)input == 28 ||
+       *(const u32 *)input == BULK_LEFT))
     return bulk((const u32 *)input, len, (u32 *)output);
   bulk_close();
+  if (len >= 4 && *(const u32 *)input == BULK_PLACEMENT)
+    return placement((const u32 *)input, len, output, cap);
   if (len == 24 && *(const u32 *)input == 8)
     return large_product((const u32 *)input, (u32 *)output, cap);
   if (len >= 4 && (*(const u32 *)input == 16 || *(const u32 *)input == 17)) {
