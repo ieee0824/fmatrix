@@ -14,7 +14,8 @@ from tempfile import TemporaryDirectory
 
 FORMATS = ("auto memory dense stripe dict fused combined patch compact wide adaptive "
            "packed dsp scaled8 dsp-slab scaled8-slab adaptive24 row16 row16-combined affine8 affine8-slab "
-           "scalar4 vector4 scalar4-24 vector4-24").split()
+           "scalar4 vector4 scalar4-24 vector4-24 "
+           "vector4-w16 vector4-w32 vector4-w64 vector4-w32h16 vector4-w32h128 scalar4-w32 vector4-w16-24 vector4-w32-24 vector4-w64-24 vector4-w32h16-24").split()
 
 
 @contextmanager
@@ -72,7 +73,7 @@ def validate(run, folder, ternary, sparse=False):
                         "-format", fmt, *flags, "mul")
             rec = json.loads(reply.stdout)
             if (dest.read_bytes() != expected or rec["verified_elements"] != m*n
-                    or rec["max_normalized_error"] != 0 or rec["version"] < 24
+                    or rec["max_normalized_error"] != 0 or rec["version"] < 25
                     or rec["stream"] != compressed or (rec["packed_chunks"] > 0) != compressed):
                 raise ValueError((fmt, compressed, rec))
             print(f'PASS {m}x{k}x{n} v{rec["version"]} {fmt} return_packed={compressed} '

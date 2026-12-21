@@ -54,9 +54,50 @@ __attribute__((noinline)) static void quad_edge(quad_fn *kernel, float *c, const
       c[i * n + j] = tmp[i * cols + j];
 }
 
+// Modes 39..48 stage a block of transposed left rows once per 256
+// columns of B. Reuse each smaller substrip of B across the entire block.
+// Input decoding order, accumulator order and the 4x4 kernel stay fixed.
+__attribute__((noinline)) static int quad_reuse(
+    float *c, const float *right, const float *a, const byte **next, const byte *aend, u32 m,
+    u32 n, u32 k, u32 p, u32 d, u32 w, u32 mode) {
+  quad_fn *kernel = mode == 44 ? scalar4 : vector4;
+  u32 stripe = mode == 39 || mode == 45 ? 16 : mode == 41 || mode == 47 ? 64 : 32;
+  u32 block = mode == 42 || mode == 48 ? 16 : mode == 43 ? 128 : 64;
+  u32 even = (d + 1) & ~1u;
+  float packed[block * KR] __attribute__((aligned(32)));
+  float decoded[MR * KR] __attribute__((aligned(32)));
+  for (u32 start = 0; start < m; start += block) {
+    u32 height = small(block, m - start);
+    for (u32 i = 0; i < height; i += MR) {
+      u32 h = small(MR, height - i);
+      if (!a) {
+        *next = expand24(decoded, d * h, *next, aend);
+        if (!*next)
+          return 0;
+      }
+      for (u32 r = 0; r < h; r += 4)
+        quad_pack_left(packed + (i + r) * even,
+                       a ? a + (start + i + r) * k + p : decoded + r * d, small(4, h - r), d,
+                       a ? k : d);
+    }
+    for (u32 j = 0; j < w; j += stripe) {
+      u32 width = small(stripe, w - j);
+      for (u32 r = 0; r < height; r += 4) {
+        float *dst = c + (start + r) * n + j;
+        const float *x = packed + r * even, *y = right + j * even;
+        if (r + 4 <= height && !(width & 3))
+          kernel(dst, x, y, width, even, n);
+        else
+          quad_edge(kernel, dst, x, y, small(4, height - r), even, width, n);
+      }
+    }
+  }
+  return 1;
+}
+
 static int quad_product(float *c, const byte *src, const byte *end, u32 m, u32 k, u32 n,
-                        const float *a, const float *b, int vector, totals *stats) {
-  quad_fn *kernel = vector ? vector4 : scalar4;
+                        const float *a, const float *b, u32 mode, totals *stats) {
+  quad_fn *kernel = mode == 36 || mode == 38 ? vector4 : scalar4;
   float right[KR * QUAD_STRIP] __attribute__((aligned(32)));
   float left[4 * KR] __attribute__((aligned(32)));
   float decoded[MR * KR] __attribute__((aligned(32)));
@@ -90,6 +131,11 @@ static int quad_product(float *c, const byte *src, const byte *end, u32 m, u32 k
         }
       }
       next = src;
+      if (mode >= 39) {
+        if (!quad_reuse(c + col, right, a, &next, aend, m, n, k, p, d, w, mode))
+          return 0;
+        continue;
+      }
       for (u32 i = 0; i < m; i += MR) {
         u32 h = small(m - i, MR);
         if (!a) {

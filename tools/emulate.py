@@ -107,6 +107,9 @@ def check24(p):
  print('verified 24-bit signed decoding and truncated records',flush=True)
 def testapp(p):
  version=unpack(call(p,2,words(0,1,1,1,1,0,0,0)))[3]
+ if version>=25:
+  from quad_test import verify_strips
+  verify_strips(call,p)
  if version>=24:
   from quad_test import verify_quad
   verify_quad(call,p)
@@ -127,7 +130,7 @@ def testapp(p):
   verify_signs(call,p)
  if version>=17:check24(p)
  for size,width in [(37,32),(145,8),(147,65)]:
-  answers=[unpack(call(p,2,words(8,size,j,347,8,width))) for j in range(11 if version>=24 else 9 if version>=18 else 7)]
+  answers=[unpack(call(p,2,words(8,size,j,347,8,width))) for j in range(17 if version>=25 else 11 if version>=24 else 9 if version>=18 else 7)]
   assert len(set(v[2] for v in answers))==1,answers
   assert answers[2][4]==answers[3][4] and answers[1][4]==answers[5][4]
   assert answers[0][4]==answers[4][4]==answers[6][4]==size*size*4

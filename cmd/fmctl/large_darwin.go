@@ -22,7 +22,7 @@ func large(p io.ReadWriter) error {
 		fmt.Print(",cycle_ticks,cycles_per_tick,l1d_access,l1d_miss,overflow,midr,cache_type,pmu_segments")
 	}
 	fmt.Println()
-	names := []string{"vfp", "literal", "scaled", "fused", "stripe", "literal-fused", "packed", "row16", "literal-row16", "scalar4", "vector4"}
+	names := []string{"vfp", "literal", "scaled", "fused", "stripe", "literal-fused", "packed", "row16", "literal-row16", "scalar4", "vector4", "vector4-w16", "vector4-w32", "vector4-w64", "vector4-w32h16", "vector4-w32h128", "scalar4-w32"}
 	selected, err := selection(names, "vfp,literal,scaled")
 	if err != nil {
 		return err

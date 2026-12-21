@@ -48,3 +48,26 @@ def verify_quad(call, proc):
             if mode >= 37:
                 call(proc, 2, req[:24] + words(0xffffffff) + req[28:], 4)
     print(f"verified scalar/vector FP32 and 24-bit quad products over {len(shapes)} shapes", flush=True)
+
+
+def verify_strips(call, proc):
+    # Exercise the complete family on the first boot. A second compact
+    # case checks that the selected application survives each SD change.
+    cases = [(5, 3, 13)]
+    if not getattr(verify_strips, "checked", False):
+        cases.extend([(16, 1, 32), (19, 5, 71), (65, 7, 64), (131, 65, 269)])
+    rng = Random(1537)
+    for m, k, n in cases:
+        a, b = [[rng.randrange(-11, 12) for _ in range(s)] for s in (m*k, k*n)]
+        dense = pack(f"<{len(a)+len(b)}f", *(v/8 for v in b+a))
+        encoded = compact(a, b, m, k, n)
+        expected = pack(f"<{m*n}f", *(sum(a[i*k+p]*b[p*n+j] for p in range(k))/64
+                                       for i in range(m) for j in range(n)))
+        for mode in range(39, 49):
+            req = words(mode, m, k, n, 1, 0) + (encoded if mode >= 45 else dense)
+            assert call(proc, 2, req)[16:] == expected, (m, k, n, mode)
+            if n < 128:
+                call(proc, 2, req[:-1], 4)
+                call(proc, 2, req+bytes(4), 4)
+    verify_strips.checked = True
+    print(f"verified 10 strip loops on {len(cases)} shapes", flush=True)

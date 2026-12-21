@@ -150,7 +150,7 @@ static u32 *pack_row16(u32 *end, u32 n) {
 static u32 large_product(const u32 *x, u32 *out, u32 cap) {
   u32 n = x[1], kind = x[2] & 0x7fffffff, seed = x[3], vocab = x[4], width = x[5];
   int measure = x[2] >> 31, divide64 = n >= 1024;
-  if (cap < (measure ? 76u : 32u) || n < 4 || n > 4096 || kind > 10 || !seed || !vocab ||
+  if (cap < (measure ? 76u : 32u) || n < 4 || n > 4096 || kind > 16 || !seed || !vocab ||
       vocab > 16 || (vocab & (vocab - 1)) ||
       !width || width > 128)
     return 0;
@@ -176,7 +176,9 @@ static u32 large_product(const u32 *x, u32 *out, u32 cap) {
   }
   before = NOW;
   if (kind >= 9) {
-    if (!quad_product(c, 0, 0, n, n, n, a, b, kind == 10, stats))
+    // Large IDs 9..10 select raw modes 35..36, IDs 11..16 select 39..44.
+    u32 mode = kind <= 10 ? kind + 26 : kind + 28;
+    if (!quad_product(c, 0, 0, n, n, n, a, b, mode, stats))
       goto invalid;
   } else if (kind >= 7) {
     if (!fuse_panels(c, BOOK, end, b, n, n, n, 0, 0, 1, stats))

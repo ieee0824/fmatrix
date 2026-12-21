@@ -5,6 +5,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -260,15 +261,23 @@ func TestQuadPayloadEquivalence(t *testing.T) {
 			v[i] = rng.Float32() - .5
 		}
 	}
-	for i, name := range []string{"scalar4", "vector4", "scalar4-24", "vector4-24"} {
+	for i, name := range []string{
+		"scalar4", "vector4", "scalar4-24", "vector4-24",
+		"vector4-w16", "vector4-w32", "vector4-w64", "vector4-w32h16", "vector4-w32h128", "scalar4-w32",
+		"vector4-w16-24", "vector4-w32-24", "vector4-w64-24", "vector4-w32h16-24",
+	} {
 		control := "packed"
-		if i >= 2 {
+		if strings.HasSuffix(name, "-24") {
 			control = "adaptive24"
+		}
+		version := uint32(24)
+		if i >= 4 {
+			version = 25
 		}
 		raw, ref, valid := x.encode(control, 1)
 		req, selected, ok := x.choose(name)
 		_, left, _ := x.encode(name, 1)
-		if !ok || !valid || name != selected || minimumVersion(name) != 24 || word(req, 0) != uint32(35+i) || ref != left || !slices.Equal(raw[4:], req[4:]) {
+		if !ok || !valid || name != selected || minimumVersion(name) != version || word(req, 0) != uint32(35+i) || ref != left || !slices.Equal(raw[4:], req[4:]) {
 			t.Fatal(name, control, left, ref)
 		}
 	}
