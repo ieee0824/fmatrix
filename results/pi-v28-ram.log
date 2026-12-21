@@ -1,0 +1,9 @@
+SD=1 slot=0 generation=5 app=52152 CRC=04413bc8 sd_error=00000000 USB=1
+SD=1 slot=0 generation=5 app=52152 CRC=04413bc8 sd_error=00000000 USB=1
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+mode=0 app=28 round trip 302.792µs device=7 us C= 7 10 15 22
+mode=1 app=28 round trip 288.708µs device=7 us C= 7 10 15 22
+mode=2 app=28 round trip 275.125µs device=15 us C= 7 10 15 22
+mode=3 app=28 round trip 349.708µs device=19 us C= 7 10 15 22
