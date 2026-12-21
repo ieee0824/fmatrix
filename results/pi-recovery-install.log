@@ -1,0 +1,7 @@
+verified slot 0 generation 3 application 14 bytes 23216 crc 7aab9466
+verified slot 1 generation 2 application 2 bytes 5456 crc dff3a4f9
+verified file FMV1.BAK 83 bytes
+verified file fmrecov.img 37751 bytes
+verified file FMV2.TMP 83 bytes
+verified kernel=fmrecov.img, preserved old monitors, slots, backups, VideoCore boot files
+Disk /dev/disk6 ejected
