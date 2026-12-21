@@ -9,6 +9,11 @@ static const byte *expand(float *dst,u32 count,const byte *p,const byte *end){
    if(end-p<4)return 0;
    u32 value=p[0]|p[1]<<8|p[2]<<16|(u32)p[3]<<24;p+=4;
    for(u32 j=0;j<n;j++)*out++=value;
+  }else if(w==33){
+   if((u32)(end-p)<n)return 0;
+   float *values=(float*)out;
+   for(u32 j=0;j<n;j++)values[j]=(float)(signed char)*p++;
+   out+=n;
   }else if(w==32){
    if((u32)(end-p)<4*n)return 0;
    for(u32 j=0;j<n;j++){*out++=p[0]|p[1]<<8|p[2]<<16|(u32)p[3]<<24;p+=4;}
@@ -17,6 +22,22 @@ static const byte *expand(float *dst,u32 count,const byte *p,const byte *end){
    u32 base=(u32)p[0]<<23,tz=p[1];p+=2;
    if(tz>23)return 0;
    u32 sign=1u<<(w-1),used=0;
+   // Load two adjacent aligned words per value. A record is used only
+   // when both reads stay inside the supplied packet, including at its tail.
+   u32 bytes=(n*w+7)/8;
+   if((u32)(end-p)>=bytes+7){
+    const u32 *aligned=(const u32*)((u32)p&~3u);
+    u32 bit=((u32)p&3u)*8;
+    for(u32 j=0;j<n;j++,bit+=w){
+     u32 off=bit&31;
+     const u32 *pair=aligned+(bit>>5);
+     u32 q=pair[0]>>off;
+     if(off)q|=pair[1]<<(32-off);
+     *out++=(base+((q&(sign-1))<<tz))|((q&sign)<<(32-w));
+    }
+    p+=bytes;
+    continue;
+   }
    unsigned long long bits=0;
    for(u32 j=0;j<n;j++){
     while(used<w){bits|=(unsigned long long)*p++<<used;used+=8;}

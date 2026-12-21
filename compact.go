@@ -64,13 +64,18 @@ func pack(x []float32, r, c int, right bool) *Compact {
 // Each record stores a sign, local exponent difference and only the
 // fraction bits above a common trailing-zero boundary. Special values
 // retain their payloads. Width 0 denotes a constant and 32 a raw record.
+// Code 33 is used only when signed bytes preserve every bit exactly.
 func encodeRecord(out []byte, pos int, x []float32) int {
 	a := math.Float32bits(x[0])
 	lo, hi, tz := 255, 0, 23
 	var diff uint32
+	smallInt := true
 	for _, v := range x {
 		u := math.Float32bits(v)
 		diff |= u ^ a
+		if smallInt && (!(v >= -128 && v <= 127) || math.Float32bits(float32(int8(v))) != u) {
+			smallInt = false
+		}
 		e := int(u >> 23 & 255)
 		lo = min(lo, e)
 		hi = max(hi, e)
@@ -85,6 +90,10 @@ func encodeRecord(out []byte, pos int, x []float32) int {
 		width = 32
 		size = 1 + 4*len(x)
 	}
+	if smallInt && size > 1+len(x) {
+		width = 33
+		size = 1 + len(x)
+	}
 	end := pos + size
 	if out == nil {
 		return end
@@ -92,6 +101,12 @@ func encodeRecord(out []byte, pos int, x []float32) int {
 	out[pos] = byte(width)
 	if width == 0 {
 		binary.LittleEndian.PutUint32(out[pos+1:], a)
+		return end
+	}
+	if width == 33 {
+		for i, v := range x {
+			out[pos+1+i] = byte(int8(v))
+		}
 		return end
 	}
 	if width == 32 {
@@ -134,6 +149,11 @@ func decodePanel(x []float32, in []byte, pos int) int {
 			pos += 4
 			for j := range row {
 				row[j] = v
+			}
+		case 33:
+			for j := range row {
+				row[j] = float32(int8(in[pos]))
+				pos++
 			}
 		case 32:
 			for j := range row {

@@ -82,7 +82,7 @@ def testapp(p):
   for mode in (0,1,2,3,5):
    left=fp(row) if mode!=3 else words(k,3)+fp(a)+words(*[(0xc0000000 if i%2 else 0x3f800000)|(i%3) for i in range(m)])
    reply=call(p,2,words(mode,m,k,n,2,0)+fp(b)+left)
-   assert reply[16:]==fp(expect),(mode,m,k,n,reply[:32])
+   assert list(struct.unpack("<%df"%(m*n),reply[16:]))==expect,(mode,m,k,n,reply[:32])
  # Constant panel records, routed via a resident input slot.
  payload=words(6,4,16,8,3,0,5)+b'\0'+words(0x40000000)+b'\0'+words(0x40400000)+b'\0'+words(0x40400000)
  assert call(p,2,words(16,0,0)+payload)==words(len(payload))

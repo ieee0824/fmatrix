@@ -92,7 +92,21 @@ static int dictionary(float*c,const u32*src,const u32*end,const float*b,u32 m,u3
     u32 id=ids[i]&65535;
     if(id>=r)return 0;
     union{u32 u;float f;}s={ids[i]&0xffff0000u};
-    for(u32 q=0;q<w;q++)c[i*n+j+q]+=s.f*t[id*w+q];
+    float *dst=c+i*n+j; const float *srcrow=t+id*w;
+    if(w==8){
+     // Scale one product row, accumulating subsequent groups in place.
+     if(p==0){
+      __asm__ volatile("vldmia %1,{s0-s7}\n"
+        "vmul.f32 s0,s0,%2\nvmul.f32 s1,s1,%2\nvmul.f32 s2,s2,%2\nvmul.f32 s3,s3,%2\n"
+        "vmul.f32 s4,s4,%2\nvmul.f32 s5,s5,%2\nvmul.f32 s6,s6,%2\nvmul.f32 s7,s7,%2\n"
+        "vstmia %0,{s0-s7}"::"r"(dst),"r"(srcrow),"t"(s.f):"memory","s0","s1","s2","s3","s4","s5","s6","s7");
+     }else{
+      __asm__ volatile("vldmia %1,{s0-s7}\nvldmia %0,{s8-s15}\n"
+        "vmla.f32 s8,s0,%2\nvmla.f32 s9,s1,%2\nvmla.f32 s10,s2,%2\nvmla.f32 s11,s3,%2\n"
+        "vmla.f32 s12,s4,%2\nvmla.f32 s13,s5,%2\nvmla.f32 s14,s6,%2\nvmla.f32 s15,s7,%2\n"
+        "vstmia %0,{s8-s15}"::"r"(dst),"r"(srcrow),"t"(s.f):"memory","s0","s1","s2","s3","s4","s5","s6","s7","s8","s9","s10","s11","s12","s13","s14","s15");
+     }
+    }else for(u32 q=0;q<w;q++)dst[q]+=s.f*srcrow[q];
    }
   }
   p+=d;src=ids+m;
@@ -127,7 +141,7 @@ __attribute__((section(".entry"))) u32 run(const byte *input,u32 len,byte *outpu
   __asm__ volatile("":::"memory");
  }
  u32 *res=(u32*)output;
- res[0]=NOW-t;res[1]=reps;res[2]=0;res[3]=3;
+ res[0]=NOW-t;res[1]=reps;res[2]=0;res[3]=4;
  for(u32 i=0;i<m*n;i++)res[2]=res[2]*31+res[4+i];
  return x[5]?16:16+4*m*n;
 }
