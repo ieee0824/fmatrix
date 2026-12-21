@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+V35 = "SD=1 slot=0 generation=5 app=84064 CRC=51e4fccd sd_error=00000000 USB=1"
 V34 = "SD=1 slot=0 generation=5 app=80720 CRC=ce6cff2e sd_error=00000000 USB=1"
 V29 = "SD=1 slot=0 generation=5 app=55840 CRC=a1c89f11 sd_error=00000000 USB=1"
 V32 = "SD=1 slot=0 generation=5 app=62504 CRC=37e5087e sd_error=00000000 USB=1"
@@ -127,7 +128,19 @@ BATCH_VARIANTS = {
 
 HEAD_DEPTH = ("panel4","vector4-w32h128","full4-w24","full4-p16","full4-p24","full4-p32","rows4-p24")
 
+DEEP = ("down256","down384","dw-up256","dw-up384","dw-down384")
+SLAB1 = ("panel4","full4-p32","slab-d64-w24","slab-d64-w32","slab-d64-w40","slab-d80-w16","slab-d80-w24","slab-d80-w32")
+SLAB2 = ("panel4","slab-d96-w16","slab-d96-w24","slab-d96-w32","slab-d128-w16","slab-d128-w24","slab-d160-w16","slab-d48-w40")
+WIRING = ("panel4","vector4-w32h128","slab-d32-w64","slab-d80-w24","weight-d64-w32","weight-d80-w24","unpacked-d64-w32","unpacked-d80-w24")
+SHORT = ("panel4","vector4-w32h128","full4-p24","full4-p32","weight-d96-w24","weight-d96-w32","unpacked-d96-w24","unpacked-d96-w32")
+SHORTS = SMALL+("up256","up384","q256","q384")
+V_WIRING = ("panel4","vector4-w32h128","full4-p32","weight-d96-w32","unpacked-d96-w32")
 SERIES = {
+    **{label:Series("pixel-"+label,"build/fmctl-v35",35,V35,"dev",6,
+                    dict.fromkeys(cases,methods),6000000,8300+i*20)
+       for i,(label,cases,methods) in enumerate((
+            ("slab1",DEEP,SLAB1),("slab2",DEEP,SLAB2),("wiring",DEEP,WIRING),
+            ("short",SHORTS,SHORT),("outpack",VOCAB,V_WIRING)))},
     "output":Series("pixel-output","build/fmctl-v34",34,V34,"dev",6,
                     dict.fromkeys(VOCAB,HEAD_DEPTH),6000000,8211),
     **{label:Series("pixel-"+label,"build/fmctl-v34",34,V34,"dev",6,
