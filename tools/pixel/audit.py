@@ -59,7 +59,7 @@ def check_case(series,tag):
              tag+" changed shape or payload "+name)
         us=int(r["device_us"])
         need(us>0 and int(r["reps"])>=1 and isfinite(float(r["max_error"])) and
-             0<=float(r["max_error"])<=2e-5,tag+" arithmetic or clock")
+             0<=float(r["max_error"])<=(2.0 if name.startswith(("w4","w8")) else 2e-5),tag+" arithmetic or clock")
         if j==-1:
             need(not any(r[k] for k in ["cycles","l1d_miss","overflow","midr"]),tag+" warm-up")
             continue
@@ -75,6 +75,11 @@ def check_case(series,tag):
     # All v29 paths used here keep the same order of the K terms.
     fp={checks[m]["sha256"] for m in methods if not m.startswith(("w4","w8","reduce"))}
     need(len(fp)<=1,tag+" FP32 representations disagree")
+    for name in methods:
+        if name.startswith(("w4","w8")):
+            need(checks[name].get("integer_exact")=="1",tag+" exact quantized result")
+    for group in (("w4-scalar","w4-pair","w4-pld"),("w8-scalar","w8-dual","w8-pair","w8-pld")):
+        need(len({checks[m]["sha256"] for m in group if m in checks})<=1,tag+" quantized layouts disagree")
     return samples,checks,retries
 
 

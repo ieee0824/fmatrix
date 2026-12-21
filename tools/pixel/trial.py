@@ -10,6 +10,9 @@ import subprocess
 import sys
 
 V29 = "SD=1 slot=0 generation=5 app=55840 CRC=a1c89f11 sd_error=00000000 USB=1"
+V32 = "SD=1 slot=0 generation=5 app=62504 CRC=37e5087e sd_error=00000000 USB=1"
+FP32 = ("panel4","ijk","gemv8","gemv8-pld","gemv16","gemv8-scalar","w8-pair","w4-pair")
+INTEGER = ("w8-dual","w8-scalar","w8-pair","w8-pld","w4-scalar","w4-pair","w4-pld","w4g32")
 REF = ("packed",)
 BASE = ("ijk","ikj","vfp","packed","vector4-w32h128","panel4","panel4-24","adaptive24")
 TRAIN = ("vfp","packed","vector4-w32h128","panel4","panel4-24","adaptive24")
@@ -102,6 +105,10 @@ class Series:
 
 
 SERIES = {
+    "mv":Series("pixel-mv","build/fmctl-v32",32,V32,"dev",8,
+                {**dict.fromkeys(DECODE,FP32),"up256":TRAIN},10000000,5200),
+    "int":Series("pixel-int","build/fmctl-v32",32,V32,"dev",8,
+                 dict.fromkeys(DECODE,INTEGER),10000000,5280),
     "ref":Series("pixel-ref","build/fmctl-ref",29,V29,"dev",6,BASES),
 }
 

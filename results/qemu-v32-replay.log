@@ -1,0 +1,8 @@
+verified v27, slot=0 generation=5 app=52152 CRC=04413bc8 sd_error=00000000, 4 products matched
+verified v32, slot=0 generation=5 app=62504 CRC=37e5087e sd_error=00000000, 4 products matched
+verified v27, slot=0 generation=5 app=52152 CRC=04413bc8 sd_error=00000000, 4 products matched
+verified v27, slot=0 generation=5 app=52152 CRC=04413bc8 sd_error=00000000, 4 products matched
+verified v32, slot=1 generation=6 app=62504 CRC=37e5087e sd_error=00000000, 4 products matched
+verified v32, slot=1 generation=6 app=62504 CRC=37e5087e sd_error=00000000, 4 products matched
+verified v27, slot=0 generation=5 app=52152 CRC=04413bc8 sd_error=00000000, 4 products matched
+PASS QEMU RAM-only rollback, alternate slot commit, generation 6 cold boot and v27 fallback
