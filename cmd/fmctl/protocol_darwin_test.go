@@ -126,3 +126,62 @@ func TestLargeReplyChunks(t *testing.T) {
 		t.Fatal(len(reply), err)
 	}
 }
+
+func TestUpdateTransition(t *testing.T) {
+	data := []byte("test application")
+	checksum := crc32.ChecksumIEEE(data)
+	frame := func(b []byte) []byte {
+		return append(words(0x31584d46, 0, uint32(len(b)), crc32.ChecksumIEEE(b)), b...)
+	}
+	for _, tc := range []struct {
+		op         uint32
+		start, end int32
+		generation uint32
+	}{
+		{3, -1, 0, 1}, {3, 0, 1, 4}, {3, 1, 0, 5}, {4, 0, 0, 3}, {4, -1, -1, 0},
+	} {
+		before := deviceState{sd: 1, slot: tc.start, generation: tc.generation}
+		if tc.op == 3 {
+			before.generation--
+		}
+		for _, bad := range []string{"", "slot", "generation", "size", "crc", "ack", "lost", "sd"} {
+			ack := words(tc.generation, checksum)
+			st := words(0x314d5a46, 1, uint32(tc.end), tc.generation, uint32(len(data)), checksum, 0, 1)
+			switch bad {
+			case "slot":
+				st[8] ^= 1
+			case "generation":
+				st[12] ^= 1
+			case "size":
+				st[16] ^= 1
+			case "crc":
+				st[20] ^= 1
+			case "ack":
+				ack[0] ^= 1
+			case "sd":
+				st[4] ^= 1
+			}
+			frames := append(frame(ack), frame(st)...)
+			if bad == "lost" {
+				frames = nil
+			}
+			f := &fakePort{Reader: bytes.NewReader(frames)}
+			err := sendUpdate(f, tc.op, before, make([]byte, 16), data)
+			if (err == nil) != (bad == "") {
+				t.Fatalf("%+v %s: %v", tc, bad, err)
+			}
+			// An ambiguous acknowledgement never causes a second update.
+			req := f.request.Bytes()
+			sz := 16 + 16 + len(data)
+			if len(req) < sz || word(req, 1) != tc.op || !(len(req) == sz || len(req) == sz+16 && word(req[sz:], 1) == 1) {
+				t.Fatalf("unexpected requests %x", req)
+			}
+		}
+	}
+	for _, s := range []deviceState{{sd: 0}, {sd: 1, generation: ^uint32(0)}} {
+		f := &fakePort{Reader: bytes.NewReader(nil)}
+		if sendUpdate(f, 3, s, nil, data) == nil || f.request.Len() != 0 {
+			t.Fatal("unexpected SD write")
+		}
+	}
+}

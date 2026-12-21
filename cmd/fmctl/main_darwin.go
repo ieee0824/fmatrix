@@ -29,8 +29,10 @@ func call(port io.ReadWriter, op uint32, data []byte) ([]byte, error) {
 		return nil, fmt.Errorf("request too large")
 	}
 	h := words(magic, op, uint32(len(data)), crc32.ChecksumIEEE(data))
-	if _, e := port.Write(append(h, data...)); e != nil {
+	if n, e := port.Write(append(h, data...)); e != nil {
 		return nil, e
+	} else if n != len(h)+len(data) {
+		return nil, io.ErrShortWrite
 	}
 	if _, e := io.ReadFull(port, h); e != nil {
 		return nil, e
@@ -50,18 +52,26 @@ func call(port io.ReadWriter, op uint32, data []byte) ([]byte, error) {
 	}
 	return b, nil
 }
-func status(p io.ReadWriter) error {
+
+type deviceState struct {
+	sd, generation, size, checksum uint32
+	slot                           int32
+}
+
+func status(p io.ReadWriter) (deviceState, error) {
 	b, e := call(p, 1, nil)
 	if e != nil {
-		return e
+		return deviceState{}, e
 	}
-	if len(b) != 32 || word(b, 0) != 0x314d5a46 {
-		return fmt.Errorf("wrong device")
+	if len(b) != 32 || word(b, 0) != 0x314d5a46 || word(b, 1) > 1 || int32(word(b, 2)) < -1 || int32(word(b, 2)) > 1 {
+		return deviceState{}, fmt.Errorf("unexpected device status")
 	}
-	fmt.Fprintf(os.Stderr, "SD=%d slot=%d generation=%d app=%d CRC=%08x sd_error=%08x USB=%d\n", word(b, 1), int32(word(b, 2)), word(b, 3), word(b, 4), word(b, 5), word(b, 6), word(b, 7))
-	return nil
+	s := deviceState{word(b, 1), word(b, 3), word(b, 4), word(b, 5), int32(word(b, 2))}
+	fmt.Fprintf(os.Stderr, "SD=%d slot=%d generation=%d app=%d CRC=%08x sd_error=%08x USB=%d\n", s.sd, s.slot, s.generation, s.size, s.checksum, word(b, 6), word(b, 7))
+	return s, nil
 }
 func check(p io.ReadWriter) error {
+	var version uint32
 	for mode := uint32(0); mode <= 3; mode++ {
 		b := words(mode, 2, 2, 2, 10, 0)
 		for _, v := range []float32{1, 2, 3, 4} {
@@ -84,7 +94,11 @@ func check(p io.ReadWriter) error {
 		if len(r) != 32 {
 			return fmt.Errorf("unexpected length %d", len(r))
 		}
-		fmt.Printf("mode=%d USB round trip %s device=%d us C=", mode, time.Since(t), word(r, 0))
+		if word(r, 1) != 10 || mode > 0 && word(r, 3) != version {
+			return fmt.Errorf("mismatched repetition count or app version")
+		}
+		version = word(r, 3)
+		fmt.Printf("mode=%d app=%d round trip %s device=%d us C=", mode, version, time.Since(t), word(r, 0))
 		for j, v := range []float32{7, 10, 15, 22} {
 			x := math.Float32frombits(word(r, 4+j))
 			fmt.Printf(" %g", x)
@@ -96,7 +110,7 @@ func check(p io.ReadWriter) error {
 	}
 	return nil
 }
-func update(p io.ReadWriter, op uint32) error {
+func update(p io.ReadWriter, op uint32, before deviceState) error {
 	k, e := os.ReadFile(".local/update.key")
 	if e != nil {
 		return e
@@ -108,14 +122,43 @@ func update(p io.ReadWriter, op uint32) error {
 	if len(k) != 16 || len(data) < 16 || len(data) > 511*1024 || word(data, 1) != 0x31414d46 {
 		return fmt.Errorf("bad key or app")
 	}
-	r, e := call(p, op, append(k, data...))
+	return sendUpdate(p, op, before, k, data)
+}
+
+func sendUpdate(p io.ReadWriter, op uint32, before deviceState, key, data []byte) error {
+	want := before
+	want.size, want.checksum = uint32(len(data)), crc32.ChecksumIEEE(data)
+	switch op {
+	case 3:
+		if before.sd != 1 || before.generation == math.MaxUint32 {
+			return fmt.Errorf("SD not mounted or generation exhausted")
+		}
+		want.generation++
+		want.slot = 0
+		if before.slot == 0 {
+			want.slot = 1
+		}
+	case 4:
+		// RAM-only activation must leave the SD slot and generation intact.
+	default:
+		return fmt.Errorf("unknown update operation")
+	}
+	// Send the update exactly once. A lost response may mean it committed.
+	r, e := call(p, op, append(key, data...))
 	if e != nil {
-		return e
+		return fmt.Errorf("update response: %w. Check status before another update", e)
 	}
-	if len(r) != 8 || word(r, 1) != crc32.ChecksumIEEE(data) {
-		return fmt.Errorf("update readback mismatch")
+	if len(r) != 8 || word(r, 0) != want.generation || word(r, 1) != want.checksum {
+		return fmt.Errorf("update acknowledgement mismatch. Check status before another update")
 	}
-	return status(p)
+	after, e := status(p)
+	if e != nil {
+		return fmt.Errorf("update acknowledged but status failed: %w", e)
+	}
+	if after != want {
+		return fmt.Errorf("unexpected state after update, wanted slot=%d generation=%d app=%d CRC=%08x", want.slot, want.generation, want.size, want.checksum)
+	}
+	return nil
 }
 
 var image = flag.String("image", "build/app.bin", "application image")
@@ -143,7 +186,8 @@ func start() error {
 		*path = paths[0]
 	}
 	return withPort(*path, func(p io.ReadWriter) error {
-		if e := status(p); e != nil {
+		before, e := status(p)
+		if e != nil {
 			return e
 		}
 		switch flag.Arg(0) {
@@ -159,7 +203,7 @@ func start() error {
 			return check(p)
 		case "reboot":
 			*image = "build/reboot.bin"
-			if err := update(p, 4); err != nil {
+			if err := update(p, 4, before); err != nil {
 				return err
 			}
 			b, err := call(p, 2, []byte("BOOT"))
@@ -172,9 +216,9 @@ func start() error {
 			fmt.Println("Pi watchdog reboot requested")
 			return nil
 		case "install":
-			return update(p, 3)
+			return update(p, 3, before)
 		case "ram":
-			return update(p, 4)
+			return update(p, 4, before)
 		}
 		return fmt.Errorf("expected status, check, install, ram, reboot, plan, bench, large or mul")
 	})
