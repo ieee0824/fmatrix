@@ -87,6 +87,7 @@ python3 tools/reuse_trial.py audit >"$out/v28-retain.csv"
 python3 tools/device_repeat.py >"$out/v28-device-repeat.csv"
 python3 tools/device_repeat.py --summary >"$out/v28-device-range.csv"
 python3 tools/ref_trial.py audit >"$out/v29-reference.csv" 2>"$out/v29-reference-controls.txt"
+python3 tools/kernel_trial.py audit >"$out/v29-left.csv" 2>"$out/v29-left-controls.txt"
 set --
 for series in size xl fusion paired paired-xl v14-size v14-narrow v14-wide v14-xl v24-check-pmu v25-check-pmu v25-size25 v25-xl25; do
  set -- "$@" "results/pi-$series.csv"
