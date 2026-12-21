@@ -19,6 +19,13 @@ enum {
   ONE = 1 << 19
 };
 static int online, configured, line_pending;
+// Highest enumeration stage since boot, for the ACT LED.
+static u32 progress = 1;
+static u32 usb_powered, attempts, last_attempt;
+static void reached(u32 n) {
+  if (progress < n)
+    progress = n;
+}
 static byte setup[8], line[7] = {0, 0xc2, 1, 0, 0, 0, 8};
 static const byte *tail;
 static unsigned remaining;
@@ -37,7 +44,12 @@ static int wait_reg(u32 reg, u32 mask, u32 expected) {
   return 1;
 }
 static int power_usb(void) {
-  static volatile u32 msg[8] __attribute__((aligned(32))) = {32, 0, 0x28001, 8, 0, 3, 3, 0};
+  // Mailbox transactions run before enabling the data cache. VideoCore
+  // writes the reply in place, so restore the request on every attempt.
+  static volatile u32 msg[8] __attribute__((aligned(32)));
+  const u32 request[8] = {32, 0, 0x28001, 8, 0, 3, 3, 0};
+  for (u32 i = 0; i < 8; i++)
+    msg[i] = request[i];
   u32 addr = (u32)msg | 0x40000008, start = NOW;
   while (REG(0x2000b8b8) & BIT(31))
     if (NOW - start > 500000)
@@ -81,9 +93,22 @@ static int bus_reset(void) {
   arm_rx(OUT0, 1);
   return 1;
 }
-static void usb_init(void) {
-  if (!power_usb() || !wait_reg(0x10, BIT(31), BIT(31)))
+static void prepare_usb(void) {
+  for (u32 i = 0; i < 3 && !usb_powered; i++)
+    usb_powered = power_usb();
+}
+static void usb_start(void) {
+  online = configured = 0;
+  last_attempt = NOW;
+  attempts++;
+  if (!usb_powered || !wait_reg(0x10, BIT(31), BIT(31)))
     return;
+  // Release the pull-up long enough for a warm boot to look like a
+  // distinct attachment. Never touch the hub or its power switches.
+  if (!(U(0x14) & 1)) {
+    U(0x804) = 2;
+    delay(250000);
+  }
   U(0xc) &= ~0x58u;
   U(0x10) = 1;
   if (!wait_reg(0x10, 1, 0))
@@ -99,6 +124,7 @@ static void usb_init(void) {
   if (!wait_reg(0x14, 1, 0))
     return;
   U(0x804) = 2;
+  delay(150000);
   U(0x800) = BIT(18) | 1;
   U(0x18) = 0;
   U(0x24) = 512;
@@ -114,6 +140,14 @@ static void usb_init(void) {
   U(0x14) = ~0u;
   U(0x804) = 0x500;
   online = 1;
+  reached(2);
+  last_attempt = NOW;
+}
+// Retry only failed enumeration, never a slow product or an idle but
+// configured CDC link. Keep the UART usable when USB is not connected.
+static void retry_enumeration(void) {
+  if (usb_powered && !configured && attempts < 5 && NOW - last_attempt >= 4500000)
+    usb_start();
 }
 static int tx(u32 ep, const byte *p, unsigned n) {
   if ((U(ep) & (BIT(31) | STALL)) || (U(ep + 24) & 65535) < (n + 3) / 4)
@@ -144,6 +178,7 @@ static void stall(void) {
   U(OUT0) |= STALL;
 }
 static void control(void) {
+  reached(4);
   unsigned req = setup[0] * 256 + setup[1], val = setup[2] + 256 * setup[3],
            len = setup[6] + 256 * setup[7];
   byte status[2] = {0, 0};
@@ -186,10 +221,13 @@ static void control(void) {
     }
     break;
   case 5:
+    reached(5);
     U(0x800) = (U(0x800) & ~0x7f0u) | ((val & 127) << 4);
     break;
   case 9:
     configured = val == 1;
+    if (configured)
+      attempts = 0;
     U(IN1) = NAK | BIT(22) | (configured ? ACTIVE | BIT(28) | (2 << 18) | 64 : 0);
     U(OUT1) = NAK | (configured ? ACTIVE | BIT(28) | (2 << 18) | 64 : 0);
     U(IN2) = NAK | BIT(23) | (configured ? ACTIVE | BIT(28) | (3 << 18) | 16 : 0);
@@ -240,6 +278,10 @@ static void usb_poll(void) {
   for (int pass = 0; pass < 16; pass++) {
     u32 s = U(0x14);
     if (s & (BIT(12) | BIT(29))) {
+      if (s & BIT(12))
+        reached(3);
+      if (configured)
+        last_attempt = NOW;
       U(0x14) = s & (BIT(12) | BIT(29));
       online = bus_reset();
       return;

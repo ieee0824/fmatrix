@@ -20,6 +20,27 @@ enum { MAX_PAYLOAD = 64 << 20, MAGIC = 0x31584d46, STATUS = 1, RUN = 2, UPDATE =
 #define TX ((byte *)0x07000000u)
 static u32 used, want, pending, offset, last_rx;
 static int ready;
+// GPIO47, active low. Pulses are 120 ms on / 180 ms off. The pause
+// separates groups. A configured link has a single long heartbeat.
+static void indicate(void) {
+  static u32 epoch, last, lit = 1;
+  u32 now = NOW;
+  if (now - last < 5000)
+    return;
+  last = now;
+  if (now - epoch >= 3000000)
+    epoch = now;
+  u32 phase = now - epoch, on = phase < 750000;
+  if (!configured) {
+    on = 0;
+    for (u32 i = 0; i < progress; i++)
+      on |= phase - i * 300000 < 120000;
+  }
+  if (on != lit) {
+    GPIO(on ? 0x2c : 0x20) = BIT(15);
+    lit = on;
+  }
+}
 static void reset_channel(void) {
   used = offset = pending = ready = 0;
   want = 16;
@@ -124,11 +145,15 @@ void monitor(void) {
   }
   puts_uart(active >= 0 ? "APP OK\r\n" : mounted ? "NO APP\r\n" : "NO SD\r\n");
   reset_channel();
-  usb_init();
+  prepare_usb();
   cache_on();
+  usb_start();
   puts_uart("READY\r\n");
   for (;;) {
     usb_poll();
+    indicate();
+    if (!configured && !pending && !ready && (!used || NOW - last_rx > 3000000))
+      retry_enumeration();
     if (!configured && !(UART(24) & 16))
       receive_byte((byte)UART(0));
     if (ready)
