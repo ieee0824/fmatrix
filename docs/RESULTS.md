@@ -88,3 +88,29 @@
 ## USBでファイルを渡す
 
 1536角を2枚、計18 MiB入力した。[第13版](../results/pi-stream.log) は出力9 MiBを16 KiBずつ返し、24回再送、計算を含む往復112.073秒。[第14版](../results/pi-stream-v14.log) は512 KiBずつ返し、再送なしで14.946秒。第14版での入力は両辺合わせて2,629,828 B、Pi上の積0.841秒。両方とも全2,359,296要素でFP64と一致し、[出力ファイル](../results/stream-checksums.txt) も一致した。各1回の測定で、通信側の負荷や再送状態を含む。
+
+## 集計と再現
+
+[方式ごとの集計CSV](../results/summary.csv) の `median_us` は実行時間の中央値、`paired_ratio` は同じ巡の基準時間を対象の時間で割ってから中央値を取ったもの。両端を `min_paired_ratio` と `max_paired_ratio` にも残した。各表現の入力を最初の検証時と比べ、CRC・寸法・アプリの版・測定回数の不一致や抜けた巡を集計前に検出する。
+
+PMUを使った場合、両方式のカウンターが有効な巡で `paired_cycle_ratio` を算出する。さらにサイクル/µsの大きい方が小さい方の1.02倍以内の巡を `matched_clock_pairs` とし、その巡の時間比を `matched_clock_ratio` に載せる。2%は後から加えた感度分析用の目安。基準方式は自分自身とも比較するため、組数を独立した試行数と解釈しない。PMUなしの測定では該当欄が空になる。
+
+生ログから計算する場合はリポジトリのルートで次を実行する。出力は新規の `build/` 以下。元の結果は上書きしない。4096角を整数で独立に再計算するため時間がかかる。
+
+```sh
+sh tools/results.sh
+```
+
+Macで計測し直す場合は `sh tools/m2.sh`、`sh tools/m2-axes.sh`、`sh tools/m2-row16.sh`。他の負荷の高い処理と同時に走らせると壁時計時間が大きく変わる。実機では[接続方法](DEVICE.md)を確認した後、以下のように入力・方式を選ぶ。同時に複数のコマンドを送らない。
+
+```sh
+sh tools/optdigits.sh
+sh tools/chess.sh
+sh tools/pi.sh build/example-pi random-steady spread bytes digits
+sh tools/pi.sh build/example-pi size narrow wide
+sh tools/pi-extra.sh build/example-v19 axes gain chess pixels
+python3 tools/products.py plan ram square row16 axes chess panels scaled
+python3 tools/products.py run ram square --out build/verified
+```
+
+`tools/pi.sh` と `tools/pi-extra.sh` はアプリを書き換えない。同じ版を比較するときはログの `version` を確認する。新しいアプリでも以前の入力は使えるが、コンパイラのコード配置や実装の違いによって時間は一致しない。`tools/products.py` は `build/fmfiles` と `build/fmctl` を使用し、[既知の入力ハッシュ](../results/files.sha256)に合うファイルだけを使う。

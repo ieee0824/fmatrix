@@ -5,6 +5,7 @@ package main
 import (
 	"encoding/csv"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"slices"
@@ -24,7 +25,14 @@ func must(e error) {
 		panic(e)
 	}
 }
-func value(v string) float64 { x, e := strconv.ParseFloat(v, 64); must(e); return x }
+func value(v string) float64 {
+	x, e := strconv.ParseFloat(v, 64)
+	must(e)
+	if math.IsNaN(x) || math.IsInf(x, 0) {
+		panic("non-finite sample")
+	}
+	return x
+}
 func med(v []float64) float64 {
 	if len(v) == 0 {
 		return math.NaN()
@@ -33,12 +41,12 @@ func med(v []float64) float64 {
 	return .5 * (v[len(v)/2] + v[(len(v)-1)/2])
 }
 func main() {
-	fmt.Println("file,kind,shape,method,rounds,median_us,min_us,max_us,base,paired_ratio,stable_pairs,stable_ratio,payload_bytes,left_bytes,valid_pmu,cycles,l1d_access,l1d_miss,l1d_miss_percent,cycles_per_us")
+	fmt.Println("file,kind,shape,method,rounds,median_us,min_us,max_us,base,paired_ratio,stable_pairs,stable_ratio,payload_bytes,left_bytes,valid_pmu,cycles,l1d_access,l1d_miss,l1d_miss_percent,cycles_per_us,cycle_pairs,paired_cycle_ratio,matched_clock_pairs,matched_clock_ratio,min_paired_ratio,max_paired_ratio")
 	for _, name := range os.Args[1:] {
-		process(name)
+		process(os.Stdout, name)
 	}
 }
-func process(name string) {
+func process(out io.Writer, name string) {
 	f, e := os.Open(name)
 	must(e)
 	lines, e := csv.NewReader(f).ReadAll()
@@ -55,11 +63,37 @@ func process(name string) {
 	type byMethod map[string]byRound
 	data := make(map[string]byMethod)
 	var order []string
+	warmup := make(map[string]string)
+	version := ""
 	for _, r := range lines[1:] {
-		if r[5] == "-1" {
-			continue
-		}
 		k := r[1] + "," + strings.Join(r[2:5], "x")
+		round, err := strconv.Atoi(r[5])
+		if err != nil || round < 0 && (mac || round != -1) || r[5] != strconv.Itoa(round) {
+			panic("invalid round")
+		}
+		if value(r[8]) <= 0 {
+			panic("invalid repetitions")
+		}
+		if !mac {
+			if version == "" {
+				version = r[14]
+			}
+			if r[14] != version || version == "" {
+				panic("different app versions")
+			}
+			key := k + "," + r[7]
+			meta := strings.Join([]string{r[8], r[11], r[12], r[13], r[15]}, ",")
+			if round == -1 {
+				if warmup[key] != "" {
+					panic("duplicate warmup")
+				}
+				warmup[key] = meta
+				continue
+			}
+			if warmup[key] != meta {
+				panic("changed input, verification or missing warmup: " + key)
+			}
+		}
 		if data[k] == nil {
 			data[k] = byMethod{}
 			order = append(order, k)
@@ -80,7 +114,7 @@ func process(name string) {
 			a.us = value(r[9]) / value(r[8])
 			a.total = int(value(r[11])) - 24
 			a.left = int(value(r[12]))
-			if !(value(r[15]) <= 2e-5) {
+			if value(r[15]) < 0 || value(r[15]) > 2e-5 {
 				panic("unverified product")
 			}
 			if len(r) == 22 && value(r[19]) == 0 {
@@ -99,6 +133,23 @@ func process(name string) {
 			panic("invalid time")
 		}
 		data[k][r[7]][r[5]] = a
+	}
+	if len(order) == 0 {
+		panic("no timed rounds")
+	}
+	timed := 0
+	for _, g := range data {
+		timed += len(g)
+		for _, rr := range g {
+			for i := range len(rr) {
+				if _, ok := rr[strconv.Itoa(i)]; !ok {
+					panic("gap in rounds")
+				}
+			}
+		}
+	}
+	if !mac && timed != len(warmup) {
+		panic("incomplete warmup set")
 	}
 	for _, k := range order {
 		g := data[k]
@@ -126,6 +177,7 @@ func process(name string) {
 		slices.Sort(methods)
 		for _, m := range methods {
 			var raw, all, stable, cycles, access, miss, rates, mhz []float64
+			var cycleRatios, matched []float64
 			var total, left int
 			for round, z := range g[m] {
 				b, ok := g[base][round]
@@ -152,6 +204,12 @@ func process(name string) {
 						miss = append(miss, z.miss)
 						rates = append(rates, z.rate)
 						mhz = append(mhz, z.mhz)
+						if b.pmu {
+							cycleRatios = append(cycleRatios, b.cycles/z.cycles)
+							if max(z.mhz, b.mhz) <= 1.02*min(z.mhz, b.mhz) {
+								matched = append(matched, b.us/z.us)
+							}
+						}
 					}
 				}
 			}
@@ -166,7 +224,14 @@ func process(name string) {
 			if len(cycles) > 0 {
 				extra = fmt.Sprintf("%d,%.2f,%.2f,%.2f,%.5f,%.3f", len(cycles), med(cycles), med(access), med(miss), med(rates), med(mhz))
 			}
-			fmt.Printf("%s,%s,%s,%d,%.4f,%.4f,%.4f,%s,%.4f,%d,%s,%d,%d,%s\n", name, k, m, len(raw), med(raw), slices.Min(raw), slices.Max(raw), base, med(all), len(stable), filtered, total, left, extra)
+			optional := func(v []float64) string {
+				if len(v) == 0 {
+					return ""
+				}
+				return fmt.Sprintf("%.4f", med(v))
+			}
+			_, err := fmt.Fprintf(out, "%s,%s,%s,%d,%.4f,%.4f,%.4f,%s,%.4f,%d,%s,%d,%d,%s,%d,%s,%d,%s,%.4f,%.4f\n", name, k, m, len(raw), med(raw), slices.Min(raw), slices.Max(raw), base, med(all), len(stable), filtered, total, left, extra, len(cycleRatios), optional(cycleRatios), len(matched), optional(matched), slices.Min(all), slices.Max(all))
+			must(err)
 		}
 	}
 }

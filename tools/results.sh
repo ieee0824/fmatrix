@@ -1,0 +1,30 @@
+#!/bin/sh
+# Rebuild the principal tables in a fresh folder. No board required.
+# The independent cubic checksum for 4096 may take several minutes.
+set -eu
+cd "$(dirname "$0")/.."
+export GOFLAGS="${GOFLAGS:-} -buildvcs=false"
+mkdir -p build
+out=${1:-build/reports-$(date -u +%Y%m%d-%H%M%S)}
+mkdir "$out"
+set --
+for series in m2-dense m2-gain m2-repeat-dense m2-repeat-gain m2-axes-base m2-axes m2-row16-base m2-row16 \
+ pi-v4-random pi-v4-large pi-v4-gain pi-v4-int8 pi-digits pi-v12-gain pi-v12-noisy \
+ pi-v14-random pi-v14-random-steady pi-v14-spread pi-v14-digits pi-v14-bytes pi-v14-ref-before pi-v14-ref-after; do
+ set -- "$@" "results/$series.csv"
+done
+go run ./cmd/summarize "$@" >"$out/summary.csv"
+go build -o "$out/report" ./cmd/report
+report() {
+ "$out/report" -base best -control literal-fused -candidate fused "$@"
+}
+report -crossover "$out/v14-crossover.svg" results/pi-v14-size.csv results/pi-v14-xl.csv >"$out/v14-size.md"
+for kind in narrow wide; do
+ report "results/pi-v14-$kind.csv" >"$out/v14-$kind.md"
+done
+set --
+for series in size xl fusion paired paired-xl v14-size v14-narrow v14-wide v14-xl; do
+ set -- "$@" "results/pi-$series.csv"
+done
+go run ./cmd/verifylarge "$@" >"$out/large-checksums.csv"
+printf 'Results written to %s\n' "$out"
