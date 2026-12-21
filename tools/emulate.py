@@ -107,6 +107,9 @@ def check24(p):
  print('verified 24-bit signed decoding and truncated records',flush=True)
 def testapp(p):
  version=unpack(call(p,2,words(0,1,1,1,1,0,0,0)))[3]
+ if version>=19:
+  from signs_test import verify_signs
+  verify_signs(call,p)
  if version>=17:check24(p)
  for size,width in [(37,32),(145,8),(147,65)]:
   answers=[unpack(call(p,2,words(8,size,j,347,8,width))) for j in range(9 if version>=18 else 7)]
