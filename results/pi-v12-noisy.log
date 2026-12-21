@@ -1,0 +1,2 @@
+SD=1 slot=1 generation=2 app=21008 CRC=b6dc87be sd_error=00000000 USB=1
+skip 512 fused: input does not fit format
