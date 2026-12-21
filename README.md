@@ -8,7 +8,7 @@
 
 SDの第5世代に計算アプリ第27版を保存し、第25版を予備のスロットに残しました。USBでの更新と読み戻し、保存後の110件の実機検査を済ませました。電源投入時の第27版の起動と旧版への切り戻しは仮想SDで確認しました。実機はUSB接続を維持しています。
 
-[12月22日06時の初回報告](docs/FIRST.md) · [実測と負荷の検査](docs/RESULTS.md) · [出力位置とL1ミス](docs/PLACEMENT.md) · [数式・先行研究](docs/ALGORITHM.md) · [整数積への可逆変換](docs/AXES.md) · [画像と疎な積](docs/PIXELS.md) · [USB・SDの手順](docs/DEVICE.md) · [作業記録](docs/LOG.md)
+[12月22日06時の初回報告](docs/FIRST.md) · [実測と負荷の検査](docs/RESULTS.md) · [出力位置とL1ミス](docs/PLACEMENT.md) · [左辺の保持と転送量](docs/REUSE.md) · [数式・先行研究](docs/ALGORITHM.md) · [整数積への可逆変換](docs/AXES.md) · [画像と疎な積](docs/PIXELS.md) · [USB・SDの手順](docs/DEVICE.md) · [作業記録](docs/LOG.md)
 
 ## まず何を使うか
 
