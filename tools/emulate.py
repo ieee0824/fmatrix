@@ -138,6 +138,28 @@ def testapp(p):
  assert call(p,2,words(16,0,0)+payload)==words(len(payload))
  out=call(p,2,words(17,0,len(payload),3,0))
  assert out[16:]==struct.pack('<32f',*([96.]*32))
+ # The two-input stream is interrupted, resumed and read out of order.
+ key=0x15678234
+ upload=words(12,4,16,8,1,0)+payload[24:]
+ def transfer(pos,size):
+  piece=upload[pos:pos+size]
+  assert call(p,2,words(18,key,len(upload),pos)+piece)==words(key,pos+len(piece))
+ transfer(0,11)
+ call(p,2,words(19,key),4)
+ call(p,2,words(18,key,len(upload),12)+bytes(1),4)
+ call(p,2,words(18,key,130<<20,0)+bytes(1),4)
+ transfer(11,5);transfer(11,5);transfer(16,len(upload))
+ call(p,2,words(19,key+1),4)
+ call(p,2,words(20,key,0,4),4)
+ result=call(p,2,words(19,key))
+ assert result==call(p,2,words(19,key))
+ assert unpack(result)[4:]==(128,key)
+ call(p,2,words(20,key,125,4),4)
+ for i in [64,0,32,96]:
+  assert call(p,2,words(20,key,i,32))==words(key,i)+struct.pack('<8f',*([96.]*8))
+ # Going back to the ordinary interface releases the overlaid RAM.
+ call(p,2,words(17,0,len(payload),3,0),4)
+ call(p,2,words(19,key),4)
  print('verified dense and compressed products',flush=True)
 if __name__=='__main__':
  with tempfile.TemporaryDirectory() as d:
