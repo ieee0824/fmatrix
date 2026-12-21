@@ -121,3 +121,16 @@ func (p problem) chess(list []method) []method {
 	}
 	return list
 }
+
+func (p problem) images(list []method) []method {
+	build := func() *fm.AffineBytes {
+		pair, ok := fm.PackAffineBytes(p.a, p.b, p.m, p.k, p.n)
+		if !ok {
+			panic("bad image operands")
+		}
+		return pair
+	}
+	pair := build()
+	fmt.Fprintf(os.Stderr, " affine8[%dB]", pair.Bytes())
+	return append(list, method{"affine8", func() { pair.Mul(p.c) }, 1}, method{"affine8-cold", func() { build().Mul(p.c) }, 1})
+}

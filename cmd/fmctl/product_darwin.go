@@ -17,7 +17,7 @@ var (
 	leftFile   = flag.String("a", "", "left matrix: raw little-endian float32")
 	rightFile  = flag.String("b", "", "right matrix: raw little-endian float32")
 	resultFile = flag.String("out", "", "result file, must not already exist")
-	format     = flag.String("format", "auto", "auto, memory, dense, stripe, dict, fused, combined, patch, compact, wide, adaptive, packed, dsp, scaled8, dsp-slab, scaled8-slab, adaptive24, row16, row16-combined, ternary or signs")
+	format     = flag.String("format", "auto", "auto, memory, dense, stripe, dict, fused, combined, patch, compact, wide, adaptive, packed, dsp, scaled8, dsp-slab, scaled8-slab, adaptive24, row16, row16-combined, ternary, signs, affine8 or affine8-slab")
 	validate   = flag.Bool("verify", false, "verify every result against float64 on the Mac")
 	jsonOutput = flag.Bool("json", false, "emit one JSON record for plan or mul")
 )
@@ -147,6 +147,8 @@ func plan() error {
 }
 func minimumVersion(choice string) uint32 {
 	switch choice {
+	case "affine8", "affine8-slab":
+		return 21
 	case "ternary", "signs":
 		return 19
 	case "row16", "literal-row16", "row16-combined":
