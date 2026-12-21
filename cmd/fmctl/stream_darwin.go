@@ -16,12 +16,17 @@ type transferTimes struct {
 	Command      time.Duration `json:"command_ns"`
 	Returned     int           `json:"returned_bytes"`
 	PackedChunks int           `json:"packed_chunks"`
+	Reused       int           `json:"reused_bytes,omitempty"`
 	Download     time.Duration `json:"download_ns,omitempty"`
 }
 
 // The monitor checks each frame. The id guards against stale responses, while
 // the rolling output sum verifies the order after reassembling the fragments.
 func (times *transferTimes) bulkProduct(p io.ReadWriter, req []byte, count int, limit time.Duration) ([]byte, error) {
+	return times.streamProduct(p, req, count, limit, nil)
+}
+
+func (times *transferTimes) streamProduct(p io.ReadWriter, req []byte, count int, limit time.Duration, prior *retainedLeft) ([]byte, error) {
 	if len(req) < 24 || len(req) > 129<<20 || count <= 0 || count > 1<<24 {
 		return nil, fmt.Errorf("exceeds streamed memory limits")
 	}
@@ -30,8 +35,23 @@ func (times *transferTimes) bulkProduct(p io.ReadWriter, req []byte, count int, 
 	previous := readLimit
 	defer func() { readLimit = previous }()
 	readLimit = 4 * time.Second
-	send := stage("upload bytes", len(req))
-	for start := 0; start < len(req); {
+	var next retainedLeft
+	offset := 0
+	times.Reused = 0
+	if prior != nil {
+		var err error
+		next, err = leftOf(req, id)
+		if err != nil {
+			return nil, err
+		}
+		offset, err = prior.resume(p, req, next)
+		if err != nil {
+			return nil, err
+		}
+		times.Reused = max(0, offset-24)
+	}
+	send := stage("upload bytes", len(req)-offset)
+	for start := offset; start < len(req); {
 		end := min(start+4064, len(req))
 		input := append(words(18, id, uint32(len(req)), uint32(start)), req[start:end]...)
 		ack, err := retryProduct(p, input)
@@ -42,7 +62,7 @@ func (times *transferTimes) bulkProduct(p io.ReadWriter, req []byte, count int, 
 			return nil, fmt.Errorf("stream upload acknowledgement at %d", start)
 		}
 		start = end
-		send.advance(end)
+		send.advance(end - offset)
 	}
 	uploaded := time.Now()
 	times.Upload = uploaded.Sub(started)
@@ -101,5 +121,11 @@ func (times *transferTimes) bulkProduct(p io.ReadWriter, req []byte, count int, 
 		return nil, fmt.Errorf("reassembled product checksum mismatch")
 	}
 	times.Download = time.Since(computed)
+	if prior != nil {
+		if word(meta, 3) < 28 {
+			return nil, fmt.Errorf("reusing A requires app v28 or later")
+		}
+		*prior = next
+	}
 	return reply, nil
 }

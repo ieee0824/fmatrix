@@ -2,12 +2,13 @@ package main
 
 import (
 	"flag"
+	fm "fmatrix"
 	"fmt"
 	"io"
 )
 
 var tileMiB = flag.Int("tile-mib", 0, "choose an output grid by the MiB budget for a request plus its uncompressed result")
-var fitEncoded = flag.Bool("tile-packed", false, "size column bands by exact compressed panel costs with -tile-mib and a combined dictionary format")
+var fitEncoded = flag.Bool("tile-packed", false, "size column bands by exact compressed panel costs with -tile-mib and a combined dictionary or adaptive FP32 panels")
 
 const requestHeader = 24
 
@@ -97,19 +98,24 @@ func (codec bandCodec) columns(r io.ReaderAt, a []float32, h, k, n, capCols, bud
 		}
 		return bands, nil
 	}
-	if codec.dict == nil || (*format != "combined" && *format != "row16-combined" && *format != "patch16-combined") {
-		return nil, fmt.Errorf("-tile-packed requires combined, row16-combined or patch16-combined")
-	}
-	// A single dummy column gives the exact prefix length, including
-	// all dictionary tables, padding, and sparse corrections.
-	test := problem{a, make([]float32, k), h, k, 1, *span, *width}
-	probe, _, ok := codec.encode(test)
-	if !ok {
-		return nil, fmt.Errorf("left dictionary does not fit %s", *format)
-	}
-	left := requestHeader + 4 + int(word(probe, 6))
-	if *format == "patch16-combined" {
-		left += 4 + 8*int(word(probe, 7))
+	var left int
+	if codec.compact != nil {
+		left = requestHeader + 4 + codec.compact.Bytes()
+	} else {
+		if codec.dict == nil || (*format != "combined" && *format != "row16-combined" && *format != "patch16-combined") {
+			return nil, fmt.Errorf("-tile-packed requires a combined dictionary or adaptive FP32 panels")
+		}
+		// A single dummy column gives the exact prefix length, including
+		// all dictionary tables, padding, and sparse corrections.
+		test := problem{a, make([]float32, k), h, k, 1, *span, *width}
+		probe, _, ok := codec.encode(test)
+		if !ok {
+			return nil, fmt.Errorf("left dictionary does not fit %s", *format)
+		}
+		left = requestHeader + 4 + int(word(probe, 6))
+		if *format == "patch16-combined" {
+			left += 4 + 8*int(word(probe, 7))
+		}
 	}
 	var sizes []int
 	for j := 0; j < n; j += 256 {
@@ -117,6 +123,10 @@ func (codec bandCodec) columns(r io.ReaderAt, a []float32, h, k, n, capCols, bud
 		b, err := readColumns(r, k, n, j, w)
 		if err != nil {
 			return nil, err
+		}
+		if codec.compact != nil {
+			sizes = append(sizes, fm.AdaptiveRightPanelBytes(b, k, w)...)
+			continue
 		}
 		cost, ok := codec.dict.PiRightPanelBytes(b, w)
 		if !ok {

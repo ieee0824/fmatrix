@@ -122,7 +122,7 @@ func prepare(p io.ReadWriter) (calculation, error) {
 	return calculation{x, req, choice, time.Since(t)}, nil
 }
 func usesStream(size, m, k, n int) bool {
-	return *stream || *packOutput || size > 0x7ffff8 || m*k*n > 2000000000 || 16+4*m*n > 8<<20
+	return *stream || *packOutput || *reuseLeft || size > 0x7ffff8 || m*k*n > 2000000000 || 16+4*m*n > 8<<20
 }
 
 type productPlan struct {
@@ -263,6 +263,10 @@ func product(p io.ReadWriter) error {
 // execute handles a single request. Tiled and ordinary products follow
 // exactly the same transfer, device limit and independent verification path.
 func (job calculation) execute(p io.ReadWriter, res *productResult) ([]byte, error) {
+	return job.executeWith(p, res, nil)
+}
+
+func (job calculation) executeWith(p io.ReadWriter, res *productResult, prior *retainedLeft) ([]byte, error) {
 	x, req, choice, prep := job.problem, job.req, job.choice, job.prep
 	m, k, n := x.m, x.k, x.n
 	readLimit = 4 * time.Second
@@ -276,7 +280,7 @@ func (job calculation) execute(p io.ReadWriter, res *productResult) ([]byte, err
 	var e error
 	if res.Stream {
 		limit := 4*time.Second + time.Duration(m*k*n)*35*time.Nanosecond
-		reply, e = res.bulkProduct(p, req, m*n, limit)
+		reply, e = res.streamProduct(p, req, m*n, limit, prior)
 	} else {
 		phase("uploading to RAM")
 		if e = store(p, 0, req); e != nil {

@@ -10,13 +10,16 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 )
 
 var tileCols = flag.Int("tile-cols", 0, "split file products into this many output columns per USB request")
 var tileRows = flag.Int("tile-rows", 0, "split file products into this many output rows per USB request")
 
-func tiled() bool { return *tileCols != 0 || *tileRows != 0 || *tileMiB != 0 || *fitEncoded }
+func tiled() bool {
+	return *tileCols != 0 || *tileRows != 0 || *tileMiB != 0 || *fitEncoded || *reuseLeft
+}
 
 type tileProduct struct {
 	Row   int `json:"first_row,omitempty"`
@@ -31,6 +34,8 @@ type tiledResult struct {
 	Input      int           `json:"input_bytes"`
 	Output     int           `json:"output_bytes"`
 	Encoded    int64         `json:"encoded_bytes"`
+	Sent       int64         `json:"sent_payload_bytes,omitempty"`
+	Reused     int64         `json:"reused_bytes,omitempty"`
 	PeakInput  int           `json:"max_request_bytes"`
 	PeakOutput int           `json:"max_product_bytes"`
 	PeakData   int           `json:"max_request_plus_product_bytes"`
@@ -91,19 +96,31 @@ func putColumns(w io.WriterAt, data []byte, m, n, start, width int) error {
 // its encoding depends only on A. General auto and memory choices may
 // vary per tile and so go through the usual two-input planner.
 type bandCodec struct {
-	dict   *fm.Dictionary
-	encode func(problem) ([]byte, string, bool)
+	dict    *fm.Dictionary
+	compact *fm.Compact
+	encode  func(problem) ([]byte, string, bool)
 }
 
 func tileEncoder(a []float32, m, k int, format string, version uint32) bandCodec {
 	var d *fm.Dictionary
+	var left *fm.Compact
 	switch format {
 	case "patch16", "patch16-combined":
 		d = fm.Patch(a, m, k, *span)
 	case "row16-combined", "combined":
 		d = fm.Compress(a, m, k, *width)
+	default:
+		if leftFirst(modes[format]) {
+			left = fm.PackLeftAdaptive(a, m, k)
+		}
 	}
 	encode := func(x problem) ([]byte, string, bool) {
+		if left != nil {
+			b := fm.PackRightAdaptive(x.b, k, x.n)
+			req := words(modes[format], uint32(m), uint32(k), uint32(x.n), 1, 0, uint32(left.Bytes()))
+			req = slices.Grow(req, left.Bytes()+b.Bytes())
+			return b.AppendTo(left.AppendTo(req)), format, true
+		}
 		if d == nil {
 			return x.chooseFor(format, version)
 		}
@@ -119,7 +136,7 @@ func tileEncoder(a []float32, m, k int, format string, version uint32) bandCodec
 		}
 		return req, format, ok
 	}
-	return bandCodec{d, encode}
+	return bandCodec{dict: d, compact: left, encode: encode}
 }
 
 // Publish a complete file without ever replacing a pre-existing path.
@@ -230,9 +247,20 @@ func tiledProduct(p io.ReadWriter) error {
 		return err
 	}
 	defer right.Close()
-	version, err := appVersion(p, *format)
+	probe := *format
+	if *reuseLeft {
+		if !leftFirst(modes[*format]) {
+			return fmt.Errorf("-tile-reuse requires a fixed format with compressed A first, such as patch16-combined")
+		}
+		// Some eligible formats predate mandatory version queries.
+		probe = "auto"
+	}
+	version, err := appVersion(p, probe)
 	if err != nil {
 		return err
+	}
+	if *reuseLeft && version < 28 {
+		return fmt.Errorf("-tile-reuse requires application v28 or later")
 	}
 	var out *os.File
 	if p != nil {
@@ -277,7 +305,10 @@ func tiledProduct(p io.ReadWriter) error {
 	if *jsonOutput {
 		return json.NewEncoder(os.Stdout).Encode(result)
 	}
-	fmt.Printf("tiles=%d input=%d bytes sent_payload=%d bytes output=%d bytes largest_request_plus_product=%d bytes\n", result.count, result.Input, result.Encoded, result.Output, result.PeakData)
+	fmt.Printf("tiles=%d input=%d bytes sent_payload=%d bytes output=%d bytes largest_request_plus_product=%d bytes\n", result.count, result.Input, result.Encoded-result.Reused, result.Output, result.PeakData)
+	if *reuseLeft {
+		fmt.Printf("encoded=%d bytes reused=%d bytes\n", result.Encoded, result.Reused)
+	}
 	if p != nil {
 		fmt.Printf("Pi=%d us transfer+compute=%s verified=%d sha256=%s\n", result.DeviceUS, result.Elapsed, result.Verified, result.SHA256)
 	}
@@ -296,6 +327,10 @@ func (result *tiledResult) band(p io.ReadWriter, out io.WriterAt, r io.ReaderAt,
 	}
 	if *fitEncoded {
 		result.Layout += time.Since(t)
+	}
+	var prior *retainedLeft
+	if *reuseLeft {
+		prior = new(retainedLeft)
 	}
 	for _, band := range bands {
 		start, w := band.first, band.width
@@ -326,7 +361,7 @@ func (result *tiledResult) band(p io.ReadWriter, out io.WriterAt, r io.ReaderAt,
 		tile := tileProduct{Row: row, Start: start, productResult: productResult{productPlan: plan, Prepare: time.Since(t)}}
 		if p != nil {
 			job := calculation{x, req, choice, tile.Prepare}
-			data, err := job.execute(p, &tile.productResult)
+			data, err := job.executeWith(p, &tile.productResult, prior)
 			if err != nil {
 				return fmt.Errorf("columns %d..%d: %w", start+1, start+w, err)
 			}
@@ -341,6 +376,17 @@ func (result *tiledResult) band(p io.ReadWriter, out io.WriterAt, r io.ReaderAt,
 			result.Returned += tile.Returned
 			result.Elapsed += tile.Elapsed
 			result.DeviceUS += uint64(tile.DeviceUS)
+		} else if prior != nil {
+			next, err := leftOf(req, 0)
+			if err != nil {
+				return err
+			}
+			offset, err := prior.resume(nil, req, next)
+			if err != nil {
+				return err
+			}
+			tile.Reused = max(0, offset-requestHeader)
+			*prior = next
 		}
 		result.count++
 		if *jsonOutput {
@@ -350,6 +396,10 @@ func (result *tiledResult) band(p io.ReadWriter, out io.WriterAt, r io.ReaderAt,
 		result.PeakOutput = max(result.PeakOutput, plan.Output)
 		result.PeakData = max(result.PeakData, len(req)+plan.Output)
 		result.Encoded += int64(plan.Encoded)
+		if prior != nil {
+			result.Reused += int64(tile.Reused)
+			result.Sent = result.Encoded - result.Reused
+		}
 		result.Prepare += tile.Prepare
 	}
 	return nil
