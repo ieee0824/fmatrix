@@ -15,22 +15,27 @@ import (
 	"unsafe"
 )
 
-func init() { exactDoubleProduct = verifyByteProduct }
+func init() { exactDoubleProduct = verifyByteBands }
 
 // Up to 8192 terms, each bounded by 255^2, are exact in FP64 in any
 // summation order. Compare directly as doubles, without rounding the
 // independent result to FP32. All products outside this subset and all
 // discrepancies are checked by the ordinary scalar FP64 error code.
 func verifyByteProduct(reply []byte, x problem) bool {
-	m, k, n := x.m, x.k, x.n
-	if min(m, k, n) < 1 || max(m, k, n) > 8192 || len(reply) != 16+4*m*n || len(x.a) != m*k || len(x.b) != k*n {
+	if len(x.a) != x.m*x.k {
 		return false
 	}
-	for _, src := range [][]float32{x.a, x.b} {
-		for _, v := range src {
-			if !(v >= -255 && v <= 255) || float32(int(v)) != v {
-				return false
-			}
+	return verifyByteBands(reply, x, newCheckBand(x, nil))
+}
+
+func verifyByteBands(reply []byte, x problem, source *checkBand) bool {
+	m, k, n := x.m, x.k, x.n
+	if min(m, k, n) < 1 || max(m, k, n) > 8192 || len(reply) != 16+4*m*n || len(x.b) != k*n {
+		return false
+	}
+	for _, v := range x.b {
+		if !(v >= -255 && v <= 255) || float32(int(v)) != v {
+			return false
 		}
 	}
 	runtime.LockOSThread()
@@ -38,7 +43,7 @@ func verifyByteProduct(reply []byte, x problem) bool {
 	if C.BLASSetThreading(C.BLAS_THREADING_SINGLE_THREADED) != 0 {
 		return false
 	}
-	const batch = 128
+	const batch = checkRows
 	a := make([]float64, min(batch, m)*k)
 	b := make([]float64, k*n)
 	c := make([]float64, min(batch, m)*n)
@@ -48,7 +53,14 @@ func verifyByteProduct(reply []byte, x problem) bool {
 	progress := stage("checked rows", m)
 	for start := 0; start < m; start += batch {
 		h := min(batch, m-start)
-		for i, v := range x.a[start*k : (start+h)*k] {
+		rows, err := source.read(start, h)
+		if err != nil {
+			return false
+		}
+		for i, v := range rows {
+			if !(v >= -255 && v <= 255) || float32(int(v)) != v {
+				return false
+			}
 			a[i] = float64(v)
 		}
 		C.cblas_dgemm(C.CblasRowMajor, C.CblasNoTrans, C.CblasNoTrans, C.int(h), C.int(n), C.int(k),

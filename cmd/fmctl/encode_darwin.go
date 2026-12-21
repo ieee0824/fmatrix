@@ -154,6 +154,15 @@ func (x problem) choose(format string) ([]byte, string, bool) {
 }
 func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool) {
 	switch format {
+	case "consensus":
+		if version < 27 {
+			return nil, "", false
+		}
+		p, ok := fm.PackPatchConsensus(x.a, x.m, x.k, x.span, consensusWidth(version))
+		if !ok {
+			return nil, "", false
+		}
+		return consensusCodec(p).encode(x)
 	case "dense":
 		format = "vfp"
 	case "dict":

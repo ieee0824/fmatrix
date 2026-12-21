@@ -105,7 +105,6 @@ type bandCodec struct {
 
 func tileEncoder(a []float32, m, k int, format string, version uint32) bandCodec {
 	var d *fm.Dictionary
-	var patch *fm.PatchLeft
 	var left *fm.Compact
 	var quad *fm.Panel4Left
 	switch format {
@@ -114,10 +113,8 @@ func tileEncoder(a []float32, m, k int, format string, version uint32) bandCodec
 		if format == "patch8" || format == "patch8-combined" || format == "patch8-vector" || format == "patch8-scalar" {
 			bits = 8
 		}
-		patch, _ = fm.Patch(a, m, k, *span).PackPatchLeft(bits)
-		if patch == nil {
-			return bandCodec{encode: func(problem) ([]byte, string, bool) { return nil, format, false }}
-		}
+		patch, _ := fm.Patch(a, m, k, *span).PackPatchLeft(bits)
+		return patchCodec(patch, format)
 	case "panel4", "panel4-24":
 		quad, _ = fm.PackPiPanel4Left(a, m, k, format == "panel4-24")
 	case "row16-combined", "combined":
@@ -128,11 +125,6 @@ func tileEncoder(a []float32, m, k int, format string, version uint32) bandCodec
 		}
 	}
 	encode := func(x problem) ([]byte, string, bool) {
-		if patch != nil {
-			req := words(modes[format], uint32(m), uint32(k), uint32(x.n), 1, 0)
-			req, ok := patch.AppendPi(req, x.b, x.n, format != "patch8" && format != "patch16")
-			return req, format, ok
-		}
 		if quad != nil {
 			req := words(modes[format], uint32(m), uint32(k), uint32(x.n), 1, 0)
 			req, ok := quad.AppendPi(req, x.b, x.n)
@@ -157,7 +149,7 @@ func tileEncoder(a []float32, m, k int, format string, version uint32) bandCodec
 		}
 		return req, format, ok
 	}
-	return bandCodec{dict: d, patch: patch, compact: left, quad: quad, encode: encode}
+	return bandCodec{dict: d, compact: left, quad: quad, encode: encode}
 }
 
 // Publish a complete file without ever replacing a pre-existing path.
@@ -273,7 +265,7 @@ func tiledProduct(p io.ReadWriter) error {
 	defer right.Close()
 	probe := *format
 	if *reuseLeft {
-		if !leftFirst(modes[*format]) {
+		if *format != "consensus" && !leftFirst(modes[*format]) {
 			return fmt.Errorf("-tile-reuse requires a fixed format with A first, such as patch16-combined")
 		}
 		// Some eligible formats predate mandatory version queries.
@@ -309,15 +301,20 @@ func tiledProduct(p io.ReadWriter) error {
 	for row := 0; row < m; row += height {
 		h := min(height, m-row)
 		window := io.NewSectionReader(left, int64(4*row*k), int64(4*h*k))
-		a, err := readColumns(window, h, k, 0, k)
+		codec, a, prep, err := readBand(window, h, k, *format, version)
 		if err != nil {
 			return fmt.Errorf("left rows %d..%d: %w", row+1, row+h, err)
+		}
+		result.Prepare += prep
+		var original io.ReaderAt
+		if a == nil {
+			original = window
 		}
 		var dst io.WriterAt
 		if out != nil {
 			dst = io.NewOffsetWriter(out, int64(4*row*n))
 		}
-		if err := result.band(p, dst, right, a, row, h, size, version); err != nil {
+		if err := result.band(p, dst, right, original, a, row, h, size, codec); err != nil {
 			return fmt.Errorf("rows %d..%d: %w", row+1, row+h, err)
 		}
 	}
@@ -345,12 +342,9 @@ func tiledProduct(p io.ReadWriter) error {
 	return nil
 }
 
-func (result *tiledResult) band(p io.ReadWriter, out io.WriterAt, r io.ReaderAt, a []float32, row, m, size int, version uint32) error {
+func (result *tiledResult) band(p io.ReadWriter, out io.WriterAt, r, original io.ReaderAt, a []float32, row, m, size int, codec bandCodec) error {
 	k, n := result.K, result.N
 	t := time.Now()
-	codec := tileEncoder(a, m, k, *format, version)
-	result.Prepare += time.Since(t)
-	t = time.Now()
 	bands, err := codec.columns(r, a, m, k, n, size, result.Budget)
 	if err != nil {
 		return err
@@ -391,7 +385,7 @@ func (result *tiledResult) band(p io.ReadWriter, out io.WriterAt, r io.ReaderAt,
 		tile := tileProduct{Row: row, Start: start, productResult: productResult{productPlan: plan, Prepare: time.Since(t)}}
 		if p != nil {
 			job := calculation{x, req, choice, tile.Prepare}
-			data, err := job.executeWith(p, &tile.productResult, prior)
+			data, err := job.executeWith(p, &tile.productResult, prior, original)
 			if err != nil {
 				return fmt.Errorf("columns %d..%d: %w", start+1, start+w, err)
 			}

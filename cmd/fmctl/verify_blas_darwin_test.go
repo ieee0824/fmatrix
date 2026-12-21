@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"math"
 	"testing"
 )
@@ -28,6 +29,16 @@ func TestExactDoubleReference(t *testing.T) {
 	}
 	if !verifyByteProduct(r, x) {
 		t.Fatal("independent product did not match")
+	}
+	original := floats(nil, x.a)
+	file := x
+	file.a = nil
+	if !verifyByteBands(r, file, newCheckBand(file, bytes.NewReader(original))) {
+		t.Fatal("reader reference")
+	}
+	le.PutUint32(original[len(original)-4:], math.Float32bits(251))
+	if verifyByteBands(r, file, newCheckBand(file, bytes.NewReader(original))) {
+		t.Fatal("reference ignored final row")
 	}
 	r[len(r)-4] ^= 1
 	if verifyByteProduct(r, x) {
