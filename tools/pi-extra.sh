@@ -24,9 +24,19 @@ digits=stripe,packed,dsp,dsp-slab,scaled8,scaled8-slab
 panels=stripe,packed,wide,adaptive,adaptive24
 bits=stripe,packed,dsp,dsp-slab,ternary,signs
 paired=stripe,packed,literal-fused,fused,literal-row16,row16
+quad=stripe,packed,adaptive24,scalar4,vector4,scalar4-24,vector4-24
+image=stripe,packed,scalar4,vector4,affine8-slab,csr8,pair8-full,pair8
 for name do
  case "$name" in
  ref-before|ref-after) profile random 91 128 packed 6 ;;
+ quad) profile random 91 7x13x5,31x63x19,37x127x273,128,256,512,768 "$quad" 6 ;;
+ quad-spread) profile spread 109 256,512 "$quad" 6 ;;
+ quad-axes) profile axes 167 256,512,768 packed,scalar4,vector4,scaled8-slab,adaptive24,vector4-24 6 ;;
+ quad-mnist) profile mnist 701 1024x784x1024 "$image" 6 ;;
+ quad-cross) profile mnist-cross 701 1024x784x1024 "$image" 6 ;;
+ check-pmu) record -pmu -shapes 32,256,1024 -only packed,vector4,row16 -rounds 2 -seed 271 -vocab 8 -span 64 large ;;
+ size24) record -pmu -shapes 8,16,20,24,28,32,36,40,48,64,96,128,192,256,384,512,768,1024 -only "$paired",scalar4,vector4 -rounds 6 -seed 271 -vocab 8 -span 64 large ;;
+ xl24) record -pmu -shapes 2048,4096 -only "$paired",scalar4,vector4 -rounds 6 -seed 271 -vocab 8 -span 64 large ;;
  axes) profile axes 167 16,31x63x19,64,128,256,512,768 vfp,stripe,packed,adaptive,scaled8,scaled8-slab 6 ;;
  bytes) profile bytes 31 31x63x19,128,256,512,7x8192x9 "$digits" 8 ;;
  digits) profile digits 31 1797x64x16,1797x64x256 "$digits" 8 ;;

@@ -40,7 +40,7 @@ def suite(client="build/fmctl"):
         with board(img, client=client) as run:
             assert "generation=1" in run("check").stderr
             print("PASS check and virtual SD boot, no USB timings", flush=True)
-            all_formats = "auto memory dense stripe dict fused combined patch compact wide adaptive packed dsp scaled8 dsp-slab scaled8-slab adaptive24 row16 row16-combined affine8 affine8-slab".split()
+            all_formats = "auto memory dense stripe dict fused combined patch compact wide adaptive packed dsp scaled8 dsp-slab scaled8-slab adaptive24 row16 row16-combined affine8 affine8-slab scalar4 vector4 scalar4-24 vector4-24".split()
             for stream in [False, True]:
                 products(run, folder, 64, 64, 64, all_formats, stream)
                 flags = ["-pack-output"] if stream else []
@@ -75,7 +75,8 @@ def suite(client="build/fmctl"):
                 ("gain", "131x1103x11", "fused,row16,row16-combined,literal-row16"),
                 ("gain", "149x519x9", "fused,row16,row16-combined,literal-row16"),
                 ("spread", "31x63x19", "compact,compact32,wide,adaptive,adaptive24"),
-                ("random", "37x127x273", "adaptive,adaptive24"),
+                ("random", "37x127x273", "packed,adaptive,adaptive24,scalar4,vector4,scalar4-24,vector4-24"),
+                ("spread", "19x65x9", "packed,adaptive24,scalar4,vector4,scalar4-24,vector4-24"),
                 ("bytes", "31x63x19", "dsp,dsp-slab"),
                 ("axes", "31x63x19", "packed,adaptive,scaled8,scaled8-slab"),
                 ("axes", "23x197x131", "scaled8,scaled8-slab"),

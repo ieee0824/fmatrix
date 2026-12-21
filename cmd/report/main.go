@@ -13,11 +13,11 @@ import (
 )
 
 var (
-	baseline  = flag.String("base", "vfp", "vfp, stripe, packed or best")
+	baseline  = flag.String("base", "vfp", "vfp, stripe, packed, scalar4, vector4 or best")
 	control   = flag.String("control", "literal", "literal, literal-fused, literal-row16, fused or scaled")
 	candidate = flag.String("candidate", "scaled", "scaled, fused or row16")
 )
-var labels = map[string]string{"best": "最速の非圧縮", "vfp": "VFP", "stripe": "32列VFP", "packed": "256列VFP", "literal": "通常辞書", "scaled": "倍率共有", "fused": "一括合成", "literal-fused": "通常辞書一括", "row16": "16ビット倍率共有", "literal-row16": "16ビット通常辞書"}
+var labels = map[string]string{"best": "最速の非圧縮", "vfp": "VFP", "stripe": "32列VFP", "packed": "256列VFP", "scalar4": "4×4 VFP", "vector4": "4×4 短ベクトル", "literal": "通常辞書", "scaled": "倍率共有", "fused": "一括合成", "literal-fused": "通常辞書一括", "row16": "16ビット倍率共有", "literal-row16": "16ビット通常辞書"}
 
 type sample struct{ enc, us, size float64 }
 type series struct {
@@ -50,7 +50,7 @@ func read(files []string) ([]series, string) {
 		x, e := csv.NewReader(f).ReadAll()
 		must(e)
 		must(f.Close())
-		if len(x) < 2 || len(x[0]) != 15 || x[0][10] != "multiply_us" {
+		if len(x) < 2 || (len(x[0]) != 15 && len(x[0]) != 22) || x[0][10] != "multiply_us" {
 			panic(file)
 		}
 		for _, row := range x[1:] {
@@ -85,7 +85,7 @@ func read(files []string) ([]series, string) {
 		base := *baseline
 		if base == "best" {
 			best := math.Inf(1)
-			for _, name := range []string{"vfp", "stripe", "packed"} {
+			for _, name := range []string{"vfp", "stripe", "packed", "scalar4", "vector4"} {
 				if _, ok := rounds[0][name]; !ok {
 					continue
 				}
@@ -135,7 +135,7 @@ func main() {
 	if flag.NArg() < 1 {
 		panic("pass paths to the large-mode CSV files")
 	}
-	if !slices.Contains([]string{"vfp", "stripe", "packed", "best"}, *baseline) || !slices.Contains([]string{"scaled", "fused", "row16"}, *candidate) || !slices.Contains([]string{"literal", "literal-fused", "literal-row16", "scaled", "fused"}, *control) || *candidate == *control {
+	if !slices.Contains([]string{"vfp", "stripe", "packed", "scalar4", "vector4", "best"}, *baseline) || !slices.Contains([]string{"scaled", "fused", "row16"}, *candidate) || !slices.Contains([]string{"literal", "literal-fused", "literal-row16", "scaled", "fused"}, *control) || *candidate == *control {
 		panic("bad comparison")
 	}
 	rows, fixture := read(flag.Args())

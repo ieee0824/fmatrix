@@ -22,7 +22,7 @@ func TestEncoders(t *testing.T) {
 	}
 	for _, method := range benchNames {
 		req, left, ok := x.encode(method, 3)
-		if method == "ternary" || method == "signs" || modes[method] >= 31 {
+		if method == "ternary" || method == "signs" || modes[method] >= 31 && modes[method] <= 34 {
 			if ok {
 				t.Fatal("accepted unrepresentable data")
 			}
@@ -248,5 +248,28 @@ func TestPairedSelection(t *testing.T) {
 	}
 	if _, selected, ok := x.chooseFor("memory", 22); !ok || minimumVersion(selected) > 22 {
 		t.Fatal(selected)
+	}
+}
+
+func TestQuadPayloadEquivalence(t *testing.T) {
+	const m, k, n = 37, 127, 273
+	rng := rand.New(rand.NewPCG(239, 561))
+	x := problem{make([]float32, m*k), make([]float32, k*n), m, k, n, 64, 32}
+	for _, v := range [][]float32{x.a, x.b} {
+		for i := range v {
+			v[i] = rng.Float32() - .5
+		}
+	}
+	for i, name := range []string{"scalar4", "vector4", "scalar4-24", "vector4-24"} {
+		control := "packed"
+		if i >= 2 {
+			control = "adaptive24"
+		}
+		raw, ref, valid := x.encode(control, 1)
+		req, selected, ok := x.choose(name)
+		_, left, _ := x.encode(name, 1)
+		if !ok || !valid || name != selected || minimumVersion(name) != 24 || word(req, 0) != uint32(35+i) || ref != left || !slices.Equal(raw[4:], req[4:]) {
+			t.Fatal(name, control, left, ref)
+		}
 	}
 }

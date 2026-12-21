@@ -51,6 +51,8 @@ def report(before, trials, after):
     methods = {"stripe", "packed", "literal-fused", "fused"}
     if int(version) >= 18:
         methods.update(("row16", "literal-row16"))
+    if int(version) >= 24:
+        methods.update(("scalar4", "vector4"))
     groups = defaultdict(list)
     seen = set()
     for r in trials:

@@ -168,7 +168,7 @@ func start() error {
 	flag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "fmctl [options] status | check | ram | install | reboot | plan | mul | bench | large")
 		fmt.Fprintln(os.Stderr, "bench -only choices:", benchNames)
-		fmt.Fprintln(os.Stderr, "large -only choices: vfp literal scaled fused stripe literal-fused packed row16 literal-row16")
+		fmt.Fprintln(os.Stderr, "large -only choices: vfp literal scaled fused stripe literal-fused packed row16 literal-row16 scalar4 vector4")
 		flag.PrintDefaults()
 	}
 	flag.Parse()

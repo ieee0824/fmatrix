@@ -187,7 +187,7 @@ func process(out io.Writer, name string) {
 			// Pick once per shape, not once per pair: compare with the fastest
 			// median among the available uncompressed kernels on the same board.
 			best := math.Inf(1)
-			for _, b := range []string{"vfp", "stripe", "packed", "panel", "ijk", "ikj"} {
+			for _, b := range []string{"vfp", "stripe", "packed", "scalar4", "vector4", "panel", "ijk", "ikj"} {
 				var times []float64
 				for _, z := range g[b] {
 					times = append(times, z.us)

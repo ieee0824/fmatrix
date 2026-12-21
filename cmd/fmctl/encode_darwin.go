@@ -15,6 +15,7 @@ var modes = map[string]uint32{
 	"row16": 24, "literal-row16": 24, "row16-combined": 25, "ternary": 26, "signs": 27, "affine8": 29, "affine8-slab": 30,
 	"csr8": 31, "tile8": 32, "tile8-16": 32, "tile8-64": 32, "tile8-128": 32, "tile8-separate": 32,
 	"pair8": 33, "pair8-full": 34,
+	"scalar4": 35, "vector4": 36, "scalar4-24": 37, "vector4-24": 38,
 }
 
 type problem struct {
@@ -82,9 +83,9 @@ func (x problem) encode(name string, reps int) ([]byte, int, bool) {
 	case "dsp", "dsp-slab":
 		req, ok = fm.AppendBytes(req, x.a, x.b, m, k, n)
 		return req, ((m + 1) &^ 1) * ((k + 3) &^ 3), ok
-	case "compact", "compact32", "wide", "adaptive", "adaptive24":
+	case "compact", "compact32", "wide", "adaptive", "adaptive24", "scalar4-24", "vector4-24":
 		left, right := fm.PackLeft, fm.PackRight
-		if name == "adaptive" || name == "adaptive24" {
+		if name == "adaptive" || name == "adaptive24" || name == "scalar4-24" || name == "vector4-24" {
 			left, right = fm.PackLeftAdaptive, fm.PackRightAdaptive
 		}
 		a, b := left(x.a, m, k), right(x.b, k, n)
@@ -96,7 +97,7 @@ func (x problem) encode(name string, reps int) ([]byte, int, bool) {
 		return fm.Compress(x.a, m, k, x.width).AppendPiRow16Combined(req, x.b, n)
 	case "combined":
 		return fm.Compress(x.a, m, k, x.width).AppendPiCombined(req, x.b, n)
-	case "ijk", "ikj", "panel", "vfp", "stripe", "packed":
+	case "ijk", "ikj", "panel", "vfp", "stripe", "packed", "scalar4", "vector4":
 		req = slices.Grow(req, 4*(len(x.a)+len(x.b)))
 		req = floats(req, x.b)
 		return floats(req, x.a), 4 * len(x.a), true
@@ -133,7 +134,7 @@ func (x problem) encode(name string, reps int) ([]byte, int, bool) {
 // dictionary, then saves USB traffic where reversible panel coding pays.
 // memory explicitly tries all listed families and minimizes payload bytes.
 func (x problem) choose(format string) ([]byte, string, bool) {
-	return x.chooseFor(format, 23)
+	return x.chooseFor(format, 24)
 }
 func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool) {
 	switch format {
@@ -195,7 +196,7 @@ func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool)
 			return best, selected, true
 		}
 		format = selected
-	case "stripe", "packed", "fused", "patch", "dsp", "adaptive", "wide", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "row16-combined", "ternary", "signs", "affine8", "affine8-slab", "csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate", "pair8", "pair8-full":
+	case "stripe", "packed", "fused", "patch", "dsp", "adaptive", "wide", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "row16-combined", "ternary", "signs", "affine8", "affine8-slab", "csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate", "pair8", "pair8-full", "scalar4", "vector4", "scalar4-24", "vector4-24":
 	default:
 		return nil, "", false
 	}
