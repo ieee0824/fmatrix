@@ -81,7 +81,7 @@ def testapp(p):
   call(p,2,words(9,1,1,1,1,0,0,*fields),4)
  import random
  rng=random.Random(103)
- for m,k,n in [(2,2,2),(17,65,11),(31,129,32)]:
+ for m,k,n in [(2,2,2),(17,65,11),(31,129,32),(19,67,265)]:
   a=[rng.randrange(-5,6) for i in range(3*k)]
   b=[rng.randrange(-3,4) for i in range(k*n)]
   row=[a[i%3*k+j]*(-2 if i%2 else 1) for i in range(m) for j in range(k)]
@@ -97,10 +97,32 @@ def testapp(p):
   data=interleave([row[i*k:i*k+k] for i in range(m)])+interleave([b[j::n] for j in range(n)])
   reply=call(p,2,words(7,m,k,n,1,0)+data)
   assert list(struct.unpack('<%df'%(m*n),reply[16:]))==expect
-  for mode in (0,1,2,3,5,9,10):
+  for mode in (0,1,2,3,5,9,10,13):
    left=fp(row) if mode not in (3,9) else words(k,3)+fp(a)+words(*[(0xc0000000 if i%2 else 0x3f800000)|(i%3) for i in range(m)])
    reply=call(p,2,words(mode,m,k,n,2,0)+fp(b)+left)
    assert list(struct.unpack("<%df"%(m*n),reply[16:]))==expect,(mode,m,k,n,reply[:32])
+  # Make streams independently of Go. Rotate signed 8-, 16- and 24-bit
+  # records with inverse unit scales. Include right strips over 256 columns.
+  def record(x):
+   data=bytearray()
+   for r in range(0,len(x),64):
+    size=1+(r//64)%3
+    shift=(size-1)*8
+    data+=bytes([33+size,127-shift])
+    for v in x[r:r+64]:data+=(v<<shift).to_bytes(size,"little",signed=True)
+   return data
+  left,right=bytearray(),bytearray()
+  for off in range(0,k,64):
+   for i in range(0,m,16):
+    left+=record([row[r*k+l] for r in range(i,min(m,i+16)) for l in range(off,min(k,off+64))])
+   for j in range(0,n,8):
+    right+=record([b[l*n+q] for l in range(off,min(k,off+64)) for q in range(j,min(n,j+8))])
+  for mode in (6,12):
+   stream=words(mode,m,k,n,1,0,len(left))+left+right
+   reply=call(p,2,stream)
+   assert list(struct.unpack("<%df"%(m*n),reply[16:]))==expect
+   call(p,2,stream[:-1],4)
+   call(p,2,stream[:29]+bytes([0])+stream[30:],4)
   # Add positive and negative changes to two rows, including a final column.
   desc=words(k,3)+fp(a)+words(*[(0xc0000000 if i%2 else 0x3f800000)|(i%3) for i in range(m)])
   base=words(11,m,k,n,1,0)+fp(b)+words(len(desc))+desc
