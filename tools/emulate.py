@@ -83,6 +83,11 @@ def testapp(p):
    left=fp(row) if mode!=3 else words(k,3)+fp(a)+words(*[(0xc0000000 if i%2 else 0x3f800000)|(i%3) for i in range(m)])
    reply=call(p,2,words(mode,m,k,n,2,0)+fp(b)+left)
    assert reply[16:]==fp(expect),(mode,m,k,n,reply[:32])
+ # Constant panel records, routed via a resident input slot.
+ payload=words(4,4,16,8,3,0,5)+b'\0'+words(0x40000000)+b'\0'+words(0x40400000)+b'\0'+words(0x40400000)
+ assert call(p,2,words(16,0,0)+payload)==words(len(payload))
+ out=call(p,2,words(17,0,len(payload),3,0))
+ assert out[16:]==struct.pack('<32f',*([96.]*32))
  print('verified dense and compressed products',flush=True)
 if __name__=='__main__':
  with tempfile.TemporaryDirectory() as d:

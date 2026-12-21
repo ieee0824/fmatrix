@@ -89,27 +89,35 @@ static int dictionary(float*c,const u32*src,const u32*end,const float*b,u32 m,u3
  }
  return src==end;
 }
+#include "compact.h"
+#include "resident.h"
 // Request words: algorithm, m,k,n,repetitions,omit-output, then B and A.
 // Response: elapsed microseconds, repetitions, checksum of C, app version, C.
 __attribute__((section(".entry"))) u32 run(const byte *input,u32 len,byte *output,u32 cap){
- if(len<24||(len&3))return 0;
+ if(len>=4&&*(const u32*)input>=16){
+ u32 result=resident(&input,&len,output);
+ if(result!=1)return result;
+ }
+ if(len<24)return 0;
  const u32 *x=(const u32*)input;
  u32 mode=x[0],m=x[1],k=x[2],n=x[3],reps=x[4];
- if(!m||!k||!n||m>8192||k>8192||n>8192||!reps||reps>10000||mode>3)return 0;
- if(16+4*m*n>cap||len<24+4*k*n||(mode!=3&&len!=24+4*(m*k+k*n)))return 0;
+ if(!m||!k||!n||m>8192||k>8192||n>8192||!reps||reps>10000||mode>4)return 0;
+ if(16+4*m*n>cap)return 0;
+ if(mode<4&&((len&3)||len<24+4*k*n||(mode!=3&&len!=24+4*(m*k+k*n))))return 0;
  if((unsigned long long)m*n*k*reps>2000000000ULL)return 0;
- const float *b=(const float*)(x+6),*a=b+k*n;
+ const float *b=(const float*)(x+6),*a=mode==4?b:b+k*n;
  float *c=(float*)(output+16);
  u32 t=NOW;
  for(u32 i=0;i<reps;i++){
   if(mode==0)naive(c,a,b,m,k,n);
   if(mode==1)ikj(c,a,b,m,k,n);
   if(mode==2)panel(c,a,b,m,k,n);
+  if(mode==4&&!compact(c,input+24,input+len,m,k,n))return 0;
   if(mode==3&&!dictionary(c,(const u32*)a,(const u32*)(input+len),b,m,k,n))return 0;
   __asm__ volatile("":::"memory");
  }
  u32 *res=(u32*)output;
- res[0]=NOW-t;res[1]=reps;res[2]=0;res[3]=1;
+ res[0]=NOW-t;res[1]=reps;res[2]=0;res[3]=2;
  for(u32 i=0;i<m*n;i++)res[2]=res[2]*31+res[4+i];
  return x[5]?16:16+4*m*n;
 }

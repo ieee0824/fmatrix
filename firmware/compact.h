@@ -1,0 +1,53 @@
+// Counterpart to compact.go. Decode directly into bounded work panels.
+static const byte *expand(float *dst,u32 count,const byte *p,const byte *end){
+ u32 *out=(u32*)dst;
+ while(count){
+  u32 n=small(64,count);count-=n;
+  if(p==end)return 0;
+  u32 w=*p++;
+  if(!w){
+   if(end-p<4)return 0;
+   u32 value=p[0]|p[1]<<8|p[2]<<16|(u32)p[3]<<24;p+=4;
+   for(u32 j=0;j<n;j++)*out++=value;
+  }else if(w==32){
+   if((u32)(end-p)<4*n)return 0;
+   for(u32 j=0;j<n;j++){*out++=p[0]|p[1]<<8|p[2]<<16|(u32)p[3]<<24;p+=4;}
+  }else{
+   if(w>31||(u32)(end-p)<2+(n*w+7)/8)return 0;
+   u32 base=(u32)p[0]<<23,tz=p[1];p+=2;
+   if(tz>23)return 0;
+   u32 sign=1u<<(w-1),used=0;
+   unsigned long long bits=0;
+   for(u32 j=0;j<n;j++){
+    while(used<w){bits|=(unsigned long long)*p++<<used;used+=8;}
+    u32 q=(u32)bits;bits>>=w;used-=w;
+    *out++=(base+((q&(sign-1))<<tz))|((q&sign)<<(32-w));
+   }
+  }
+ }
+ return p;
+}
+static int compact(float*c,const byte*src,const byte*end,u32 m,u32 k,u32 n){
+ if(end-src<4)return 0;
+ u32 alen=*(const u32*)src;src+=4;
+ if(alen>(u32)(end-src))return 0;
+ const byte *bp=src+alen,*aend=bp;
+ float left[MR*KR],right[KR*NR];
+ clear(c,m*n);
+ for(u32 p=0;p<k;p+=KR){
+  u32 d=small(KR,k-p);
+  const byte *next=bp;
+  for(u32 i=0;i<m;i+=MR){
+   u32 h=small(MR,m-i);
+   src=expand(left,h*d,src,aend);if(!src)return 0;
+   next=bp;
+   for(u32 j=0;j<n;j+=NR){
+    u32 w=small(NR,n-j);
+    next=expand(right,d*w,next,end);if(!next)return 0;
+    tile(c+i*n+j,left,right,h,d,w,n);
+   }
+  }
+  bp=next;
+ }
+ return src==aend&&bp==end;
+}
