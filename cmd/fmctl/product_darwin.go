@@ -17,7 +17,7 @@ var (
 	leftFile   = flag.String("a", "", "left matrix: raw little-endian float32")
 	rightFile  = flag.String("b", "", "right matrix: raw little-endian float32")
 	resultFile = flag.String("out", "", "result file, must not already exist")
-	format     = flag.String("format", "auto", "auto, dense, stripe, dict, fused, patch, compact or dsp")
+	format     = flag.String("format", "auto", "auto, dense, stripe, dict, fused, patch, compact, wide, adaptive, packed or dsp")
 	validate   = flag.Bool("verify", false, "verify every result against float64 on the Mac")
 )
 
@@ -66,12 +66,15 @@ func product(p io.ReadWriter) error {
 	t := time.Now()
 	req := words(5, uint32(m), uint32(k), uint32(n), 1, 0)
 	switch *format {
-	case "auto", "dense", "dict", "fused", "stripe":
+	case "auto", "dense", "dict", "fused", "stripe", "packed":
 		var dict []byte
+		if *format == "packed" {
+			le.PutUint32(req, 13)
+		}
 		if *format == "stripe" {
 			le.PutUint32(req, 10)
 		}
-		if *format != "dense" && *format != "stripe" {
+		if *format != "dense" && *format != "stripe" && *format != "packed" {
 			d := fm.Compress(a, m, k, 32)
 			packed, ok := d.AppendPi(nil)
 			if ok && (*format != "auto" || len(packed) < 2*len(a)) {
@@ -109,9 +112,16 @@ func product(p io.ReadWriter) error {
 		if !ok {
 			return fmt.Errorf("dsp requires both inputs to be exact signed bytes")
 		}
-	case "compact":
+	case "compact", "wide", "adaptive":
 		le.PutUint32(req, 6)
-		x, y := fm.PackLeft(a, m, k), fm.PackRight(b, k, n)
+		packA, packB := fm.PackLeft, fm.PackRight
+		if *format != "compact" {
+			le.PutUint32(req, 12)
+		}
+		if *format == "adaptive" {
+			packA, packB = fm.PackLeftAdaptive, fm.PackRightAdaptive
+		}
+		x, y := packA(a, m, k), packB(b, k, n)
 		req = le.AppendUint32(req, uint32(x.Bytes()))
 		req = x.AppendTo(req)
 		req = y.AppendTo(req)

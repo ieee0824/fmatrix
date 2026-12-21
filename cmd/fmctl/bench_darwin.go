@@ -22,7 +22,7 @@ var seed = flag.Uint64("seed", 31, "input seed")
 var vocab = flag.Int("vocab", 8, "templates per group")
 var span = flag.Int("span", 64, "columns per group")
 var methods = flag.String("only", "", "bench or large methods, separated by commas (run -help for details)")
-var benchNames = []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact", "vfp", "compact32", "dsp", "fused", "stripe", "patch", "literal-fused"}
+var benchNames = []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact", "vfp", "compact32", "dsp", "fused", "stripe", "patch", "literal-fused", "wide", "adaptive", "packed"}
 
 func selection(names []string, defaults string) ([]int, error) {
 	value := *methods
@@ -169,16 +169,26 @@ func bench(p io.ReadWriter) error {
 					continue
 				}
 				left = ((m + 1) &^ 1) * ((k + 3) &^ 3)
-			} else if mode == 6 || mode == 8 {
+			} else if mode == 6 || mode == 8 || mode == 14 || mode == 15 {
 				le.PutUint32(req, uint32(mode-2))
-				ac, bc := fm.PackLeft(a, m, k), fm.PackRight(b, k, n)
+				packA, packB := fm.PackLeft, fm.PackRight
+				if mode >= 14 {
+					le.PutUint32(req, 12)
+				}
+				if mode == 15 {
+					packA, packB = fm.PackLeftAdaptive, fm.PackRightAdaptive
+				}
+				ac, bc := packA(a, m, k), packB(b, k, n)
 				req = le.AppendUint32(req, uint32(ac.Bytes()))
 				req = ac.AppendTo(req)
 				req = bc.AppendTo(req)
 				left = ac.Bytes()
 			} else {
 				req = floats(req, b)
-				if mode < 3 || mode == 7 || mode == 11 {
+				if mode < 3 || mode == 7 || mode == 11 || mode == 16 {
+					if mode == 16 {
+						le.PutUint32(req, 13)
+					}
 					if mode == 11 {
 						le.PutUint32(req, 10)
 					}
