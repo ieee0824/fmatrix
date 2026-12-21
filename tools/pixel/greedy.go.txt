@@ -1,0 +1,48 @@
+package main
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"os"
+	"strconv"
+)
+
+// Greedy feedback is computed independently of the device. Keep only
+// the hashes of entire logit traces. No continuation is written to disk.
+func init() { actions["greedy"] = greedy }
+
+func greedy(m *model, c pixelCodec, _ [][]symbol, split string) {
+	require(len(os.Args) >= 7, "greedy PREFIX N recipe ...")
+	start := c.encode(os.Args[4])
+	n, err := strconv.Atoi(os.Args[5])
+	must(err)
+	steps := len(start) + n - 1
+	require(len(start) > 0 && n > 0 && steps <= 64, "greedy dimensions")
+	fmt.Println("split,recipe,known,generated,steps,bytes,logits_sha256")
+	for _, name := range os.Args[6:] {
+		found := false
+		for _, r := range recipes {
+			if r.name != name {
+				continue
+			}
+			found = true
+			size, _ := r.setup(m)
+			d := decoder(m, c)
+			t := &tape{eval: true}
+			var b []byte
+			var next symbol
+			for i := range steps {
+				if i < len(start) {
+					next = start[i]
+				}
+				h := d.push(next)
+				z := c.logits(m, t, h, next, 0)
+				b = append(b, toBytes(z.x)...)
+				next = absent
+				next[0] = top5(z.x)[0]
+			}
+			fmt.Printf("%s,%s,%d,%d,%d,%d,%x\n", split, name, len(start), n, steps, size, sha256.Sum256(b))
+		}
+		require(found, "unknown recipe %s", name)
+	}
+}
