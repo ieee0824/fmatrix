@@ -366,8 +366,11 @@ sh tools/pi.sh build/example-pi random-steady spread bytes digits
 sh tools/pi.sh build/example-pi size narrow wide
 sh tools/pi-extra.sh build/example-v19 axes gain chess pixels
 sh tools/pi-images.sh build/example-v23 image-before mnist cross tiles tiles-cross digits offsets density image-after
+sh tools/pi-extra.sh build/example-v24 quad quad-axes quad-spread quad-tail quad-mnist quad-cross
+sh tools/pi-extra.sh build/example-v25 check-pmu strips strips24 strips-spread
+sh tools/pi-sweep.sh build/example-v25
 python3 tools/products.py plan ram square row16 axes chess panels scaled
 python3 tools/products.py run ram square --out build/verified
 ```
 
-`tools/pi.sh` と `tools/pi-extra.sh` はアプリを書き換えない。同じ版を比較するときはログの `version` を確認する。新しいアプリでも以前の入力は使えるが、コンパイラのコード配置や実装の違いによって時間は一致しない。`tools/products.py` は `build/fmfiles` と `build/fmctl` を使用し、[既知の入力ハッシュ](../results/files.sha256)に合うファイルだけを使う。
+`tools/pi.sh` と `tools/pi-extra.sh` はアプリを書き換えない。同じ版を比較するときはログの `version` を確認する。`pi-sweep.sh` は直前に同じ接頭辞で記録した第25版の `strips` を使う。8〜4096角、7方式を6巡ずつ測るため、数時間かかる。新しいアプリでも以前の入力は使えるが、コンパイラのコード配置や実装の違いによって時間は一致しない。`tools/products.py` は `build/fmfiles` と `build/fmctl` を使用し、[既知の入力ハッシュ](../results/files.sha256)に合うファイルだけを使う。
