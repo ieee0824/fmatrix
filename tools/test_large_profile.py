@@ -1,0 +1,71 @@
+"""Host-only checks, no firmware or USB port required."""
+from datetime import datetime, timedelta
+import unittest
+
+from large_profile import COLUMNS, PILOT, summary
+
+
+class ProfileAudit(unittest.TestCase):
+    def setUp(self):
+        self.rows = []
+        time = datetime(2026, 1, 1)
+        for n in (32, 256, 1024):
+            for i in range(2):
+                for j, name in enumerate(PILOT if i == 0 else reversed(PILOT)):
+                    time += timedelta(seconds=1)
+                    d = 64 if n == 1024 else 1
+                    us = {"packed": 6400, "vector4": 3200, "row16": 1600}[name]
+                    enc = 100 if name == "row16" else 0
+                    self.rows.append(dict(utc=time.isoformat(), n=n, method=name, round=i, order=j,
+                                          vocab="8", span="64", seed="271", version="24",
+                                          midr="410fb767", cache_type="1d152152", checksum="abcdef12",
+                                          multiply_us=us-enc, encode_us=enc, left_bytes=4*n*n,
+                                          cycles_per_tick=d, pmu_segments=65 if n == 1024 else 1,
+                                          cycle_ticks=700*us//d, overflow=0,
+                                          l1d_access=600, l1d_miss=30))
+
+    def check(self):
+        return [dict(zip(COLUMNS, r)) for r in summary(self.rows, pilot=True)]
+
+    def test_baseline(self):
+        last = self.check()[-1]
+        self.assertEqual(last["base"], "vector4")
+        self.assertEqual(last["paired_cycle_ratio"], "2.0000")
+        self.assertEqual(last["matched_clock_ratio"], "2.0000")
+        self.assertEqual(last["l1d_miss_percent"], "5.0000")
+
+    def test_overflow(self):
+        self.rows[0]["overflow"] = 0x100
+        self.rows[5]["overflow"] = 0x400
+        rec = self.check()[0]
+        self.assertEqual((rec["access_samples"], rec["miss_samples"], rec["cycle_pairs"]),
+                         (1, 2, 1))
+        self.assertEqual(rec["paired_ratio"], "0.5000")
+
+    def test_clock(self):
+        self.rows[0]["cycle_ticks"] //= 2
+        rec = self.check()[0]
+        self.assertEqual(rec["matched_clock_pairs"], 1)
+        self.assertEqual(rec["cycle_pairs"], 2)
+        self.assertEqual(rec["paired_ratio"], "0.5000")
+
+    def test_reject(self):
+        for key, bad in (("cycles_per_tick", 1), ("checksum", "bad"), ("pmu_segments", 3),
+                         ("midr", "410fb764"), ("overflow", 2), ("l1d_miss", 601)):
+            with self.subTest(key=key):
+                old = self.rows[-1][key]
+                self.rows[-1][key] = bad
+                with self.assertRaises(ValueError):
+                    self.check()
+                self.rows[-1][key] = old
+
+    def test_order(self):
+        a, b = self.rows[3:5]
+        a["method"], b["method"] = b["method"], a["method"]
+        a["encode_us"], b["encode_us"] = b["encode_us"], a["encode_us"]
+        with self.assertRaisesRegex(ValueError, "not reversed"):
+            self.check()
+
+
+if __name__ == "__main__":
+    unittest.main()
