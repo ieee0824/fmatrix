@@ -1,0 +1,17 @@
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+verified kind=diagonal shape=128x128x128 seed=2011 method=patch16-combined@0 count=16384 different=0 checksum=6191c400 sha256=244cd32c77b4b6d4a7393d24a40e0dcd0d7a35ba0d629358e7a04716b31fe5b9
+verified kind=diagonal shape=128x128x128 seed=2011 method=patch16-combined@1 count=16384 different=0 checksum=6191c400 sha256=244cd32c77b4b6d4a7393d24a40e0dcd0d7a35ba0d629358e7a04716b31fe5b9
+verified kind=diagonal shape=128x128x128 seed=2011 method=patch16-combined@2 count=16384 different=0 checksum=6191c400 sha256=244cd32c77b4b6d4a7393d24a40e0dcd0d7a35ba0d629358e7a04716b31fe5b9
+verified kind=diagonal shape=128x128x128 seed=2011 method=patch16-combined@3 count=16384 different=0 checksum=6191c400 sha256=244cd32c77b4b6d4a7393d24a40e0dcd0d7a35ba0d629358e7a04716b31fe5b9
+verified kind=diagonal shape=255x257x259 seed=2011 method=patch16-combined@0 count=66045 different=0 checksum=bd136c00 sha256=3fc0e35047baf358040d6c238c27cffca9e048b943b9b529812636a6a9b0ff0a
+verified kind=diagonal shape=255x257x259 seed=2011 method=patch16-combined@1 count=66045 different=0 checksum=bd136c00 sha256=3fc0e35047baf358040d6c238c27cffca9e048b943b9b529812636a6a9b0ff0a
+verified kind=diagonal shape=255x257x259 seed=2011 method=patch16-combined@2 count=66045 different=0 checksum=bd136c00 sha256=3fc0e35047baf358040d6c238c27cffca9e048b943b9b529812636a6a9b0ff0a
+verified kind=diagonal shape=255x257x259 seed=2011 method=patch16-combined@3 count=66045 different=0 checksum=bd136c00 sha256=3fc0e35047baf358040d6c238c27cffca9e048b943b9b529812636a6a9b0ff0a
+verified kind=diagonal shape=512x512x512 seed=2011 method=patch16-combined@0 count=262144 different=0 checksum=becca800 sha256=3b63a07c1528435f312d22f20ae38e3265028c5e95475f100183d9a4bc13af2f
+verified kind=diagonal shape=512x512x512 seed=2011 method=patch16-combined@1 count=262144 different=0 checksum=becca800 sha256=3b63a07c1528435f312d22f20ae38e3265028c5e95475f100183d9a4bc13af2f
+verified kind=diagonal shape=512x512x512 seed=2011 method=patch16-combined@2 count=262144 different=0 checksum=becca800 sha256=3b63a07c1528435f312d22f20ae38e3265028c5e95475f100183d9a4bc13af2f
+verified kind=diagonal shape=512x512x512 seed=2011 method=patch16-combined@3 count=262144 different=0 checksum=becca800 sha256=3b63a07c1528435f312d22f20ae38e3265028c5e95475f100183d9a4bc13af2f
+verified kind=diagonal shape=768x768x768 seed=2011 method=patch16-combined@0 count=589824 different=0 checksum=e8870400 sha256=52afe676a346882510c2ade1eba4edacccc4a0102d0fc41a9580e92b8822d8c2
+verified kind=diagonal shape=768x768x768 seed=2011 method=patch16-combined@1 count=589824 different=0 checksum=e8870400 sha256=52afe676a346882510c2ade1eba4edacccc4a0102d0fc41a9580e92b8822d8c2
+verified kind=diagonal shape=768x768x768 seed=2011 method=patch16-combined@2 count=589824 different=0 checksum=e8870400 sha256=52afe676a346882510c2ade1eba4edacccc4a0102d0fc41a9580e92b8822d8c2
+verified kind=diagonal shape=768x768x768 seed=2011 method=patch16-combined@3 count=589824 different=0 checksum=e8870400 sha256=52afe676a346882510c2ade1eba4edacccc4a0102d0fc41a9580e92b8822d8c2
