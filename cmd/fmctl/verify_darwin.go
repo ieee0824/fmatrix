@@ -18,6 +18,19 @@ type comparison struct {
 	different int
 }
 
+// Optional check for very large integer file products. A non-match or
+// an ineligible input takes the full per-element reference path below.
+// Timed device work has already completed when this function is called.
+var exactDoubleProduct func([]byte, problem) bool
+
+func verifyFileProduct(reply []byte, x problem) (comparison, string, error) {
+	if exactDoubleProduct != nil && x.m*x.k*x.n >= 1<<28 && exactDoubleProduct(reply, x) {
+		return comparison{}, "accelerate-fp64-exact", nil
+	}
+	v, err := verifyAll(reply, x.a, x.b, x.m, x.k, x.n)
+	return v, "go-fp64", err
+}
+
 func (v comparison) checkRounding(mode uint32) error {
 	// Integer kernels accumulate exact int32 dot products. The dyadic
 	// result and its FP64 reference are exact before the final FP32 rounding.

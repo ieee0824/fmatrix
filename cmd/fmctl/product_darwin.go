@@ -160,10 +160,14 @@ type productResult struct {
 	Verified  int           `json:"verified_elements"`
 	Worst     *float64      `json:"max_normalized_error,omitempty"`
 	Different *int          `json:"different_from_rounded_fp64,omitempty"`
+	Verifier  string        `json:"verifier,omitempty"`
 }
 
 // plan reads and encodes actual matrices without opening a USB device.
 func plan() error {
+	if *tileCols != 0 {
+		return tiledProduct(nil)
+	}
 	x, err := prepare(nil)
 	if err != nil {
 		return err
@@ -222,28 +226,61 @@ func product(p io.ReadWriter) error {
 	if _, e := os.Stat(*resultFile); !os.IsNotExist(e) {
 		return fmt.Errorf("refusing to replace %s", *resultFile)
 	}
+	if *tileCols != 0 {
+		return tiledProduct(p)
+	}
 	phase("reading and encoding matrices on the Mac")
 	job, e := prepare(p)
 	if e != nil {
 		return e
 	}
+	var res productResult
+	data, e := job.execute(p, &res)
+	if e != nil {
+		return e
+	}
+	phase("writing FP32 output to %s", *resultFile)
+	file, e := os.OpenFile(*resultFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if e != nil {
+		return e
+	}
+	_, e = file.Write(data)
+	closeErr := file.Close()
+	if e != nil {
+		return e
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	if *jsonOutput {
+		return json.NewEncoder(os.Stdout).Encode(res)
+	}
+	fmt.Printf("format=%s mode=%d input=%d bytes encoded=%d bytes prepare=%s Pi=%d us transfer+compute=%s\n", res.Format, res.Mode, res.Input, res.Encoded, res.Prepare, res.DeviceUS, res.Elapsed)
+	fmt.Printf("output=%d bytes returned=%d bytes packed_chunks=%d checksum=%s app=%d\n", res.Output, res.Returned, res.PackedChunks, res.Checksum, res.Version)
+	return nil
+}
+
+// execute handles a single request. Tiled and ordinary products follow
+// exactly the same transfer, device limit and independent verification path.
+func (job calculation) execute(p io.ReadWriter, res *productResult) ([]byte, error) {
 	x, req, choice, prep := job.problem, job.req, job.choice, job.prep
 	m, k, n := x.m, x.k, x.n
 	readLimit = 4 * time.Second
-	res := productResult{productPlan: x.describe(req, choice), Prepare: prep}
+	*res = productResult{productPlan: x.describe(req, choice), Prepare: prep}
 	if !res.Fits {
-		return fmt.Errorf("encoded request exceeds 129 MiB")
+		return nil, fmt.Errorf("encoded request exceeds 129 MiB")
 	}
 	phase("%s, %d encoded input bytes, %d FP32 output bytes", choice, res.Encoded, res.Output)
 	t := time.Now()
 	var reply []byte
+	var e error
 	if res.Stream {
 		limit := 4*time.Second + time.Duration(m*k*n)*35*time.Nanosecond
 		reply, e = res.bulkProduct(p, req, m*n, limit)
 	} else {
 		phase("uploading to RAM")
 		if e = store(p, 0, req); e != nil {
-			return e
+			return nil, e
 		}
 		uploaded := time.Now()
 		res.Upload = uploaded.Sub(t)
@@ -254,40 +291,28 @@ func product(p io.ReadWriter) error {
 		res.Returned = 4 * m * n
 	}
 	if e != nil {
-		return e
+		return nil, e
 	}
 	res.Elapsed = time.Since(t)
 	res.UTC = t.UTC().Format(time.RFC3339Nano)
 	if len(reply) != 16+4*m*n || word(reply, 1) != 1 {
-		return fmt.Errorf("unexpected result length or repetition count")
+		return nil, fmt.Errorf("unexpected result length or repetition count")
 	}
 	res.DeviceUS, res.Version = word(reply, 0), word(reply, 3)
 	if *validate {
 		phase("checking %d results against FP64 on the Mac", m*n)
-		check, err := verifyAll(reply, x.a, x.b, m, k, n)
+		check, verifier, err := verifyFileProduct(reply, x)
 		if err != nil {
-			return err
+			return nil, err
 		}
+		res.Verifier = verifier
 		if err := check.checkRounding(res.Mode); err != nil {
-			return err
+			return nil, err
 		}
 		res.Verified, res.Worst, res.Different = m*n, &check.worst, &check.different
-		if !*jsonOutput {
+		if !*jsonOutput && *tileCols == 0 {
 			fmt.Printf("max normalized error %.4g\nverified=%d different_from_rounded_fp64=%d\n", check.worst, m*n, check.different)
 		}
-	}
-	phase("writing FP32 output to %s", *resultFile)
-	file, e := os.OpenFile(*resultFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-	if e != nil {
-		return e
-	}
-	_, e = file.Write(reply[16:])
-	closeErr := file.Close()
-	if e != nil {
-		return e
-	}
-	if closeErr != nil {
-		return closeErr
 	}
 	var sum uint32
 	for i := range m * n {
@@ -298,10 +323,5 @@ func product(p io.ReadWriter) error {
 		sum = sum*16777619 ^ v
 	}
 	res.Checksum = fmt.Sprintf("%08x", sum)
-	if *jsonOutput {
-		return json.NewEncoder(os.Stdout).Encode(res)
-	}
-	fmt.Printf("format=%s mode=%d input=%d bytes encoded=%d bytes prepare=%s Pi=%d us transfer+compute=%s\n", res.Format, res.Mode, res.Input, res.Encoded, prep, res.DeviceUS, res.Elapsed)
-	fmt.Printf("output=%d bytes returned=%d bytes packed_chunks=%d checksum=%s app=%d\n", res.Output, res.Returned, res.PackedChunks, res.Checksum, res.Version)
-	return nil
+	return reply[16:], nil
 }

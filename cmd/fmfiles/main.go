@@ -41,8 +41,8 @@ func matrix(dir, name string, n int, value func(int) float32) error {
 	return nil
 }
 func create(dir, kind string, m, k, n, vocab, span int, seed uint64) error {
-	if min(m, k, n) < 1 || max(m, k, n) > 8192 || uint64(m)*uint64(k)*uint64(n) > 1<<36 || m*n > 1<<24 || seed == 0 || seed > math.MaxUint32 {
-		return fmt.Errorf("check nonzero seed, dimensions and device output limits")
+	if min(m, k, n) < 1 || max(m, k, n) > 8192 || seed == 0 || seed > math.MaxUint32 {
+		return fmt.Errorf("check nonzero seed and dimensions (1..8192)")
 	}
 	if kind != "axes" && kind != "blocks" && kind != "random" && kind != "normal" && kind != "diagonal" && kind != "chess" && kind != "mnist" && kind != "mnist-cross" && kind != "mnist-tail" {
 		return fmt.Errorf("unknown input kind %q", kind)

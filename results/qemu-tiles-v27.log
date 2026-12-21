@@ -1,0 +1,7 @@
+PASS packed 131x129x37 width=0 return_packed=False exact=4847
+PASS patch16-combined 131x129x37 width=8 return_packed=True exact=4847
+PASS patch16 131x129x37 width=17 return_packed=False exact=4847
+PASS row16-combined 131x129x37 width=19 return_packed=True exact=4847
+PASS memory 131x129x37 width=24 return_packed=False exact=4847
+PASS auto 131x129x37 width=36 return_packed=True exact=4847
+PASS virtual SD and UART, all assembled products matched independent integer sums
