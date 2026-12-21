@@ -15,6 +15,7 @@ PASS 31x63x19 bytes dsp,dsp-slab
 PASS 31x63x19 axes packed,adaptive,scaled8,scaled8-slab
 PASS 23x197x131 axes scaled8,scaled8-slab
 PASS 7x8192x9 bytes dsp,dsp-slab,scaled8-slab,affine8,affine8-slab
+PASS 33x67x19 u8-15 packed,csr8,tile8,tile8-16,tile8-64,tile8-128,tile8-separate,affine8-slab
 PASS 35x256x13 binary signs,ternary,packed
 PASS 19x36x11 mixed signs,ternary,dsp
 PASS 17x8192x8 mixed signs,ternary
