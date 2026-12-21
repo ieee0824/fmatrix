@@ -142,22 +142,45 @@ func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool)
 		var best []byte
 		selected := "stripe"
 		combo, leftOnly := "combined", "fused"
-		if version >= 18 && format == "memory" {
+		if version >= 18 {
 			combo, leftOnly = "row16-combined", "row16"
 		}
-		for _, name := range []string{"signs", "ternary", "dsp", combo, "scaled8", "affine8-slab", "adaptive", "patch", leftOnly, "csr8", "tile8-128", "tile8-64", "tile8", "tile8-16"} {
-			if version < minimumVersion(name) || name == "scaled8" && selected == "dsp" {
+		plain, scaled, packed := "dsp", "scaled8", "adaptive"
+		if version >= 16 && x.k >= 61 {
+			// Both kernels consume the same input. The expanded halfword
+			// slab begins at a padded depth of 64.
+			plain, scaled = "dsp-slab", "scaled8-slab"
+		}
+		if version >= 17 {
+			packed = "adaptive24"
+		}
+		candidates := []string{"signs", plain, combo, scaled, "affine8-slab", packed}
+		if format == "memory" {
+			candidates = append(candidates, "ternary", "patch", leftOnly, "csr8", "tile8-128", "tile8-64", "tile8", "tile8-16")
+		}
+		for _, name := range candidates {
+			if version < minimumVersion(name) || name == scaled && selected == plain {
 				continue
 			}
-			if format == "auto" && (modes[name] >= 31 || name == "affine8-slab" || name == "signs" || name == "ternary" || name == "patch" || name == leftOnly || name == combo && (x.m < 24 || x.k < 8)) {
+			if format == "auto" && (name == "signs" && x.k < 32 || name == combo && (x.m < 24 || x.k < 8)) {
 				continue
 			}
 			req, left, ok := x.encode(name, 1)
 			if !ok || len(req) >= bestSize {
 				continue
 			}
+			if format == "auto" && name == "signs" {
+				// The all-ternary case pays for two full bit planes.
+				// Prefer this loop when zeros fit in padding or one mask
+				// word is amortized across at least 256 features.
+				h := int(word(req, 6))
+				padding := (-x.k) & 31
+				if h > padding && !(h <= 32 && x.k >= 256) {
+					continue
+				}
+			}
 			best, bestSize, selected = req, len(req), name
-			if format == "auto" && (name == "dsp" || name == "scaled8" || name == combo && left < 2*len(x.a)) {
+			if format == "auto" && (name == plain || name == scaled || name == "signs" || name == "affine8-slab" || name == combo && left < 2*len(x.a)) {
 				break
 			}
 		}

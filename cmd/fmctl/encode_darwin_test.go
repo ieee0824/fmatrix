@@ -33,7 +33,7 @@ func TestEncoders(t *testing.T) {
 		}
 	}
 	req, name, ok := x.choose("auto")
-	if !ok || name != "dsp" || word(req, 0) != 7 {
+	if !ok || name != "dsp-slab" || word(req, 0) != 21 {
 		t.Fatal(name)
 	}
 	smallest, name, ok := x.choose("memory")
@@ -46,7 +46,7 @@ func TestEncoders(t *testing.T) {
 		}
 	}
 	x.b[0] = .5
-	if _, name, ok = x.choose("auto"); !ok || name != "combined" {
+	if _, name, ok = x.choose("auto"); !ok || name != "row16-combined" {
 		t.Fatal(name)
 	}
 	for _, version := range []uint32{14, 15, 17, 18} {
@@ -70,7 +70,7 @@ func TestEncoders(t *testing.T) {
 		}
 	}
 	req, name, ok = x.choose("auto")
-	if !ok || name != "adaptive" || len(req) >= 4*(len(x.a)+len(x.b)) {
+	if !ok || name != "adaptive24" || len(req) >= 4*(len(x.a)+len(x.b)) {
 		t.Fatal(name)
 	}
 	raw, _, ok := x.choose("dense")
@@ -114,7 +114,11 @@ func TestAxisSelection(t *testing.T) {
 	}
 	for _, name := range []string{"auto", "memory", "scaled8"} {
 		req, choice, ok := x.choose(name)
-		if !ok || choice != "scaled8" || word(req, 0) != 15 {
+		expected := "scaled8-slab"
+		if name == "scaled8" {
+			expected = name
+		}
+		if !ok || choice != expected || word(req, 0) != modes[expected] {
 			t.Fatal(name, choice)
 		}
 		want := 24 + 2*(m+k+n) + (66+74)*64
@@ -192,4 +196,33 @@ func TestSparseSelection(t *testing.T) {
 			t.Fatal(v, name)
 		}
 	}
+}
+
+func TestAutoAcrossVersions(t *testing.T) {
+	const m, k, n = 65, 64, 73
+	x := problem{make([]float32, m*k), make([]float32, k*n), m, k, n, 64, 32}
+	for i := range x.a {
+		x.a[i] = float32(i%2*2 - 1)
+	}
+	for i := range x.b {
+		x.b[i] = float32((i/3)%2*2 - 1)
+	}
+	check := func(v uint32, want string) {
+		t.Helper()
+		req, choice, ok := x.chooseFor("auto", v)
+		if !ok || choice != want || word(req, 0) != modes[want] || minimumVersion(choice) > v {
+			t.Fatalf("v%d: %s want %s", v, choice, want)
+		}
+	}
+	check(14, "dsp")
+	check(16, "dsp-slab")
+	check(19, "signs")
+	for i := range x.a {
+		x.a[i] = 0
+	}
+	check(22, "dsp-slab")
+	a, b := matrixinput.Axes(m, k, n, rand.New(rand.NewPCG(167, 42)))
+	x.a, x.b = a, b
+	check(15, "scaled8")
+	check(16, "scaled8-slab")
 }
