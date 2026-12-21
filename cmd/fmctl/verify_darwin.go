@@ -22,7 +22,7 @@ func (v comparison) checkRounding(mode uint32) error {
 	// Integer kernels accumulate exact int32 dot products. The dyadic
 	// result and its FP64 reference are exact before the final FP32 rounding.
 	switch mode {
-	case 7, 15, 21, 22, 26, 27, 29, 30:
+	case 7, 15, 21, 22, 26, 27, 29, 30, 31, 32:
 		if v.different != 0 {
 			return fmt.Errorf("%d integer-kernel results differ from the once-rounded reference", v.different)
 		}

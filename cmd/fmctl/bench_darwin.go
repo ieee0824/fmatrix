@@ -10,6 +10,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -18,13 +19,13 @@ var pmu = flag.Bool("pmu", false, "record ARM1176 cycle and L1D counters in benc
 var resident = flag.Bool("resident", true, "upload once to application v2 RAM")
 var rounds = flag.Int("rounds", 8, "rounds per shape")
 var shapes = flag.String("shapes", "32,64,128", "comma-separated square size or MxKxN")
-var kind = flag.String("kind", "gain", "gain, random, spread, repeat, noisy, int8, bytes, digits, pixels, axes, chess, chess-linear, binary, ternary, mixed, mnist")
+var kind = flag.String("kind", "gain", "gain, random, spread, repeat, noisy, int8, bytes, digits, pixels, axes, chess, chess-linear, binary, ternary, mixed, mnist, mnist-cross, u8-P (P percent nonzeros)")
 var seed = flag.Uint64("seed", 31, "input seed")
 var vocab = flag.Int("vocab", 8, "templates per group")
 var width = flag.Int("width", 32, "initial dictionary width for joined, fused, combined and row16")
 var span = flag.Int("span", 64, "columns per group")
 var methods = flag.String("only", "", "bench or large methods, separated by commas (run -help for details)")
-var benchNames = []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact", "vfp", "compact32", "dsp", "fused", "stripe", "patch", "literal-fused", "wide", "adaptive", "packed", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "literal-row16", "row16-combined", "ternary", "signs", "affine8", "affine8-slab"}
+var benchNames = []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact", "vfp", "compact32", "dsp", "fused", "stripe", "patch", "literal-fused", "wide", "adaptive", "packed", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "literal-row16", "row16-combined", "ternary", "signs", "affine8", "affine8-slab", "csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate"}
 
 func selection(names []string, defaults string) ([]int, error) {
 	value := *methods
@@ -56,7 +57,26 @@ func dispersed(rng *rand.Rand) float32 {
 	u := rng.Uint32() & 0x807fffff
 	return math.Float32frombits(u | uint32(127-54+rng.IntN(109))<<23)
 }
+func density(name string) (int, bool) {
+	raw, ok := strings.CutPrefix(name, "u8-")
+	v, err := strconv.Atoi(raw)
+	return v, ok && err == nil && v >= 0 && v <= 100 && strconv.Itoa(v) == raw
+}
+
 func fixture(m, k, n int, rng *rand.Rand) (a, b []float32) {
+	if percentage, ok := density(*kind); ok {
+		a, b = make([]float32, m*k), make([]float32, k*n)
+		for _, dst := range [][]float32{a, b} {
+			for i := range dst {
+				// Always draw both numbers, so lower densities are nested subsets.
+				coin, val := rng.IntN(100), rng.IntN(255)+1
+				if coin < percentage {
+					dst[i] = float32(val)
+				}
+			}
+		}
+		return
+	}
 	if *kind == "binary" || *kind == "ternary" || *kind == "mixed" {
 		a, b = make([]float32, m*k), make([]float32, k*n)
 		at := func(depth int) float32 {
@@ -131,7 +151,7 @@ func bench(p io.ReadWriter) error {
 	if err != nil {
 		return err
 	}
-	if !slices.Contains([]string{"gain", "random", "spread", "repeat", "noisy", "int8", "bytes", "digits", "pixels", "axes", "chess", "chess-linear", "binary", "ternary", "mixed", "mnist"}, *kind) {
+	if _, ok := density(*kind); !ok && !slices.Contains([]string{"gain", "random", "spread", "repeat", "noisy", "int8", "bytes", "digits", "pixels", "axes", "chess", "chess-linear", "binary", "ternary", "mixed", "mnist", "mnist-cross"}, *kind) {
 		return fmt.Errorf("invalid -kind")
 	}
 	if *width < 1 || *width > 8192 || *span < 1 || *span > 8192 || *vocab < 1 || *vocab > 8192 || *rounds < 1 {
@@ -151,8 +171,12 @@ func bench(p io.ReadWriter) error {
 		}
 		rng := rand.New(rand.NewPCG(*seed, uint64(m*k+n)))
 		var a, b []float32
-		if *kind == "mnist" {
-			a, b, err = matrixinput.MNIST(m, k, n)
+		if *kind == "mnist" || *kind == "mnist-cross" {
+			source := matrixinput.MNIST
+			if *kind == "mnist-cross" {
+				source = matrixinput.MNISTCross
+			}
+			a, b, err = source(m, k, n)
 			if err != nil {
 				return err
 			}

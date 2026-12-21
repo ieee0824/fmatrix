@@ -22,9 +22,9 @@ func TestEncoders(t *testing.T) {
 	}
 	for _, method := range benchNames {
 		req, left, ok := x.encode(method, 3)
-		if method == "ternary" || method == "signs" {
+		if method == "ternary" || method == "signs" || modes[method] >= 31 {
 			if ok {
-				t.Fatal("accepted non-ternary input")
+				t.Fatal("accepted unrepresentable data")
 			}
 			continue
 		}
@@ -157,6 +157,39 @@ func TestSignSelection(t *testing.T) {
 					}
 				}
 			}
+		}
+	}
+}
+
+func TestSparseSelection(t *testing.T) {
+	const m, k, n = 65, 65, 34
+	x := problem{make([]float32, m*k), make([]float32, k*n), m, k, n, 64, 32}
+	for i := range m {
+		x.a[i*k+i] = 255
+		if i < n {
+			x.b[i*n+i] = 255
+		}
+	}
+	for _, name := range []string{"csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate"} {
+		req, actual, ok := x.choose(name)
+		if !ok || actual != name || word(req, 0) != modes[name] || minimumVersion(name) != 22 {
+			t.Fatal(name)
+		}
+	}
+	req, choice, ok := x.choose("memory")
+	if !ok {
+		t.Fatal(choice)
+	}
+	for _, name := range []string{"csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate"} {
+		other, _, _ := x.choose(name)
+		if len(other) < len(req) {
+			t.Fatal(name, choice)
+		}
+	}
+	for _, v := range []uint32{14, 19, 20, 21} {
+		_, name, ok := x.chooseFor("memory", v)
+		if !ok || minimumVersion(name) > v {
+			t.Fatal(v, name)
 		}
 	}
 }

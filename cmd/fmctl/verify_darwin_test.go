@@ -52,7 +52,7 @@ func TestEnforceOnceRoundedBytes(t *testing.T) {
 	if err != nil || v.different != 1 || v.checkRounding(13) != nil {
 		t.Fatal(v, err)
 	}
-	for _, mode := range []uint32{7, 15, 21, 22, 26, 27, 29, 30} {
+	for _, mode := range []uint32{7, 15, 21, 22, 26, 27, 29, 30, 31, 32} {
 		if v.checkRounding(mode) == nil {
 			t.Fatal(mode)
 		}
