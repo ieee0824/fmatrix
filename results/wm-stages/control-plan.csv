@@ -1,0 +1,2 @@
+kind,m,k,n,seed,method,mode,wire_k,reps,request_bytes,left_bytes,crc
+random,128,128,128,2111,packed,13,128,1,131096,65536,9b8f9f91

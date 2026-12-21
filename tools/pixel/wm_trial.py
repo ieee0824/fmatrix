@@ -1,0 +1,198 @@
+"""Run and audit paired, resident W2 teacher-forced forward passes."""
+import argparse
+import csv
+from dataclasses import dataclass
+from datetime import datetime
+from hashlib import sha256
+from pathlib import Path
+import re
+import subprocess
+import sys
+from statistics import median
+
+from audit import need, comparison
+from reference import ROOT, MODELS, META
+from trial import Series, REF
+
+V33="SD=1 slot=0 generation=5 app=77576 CRC=8ad51f1e sd_error=00000000 USB=1"
+BASE=("scalar/original","fp32/original","fp32","w8-dual/original","w8/original","w8","w4","mixed")
+FULL=BASE[1:]+("w4g32",)
+STAGES=("w8/original","w8/trim","w8/reuse","w8/pair","w8","w4/original","w4","w8g32")
+
+
+def recipe(name):
+    m=name.split("/")[0]
+    return {"scalar":"fp32","fp32-nohint":"fp32","w8-pair":"w8","w8-dual":"w8","w4-pair":"w4"}.get(m,m)
+
+
+@dataclass(frozen=True)
+class WM:
+    label:str
+    methods:tuple
+    steps:int
+    rounds:int
+    seed:int
+    docs:int=1
+    split:str="dev"
+    start:int=0
+    version:int=33
+    status:str=V33
+
+    @property
+    def client(self):
+        return f"build/fmctl-v{self.version}"
+
+    @property
+    def directory(self):
+        return Path("results/wm-"+self.label)
+
+    @property
+    def dump(self):
+        return Path("build/wm-"+self.label)
+
+    def cmd(self,offline=False,project=None):
+        prefix=(project or ROOT.parent/"pi-llm")/"build/more-prose"/MODELS[self.split][0]
+        args=[self.client,"-checkpoint",prefix,"-wm-input","tools/pixel/"+self.split+".txt",
+              "-wm-steps",str(self.steps),"-wm-start",str(self.start),"-wm-docs",str(self.docs),
+              "-only",",".join(self.methods),"-rounds",str(self.rounds),"-seed",str(self.seed)]
+        if offline:
+            return args+["wm-bench-plan"]
+        return args+["-pmu","-wm-oracle","build/pixel-"+self.split+"-strict",
+                     "-wm-dump",self.dump,"wm-bench"]
+
+    def ref(self):
+        return Series("wm-"+self.label,self.client,self.version,self.status,self.split,self.rounds,{})
+
+    def plans(self,project):
+        c=self.ref()
+        return {file:subprocess.run(args,check=True,text=True,capture_output=True).stdout for file,args in (
+            ("plan",self.cmd(True,project)),("control-plan",c.command("before",True)))}
+
+    def save(self,project):
+        planned=self.plans(project)
+        self.directory.mkdir()
+        for file,s in planned.items():
+            (self.directory/(file+".csv")).write_text(s)
+        print(self.label,self.steps,self.rounds,len(self.methods),self.docs)
+
+    def run(self,project):
+        for name,s in self.plans(project).items():
+            need(s==(self.directory/(name+".csv")).read_text(),"plan changed before run")
+        need(not self.dump.exists(),"reserved dump exists")
+        for tag in ("before","samples","after"):
+            st=subprocess.run([self.client,"status"],capture_output=True,text=True,check=True)
+            need(st.stderr.strip()==self.status,"board state")
+            print("start",tag,file=sys.stderr,flush=True)
+            args=self.cmd(False,project) if tag=="samples" else self.ref().command(tag,False)
+            with (self.directory/(tag+".csv")).open("x") as out,(self.directory/(tag+".log")).open("x") as log:
+                subprocess.run(args,stdout=out,stderr=log,check=True)
+            print("done",tag,file=sys.stderr,flush=True)
+
+    def records(self,name):
+        with (self.directory/(name+".csv")).open() as f:
+            return list(csv.DictReader(f))
+
+    def log(self,name):
+        lines=(self.directory/(name+".log")).read_text().splitlines()
+        need(lines[0]==self.status and all("retry after serial timeout" in s or s.startswith("verified ") for s in lines[1:]),"unexpected board log")
+        return sum("retry after serial timeout" in s for s in lines)
+
+    def audit(self):
+        ctrl=self.records("control-plan")
+        need(len(ctrl)==1 and ctrl[0]["method"]=="packed" and ctrl[0]["crc"]=="9b8f9f91","control plan")
+        start=finish=None
+        readings=[]
+        for tag in ("before","after"):
+            rows=self.records(tag)
+            need(len(rows)==self.rounds+1 and [int(r["round"]) for r in rows]==list(range(-1,self.rounds)),"control count")
+            for r in rows:
+                need(all(ctrl[0][k]==r[k] for k in ("kind","m","k","n","method","reps","crc"))
+                     and int(r["version"])==self.version,"control changed")
+                if int(r["round"])>=0:self.pmu(r)
+            need("sha256=a5fd09c84b015e914dce22d1e2b52c84bf452cdb78a861f616dfefa83af54d4d" in (self.directory/(tag+".log")).read_text(),"control output")
+            readings.append(median([int(r["device_us"]) for r in rows[1:]]))
+            if tag=="before":start=stamp(rows[-1])
+            else:finish=stamp(rows[0])
+        drift=readings[1]/readings[0]-1
+        need(abs(drift)<=.02,"control drift")
+        retries=sum(self.log(n) for n in ("before","samples","after"))
+        print(f"128 packed {readings[0]:.3f} to {readings[1]:.3f} us ({100*drift:+.4f}%), retries={retries}",file=sys.stderr)
+        plan=self.records("plan")
+        expected=[(doc,name) for doc in range(self.start,self.start+self.docs) for name in self.methods]
+        need([(int(r["doc"]),r["profile"]) for r in plan]==expected,"plan order")
+        bykey={(int(r["doc"]),r["profile"]):r for r in plan}
+        rows=self.records("samples")
+        count=len(self.methods)
+        need(len(rows)==len(plan)*(self.rounds+1),"incomplete benchmark")
+        all_times={k:[] for k in expected}
+        order={}
+        hashes={}
+        last=start
+        for i,r in enumerate(rows):
+            doc,rest=divmod(i,(1+self.rounds)*count)
+            doc+=self.start
+            rnd,pos=divmod(rest,count)
+            rnd-=1
+            name=r["profile"]
+            key=doc,name
+            t=stamp(r)
+            need(last<t<finish and int(r["round"])==rnd and int(r["order"])==pos and int(r["doc"])==doc,"time/order")
+            last=t
+            p=bykey[key]
+            need(int(r["steps"])==self.steps and int(r["version"])==self.version and
+                 r["oracle"]=="true" and int(r["device_us"])>0 and int(p["seed"])==self.seed and int(p["rounds"])==self.rounds
+                 and p["model_sha256"]==MODELS[self.split][1] and p["metadata_sha256"]==META
+                 and all(r[k]==p[k] for k in ("weight_bytes","steps","request_sha256")),"wrong model or length")
+            group=order.setdefault((doc,rnd),[])
+            need(name not in group,"duplicate method")
+            group.append(name)
+            output=r["logits_sha256"]
+            need(re.fullmatch("[0-9a-f]{64}",output) and hashes.setdefault((doc,recipe(name)),output)==output,"score drift")
+            if rnd==-1:
+                need(not any(r[k] for k in ("cycles","midr","l1d_access","overflow")),"warm-up PMU")
+            else:
+                self.pmu(r)
+                all_times[key].append(r)
+        for doc,_ in expected[::count]:
+            for j in range(0,self.rounds,2):
+                need(order[doc,j]==order[doc,j+1][::-1],"unbalanced order")
+        out=csv.writer(sys.stdout,lineterminator="\n")
+        out.writerow("doc steps profile bytes base rounds device_ms ms_step min_ms_step max_ms_step steps_per_s paired balanced min_pair max_pair cycles_step l1d_step miss_step mhz logits_sha256".split())
+        for key in expected:
+            d,name=key
+            records=all_times[key]
+            base=self.methods[0]
+            us=lambda rows:[int(r["device_us"]) for r in rows]
+            t=us(records)
+            stats=(median(t)/1000,median(t)/(1000*self.steps),min(t)/(1000*self.steps),max(t)/(1000*self.steps),self.steps*1e6/median(t),
+                   *comparison(us(all_times[d,base]),t),
+                   *(median([int(r[k]) for r in records])/self.steps for k in ("cycles","l1d_access","l1d_miss")),
+                   median([int(r["cycles"])/int(r["device_us"]) for r in records]))
+            out.writerow([d,self.steps,name,bykey[key]["weight_bytes"],base,self.rounds,*("%.6f"%v for v in stats),hashes[d,recipe(name)]])
+        print(f"{len(plan)*self.steps*4352} logits verified, {len(plan)*self.steps*self.rounds} timed steps",file=sys.stderr)
+
+    @staticmethod
+    def pmu(r):
+        need(r["midr"]=="410fb767" and r["cache_type"]=="1d152152" and r["overflow"]=="0"
+             and 0<=int(r["l1d_miss"])<=int(r["l1d_access"]) and
+             693<=int(r["cycles"])/int(r["device_us"])<=707,"invalid CPU, PMU overflow or drift")
+
+
+def stamp(row):
+    return datetime.fromisoformat(row["utc"].replace("Z","+00:00"))
+
+
+EXPERIMENTS={t.label:t for t in (WM("early",BASE,8,6,7101),WM("length",FULL,64,6,7103),
+                                   WM("stages",STAGES,32,8,7109))}
+
+
+if __name__=="__main__":
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("experiment",choices=EXPERIMENTS)
+    parser.add_argument("action",choices=("plan","run","audit"))
+    parser.add_argument("--project",type=Path)
+    a=parser.parse_args()
+    s=EXPERIMENTS[a.experiment]
+    if a.action=="plan":s.save(a.project)
+    elif a.action=="run":s.run(a.project)
+    else:s.audit()
