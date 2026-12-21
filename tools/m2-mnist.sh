@@ -16,8 +16,12 @@ if [ "${REVERSE:-0}" = 1 ]; then
 else
  set -- mnist mnist-cross
 fi
+methods=mul,accelerate,affine8,affine8-cold,csr8,csr8-cold,tile8-16,tile8,tile8-cold,tile8-64,tile8-128,tile8-separate
+if [ "${PAIRS:-0}" = 1 ]; then
+ methods=mul,accelerate,affine8,csr8,tile8,tile8-64,tile8-128,pair8-full,pair8,pair8-cold
+fi
 for name do
- build/image-bench -kind "$name" -seed 71 -only mul,accelerate,affine8,affine8-cold,csr8,csr8-cold,tile8-16,tile8,tile8-cold,tile8-64,tile8-128,tile8-separate \
+ build/image-bench -kind "$name" -seed 71 -only "$methods" \
   -rounds 12 -ms 5 -shapes 256x784x256,1024x784x256,1024x784x1024 >"$dest/$name.csv" 2>"$dest/$name.log"
 done
 go run ./cmd/summarize "$dest/mnist.csv" "$dest/mnist-cross.csv" >"$dest/summary.csv"

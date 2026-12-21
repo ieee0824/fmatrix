@@ -23,6 +23,7 @@ main=stripe,packed,adaptive24,affine8-slab,csr8,tile8,tile8-128,pair8
 tiles=packed,tile8-16,tile8,tile8-64,tile8-128,tile8-separate,pair8-full,pair8
 for name do
  case "$name" in
+ image-before|image-after) record "$name" random 128 packed ;;
  mnist) record mnist mnist 33x784x19,256x784x256,1024x784x256,1024x784x1024 "$main" ;;
  cross) record cross mnist-cross 256x784x256,1024x784x1024 "$main" ;;
  tiles) record tiles mnist 512x784x512,1024x784x1024 "$tiles" ;;
