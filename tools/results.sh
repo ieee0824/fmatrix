@@ -16,7 +16,8 @@ for series in m2-dense m2-gain m2-repeat-dense m2-repeat-gain m2-axes-base m2-ax
  pi-v20-ref-before pi-v20-axes pi-v20-bytes pi-v20-digits pi-v20-pixels pi-v20-chess pi-v20-chess-linear \
  pi-v20-binary pi-v20-mixed pi-v20-ternary pi-v20-random pi-v20-spread pi-v20-gain pi-v20-noisy pi-v20-digits-full pi-v20-ref-after \
  pi-v23-image-before pi-v23-mnist pi-v23-cross pi-v23-tiles pi-v23-tiles-cross pi-v23-digits pi-v23-offsets \
- pi-v23-u8-1 pi-v23-u8-5 pi-v23-u8-15 pi-v23-u8-25 pi-v23-u8-40 pi-v23-u8-55 pi-v23-u8-75 pi-v23-u8-100 pi-v23-image-after; do
+ pi-v23-u8-1 pi-v23-u8-5 pi-v23-u8-15 pi-v23-u8-25 pi-v23-u8-40 pi-v23-u8-55 pi-v23-u8-75 pi-v23-u8-100 pi-v23-image-after \
+ pi-v24-quad pi-v24-quad-axes pi-v24-quad-spread pi-v24-quad-tail pi-v24-quad-mnist pi-v24-quad-cross; do
  set -- "$@" "results/$series.csv"
 done
 go run ./cmd/summarize "$@" >"$out/summary.csv"
@@ -28,6 +29,8 @@ if [ -f build/t10k-images-idx3-ubyte.gz ]; then
  cmp "$out/image-work.csv" results/image-work.csv
 fi
 python3 tools/image_audit.py >"$out/image-audit.csv" 2>"$out/image-check.log"
+python3 tools/match_audit.py >"$out/match-audit.csv"
+python3 tools/large_profile.py --pilot results/pi-v24-check-pmu.csv >"$out/v24-pilot.csv"
 go build -o "$out/report" ./cmd/report
 report() {
  "$out/report" -base best -control literal-fused -candidate fused "$@"
@@ -39,7 +42,7 @@ done
 python3 tools/controls.py results/pi-v14-ref-before.csv results/pi-v14-xl.csv \
  results/pi-v14-ref-after.csv >"$out/v14-controls.txt"
 set --
-for series in size xl fusion paired paired-xl v14-size v14-narrow v14-wide v14-xl; do
+for series in size xl fusion paired paired-xl v14-size v14-narrow v14-wide v14-xl v24-check-pmu; do
  set -- "$@" "results/pi-$series.csv"
 done
 go run ./cmd/verifylarge "$@" >"$out/large-checksums.csv"
