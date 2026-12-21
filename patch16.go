@@ -25,6 +25,42 @@ func (p *Patch16) LeftBytes() int { return p.left }
 // AppendTo appends a compact payload for the Pi's patch16-combined mode.
 func (p *Patch16) AppendTo(dst []byte) []byte { return append(dst, p.data...) }
 
+// Unpack recovers both original row-major operands into disjoint slices.
+// Use this to retrieve an input after releasing its source. MulPatch16
+// does not require or call Unpack.
+func (p *Patch16) Unpack(a, b []float32) {
+	if !shape(a, p.m, p.k) || !shape(b, p.k, p.n) {
+		panic("fmatrix: invalid Patch16 destination")
+	}
+	le := binary.LittleEndian
+	end := 8 + int(le.Uint32(p.data))
+	left := Row16{p.m, p.k, p.data[8:end]}
+	left.Unpack(a)
+	for corr := p.data[end:p.left]; len(corr) > 0; corr = corr[8:] {
+		id := le.Uint32(corr)
+		a[int(id&65535)*p.k+int(id>>16)] += math.Float32frombits(le.Uint32(corr[4:]))
+	}
+	var batch rowBatch
+	var buf [kr * nr]float32
+	pos := p.left
+	for rest, start := left.data, 0; len(rest) > 0; start += batch.depth {
+		rest = batch.read(rest, p.m)
+		for j := 0; j < p.n; j += nr {
+			w, first := min(nr, p.n-j), start
+			for _, g := range batch.groups[:batch.num] {
+				for q := 0; q < g.width; q += kr {
+					d := min(kr, g.width-q)
+					pos = decodePanel(buf[:d*w], p.data, pos)
+					for l := range d {
+						copy(b[(first+l)*p.n+j:], buf[l*w:(l+1)*w])
+					}
+					first += d
+				}
+			}
+		}
+	}
+}
+
 // PackPatch16 prepares a product from a Patch dictionary and a dense B.
 // The dictionary and the original operands may be released afterwards.
 // It returns false if the 16-bit references or the Pi limits do not fit.

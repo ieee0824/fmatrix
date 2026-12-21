@@ -46,3 +46,30 @@ func ExamplePackScaledBytes() {
 	// Output:
 	// true [2 0 0 2]
 }
+
+func ExampleDictionaryWorkspace_MulPatch16() {
+	const m, k, n = 128, 64, 2
+	a, b := make([]float32, m*k), make([]float32, k*n)
+	for i := range m {
+		for l := range k {
+			a[i*k+l] = 2
+		}
+		a[i*k+i%k]++ // Each row has one correction.
+	}
+	for l := range k {
+		b[l*n], b[l*n+1] = 1, float32(l)
+	}
+	p, ok := fm.Patch(a, m, k, k).PackPatch16(b, n)
+	if !ok {
+		panic("unsupported dictionary")
+	}
+	fmt.Println(p.Bytes() < 4*(len(a)+len(b)))
+	a, b = nil, nil // The packed representation owns both inputs.
+	c := make([]float32, m*n)
+	var work fm.DictionaryWorkspace
+	work.MulPatch16(c, p)
+	fmt.Println(c[:4], c[len(c)-2:])
+	// Output:
+	// true
+	// [129 4032 129 4033] [129 4095]
+}

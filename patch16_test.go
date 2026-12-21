@@ -62,6 +62,77 @@ func checkPatch16Wire(t *testing.T, p *Patch16, a, b []float32) {
 	if !slices.EqualFunc(x, a, equalBits) || !slices.EqualFunc(y, b, equalBits) {
 		t.Fatal("input changed")
 	}
+	clear(x)
+	clear(y)
+	if alloc := testing.AllocsPerRun(2, func() { p.Unpack(x, y) }); alloc != 0 {
+		t.Fatalf("unpack allocations: %g", alloc)
+	}
+	if !slices.EqualFunc(x, a, equalBits) || !slices.EqualFunc(y, b, equalBits) {
+		t.Fatal("Unpack changed input bits")
+	}
+}
+
+func TestPatch16FloatCorrections(t *testing.T) {
+	const m, k, n = 155, 193, 23
+	for _, width := range []int{32, 64, 73, 193} {
+		rng := rand.New(rand.NewPCG(83, uint64(width)))
+		bases := make([]float32, k*4)
+		for i := range bases {
+			bases[i] = .5 + rng.Float32()*.5
+			if i%53 == 0 {
+				bases[i] = math.Float32frombits(0x80000000)
+			}
+		}
+		a, b := make([]float32, m*k), make([]float32, k*n)
+		for i := range m {
+			s := [...]float32{.125, -.5, 2, -8, 32}[rng.IntN(5)]
+			for j := range k {
+				v := s * bases[(i%4)*k+j]
+				if i >= 16 && v != 0 && j == (i*43)%k {
+					v = math.Nextafter32(v, 0)
+				}
+				a[i*k+j] = v
+			}
+		}
+		for i := range b {
+			b[i] = float32(rng.NormFloat64())
+		}
+		b[0], b[len(b)-1] = math.Float32frombits(0x80000000), 0
+		p, ok := Patch(a, m, k, width).PackPatch16(b, n)
+		if !ok || binary.LittleEndian.Uint32(p.data[4:]) == 0 {
+			t.Fatal("no float corrections", width)
+		}
+		checkPatch16Wire(t, p, a, b)
+		c := make([]float32, m*n)
+		new(DictionaryWorkspace).MulPatch16(c, p)
+		for i := range m {
+			for j := range n {
+				var sum, norm float64
+				for q := range k {
+					v := float64(a[i*k+q]) * float64(b[q*n+j])
+					sum += v
+					norm += math.Abs(v)
+				}
+				if err := math.Abs(float64(c[i*n+j])-sum) / norm; !(err <= 2e-5) {
+					t.Fatalf("width %d cell (%d,%d) relative to sum of magnitudes: %g", width, i, j, err)
+				}
+			}
+		}
+		for _, wrong := range []bool{false, true} {
+			func() {
+				defer func() {
+					if recover() == nil {
+						t.Fatal("accepted incorrect output lengths")
+					}
+				}()
+				if wrong {
+					p.Unpack(a[:len(a)-1], b)
+				} else {
+					p.Unpack(a, b[:len(b)-1])
+				}
+			}()
+		}
+	}
 }
 
 func TestPatch16Product(t *testing.T) {
