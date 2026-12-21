@@ -6,3 +6,8 @@ Pi watchdog reboot requested
 expected one FMZERO1 port, found 0
 expected one FMZERO1 port, found 0
 expected one FMZERO1 port, found 0
+SD=1 slot=0 generation=3 app=23216 CRC=7aab9466 sd_error=00000000 USB=1
+mode=0 USB round trip 269µs device=4 us C= 7 10 15 22
+mode=1 USB round trip 277.083µs device=4 us C= 7 10 15 22
+mode=2 USB round trip 231.916µs device=11 us C= 7 10 15 22
+mode=3 USB round trip 310.875µs device=14 us C= 7 10 15 22
