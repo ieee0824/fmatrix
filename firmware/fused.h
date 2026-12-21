@@ -46,6 +46,7 @@ typedef struct {
   u32 d, r;
   const float *a, *b;
 } source_group;
+#include "row16.h"
 extern void gather8(float *, const gather_source *, u32, u32, u32, u32);
 
 // Batch adjacent groups until their tables fill 4 KiB. Every C row tile
@@ -53,30 +54,50 @@ extern void gather8(float *, const gather_source *, u32, u32, u32, u32);
 // Each group retains its own independent sign and scale. The wire format
 // and group order match dictionary(), so the two can be checked directly.
 static int fuse_panels(float *c, const u32 *src, const u32 *end, const float *b, u32 m, u32 k,
-                       u32 n, const byte *packed, const byte *limit) {
+                       u32 n, const byte *packed, const byte *limit, int row16) {
   float tables[128 * NR], right[KR * NR], left[MR * KR];
   source_group groups[16];
   gather_source refs[16];
   for (u32 p = 0; p < k;) {
     u32 start = p, num = 0, rows = 0;
-    while (p < k && num < 16) {
-      if (end - src < 2)
+    u32 count = 16;
+    const halfword *refs16 = 0;
+    if (row16) {
+      if (src == end || !(count = *src++) || count > 16)
         return 0;
-      u32 d = src[0], r = src[1];
-      if (!d || d > k - p || !r || r > 128 || (u32)(end - src) < 2 + r * d + m)
+    }
+    while (p < k && num < count) {
+      if (end - src < (row16 ? 1 : 2))
+        return 0;
+      u32 d = row16 ? src[0] & 65535 : src[0];
+      u32 r = row16 ? src[0] >> 16 : src[1];
+      if (!d || d > k - p || !r || r > 128)
         return 0;
       if (rows + r > 128)
         break;
-      const u32 *ids = src + 2 + r * d;
-      for (u32 i = 0; i < m; i++)
-        if ((ids[i] & 65535) >= r)
-          return 0;
-      groups[num] = (source_group){d, r, (const float *)(src + 2), b ? b + p * n : 0};
+      src += row16 ? 1 : 2;
+      if ((u32)(end - src) < r * d + (row16 ? 0 : m))
+        return 0;
+      const u32 *ids = src + r * d;
+      if (!row16)
+        for (u32 i = 0; i < m; i++)
+          if ((ids[i] & 65535) >= r)
+            return 0;
+      groups[num] = (source_group){d, r, (const float *)src, b ? b + p * n : 0};
       refs[num] = (gather_source){ids, tables + rows * NR};
       rows += r;
       num++;
-      src = ids + m;
+      src = ids + (row16 ? 0 : m);
       p += d;
+    }
+    if (row16) {
+      u32 words = (m * num + 1) >> 1;
+      if (num != count || (u32)(end - src) < words)
+        return 0;
+      refs16 = (const halfword *)src;
+      if (!valid_codes(refs16, groups, m, num))
+        return 0;
+      src += words;
     }
     for (u32 j = 0; j < n; j += NR) {
       u32 w = small(NR, n - j);
@@ -105,14 +126,23 @@ static int fuse_panels(float *c, const u32 *src, const u32 *end, const float *b,
           }
         }
       }
-      if (w == NR)
+      if (w == NR && row16)
+        gather16(c + j, tables, refs16, m, num, n, start);
+      else if (w == NR)
         gather8(c + j, refs, m, num, n, start);
       else
         for (u32 i = 0; i < m; i++) {
           for (u32 q = 0; q < w; q++) {
             float v = start ? c[i * n + j + q] : 0;
+            u32 base = 0;
             for (u32 g = 0; g < num; g++) {
-              u32 id = refs[g].ids[i];
+              u32 id;
+              if (row16) {
+                u32 v = refs16[i * num + g];
+                id = ((v & 0xff80u) << 16) | ((v & 127) - base);
+                base += groups[g].r;
+              } else
+                id = refs[g].ids[i];
               union {
                 u32 u;
                 float f;
@@ -128,19 +158,19 @@ static int fuse_panels(float *c, const u32 *src, const u32 *end, const float *b,
 }
 
 static int fused(float *c, const u32 *src, const u32 *end, const float *b, u32 m, u32 k, u32 n) {
-  return fuse_panels(c, src, end, b, m, k, n, 0, 0);
+  return fuse_panels(c, src, end, b, m, k, n, 0, 0, 0);
 }
 
 // The Go encoder orders B as batch, output column panel, group, depth.
 // The same 128-row budget fixes batch boundaries on both sides.
-static int combined(float *c, const byte *src, const byte *end, u32 m, u32 k, u32 n) {
+static int combined(float *c, const byte *src, const byte *end, u32 m, u32 k, u32 n, int row16) {
   if (end - src < 4)
     return 0;
   u32 size = *(const u32 *)src;
   src += 4;
   if ((size & 3) || size >= (u32)(end - src))
     return 0;
-  return fuse_panels(c, (const u32 *)src, (const u32 *)(src + size), 0, m, k, n, src + size, end);
+  return fuse_panels(c, (const u32 *)src, (const u32 *)(src + size), 0, m, k, n, src + size, end, row16);
 }
 
 // Sparse corrections are (row << 16 | column, delta bits). The dense

@@ -111,9 +111,45 @@ static int projections(const float *a, const float *b, const float *c, u32 n, u3
   }
   return 1;
 }
+// Convert the already fitted dictionary in place. The first group
+// header uses the same two words as before, subsequent headers only one.
+// Temporary IDs use at most 16 * 4096 * 2 bytes in the projection scratch
+// region, which is idle until verification. Include this pass in encoding.
+static u32 *pack_row16(u32 *end, u32 n) {
+  u32 *p = BOOK, *dst = BOOK;
+  halfword *tmp = (halfword *)0x06f00000u;
+  while (p < end) {
+    u32 *next = p, rows = 0, num = 0;
+    while (next < end && num < 16 && rows + next[1] <= 128) {
+      rows += next[1];
+      next += 2 + next[0] * next[1] + n;
+      num++;
+    }
+    u32 *header = dst++;
+    rows = 0;
+    for (u32 g = 0; g < num; g++) {
+      u32 d = *p++, r = *p++;
+      *dst++ = d | (r << 16);
+      for (u32 i = 0; i < r * d; i++)
+        *dst++ = *p++;
+      for (u32 i = 0; i < n; i++) {
+        u32 old = *p++;
+        tmp[i * num + g] = (halfword)((old >> 16) | (rows + (old & 127)));
+      }
+      rows += r;
+    }
+    *header = num;
+    if ((n * num) & 1)
+      tmp[n * num] = 0;
+    for (u32 i = 0; i < n * num; i += 2)
+      *dst++ = (u32)tmp[i] | ((u32)tmp[i + 1] << 16);
+  }
+  return dst;
+}
+
 static u32 large_product(const u32 *x, u32 *out) {
   u32 n = x[1], kind = x[2], seed = x[3], vocab = x[4], width = x[5];
-  if (n < 4 || n > 4096 || kind > 6 || !seed || !vocab || vocab > 16 || (vocab & (vocab - 1)) ||
+  if (n < 4 || n > 4096 || kind > 8 || !seed || !vocab || vocab > 16 || (vocab & (vocab - 1)) ||
       !width || width > 128)
     return 0;
   float *a = BIG_A, *b = BIG_B, *c = BIG_C;
@@ -123,13 +159,18 @@ static u32 large_product(const u32 *x, u32 *out) {
   u32 *end = 0, pack = 0;
   if (kind && kind != 4 && kind != 6) {
     before = NOW;
-    end = encode_left(a, n, width, kind == 2 || kind == 3);
+    end = encode_left(a, n, width, kind == 2 || kind == 3 || kind == 7);
+    if (end && kind >= 7)
+      end = pack_row16(end, n);
     pack = NOW - before;
     if (!end)
       return 0;
   }
   before = NOW;
-  if (kind == 6) {
+  if (kind >= 7) {
+    if (!fuse_panels(c, BOOK, end, b, n, n, n, 0, 0, 1))
+      return 0;
+  } else if (kind == 6) {
     if (!wide_product(c, 0, 0, n, n, n, a, b, 0))
       return 0;
   } else if (kind == 4)

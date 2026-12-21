@@ -1,0 +1,29 @@
+FM-ZERO 1
+APP OK
+READY
+status (827152966, 1, 0, 1, 30696, 2825108987, 0, 0)
+verified 24-bit signed decoding and truncated records
+verified 16-bit references, multiple tables, crossed indices and invalid scales
+verified dense and compressed products
+verified 24-bit signed decoding and truncated records
+verified 16-bit references, multiple tables, crossed indices and invalid scales
+verified dense and compressed products
+update verified
+qemu-system-arm: terminating on signal 15 from pid 75716 (<unknown process>)
+FM-ZERO 1
+APP OK
+READY
+status (827152966, 1, 1, 2, 30703, 1358677000, 0, 0)
+verified 24-bit signed decoding and truncated records
+verified 16-bit references, multiple tables, crossed indices and invalid scales
+verified dense and compressed products
+qemu-system-arm: terminating on signal 15 from pid 75716 (<unknown process>)
+FM-ZERO 1
+APP OK
+READY
+status (827152966, 1, 0, 1, 30696, 2825108987, 0, 0)
+verified 24-bit signed decoding and truncated records
+verified 16-bit references, multiple tables, crossed indices and invalid scales
+verified dense and compressed products
+qemu-system-arm: terminating on signal 15 from pid 75716 (<unknown process>)
+PASS boot, application, rejection, update, reboot, fallback

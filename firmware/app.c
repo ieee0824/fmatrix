@@ -2,7 +2,7 @@
 typedef unsigned char byte;
 typedef unsigned u32;
 #define NOW (*(volatile u32 *)0x20003004)
-enum { MR = 16, KR = 64, NR = 8, APP_VERSION = 17 };
+enum { MR = 16, KR = 64, NR = 8, APP_VERSION = 18 };
 static void clear(float *p, u32 count) {
   for (u32 i = 0; i < count; i++)
     p[i] = 0;
@@ -233,21 +233,21 @@ static u32 compute(const byte *input, u32 len, byte *output, u32 cap, int stream
   const u32 *x = (const u32 *)input;
   u32 mode = x[0], m = x[1], k = x[2], n = x[3], reps = x[4];
   if (!m || !k || !n || m > 8192 || k > 8192 || n > 8192 || !reps || reps > 10000 || mode == 8 ||
-      (mode > 15 && (mode < 21 || mode > 23)))
+      (mode > 15 && (mode < 21 || mode > 25)))
     return 0;
   if ((mode == 7 || mode == 21) && len != 24 + (((m + 1) & ~1u) + ((n + 1) & ~1u)) * ((k + 3) & ~3u))
     return 0;
   if (16 + 4 * m * n > cap)
     return 0;
-  if ((mode < 4 || mode == 5 || (mode >= 9 && mode <= 13 && mode != 12)) &&
+  if ((mode < 4 || mode == 5 || mode == 24 || (mode >= 9 && mode <= 13 && mode != 12)) &&
       ((len & 3) || len < 24 + 4 * k * n ||
-       (mode != 3 && mode != 9 && mode != 11 && len != 24 + 4 * (m * k + k * n))))
+       (mode != 3 && mode != 9 && mode != 11 && mode != 24 && len != 24 + 4 * (m * k + k * n))))
     return 0;
   if ((unsigned long long)m * n * k * reps > (streamed ? (1ULL << 36) : 2000000000ULL))
     return 0;
   const float *b = (const float *)(x + 6),
               *a =
-                  (mode == 4 || mode == 6 || mode == 7 || mode == 12 || mode >= 14) ? b : b + k * n;
+                  (mode == 4 || mode == 6 || mode == 7 || mode == 12 || (mode >= 14 && mode != 24)) ? b : b + k * n;
   float *c = (float *)(output + 16);
   int measure = x[5] == 2;
   profile perf;
@@ -257,7 +257,9 @@ static u32 compute(const byte *input, u32 len, byte *output, u32 cap, int stream
   for (u32 i = 0; i < reps; i++) {
     if ((mode == 15 || mode == 22) && !scaled_bytes(c, input + 24, len - 24, m, k, n, mode == 22))
       goto invalid;
-    if (mode == 14 && !combined(c, input + 24, input + len, m, k, n))
+    if (mode == 24 && !fuse_panels(c, (const u32 *)a, (const u32 *)(input + len), b, m, k, n, 0, 0, 1))
+      goto invalid;
+    if ((mode == 14 || mode == 25) && !combined(c, input + 24, input + len, m, k, n, mode == 25))
       goto invalid;
     if ((mode == 12 || mode == 13 || mode == 23) &&
         !wide_product(c, input + 24, input + len, m, k, n, mode == 13 ? a : 0, b, mode == 23))

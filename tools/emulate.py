@@ -109,10 +109,33 @@ def testapp(p):
  version=unpack(call(p,2,words(0,1,1,1,1,0,0,0)))[3]
  if version>=17:check24(p)
  for size,width in [(37,32),(145,8),(147,65)]:
-  answers=[unpack(call(p,2,words(8,size,j,347,8,width))) for j in range(7)]
+  answers=[unpack(call(p,2,words(8,size,j,347,8,width))) for j in range(9 if version>=18 else 7)]
   assert len(set(v[2] for v in answers))==1,answers
   assert answers[2][4]==answers[3][4] and answers[1][4]==answers[5][4]
   assert answers[0][4]==answers[4][4]==answers[6][4]==size*size*4
+  if version>=18:
+   assert answers[7][4]<answers[3][4] and answers[8][4]<answers[5][4]
+ if version>=18:
+  # Two groups share an 8-column table. Odd m, a partial tile, and a
+  # second batch. Each batch must address its own representative rows.
+  m,k,n=3,3,11
+  zero,one,two,minus=0,0x3f800000,0x40000000,0xbf800000
+  b=words(*([one]*n+[two]*n+[minus]*n))
+  batch=words(2,65537,one,65537,two,0x3f813f80,0xbf81bf80,0x40814000)
+  tail=words(1,65537,one,0x3f803f80,0x0000bf80)
+  book=batch+tail
+  req=words(24,m,k,n,1,0)+b
+  expected=struct.pack('<33f',*([4.]*n+[-6.]*n+[19.]*n))
+  assert call(p,2,req+book)[16:]==expected
+  body=words(25,m,k,n,1,0,len(book))+book
+  right=(bytes([0])+words(one)+bytes([0])+words(two))*2+(bytes([0])+words(minus))*2
+  assert call(p,2,body+right)[16:]==expected
+  for bad in (book[:-4],book+words(0),words(0)+book[4:],words(17)+book[4:],words(2,129<<16|1)+book[8:]):
+   call(p,2,req+bad,4)
+  for code in (0,0x7f80,0x3f81,0x3fff):
+   call(p,2,req+book[:20]+struct.pack('<H',code)+book[22:],4)
+  call(p,2,body+right[:-1],4)
+  print('verified 16-bit references, multiple tables, crossed indices and invalid scales',flush=True)
  # Reject truncated streams, an out-of-range row reference and an excessive group.
  for fields in [(1,1,0),(1,1,0,1),(2,1,0,0,0),(1,0,0,0)]:
   call(p,2,words(9,1,1,1,1,0,0,*fields),4)
