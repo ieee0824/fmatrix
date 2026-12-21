@@ -147,9 +147,11 @@ static u32 *pack_row16(u32 *end, u32 n) {
   return dst;
 }
 
-static u32 large_product(const u32 *x, u32 *out) {
-  u32 n = x[1], kind = x[2], seed = x[3], vocab = x[4], width = x[5];
-  if (n < 4 || n > 4096 || kind > 8 || !seed || !vocab || vocab > 16 || (vocab & (vocab - 1)) ||
+static u32 large_product(const u32 *x, u32 *out, u32 cap) {
+  u32 n = x[1], kind = x[2] & 0x7fffffff, seed = x[3], vocab = x[4], width = x[5];
+  int measure = x[2] >> 31, divide64 = n >= 1024;
+  if (cap < (measure ? 60u : 32u) || n < 4 || n > 4096 || kind > 10 || !seed || !vocab ||
+      vocab > 16 || (vocab & (vocab - 1)) ||
       !width || width > 128)
     return 0;
   float *a = BIG_A, *b = BIG_B, *c = BIG_C;
@@ -157,33 +159,41 @@ static u32 large_product(const u32 *x, u32 *out) {
   generate_pair(a, b, n, seed, vocab, width);
   u32 gen = NOW - before;
   u32 *end = 0, pack = 0;
-  if (kind && kind != 4 && kind != 6) {
+  profile perf;
+  if (measure && !profile_begin(&perf, divide64))
+    return 0;
+  if (kind && kind != 4 && kind != 6 && kind < 9) {
     before = NOW;
     end = encode_left(a, n, width, kind == 2 || kind == 3 || kind == 7);
     if (end && kind >= 7)
       end = pack_row16(end, n);
     pack = NOW - before;
     if (!end)
-      return 0;
+      goto invalid;
   }
   before = NOW;
-  if (kind >= 7) {
+  if (kind >= 9) {
+    if (!quad_product(c, 0, 0, n, n, n, a, b, kind == 10))
+      goto invalid;
+  } else if (kind >= 7) {
     if (!fuse_panels(c, BOOK, end, b, n, n, n, 0, 0, 1))
-      return 0;
+      goto invalid;
   } else if (kind == 6) {
     if (!wide_product(c, 0, 0, n, n, n, a, b, 0))
-      return 0;
+      goto invalid;
   } else if (kind == 4)
     stripe(c, a, b, n, n, n);
   else if (kind == 3 || kind == 5) {
     if (!fused(c, BOOK, end, b, n, n, n))
-      return 0;
+      goto invalid;
   } else if (kind) {
     if (!dictionary(c, BOOK, end, b, n, n, n))
-      return 0;
+      goto invalid;
   } else
     panel(c, a, b, n, n, n, 1);
   u32 elapsed = NOW - before;
+  if (measure)
+    profile_stop(&perf);
   if (!projections(a, b, c, n, seed ^ 0xf76831bd))
     return 0;
   u32 sum = 0;
@@ -201,5 +211,19 @@ static u32 large_product(const u32 *x, u32 *out) {
   out[5] = gen;
   out[6] = n;
   out[7] = kind;
+  if (measure) {
+    out[8] = perf.cycles;
+    out[9] = divide64 ? 64 : 1;
+    out[10] = perf.access;
+    out[11] = perf.miss;
+    out[12] = perf.flags;
+    out[13] = perf.midr;
+    out[14] = perf.cachetype;
+    return 60;
+  }
   return 32;
+invalid:
+  if (measure)
+    profile_stop(&perf);
+  return 0;
 }

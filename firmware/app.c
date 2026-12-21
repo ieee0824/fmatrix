@@ -2,7 +2,7 @@
 typedef unsigned char byte;
 typedef unsigned u32;
 #define NOW (*(volatile u32 *)0x20003004)
-enum { MR = 16, KR = 64, NR = 8, APP_VERSION = 23 };
+enum { MR = 16, KR = 64, NR = 8, APP_VERSION = 24 };
 static void clear(float *p, u32 count) {
   for (u32 i = 0; i < count; i++)
     p[i] = 0;
@@ -210,10 +210,11 @@ static int dictionary(float *c, const u32 *src, const u32 *end, const float *b, 
 #include "expand24.h"
 #include "fused.h"
 #include "wide.h"
+#include "quad.h"
 
 // Large trials use all of the preceding kernels.
-#include "large.h"
 #include "profile.h"
+#include "large.h"
 #include "resident.h"
 #include "stream.h"
 // Request words: algorithm, m,k,n,repetitions,omit-output, then B and A.
@@ -224,7 +225,7 @@ __attribute__((section(".entry"))) u32 run(const byte *input, u32 len, byte *out
     return bulk((const u32 *)input, len, (u32 *)output);
   bulk_close();
   if (len == 24 && *(const u32 *)input == 8)
-    return large_product((const u32 *)input, (u32 *)output);
+    return large_product((const u32 *)input, (u32 *)output, cap);
   if (len >= 4 && (*(const u32 *)input == 16 || *(const u32 *)input == 17)) {
     u32 result = resident(&input, &len, output);
     if (result != 1)
@@ -238,7 +239,9 @@ static u32 compute(const byte *input, u32 len, byte *output, u32 cap, int stream
   const u32 *x = (const u32 *)input;
   u32 mode = x[0], m = x[1], k = x[2], n = x[3], reps = x[4];
   if (!m || !k || !n || m > 8192 || k > 8192 || n > 8192 || !reps || reps > 10000 || mode == 8 ||
-      (mode > 15 && (mode < 21 || mode == 28 || mode > 34)))
+      (mode > 15 && (mode < 21 || mode == 28 || mode > 38)))
+    return 0;
+  if ((mode == 35 || mode == 36) && len != 24 + 4 * (m * k + k * n))
     return 0;
   if ((mode == 7 || mode == 21) && len != 24 + (((m + 1) & ~1u) + ((n + 1) & ~1u)) * ((k + 3) & ~3u))
     return 0;
@@ -260,6 +263,10 @@ static u32 compute(const byte *input, u32 len, byte *output, u32 cap, int stream
     return 0;
   u32 t = NOW;
   for (u32 i = 0; i < reps; i++) {
+    if (mode >= 35 &&
+        !quad_product(c, input + 24, input + len, m, k, n, mode <= 36 ? b + k * n : 0, b,
+                      mode == 36 || mode == 38))
+      goto invalid;
     if ((mode == 33 || mode == 34) &&
         !pair_product(c, x + 6, len - 24, m, k, n, mode == 33))
       goto invalid;

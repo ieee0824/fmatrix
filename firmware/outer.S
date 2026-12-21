@@ -224,3 +224,5 @@ gather16:
  bne 1b
  vpop {d8}
  pop {r4-r10,pc}
+
+#include "quad.S"

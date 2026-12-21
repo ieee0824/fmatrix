@@ -12,7 +12,7 @@ static inline u32 pmcr_read(void) {
 static inline void pmcr_write(u32 x) {
   __asm__ volatile("mcr p15,0,%0,c15,c12,0" ::"r"(x) : "memory");
 }
-static int profile_start(profile *p) {
+static int profile_begin(profile *p, int divide64) {
   __asm__ volatile("mrc p15,0,%0,c0,c0,0" : "=r"(p->midr));
   if ((p->midr & 0xff00fff0) != 0x4100b760)
     return 0;
@@ -20,11 +20,13 @@ static int profile_start(profile *p) {
   p->old = pmcr_read();
   if (p->old & 1)
     return 0;
-  // Counter 0: L1D accesses. Counter 1: L1D misses. Count every cycle.
+  // Counter 0: L1D accesses. Counter 1: L1D misses. PMCR.D selects
+  // every 64th cycle for long products. Event counts are not divided.
   // Reset both event counters, the cycle counter and all overflow flags.
-  pmcr_write((0xau << 20) | (0xbu << 12) | 0x707);
+  pmcr_write((0xau << 20) | (0xbu << 12) | 0x707 | (divide64 ? 8 : 0));
   return 1;
 }
+static int profile_start(profile *p) { return profile_begin(p, 0); }
 static void profile_stop(profile *p) {
   u32 state = pmcr_read();
   pmcr_write(state & ~0x701u);
