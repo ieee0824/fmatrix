@@ -14,10 +14,16 @@
 
 使用中のモニターは[復旧版のソース](../firmware/monitor.c)に対応するタグ `pi-recovery-v1` で作成した。以前の用途へ戻す場合は、Piの電源を切ってSDをMacで開き、該当する設定ファイルの内容を `config.txt` に戻す。計算プログラムの世代は `FMATRIX0.BIN` と `FMATRIX1.BIN` の中で管理している。通常のUSB更新ではモニターと起動設定を変更しない。
 
-USB経由で2026年12月22日03時36分（日本時間）に第25版を**スロット1・第4世代**として保存した。起動設定と常駐モニターの変更はない。スロット0の第14版（第3世代）を復旧用に残した。[保存時の応答と4方式の照合](../results/pi-v25-install.log)、[保存後に実行した96件](../results/pi-v25-installed-usbcheck.log)、[各回の世代と再送](../results/pi-v25-installed-usbcheck-status.log)を記録した。
+USB経由で2026年12月22日03時36分（日本時間）に第25版を**スロット1・第4世代**として保存した。起動設定と常駐モニターの変更はない。この時点ではスロット0に第14版（第3世代）が残っていた。[保存時の応答と4方式の照合](../results/pi-v25-install.log)、[保存後に実行した96件](../results/pi-v25-installed-usbcheck.log)、[各回の世代と再送](../results/pi-v25-installed-usbcheck-status.log)を記録した。
 
 - 保存した計算アプリのサイズは48,915 B、CRC32は `d91973db`。Gitタグ `pi-sd-v25` のソースに対応する。
 - 保存のときにSDから読み戻して比較した。仮想SDでは同じ復旧モニターで[再起動と旧版への切り戻し](../results/qemu-replay-v25.log)を確認した。USB接続を維持するため、第25版保存後の実機は電源を切っていない。
+
+2026年12月22日 05:56（日本時間）に第27版の保存後検査が完了。**スロット0・第5世代**に52,152 B、CRC32 `04413bc8` を保存した。Gitタグ `pi-sd-v27` に対応する。スロット1・第4世代の第25版と、モニター内蔵の第14版は維持した。
+
+- [保存と読出し](../results/pi-v27-install.log)、[保存後の実USBでの110件](../results/pi-v27-installed-usbcheck.log)、[状態と再送](../results/pi-v27-installed-usbcheck-status.log)を記録した。保存後の試験で、入力のRAM転送（操作16）の再送が2件あった。SDへの書込み指示は1回。
+- 第27版に対応した標準クライアントを使い、[実画像の2行2列更新](../results/pi-v27-installed-mnist.json)も実行した。[出力ファイルのSHA-256](../results/pi-v27-installed-mnist.sha256)は常駐試験と一致した。
+- SDからの再起動と第25版への切り戻しは[同じモニターを使った仮想SD](../results/qemu-replay-v27.log)で検証した。USB接続を維持し、実機の電源は切っていない。
 - `status` が示すサイズとCRCは実行中のアプリのもの。`ram` で別の版を動かしていると、スロットと世代はそのままで、サイズとCRCだけが変わる。
 
 USB接続には電源専用の PWR IN の隣にある USB データ端子を使う。Macでの通常の接続先は `/dev/cu.usbmodemFMZERO11`。複数台ある場合は `-port` を指定する。ほかのプログラムで同じポートを開いたままにしない。
