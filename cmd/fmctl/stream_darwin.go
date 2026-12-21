@@ -10,12 +10,20 @@ import (
 
 var stream = flag.Bool("stream", false, "use a segmented upload and download for mul (automatic for large products)")
 
+type transferTimes struct {
+	// With a resident slot, the command response includes the entire result.
+	Upload   time.Duration `json:"upload_ns"`
+	Command  time.Duration `json:"command_ns"`
+	Download time.Duration `json:"download_ns,omitempty"`
+}
+
 // The monitor checks each frame. The id guards against stale responses, while
 // the rolling output sum verifies the order after reassembling the fragments.
-func bulkProduct(p io.ReadWriter, req []byte, count int, limit time.Duration) ([]byte, error) {
+func (times *transferTimes) bulkProduct(p io.ReadWriter, req []byte, count int, limit time.Duration) ([]byte, error) {
 	if len(req) < 24 || len(req) > 129<<20 || count <= 0 || count > 1<<24 {
 		return nil, fmt.Errorf("exceeds streamed memory limits")
 	}
+	started := time.Now()
 	id := crc32.ChecksumIEEE(req)
 	previous := readLimit
 	defer func() { readLimit = previous }()
@@ -32,6 +40,8 @@ func bulkProduct(p io.ReadWriter, req []byte, count int, limit time.Duration) ([
 		}
 		start = end
 	}
+	uploaded := time.Now()
+	times.Upload = uploaded.Sub(started)
 	readLimit = limit
 	meta, err := retryProduct(p, words(19, id))
 	if err != nil {
@@ -40,6 +50,8 @@ func bulkProduct(p io.ReadWriter, req []byte, count int, limit time.Duration) ([
 	if len(meta) != 24 || word(meta, 1) != 1 || word(meta, 4) != uint32(count*4) || word(meta, 5) != id {
 		return nil, fmt.Errorf("unexpected stream result header")
 	}
+	computed := time.Now()
+	times.Command = computed.Sub(uploaded)
 	readLimit = 4 * time.Second
 	reply := make([]byte, 16+4*count)
 	copy(reply, meta[:16])
@@ -66,5 +78,6 @@ func bulkProduct(p io.ReadWriter, req []byte, count int, limit time.Duration) ([
 	if sum != word(reply, 2) {
 		return nil, fmt.Errorf("reassembled product checksum mismatch")
 	}
+	times.Download = time.Since(computed)
 	return reply, nil
 }

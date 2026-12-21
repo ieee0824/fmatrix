@@ -77,7 +77,7 @@ func TestBulkFraming(t *testing.T) {
 			respond(q)
 		}
 		f := &fakePort{Reader: bytes.NewReader(packets)}
-		v, err := bulkProduct(f, input, count, time.Second)
+		v, err := new(transferTimes).bulkProduct(f, input, count, time.Second)
 		if bad == "" {
 			if err != nil || len(v) != len(result)+16 || !bytes.Equal(v[16:], result) {
 				t.Fatal(err)
@@ -121,7 +121,7 @@ func TestLargeReplyChunks(t *testing.T) {
 	respond(append(words(id, 0), make([]byte, 512<<10)...))
 	respond(append(words(id, 512<<10), make([]byte, 12)...))
 	port := &fakePort{Reader: bytes.NewReader(packets)}
-	reply, err := bulkProduct(port, req, count, time.Second)
+	reply, err := new(transferTimes).bulkProduct(port, req, count, time.Second)
 	if err != nil || len(reply) != 16+4*count || port.Len() != 0 {
 		t.Fatal(len(reply), err)
 	}

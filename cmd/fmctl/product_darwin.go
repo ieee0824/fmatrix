@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -18,6 +19,7 @@ var (
 	resultFile = flag.String("out", "", "result file, must not already exist")
 	format     = flag.String("format", "auto", "auto, memory, dense, stripe, dict, fused, combined, patch, compact, wide, adaptive, packed, dsp, scaled8, dsp-slab or scaled8-slab")
 	validate   = flag.Bool("verify", false, "verify every result against float64 on the Mac")
+	jsonOutput = flag.Bool("json", false, "emit one JSON record for plan or mul")
 )
 
 func readMatrix(name string, count int) ([]float32, error) {
@@ -91,17 +93,54 @@ func usesStream(size, m, k, n int) bool {
 	return *stream || size > 0x7ffff8 || m*k*n > 2000000000 || 16+4*m*n > 8<<20
 }
 
+type productPlan struct {
+	M       int    `json:"m"`
+	K       int    `json:"k"`
+	N       int    `json:"n"`
+	Format  string `json:"format"`
+	Mode    uint32 `json:"mode"`
+	Input   int    `json:"input_bytes"`
+	Encoded int    `json:"encoded_bytes"`
+	Output  int    `json:"output_bytes"`
+	Stream  bool   `json:"stream"`
+	Fits    bool   `json:"fits"`
+}
+
+func (x problem) describe(req []byte, name string) productPlan {
+	return productPlan{x.m, x.k, x.n, name, word(req, 0), 4 * (len(x.a) + len(x.b)), len(req) - 24,
+		4 * x.m * x.n, usesStream(len(req), x.m, x.k, x.n), len(req) <= 129<<20}
+}
+
+type productResult struct {
+	productPlan
+	transferTimes
+	UTC       string        `json:"utc"`
+	Prepare   time.Duration `json:"prepare_ns"`
+	Elapsed   time.Duration `json:"transfer_compute_ns"`
+	DeviceUS  uint32        `json:"device_us"`
+	Version   uint32        `json:"version"`
+	Checksum  string        `json:"checksum"`
+	Verified  int           `json:"verified_elements"`
+	Worst     *float64      `json:"max_normalized_error,omitempty"`
+	Different *int          `json:"different_from_rounded_fp64,omitempty"`
+}
+
 // plan reads and encodes actual matrices without opening a USB device.
 func plan() error {
 	x, err := prepare()
 	if err != nil {
 		return err
 	}
-	raw, encoded := 4*(len(x.a)+len(x.b)), len(x.req)-24
-	fmt.Printf("format=%s mode=%d input=%d bytes encoded=%d bytes output=%d bytes saved=%.3f%% stream=%t fits=%t\n",
-		x.choice, word(x.req, 0), raw, encoded, 4*x.m*x.n, 100*float64(raw-encoded)/float64(raw),
-		usesStream(len(x.req), x.m, x.k, x.n), len(x.req) <= 129<<20)
-	if len(x.req) > 129<<20 {
+	info := x.describe(x.req, x.choice)
+	if *jsonOutput {
+		if err := json.NewEncoder(os.Stdout).Encode(info); err != nil {
+			return err
+		}
+	} else {
+		fmt.Printf("format=%s mode=%d input=%d bytes encoded=%d bytes output=%d bytes saved=%.3f%% stream=%t fits=%t\n",
+			info.Format, info.Mode, info.Input, info.Encoded, info.Output, 100*float64(info.Input-info.Encoded)/float64(info.Input), info.Stream, info.Fits)
+	}
+	if !info.Fits {
 		return fmt.Errorf("encoded request exceeds 129 MiB")
 	}
 	return nil
@@ -147,31 +186,46 @@ func product(p io.ReadWriter) error {
 			prep += time.Since(t)
 		}
 	}
+	res := productResult{productPlan: x.describe(req, choice), Prepare: prep}
+	if !res.Fits {
+		return fmt.Errorf("encoded request exceeds 129 MiB")
+	}
 	t = time.Now()
 	var reply []byte
-	if usesStream(len(req), m, k, n) {
+	if res.Stream {
 		limit := 4*time.Second + time.Duration(m*k*n)*35*time.Nanosecond
-		reply, e = bulkProduct(p, req, m*n, limit)
+		reply, e = res.bulkProduct(p, req, m*n, limit)
 	} else {
 		if e = store(p, 0, req); e != nil {
 			return e
 		}
+		uploaded := time.Now()
+		res.Upload = uploaded.Sub(t)
 		readLimit += time.Duration(m*k*n) * 150 * time.Nanosecond
 		reply, e = retryProduct(p, words(17, 0, uint32(len(req)), 1, 0))
+		res.Command = time.Since(uploaded)
 	}
 	if e != nil {
 		return e
 	}
-	elapsed := time.Since(t)
-	if len(reply) != 16+4*m*n {
-		return fmt.Errorf("unexpected result length")
+	res.Elapsed = time.Since(t)
+	res.UTC = t.UTC().Format(time.RFC3339Nano)
+	if len(reply) != 16+4*m*n || word(reply, 1) != 1 {
+		return fmt.Errorf("unexpected result length or repetition count")
 	}
+	res.DeviceUS, res.Version = word(reply, 0), word(reply, 3)
 	if *validate {
-		worst, err := verify(reply, x.a, x.b, m, k, n)
+		check, err := verifyAll(reply, x.a, x.b, m, k, n)
 		if err != nil {
 			return err
 		}
-		fmt.Printf("max normalized error %.4g\n", worst)
+		if err := check.checkRounding(res.Mode); err != nil {
+			return err
+		}
+		res.Verified, res.Worst, res.Different = m*n, &check.worst, &check.different
+		if !*jsonOutput {
+			fmt.Printf("max normalized error %.4g\nverified=%d different_from_rounded_fp64=%d\n", check.worst, m*n, check.different)
+		}
 	}
 	file, e := os.OpenFile(*resultFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if e != nil {
@@ -182,7 +236,6 @@ func product(p io.ReadWriter) error {
 	if e != nil {
 		return e
 	}
-	fmt.Printf("format=%s mode=%d input=%d bytes encoded=%d bytes prepare=%s Pi=%d us transfer+compute=%s\n", choice, word(req, 0), 4*(len(x.a)+len(x.b)), len(req)-24, prep, word(reply, 0), elapsed)
 	if closeErr != nil {
 		return closeErr
 	}
@@ -194,6 +247,11 @@ func product(p io.ReadWriter) error {
 		}
 		sum = sum*16777619 ^ v
 	}
-	fmt.Printf("output=%d bytes checksum=%08x app=%d\n", 4*m*n, sum, word(reply, 3))
+	res.Checksum = fmt.Sprintf("%08x", sum)
+	if *jsonOutput {
+		return json.NewEncoder(os.Stdout).Encode(res)
+	}
+	fmt.Printf("format=%s mode=%d input=%d bytes encoded=%d bytes prepare=%s Pi=%d us transfer+compute=%s\n", res.Format, res.Mode, res.Input, res.Encoded, prep, res.DeviceUS, res.Elapsed)
+	fmt.Printf("output=%d bytes checksum=%s app=%d\n", res.Output, res.Checksum, res.Version)
 	return nil
 }

@@ -1,5 +1,6 @@
 """Exercise the actual Go client, serial framing and ARM code via a private PTY."""
 import csv
+import json
 from pathlib import Path
 import struct
 import sys
@@ -42,6 +43,19 @@ def suite(client="build/fmctl"):
             all_formats = "auto memory dense stripe dict fused combined patch compact wide adaptive packed dsp scaled8 dsp-slab scaled8-slab".split()
             for stream in [False, True]:
                 products(run, folder, 64, 64, 64, all_formats, stream)
+                flags = ["-stream"] if stream else []
+                args = ["-a", folder / "a.f32", "-b", folder / "b.f32",
+                        "-m", "64", "-k", "64", "-n", "64", "-json",
+                        "-format", "scaled8-slab", *flags]
+                rec = json.loads(run(*args, "-out", folder / f"staged{stream}.f32",
+                                     "-verify", "mul").stdout)
+                assert rec["stream"] == stream and rec["fits"]
+                assert rec["verified_elements"] == 4096 and rec["max_normalized_error"] == 0
+                assert rec["different_from_rounded_fp64"] == 0 and rec["mode"] == 22
+                assert rec["upload_ns"] > 0 and rec["command_ns"] > 0
+                assert ("download_ns" in rec) == stream
+                assert sum(rec.get(k, 0) for k in ("upload_ns", "command_ns", "download_ns")) <= rec["transfer_compute_ns"]
+                print("PASS verified JSON, phase timers, stream", stream, flush=True)
             products(run, folder, 513, 9, 257, ["dsp", "scaled8", "dsp-slab", "scaled8-slab"], True)
             for kind, shape, names in [
                 ("gain", "129x127x35", "ijk,ikj,panel,joined,literal,scaled,fused,literal-fused"),
