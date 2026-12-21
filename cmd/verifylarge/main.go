@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/csv"
+	input "fmatrix/internal/fixture"
 	"fmt"
 	"io"
 	"math"
@@ -17,52 +18,11 @@ type fixture struct {
 	seed            uint32
 }
 
-// gen reconstructs the public input distribution in half units and integers.
-// It deliberately never uses the device's floating-point or dictionary code.
-func (f fixture) gen() ([]int16, []int8) {
-	x := f.seed
-	next := func() uint32 {
-		x ^= x << 13
-		x ^= x >> 17
-		x ^= x << 5
-		return x
-	}
-	n := f.n
-	a, b := make([]int16, n*n), make([]int8, n*n)
-	for p := 0; p < n; p += f.width {
-		d := min(f.width, n-p)
-		templates := make([]int16, d*f.vocab)
-		for j := range templates {
-			u := next()
-			t := int16(1 + u%16)
-			if u&16 == 0 {
-				t = -t
-			}
-			templates[j] = t
-		}
-		for i := range n {
-			u := next()
-			id := int(u % uint32(f.vocab))
-			mult := int16(1 << ((u >> 16) % 4))
-			if int32(u) < 0 {
-				mult = -mult
-			}
-			for j, t := range templates[id*d : (id+1)*d] {
-				a[i*n+p+j] = mult * t
-			}
-		}
-	}
-	for i := range b {
-		b[i] = int8(next()%16) - 8
-	}
-	return a, b
-}
-
 // The largest absolute accumulator is 4096*128*8, below 2^23.
 // All half-integer outputs are therefore exactly representable by FP32.
 // A row of C is enough. O(n^3) scalar integer operations, no low-rank shortcut.
 func (f fixture) checksum() uint32 {
-	a, b := f.gen()
+	a, b := input.Blocks(f.n, f.n, f.n, f.vocab, f.width, f.seed)
 	n := f.n
 	row := make([]int32, n)
 	var sum uint32
