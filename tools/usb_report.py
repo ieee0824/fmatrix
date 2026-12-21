@@ -7,12 +7,32 @@ import argparse
 from collections import Counter, defaultdict
 import csv
 import json
+import math
 from pathlib import Path
 import re
 from statistics import median
 import sys
 
 from products import CASES, trials
+
+# The measurement host has eight logical CPUs. This is only a sensitivity
+# analysis. A Darwin load average is not a direct measure of CPU utilization.
+HOST_CPUS = 8
+
+
+def load_range(record):
+    values = [record[k] for k in ("load1_before", "load1_after")]
+    if not all(math.isfinite(x) and x >= 0 for x in values):
+        raise ValueError("invalid host load")
+    return min(values), max(values)
+
+
+def similar_load(base, other):
+    # Use the endpoints, not just their average. A pair that crosses a load
+    # spike cannot be considered stable simply because both means agree.
+    x, y = load_range(base), load_range(other)
+    high = max(x[1], y[1])
+    return high <= HOST_CPUS and high - min(x[0], y[0]) <= 1
 
 
 def method(rec):
@@ -139,6 +159,17 @@ def summarize(name, trials_for_case):
                            ("paired_no_retry_ratio", median(clean) if clean else None)):
             out[key] = f"{value:.4f}" if out["base"] and value is not None else ""
         out["no_retry_pairs"] = len(clean) if out["base"] else ""
+        loads = [load_range(r) for r in rows]
+        out["min_load1"] = f"{min(lo for lo, hi in loads):.3f}"
+        out["max_load1"] = f"{max(hi for lo, hi in loads):.3f}"
+        pairs = list(zip(ratios, grouped[base], rows)) if fmt != base else []
+        matched = [q for q, b, r in pairs
+                   if not r["retries"] and not b["retries"] and similar_load(b, r)]
+        out["matched_load_pairs"] = len(matched) if pairs else ""
+        out["matched_load_ratio"] = f"{median(matched):.4f}" if matched else ""
+        for key, base_first in (("base_first_ratio", True), ("base_last_ratio", False)):
+            subset = [q for q, b, r in pairs if (b["order"] < r["order"]) == base_first]
+            out[key] = f"{median(subset):.4f}" if subset else ""
         out["output_sha256"] = first["output_sha256"]
         yield out
 

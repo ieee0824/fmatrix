@@ -34,6 +34,7 @@ class TestSummary(unittest.TestCase):
                                   packed_chunks=1 if p["pack_output"] else 0,
                                   upload_ns=1000, command_ns=2100, device_us=2,
                                   download_ns=download, transfer_compute_ns=3100+download,
+                                  load1_before=2, load1_after=4 if r == 1 else 2.1,
                                   prepare_ns=900))
         self.path.with_suffix(".log").write_text("\n".join(messages))
         return records
@@ -47,6 +48,10 @@ class TestSummary(unittest.TestCase):
         base, other = summarize("output", data["output"])
         self.assertEqual(other["paired_total_ratio"], "1.5000")
         self.assertEqual(other["no_retry_pairs"], 5)
+        self.assertEqual(other["matched_load_pairs"], 4)
+        self.assertEqual(other["matched_load_ratio"], "1.5000")
+        self.assertEqual(other["base_first_ratio"], "1.5000")
+        self.assertEqual(other["base_last_ratio"], "1.5000")
         self.assertEqual(base["retries"] + other["retries"], 1)
         with self.assertRaisesRegex(ValueError, "missing cases"):
             load([self.path], True)
