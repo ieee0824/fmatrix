@@ -190,17 +190,16 @@ func (w *DictionaryWorkspace) MulRow16(c []float32, a *Row16, b []float32, n int
 						left := w.panels.left[:h*d]
 						for z := range h {
 							s := g.values[4*((i+z)*g.width+p):]
-							for l := range d {
-								left[z*d+l] = math.Float32frombits(binary.LittleEndian.Uint32(s[4*l:]))
-							}
+							copyCoefficients(left[z*d:(z+1)*d], s)
 						}
 						panelProduct(table[(g.base+i)*width:], left, right, h, d, width, width)
 					}
 				}
 				k += g.width
 			}
-			ids := batch.refs
-			for i := range a.m {
+			first := reduceRows(c[j:], table, batch.refs, a.m, n, width, batch.num)
+			ids := batch.refs[2*first*batch.num:]
+			for i := first; i < a.m; i++ {
 				dst := c[i*n+j:][:width]
 				for range batch.num {
 					id, scale := rowCode(ids)
