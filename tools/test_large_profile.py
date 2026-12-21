@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 import unittest
 
 from large_profile import COLUMNS, PILOT, summary
+from layout_check import layout
 
 
 class ProfileAudit(unittest.TestCase):
@@ -16,11 +17,12 @@ class ProfileAudit(unittest.TestCase):
                     d = 64 if n == 1024 else 1
                     us = {"packed": 6400, "vector4": 3200, "row16": 1600}[name]
                     enc = 100 if name == "row16" else 0
+                    size, parts = layout(n, name) if name == "row16" else (4*n*n, 65 if n == 1024 else 1)
                     self.rows.append(dict(utc=time.isoformat(), n=n, method=name, round=i, order=j,
                                           vocab="8", span="64", seed="271", version="24",
                                           midr="410fb767", cache_type="1d152152", checksum="abcdef12",
-                                          multiply_us=us-enc, encode_us=enc, left_bytes=4*n*n,
-                                          cycles_per_tick=d, pmu_segments=65 if n == 1024 else 1,
+                                          multiply_us=us-enc, encode_us=enc, left_bytes=size,
+                                          cycles_per_tick=d, pmu_segments=parts,
                                           cycle_ticks=700*us//d, overflow=0,
                                           l1d_access=600, l1d_miss=30))
 
@@ -59,10 +61,17 @@ class ProfileAudit(unittest.TestCase):
                     self.check()
                 self.rows[-1][key] = old
 
+    def test_wire_size(self):
+        row16 = self.check()[2]
+        self.assertEqual(row16["input_and_output_bytes"], 1096+2*4*32*32)
+        self.rows[2]["left_bytes"] += 4
+        with self.assertRaisesRegex(ValueError, "dictionary size"):
+            self.check()
+
     def test_order(self):
         a, b = self.rows[3:5]
-        a["method"], b["method"] = b["method"], a["method"]
-        a["encode_us"], b["encode_us"] = b["encode_us"], a["encode_us"]
+        for key in ("method", "encode_us", "left_bytes", "pmu_segments"):
+            a[key], b[key] = b[key], a[key]
         with self.assertRaisesRegex(ValueError, "not reversed"):
             self.check()
 

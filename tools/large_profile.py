@@ -11,6 +11,7 @@ from statistics import median
 import sys
 
 from controls import records, at, sweep_methods
+from layout_check import layout
 
 
 DENSE = ("vfp", "stripe", "packed", "scalar4", "vector4", "vector4-w16", "vector4-w32", "vector4-w64", "vector4-w32h16", "vector4-w32h128", "scalar4-w32")
@@ -20,7 +21,9 @@ PILOT = ("packed", "vector4", "row16")
 COLUMNS = ("n", "method", "base", "rounds", "segments", "first_us", "min_us", "max_us",
            "paired_ratio", "min_ratio", "max_ratio", "cycle_pairs", "paired_cycle_ratio",
            "matched_clock_pairs", "matched_clock_ratio", "cycles", "mhz", "min_mhz", "max_mhz",
-           "access_samples", "l1d_access", "miss_samples", "l1d_miss", "l1d_miss_percent")
+           "access_samples", "l1d_access", "miss_samples", "l1d_miss", "l1d_miss_percent",
+           "encode_us", "multiply_us", "left_bytes", "right_bytes", "output_bytes",
+           "input_bytes", "input_and_output_bytes", "dense_input_and_output_bytes")
 
 
 def duration(r):
@@ -60,6 +63,8 @@ def validate(rows, sizes, methods, rounds):
             raise ValueError("wrong segmentation")
         if name in DENSE and n >= 1024 and parts != 1 + ((n+63)//64)*((n+255)//256):
             raise ValueError("wrong number of dense strips")
+        if name not in DENSE and (int(r["left_bytes"]), parts) != layout(n, name):
+            raise ValueError("wrong dictionary size or segment count")
         ticks, access, miss = (int(r[k]) for k in ("cycle_ticks", "l1d_access", "l1d_miss"))
         if (min(ticks, access, miss) < 0 or max(ticks, access, miss) >= parts << 32
                 or not flags & 0x400 and not ticks or not flags & 0x100 and not access
@@ -115,6 +120,7 @@ def summary(rows, pilot=False, calibration=None):
         for name in methods:
             sample = series[name]
             times = list(map(duration, sample))
+            left, matrix = int(sample[0]["left_bytes"]), 4*n*n
             clocks = [mhz(r) for r in sample if mhz(r) is not None]
             cycles = [cycle(r) for r in sample if cycle(r) is not None]
             access = [int(r["l1d_access"]) for r in sample if not int(r["overflow"]) & 0x100]
@@ -134,7 +140,9 @@ def summary(rows, pilot=False, calibration=None):
                    len(matched), stat(matched), stat(cycles, digits=1),
                    stat(clocks), stat(clocks, min), stat(clocks, max),
                    len(access), stat(access, digits=1), len(misses), stat(misses, digits=1),
-                   stat(miss_pct)]
+                   stat(miss_pct), stat([int(r["encode_us"]) for r in sample], digits=1),
+                   stat([int(r["multiply_us"]) for r in sample], digits=1),
+                   left, matrix, matrix, left+matrix, left+2*matrix, 3*matrix]
 
 
 if __name__ == "__main__":
