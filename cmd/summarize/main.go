@@ -13,8 +13,10 @@ import (
 )
 
 type measurement struct {
-	us, pre, post, cpu float64
-	total, left        int
+	us, pre, post, cpu              float64
+	total, left                     int
+	cycles, access, miss, rate, mhz float64
+	pmu                             bool
 }
 
 func must(e error) {
@@ -31,7 +33,7 @@ func med(v []float64) float64 {
 	return .5 * (v[len(v)/2] + v[(len(v)-1)/2])
 }
 func main() {
-	fmt.Println("file,kind,shape,method,rounds,median_us,min_us,max_us,base,paired_ratio,stable_pairs,stable_ratio,payload_bytes,left_bytes")
+	fmt.Println("file,kind,shape,method,rounds,median_us,min_us,max_us,base,paired_ratio,stable_pairs,stable_ratio,payload_bytes,left_bytes,valid_pmu,cycles,l1d_access,l1d_miss,l1d_miss_percent,cycles_per_us")
 	for _, name := range os.Args[1:] {
 		process(name)
 	}
@@ -46,7 +48,7 @@ func process(name string) {
 		panic("no measurements in " + name)
 	}
 	mac := lines[0][0] == "time"
-	if !mac && lines[0][8] != "reps" {
+	if (mac && len(lines[0]) != 13) || (!mac && ((len(lines[0]) != 16 && len(lines[0]) != 22) || lines[0][8] != "reps")) {
 		panic("expected Mac or Pi bench CSV")
 	}
 	type byRound map[string]measurement
@@ -78,6 +80,23 @@ func process(name string) {
 			a.us = value(r[9]) / value(r[8])
 			a.total = int(value(r[11])) - 24
 			a.left = int(value(r[12]))
+			if !(value(r[15]) <= 2e-5) {
+				panic("unverified product")
+			}
+			if len(r) == 22 && value(r[19]) == 0 {
+				reps, cycles, access, miss := value(r[8]), value(r[16]), value(r[17]), value(r[18])
+				if cycles > 0 && access > 0 && miss >= 0 && miss <= access && a.us > 0 {
+					a.pmu = true
+					a.cycles = cycles / reps
+					a.access = access / reps
+					a.miss = miss / reps
+					a.rate = 100 * miss / access
+					a.mhz = a.cycles / a.us
+				}
+			}
+		}
+		if !(a.us > 0) {
+			panic("invalid time")
 		}
 		data[k][r[7]][r[5]] = a
 	}
@@ -86,8 +105,19 @@ func process(name string) {
 		base := "vfp"
 		if mac {
 			base = "accelerate"
-		} else if g[base] == nil {
-			base = "panel"
+		} else {
+			// Pick once per shape, not once per pair: compare with the fastest
+			// median among the available uncompressed kernels on the same board.
+			best := math.Inf(1)
+			for _, b := range []string{"vfp", "stripe", "packed", "panel", "ijk", "ikj"} {
+				var times []float64
+				for _, z := range g[b] {
+					times = append(times, z.us)
+				}
+				if len(times) > 0 && med(times) < best {
+					base, best = b, med(times)
+				}
+			}
 		}
 		var methods []string
 		for m := range g {
@@ -95,7 +125,7 @@ func process(name string) {
 		}
 		slices.Sort(methods)
 		for _, m := range methods {
-			var raw, all, stable []float64
+			var raw, all, stable, cycles, access, miss, rates, mhz []float64
 			var total, left int
 			for round, z := range g[m] {
 				b, ok := g[base][round]
@@ -111,8 +141,18 @@ func process(name string) {
 						stable = append(stable, b.us/z.us)
 					}
 				} else {
+					if total != 0 && (z.total != total || z.left != left) {
+						panic("changed input size")
+					}
 					total = z.total
 					left = z.left
+					if z.pmu {
+						cycles = append(cycles, z.cycles)
+						access = append(access, z.access)
+						miss = append(miss, z.miss)
+						rates = append(rates, z.rate)
+						mhz = append(mhz, z.mhz)
+					}
 				}
 			}
 			if len(all) != len(g[base]) {
@@ -122,7 +162,11 @@ func process(name string) {
 			if len(stable) > 0 {
 				filtered = fmt.Sprintf("%.4f", med(stable))
 			}
-			fmt.Printf("%s,%s,%s,%d,%.4f,%.4f,%.4f,%s,%.4f,%d,%s,%d,%d\n", name, k, m, len(raw), med(raw), slices.Min(raw), slices.Max(raw), base, med(all), len(stable), filtered, total, left)
+			extra := "0,,,,,"
+			if len(cycles) > 0 {
+				extra = fmt.Sprintf("%d,%.2f,%.2f,%.2f,%.5f,%.3f", len(cycles), med(cycles), med(access), med(miss), med(rates), med(mhz))
+			}
+			fmt.Printf("%s,%s,%s,%d,%.4f,%.4f,%.4f,%s,%.4f,%d,%s,%d,%d,%s\n", name, k, m, len(raw), med(raw), slices.Min(raw), slices.Max(raw), base, med(all), len(stable), filtered, total, left, extra)
 		}
 	}
 }
