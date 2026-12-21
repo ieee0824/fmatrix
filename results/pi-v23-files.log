@@ -1,0 +1,150 @@
+mnist tile8-128+return 0
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist packed+return 0
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist packed 0
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist csr8+return 0
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist pair8+return 0
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist affine8-slab+return 0
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist affine8-slab+return 1
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist pair8+return 1
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist csr8+return 1
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist packed 1
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist packed+return 1
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist tile8-128+return 1
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist pair8+return 2
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist packed 2
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist csr8+return 2
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+2026-12-21 17:42:05.151906 +0000 UTC retry after serial timeout, op 28 index 144913281
+mnist affine8-slab+return 2
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist tile8-128+return 2
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist packed+return 2
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist packed+return 3
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist tile8-128+return 3
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist affine8-slab+return 3
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist csr8+return 3
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist packed 3
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist pair8+return 3
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist tile8-128+return 4
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist packed+return 4
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist csr8+return 4
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist affine8-slab+return 4
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist pair8+return 4
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist packed 4
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist packed 5
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist pair8+return 5
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist affine8-slab+return 5
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist csr8+return 5
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist packed+return 5
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+mnist tile8-128+return 5
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross tile8-128+return 0
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross packed+return 0
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross packed 0
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross csr8+return 0
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross pair8+return 0
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross affine8-slab+return 0
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross affine8-slab+return 1
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross pair8+return 1
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross csr8+return 1
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross packed 1
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross packed+return 1
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross tile8-128+return 1
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross pair8+return 2
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross packed 2
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross csr8+return 2
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross affine8-slab+return 2
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross tile8-128+return 2
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross packed+return 2
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross packed+return 3
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross tile8-128+return 3
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross affine8-slab+return 3
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross csr8+return 3
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross packed 3
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross pair8+return 3
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross tile8-128+return 4
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross packed+return 4
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross csr8+return 4
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross affine8-slab+return 4
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross pair8+return 4
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross packed 4
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross packed 5
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross pair8+return 5
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross affine8-slab+return 5
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross csr8+return 5
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross packed+return 5
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+cross tile8-128+return 5
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+gram tile8-128+return 0
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+2026-12-21 17:54:29.61685 +0000 UTC retry after serial timeout, op 28 index 3108707960
+gram pair8+return 0
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1

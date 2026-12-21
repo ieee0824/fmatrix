@@ -3,10 +3,10 @@
 初代Zero / Zero W（ARM1176、ARMv6）とMacのCPUで、行優先FP32の **C = AB** を計算する実験です。入力の情報を落とさずにメモリと転送量を減らし、繰り返しの多い行列では同じ部分積を何度も計算しないようにしました。出力はFP32の密行列です。
 
 - **Go** で行列ライブラリ、圧縮、比較計測、USBクライアントを実装しています。Apple M2ではNEONと、対応CPUでのみSDOTを使います。
-- **Zero** はOSなしで起動します。常駐モニターと計算アプリはCとARMアセンブリで、VFPv2のスカラー積和とARMv6の整数命令を使います。初代ではNEONを使いません。
+- **Zero** はOSなしで起動します。常駐モニターと計算アプリはCとARMアセンブリで、VFP11のスカラ積和・短ベクトル積和とARMv6の整数命令を使います。初代ではNEONを使いません。
 - **16 GBのSD** に起動用ファイルとアプリを2世代分保持します。通常のアプリ更新はUSBで完了します。元の `kernel.img` と起動設定のバックアップは残してあります。
 
-[実測と負荷の検査](docs/RESULTS.md) · [数式・先行研究](docs/ALGORITHM.md) · [整数積への可逆変換](docs/AXES.md) · [USB・SDの手順](docs/DEVICE.md) · [作業記録](docs/LOG.md)
+[実測と負荷の検査](docs/RESULTS.md) · [数式・先行研究](docs/ALGORITHM.md) · [整数積への可逆変換](docs/AXES.md) · [画像と疎な積](docs/PIXELS.md) · [USB・SDの手順](docs/DEVICE.md) · [作業記録](docs/LOG.md)
 
 ## まず何を使うか
 
@@ -15,9 +15,11 @@
 | 行の部分列が符号や2のべき乗だけ違う | `fused`、`row16` | 部分積を共有し、左辺を代表行と参照に置換 |
 | 同じ条件で右辺も圧縮したい | `combined`、`row16-combined` | 右辺全体を復元せず、使う順に小分けで展開 |
 | 一部の値が違う | `patch` | 辞書に加えて差分が必要な箇所だけを計算 |
-| 両辺が整数または二進の尺度を持つ | `dsp`、`scaled8` | 両辺を可逆に1バイト化できる場合に整数で積和 |
+| 両辺が整数または二進の尺度を持つ | `dsp-slab`、`scaled8-slab` | 両辺を可逆に1バイト化できる場合に整数で積和 |
 | 両辺が −1, 0, +1 | `ternary`、`signs` | 符号とゼロの位置をビット列に集約 |
-| 通常のFP32 | `adaptive`、`packed` | 局所的に共通するビットがあれば保存量を削減。圧縮で遅くなる場合もある |
+| 0〜255の画像で背景が重なる | `pair8`、`pair8-match` | 2項の外積をまとめてゼロを飛ばす。左右の一致した範囲は入力と積を共有 |
+| 0〜255の値がまばらに分散 | `csr8`、`tile8-128` | 位置と値を集約し、ゼロ同士の積を省略 |
+| 通常のFP32 | `adaptive24`、`vector4-24`、`packed` | 局所的に共通するビットがあれば保存量を削減。圧縮で遅くなる場合もある |
 
 `auto` は入力から実行可能な表現を選びます。`memory` は複数の候補を実際に作り、入力バイト数が最も小さいものを選びます。処理時間は入力の分布と形状に依存します。最速の保証や、任意の密行列で計算量が減るという主張はありません。
 
@@ -53,6 +55,21 @@ build/fmctl -m 64 -k 64 -n 64 -a build/demo/a.f32 -b build/demo/b.f32 \
 
 各次元の上限は8192、積和数の上限は2³⁶、圧縮後の要求はヘッダ込み129 MiB、出力は64 MiBまでです。実機では先頭256 MiBのRAMをマップする構成です。入力の全展開やSDへの作業ファイル保存は不要です。第20版以降では、`mul` の前に `-pack-output` を付けると、USBで返す結果も可逆圧縮できます。PiのRAMと出力ファイルには通常のFP32を保持します。
 
+### 画像どうしの積を再現する
+
+次の例はMNISTのテスト画像の末尾から、重複しない2群を読み込みます。初回の画像取得にはネットワークが必要です。ファイル名は新しいものを指定してください。実機は第23版以降を使います。
+
+```sh
+sh tools/mnist.sh
+build/fmfiles -kind mnist-tail -dir build/image-demo -m 512 -k 784 -n 512
+build/fmctl -m 512 -k 784 -n 512 -format pair8-match \
+  -a build/image-demo/a.f32 -b build/image-demo/b.f32 plan
+build/fmctl -m 512 -k 784 -n 512 -format pair8-match -pack-output -verify \
+  -a build/image-demo/a.f32 -b build/image-demo/b.f32 -out build/image-demo/c.f32 mul
+```
+
+深さ784のうち、両辺ともゼロの組を除いた614項をPiに送ります。出力は512×512のままです。どのデータでも同じだけ縮むという意味ではありません。
+
 ## Goから使う
 
 このモジュールの中で `import fm "fmatrix"` として利用できます。以下は同じ入力に対する選択肢です。各呼び出しはCを上書きします。
@@ -75,6 +92,9 @@ if pair, ok := fm.PackScaledBytes(a, b, m, k, n); ok {
     pair.Mul(c)
 }
 if pair, ok := fm.PackSigns(a, b, m, k, n); ok {
+    pair.Mul(c)
+}
+if pair, ok := fm.PackMatchedBytes(a, b, m, k, n, true); ok {
     pair.Mul(c)
 }
 ```
