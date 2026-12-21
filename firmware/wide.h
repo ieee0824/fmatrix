@@ -2,10 +2,10 @@
 // 64x8 micro-panels fit in 6 KiB. The staging area beyond that active
 // panel trades RAM for fewer repeated decodes of the right operand.
 static int wide_product(float *c, const byte *src, const byte *end, u32 m, u32 k, u32 n,
-                        int packed) {
+                        const float *a, const float *b) {
   enum { STRIP = 256 };
   float right[KR * STRIP], left[MR * KR];
-  const float *b = 0, *a = 0;
+  int packed = a == 0;
   const byte *aend = 0, *bp = 0;
   if (packed) {
     if (end - src < 4)
@@ -15,9 +15,6 @@ static int wide_product(float *c, const byte *src, const byte *end, u32 m, u32 k
     if (alen > (u32)(end - src))
       return 0;
     aend = bp = src + alen;
-  } else {
-    b = (const float *)src;
-    a = b + k * n;
   }
   clear(c, m * n);
   for (u32 p = 0; p < k; p += KR) {

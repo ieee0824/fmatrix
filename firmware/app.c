@@ -61,7 +61,36 @@ static void tile(float *c, const float *a, const float *b, u32 h, u32 d, u32 w, 
         c[i * n + j] += a[i * d + l] * b[l * w + j];
 }
 extern void outer(float *, const float *, const float *, u32, u32, u32);
+// Do not penalize a dense control just because the final panel has
+// 3..7 columns. Stage the safe bounds into a zero-padded VFP tile.
+// This slow edge is kept out of the full-width kernel's stack frame.
+__attribute__((noinline)) static void padded_edge(float *c, const float *a, const float *b, u32 h,
+                                                  u32 d, u32 w, u32 n) {
+  float rhs[KR * NR], dst[MR * NR];
+  for (u32 l = 0; l < d; l++) {
+    for (u32 j = 0; j < NR; j++)
+      rhs[l * NR + j] = j < w ? b[l * w + j] : 0;
+  }
+  u32 even = h & ~1u;
+  for (u32 row = 0; row < even; row += MR) {
+    u32 step = small(even - row, MR);
+    for (u32 i = 0; i < step; i++) {
+      for (u32 j = 0; j < NR; j++)
+        dst[i * NR + j] = j < w ? c[(row + i) * n + j] : 0;
+    }
+    outer(dst, a + row * d, rhs, step, d, NR);
+    for (u32 i = 0; i < step; i++)
+      for (u32 j = 0; j < w; j++)
+        c[(row + i) * n + j] = dst[i * NR + j];
+  }
+  if (even < h)
+    tile(c + even * n, a + even * d, b, 1, d, w, n);
+}
 static void fast_tile(float *c, const float *a, const float *b, u32 h, u32 d, u32 w, u32 n) {
+  if (w >= 3 && w < 8 && h >= 4 && d >= 8 && d <= KR) {
+    padded_edge(c, a, b, h, d, w, n);
+    return;
+  }
   if (w == 8 && h >= 2) {
     u32 even = h & ~1u;
     outer(c, a, b, even, d, n);
@@ -175,11 +204,13 @@ static int dictionary(float *c, const u32 *src, const u32 *end, const float *b, 
 #include "byte.h"
 #include "compact.h"
 #include "fused.h"
+#include "wide.h"
+
+// Large trials use all of the preceding kernels.
 #include "large.h"
 #include "profile.h"
 #include "resident.h"
 #include "stream.h"
-#include "wide.h"
 // Request words: algorithm, m,k,n,repetitions,omit-output, then B and A.
 // Response: elapsed microseconds, repetitions, checksum of C, app version, C.
 __attribute__((section(".entry"))) u32 run(const byte *input, u32 len, byte *output, u32 cap) {
@@ -226,7 +257,7 @@ static u32 compute(const byte *input, u32 len, byte *output, u32 cap, int stream
     if (mode == 14 && !combined(c, input + 24, input + len, m, k, n))
       goto invalid;
     if ((mode == 12 || mode == 13) &&
-        !wide_product(c, input + 24, input + len, m, k, n, mode == 12))
+        !wide_product(c, input + 24, input + len, m, k, n, mode == 12 ? 0 : a, b))
       goto invalid;
     if (mode == 11 && !patched(c, (const u32 *)a, (const u32 *)(input + len), b, m, k, n))
       goto invalid;
@@ -254,7 +285,7 @@ static u32 compute(const byte *input, u32 len, byte *output, u32 cap, int stream
     profile_stop(&perf);
   res[1] = reps;
   res[2] = 0;
-  res[3] = 12;
+  res[3] = 13;
   for (u32 i = 0; i < m * n; i++)
     res[2] = res[2] * 31 + res[4 + i];
   if (measure) {
