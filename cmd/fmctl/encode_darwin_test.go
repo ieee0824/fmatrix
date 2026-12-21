@@ -226,3 +226,27 @@ func TestAutoAcrossVersions(t *testing.T) {
 	check(15, "scaled8")
 	check(16, "scaled8-slab")
 }
+
+func TestPairedSelection(t *testing.T) {
+	const m, k, n = 67, 129, 71
+	x := problem{make([]float32, m*k), make([]float32, k*n), m, k, n, 64, 32}
+	for i := range m {
+		for l := range k {
+			if (i+7*(l/2))%5 == 0 {
+				x.a[i*k+l] = float32(1 + (i+k*l)%255)
+				x.b[l*n+i] = x.a[i*k+l]
+			}
+		}
+	}
+	comp, _, ok := x.choose("pair8")
+	full, _, all := x.choose("pair8-full")
+	if !ok || !all || word(comp, 0) != 33 || word(full, 0) != 34 || word(comp, 6) != 2 || !slices.Equal(comp[4:], full[4:]) {
+		t.Fatal("pair8 wire")
+	}
+	if v, selected, ok := x.choose("memory"); !ok || len(v) > len(comp) || minimumVersion(selected) > 23 {
+		t.Fatal(selected, len(v))
+	}
+	if _, selected, ok := x.chooseFor("memory", 22); !ok || minimumVersion(selected) > 22 {
+		t.Fatal(selected)
+	}
+}

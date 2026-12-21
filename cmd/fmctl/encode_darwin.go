@@ -14,6 +14,7 @@ var modes = map[string]uint32{
 	"dsp-slab": 21, "scaled8-slab": 22, "adaptive24": 23,
 	"row16": 24, "literal-row16": 24, "row16-combined": 25, "ternary": 26, "signs": 27, "affine8": 29, "affine8-slab": 30,
 	"csr8": 31, "tile8": 32, "tile8-16": 32, "tile8-64": 32, "tile8-128": 32, "tile8-separate": 32,
+	"pair8": 33, "pair8-full": 34,
 }
 
 type problem struct {
@@ -29,6 +30,12 @@ func (x problem) encode(name string, reps int) ([]byte, int, bool) {
 	m, k, n := x.m, x.k, x.n
 	req := words(id, uint32(m), uint32(k), uint32(n), uint32(reps), 0)
 	switch name {
+	case "pair8", "pair8-full":
+		pair, ok := fm.PackPairedBytes(x.a, x.b, m, k, n, true)
+		if !ok {
+			return nil, 0, false
+		}
+		return pair.AppendTo(req), pair.LeftBytes(), true
 	case "csr8":
 		pair, ok := fm.PackCSRBytes(x.a, x.b, m, k, n)
 		if !ok {
@@ -126,7 +133,7 @@ func (x problem) encode(name string, reps int) ([]byte, int, bool) {
 // dictionary, then saves USB traffic where reversible panel coding pays.
 // memory explicitly tries all listed families and minimizes payload bytes.
 func (x problem) choose(format string) ([]byte, string, bool) {
-	return x.chooseFor(format, 22)
+	return x.chooseFor(format, 23)
 }
 func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool) {
 	switch format {
@@ -156,7 +163,7 @@ func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool)
 		}
 		candidates := []string{"signs", plain, combo, scaled, "affine8-slab", packed}
 		if format == "memory" {
-			candidates = append(candidates, "ternary", "patch", leftOnly, "csr8", "tile8-128", "tile8-64", "tile8", "tile8-16")
+			candidates = append(candidates, "ternary", "patch", leftOnly, "pair8", "csr8", "tile8-128", "tile8-64", "tile8", "tile8-16")
 		}
 		for _, name := range candidates {
 			if version < minimumVersion(name) || name == scaled && selected == plain {
@@ -188,7 +195,7 @@ func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool)
 			return best, selected, true
 		}
 		format = selected
-	case "stripe", "packed", "fused", "patch", "dsp", "adaptive", "wide", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "row16-combined", "ternary", "signs", "affine8", "affine8-slab", "csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate":
+	case "stripe", "packed", "fused", "patch", "dsp", "adaptive", "wide", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "row16-combined", "ternary", "signs", "affine8", "affine8-slab", "csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate", "pair8", "pair8-full":
 	default:
 		return nil, "", false
 	}
