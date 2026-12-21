@@ -43,7 +43,7 @@ def suite(client="build/fmctl"):
             all_formats = "auto memory dense stripe dict fused combined patch compact wide adaptive packed dsp scaled8 dsp-slab scaled8-slab adaptive24 row16 row16-combined".split()
             for stream in [False, True]:
                 products(run, folder, 64, 64, 64, all_formats, stream)
-                flags = ["-stream"] if stream else []
+                flags = ["-pack-output"] if stream else []
                 args = ["-a", folder / "a.f32", "-b", folder / "b.f32",
                         "-m", "64", "-k", "64", "-n", "64", "-json",
                         "-format", "scaled8-slab", *flags]
@@ -54,9 +54,18 @@ def suite(client="build/fmctl"):
                 assert rec["different_from_rounded_fp64"] == 0 and rec["mode"] == 22
                 assert rec["upload_ns"] > 0 and rec["command_ns"] > 0
                 assert ("download_ns" in rec) == stream
+                assert (rec["returned_bytes"] < rec["output_bytes"]) == stream
+                assert (rec["packed_chunks"] == 1) == stream
                 assert sum(rec.get(k, 0) for k in ("upload_ns", "command_ns", "download_ns")) <= rec["transfer_compute_ns"]
                 print("PASS verified JSON, phase timers, stream", stream, flush=True)
             products(run, folder, 513, 9, 257, ["dsp", "scaled8", "dsp-slab", "scaled8-slab"], True)
+            big = run("-m","513","-k","9","-n","257","-a",folder / "a.f32",
+                      "-b",folder / "b.f32","-out",folder / "two-chunks.f32",
+                      "-verify","-format","dsp","-json","-pack-output","mul")
+            rec = json.loads(big.stdout)
+            assert rec["packed_chunks"] == 2 and rec["verified_elements"] == 513*257
+            assert (folder / "two-chunks.f32").read_bytes() == (folder / "ref.f32").read_bytes()
+            print("PASS two packed fragments, exact full output", flush=True)
             for kind, shape, names in [
                 ("gain", "129x127x35", "ijk,ikj,panel,joined,literal,scaled,fused,literal-fused"),
                 ("gain", "129x127x35", "stripe,vfp,patch,packed,combined,row16,literal-row16,row16-combined"),

@@ -12,9 +12,11 @@ var stream = flag.Bool("stream", false, "use a segmented upload and download for
 
 type transferTimes struct {
 	// With a resident slot, the command response includes the entire result.
-	Upload   time.Duration `json:"upload_ns"`
-	Command  time.Duration `json:"command_ns"`
-	Download time.Duration `json:"download_ns,omitempty"`
+	Upload       time.Duration `json:"upload_ns"`
+	Command      time.Duration `json:"command_ns"`
+	Returned     int           `json:"returned_bytes"`
+	PackedChunks int           `json:"packed_chunks"`
+	Download     time.Duration `json:"download_ns,omitempty"`
 }
 
 // The monitor checks each frame. The id guards against stale responses, while
@@ -59,16 +61,31 @@ func (times *transferTimes) bulkProduct(p io.ReadWriter, req []byte, count int, 
 	if word(meta, 3) >= 14 {
 		chunk = 512 << 10
 	}
+	op := uint32(20)
+	if *packOutput && word(meta, 3) >= 20 {
+		op = 28
+	}
 	for start := 0; start < count*4; {
 		end := min(start+chunk, count*4)
-		part, err := retryProduct(p, words(20, id, uint32(start), uint32(end-start)))
+		part, err := retryProduct(p, words(op, id, uint32(start), uint32(end-start)))
 		if err != nil {
 			return nil, fmt.Errorf("stream download offset %d: %w", start, err)
 		}
-		if len(part) != 8+end-start || word(part, 0) != id || word(part, 1) != uint32(start) {
-			return nil, fmt.Errorf("unexpected download fragment at %d", start)
+		if op == 28 {
+			if err := decodeResult(reply[16+start:16+end], part, id, start); err != nil {
+				return nil, err
+			}
+			times.Returned += len(part) - 16
+			if word(part, 3) == 1 {
+				times.PackedChunks++
+			}
+		} else {
+			if len(part) != 8+end-start || word(part, 0) != id || word(part, 1) != uint32(start) {
+				return nil, fmt.Errorf("unexpected download fragment at %d", start)
+			}
+			copy(reply[16+start:], part[8:])
+			times.Returned += len(part) - 8
 		}
-		copy(reply[16+start:], part[8:])
 		start = end
 	}
 	var sum uint32

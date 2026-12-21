@@ -90,7 +90,7 @@ func prepare() (calculation, error) {
 	return calculation{x, req, choice, time.Since(t)}, nil
 }
 func usesStream(size, m, k, n int) bool {
-	return *stream || size > 0x7ffff8 || m*k*n > 2000000000 || 16+4*m*n > 8<<20
+	return *stream || *packOutput || size > 0x7ffff8 || m*k*n > 2000000000 || 16+4*m*n > 8<<20
 }
 
 type productPlan struct {
@@ -217,6 +217,7 @@ func product(p io.ReadWriter) error {
 		readLimit += time.Duration(m*k*n) * 150 * time.Nanosecond
 		reply, e = retryProduct(p, words(17, 0, uint32(len(req)), 1, 0))
 		res.Command = time.Since(uploaded)
+		res.Returned = 4 * m * n
 	}
 	if e != nil {
 		return e
@@ -265,6 +266,6 @@ func product(p io.ReadWriter) error {
 		return json.NewEncoder(os.Stdout).Encode(res)
 	}
 	fmt.Printf("format=%s mode=%d input=%d bytes encoded=%d bytes prepare=%s Pi=%d us transfer+compute=%s\n", res.Format, res.Mode, res.Input, res.Encoded, prep, res.DeviceUS, res.Elapsed)
-	fmt.Printf("output=%d bytes checksum=%s app=%d\n", res.Output, res.Checksum, res.Version)
+	fmt.Printf("output=%d bytes returned=%d bytes packed_chunks=%d checksum=%s app=%d\n", res.Output, res.Returned, res.PackedChunks, res.Checksum, res.Version)
 	return nil
 }
