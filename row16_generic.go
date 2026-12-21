@@ -13,3 +13,5 @@ func copyCoefficients(dst []float32, src []byte) {
 	}
 }
 func reduceRows(c, table []float32, refs []byte, m, n, width, groups int) int { return 0 }
+
+func reduceByteRows(c, table []float32, refs []byte, m, n, width, groups int) int { return 0 }

@@ -29,13 +29,17 @@ func (p *Patch16) AppendTo(dst []byte) []byte { return append(dst, p.data...) }
 // Use this to retrieve an input after releasing its source. MulPatch16
 // does not require or call Unpack.
 func (p *Patch16) Unpack(a, b []float32) {
+	p.unpack(a, b, false)
+}
+
+func (p *Patch16) unpack(a, b []float32, narrow bool) {
 	if !shape(a, p.m, p.k) || !shape(b, p.k, p.n) {
 		panic("fmatrix: invalid Patch16 destination")
 	}
 	le := binary.LittleEndian
 	end := 8 + int(le.Uint32(p.data))
 	left := Row16{p.m, p.k, p.data[8:end]}
-	left.Unpack(a)
+	left.unpack(a, narrow)
 	for corr := p.data[end:p.left]; len(corr) > 0; corr = corr[8:] {
 		id := le.Uint32(corr)
 		a[int(id&65535)*p.k+int(id>>16)] += math.Float32frombits(le.Uint32(corr[4:]))
@@ -44,7 +48,7 @@ func (p *Patch16) Unpack(a, b []float32) {
 	var buf [kr * nr]float32
 	pos := p.left
 	for rest, start := left.data, 0; len(rest) > 0; start += batch.depth {
-		rest = batch.read(rest, p.m)
+		rest = batch.readFormat(rest, p.m, narrow)
 		for j := 0; j < p.n; j += nr {
 			w, first := min(nr, p.n-j), start
 			for _, g := range batch.groups[:batch.num] {
@@ -76,6 +80,10 @@ func (d *Dictionary) PackPatch16(b []float32, n int) (*Patch16, bool) {
 // then B, raw or compact (Pi app v27). Each depth is visited in order and
 // never needs to be retrieved from the right operand again.
 func (d *Dictionary) AppendPiPatch16(dst []byte, b []float32, n int, compact bool) ([]byte, int, bool) {
+	return d.appendPiPatch(dst, b, n, compact, false)
+}
+
+func (d *Dictionary) appendPiPatch(dst []byte, b []float32, n int, compact, narrow bool) ([]byte, int, bool) {
 	if n < 1 || n > 8192 || !shape(b, d.k, n) {
 		return dst, 0, false
 	}
@@ -85,7 +93,7 @@ func (d *Dictionary) AppendPiPatch16(dst []byte, b []float32, n int, compact boo
 	}
 	start := len(dst)
 	le := binary.LittleEndian
-	out, ok := flat.appendRows(le.AppendUint64(dst, 0))
+	out, ok := flat.appendRowsFormat(le.AppendUint64(dst, 0), narrow)
 	if !ok {
 		return dst, 0, false
 	}
@@ -120,7 +128,7 @@ func (w *DictionaryWorkspace) MulPatch16(c []float32, p *Patch16) {
 	}
 	end := 8 + int(binary.LittleEndian.Uint32(p.data))
 	a := Row16{p.m, p.k, p.data[8:end]}
-	w.mulRow16(c, &a, nil, p.n, p.data[p.left:], p.data[end:p.left])
+	w.mulRows(c, &a, nil, p.n, p.data[p.left:], p.data[end:p.left], false)
 }
 
 // The cursor restarts at each output column panel, then moves forward
