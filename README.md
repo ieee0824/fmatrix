@@ -16,7 +16,7 @@ SDの第4世代には計算アプリ第25版が入っています。旧版と起
 |---|---|---|
 | 行の部分列が符号や2のべき乗だけ違う | `fused`、`row16` | 部分積を共有し、左辺を代表行と参照に置換 |
 | 同じ条件で右辺も圧縮したい | `combined`、`row16-combined` | 右辺全体を復元せず、使う順に小分けで展開 |
-| 一部の値が違う | `patch` | 辞書に加えて差分が必要な箇所だけを計算 |
+| 部分列の一部だけが違う | `patch16-combined`、`patch16`、`patch` | 倍率付きの代表行と差分に分ける。第27版では両方の積で同じ右辺の断片を使う |
 | 両辺が整数または二進の尺度を持つ | `dsp-slab`、`scaled8-slab` | 両辺を可逆に1バイト化できる場合に整数で積和 |
 | 両辺が −1, 0, +1 | `ternary`、`signs` | 符号とゼロの位置をビット列に集約 |
 | 0〜255の画像で背景が重なる | `pair8`、`pair8-match` | 2項の外積をまとめてゼロを飛ばす。左右の一致した範囲は入力と積を共有 |
@@ -64,7 +64,21 @@ build/fmctl -m 64 -k 64 -n 64 -a build/demo/a.f32 -b build/demo/b.f32 \
 
 最初の `plan` までは実機なしで使えます。`check` は4方式で小さな積を照合します。`mul` に渡す入力はAがm×k、Bがk×n。ヘッダのないリトルエンディアン、行優先、4バイト浮動小数点です。`-verify` はMacで全出力をFP64から検算します。大きな入力では `-progress` を付けるとUSB送受信と検算の進み具合が分かります。既存の出力ファイルやデモディレクトリは上書きしません。
 
-各次元の上限は8192、積和数の上限は2³⁶、圧縮後の要求はヘッダ込み129 MiB、出力は64 MiBまでです。実機では先頭256 MiBのRAMをマップする構成です。入力の全展開やSDへの作業ファイル保存は不要です。第20版以降では、`mul` の前に `-pack-output` を付けると、USBで返す結果も可逆圧縮できます。PiのRAMと出力ファイルには通常のFP32を保持します。
+各次元の上限は8192です。**1要求あたり**の上限は2³⁶積和、入力はヘッダ込み129 MiB、出力は64 MiBです。これより大きな積は `-tile-rows` と `-tile-cols` で分割できます。実機は先頭256 MiBのRAMを使います。行列全体を展開したりSDに作業ファイルを作ったりする必要はありません。第20版以降では `-pack-output` を付けると、USBで返す結果も可逆圧縮できます。PiのRAMと出力ファイルには通常のFP32を保持します。
+
+### 入出力だけで768 MiBになる8,192角
+
+次の例は両入力がフルランクで、左辺に繰り返しと少数の差分がある合成データです。第27版の `patch16-combined` で1,024列ずつ掛けます。まず `plan` で手元のファイルを圧縮し、各要求が実機の制限に収まるかを確認できます。
+
+```sh
+build/fmfiles -kind diagonal -seed 2011 -m 8192 -k 8192 -n 8192 -dir build/big
+build/fmctl -m 8192 -k 8192 -n 8192 -a build/big/a.f32 -b build/big/b.f32 \
+  -format patch16-combined -tile-cols 1024 -pack-output plan
+build/fmctl -m 8192 -k 8192 -n 8192 -a build/big/a.f32 -b build/big/b.f32 \
+  -format patch16-combined -tile-cols 1024 -pack-output -out build/big/c.f32 -progress -verify mul
+```
+
+通常のFP32には `-format vector4-w32h128 -tile-rows 2048 -tile-cols 2048` で16回に分ける方法もあります。辞書に収まらないデータにも使えます。[分割時の転送量とメモリ、検算の高速化](docs/DEVICE.md#行と列を分割する)を参照してください。
 
 ### 画像どうしの積を再現する
 
@@ -95,6 +109,9 @@ work.Mul(c, d, b, n)
 if rows, ok := d.PackRow16(); ok {
     work.MulRow16(c, rows, b, n)
 }
+if pair, ok := fm.Patch(a, m, k, 64).PackPatch16(b, n); ok {
+    work.MulPatch16(c, pair)
+}
 
 var panels fm.Workspace
 panels.MulCompact(c, fm.PackLeftAdaptive(a, m, k), fm.PackRightAdaptive(b, k, n))
@@ -110,7 +127,7 @@ if pair, ok := fm.PackMatchedBytes(a, b, m, k, n, true); ok {
 }
 ```
 
-[実行可能なGoの例](example_test.go)では、同じ圧縮済み行列を二つの右辺に掛ける例と、二進の小数を整数で掛ける例を試せます。`go test -run Example -v .` で期待値との一致を検査します。
+[実行可能なGoの例](example_test.go)では、同じ圧縮済み行列に二つの右辺を掛ける、両辺の原本を解放してから掛ける、二進の小数を整数で掛ける、という3通りを試せます。`go test -run Example -v .` で期待値との一致を検査します。`Patch16` の `Bytes()` が両入力の符号長、`Unpack(a, b)` が左右の原本の復元です。
 
 各スライス長は寸法と一致させ、Cと入力の領域は分けます。圧縮済みの表現を複数回利用できます。`DictionaryWorkspace` は呼び出しごとに10 KiBの作業配列を再利用します。作業配列を複数のgoroutineから同時に使うときは別々に用意します。圧縮中の一時領域、圧縮済みデータ、出力のメモリは別に必要です。
 

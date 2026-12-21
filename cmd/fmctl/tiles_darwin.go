@@ -16,7 +16,7 @@ import (
 var tileCols = flag.Int("tile-cols", 0, "split file products into this many output columns per USB request")
 var tileRows = flag.Int("tile-rows", 0, "split file products into this many output rows per USB request")
 
-func tiled() bool { return *tileCols != 0 || *tileRows != 0 }
+func tiled() bool { return *tileCols != 0 || *tileRows != 0 || *tileMiB != 0 }
 
 type tileProduct struct {
 	Row   int `json:"first_row,omitempty"`
@@ -34,6 +34,8 @@ type tiledResult struct {
 	PeakInput  int           `json:"max_request_bytes"`
 	PeakOutput int           `json:"max_product_bytes"`
 	PeakData   int           `json:"max_request_plus_product_bytes"`
+	Budget     int           `json:"budget_bytes,omitempty"`
+	GridCost   int64         `json:"dense_requests_bytes,omitempty"`
 	Returned   int           `json:"returned_bytes,omitempty"`
 	Verified   int           `json:"verified_elements,omitempty"`
 	DeviceUS   uint64        `json:"device_us,omitempty"`
@@ -41,6 +43,8 @@ type tiledResult struct {
 	Elapsed    time.Duration `json:"transfer_compute_ns,omitempty"`
 	SHA256     string        `json:"output_sha256,omitempty"`
 	Tiles      []tileProduct `json:"tiles"`
+	count      int
+	version    uint32
 }
 
 // Read just the requested columns. B remains in its original row-major
@@ -180,6 +184,12 @@ func tileShape(m, k, n, h, w int) (int, int, error) {
 	if w == 0 || w > n {
 		w = n
 	}
+	if *tileMiB != 0 {
+		if *tileMiB < 1 || *tileMiB > 193 {
+			return 0, 0, fmt.Errorf("-tile-mib must be in 1..193 or 0 to disable")
+		}
+		return fitGrid(m, k, n, h, w, *tileMiB<<20)
+	}
 	if h*k*w > 1<<36 || h*w > 1<<24 {
 		return 0, 0, fmt.Errorf("a tile exceeds device limits, reduce -tile-rows or use -tile-cols %d or smaller", min((1<<36)/(h*k), (1<<24)/h))
 	}
@@ -221,6 +231,11 @@ func tiledProduct(p io.ReadWriter) error {
 		defer out.Close()
 	}
 	result := tiledResult{M: m, K: k, N: n, Input: 4 * k * (m + n), Output: 4 * m * n}
+	if *tileMiB > 0 {
+		result.Budget = *tileMiB << 20
+		result.GridCost = gridCost(m, k, n, height, size)
+		phase("FP32 plan, up to %d rows x %d columns per request, budget %d MiB", height, size, *tileMiB)
+	}
 	for row := 0; row < m; row += height {
 		h := min(height, m-row)
 		window := io.NewSectionReader(left, int64(4*row*k), int64(4*h*k))
@@ -250,7 +265,7 @@ func tiledProduct(p io.ReadWriter) error {
 	if *jsonOutput {
 		return json.NewEncoder(os.Stdout).Encode(result)
 	}
-	fmt.Printf("tiles=%d input=%d bytes sent_payload=%d bytes output=%d bytes largest_request_plus_product=%d bytes\n", len(result.Tiles), result.Input, result.Encoded, result.Output, result.PeakData)
+	fmt.Printf("tiles=%d input=%d bytes sent_payload=%d bytes output=%d bytes largest_request_plus_product=%d bytes\n", result.count, result.Input, result.Encoded, result.Output, result.PeakData)
 	if p != nil {
 		fmt.Printf("Pi=%d us transfer+compute=%s verified=%d sha256=%s\n", result.DeviceUS, result.Elapsed, result.Verified, result.SHA256)
 	}
@@ -279,6 +294,9 @@ func (result *tiledResult) band(p io.ReadWriter, out io.WriterAt, r io.ReaderAt,
 		if !plan.Fits {
 			return fmt.Errorf("columns %d..%d exceed 129 MiB, reduce -tile-rows or -tile-cols or choose a smaller format", start+1, start+w)
 		}
+		if result.Budget > 0 && len(req)+plan.Output > result.Budget {
+			return fmt.Errorf("columns %d..%d: %s exceeds the FP32 budget after encoding, use -format memory or reduce tile dimensions", start+1, start+w, choice)
+		}
 		tile := tileProduct{Row: row, Start: start, productResult: productResult{productPlan: plan, Prepare: time.Since(t)}}
 		if p != nil {
 			job := calculation{x, req, choice, tile.Prepare}
@@ -286,9 +304,10 @@ func (result *tiledResult) band(p io.ReadWriter, out io.WriterAt, r io.ReaderAt,
 			if err != nil {
 				return fmt.Errorf("columns %d..%d: %w", start+1, start+w, err)
 			}
-			if len(result.Tiles) > 0 && tile.Version != result.Tiles[0].Version {
+			if result.count > 0 && tile.Version != result.version {
 				return fmt.Errorf("application changed during product")
 			}
+			result.version = tile.Version
 			if err := putColumns(out, data, m, n, start, w); err != nil {
 				return err
 			}
@@ -297,7 +316,10 @@ func (result *tiledResult) band(p io.ReadWriter, out io.WriterAt, r io.ReaderAt,
 			result.Elapsed += tile.Elapsed
 			result.DeviceUS += uint64(tile.DeviceUS)
 		}
-		result.Tiles = append(result.Tiles, tile)
+		result.count++
+		if *jsonOutput {
+			result.Tiles = append(result.Tiles, tile)
+		}
 		result.PeakInput = max(result.PeakInput, len(req))
 		result.PeakOutput = max(result.PeakOutput, plan.Output)
 		result.PeakData = max(result.PeakData, len(req)+plan.Output)
