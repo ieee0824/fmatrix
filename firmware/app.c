@@ -2,7 +2,7 @@
 typedef unsigned char byte;
 typedef unsigned u32;
 #define NOW (*(volatile u32 *)0x20003004)
-enum { MR = 16, KR = 64, NR = 8, APP_VERSION = 16 };
+enum { MR = 16, KR = 64, NR = 8, APP_VERSION = 17 };
 static void clear(float *p, u32 count) {
   for (u32 i = 0; i < count; i++)
     p[i] = 0;
@@ -203,6 +203,7 @@ static int dictionary(float *c, const u32 *src, const u32 *end, const float *b, 
 }
 #include "byte.h"
 #include "compact.h"
+#include "expand24.h"
 #include "fused.h"
 #include "wide.h"
 
@@ -232,7 +233,7 @@ static u32 compute(const byte *input, u32 len, byte *output, u32 cap, int stream
   const u32 *x = (const u32 *)input;
   u32 mode = x[0], m = x[1], k = x[2], n = x[3], reps = x[4];
   if (!m || !k || !n || m > 8192 || k > 8192 || n > 8192 || !reps || reps > 10000 || mode == 8 ||
-      (mode > 15 && mode != 21 && mode != 22))
+      (mode > 15 && (mode < 21 || mode > 23)))
     return 0;
   if ((mode == 7 || mode == 21) && len != 24 + (((m + 1) & ~1u) + ((n + 1) & ~1u)) * ((k + 3) & ~3u))
     return 0;
@@ -258,8 +259,8 @@ static u32 compute(const byte *input, u32 len, byte *output, u32 cap, int stream
       goto invalid;
     if (mode == 14 && !combined(c, input + 24, input + len, m, k, n))
       goto invalid;
-    if ((mode == 12 || mode == 13) &&
-        !wide_product(c, input + 24, input + len, m, k, n, mode == 12 ? 0 : a, b))
+    if ((mode == 12 || mode == 13 || mode == 23) &&
+        !wide_product(c, input + 24, input + len, m, k, n, mode == 13 ? a : 0, b, mode == 23))
       goto invalid;
     if (mode == 11 && !patched(c, (const u32 *)a, (const u32 *)(input + len), b, m, k, n))
       goto invalid;

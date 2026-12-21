@@ -130,7 +130,7 @@ static u32 large_product(const u32 *x, u32 *out) {
   }
   before = NOW;
   if (kind == 6) {
-    if (!wide_product(c, 0, 0, n, n, n, a, b))
+    if (!wide_product(c, 0, 0, n, n, n, a, b, 0))
       return 0;
   } else if (kind == 4)
     stripe(c, a, b, n, n, n);

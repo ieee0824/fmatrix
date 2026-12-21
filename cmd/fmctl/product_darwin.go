@@ -17,7 +17,7 @@ var (
 	leftFile   = flag.String("a", "", "left matrix: raw little-endian float32")
 	rightFile  = flag.String("b", "", "right matrix: raw little-endian float32")
 	resultFile = flag.String("out", "", "result file, must not already exist")
-	format     = flag.String("format", "auto", "auto, memory, dense, stripe, dict, fused, combined, patch, compact, wide, adaptive, packed, dsp, scaled8, dsp-slab or scaled8-slab")
+	format     = flag.String("format", "auto", "auto, memory, dense, stripe, dict, fused, combined, patch, compact, wide, adaptive, packed, dsp, scaled8, dsp-slab, scaled8-slab or adaptive24")
 	validate   = flag.Bool("verify", false, "verify every result against float64 on the Mac")
 	jsonOutput = flag.Bool("json", false, "emit one JSON record for plan or mul")
 )
@@ -145,6 +145,18 @@ func plan() error {
 	}
 	return nil
 }
+func minimumVersion(choice string) uint32 {
+	switch choice {
+	case "adaptive24":
+		return 17
+	case "dsp-slab", "scaled8-slab":
+		return 16
+	case "scaled8":
+		return 15
+	}
+	return 0
+}
+
 func product(p io.ReadWriter) error {
 	if *resultFile == "" {
 		return fmt.Errorf("specify a new file with -out")
@@ -162,7 +174,7 @@ func product(p io.ReadWriter) error {
 	var t time.Time
 	// STATUS was defined before app versions were added. Check a tiny
 	// product only for the new format, before transmitting either matrix.
-	if choice == "scaled8" || choice == "scaled8-slab" || choice == "dsp-slab" {
+	if required := minimumVersion(choice); required > 0 {
 		v, err := call(p, 2, words(0, 1, 1, 1, 1, 0, 0x3f800000, 0x3f800000))
 		if err != nil {
 			return err
@@ -170,12 +182,9 @@ func product(p io.ReadWriter) error {
 		if len(v) != 20 || word(v, 4) != 0x3f800000 {
 			return fmt.Errorf("invalid app probe")
 		}
-		if choice != "scaled8" && word(v, 3) < 16 {
-			return fmt.Errorf("%s requires application v16 or later", choice)
-		}
-		if word(v, 3) < 15 {
-			if *format == "scaled8" {
-				return fmt.Errorf("scaled8 requires application v15 or later")
+		if word(v, 3) < required {
+			if *format != "auto" && *format != "memory" {
+				return fmt.Errorf("%s requires application v%d or later", choice, required)
 			}
 			t = time.Now()
 			var ok bool

@@ -11,7 +11,7 @@ var modes = map[string]uint32{
 	"ijk": 0, "ikj": 1, "panel": 2, "joined": 3, "literal": 3, "scaled": 3,
 	"compact": 4, "vfp": 5, "compact32": 6, "dsp": 7, "fused": 9, "literal-fused": 9,
 	"stripe": 10, "patch": 11, "wide": 12, "adaptive": 12, "packed": 13, "combined": 14, "scaled8": 15,
-	"dsp-slab": 21, "scaled8-slab": 22,
+	"dsp-slab": 21, "scaled8-slab": 22, "adaptive24": 23,
 }
 
 type problem struct {
@@ -36,9 +36,9 @@ func (x problem) encode(name string, reps int) ([]byte, int, bool) {
 	case "dsp", "dsp-slab":
 		req, ok = fm.AppendBytes(req, x.a, x.b, m, k, n)
 		return req, ((m + 1) &^ 1) * ((k + 3) &^ 3), ok
-	case "compact", "compact32", "wide", "adaptive":
+	case "compact", "compact32", "wide", "adaptive", "adaptive24":
 		left, right := fm.PackLeft, fm.PackRight
-		if name == "adaptive" {
+		if name == "adaptive" || name == "adaptive24" {
 			left, right = fm.PackLeftAdaptive, fm.PackRightAdaptive
 		}
 		a, b := left(x.a, m, k), right(x.b, k, n)
@@ -118,7 +118,7 @@ func (x problem) chooseFor(format string, scaled8 bool) ([]byte, string, bool) {
 			return best, selected, true
 		}
 		format = selected
-	case "stripe", "packed", "fused", "patch", "dsp", "adaptive", "wide", "combined", "scaled8", "dsp-slab", "scaled8-slab":
+	case "stripe", "packed", "fused", "patch", "dsp", "adaptive", "wide", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24":
 	default:
 		return nil, "", false
 	}
