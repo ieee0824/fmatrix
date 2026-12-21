@@ -13,6 +13,7 @@ from audit import need, comparison
 from reference import ROOT, MODELS, META
 from trial import Series, REF
 
+V36="SD=1 slot=0 generation=5 app=88948 CRC=fe64eda2 sd_error=00000000 USB=1"
 V33="SD=1 slot=0 generation=5 app=77576 CRC=8ad51f1e sd_error=00000000 USB=1"
 BASE=("scalar/original","fp32/original","fp32","w8-dual/original","w8/original","w8","w4","mixed")
 FULL=BASE[1:]+("w4g32",)
@@ -202,8 +203,12 @@ def stamp(row):
     return datetime.fromisoformat(row["utc"].replace("Z","+00:00"))
 
 
+TRACK=("w8","w8/table","w8/tiles","w8/both","w8/tail","w8/decode","fp32/decode","w4/decode")
+
 EXPERIMENTS={t.label:t for t in (WM("early",BASE,8,6,7101),WM("length",FULL,64,6,7103),
-                                   WM("stages",STAGES,32,8,7109))}
+                                   WM("stages",STAGES,32,8,7109),
+                                   WM("cost8",TRACK,8,6,7321,version=36,status=V36),
+                                   WM("cost64",TRACK,64,6,7327,version=36,status=V36))}
 
 
 if __name__=="__main__":
