@@ -37,8 +37,7 @@ static int wait_reg(u32 reg, u32 mask, u32 expected) {
   return 1;
 }
 static int power_usb(void) {
-  static volatile u32 msg[8]
-      __attribute__((aligned(32))) = {32, 0, 0x28001, 8, 0, 3, 3, 0};
+  static volatile u32 msg[8] __attribute__((aligned(32))) = {32, 0, 0x28001, 8, 0, 3, 3, 0};
   u32 addr = (u32)msg | 0x40000008, start = NOW;
   while (REG(0x2000b8b8) & BIT(31))
     if (NOW - start > 500000)
@@ -131,17 +130,14 @@ static int tx(u32 ep, const byte *p, unsigned n) {
   return 1;
 }
 // Local prototype VID/PID. One ACM function with interrupt IN and bulk IN/OUT.
-static const byte device[] = {18,   1,    0,    2, 2, 0, 0, 64, 0xfe,
-                              0xca, 0x23, 0x40, 0, 1, 0, 1, 2,  1};
+static const byte device[] = {18, 1, 0, 2, 2, 0, 0, 64, 0xfe, 0xca, 0x23, 0x40, 0, 1, 0, 1, 2, 1};
 static const byte config[] = {
-    9, 2,    67, 0, 2, 1,    0,    0x80, 250, 9, 4,    0,    0, 1,
-    2, 2,    1,  0, 5, 0x24, 0,    0x10, 1,   5, 0x24, 1,    0, 1,
-    4, 0x24, 2,  2, 5, 0x24, 6,    0,    1,   7, 5,    0x82, 3, 16,
-    0, 16,   9,  4, 1, 0,    2,    10,   0,   0, 0,    7,    5, 1,
-    2, 64,   0,  0, 7, 5,    0x81, 2,    64,  0, 0};
+    9, 2,    67, 0,  2, 1, 0,    0x80, 250, 9, 4,    0,  0, 1, 2, 2, 1,    0, 5,  0x24, 0,  0x10, 1,
+    5, 0x24, 1,  0,  1, 4, 0x24, 2,    2,   5, 0x24, 6,  0, 1, 7, 5, 0x82, 3, 16, 0,    16, 9,    4,
+    1, 0,    2,  10, 0, 0, 0,    7,    5,   1, 2,    64, 0, 0, 7, 5, 0x81, 2, 64, 0,    0};
 static const byte lang[] = {4, 3, 9, 4},
-                  product[] = {16,3,'F',0,'M',0,'a',0,'t',0,'r',0,'i',0,'x',0},
- serial[] = {16,3,'F',0,'M',0,'Z',0,'E',0,'R',0,'O',0,'1',0};
+                  product[] = {16, 3, 'F', 0, 'M', 0, 'a', 0, 't', 0, 'r', 0, 'i', 0, 'x', 0},
+                  serial[] = {16, 3, 'F', 0, 'M', 0, 'Z', 0, 'E', 0, 'R', 0, 'O', 0, '1', 0};
 _Static_assert(sizeof config == 67, "configuration size");
 static void stall(void) {
   U(IN0) |= STALL;
@@ -194,11 +190,9 @@ static void control(void) {
     break;
   case 9:
     configured = val == 1;
-    U(IN1) =
-        NAK | BIT(22) | (configured ? ACTIVE | BIT(28) | (2 << 18) | 64 : 0);
+    U(IN1) = NAK | BIT(22) | (configured ? ACTIVE | BIT(28) | (2 << 18) | 64 : 0);
     U(OUT1) = NAK | (configured ? ACTIVE | BIT(28) | (2 << 18) | 64 : 0);
-    U(IN2) =
-        NAK | BIT(23) | (configured ? ACTIVE | BIT(28) | (3 << 18) | 16 : 0);
+    U(IN2) = NAK | BIT(23) | (configured ? ACTIVE | BIT(28) | (3 << 18) | 16 : 0);
     if (configured)
       arm_rx(OUT1, 0);
     break;
@@ -287,4 +281,4 @@ static void usb_poll(void) {
   }
   if (remaining && (U(IN0 + 8) & 1) && tx(IN0, tail, remaining))
     remaining = 0;
- }
+}
