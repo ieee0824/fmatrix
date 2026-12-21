@@ -63,8 +63,12 @@ func process(out io.Writer, name string) {
 	type byMethod map[string]byRound
 	data := make(map[string]byMethod)
 	var order []string
+	// The paired timing estimate assumes the next round reverses the
+	// preceding order. Check this from the actual rows, independent of
+	// the random seed. The original v1 pilot preceded this protocol.
+	sequences := make(map[string]map[int][]string)
 	warmup := make(map[string]string)
-	version := ""
+	version, cpu := "", ""
 	for _, r := range lines[1:] {
 		k := r[1] + "," + strings.Join(r[2:5], "x")
 		round, err := strconv.Atoi(r[5])
@@ -93,7 +97,30 @@ func process(out io.Writer, name string) {
 			if warmup[key] != meta {
 				panic("changed input, verification or missing warmup: " + key)
 			}
+			if len(r) == 22 {
+				id := r[20] + "," + r[21]
+				if cpu == "" {
+					cpu = id
+				}
+				if r[20] == "" || r[21] == "" || cpu != id {
+					panic("different or missing CPU identifiers")
+				}
+			}
 		}
+		if sequences[k] == nil {
+			sequences[k] = make(map[int][]string)
+		}
+		seq := sequences[k][round]
+		if r[6] != strconv.Itoa(len(seq)) {
+			panic("incorrect position within round")
+		}
+		if round%2 == 1 && version != "1" {
+			prev := sequences[k][round-1]
+			if len(seq) >= len(prev) || prev[len(prev)-len(seq)-1] != r[7] {
+				panic("order not reversed")
+			}
+		}
+		sequences[k][round] = append(seq, r[7])
 		if data[k] == nil {
 			data[k] = byMethod{}
 			order = append(order, k)
