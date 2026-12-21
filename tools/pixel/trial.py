@@ -1,0 +1,131 @@
+"""Paired on-board measurements. Workstation and link times never enter ratios."""
+import argparse
+import csv
+from dataclasses import dataclass
+from hashlib import sha256
+from io import StringIO
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+V29 = "SD=1 slot=0 generation=5 app=55840 CRC=a1c89f11 sd_error=00000000 USB=1"
+REF = ("packed",)
+BASE = ("ijk","ikj","vfp","packed","vector4-w32h128","panel4","panel4-24","adaptive24")
+TRAIN = ("vfp","packed","vector4-w32h128","panel4","panel4-24","adaptive24")
+DECODE = ("q","up","down","head","kv","gate","out","both")
+SMALL = ("scores","context")
+FF = ("q256","q384","up256","up384","down256","down384")
+VOCAB = ("head512","head768")
+BASES = {**dict.fromkeys(DECODE+SMALL,BASE),
+         **dict.fromkeys(FF,TRAIN), **dict.fromkeys(VOCAB,TRAIN[:5])}
+
+
+@dataclass(frozen=True)
+class Series:
+    name: str
+    client: str
+    version: int
+    status: str
+    split: str
+    rounds: int
+    cases: dict
+    target: int = 4000000
+    seed: int = 4270
+
+    def paths(self, tag):
+        base = Path("results") / self.name
+        return tuple(base/(tag+"."+ext) for ext in ("csv","log"))
+
+    def inputs(self):
+        meta = Path("results/pixel-"+self.split+"-inputs.log")
+        return {r["case"]:r for r in csv.DictReader(meta.read_text().splitlines()[2:])}
+
+    def parameters(self):
+        return {"before":REF, **self.cases, "after":REF}
+
+    def command(self,tag,plan):
+        methods = self.parameters()[tag]
+        cmd = [self.client, "-resident","-pmu","-verify-log","-rounds",str(self.rounds),
+               "-only",",".join(methods)]
+        if tag in ("before","after"):
+            cmd += ["-kind","random","-seed","2111","-shapes","128"]
+        else:
+            row = self.inputs()[tag]
+            s = [int(row[k]) for k in "mkn"]
+            count = s[0]*s[1]*s[2]
+            cmd += ["-kind","files","-seed",str(self.seed+list(self.cases).index(tag)),
+                    "-shapes","x".join(map(str,s)),"-bench-reps",str(min(10000,max(1,self.target//count)))]
+            for side in "ab":
+                p = Path("build/pixel-"+self.split)/(tag+"."+side)
+                if sha256(p.read_bytes()).hexdigest()!=row[side+"_sha256"]:
+                    raise ValueError(f"changed {tag} {side}")
+                cmd.extend(["-"+side,str(p)])
+        return cmd+["bench-plan" if plan else "bench"]
+
+    def plan(self):
+        out=StringIO()
+        writer=csv.writer(out,lineterminator="\n")
+        for i,(tag,methods) in enumerate(self.parameters().items()):
+            result=subprocess.run(self.command(tag,True),check=True,text=True,capture_output=True)
+            if result.stderr:
+                raise ValueError(result.stderr)
+            rows=list(csv.reader(result.stdout.splitlines()))
+            if i==0:
+                writer.writerow(["case","rounds","version"]+rows[0])
+            if set(r[5] for r in rows[1:])!=set(methods) or len(rows)!=len(methods)+1:
+                raise ValueError("missing method in "+tag)
+            for row in rows[1:]:
+                writer.writerow([tag,self.rounds,self.version]+row)
+        return out.getvalue()
+
+    def run(self,resume):
+        path=self.paths("plan")[0]
+        if self.plan()!=path.read_text():
+            raise ValueError("plan changed")
+        if not resume and any(p.exists() for tag in self.parameters() for p in self.paths(tag)):
+            raise ValueError("existing result")
+        for tag in self.parameters():
+            a,b=self.paths(tag)
+            if resume and a.exists() and b.exists():
+                from audit import check_case
+                check_case(self,tag)
+                continue
+            st=subprocess.run([self.client,"status"],text=True,check=True,capture_output=True)
+            if st.stderr.strip()!=self.status or st.stdout:
+                raise ValueError("unexpected board identity or version")
+            print("start",tag,flush=True,file=sys.stderr)
+            with a.open("x") as samples, b.open("x") as log:
+                print(self.status,file=log,flush=True)
+                subprocess.run(self.command(tag,False),check=True,stdout=samples,stderr=log)
+            print("complete",tag,flush=True,file=sys.stderr)
+
+
+SERIES = {
+    "ref":Series("pixel-ref","build/fmctl-ref",29,V29,"dev",6,BASES),
+}
+
+def main():
+    os.environ["GOMAXPROCS"]="1"
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("series",choices=SERIES)
+    ap.add_argument("command",choices=("plan","run","audit"))
+    ap.add_argument("--resume",action="store_true")
+    args=ap.parse_args()
+    s=SERIES[args.series]
+    if args.command=="plan":
+        path=s.paths("plan")[0]
+        path.parent.mkdir(exist_ok=True)
+        plan=s.plan()
+        with path.open("x") as f:
+            f.write(plan)
+        print(len(plan.splitlines())-1, "conditions", path)
+    elif args.command=="run":
+        s.run(args.resume)
+    else:
+        from audit import report
+        report(s)
+
+
+if __name__=="__main__":
+    main()

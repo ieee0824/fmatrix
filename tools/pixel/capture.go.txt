@@ -1,0 +1,215 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/binary"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+// No model source, tensor, alphabet or activation is published. Only the
+// fixture generator, synthetic prompts, checksums and aggregate metrics are.
+var project func(w, a vec) vec
+var lookup func(id int) vec
+var attentionLog func(q vec, cache []kv, h int, weights []float32)
+var actions = map[string]func(*model, pixelCodec, [][]symbol, string){"capture": capture}
+
+func must(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+func require(ok bool, format string, args ...any) {
+	if !ok {
+		panic(fmt.Sprintf(format, args...))
+	}
+}
+func texts(c pixelCodec, split string) [][]symbol {
+	seen := make(map[[64]int]bool)
+	var selected [][]symbol
+	for _, tag := range []string{"dev", "check"} {
+		b, err := os.ReadFile("tools/pixel/" + tag + ".txt")
+		must(err)
+		lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+		require(len(lines) == 12, "expected 12 prompts")
+		for _, p := range lines {
+			z := c.encode(p)
+			require(len(z) >= 65, "short prompt in %s", tag)
+			var key [64]int
+			for i := range key {
+				key[i] = z[i][0]
+			}
+			require(!seen[key], "overlapping prefix")
+			seen[key] = true
+			if tag == split {
+				selected = append(selected, z[:65])
+			}
+		}
+	}
+	require(len(selected) == 12, "bad split")
+	return selected
+}
+func main() {
+	require(len(os.Args) >= 4, "need action, split and model")
+	m, c, err := loadPixel(os.Args[3])
+	must(err)
+	require(c.Mode == "A" && c.Loop == "W2" && c.QueryLoRA == "second-qv" && m.v == 4352 && m.f == 320 && m.d == 96 && m.h == 8 && m.depth == 5 && m.shift == 0, "unsupported model")
+	a := actions[os.Args[1]]
+	require(a != nil, "unknown action")
+	a(m, c, texts(c, os.Args[2]), os.Args[2])
+}
+func namesOf(m *model) map[*float32]string {
+	names := map[*float32]string{}
+	for k, v := range m.w {
+		names[&v.x[0]] = k
+	}
+	return names
+}
+func toBytes(v []float32) []byte {
+	b := make([]byte, 0, len(v)*4)
+	for _, f := range v {
+		b = binary.LittleEndian.AppendUint32(b, math.Float32bits(f))
+	}
+	return b
+}
+func save(path string, b []byte) {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	must(err)
+	_, err = f.Write(b)
+	must(err)
+	must(f.Close())
+}
+func transpose(x []float32, cols int) []float32 {
+	rows := len(x) / cols
+	require(rows*cols == len(x), "transpose shape")
+	out := make([]float32, len(x))
+	for i, v := range x {
+		out[(i%cols)*rows+i/cols] = v
+	}
+	return out
+}
+
+func capture(m *model, c pixelCodec, seqs [][]symbol, split string) {
+	dir := "build/pixel-" + split
+	must(os.Mkdir(dir, 0700))
+	layer := 0
+	if split == "check" {
+		layer = 4
+	}
+	target := map[string]string{"embed.weight": "head", "kmix.proj.0.weight": "kv"}
+	for _, tag := range []string{"up", "gate", "q", "out", "down"} {
+		target[fmt.Sprintf("layers.%d.%s.weight", layer, tag)] = tag
+	}
+	names := namesOf(m)
+	w := map[string][]float32{}
+	inputs := map[string][]float32{}
+	single := map[string][]float32{}
+	var queries, keys, values, probs []float32
+	var counts = map[string]int{}
+	var denseMACs int
+	hsum := sha256.New()
+	for doc, seq := range seqs {
+		d := decoder(m, c)
+		t := &tape{eval: true}
+		// Independent batch CPU path uses snapshots for all positions.
+		// Compare all 96 hidden coordinates with the incremental KV decoder.
+		states := make([]vec, 64)
+		for i := range states {
+			states[i] = c.input(m, t, seq[i])
+		}
+		for pass := range c.Loop.passes() {
+			states = m.runCyclic(t, states, 0, c.Loop, pass)
+		}
+		for i := range 64 {
+			last := map[string][]float32{}
+			head := 0
+			var qrow, krows, vrows, p []float32
+			calls := 0
+			project = func(weight, a vec) vec {
+				name := names[&weight.x[0]]
+				require(name != "", "unidentified tensor")
+				if doc == 0 && i < 2 {
+					counts[name]++
+					denseMACs += len(weight.x)
+				}
+				if tag := target[name]; tag != "" {
+					w[tag] = weight.x
+					last[tag] = a.x
+				}
+				return vec{}
+			}
+			attentionLog = func(q vec, cache []kv, h int, weights []float32) {
+				idx := calls
+				calls++
+				if doc != 0 || i%2 != 1 || idx != 15+layer {
+					return
+				}
+				require(len(cache) == i+1 && h == 8 && len(weights) == 12*(i+1), "attention shape")
+				qrow = q.x[head*h : (head+1)*h]
+				p = make([]float32, 64)
+				copy(p, weights[head*(i+1):(head+1)*(i+1)])
+				if i == 63 {
+					for _, pair := range cache {
+						j := head / 2 * h
+						krows = append(krows, pair.k.x[j:j+h]...)
+						vrows = append(vrows, pair.v.x[j:j+h]...)
+					}
+				}
+			}
+			h := d.push(seq[i])
+			require(slices.Equal(h.x, t.norm(m.final, states[i]).x), "KV and batch differ at doc=%d pos=%d", doc, i)
+			z := c.logits(m, t, h, seq[i+1], 0)
+			hsum.Write(toBytes(z.x))
+			project, attentionLog = nil, nil
+			require(calls == 20 && len(last) == len(target), "missing projections")
+			for tag, x := range last {
+				if i%2 == 1 || tag == "head" {
+					inputs[tag] = append(inputs[tag], x...)
+				}
+				if doc == 0 && i == 63 {
+					single[tag] = slices.Clone(x)
+				}
+			}
+			if doc == 0 && i%2 == 1 {
+				require(len(qrow) == 8 && len(p) == 64, "missing attention")
+				queries = append(queries, qrow...)
+				probs = append(probs, p...)
+				if i == 63 {
+					keys, values = krows, vrows
+				}
+			}
+		}
+	}
+	fmt.Printf("split=%s params=%d tensors=%d docs=%d steps=%d matched_hidden=%d fp32_logits_sha256=%x\n", split, m.count(), len(m.w), len(seqs), len(seqs)*64, len(seqs)*64*m.d, hsum.Sum(nil))
+	fmt.Printf("first_two_steps q=%d up=%d down=%d head=%d linear_mac=%d\n", counts[fmt.Sprintf("layers.%d.q.weight", layer)], counts[fmt.Sprintf("layers.%d.up.weight", layer)], counts[fmt.Sprintf("layers.%d.down.weight", layer)], counts["embed.weight"], denseMACs)
+	fmt.Println("case,m,k,n,a_sha256,b_sha256")
+	write := func(tag string, a, b []float32, k int) {
+		require(len(a) > 0 && len(b) > 0 && len(a)%k == 0 && len(b)%k == 0, "size error: %s", tag)
+		aa, bb := toBytes(a), toBytes(b)
+		save(filepath.Join(dir, tag+".a"), aa)
+		save(filepath.Join(dir, tag+".b"), bb)
+		fmt.Printf("%s,%d,%d,%d,%x,%x\n", tag, len(a)/k, k, len(b)/k, sha256.Sum256(aa), sha256.Sum256(bb))
+	}
+	for _, tag := range []string{"q", "out", "kv", "up", "gate", "down", "head"} {
+		k := len(single[tag])
+		write(tag, w[tag], single[tag], k)
+		if tag == "kv" || tag == "out" || tag == "gate" {
+			continue
+		}
+		for _, docs := range []int{8, 12} {
+			r := 32 * docs
+			if tag == "head" {
+				r *= 2
+			}
+			write(fmt.Sprintf("%s%d", tag, r), inputs[tag][:r*k], transpose(w[tag], k), k)
+		}
+	}
+	require(slices.Equal(single["up"], single["gate"]), "gate input mismatch")
+	write("both", slices.Concat(w["up"], w["gate"]), single["up"], m.d)
+	write("scores", queries, transpose(keys, m.h), m.h)
+	write("context", probs, values, 64)
+}
