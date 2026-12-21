@@ -1,0 +1,80 @@
+# Pi Zero の起動とUSB転送
+
+対象は [BCM2835搭載の初代 Raspberry Pi Zero / Zero W](https://www.raspberrypi.com/documentation/computers/zero.html)。OS、LinuxのUSBガジェット、常駐するPC側サーバーは不要。SDにあるVideoCore起動ファイルから `fmatrix.img` を読み、ARM1176のVFPv2・MMU・キャッシュを有効化する。GPIO14を使う診断出力と、ポーリング式のUSB CDC ACMを備える。起動・USB処理は同じ作業環境の `pi-llm`、そのUSB処理の元は `FIDO2-sim`。レジスタの仕様は [BCM2835 ARM Peripherals](https://pip-assets.raspberrypi.com/categories/579-raspberry-pi-zero/documents/RP-008249-DS-1-bcm2835-peripherals.pdf) に基づく。
+
+## 今回のSDカード
+
+元の `kernel.img` とBroadcomの起動ファイルはそのまま。元の設定は `CONFIG.BAK`。変更した起動設定は `kernel=fmatrix.img` の1行のみ。OSを追加したり、パーティションを変更したりしていない。以前の用途に戻すには電源を切ってSDをMacで開き、`CONFIG.BAK` の内容を `config.txt` に戻す。
+
+USB接続には電源専用の PWR IN の隣にある USB データ端子を使う。Macでの通常の接続先は `/dev/cu.usbmodemFMZERO11`。複数台ある場合は `-port` を指定する。ほかのプログラムで同じポートを開いたままにしない。
+
+## ビルド
+
+Go 1.27.5、Homebrew LLVM 23 の clang と llvm-objcopy、LLD 20、QEMU 11.1.2 で確認した。ホストのUSBクライアントはmacOS用。Goの行列ライブラリは単体で使える。以下はプロジェクトのルートで実行する。
+
+```sh
+mkdir -p build
+go build -buildvcs=false -o build/fmctl ./cmd/fmctl
+sh firmware/app.sh
+sh firmware/reboot.sh
+build/fmctl status
+build/fmctl check
+```
+
+`firmware/app.sh` は更新用の `build/app.bin` だけを作る。新しいモニターを生成する `sh firmware/build.sh` は初期SD用であり、更新のたびに行う必要はない。新しいモニターでは初期アプリも再リンクするため、SDに最初に置いた初期版のモニターとサイズが異なる。LLDの場所を変える場合は `LD_LLD` を指定する。
+
+## プログラム更新
+
+```sh
+build/fmctl ram
+build/fmctl check
+build/fmctl install
+build/fmctl status
+build/fmctl reboot
+# USBが再認識されてから
+build/fmctl status
+build/fmctl check
+```
+
+- `ram` は即時実行用の置き換え。SDの世代番号とスロット番号は変わらない。電源を落とすと失われる。
+- `install` は、専用の2ファイルのうち現行版でない方に書き込み、内容を比較してから世代ヘッダを確定し、最後にCRCと全体を読み戻す。対象は計算アプリで、常駐モニター、ブート設定、旧 `kernel.img` は書き換えない。同じアプリも再インストールできるため、応答を失ったときは再送前に `status` で世代番号とCRCを確認する。
+- `reboot` は短い再起動用アプリをRAMだけに転送し、BCM2835ウォッチドッグでPiをリセットする。[LinuxのBCM2835ウォッチドッグ実装](https://github.com/torvalds/linux/blob/master/drivers/watchdog/bcm2835_wdt.c) も参照した。応答を失ったら、まず再認識を待って `status` を読む。104 Bの仮アプリのままなら再起動コマンドを再実行する。再起動アプリを `install` しない。
+- 計算アプリは0x01000000で動くARMコードで、上限は523,264 B。アプリに実行権限の制限はない。既知のソースからビルドしたものだけを使う。
+- `.local/update.key` とSDイメージはGit管理外。16バイトの更新用トークンを信頼できる場所に保管する。物理接続を前提としており、トークンはUSBで平文転送され、SD上でも読める。CRCは破損検出用。署名付きセキュアブートや秘匿通信は実装していない。信頼するMacだけにつなぐ。
+
+## 転送と検査
+
+16 Bのリトルエンディアンヘッダで、順にマジック値 FMX1、操作番号（応答ではエラー番号）、データ長、ペイロードのCRC32/IEEEを送る。操作番号は1が状態、2が計算、3がSD更新、4がRAM更新。応答エラー1はCRC、2は操作・イメージ・マウント条件、3はSD更新、4はアプリ入力、5はキー不一致。1要求ずつ応答を待つ。
+
+計算用リクエストは6個のuint32（方式、m、k、n、繰返し数、結果省略フラグ）とデータ。通常はB、Aの順、両辺圧縮時は左ストリーム長、A、Bの順。応答は経過µs、繰返し数、出力チェックサム、アプリ版番号、その後にCが続く。転送の往復時間にはプロトコル処理、応答のチェックサム計算、待ち時間も含む。
+
+| 番号 | 方式 | 保存・計算 |
+|---:|---|---|
+| 0 / 1 | ijk / ikj | FP32の単純三重ループ |
+| 2 | panel | Cの2×4タイル |
+| 3 | literal / scaled / joined | 左辺の辞書から直接計算 |
+| 4 | compact | 16行ごとに部分展開 |
+| 5 | vfp | 2×8、VFPv2のスカラー積和 |
+| 6 | compact32 | 32行と8列を部分展開しVFPで計算 |
+| 7 | dsp | 符号付きバイトの2×2整数積 |
+| 8 | large | Pi内で入力を生成する大規模試験 |
+| 16 / 17 | RAM転送 / 再実行 | オフセット指定の分割送信・キャッシュ利用 |
+
+`bench` は各方式の入力を最大8個のRAMスロット（1個8 MiB−8 B）に送信する。測定中は実行指示だけを送る。結果の全量照合は各方式の最初の1回。以降はチェックサムを照合する。スロットは全容量を事前に初期化せず、転送した範囲だけ書く。`large` を実行するとスロットは無効になる。
+
+通常の `mul` は各次元1〜8192、積和数20億以下、要求・応答がそれぞれ64 MiB以内。フレーム数が多い転送では数秒以上かかる。8 MiBを超える入力は単一のフレームで送る。アプリを切り替える場合はUSB転送と計算の完了を待つ。
+
+## 復帰手順
+
+起動時は2ファイルのヘッダとアプリのCRCを調べ、正常な最新世代を使用する。両方が無効ならモニター内の初期アプリで起動できる。CRC上正しいが計算中に停止するアプリの場合は、再起動後に実行要求を送る前に既知の正常版を再インストールする。モニター自体を更新するにはSDをMacに戻す。
+
+今回の書き込み先は既存のMBR・FAT32のSDHCカード。モニターは `FMATRIX0.BIN` と `FMATRIX1.BIN` の固定サイズ、マーカー、キー、クラスタ範囲、重なりを確認してから対象ファイルの内容だけを更新する。FATやディレクトリは更新しない。突然の電源断に対するSDカード内部の完全性までは保証できない。
+
+## QEMUでの試験
+
+```sh
+sh firmware/build.sh
+python3 tools/emulate.py
+```
+
+一時的なスパースファイルに仮想FAT32を作り、[QEMUのraspi0モデル](https://www.qemu.org/docs/master/system/arm/raspi.html) で検査する。UARTでモニターを操作し、キー拒否、RAM更新、SD更新、再起動後の選択、破損した新世代からの復帰を試す。実カードにはアクセスしない。QEMUの命令実行時間は[実機のサイクル時間を模擬しない](https://www.qemu.org/docs/master/devel/tcg-icount.html)のでベンチマークには使用していない。

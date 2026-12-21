@@ -1,0 +1,152 @@
+// Command report validates paired Pi runs, writes a table and draws a size sweep.
+package main
+
+import (
+	"encoding/csv"
+	"fmt"
+	"math"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+type sample struct{ enc, us, size float64 }
+type series struct {
+	n, rounds                                                          int
+	base, enc, warm, cold, literal, ratio, warmRatio, bytes, low, high float64
+}
+
+func must(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+func number(s string) int { v, err := strconv.Atoi(s); must(err); return v }
+func median(x []float64) float64 {
+	if len(x) == 0 {
+		panic("empty group")
+	}
+	y := slices.Clone(x)
+	slices.Sort(y)
+	return .5 * (y[(len(y)-1)/2] + y[len(y)/2])
+}
+func read(files []string) []series {
+	data := map[int]map[int]map[string]sample{}
+	hashes := map[int]string{}
+	var fixture string
+	for _, file := range files {
+		f, e := os.Open(file)
+		must(e)
+		x, e := csv.NewReader(f).ReadAll()
+		must(e)
+		must(f.Close())
+		if len(x) < 2 || len(x[0]) != 15 || x[0][10] != "multiply_us" {
+			panic(file)
+		}
+		for _, row := range x[1:] {
+			n, round, name := number(row[1]), number(row[5]), row[7]
+			cfg := strings.Join(row[2:5], "/") + "/" + row[14]
+			if fixture == "" {
+				fixture = cfg
+			}
+			if cfg != fixture {
+				panic("mixed data sources")
+			}
+			if data[n] == nil {
+				data[n] = map[int]map[string]sample{}
+				hashes[n] = row[13]
+			}
+			if hashes[n] != row[13] {
+				panic("checksum mismatch")
+			}
+			if data[n][round] == nil {
+				data[n][round] = map[string]sample{}
+			}
+			if _, ok := data[n][round][name]; ok {
+				panic("duplicate measurement")
+			}
+			data[n][round][name] = sample{float64(number(row[9])), float64(number(row[10])), float64(number(row[12]))}
+		}
+	}
+	var result []series
+	for n, rounds := range data {
+		var v, e, w, c, l, r, rw []float64
+		var size float64
+		for i := 0; i < len(rounds); i++ {
+			pair := rounds[i]
+			b, d, a := pair["vfp"], pair["literal"], pair["scaled"]
+			if len(pair) != 3 || b.us <= 0 || d.us <= 0 || a.us <= 0 || b.size != float64(n*n*4) || (i > 0 && size != a.size) {
+				panic(fmt.Sprintf("invalid n=%d round=%d", n, i))
+			}
+			v = append(v, b.us)
+			e = append(e, a.enc)
+			w = append(w, a.us)
+			c = append(c, a.us+a.enc)
+			l = append(l, d.us)
+			r = append(r, b.us/(a.us+a.enc))
+			rw = append(rw, b.us/a.us)
+			size = a.size
+		}
+		result = append(result, series{n, len(rounds), median(v), median(e), median(w), median(c), median(l), median(r), median(rw), size, slices.Min(r), slices.Max(r)})
+	}
+	slices.SortFunc(result, func(a, b series) int { return a.n - b.n })
+	return result
+}
+func main() {
+	if len(os.Args) < 2 {
+		panic("pass paths to the large-mode CSV files")
+	}
+	rows := read(os.Args[1:])
+	fmt.Println("| 辺長 | 回数 | VFP | 通常辞書の積 | 倍率共有の圧縮 | 倍率共有の積 | 初回合計 | 初回倍率 [最小–最大] | 再利用倍率 | 左辺の格納量 |")
+	fmt.Println("|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+	for _, r := range rows {
+		fmt.Printf("| %d | %d | %.4f | %.4f | %.4f | %.4f | %.4f | %.2f× [%.2f–%.2f] | %.2f× | %.2f%% |\n", r.n, r.rounds, r.base/1e3, r.literal/1e3, r.enc/1e3, r.warm/1e3, r.cold/1e3, r.ratio, r.low, r.high, r.warmRatio, 100*r.bytes/(4*float64(r.n*r.n)))
+	}
+	draw(rows)
+}
+func draw(data []series) {
+	f, err := os.Create("results/scale.svg")
+	must(err)
+	print := func(s string, v ...any) { _, e := fmt.Fprintf(f, s+"\n", v...); must(e) }
+	print(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 482" width="960" height="482" role="img" aria-label="初代Pi Zero上の倍率共有辞書とVFPの比較">
+ <rect width="960" height="482" rx="14" fill="#f6f8f9"/>
+ <g font-family="system-ui,sans-serif" fill="#162d42">
+ <text x="36" y="45" font-size="23" font-weight="700">行列が大きくなると、圧縮時間を回収できるか</text>
+ <text x="36" y="73" font-size="14">初代 Raspberry Pi Zero 系 ／ 非圧縮 VFP に対する速度比 ／ 64 列ごとに 8 種の代表行</text>
+ <g font-size="14" font-weight="600"><path d="M46 102h30" stroke="#146c80" stroke-width="4"/><text x="84" y="107">初回（圧縮込み）</text>
+ <path d="M265 102h30" stroke="#ba5825" stroke-width="3" stroke-dasharray="6 3"/><text x="304" y="107">圧縮後の再利用</text></g>`)
+	limit := 2.
+	for _, r := range data {
+		limit = max(limit, 2*math.Ceil(max(r.ratio, r.warmRatio)/2))
+	}
+	x := func(i int) float64 { return 79 + 829*float64(i)/float64(max(1, len(data)-1)) }
+	y := func(r float64) float64 { return 389 - 251*r/limit }
+	for i := 0; i <= int(limit); i += 2 {
+		v := y(float64(i))
+		print(`<path d="M70 %.2f H924" stroke="#d5dfe5"/><text x="58" y="%.2f" text-anchor="end" font-size="13">%d×</text>`, v, v+4, i)
+	}
+	print(`<path d="M70 %.2f H924" stroke="#8299a5" stroke-dasharray="3 4"/><text x="58" y="%.2f" text-anchor="end" font-size="12">1×</text>`, y(1), y(1)+4)
+	for k, color := range []string{"#ba5825", "#146c80"} {
+		var line strings.Builder
+		for i, row := range data {
+			v := row.warmRatio
+			if k == 1 {
+				v = row.ratio
+			}
+			fmt.Fprintf(&line, "%.2f,%.2f ", x(i), y(v))
+			if k == 0 {
+				print(`<text x="%.2f" y="413" text-anchor="middle" font-size="13">%d</text>`, x(i), row.n)
+			}
+			print(`<circle cx="%.2f" cy="%.2f" r="4" fill="%s"/>`, x(i), y(v), color)
+		}
+		dash := "none"
+		if k == 0 {
+			dash = "7 4"
+		}
+		print(`<polyline points="%s" stroke="%s" stroke-width="3" stroke-dasharray="%s" fill="none"/>`, line.String(), color, dash)
+	}
+	print(`<text x="493" y="438" font-size="13" text-anchor="middle">正方行列の辺長（要素数）</text>
+ <text x="36" y="466" font-size="12" fill="#40586c">同じ回の時間比の中央値。入力生成・検証・USB 転送を除く。1× 未満では非圧縮が高速。一般のランダム行列には適用できない。</text></g></svg>`)
+	must(f.Close())
+}
