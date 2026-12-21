@@ -114,7 +114,11 @@ BATCH_VARIANTS = {
     "sides": ("panel4","full4-w8","full4-p24","full4-x8","full4-x24","full4-b8","full4-b24","full4-p8"),
 }
 
+HEAD_DEPTH = ("panel4","vector4-w32h128","full4-w24","full4-p16","full4-p24","full4-p32","rows4-p24")
+
 SERIES = {
+    "output":Series("pixel-output","build/fmctl-v34",34,V34,"dev",6,
+                    dict.fromkeys(VOCAB,HEAD_DEPTH),6000000,8211),
     **{label:Series("pixel-"+label,"build/fmctl-v34",34,V34,"dev",6,
                     dict.fromkeys(TUNE,methods),6000000,8100+i*20)
        for i,(label,methods) in enumerate(BATCH_VARIANTS.items())},
