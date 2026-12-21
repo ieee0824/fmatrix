@@ -1,0 +1,9 @@
+SD=1 slot=0 generation=5 app=80720 CRC=ce6cff2e sd_error=00000000 USB=1
+SD=1 slot=0 generation=5 app=80720 CRC=ce6cff2e sd_error=00000000 USB=1
+verified kind=files shape=512x96x4352 seed=8211 method=vector4-w32h128 count=2228224 different=1752333 checksum=8b3ac051 sha256=499f625e1bd8f0c5a7eb28d59046c9e99f3de2edf1bcba10ce104366fa3eb55f
+verified kind=files shape=512x96x4352 seed=8211 method=panel4 count=2228224 different=1752333 checksum=8b3ac051 sha256=499f625e1bd8f0c5a7eb28d59046c9e99f3de2edf1bcba10ce104366fa3eb55f
+verified kind=files shape=512x96x4352 seed=8211 method=full4-w24 count=2228224 different=1752333 checksum=8b3ac051 sha256=499f625e1bd8f0c5a7eb28d59046c9e99f3de2edf1bcba10ce104366fa3eb55f
+verified kind=files shape=512x96x4352 seed=8211 method=full4-p16 count=2228224 different=1752333 checksum=8b3ac051 sha256=499f625e1bd8f0c5a7eb28d59046c9e99f3de2edf1bcba10ce104366fa3eb55f
+verified kind=files shape=512x96x4352 seed=8211 method=full4-p24 count=2228224 different=1752333 checksum=8b3ac051 sha256=499f625e1bd8f0c5a7eb28d59046c9e99f3de2edf1bcba10ce104366fa3eb55f
+verified kind=files shape=512x96x4352 seed=8211 method=full4-p32 count=2228224 different=1752333 checksum=8b3ac051 sha256=499f625e1bd8f0c5a7eb28d59046c9e99f3de2edf1bcba10ce104366fa3eb55f
+verified kind=files shape=512x96x4352 seed=8211 method=rows4-p24 count=2228224 different=1752333 checksum=8b3ac051 sha256=499f625e1bd8f0c5a7eb28d59046c9e99f3de2edf1bcba10ce104366fa3eb55f
