@@ -54,6 +54,7 @@ func byteTile() {
 	emit("TBZ $2, R5, bytesStore")
 	step(1)
 	emit("bytesStore:")
+	emit("CBZ R3, bytesRaw")
 	emit("VLD1 (R4), [V16.H8]")
 	emit("VSSHLL $0, V16.H4, V17.S4")
 	emit("VSSHLL2 $0, V16.H8, V18.S4")
@@ -68,6 +69,11 @@ func byteTile() {
 			emit("VSHL $23, V%d.S4, V%d.S4", 20+j, 20+j)
 			emit("VFMUL V%d.S4, V%d.S4, V%d.S4", 20+j, d, d)
 		}
+		emit("VST1.P [V%d.S4, V%d.S4], (R0)(R6)", 2*i, 2*i+1)
+	}
+	emit("RET")
+	emit("bytesRaw:")
+	for i := range 8 {
 		emit("VST1.P [V%d.S4, V%d.S4], (R0)(R6)", 2*i, 2*i+1)
 	}
 	emit("RET")
