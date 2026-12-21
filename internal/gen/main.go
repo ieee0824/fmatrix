@@ -3,6 +3,7 @@ package main
 
 import (
 	"fmt"
+	"go/format"
 	"os"
 	"strings"
 )
@@ -154,6 +155,17 @@ func main() {
 		panic(err)
 	}
 	if err := decl.Close(); err != nil {
+		panic(err)
+	}
+	src, err := os.ReadFile(decl.Name())
+	if err != nil {
+		panic(err)
+	}
+	src, err = format.Source(src)
+	if err != nil {
+		panic(err)
+	}
+	if err = os.WriteFile(decl.Name(), src, 0644); err != nil {
 		panic(err)
 	}
 }
