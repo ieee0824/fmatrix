@@ -92,3 +92,32 @@ func (p problem) axes(list []method) []method {
 	fmt.Fprintf(os.Stderr, " scaled8[%dB]", pair.Bytes())
 	return append(list, method{"scaled8", func() { pair.Mul(p.c) }, 1}, method{"scaled8-cold", func() { build().Mul(p.c) }, 1})
 }
+
+// Identical preprocessed UCI data for bit planes, byte dots, dictionaries
+// and the standard dense controls. Cold variants include all packing.
+func (p problem) chess(list []method) []method {
+	list = p.axes(list)
+	for _, variant := range []struct {
+		name string
+		pack func([]float32, []float32, int, int, int) (*fm.Signs, bool)
+	}{{"ternary", fm.PackTernary}, {"signs", fm.PackSigns}} {
+		build := func() *fm.Signs {
+			s, ok := variant.pack(p.a, p.b, p.m, p.k, p.n)
+			if !ok {
+				panic("invalid chess operands")
+			}
+			return s
+		}
+		packed := build()
+		fmt.Fprintf(os.Stderr, " %s[%dB]", variant.name, packed.Bytes())
+		list = append(list, method{variant.name, func() { packed.Mul(p.c) }, 1}, method{variant.name + "-cold", func() { build().Mul(p.c) }, 1})
+	}
+	d := fm.Compress(p.a, p.m, p.k, *width)
+	if q, ok := d.PackRow16(); ok {
+		var workspace fm.DictionaryWorkspace
+		fmt.Fprintf(os.Stderr, " row16[%dB A only]", q.Bytes())
+		list = append(list, method{"row16", func() { workspace.MulRow16(p.c, q, p.b, p.n) }, 1},
+			method{"joined", func() { d.Mul(p.c, p.b, p.n) }, 1})
+	}
+	return list
+}

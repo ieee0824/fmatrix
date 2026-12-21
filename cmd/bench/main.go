@@ -162,12 +162,20 @@ func main() {
 				v[i] = rng.Float32()*2 - 1
 			}
 		}
-		if *kind == "axes" {
+		if *kind == "chess" {
+			var err error
+			p.a, p.b, err = fixture.Chess(m, k, n)
+			if err != nil {
+				panic(err)
+			}
+		} else if *kind == "axes" {
 			p.a, p.b = fixture.Axes(m, k, n, rand.New(rand.NewPCG(*seed, uint64(m*k+n))))
 		}
 		fmt.Fprintf(os.Stderr, "%s %s", *kind, spec)
 		list := p.dense()
-		if *kind == "axes" {
+		if *kind == "chess" {
+			list = p.chess(list)
+		} else if *kind == "axes" {
 			list = p.axes(list)
 		} else if *kind != "random" {
 			list = p.compressed(list, rng)
