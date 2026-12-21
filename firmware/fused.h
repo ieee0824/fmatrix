@@ -13,12 +13,15 @@ static void pack_right(float *dst, const float *b, u32 d, u32 w, u32 n) {
       dst[l * w + q] = b[l * n + q];
 }
 
-static void stripe(float *c, const float *a, const float *b, u32 m, u32 k, u32 n) {
+static void stripe(float *c, const float *a, const float *b, u32 m, u32 k, u32 n,
+                   totals *stats) {
   float left[MR * KR], right[4 * KR * NR];
   clear(c, m * n);
   for (u32 p = 0; p < k; p += KR) {
     u32 d = small(k - p, KR);
     for (u32 col = 0; col < n; col += 4 * NR) {
+      if (stats && !(col & 255))
+        profile_slice(stats, 1);
       u32 width = small(4 * NR, n - col);
       for (u32 j = 0; j < width; j += NR)
         pack_right(right + d * j, b + p * n + col + j, d, small(width - j, NR), n);
@@ -54,7 +57,7 @@ extern void gather8(float *, const gather_source *, u32, u32, u32, u32);
 // Each group retains its own independent sign and scale. The wire format
 // and group order match dictionary(), so the two can be checked directly.
 static int fuse_panels(float *c, const u32 *src, const u32 *end, const float *b, u32 m, u32 k,
-                       u32 n, const byte *packed, const byte *limit, int row16) {
+                       u32 n, const byte *packed, const byte *limit, int row16, totals *stats) {
   float tables[128 * NR], right[KR * NR], left[MR * KR];
   source_group groups[16];
   gather_source refs[16];
@@ -100,6 +103,8 @@ static int fuse_panels(float *c, const u32 *src, const u32 *end, const float *b,
       src += words;
     }
     for (u32 j = 0; j < n; j += NR) {
+      if (stats && !(j & 255))
+        profile_slice(stats, 1);
       u32 w = small(NR, n - j);
       clear(tables, rows * NR);
       for (u32 g = 0; g < num; g++) {
@@ -158,7 +163,7 @@ static int fuse_panels(float *c, const u32 *src, const u32 *end, const float *b,
 }
 
 static int fused(float *c, const u32 *src, const u32 *end, const float *b, u32 m, u32 k, u32 n) {
-  return fuse_panels(c, src, end, b, m, k, n, 0, 0, 0);
+  return fuse_panels(c, src, end, b, m, k, n, 0, 0, 0, 0);
 }
 
 // The Go encoder orders B as batch, output column panel, group, depth.
@@ -170,7 +175,7 @@ static int combined(float *c, const byte *src, const byte *end, u32 m, u32 k, u3
   src += 4;
   if ((size & 3) || size >= (u32)(end - src))
     return 0;
-  return fuse_panels(c, (const u32 *)src, (const u32 *)(src + size), 0, m, k, n, src + size, end, row16);
+  return fuse_panels(c, (const u32 *)src, (const u32 *)(src + size), 0, m, k, n, src + size, end, row16, 0);
 }
 
 // Sparse corrections are (row << 16 | column, delta bits). The dense

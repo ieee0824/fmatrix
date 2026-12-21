@@ -48,7 +48,7 @@ type record struct {
 func collect(data map[fixture]record, r io.Reader) error {
 	c := csv.NewReader(r)
 	title, err := c.Read()
-	if err != nil || (len(title) != 15 && len(title) != 22) || !slices.Equal(title[1:5], []string{"n", "vocab", "span", "seed"}) || title[13] != "checksum" {
+	if err != nil || (len(title) != 15 && (len(title) != 23 || title[22] != "pmu_segments")) || !slices.Equal(title[1:5], []string{"n", "vocab", "span", "seed"}) || title[13] != "checksum" {
 		return fmt.Errorf("expected a large-mode CSV header")
 	}
 	for line := 2; ; line++ {

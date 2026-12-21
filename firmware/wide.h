@@ -2,7 +2,7 @@
 // 64x8 micro-panels fit in 6 KiB. The staging area beyond that active
 // panel trades RAM for fewer repeated decodes of the right operand.
 static int wide_product(float *c, const byte *src, const byte *end, u32 m, u32 k, u32 n,
-                        const float *a, const float *b, int use24) {
+                        const float *a, const float *b, int use24, totals *stats) {
   const byte *(*decode)(float *, u32, const byte *, const byte *) = use24 ? expand24 : expand;
   enum { STRIP = 256 };
   float right[KR * STRIP], left[MR * KR];
@@ -22,6 +22,8 @@ static int wide_product(float *c, const byte *src, const byte *end, u32 m, u32 k
     u32 d = small(k - p, KR);
     const byte *next = src;
     for (u32 col = 0; col < n; col += STRIP) {
+      if (stats)
+        profile_slice(stats, 1);
       u32 width = small(STRIP, n - col);
       for (u32 j = 0; j < width; j += NR) {
         u32 w = small(NR, width - j);

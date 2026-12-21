@@ -150,7 +150,7 @@ static u32 *pack_row16(u32 *end, u32 n) {
 static u32 large_product(const u32 *x, u32 *out, u32 cap) {
   u32 n = x[1], kind = x[2] & 0x7fffffff, seed = x[3], vocab = x[4], width = x[5];
   int measure = x[2] >> 31, divide64 = n >= 1024;
-  if (cap < (measure ? 60u : 32u) || n < 4 || n > 4096 || kind > 10 || !seed || !vocab ||
+  if (cap < (measure ? 76u : 32u) || n < 4 || n > 4096 || kind > 10 || !seed || !vocab ||
       vocab > 16 || (vocab & (vocab - 1)) ||
       !width || width > 128)
     return 0;
@@ -159,8 +159,11 @@ static u32 large_product(const u32 *x, u32 *out, u32 cap) {
   generate_pair(a, b, n, seed, vocab, width);
   u32 gen = NOW - before;
   u32 *end = 0, pack = 0;
-  profile perf;
-  if (measure && !profile_begin(&perf, divide64))
+  totals sum_pmu;
+  sum_pmu.ticks = sum_pmu.access = sum_pmu.miss = 0;
+  sum_pmu.flags = sum_pmu.parts = 0;
+  totals *stats = measure && divide64 ? &sum_pmu : 0;
+  if (measure && !profile_begin(&sum_pmu.current, divide64))
     return 0;
   if (kind && kind != 4 && kind != 6 && kind < 9) {
     before = NOW;
@@ -173,18 +176,18 @@ static u32 large_product(const u32 *x, u32 *out, u32 cap) {
   }
   before = NOW;
   if (kind >= 9) {
-    if (!quad_product(c, 0, 0, n, n, n, a, b, kind == 10))
+    if (!quad_product(c, 0, 0, n, n, n, a, b, kind == 10, stats))
       goto invalid;
   } else if (kind >= 7) {
-    if (!fuse_panels(c, BOOK, end, b, n, n, n, 0, 0, 1))
+    if (!fuse_panels(c, BOOK, end, b, n, n, n, 0, 0, 1, stats))
       goto invalid;
   } else if (kind == 6) {
-    if (!wide_product(c, 0, 0, n, n, n, a, b, 0))
+    if (!wide_product(c, 0, 0, n, n, n, a, b, 0, stats))
       goto invalid;
   } else if (kind == 4)
-    stripe(c, a, b, n, n, n);
+    stripe(c, a, b, n, n, n, stats);
   else if (kind == 3 || kind == 5) {
-    if (!fused(c, BOOK, end, b, n, n, n))
+    if (!fuse_panels(c, BOOK, end, b, n, n, n, 0, 0, 0, stats))
       goto invalid;
   } else if (kind) {
     if (!dictionary(c, BOOK, end, b, n, n, n))
@@ -193,7 +196,7 @@ static u32 large_product(const u32 *x, u32 *out, u32 cap) {
     panel(c, a, b, n, n, n, 1);
   u32 elapsed = NOW - before;
   if (measure)
-    profile_stop(&perf);
+    profile_slice(&sum_pmu, 0);
   if (!projections(a, b, c, n, seed ^ 0xf76831bd))
     return 0;
   u32 sum = 0;
@@ -212,18 +215,22 @@ static u32 large_product(const u32 *x, u32 *out, u32 cap) {
   out[6] = n;
   out[7] = kind;
   if (measure) {
-    out[8] = perf.cycles;
+    out[8] = (u32)sum_pmu.ticks;
     out[9] = divide64 ? 64 : 1;
-    out[10] = perf.access;
-    out[11] = perf.miss;
-    out[12] = perf.flags;
-    out[13] = perf.midr;
-    out[14] = perf.cachetype;
-    return 60;
+    out[10] = (u32)sum_pmu.access;
+    out[11] = (u32)sum_pmu.miss;
+    out[12] = sum_pmu.flags;
+    out[13] = sum_pmu.current.midr;
+    out[14] = sum_pmu.current.cachetype;
+    out[15] = (u32)(sum_pmu.ticks >> 32);
+    out[16] = (u32)(sum_pmu.access >> 32);
+    out[17] = (u32)(sum_pmu.miss >> 32);
+    out[18] = sum_pmu.parts;
+    return 76;
   }
   return 32;
 invalid:
   if (measure)
-    profile_stop(&perf);
+    profile_slice(&sum_pmu, 0);
   return 0;
 }

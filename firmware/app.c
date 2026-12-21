@@ -208,12 +208,12 @@ static int dictionary(float *c, const u32 *src, const u32 *end, const float *b, 
 #include "paired.h"
 #include "compact.h"
 #include "expand24.h"
+#include "profile.h"
 #include "fused.h"
 #include "wide.h"
 #include "quad.h"
 
 // Large trials use all of the preceding kernels.
-#include "profile.h"
 #include "large.h"
 #include "resident.h"
 #include "stream.h"
@@ -265,7 +265,7 @@ static u32 compute(const byte *input, u32 len, byte *output, u32 cap, int stream
   for (u32 i = 0; i < reps; i++) {
     if (mode >= 35 &&
         !quad_product(c, input + 24, input + len, m, k, n, mode <= 36 ? b + k * n : 0, b,
-                      mode == 36 || mode == 38))
+                      mode == 36 || mode == 38, 0))
       goto invalid;
     if ((mode == 33 || mode == 34) &&
         !pair_product(c, x + 6, len - 24, m, k, n, mode == 33))
@@ -282,19 +282,19 @@ static u32 compute(const byte *input, u32 len, byte *output, u32 cap, int stream
       goto invalid;
     if ((mode == 15 || mode == 22) && !scaled_bytes(c, input + 24, len - 24, m, k, n, mode == 22))
       goto invalid;
-    if (mode == 24 && !fuse_panels(c, (const u32 *)a, (const u32 *)(input + len), b, m, k, n, 0, 0, 1))
+    if (mode == 24 && !fuse_panels(c, (const u32 *)a, (const u32 *)(input + len), b, m, k, n, 0, 0, 1, 0))
       goto invalid;
     if ((mode == 14 || mode == 25) && !combined(c, input + 24, input + len, m, k, n, mode == 25))
       goto invalid;
     if ((mode == 12 || mode == 13 || mode == 23) &&
-        !wide_product(c, input + 24, input + len, m, k, n, mode == 13 ? a : 0, b, mode == 23))
+        !wide_product(c, input + 24, input + len, m, k, n, mode == 13 ? a : 0, b, mode == 23, 0))
       goto invalid;
     if (mode == 11 && !patched(c, (const u32 *)a, (const u32 *)(input + len), b, m, k, n))
       goto invalid;
     if (mode == 9 && !fused(c, (const u32 *)a, (const u32 *)(input + len), b, m, k, n))
       goto invalid;
     if (mode == 10)
-      stripe(c, a, b, m, k, n);
+      stripe(c, a, b, m, k, n, 0);
     if (mode == 21)
       byte_slab(c, input + 24, m, k, n, 0);
     if (mode == 7)

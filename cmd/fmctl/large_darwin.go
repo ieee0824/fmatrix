@@ -19,7 +19,7 @@ func large(p io.ReadWriter) error {
 	}
 	fmt.Print("utc,n,vocab,span,seed,round,order,method,generate_us,encode_us,multiply_us,roundtrip_us,left_bytes,checksum,version")
 	if *pmu {
-		fmt.Print(",cycle_ticks,cycles_per_tick,l1d_access,l1d_miss,overflow,midr,cache_type")
+		fmt.Print(",cycle_ticks,cycles_per_tick,l1d_access,l1d_miss,overflow,midr,cache_type,pmu_segments")
 	}
 	fmt.Println()
 	names := []string{"vfp", "literal", "scaled", "fused", "stripe", "literal-fused", "packed", "row16", "literal-row16", "scalar4", "vector4"}
@@ -54,7 +54,7 @@ func large(p io.ReadWriter) error {
 				id, expected := uint32(mode), 32
 				if *pmu {
 					id |= 1 << 31
-					expected = 60
+					expected = 76
 				}
 				t := time.Now()
 				r, e := retryProduct(p, words(8, uint32(n), id, uint32(*seed), uint32(*vocab), uint32(*span)))
@@ -67,14 +67,10 @@ func large(p io.ReadWriter) error {
 				}
 				extra := ""
 				if *pmu {
-					div := uint32(1)
-					if n >= 1024 {
-						div = 64
+					extra, e = decodeLargeCounters(r, n)
+					if e != nil {
+						return e
 					}
-					if word(r, 3) < 24 || word(r, 9) != div || word(r, 12)&^0x700 != 0 || word(r, 13)&0xff00fff0 != 0x4100b760 {
-						return fmt.Errorf("invalid ARM1176 counters for large")
-					}
-					extra = fmt.Sprintf(",%d,%d,%d,%d,%d,%08x,%08x", word(r, 8), word(r, 9), word(r, 10), word(r, 11), word(r, 12), word(r, 13), word(r, 14))
 				}
 				if round == 0 && pos == 0 {
 					checksum = word(r, 2)
@@ -87,4 +83,21 @@ func large(p io.ReadWriter) error {
 		}
 	}
 	return nil
+}
+
+// Each ARM event total is sent as a low word and a separate carry word.
+// Only the cycle count is scaled, and an overflow invalidates just that event.
+func decodeLargeCounters(r []byte, n int) (string, error) {
+	if len(r) != 76 {
+		return "", fmt.Errorf("bad large counter response length")
+	}
+	div := uint32(1)
+	if n >= 1024 {
+		div = 64
+	}
+	if word(r, 18) == 0 || word(r, 3) < 24 || word(r, 9) != div || word(r, 12)&^0x700 != 0 || word(r, 13)&0xff00fff0 != 0x4100b760 {
+		return "", fmt.Errorf("invalid ARM1176 counters for large")
+	}
+	count := func(lo, hi int) uint64 { return uint64(word(r, hi))<<32 | uint64(word(r, lo)) }
+	return fmt.Sprintf(",%d,%d,%d,%d,%d,%08x,%08x,%d", count(8, 15), word(r, 9), count(10, 16), count(11, 17), word(r, 12), word(r, 13), word(r, 14), word(r, 18)), nil
 }

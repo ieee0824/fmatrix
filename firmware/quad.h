@@ -55,7 +55,7 @@ __attribute__((noinline)) static void quad_edge(quad_fn *kernel, float *c, const
 }
 
 static int quad_product(float *c, const byte *src, const byte *end, u32 m, u32 k, u32 n,
-                        const float *a, const float *b, int vector) {
+                        const float *a, const float *b, int vector, totals *stats) {
   quad_fn *kernel = vector ? vector4 : scalar4;
   float right[KR * QUAD_STRIP] __attribute__((aligned(32)));
   float left[4 * KR] __attribute__((aligned(32)));
@@ -75,6 +75,8 @@ static int quad_product(float *c, const byte *src, const byte *end, u32 m, u32 k
     u32 d = small(k - p, KR), even = (d + 1) & ~1u;
     const byte *next = src;
     for (u32 col = 0; col < n; col += QUAD_STRIP) {
+      if (stats)
+        profile_slice(stats, 1);
       u32 w = small(QUAD_STRIP, n - col);
       for (u32 j = 0; j < w; j += NR) {
         u32 width = small(NR, w - j);

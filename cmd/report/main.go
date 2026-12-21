@@ -50,7 +50,7 @@ func read(files []string) ([]series, string) {
 		x, e := csv.NewReader(f).ReadAll()
 		must(e)
 		must(f.Close())
-		if len(x) < 2 || (len(x[0]) != 15 && len(x[0]) != 22) || x[0][10] != "multiply_us" {
+		if len(x) < 2 || (len(x[0]) != 15 && (len(x[0]) != 23 || x[0][22] != "pmu_segments")) || x[0][10] != "multiply_us" {
 			panic(file)
 		}
 		for _, row := range x[1:] {
