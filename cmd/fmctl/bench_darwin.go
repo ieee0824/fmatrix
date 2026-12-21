@@ -18,12 +18,13 @@ var pmu = flag.Bool("pmu", false, "record ARM1176 cycle and L1D counters in benc
 var resident = flag.Bool("resident", true, "upload once to application v2 RAM")
 var rounds = flag.Int("rounds", 8, "rounds per shape")
 var shapes = flag.String("shapes", "32,64,128", "comma-separated square size or MxKxN")
-var kind = flag.String("kind", "gain", "gain, random, spread, repeat, noisy, int8, bytes, digits, pixels, axes")
+var kind = flag.String("kind", "gain", "gain, random, spread, repeat, noisy, int8, bytes, digits, pixels, axes, chess, chess-linear, binary, ternary, mixed")
 var seed = flag.Uint64("seed", 31, "input seed")
 var vocab = flag.Int("vocab", 8, "templates per group")
+var width = flag.Int("width", 32, "initial dictionary width for joined, fused, combined and row16")
 var span = flag.Int("span", 64, "columns per group")
 var methods = flag.String("only", "", "bench or large methods, separated by commas (run -help for details)")
-var benchNames = []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact", "vfp", "compact32", "dsp", "fused", "stripe", "patch", "literal-fused", "wide", "adaptive", "packed", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "literal-row16", "row16-combined"}
+var benchNames = []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact", "vfp", "compact32", "dsp", "fused", "stripe", "patch", "literal-fused", "wide", "adaptive", "packed", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "literal-row16", "row16-combined", "ternary", "signs"}
 
 func selection(names []string, defaults string) ([]int, error) {
 	value := *methods
@@ -56,6 +57,22 @@ func dispersed(rng *rand.Rand) float32 {
 	return math.Float32frombits(u | uint32(127-54+rng.IntN(109))<<23)
 }
 func fixture(m, k, n int, rng *rand.Rand) (a, b []float32) {
+	if *kind == "binary" || *kind == "ternary" || *kind == "mixed" {
+		a, b = make([]float32, m*k), make([]float32, k*n)
+		at := func(depth int) float32 {
+			if *kind == "ternary" || *kind == "mixed" && depth == k/2 {
+				return float32(rng.IntN(3) - 1)
+			}
+			return float32(2*rng.IntN(2) - 1)
+		}
+		for i := range a {
+			a[i] = at(i % k)
+		}
+		for i := range b {
+			b[i] = at(i / n)
+		}
+		return
+	}
 	if *kind == "axes" {
 		return matrixinput.Axes(m, k, n, rng)
 	}
@@ -114,10 +131,10 @@ func bench(p io.ReadWriter) error {
 	if err != nil {
 		return err
 	}
-	if !slices.Contains([]string{"gain", "random", "spread", "repeat", "noisy", "int8", "bytes", "digits", "pixels", "axes"}, *kind) {
+	if !slices.Contains([]string{"gain", "random", "spread", "repeat", "noisy", "int8", "bytes", "digits", "pixels", "axes", "chess", "chess-linear", "binary", "ternary", "mixed"}, *kind) {
 		return fmt.Errorf("invalid -kind")
 	}
-	if *span < 1 || *span > 8192 || *vocab < 1 || *vocab > 8192 || *rounds < 1 {
+	if *width < 1 || *width > 8192 || *span < 1 || *span > 8192 || *vocab < 1 || *vocab > 8192 || *rounds < 1 {
 		return fmt.Errorf("invalid flags")
 	}
 	for _, shape := range strings.Split(*shapes, ",") {
@@ -134,7 +151,17 @@ func bench(p io.ReadWriter) error {
 		}
 		rng := rand.New(rand.NewPCG(*seed, uint64(m*k+n)))
 		var a, b []float32
-		if *kind == "digits" || *kind == "pixels" {
+		if *kind == "chess" || *kind == "chess-linear" {
+			a, b, err = matrixinput.Chess(m, k, n)
+			if err != nil {
+				return err
+			}
+			if *kind == "chess-linear" {
+				for j := range b {
+					b[j] = rng.Float32()*2 - 1
+				}
+			}
+		} else if *kind == "digits" || *kind == "pixels" {
 			var err error
 			a, b, err = digits(m, k, n)
 			if err != nil {
@@ -165,7 +192,7 @@ func bench(p io.ReadWriter) error {
 			if !slices.Contains(selected, mode) {
 				continue
 			}
-			req, left, ok := (problem{a, b, m, k, n, *span}).encode(name, reps)
+			req, left, ok := (problem{a, b, m, k, n, *span, *width}).encode(name, reps)
 			if !ok {
 				fmt.Fprintf(os.Stderr, "skip %s %s: input does not fit format\n", shape, name)
 				continue

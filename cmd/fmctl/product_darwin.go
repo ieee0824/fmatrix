@@ -17,7 +17,7 @@ var (
 	leftFile   = flag.String("a", "", "left matrix: raw little-endian float32")
 	rightFile  = flag.String("b", "", "right matrix: raw little-endian float32")
 	resultFile = flag.String("out", "", "result file, must not already exist")
-	format     = flag.String("format", "auto", "auto, memory, dense, stripe, dict, fused, combined, patch, compact, wide, adaptive, packed, dsp, scaled8, dsp-slab, scaled8-slab, adaptive24, row16 or row16-combined")
+	format     = flag.String("format", "auto", "auto, memory, dense, stripe, dict, fused, combined, patch, compact, wide, adaptive, packed, dsp, scaled8, dsp-slab, scaled8-slab, adaptive24, row16, row16-combined, ternary or signs")
 	validate   = flag.Bool("verify", false, "verify every result against float64 on the Mac")
 	jsonOutput = flag.Bool("json", false, "emit one JSON record for plan or mul")
 )
@@ -82,7 +82,7 @@ func prepare() (calculation, error) {
 		return calculation{}, e
 	}
 	t := time.Now()
-	x := problem{a, b, m, k, n, *span}
+	x := problem{a, b, m, k, n, *span, *width}
 	req, choice, ok := x.choose(*format)
 	if !ok {
 		return calculation{}, fmt.Errorf("unknown format, invalid span or unsuitable input for %q; try -format auto or -format dense", *format)
@@ -147,6 +147,8 @@ func plan() error {
 }
 func minimumVersion(choice string) uint32 {
 	switch choice {
+	case "ternary", "signs":
+		return 19
 	case "row16", "literal-row16", "row16-combined":
 		return 18
 	case "adaptive24":

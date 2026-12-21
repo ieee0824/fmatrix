@@ -10,7 +10,7 @@ import (
 
 func TestEncoders(t *testing.T) {
 	const m, k, n = 144, 130, 37
-	x := problem{make([]float32, m*k), make([]float32, k*n), m, k, n, 64}
+	x := problem{make([]float32, m*k), make([]float32, k*n), m, k, n, 64, 32}
 	for i := range x.a {
 		x.a[i] = float32(i%k%7 - 3)
 	}
@@ -22,6 +22,12 @@ func TestEncoders(t *testing.T) {
 	}
 	for _, method := range benchNames {
 		req, left, ok := x.encode(method, 3)
+		if method == "ternary" || method == "signs" {
+			if ok {
+				t.Fatal("accepted non-ternary input")
+			}
+			continue
+		}
 		if !ok || left <= 0 || word(req, 0) != modes[method] || word(req, 1) != m || word(req, 2) != k || word(req, 3) != n || word(req, 4) != 3 || word(req, 5) != 0 {
 			t.Fatal(method, len(req), left, ok)
 		}
@@ -79,7 +85,7 @@ func TestEncoders(t *testing.T) {
 }
 
 func TestTinyNoExpansion(t *testing.T) {
-	x := problem{[]float32{math.Float32frombits(0x80000000)}, []float32{1}, 1, 1, 1, 64}
+	x := problem{[]float32{math.Float32frombits(0x80000000)}, []float32{1}, 1, 1, 1, 64, 32}
 	for _, name := range []string{"auto", "memory"} {
 		b, kind, ok := x.choose(name)
 		if !ok || kind != "stripe" || len(b) != 32 || word(b, 7) != 0x80000000 {
@@ -102,7 +108,7 @@ func TestBroadExponents(t *testing.T) {
 func TestAxisSelection(t *testing.T) {
 	const m, k, n = 65, 64, 73
 	a, b := matrixinput.Axes(m, k, n, rand.New(rand.NewPCG(167, 42)))
-	x := problem{a, b, m, k, n, 64}
+	x := problem{a, b, m, k, n, 64, 32}
 	if _, _, ok := x.choose("dsp"); ok {
 		t.Fatal("requires scales")
 	}
@@ -120,6 +126,37 @@ func TestAxisSelection(t *testing.T) {
 		_, choice, ok := x.chooseFor(name, 14)
 		if !ok || choice == "scaled8" {
 			t.Fatal(name, choice)
+		}
+	}
+}
+
+func TestSignSelection(t *testing.T) {
+	const m, k, n = 65, 36, 121
+	for _, distribution := range []string{"binary", "ternary", "mixed"} {
+		old := *kind
+		*kind = distribution
+		a, b := fixture(m, k, n, rand.New(rand.NewPCG(123, 5)))
+		*kind = old
+		x := problem{a, b, m, k, n, 64, 32}
+		for _, mode := range []string{"signs", "ternary"} {
+			q, _, ok := x.encode(mode, 1)
+			if !ok || word(q, 0) != modes[mode] {
+				t.Fatal(distribution, mode)
+			}
+		}
+		for _, version := range []uint32{14, 18, 19} {
+			req, choice, ok := x.chooseFor("memory", version)
+			if !ok || minimumVersion(choice) > version {
+				t.Fatal(distribution, choice)
+			}
+			if version == 19 {
+				for _, mode := range []string{"signs", "ternary", "dsp", "adaptive", "row16-combined"} {
+					q, _, ok := x.encode(mode, 1)
+					if ok && len(q) < len(req) {
+						t.Fatal(distribution, choice, mode)
+					}
+				}
+			}
 		}
 	}
 }

@@ -12,22 +12,32 @@ var modes = map[string]uint32{
 	"compact": 4, "vfp": 5, "compact32": 6, "dsp": 7, "fused": 9, "literal-fused": 9,
 	"stripe": 10, "patch": 11, "wide": 12, "adaptive": 12, "packed": 13, "combined": 14, "scaled8": 15,
 	"dsp-slab": 21, "scaled8-slab": 22, "adaptive24": 23,
-	"row16": 24, "literal-row16": 24, "row16-combined": 25,
+	"row16": 24, "literal-row16": 24, "row16-combined": 25, "ternary": 26, "signs": 27,
 }
 
 type problem struct {
-	a, b          []float32
-	m, k, n, span int
+	a, b                 []float32
+	m, k, n, span, width int
 }
 
 func (x problem) encode(name string, reps int) ([]byte, int, bool) {
 	id, ok := modes[name]
-	if !ok || x.span < 1 || x.span > 8192 {
+	if !ok || x.width < 1 || x.width > 8192 || x.span < 1 || x.span > 8192 {
 		return nil, 0, false
 	}
 	m, k, n := x.m, x.k, x.n
 	req := words(id, uint32(m), uint32(k), uint32(n), uint32(reps), 0)
 	switch name {
+	case "ternary", "signs":
+		encode := fm.PackSigns
+		if name == "ternary" {
+			encode = fm.PackTernary
+		}
+		pair, ok := encode(x.a, x.b, m, k, n)
+		if !ok {
+			return nil, 0, false
+		}
+		return pair.AppendTo(req), pair.LeftBytes(), true
 	case "scaled8", "scaled8-slab":
 		pair, ok := fm.PackScaledBytes(x.a, x.b, m, k, n)
 		if !ok {
@@ -48,9 +58,9 @@ func (x problem) encode(name string, reps int) ([]byte, int, bool) {
 		req = a.AppendTo(req)
 		return b.AppendTo(req), a.Bytes(), true
 	case "row16-combined":
-		return fm.Compress(x.a, m, k, 32).AppendPiRow16Combined(req, x.b, n)
+		return fm.Compress(x.a, m, k, x.width).AppendPiRow16Combined(req, x.b, n)
 	case "combined":
-		return fm.Compress(x.a, m, k, 32).AppendPiCombined(req, x.b, n)
+		return fm.Compress(x.a, m, k, x.width).AppendPiCombined(req, x.b, n)
 	case "ijk", "ikj", "panel", "vfp", "stripe", "packed":
 		req = slices.Grow(req, 4*(len(x.a)+len(x.b)))
 		req = floats(req, x.b)
@@ -59,7 +69,7 @@ func (x problem) encode(name string, reps int) ([]byte, int, bool) {
 	var d *fm.Dictionary
 	switch name {
 	case "joined", "fused", "row16":
-		d = fm.Compress(x.a, m, k, 32)
+		d = fm.Compress(x.a, m, k, x.width)
 	case "patch":
 		d = fm.Patch(x.a, m, k, x.span)
 	case "literal", "literal-fused", "literal-row16":
@@ -88,7 +98,7 @@ func (x problem) encode(name string, reps int) ([]byte, int, bool) {
 // dictionary, then saves USB traffic where reversible panel coding pays.
 // memory explicitly tries all listed families and minimizes payload bytes.
 func (x problem) choose(format string) ([]byte, string, bool) {
-	return x.chooseFor(format, 18)
+	return x.chooseFor(format, 19)
 }
 func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool) {
 	switch format {
@@ -107,11 +117,11 @@ func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool)
 		if version >= 18 && format == "memory" {
 			combo, leftOnly = "row16-combined", "row16"
 		}
-		for _, name := range []string{"dsp", combo, "scaled8", "adaptive", "patch", leftOnly} {
+		for _, name := range []string{"signs", "ternary", "dsp", combo, "scaled8", "adaptive", "patch", leftOnly} {
 			if version < minimumVersion(name) || name == "scaled8" && selected == "dsp" {
 				continue
 			}
-			if format == "auto" && (name == "patch" || name == leftOnly || name == combo && (x.m < 24 || x.k < 8)) {
+			if format == "auto" && (name == "signs" || name == "ternary" || name == "patch" || name == leftOnly || name == combo && (x.m < 24 || x.k < 8)) {
 				continue
 			}
 			req, left, ok := x.encode(name, 1)
@@ -127,7 +137,7 @@ func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool)
 			return best, selected, true
 		}
 		format = selected
-	case "stripe", "packed", "fused", "patch", "dsp", "adaptive", "wide", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "row16-combined":
+	case "stripe", "packed", "fused", "patch", "dsp", "adaptive", "wide", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "row16-combined", "ternary", "signs":
 	default:
 		return nil, "", false
 	}

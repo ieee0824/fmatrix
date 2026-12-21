@@ -68,6 +68,10 @@ def suite(client="build/fmctl"):
                 ("axes", "31x63x19", "packed,adaptive,scaled8,scaled8-slab"),
                 ("axes", "23x197x131", "scaled8,scaled8-slab"),
                 ("bytes", "7x8192x9", "dsp,dsp-slab,scaled8-slab"),
+                ("binary","35x256x13","signs,ternary,packed"),
+                ("mixed","19x36x11","signs,ternary,dsp"),
+                ("mixed","17x8192x8","signs,ternary"),
+                ("ternary","9x1321x7","signs,ternary"),
             ]:
                 r = run("-kind", kind, "-only", names, "-shapes", shape, "-rounds", "1", "bench")
                 data = list(csv.DictReader(r.stdout.splitlines()))

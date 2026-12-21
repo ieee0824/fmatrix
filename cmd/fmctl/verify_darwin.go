@@ -19,12 +19,12 @@ type comparison struct {
 }
 
 func (v comparison) checkRounding(mode uint32) error {
-	// Both byte kernels accumulate exact int32 dot products. The dyadic
+	// Integer kernels accumulate exact int32 dot products. The dyadic
 	// result and its FP64 reference are exact before the final FP32 rounding.
 	switch mode {
-	case 7, 15, 21, 22:
+	case 7, 15, 21, 22, 26, 27:
 		if v.different != 0 {
-			return fmt.Errorf("%d byte-kernel results differ from the once-rounded reference", v.different)
+			return fmt.Errorf("%d integer-kernel results differ from the once-rounded reference", v.different)
 		}
 	}
 	return nil
