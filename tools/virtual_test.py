@@ -2,6 +2,7 @@
 import csv
 import json
 from pathlib import Path
+import re
 import struct
 import sys
 from tempfile import TemporaryDirectory
@@ -40,7 +41,9 @@ def suite(client="build/fmctl"):
         with board(img, client=client) as run:
             startup = run("check")
             assert "generation=1" in startup.stderr
-            v27 = "app=27 " in startup.stdout
+            versions = re.findall(r"app=(\d+) ", startup.stdout)
+            assert len(versions) == 4 and len(set(versions)) == 1
+            version = int(versions[0])
             print("PASS check and virtual SD boot, no USB timings", flush=True)
             all_formats = "auto memory dense stripe dict fused combined patch compact wide adaptive packed dsp scaled8 dsp-slab scaled8-slab adaptive24 row16 row16-combined affine8 affine8-slab scalar4 vector4 scalar4-24 vector4-24 vector4-w16 vector4-w32 vector4-w64 vector4-w32h16 vector4-w32h128 scalar4-w32 vector4-w16-24 vector4-w32-24 vector4-w64-24 vector4-w32h16-24".split()
             for stream in [False, True]:
@@ -75,7 +78,22 @@ def suite(client="build/fmctl"):
                 ("diagonal", "137x129x65", "patch,patch16,patch16-combined,row16,packed,dsp-slab"),
                 ("diagonal", "257x1103x11", "patch16,patch16-combined"),
                 ("noisy", "171x131x17", "packed,patch,patch16,patch16-combined"),
-            ] if v27 else []
+            ] if version >= 27 else []
+            if version >= 28:
+                for kind, method in [("diagonal","patch16-combined"),
+                                     ("normal","vector4-w32h128-24")]:
+                    r = run("-kind",kind,"-only",method,"-shapes","131x129x37",
+                            "-placement","-verify-log","-rounds","2","bench")
+                    rows = list(csv.DictReader(r.stdout.splitlines()))
+                    assert len(rows) == 12
+                    assert all(int(row["version"])==version and
+                               0 <= float(row["max_error"]) <= 2e-5 for row in rows)
+                    names = [row["method"] for row in rows]
+                    assert names[:4] == [f"{method}@{i}" for i in range(4)]
+                    assert set(names[4:8]) == set(names[:4]) and names[8:] == names[4:8][::-1]
+                    sums = re.findall(r"sha256=([0-9a-f]{64})",r.stderr)
+                    assert len(sums) == 4 and len(set(sums)) == 1
+                    print("PASS",method,"four stream placements",flush=True)
             for kind, shape, names in [
                 *residuals,
                 ("gain", "129x127x35", "ijk,ikj,panel,joined,literal,scaled,fused,literal-fused"),

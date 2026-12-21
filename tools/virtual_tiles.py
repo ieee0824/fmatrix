@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 from struct import pack, unpack
 import subprocess
 from tempfile import TemporaryDirectory
@@ -26,6 +27,10 @@ def verify(client, generator):
         ref = pack(f"<{m*n}f",*(sum(a[i*k+p]*b[p*n+j] for p in range(k))
                                 for i in range(m) for j in range(n)))
         with board(image,client=client) as run:
+            versions = re.findall(r"app=(\d+) ", run("check").stdout)
+            assert len(versions) == 4 and len(set(versions)) == 1
+            version = int(versions[0])
+            assert version >= 27
             for method,height,width,packed in [
                     ("packed",0,0,False),("patch16-combined",0,8,True),
                     ("patch16",0,17,False),("row16-combined",0,19,True),
@@ -49,7 +54,7 @@ def verify(client, generator):
                     assert record["max_request_plus_product_bytes"] == max(
                         r["encoded_bytes"]+24+r["output_bytes"] for r in parts)
                     for r in parts:
-                        assert r["verified_elements"] == r["m"]*r["n"] and r["version"] == 27
+                        assert r["verified_elements"] == r["m"]*r["n"] and r["version"] == version
                         assert r["max_normalized_error"] == 0 and r["different_from_rounded_fp64"] == 0
                         assert r["stream"] == packed and r["verifier"] == "go-fp64"
                     for key in ("encoded_bytes", "returned_bytes", "device_us", "transfer_compute_ns"):
