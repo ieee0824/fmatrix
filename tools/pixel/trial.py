@@ -135,7 +135,16 @@ WIRING = ("panel4","vector4-w32h128","slab-d32-w64","slab-d80-w24","weight-d64-w
 SHORT = ("panel4","vector4-w32h128","full4-p24","full4-p32","weight-d96-w24","weight-d96-w32","unpacked-d96-w24","unpacked-d96-w32")
 SHORTS = SMALL+("up256","up384","q256","q384")
 V_WIRING = ("panel4","vector4-w32h128","full4-p32","weight-d96-w32","unpacked-d96-w32")
+D80 = ("panel4","vector4-w32h128","slab-d80-w24","weight-d80-w24","unpacked-d80-w24","slab-d96-w32")
+D96 = ("panel4","vector4-w32h128","full4-p24","full4-p32","weight-d96-w24","unpacked-d96-w24")
+GRADS = {side+"-"+tag:(D96 if side=="dx" and not tag.startswith("up") else D80)
+         for side in ("dx","dw") for tag in FF}
+BIGGRADS = {side+"-"+tag:("panel4","vector4-w32h128","slab-d80-w24",
+                           "weight-d80-w24" if side=="dx" else "unpacked-d80-w24")
+            for side in ("dx","dw") for tag in VOCAB}
 SERIES = {
+    "grad":Series("pixel-grad","build/fmctl-v35",35,V35,"dev",6,GRADS,6000000,8509),
+    "outgrad":Series("pixel-outgrad","build/fmctl-v35",35,V35,"dev",6,BIGGRADS,6000000,8539),
     **{label:Series("pixel-"+label,"build/fmctl-v35",35,V35,"dev",6,
                     dict.fromkeys(cases,methods),6000000,8300+i*20)
        for i,(label,cases,methods) in enumerate((
