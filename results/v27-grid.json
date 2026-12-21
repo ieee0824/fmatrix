@@ -1,0 +1,41 @@
+[
+  {
+    "name": "raw",
+    "requests": 8,
+    "input": 6291456,
+    "peak": 917528,
+    "device_us": 421748,
+    "returned": 526336,
+    "layout_ns": 0,
+    "prepare_ns": 1651958,
+    "transfer_ns": 12996013335,
+    "verified": 262144,
+    "sha256": "3b63a07c1528435f312d22f20ae38e3265028c5e95475f100183d9a4bc13af2f"
+  },
+  {
+    "name": "fixed",
+    "requests": 8,
+    "input": 863744,
+    "peak": 239148,
+    "device_us": 132096,
+    "returned": 526336,
+    "layout_ns": 0,
+    "prepare_ns": 16333044,
+    "transfer_ns": 2339967667,
+    "verified": 262144,
+    "sha256": "3b63a07c1528435f312d22f20ae38e3265028c5e95475f100183d9a4bc13af2f"
+  },
+  {
+    "name": "encoded",
+    "requests": 2,
+    "input": 236016,
+    "peak": 1044340,
+    "device_us": 66332,
+    "returned": 526336,
+    "layout_ns": 3593208,
+    "prepare_ns": 3912458,
+    "transfer_ns": 1053519459,
+    "verified": 262144,
+    "sha256": "3b63a07c1528435f312d22f20ae38e3265028c5e95475f100183d9a4bc13af2f"
+  }
+]

@@ -1,0 +1,7 @@
+raw
+SD=1 slot=1 generation=4 app=52152 CRC=04413bc8 sd_error=00000000 USB=1
+fixed
+SD=1 slot=1 generation=4 app=52152 CRC=04413bc8 sd_error=00000000 USB=1
+encoded
+SD=1 slot=1 generation=4 app=52152 CRC=04413bc8 sd_error=00000000 USB=1
+PASS three layouts, each output identical to the independent 512-square reference
