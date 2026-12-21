@@ -280,6 +280,26 @@ MNISTの画素は0〜255の整数。2画素が両方とも0ならその組を飛
 
 M2で同じMNISTの1,024枚同士を各12巡、入力群の実行順を変えてもう12巡測定した。自己積でAccelerateは1.224 msと1.209 ms、Goの通常積は16.543 msと16.017 ms、原点補正は6.085 msと6.006 ms、Goの `pair8` は23.040 msと22.362 ms。重複なしの `pair8` は44.031 msと43.084 ms。Goの `pair8` はM2での計算速度でAccelerateに及ばない。初代ZeroではARMv6の2項積和を使う専用実装であり、機種をまたいで同じ速度比は期待できない。
 
+### 同じ左辺で何回掛けると圧縮の費用を取り戻せるか
+
+MacのM2で[対角に補正を入れたフルランクの合成行列](ALGORITHM.md#フルランクの対照)を使い、左辺Aを固定して異なる右辺Bを順に掛けた。Goの `patch-cold` は毎回の計測でAを1回だけ圧縮し、全ての積の所要時間にその費用を含めた。出力はどの方式も同じ1枚分の領域に順に上書きする。[全要素を別に整数で計算](../cmd/bench/batch.go)し、各方式の事前実行で右辺ごとの出力のSHA-256を照合した。整数の検算、入力生成、ファイル入出力は時間外。通常のMac試験の標本検査と区別した。
+
+[シード2011で各24巡](../results/m2-rhs.csv)。所要時間の単位はmsで、1行に示す枚数の合計。倍率は同じ巡のAccelerateの時間をGoの時間で割った中央値で、両者の時間の中央値を割った値と異なる。安定した組の抽出条件は[負荷・順序の扱い](#負荷順序の扱い)に記載した。
+
+| 辺長 | Bの枚数 | Accelerate | Go 圧縮込み | 全24組の倍率 | Goが速い組 | 安定した組の倍率（組数） |
+|---:|---:|---:|---:|---:|---:|---:|
+| 512 | 8 | 2.465 | 2.741 | 0.894 | 1 | 0.890（18） |
+| 1,024 | 1 | 2.316 | 4.246 | 0.547 | 0 | 0.555（16） |
+| 1,024 | 4 | 10.934 | 10.811 | 1.013 | 13 | 0.985（10） |
+| 1,024 | 8 | 23.873 | 19.575 | 1.208 | 24 | 1.212（6） |
+| 2,048 | 8 | 182.427 | 176.374 | 1.024 | 15 | 該当なし（0） |
+
+1,024角のAは4 MiBから177,116 Bになった。圧縮済みならBが1枚でも1.763 ms。最初の圧縮を加えると1枚で遅くなり、4枚は互角、8枚で短縮した。8枚の時間比は最小1.022、最大1.804。実行順を反転した2巡を1組として幾何平均を取り、その中央値にすると1.248倍、プロセスCPU時間の比は1.224倍だった。
+
+[別の2シードによる追加試験](../results/m2-amortize.csv)では、1,024角を8枚掛けた場合、シード2113で1.227倍（20勝）、2203で1.165倍（22勝）。安定した組はそれぞれ1組と5組しかない。16枚の全巡の倍率は1.306倍と1.316倍。いずれも同じ構造を持つ合成入力で、密な一般の乱数への外挿はできない。
+
+大きくすると必ず有利になるわけでもない。2,048角の[別の再測定](../results/m2-corrections-repeat-2113.csv)では圧縮済みの積でも、全24巡の比が1.242倍、安定3組だけでは0.880倍と逆転した。[MNIST自己積の1,024枚](../results/m2-match-mnist.csv)でも位置を組み替えた `pair8-match` は50.058 ms、Accelerateは2.694 ms。[再測定](../results/m2-match-repeat-mnist.csv)で47.706 msと2.402 msだった。安定した組は3組と0組。PiとMacで有利な表現は異なる。
+
 ## USBでファイルを渡す
 
 1536角を2枚、計18 MiB入力した。[第13版](../results/pi-stream.log) は出力9 MiBを16 KiBずつ返し、24回再送、計算を含む往復112.073秒。[第14版](../results/pi-stream-v14.log) は512 KiBずつ返し、再送なしで14.946秒。第14版での入力は両辺合わせて2,629,828 B、Pi上の積0.841秒。両方とも全2,359,296要素でFP64と一致し、[出力ファイル](../results/stream-checksums.txt) も一致した。各1回の測定で、通信側の負荷や再送状態を含む。
@@ -402,7 +422,7 @@ PMUを使った場合、両方式のカウンターが有効な巡で `paired_cy
 sh tools/results.sh
 ```
 
-Macで計測し直す場合は `sh tools/m2.sh`、`sh tools/m2-axes.sh`、`sh tools/m2-row16.sh`、`sh tools/m2-chess.sh`、`sh tools/m2-mnist.sh`。他の負荷の高い処理と同時に走らせると壁時計時間が大きく変わる。実機では[接続方法](DEVICE.md)を確認した後、以下のように入力・方式を選ぶ。同時に複数のコマンドを送らない。
+Macで計測し直す場合は `sh tools/m2.sh`、`sh tools/m2-axes.sh`、`sh tools/m2-row16.sh`、`sh tools/m2-chess.sh`、`sh tools/m2-mnist.sh`。対角の補正には `sh tools/m2-diagonal.sh` と `sh tools/m2-corrections.sh`、異なる右辺の比較には `sh tools/m2-rhs.sh` と `sh tools/m2-amortize.sh` を使う。他の負荷の高い処理と同時に走らせると壁時計時間が大きく変わる。実機では[接続方法](DEVICE.md)を確認した後、以下のように入力・方式を選ぶ。同時に複数のコマンドを送らない。
 
 ```sh
 sh tools/optdigits.sh
@@ -415,6 +435,7 @@ sh tools/pi-images.sh build/example-v23 image-before mnist cross tiles tiles-cro
 sh tools/pi-extra.sh build/example-v24 quad quad-axes quad-spread quad-tail quad-mnist quad-cross
 sh tools/pi-extra.sh build/example-v25 check-pmu strips strips24 strips-spread
 sh tools/pi-sweep.sh build/example-v25
+sh tools/pi-confirm.sh build/example-v25
 python3 tools/products.py plan ram square row16 axes chess panels scaled
 python3 tools/products.py run ram square --out build/verified
 ```
