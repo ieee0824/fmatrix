@@ -21,8 +21,9 @@ var verifyLog = flag.Bool("verify-log", false, "write the SHA-256 and error coun
 var placement = flag.Bool("placement", false, "compare streamed input and output alignment for one resident method (app v28+)")
 var resident = flag.Bool("resident", true, "upload once to application v2 RAM")
 var rounds = flag.Int("rounds", 8, "rounds per shape")
+var benchReps = flag.Int("bench-reps", 0, "products per timed sample (0 for automatic, up to 10000)")
 var shapes = flag.String("shapes", "32,64,128", "comma-separated square size or MxKxN")
-var kind = flag.String("kind", "gain", "gain, random, normal, diagonal, spread, repeat, noisy, int8, bytes, digits, pixels, axes, chess, chess-linear, binary, ternary, mixed, mnist, mnist-cross, mnist-tail, u8-P (P percent nonzeros)")
+var kind = flag.String("kind", "gain", "files (-a and -b), gain, random, normal, diagonal, spread, repeat, noisy, int8, bytes, digits, pixels, axes, chess, chess-linear, binary, ternary, mixed, mnist, mnist-cross, mnist-tail, u8-P (P percent nonzeros)")
 var seed = flag.Uint64("seed", 31, "input seed")
 var vocab = flag.Int("vocab", 8, "templates per group")
 var width = flag.Int("width", 32, "initial dictionary width for joined, fused, combined and row16")
@@ -169,8 +170,14 @@ func bench(p io.ReadWriter) error {
 	if *placement && (!*resident || len(selected) != 1) {
 		return fmt.Errorf("-placement requires a single -only method and -resident")
 	}
-	if _, ok := density(*kind); !ok && !slices.Contains([]string{"gain", "random", "normal", "diagonal", "spread", "repeat", "noisy", "int8", "bytes", "digits", "pixels", "axes", "chess", "chess-linear", "binary", "ternary", "mixed", "mnist", "mnist-cross", "mnist-tail"}, *kind) {
+	if _, ok := density(*kind); !ok && !slices.Contains([]string{"files", "gain", "random", "normal", "diagonal", "spread", "repeat", "noisy", "int8", "bytes", "digits", "pixels", "axes", "chess", "chess-linear", "binary", "ternary", "mixed", "mnist", "mnist-cross", "mnist-tail"}, *kind) {
 		return fmt.Errorf("invalid -kind")
+	}
+	if *kind == "files" && (strings.Contains(*shapes, ",") || *leftFile == "" || *rightFile == "") {
+		return fmt.Errorf("-kind files needs -a, -b, and one -shapes entry")
+	}
+	if *benchReps < 0 || *benchReps > 10000 {
+		return fmt.Errorf("invalid -bench-reps")
 	}
 	if *width < 1 || *width > 8192 || *span < 1 || *span > 8192 || *vocab < 1 || *vocab > 8192 || *rounds < 1 {
 		return fmt.Errorf("invalid flags")
@@ -189,7 +196,23 @@ func bench(p io.ReadWriter) error {
 		}
 		rng := rand.New(rand.NewPCG(*seed, uint64(m*k+n)))
 		var a, b []float32
-		if *kind == "mnist" || *kind == "mnist-cross" || *kind == "mnist-tail" {
+		reps := min(256, max(1, 500000/(m*k*n)))
+		if *benchReps != 0 {
+			reps = *benchReps
+			if reps > 2000000000/(m*k*n) {
+				return fmt.Errorf("too many products per sample")
+			}
+		}
+		if *kind == "files" {
+			a, err = readMatrix(*leftFile, m*k)
+			if err != nil {
+				return err
+			}
+			b, err = readMatrix(*rightFile, k*n)
+			if err != nil {
+				return err
+			}
+		} else if *kind == "mnist" || *kind == "mnist-cross" || *kind == "mnist-tail" {
 			source := matrixinput.MNIST
 			if *kind == "mnist-cross" {
 				source = matrixinput.MNISTCross
@@ -227,7 +250,6 @@ func bench(p io.ReadWriter) error {
 		} else {
 			a, b = fixture(m, k, n, rng)
 		}
-		reps := min(256, max(1, 500000/(m*k*n)))
 		type method struct {
 			slot    uint32
 			layout  uint32
