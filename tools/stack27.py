@@ -1,0 +1,107 @@
+"""Rebuild v27 with stack records and bound the streamed patch16-combined path.
+
+Offline. This is a sum of named byte ranges, not high-water telemetry.
+Only the exact binary used in the v27 experiment is accepted.
+"""
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+from shutil import which
+import subprocess
+from tempfile import TemporaryDirectory
+
+
+RELEASE = "a13b25ef6fed9ddd19b4cb4966ce059092c7b74e1157af97adc11f4aab5b477a"
+FLAGS = ("--target=arm-none-eabi", "-mcpu=arm1176jzf-s", "-mfpu=vfp")
+# run dispatches the stream. Its computation command calls compute, and only
+# the mode-54 case is possible here. The other command returns a result chunk.
+SELECTED = {"run": {"compute", "packed_result"}, "compute": {"patch16"}}
+ASM = {"outer", "gather8", "gather16"}
+
+
+def build(folder):
+    def run(*args):
+        subprocess.run(args, cwd=folder, check=True)
+
+    source = Path("firmware").resolve()
+    ld = os.environ.get("LD_LLD") or which("ld.lld") or "/opt/homebrew/opt/lld@20/bin/ld.lld"
+    run("clang", *FLAGS, "-mfloat-abi=hard", "-O3", "-ffp-contract=off",
+        "-ffreestanding", "-fno-builtin", "-fno-strict-aliasing",
+        "-Wall", "-Wextra", "-Werror", "-fstack-usage", "-c", source/"app.c", "-o", "app.o")
+    run("clang", *FLAGS, "-c", source/"outer.S", "-o", "outer.o")
+    run(ld, "-T", source/"app.ld", "app.o", "outer.o", "-o", "app.elf")
+    run("llvm-objcopy", "-O", "binary", "app.elf", "app.bin")
+    application = (folder/"app.bin").read_bytes()
+    if sha256(application).hexdigest() != RELEASE:
+        raise ValueError("release code differs; use the pinned v27 sources and toolchain")
+    listing = subprocess.check_output(
+        ["llvm-objdump", "--no-show-raw-insn", "--disassemble", folder/"app.elf"], text=True)
+    return len(application), (folder/"app.su").read_text(), listing
+
+
+def frames(stack, listing):
+    sizes = {}
+    for line in stack.splitlines():
+        name, size, kind = line.split("\t")
+        if kind == "static":
+            sizes[name.rsplit(":", 1)[-1]] = int(size)
+    calls, indirect, name = {}, set(), None
+    for line in listing.splitlines():
+        if label := re.fullmatch(r"[0-9a-f]+ <([^>]+)>:", line):
+            name = label[1]
+            calls[name] = set()
+            continue
+        if name is None or not re.match(r"\s*[0-9a-f]+:\s+", line):
+            continue
+        if target := re.search(r"\s+b(?:l|lx)?\s+0x[0-9a-f]+ <(\w+)>", line):
+            calls[name].add(target[1])
+        if re.search(r"\s+blx\s+r\d+", line):
+            indirect.add(name)
+        if name in ASM:
+            if op := re.search(r"\s+(v?push)\s+\{([^}]+)\}", line):
+                width = 8 if op[1] == "vpush" else 4
+                sizes[name] = sizes.get(name, 0) + len(op[2].split(","))*width
+            if re.search(r"\s+(?:sub|mov|bic)\s+sp,", line):
+                raise ValueError("unhandled stack manipulation")
+    reachable = {}
+
+    def longest(name, path):
+        if name in path or name in indirect or name not in sizes:
+            raise ValueError(f"unresolved stack for {name}")
+        reachable[name] = sizes[name]
+        children = SELECTED.get(name, calls[name])
+        if not children <= calls[name]:
+            raise ValueError("missing streamed dispatch")
+        # Treat every tail call as retaining its parent for an upper bound.
+        extra, trace = max((longest(child, path+[name]) for child in children),
+                           default=(0, []))
+        return sizes[name]+extra, [name, *trace]
+
+    size, path = longest("run", [])
+    return dict(sorted(reachable.items())), size, path
+
+
+def report(app, stack, listing, request_and_product):
+    used, ceiling, path = frames(stack, listing)
+    # Exactly one streamed request at a time. 16-byte transport header.
+    # The packed output scratch may expand before reverting to raw bytes.
+    chunk = 512 << 10
+    regions = dict(matrix_request_and_product=request_and_product,
+                   result_header=16, stream_state=5*4,
+                   receive_frame=16+16+4064, transmit_scratch=16+16+chunk+2*(chunk//1024),
+                   application_image=app, application_stack_bound=ceiling)
+    return dict(app_sha256=RELEASE, mode=54, static_frames_bytes=used,
+                longest_path=path, counted_regions_bytes=regions,
+                sum_of_counted_regions_bytes=sum(regions.values()))
+
+
+if __name__ == "__main__":
+    plan = json.loads(Path("results/tiles-8192-plan.json").read_text())
+    peak = max(r["encoded_bytes"]+24+r["output_bytes"] for r in plan["tiles"])
+    if peak != plan["max_request_plus_product_bytes"] or any(
+            r["mode"] != 54 or not r["stream"] for r in plan["tiles"]):
+        raise ValueError("expected the v27 streamed patch plan")
+    with TemporaryDirectory() as directory:
+        print(json.dumps(report(*build(Path(directory)), peak), indent=2))
