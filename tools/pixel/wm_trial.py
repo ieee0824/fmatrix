@@ -3,7 +3,6 @@ import argparse
 import csv
 from dataclasses import dataclass
 from datetime import datetime
-from hashlib import sha256
 from pathlib import Path
 import re
 import subprocess
@@ -97,7 +96,15 @@ class WM:
         need(lines[0]==self.status and all("retry after serial timeout" in s or s.startswith("verified ") for s in lines[1:]),"unexpected board log")
         return sum("retry after serial timeout" in s for s in lines)
 
-    def audit(self):
+    def audit(self, minus_retry_pair=False):
+        suffix = "" if self.steps == 64 else "-prefixes"
+        with Path(f"results/pixel-{self.split}-strict{suffix}.csv").open() as f:
+            oracle = {}
+            for row in csv.DictReader(f):
+                key = int(row["doc"]), row["recipe"]
+                if int(row["steps"]) == self.steps:
+                    need(row["split"] == self.split and key not in oracle, "duplicate oracle")
+                    oracle[key] = row
         ctrl=self.records("control-plan")
         need(len(ctrl)==1 and ctrl[0]["method"]=="packed" and ctrl[0]["crc"]=="9b8f9f91","control plan")
         start=finish=None
@@ -147,6 +154,9 @@ class WM:
             need(name not in group,"duplicate method")
             group.append(name)
             output=r["logits_sha256"]
+            ref = oracle[doc,recipe(name)]
+            need(ref["logits_sha256"] == output and ref["bytes"] == r["weight_bytes"],
+                 "wrong reference output or storage")
             need(re.fullmatch("[0-9a-f]{64}",output) and hashes.setdefault((doc,recipe(name)),output)==output,"score drift")
             if rnd==-1:
                 need(not any(r[k] for k in ("cycles","midr","l1d_access","overflow")),"warm-up PMU")
@@ -156,6 +166,16 @@ class WM:
         for doc,_ in expected[::count]:
             for j in range(0,self.rounds,2):
                 need(order[doc,j]==order[doc,j+1][::-1],"unbalanced order")
+        if minus_retry_pair:
+            # Rounds 2 and 3 form the full pair containing the serial retry.
+            need(self.label=="stages" and retries==1 and self.docs==1, "unexpected retry")
+            attempt = datetime.fromisoformat("2026-12-21T23:33:31.920427+00:00")
+            follow = next(r for r in rows if stamp(r)>attempt)
+            need(follow["profile"]=="w8/trim" and follow["round"]=="3" and
+                 "23:33:31.920427 +0000 UTC retry after serial timeout, op 17 index 1"
+                 in (self.directory/"samples.log").read_text(), "retry timestamp")
+            for k,v in all_times.items():
+                all_times[k]=v[:2]+v[4:]
         out=csv.writer(sys.stdout,lineterminator="\n")
         out.writerow("doc steps profile bytes base rounds device_ms ms_step min_ms_step max_ms_step steps_per_s paired balanced min_pair max_pair cycles_step l1d_step miss_step mhz logits_sha256".split())
         for key in expected:
@@ -168,8 +188,8 @@ class WM:
                    *comparison(us(all_times[d,base]),t),
                    *(median([int(r[k]) for r in records])/self.steps for k in ("cycles","l1d_access","l1d_miss")),
                    median([int(r["cycles"])/int(r["device_us"]) for r in records]))
-            out.writerow([d,self.steps,name,bykey[key]["weight_bytes"],base,self.rounds,*("%.6f"%v for v in stats),hashes[d,recipe(name)]])
-        print(f"{len(plan)*self.steps*4352} logits verified, {len(plan)*self.steps*self.rounds} timed steps",file=sys.stderr)
+            out.writerow([d,self.steps,name,bykey[key]["weight_bytes"],base,len(t),*("%.6f"%v for v in stats),hashes[d,recipe(name)]])
+        print(f"{len(plan)*self.steps*4352} logits verified, {len(plan)*self.steps*len(t)} timed steps",file=sys.stderr)
 
     @staticmethod
     def pmu(r):
@@ -191,8 +211,9 @@ if __name__=="__main__":
     parser.add_argument("experiment",choices=EXPERIMENTS)
     parser.add_argument("action",choices=("plan","run","audit"))
     parser.add_argument("--project",type=Path)
+    parser.add_argument("--minus-retry-pair",action="store_true")
     a=parser.parse_args()
     s=EXPERIMENTS[a.experiment]
     if a.action=="plan":s.save(a.project)
     elif a.action=="run":s.run(a.project)
-    else:s.audit()
+    else:s.audit(a.minus_retry_pair)

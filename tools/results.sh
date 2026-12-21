@@ -91,6 +91,10 @@ python3 tools/kernel_trial.py audit >"$out/v29-left.csv" 2>"$out/v29-left-contro
 for series in ref mv int; do
  python3 tools/pixel/trial.py "$series" audit >"$out/pixel-$series.csv" 2>"$out/pixel-$series-controls.txt"
 done
+for series in early length stages; do
+ python3 tools/pixel/wm_trial.py "$series" audit >"$out/wm-$series.csv" 2>"$out/wm-$series-controls.txt"
+done
+python3 tools/pixel/wm_trial.py stages audit --minus-retry-pair >"$out/wm-stages-clean.csv" 2>"$out/wm-stages-clean-controls.txt"
 set --
 for series in size xl fusion paired paired-xl v14-size v14-narrow v14-wide v14-xl v24-check-pmu v25-check-pmu v25-size25 v25-xl25; do
  set -- "$@" "results/pi-$series.csv"
