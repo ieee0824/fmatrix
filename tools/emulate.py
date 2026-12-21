@@ -1,0 +1,95 @@
+"""Integration test using a private sparse FAT32 test image and QEMU UART."""
+import os, struct, zlib, subprocess, select, tempfile, time, pathlib, sys
+from pathlib import Path
+def words(*args):return struct.pack('<'+'I'*len(args),*args)
+def unpack(buf):return struct.unpack('<'+'I'*(len(buf)//4),buf)
+crc=zlib.crc32
+key=Path('.local/update.key').read_bytes()
+base,spc,res,fsize=2048,16,32,8192
+first=base+res+2*fsize
+app=Path('build/app.bin').read_bytes()
+def makecard(path):
+ with open(path,'wb') as f:
+  def sector(n,data):
+   f.seek(n*512);f.write(data)
+  f.truncate(8<<30)
+  b=bytearray(512);b[-2:]=b'\x55\xaa'
+  b[450]=12;b[454:462]=words(base,(1<<24)-base)
+  sector(0,b)
+  b[11:17]=struct.pack('<HBHB',512,spc,res,2)
+  b[32:40]=words((1<<24)-base,fsize);b[44:48]=words(2)
+  sector(base,b)
+  fat=[0xffffff8,0xfffffff,0xfffffff]
+  root=bytearray(512)
+  for x in (0,1):
+   start=len(fat)
+   fat.extend(list(range(start+1,start+64))+[0xfffffff])
+   off=x*32
+   root[off:off+11]=f'FMATRIX{x}BIN'.encode()
+   root[off+11]=32
+   root[off+26:off+32]=struct.pack('<HI',start,1<<19)
+   loc=first+(start-2)*spc
+   sector(loc,words(0x31534d46,x,0xceacb2b9,0)+key)
+   if not x:
+    header=words(0x31414d46,1,len(app),crc(app))
+    sector(loc+1,header+words(crc(header)))
+    sector(loc+2,app)
+  sector(first,root)
+  for i in range(2):sector(base+res+i*fsize,words(*fat))
+def readexact(p,n):
+ data=b''
+ while len(data)<n:
+  if not select.select([p.stdout],[],[],12)[0]:raise TimeoutError(data[-100:])
+  r=p.stdout.read(n-len(data))
+  if not r:raise EOFError(data)
+  data+=r
+ return data
+def call(p,op,data=b'',err=0):
+ packet=words(0x31584d46,op,len(data),crc(data))+data
+ p.stdin.write(packet);p.stdin.flush()
+ magic,error,n,check=unpack(readexact(p,16))
+ assert (magic,error)==(0x31584d46,err),(hex(magic),error,n,check)
+ body=readexact(p,n)
+ assert crc(body)==check
+ return body
+def boot(img,gen,update):
+ args=['qemu-system-arm','-M','raspi0','-display','none','-serial','stdio','-monitor','none','-nic','none','-bios','build/fmatrix.img','-drive',f'file={img},if=sd,format=raw']
+ with subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,bufsize=0) as p:
+  try:
+   line=b''
+   while not line.endswith(b'READY\r\n'):
+    ch=readexact(p,1);line+=ch;sys.stdout.buffer.write(ch);sys.stdout.flush()
+   status=unpack(call(p,1));print('status',status,flush=True)
+   assert status[1]==1 and status[3]==gen,status
+   testapp(p)
+   if update:
+    call(p,3,b'0'*16+app,5)
+    assert unpack(call(p,4,key+app))==(gen,crc(app))
+    payload=app+b'updated'
+    assert unpack(call(p,3,key+payload))==(gen+1,crc(payload))
+    testapp(p)
+    print('update verified',flush=True)
+  finally:p.terminate()
+def testapp(p):
+ import random
+ rng=random.Random(103)
+ for m,k,n in [(2,2,2),(17,65,11),(31,129,32)]:
+  a=[rng.randrange(-5,6) for i in range(3*k)]
+  b=[rng.randrange(-3,4) for i in range(k*n)]
+  row=[a[i%3*k+j]*(-2 if i%2 else 1) for i in range(m) for j in range(k)]
+  expect=[sum(row[i*k+l]*b[l*n+j] for l in range(k)) for i in range(m) for j in range(n)]
+  fp=lambda a:struct.pack('<%df'%len(a),*a)
+  for mode in range(4):
+   left=fp(row) if mode!=3 else words(k,3)+fp(a)+words(*[(0xc0000000 if i%2 else 0x3f800000)|(i%3) for i in range(m)])
+   reply=call(p,2,words(mode,m,k,n,2,0)+fp(b)+left)
+   assert reply[16:]==fp(expect),(mode,m,k,n,reply[:32])
+ print('verified dense and compressed products',flush=True)
+if __name__=='__main__':
+ with tempfile.TemporaryDirectory() as d:
+  image=Path(d)/'sd.img';makecard(image)
+  boot(image,1,True)
+  boot(image,2,False)
+  with open(image,'r+b') as f:
+   f.seek((first+65*spc+2)*512+10);b=f.read(1);f.seek(-1,1);f.write(bytes([b[0]^1]))
+  boot(image,1,False)
+  print('PASS boot, application, rejection, update, reboot, fallback')

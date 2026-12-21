@@ -1,0 +1,115 @@
+// FMatrix application ABI 1. No heap, libc, OS or static writable state.
+typedef unsigned char byte;
+typedef unsigned u32;
+#define NOW (*(volatile u32*)0x20003004)
+enum { MR=16, KR=64, NR=8 };
+static void clear(float *p,u32 count){for(u32 i=0;i<count;i++)p[i]=0;}
+static void naive(float *c,const float*a,const float*b,u32 m,u32 k,u32 n){
+ for(u32 i=0;i<m;i++)for(u32 j=0;j<n;j++){
+  float s=0;
+  for(u32 l=0;l<k;l++)s+=a[i*k+l]*b[l*n+j];
+  c[i*n+j]=s;
+ }
+}
+static void ikj(float *c,const float*a,const float*b,u32 m,u32 k,u32 n){
+ clear(c,m*n);
+ for(u32 i=0;i<m;i++)for(u32 l=0;l<k;l++){
+  float v=a[i*k+l];
+  for(u32 j=0;j<n;j++)c[i*n+j]+=v*b[l*n+j];
+ }
+}
+static inline u32 small(u32 x,u32 y){return x<y?x:y;}
+static void tile(float *c,const float*a,const float*b,u32 h,u32 d,u32 w,u32 n){
+ u32 i=0;
+ if(w==8)for(;i+1<h;i+=2)for(u32 j=0;j<8;j+=4){
+  float *x=c+i*n+j,*y=x+n;
+  float x0=x[0],x1=x[1],x2=x[2],x3=x[3],y0=y[0],y1=y[1],y2=y[2],y3=y[3];
+  for(u32 l=0;l<d;l++){
+   const float *v=b+l*8+j;
+   float r=a[i*d+l],s=a[i*d+d+l];
+   x0+=r*v[0];y0+=s*v[0];x1+=r*v[1];y1+=s*v[1];
+   x2+=r*v[2];y2+=s*v[2];x3+=r*v[3];y3+=s*v[3];
+  }
+  x[0]=x0;x[1]=x1;x[2]=x2;x[3]=x3;y[0]=y0;y[1]=y1;y[2]=y2;y[3]=y3;
+ }
+ for(;i<h;i++)for(u32 l=0;l<d;l++)for(u32 j=0;j<w;j++)c[i*n+j]+=a[i*d+l]*b[l*w+j];
+}
+static void panel(float*c,const float*a,const float*b,u32 m,u32 k,u32 n){
+ float left[MR*KR],right[KR*NR];
+ clear(c,m*n);
+ for(u32 p=0;p<k;p+=KR){
+  u32 d=small(KR,k-p);
+  for(u32 i=0;i<m;i+=MR){
+   u32 h=small(MR,m-i);
+   for(u32 r=0;r<h;r++)for(u32 l=0;l<d;l++)left[r*d+l]=a[(i+r)*k+p+l];
+   for(u32 j=0;j<n;j+=NR){
+    u32 w=small(NR,n-j);
+    for(u32 l=0;l<d;l++)for(u32 q=0;q<w;q++)right[l*w+q]=b[(p+l)*n+j+q];
+    tile(c+i*n+j,left,right,h,d,w,n);
+   }
+  }
+ }
+}
+// A group contains a width, template count, templates, and one packed
+// row descriptor per output row. The low 16 bits select a template,
+// the high 16 bits are the upper half of an exact power of two.
+static int dictionary(float*c,const u32*src,const u32*end,const float*b,u32 m,u32 k,u32 n){
+ clear(c,m*n);
+ float t[128*NR],right[KR*NR];
+ for(u32 p=0;p<k;){
+  if(end-src<2)return 0;
+  u32 d=*src++,r=*src++;
+  if(!d||d>k-p||!r||r>128||(u32)(end-src)<r*d+m)return 0;
+  const float *a=(const float*)src;
+  const u32 *ids=src+r*d;
+  for(u32 j=0;j<n;j+=NR){
+   u32 w=small(NR,n-j);
+   clear(t,r*w);
+   for(u32 l=0;l<d;l+=KR){
+    u32 depth=small(KR,d-l);
+    for(u32 z=0;z<depth;z++)for(u32 q=0;q<w;q++)right[z*w+q]=b[(p+l+z)*n+j+q];
+    if(d==depth)tile(t,a,right,r,d,w,w);
+    else {
+     float left[MR*KR];
+     for(u32 i=0;i<r;i+=MR){
+      u32 h=small(MR,r-i);
+      for(u32 z=0;z<h;z++)for(u32 q=0;q<depth;q++)left[z*depth+q]=a[(i+z)*d+l+q];
+      tile(t+i*w,left,right,h,depth,w,w);
+     }
+    }
+   }
+   for(u32 i=0;i<m;i++){
+    u32 id=ids[i]&65535;
+    if(id>=r)return 0;
+    union{u32 u;float f;}s={ids[i]&0xffff0000u};
+    for(u32 q=0;q<w;q++)c[i*n+j+q]+=s.f*t[id*w+q];
+   }
+  }
+  p+=d;src=ids+m;
+ }
+ return src==end;
+}
+// Request words: algorithm, m,k,n,repetitions,omit-output, then B and A.
+// Response: elapsed microseconds, repetitions, checksum of C, app version, C.
+__attribute__((section(".entry"))) u32 run(const byte *input,u32 len,byte *output,u32 cap){
+ if(len<24||(len&3))return 0;
+ const u32 *x=(const u32*)input;
+ u32 mode=x[0],m=x[1],k=x[2],n=x[3],reps=x[4];
+ if(!m||!k||!n||m>8192||k>8192||n>8192||!reps||reps>10000||mode>3)return 0;
+ if(16+4*m*n>cap||len<24+4*k*n||(mode!=3&&len!=24+4*(m*k+k*n)))return 0;
+ if((unsigned long long)m*n*k*reps>2000000000ULL)return 0;
+ const float *b=(const float*)(x+6),*a=b+k*n;
+ float *c=(float*)(output+16);
+ u32 t=NOW;
+ for(u32 i=0;i<reps;i++){
+  if(mode==0)naive(c,a,b,m,k,n);
+  if(mode==1)ikj(c,a,b,m,k,n);
+  if(mode==2)panel(c,a,b,m,k,n);
+  if(mode==3&&!dictionary(c,(const u32*)a,(const u32*)(input+len),b,m,k,n))return 0;
+  __asm__ volatile("":::"memory");
+ }
+ u32 *res=(u32*)output;
+ res[0]=NOW-t;res[1]=reps;res[2]=0;res[3]=1;
+ for(u32 i=0;i<m*n;i++)res[2]=res[2]*31+res[4+i];
+ return x[5]?16:16+4*m*n;
+}
