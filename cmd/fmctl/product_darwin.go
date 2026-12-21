@@ -17,7 +17,7 @@ var (
 	leftFile   = flag.String("a", "", "left matrix: raw little-endian float32")
 	rightFile  = flag.String("b", "", "right matrix: raw little-endian float32")
 	resultFile = flag.String("out", "", "result file, must not already exist")
-	format     = flag.String("format", "auto", "auto, dense, dict or compact")
+	format     = flag.String("format", "auto", "auto, dense, dict, compact or dsp")
 	validate   = flag.Bool("verify", false, "verify every result against float64 on the Mac")
 )
 
@@ -62,6 +62,7 @@ func product(p io.ReadWriter) error {
 	if e != nil {
 		return e
 	}
+	readLimit = 4*time.Second + time.Duration(m*k*n)*150*time.Nanosecond
 	t := time.Now()
 	req := words(5, uint32(m), uint32(k), uint32(n), 1, 0)
 	switch *format {
@@ -83,6 +84,13 @@ func product(p io.ReadWriter) error {
 			req = append(req, dict...)
 		} else {
 			req = floats(req, a)
+		}
+	case "dsp":
+		le.PutUint32(req, 7)
+		var ok bool
+		req, ok = fm.AppendBytes(req, a, b, m, k, n)
+		if !ok {
+			return fmt.Errorf("dsp requires both inputs to be exact signed bytes")
 		}
 	case "compact":
 		le.PutUint32(req, 6)

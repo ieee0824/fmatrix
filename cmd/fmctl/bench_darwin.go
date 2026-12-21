@@ -17,7 +17,7 @@ import (
 var resident = flag.Bool("resident", true, "upload once to application v2 RAM")
 var rounds = flag.Int("rounds", 8, "rounds per shape")
 var shapes = flag.String("shapes", "32,64,128", "comma-separated square size or MxKxN")
-var kind = flag.String("kind", "gain", "gain, random, repeat, noisy, int8")
+var kind = flag.String("kind", "gain", "gain, random, repeat, noisy, int8, bytes, digits")
 var seed = flag.Uint64("seed", 31, "input seed")
 var vocab = flag.Int("vocab", 8, "templates per group")
 var span = flag.Int("span", 64, "columns per group")
@@ -38,6 +38,9 @@ func fixture(m, k, n int, rng *rand.Rand) (a, b []float32) {
 	}
 	for i := range b {
 		b[i] = rng.Float32()*2 - 1
+		if *kind == "bytes" {
+			b[i] = float32(rng.IntN(256) - 128)
+		}
 	}
 	for i := 0; i < m; i++ {
 		for start := 0; start < k; start += *span {
@@ -51,7 +54,7 @@ func fixture(m, k, n int, rng *rand.Rand) (a, b []float32) {
 				case "repeat":
 				case "random":
 					v = rng.Float32()*2 - 1
-				case "int8":
+				case "int8", "bytes":
 					v = float32(rng.IntN(255) - 127)
 				case "noisy":
 					v *= s
@@ -108,7 +111,16 @@ func bench(p io.ReadWriter) error {
 			return fmt.Errorf("invalid dimensions")
 		}
 		rng := rand.New(rand.NewPCG(*seed, uint64(m*k+n)))
-		a, b := fixture(m, k, n, rng)
+		var a, b []float32
+		if *kind == "digits" {
+			var err error
+			a, b, err = digits(m, k, n)
+			if err != nil {
+				return err
+			}
+		} else {
+			a, b = fixture(m, k, n, rng)
+		}
 		reps := min(256, max(1, 500000/(m*k*n)))
 		type method struct {
 			slot    uint32
@@ -119,13 +131,21 @@ func bench(p io.ReadWriter) error {
 			worst   float64
 		}
 		var list []method
-		for mode, name := range []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact", "vfp", "compact32"} {
+		for mode, name := range []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact", "vfp", "compact32", "dsp"} {
 			if *methods != "" && !slices.Contains(strings.Split(*methods, ","), name) {
 				continue
 			}
 			req := words(uint32(min(3, mode)), uint32(m), uint32(k), uint32(n), uint32(reps), 0)
 			left := 0
-			if mode == 6 || mode == 8 {
+			if mode == 9 {
+				le.PutUint32(req, 7)
+				var ok bool
+				req, ok = fm.AppendBytes(req, a, b, m, k, n)
+				if !ok {
+					continue
+				}
+				left = ((m + 1) &^ 1) * ((k + 3) &^ 3)
+			} else if mode == 6 || mode == 8 {
 				le.PutUint32(req, uint32(mode-2))
 				ac, bc := fm.PackLeft(a, m, k), fm.PackRight(b, k, n)
 				req = le.AppendUint32(req, uint32(ac.Bytes()))
@@ -161,6 +181,7 @@ func bench(p io.ReadWriter) error {
 				return fmt.Errorf("select up to eight methods with -only")
 			}
 			if *resident {
+				readLimit = 4 * time.Second
 				if err := store(p, uint32(len(list)), req); err != nil {
 					return fmt.Errorf("uploading %s %s: %w", shape, name, err)
 				}
@@ -182,6 +203,10 @@ func bench(p io.ReadWriter) error {
 				f := &list[i]
 				time.Sleep(6 * time.Millisecond)
 				t := time.Now()
+				readLimit = 4 * time.Second
+				if m*k*n*reps > 25000000 {
+					readLimit += time.Duration(m*k*n*reps) * 150 * time.Nanosecond
+				}
 				request := f.payload
 				if *resident {
 					request = words(17, f.slot, uint32(len(f.payload)), uint32(reps), word(f.payload, 5))

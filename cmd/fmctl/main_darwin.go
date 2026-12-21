@@ -164,7 +164,7 @@ func start() error {
 		case "ram":
 			return update(p, 4)
 		}
-		return fmt.Errorf("expected status, check, install, ram, reboot, bench or mul")
+		return fmt.Errorf("expected status, check, install, ram, reboot, bench, large or mul")
 	})
 }
 func main() {
