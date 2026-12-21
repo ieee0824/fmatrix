@@ -79,12 +79,12 @@ def testapp(p):
   row=[a[i%3*k+j]*(-2 if i%2 else 1) for i in range(m) for j in range(k)]
   expect=[sum(row[i*k+l]*b[l*n+j] for l in range(k)) for i in range(m) for j in range(n)]
   fp=lambda a:struct.pack('<%df'%len(a),*a)
-  for mode in range(4):
+  for mode in (0,1,2,3,5):
    left=fp(row) if mode!=3 else words(k,3)+fp(a)+words(*[(0xc0000000 if i%2 else 0x3f800000)|(i%3) for i in range(m)])
    reply=call(p,2,words(mode,m,k,n,2,0)+fp(b)+left)
    assert reply[16:]==fp(expect),(mode,m,k,n,reply[:32])
  # Constant panel records, routed via a resident input slot.
- payload=words(4,4,16,8,3,0,5)+b'\0'+words(0x40000000)+b'\0'+words(0x40400000)+b'\0'+words(0x40400000)
+ payload=words(6,4,16,8,3,0,5)+b'\0'+words(0x40000000)+b'\0'+words(0x40400000)+b'\0'+words(0x40400000)
  assert call(p,2,words(16,0,0)+payload)==words(len(payload))
  out=call(p,2,words(17,0,len(payload),3,0))
  assert out[16:]==struct.pack('<32f',*([96.]*32))

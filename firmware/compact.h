@@ -27,24 +27,25 @@ static const byte *expand(float *dst,u32 count,const byte *p,const byte *end){
  }
  return p;
 }
-static int compact(float*c,const byte*src,const byte*end,u32 m,u32 k,u32 n){
+static int compact(float*c,const byte*src,const byte*end,u32 m,u32 k,u32 n,int fast){
  if(end-src<4)return 0;
  u32 alen=*(const u32*)src;src+=4;
  if(alen>(u32)(end-src))return 0;
  const byte *bp=src+alen,*aend=bp;
- float left[MR*KR],right[KR*NR];
+ float left[2*MR*KR],right[KR*NR];
  clear(c,m*n);
  for(u32 p=0;p<k;p+=KR){
   u32 d=small(KR,k-p);
   const byte *next=bp;
-  for(u32 i=0;i<m;i+=MR){
-   u32 h=small(MR,m-i);
-   src=expand(left,h*d,src,aend);if(!src)return 0;
+  u32 step=fast?2*MR:MR;
+  for(u32 i=0;i<m;i+=step){
+   u32 h=small(step,m-i);
+   for(u32 r=0;r<h;r+=MR){src=expand(left+r*d,small(MR,h-r)*d,src,aend);if(!src)return 0;}
    next=bp;
    for(u32 j=0;j<n;j+=NR){
     u32 w=small(NR,n-j);
     next=expand(right,d*w,next,end);if(!next)return 0;
-    tile(c+i*n+j,left,right,h,d,w,n);
+    if(fast)fast_tile(c+i*n+j,left,right,h,d,w,n);else tile(c+i*n+j,left,right,h,d,w,n);
    }
   }
   bp=next;

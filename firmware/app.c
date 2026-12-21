@@ -34,7 +34,17 @@ static void tile(float *c,const float*a,const float*b,u32 h,u32 d,u32 w,u32 n){
  }
  for(;i<h;i++)for(u32 l=0;l<d;l++)for(u32 j=0;j<w;j++)c[i*n+j]+=a[i*d+l]*b[l*w+j];
 }
-static void panel(float*c,const float*a,const float*b,u32 m,u32 k,u32 n){
+extern void outer(float*,const float*,const float*,u32,u32,u32);
+static void fast_tile(float*c,const float*a,const float*b,u32 h,u32 d,u32 w,u32 n){
+ if(w==8&&h>=2){
+  u32 even=h&~1u;
+  outer(c,a,b,even,d,n);
+  if(even==h)return;
+  c+=even*n;a+=even*d;h=1;
+ }
+ tile(c,a,b,h,d,w,n);
+}
+static void panel(float*c,const float*a,const float*b,u32 m,u32 k,u32 n,int fast){
  float left[MR*KR],right[KR*NR];
  clear(c,m*n);
  for(u32 p=0;p<k;p+=KR){
@@ -45,7 +55,7 @@ static void panel(float*c,const float*a,const float*b,u32 m,u32 k,u32 n){
    for(u32 j=0;j<n;j+=NR){
     u32 w=small(NR,n-j);
     for(u32 l=0;l<d;l++)for(u32 q=0;q<w;q++)right[l*w+q]=b[(p+l)*n+j+q];
-    tile(c+i*n+j,left,right,h,d,w,n);
+    if(fast)fast_tile(c+i*n+j,left,right,h,d,w,n);else tile(c+i*n+j,left,right,h,d,w,n);
    }
   }
  }
@@ -68,13 +78,13 @@ static int dictionary(float*c,const u32*src,const u32*end,const float*b,u32 m,u3
    for(u32 l=0;l<d;l+=KR){
     u32 depth=small(KR,d-l);
     for(u32 z=0;z<depth;z++)for(u32 q=0;q<w;q++)right[z*w+q]=b[(p+l+z)*n+j+q];
-    if(d==depth)tile(t,a,right,r,d,w,w);
+    if(d==depth)fast_tile(t,a,right,r,d,w,w);
     else {
      float left[MR*KR];
      for(u32 i=0;i<r;i+=MR){
       u32 h=small(MR,r-i);
       for(u32 z=0;z<h;z++)for(u32 q=0;q<depth;q++)left[z*depth+q]=a[(i+z)*d+l+q];
-      tile(t+i*w,left,right,h,depth,w,w);
+      fast_tile(t+i*w,left,right,h,depth,w,w);
      }
     }
    }
@@ -101,23 +111,23 @@ __attribute__((section(".entry"))) u32 run(const byte *input,u32 len,byte *outpu
  if(len<24)return 0;
  const u32 *x=(const u32*)input;
  u32 mode=x[0],m=x[1],k=x[2],n=x[3],reps=x[4];
- if(!m||!k||!n||m>8192||k>8192||n>8192||!reps||reps>10000||mode>4)return 0;
+ if(!m||!k||!n||m>8192||k>8192||n>8192||!reps||reps>10000||mode>6)return 0;
  if(16+4*m*n>cap)return 0;
- if(mode<4&&((len&3)||len<24+4*k*n||(mode!=3&&len!=24+4*(m*k+k*n))))return 0;
+ if((mode<4||mode==5)&&((len&3)||len<24+4*k*n||(mode!=3&&len!=24+4*(m*k+k*n))))return 0;
  if((unsigned long long)m*n*k*reps>2000000000ULL)return 0;
- const float *b=(const float*)(x+6),*a=mode==4?b:b+k*n;
+ const float *b=(const float*)(x+6),*a=(mode==4||mode==6)?b:b+k*n;
  float *c=(float*)(output+16);
  u32 t=NOW;
  for(u32 i=0;i<reps;i++){
   if(mode==0)naive(c,a,b,m,k,n);
   if(mode==1)ikj(c,a,b,m,k,n);
-  if(mode==2)panel(c,a,b,m,k,n);
-  if(mode==4&&!compact(c,input+24,input+len,m,k,n))return 0;
+  if(mode==2||mode==5)panel(c,a,b,m,k,n,mode==5);
+  if((mode==4||mode==6)&&!compact(c,input+24,input+len,m,k,n,mode==6))return 0;
   if(mode==3&&!dictionary(c,(const u32*)a,(const u32*)(input+len),b,m,k,n))return 0;
   __asm__ volatile("":::"memory");
  }
  u32 *res=(u32*)output;
- res[0]=NOW-t;res[1]=reps;res[2]=0;res[3]=2;
+ res[0]=NOW-t;res[1]=reps;res[2]=0;res[3]=3;
  for(u32 i=0;i<m*n;i++)res[2]=res[2]*31+res[4+i];
  return x[5]?16:16+4*m*n;
 }

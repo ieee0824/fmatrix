@@ -21,7 +21,7 @@ var kind = flag.String("kind", "gain", "gain, random, repeat, noisy, int8")
 var seed = flag.Uint64("seed", 31, "input seed")
 var vocab = flag.Int("vocab", 8, "templates per group")
 var span = flag.Int("span", 64, "columns per group")
-var methods = flag.String("only", "", "comma-separated methods")
+var methods = flag.String("only", "ijk,ikj,panel,joined,literal,compact,vfp,compact32", "comma-separated methods")
 
 func floats(b []byte, v []float32) []byte {
 	for _, x := range v {
@@ -119,14 +119,14 @@ func bench(p io.ReadWriter) error {
 			worst   float64
 		}
 		var list []method
-		for mode, name := range []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact"} {
+		for mode, name := range []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact", "vfp", "compact32"} {
 			if *methods != "" && !slices.Contains(strings.Split(*methods, ","), name) {
 				continue
 			}
 			req := words(uint32(min(3, mode)), uint32(m), uint32(k), uint32(n), uint32(reps), 0)
 			left := 0
-			if mode == 6 {
-				le.PutUint32(req, 4)
+			if mode == 6 || mode == 8 {
+				le.PutUint32(req, uint32(mode-2))
 				ac, bc := fm.PackLeft(a, m, k), fm.PackRight(b, k, n)
 				req = le.AppendUint32(req, uint32(ac.Bytes()))
 				req = ac.AppendTo(req)
@@ -134,7 +134,10 @@ func bench(p io.ReadWriter) error {
 				left = ac.Bytes()
 			} else {
 				req = floats(req, b)
-				if mode < 3 {
+				if mode < 3 || mode == 7 {
+					if mode == 7 {
+						le.PutUint32(req, 5)
+					}
 					req = floats(req, a)
 				} else {
 					var d *fm.Dictionary
@@ -154,12 +157,15 @@ func bench(p io.ReadWriter) error {
 				}
 				left = len(req) - 24 - 4*k*n
 			}
+			if len(list) >= 8 {
+				return fmt.Errorf("select up to eight methods with -only")
+			}
 			if *resident {
-				if err := store(p, uint32(mode), req); err != nil {
+				if err := store(p, uint32(len(list)), req); err != nil {
 					return fmt.Errorf("uploading %s %s: %w", shape, name, err)
 				}
 			}
-			list = append(list, method{name: name, payload: req, slot: uint32(mode), left: left})
+			list = append(list, method{name: name, payload: req, slot: uint32(len(list)), left: left})
 		}
 		if len(list) == 0 {
 			return fmt.Errorf("no applicable methods")
