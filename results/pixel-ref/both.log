@@ -1,0 +1,10 @@
+SD=1 slot=0 generation=5 app=55840 CRC=a1c89f11 sd_error=00000000 USB=1
+SD=1 slot=0 generation=5 app=55840 CRC=a1c89f11 sd_error=00000000 USB=1
+verified kind=files shape=640x96x1 seed=4277 method=ijk count=640 different=533 checksum=571bbb07 sha256=bf13e031550321ed6d6a4b2085a18783b7215d3e1d2bc96a778efefa483bc889
+verified kind=files shape=640x96x1 seed=4277 method=ikj count=640 different=533 checksum=571bbb07 sha256=bf13e031550321ed6d6a4b2085a18783b7215d3e1d2bc96a778efefa483bc889
+verified kind=files shape=640x96x1 seed=4277 method=vfp count=640 different=533 checksum=571bbb07 sha256=bf13e031550321ed6d6a4b2085a18783b7215d3e1d2bc96a778efefa483bc889
+verified kind=files shape=640x96x1 seed=4277 method=packed count=640 different=533 checksum=571bbb07 sha256=bf13e031550321ed6d6a4b2085a18783b7215d3e1d2bc96a778efefa483bc889
+verified kind=files shape=640x96x1 seed=4277 method=adaptive24 count=640 different=533 checksum=571bbb07 sha256=bf13e031550321ed6d6a4b2085a18783b7215d3e1d2bc96a778efefa483bc889
+verified kind=files shape=640x96x1 seed=4277 method=vector4-w32h128 count=640 different=533 checksum=571bbb07 sha256=bf13e031550321ed6d6a4b2085a18783b7215d3e1d2bc96a778efefa483bc889
+verified kind=files shape=640x96x1 seed=4277 method=panel4 count=640 different=533 checksum=571bbb07 sha256=bf13e031550321ed6d6a4b2085a18783b7215d3e1d2bc96a778efefa483bc889
+verified kind=files shape=640x96x1 seed=4277 method=panel4-24 count=640 different=533 checksum=571bbb07 sha256=bf13e031550321ed6d6a4b2085a18783b7215d3e1d2bc96a778efefa483bc889
