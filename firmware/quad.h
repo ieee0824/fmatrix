@@ -54,7 +54,7 @@ __attribute__((noinline)) static void quad_edge(quad_fn *kernel, float *c, const
       c[i * n + j] = tmp[i * cols + j];
 }
 
-// Modes 39..48 stage a block of transposed left rows once per 256
+// Modes 39..49 stage a block of transposed left rows once per 256
 // columns of B. Reuse each smaller substrip of B across the entire block.
 // Input decoding order, accumulator order and the 4x4 kernel stay fixed.
 __attribute__((noinline)) static int quad_reuse(
@@ -62,7 +62,7 @@ __attribute__((noinline)) static int quad_reuse(
     u32 n, u32 k, u32 p, u32 d, u32 w, u32 mode) {
   quad_fn *kernel = mode == 44 ? scalar4 : vector4;
   u32 stripe = mode == 39 || mode == 45 ? 16 : mode == 41 || mode == 47 ? 64 : 32;
-  u32 block = mode == 42 || mode == 48 ? 16 : mode == 43 ? 128 : 64;
+  u32 block = mode == 42 || mode == 48 ? 16 : mode == 43 || mode == 49 ? 128 : 64;
   u32 even = (d + 1) & ~1u;
   float packed[block * KR] __attribute__((aligned(32)));
   float decoded[MR * KR] __attribute__((aligned(32)));

@@ -46,6 +46,26 @@ def replay(version):
         image = Path(folder) / "test.img"
         makecard(image)
         slot_image(image, 0, 3, before)
+        if version >= 26:
+            # This is the layout of the physical card after the v25 install.
+            # Run the candidate from RAM, then reload v25 without touching
+            # either slot. Also boot the unchanged virtual card afresh.
+            stable = Path("build/app-v25.bin").read_bytes()
+            assert (len(stable), crc32(stable)) == (48915, 0xD91973DB)
+            slot_image(image, 1, 4, stable)
+            saved = "slot=1 generation=4 app=48915 CRC=d91973db sd_error=00000000"
+            with board(image, monitor, client) as run:
+                verify(run, saved, 25)
+                run("-image", proposed, "ram")
+                verify(run, state, version)
+                run("-image", "build/app-v25.bin", "ram")
+                verify(run, saved, 25)
+            read_slot(image, 0, 3, before)
+            read_slot(image, 1, 4, stable)
+            with board(image, monitor, client) as run:
+                verify(run, saved, 25)
+            print("PASS QEMU recovery monitor, v25 on SD, candidate in RAM, v25 restored and cold booted")
+            return
         slot_image(image, 1, 2, old)
         with board(image, monitor, client) as run:
             verify(run, prior, 14)

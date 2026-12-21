@@ -17,6 +17,7 @@ var modes = map[string]uint32{
 	"pair8": 33, "pair8-full": 34, "pair8-match": 33,
 	"scalar4": 35, "vector4": 36, "scalar4-24": 37, "vector4-24": 38,
 	"vector4-w16": 39, "vector4-w32": 40, "vector4-w64": 41, "vector4-w32h16": 42, "vector4-w32h128": 43, "scalar4-w32": 44, "vector4-w16-24": 45, "vector4-w32-24": 46, "vector4-w64-24": 47, "vector4-w32h16-24": 48,
+	"vector4-w32h128-24": 49, "panel4": 50, "panel4-24": 51,
 }
 
 type problem struct {
@@ -32,6 +33,8 @@ func (x problem) encode(name string, reps int) ([]byte, int, bool) {
 	m, k, n := x.m, x.k, x.n
 	req := words(id, uint32(m), uint32(k), uint32(n), uint32(reps), 0)
 	switch name {
+	case "panel4", "panel4-24":
+		return fm.AppendPiPanel4(req, x.a, x.b, m, k, n, name == "panel4-24")
 	case "pair8", "pair8-full", "pair8-match":
 		pack := fm.PackPairedBytes
 		if name == "pair8-match" {
@@ -89,9 +92,9 @@ func (x problem) encode(name string, reps int) ([]byte, int, bool) {
 	case "dsp", "dsp-slab":
 		req, ok = fm.AppendBytes(req, x.a, x.b, m, k, n)
 		return req, ((m + 1) &^ 1) * ((k + 3) &^ 3), ok
-	case "compact", "compact32", "wide", "adaptive", "adaptive24", "scalar4-24", "vector4-24", "vector4-w16-24", "vector4-w32-24", "vector4-w64-24", "vector4-w32h16-24":
+	case "compact", "compact32", "wide", "adaptive", "adaptive24", "scalar4-24", "vector4-24", "vector4-w16-24", "vector4-w32-24", "vector4-w64-24", "vector4-w32h16-24", "vector4-w32h128-24":
 		left, right := fm.PackLeft, fm.PackRight
-		if name == "adaptive" || name == "adaptive24" || name == "scalar4-24" || name == "vector4-24" || id >= 45 && id <= 48 {
+		if name == "adaptive" || name == "adaptive24" || name == "scalar4-24" || name == "vector4-24" || id >= 45 && id <= 49 {
 			left, right = fm.PackLeftAdaptive, fm.PackRightAdaptive
 		}
 		a, b := left(x.a, m, k), right(x.b, k, n)
@@ -216,7 +219,7 @@ func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool)
 			return best, selected, true
 		}
 		format = selected
-	case "stripe", "packed", "fused", "patch", "dsp", "adaptive", "wide", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "row16-combined", "ternary", "signs", "affine8", "affine8-slab", "csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate", "pair8", "pair8-full", "pair8-match", "scalar4", "vector4", "scalar4-24", "vector4-24", "vector4-w16", "vector4-w32", "vector4-w64", "vector4-w32h16", "vector4-w32h128", "scalar4-w32", "vector4-w16-24", "vector4-w32-24", "vector4-w64-24", "vector4-w32h16-24":
+	case "stripe", "packed", "fused", "patch", "dsp", "adaptive", "wide", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "row16-combined", "ternary", "signs", "affine8", "affine8-slab", "csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate", "pair8", "pair8-full", "pair8-match", "scalar4", "vector4", "scalar4-24", "vector4-24", "vector4-w16", "vector4-w32", "vector4-w64", "vector4-w32h16", "vector4-w32h128", "scalar4-w32", "vector4-w16-24", "vector4-w32-24", "vector4-w64-24", "vector4-w32h16-24", "vector4-w32h128-24", "panel4", "panel4-24":
 	default:
 		return nil, "", false
 	}

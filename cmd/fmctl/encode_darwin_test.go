@@ -348,3 +348,30 @@ func TestAutoSparseWork(t *testing.T) {
 		t.Fatal(name)
 	}
 }
+
+func TestPanel4Commands(t *testing.T) {
+	const m, k, n = 137, 65, 267
+	a, b := matrixinput.Normal(m, k, n, rand.New(rand.NewPCG(19, 83)))
+	x := problem{a, b, m, k, n, 64, 32}
+	for i, name := range []string{"vector4-w32h128-24", "panel4", "panel4-24"} {
+		req, choice, ok := x.choose(name)
+		if !ok || choice != name || word(req, 0) != uint32(49+i) || minimumVersion(name) != 26 {
+			t.Fatal(name)
+		}
+		switch name {
+		case "vector4-w32h128-24":
+			other, _, _ := x.encode("adaptive24", 1)
+			if !slices.Equal(req[4:], other[4:]) {
+				t.Fatal("changed control format")
+			}
+		case "panel4":
+			if len(req) != 24+4*(140+268)*66 {
+				t.Fatal(len(req))
+			}
+		case "panel4-24":
+			if int(word(req, 6)) >= len(req)-28 || len(req) >= 24+4*(len(a)+len(b)) {
+				t.Fatal(len(req))
+			}
+		}
+	}
+}

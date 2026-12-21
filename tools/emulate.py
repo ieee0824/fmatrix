@@ -107,6 +107,9 @@ def check24(p):
  print('verified 24-bit signed decoding and truncated records',flush=True)
 def testapp(p):
  version=unpack(call(p,2,words(0,1,1,1,1,0,0,0)))[3]
+ if version>=26:
+  from quad_test import verify_panels
+  verify_panels(call,p)
  if version>=25:
   from quad_test import verify_strips
   verify_strips(call,p)

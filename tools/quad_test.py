@@ -71,3 +71,49 @@ def verify_strips(call, proc):
                 call(proc, 2, req+bytes(4), 4)
     verify_strips.checked = True
     print(f"verified 10 strip loops on {len(cases)} shapes", flush=True)
+
+
+def panels(values, outer, depth, lane, step, bad_pad=False):
+    """Independent encoder in kernel load order. Exercise both wire types."""
+    raw, encoded = bytearray(), bytearray()
+    for p in range(0, depth, 64):
+        d = min(depth-p, 64)
+        order = [values[(r+q)*lane+(p+l)*step] if r+q < outer and l < d
+                 else int(bad_pad and l == d)
+                 for r in range(0, outer, 4) for l in range(d+(d&1)) for q in range(4)]
+        raw.extend(pack(f"<{len(order)}f", *(v/8 for v in order)))
+        encoded.extend(b"".join(records(order)))
+    return raw, encoded
+
+
+def verify_panels(call, proc):
+    cases = [(3, 1, 5)]
+    if not getattr(verify_panels, "checked", False):
+        cases.extend([(1, 1, 1), (4, 2, 8), (7, 17, 5), (9, 63, 19),
+                      (128, 64, 256), (131, 65, 269), (257, 3, 513),
+                      (1, 8192, 1), (8192, 1, 1), (1, 1, 8192)])
+    rng = Random(1817)
+    for m, k, n in cases:
+        a, b = [[rng.randrange(-12, 13) for _ in range(size)] for size in (m*k, k*n)]
+        x, xa = panels(a, m, k, k, 1)
+        y, ya = panels(b, n, k, 1, n)
+        expected = pack(f"<{m*n}f", *(sum(a[i*k+p]*b[p*n+j] for p in range(k))/64
+                                       for i in range(m) for j in range(n)))
+        for mode, body in [(49, compact(a, b, m, k, n)), (50, x+y), (51, words(len(xa))+xa+ya)]:
+            req = words(mode, m, k, n, 2, 0)+body
+            assert call(proc, 2, req)[16:] == expected, (m, k, n, mode)
+            if m*k+k*n <= 2048:
+                call(proc, 2, req[:-1], 4)
+                call(proc, 2, req+words(0), 4)
+                if mode != 50:
+                    for wrong in [0, len(xa)-1, len(xa)+1, 0xffffffff]:
+                        call(proc, 2, req[:24]+words(wrong)+req[28:], 4)
+        if k & 1 and m*k+k*n <= 2048:
+            bx, bxa = panels(a, m, k, k, 1, True)
+            by, bya = panels(b, n, k, 1, n, True)
+            for xb, yb in [(bx, y), (x, by)]:
+                call(proc, 2, words(50, m, k, n, 1, 0)+xb+yb, 4)
+            for xb, yb in [(bxa, ya), (xa, bya)]:
+                call(proc, 2, words(51, m, k, n, 1, 0, len(xb))+xb+yb, 4)
+    verify_panels.checked = True
+    print(f"verified preordered panels, exact tails and rejected padding over {len(cases)} shapes", flush=True)

@@ -22,7 +22,7 @@ FORMATS = ("auto memory dense stripe dict fused combined patch compact wide adap
 def connection(hardware, folder, client):
     if hardware:
         def run(*args):
-            return subprocess.run(["build/fmctl", *args], check=True,
+            return subprocess.run([client, *args], check=True,
                                   stdout=subprocess.PIPE, text=True)
         yield run
     else:
@@ -111,11 +111,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hardware", action="store_true")
     parser.add_argument("--virtual-client", default="build/fmctl")
+    parser.add_argument("--hardware-client", default="build/fmctl")
+    parser.add_argument("--v26", action="store_true", help="also check v26 panel and integer modes")
     args = parser.parse_args()
+    if args.v26:
+        FORMATS.extend(["vector4-w32h128-24", "panel4", "panel4-24"])
+    client = args.hardware_client if args.hardware else args.virtual_client
     print("Real USB" if args.hardware else "Virtual UART, no hardware timings", flush=True)
     with TemporaryDirectory() as name:
         folder = Path(name)
-        with connection(args.hardware, folder, args.virtual_client) as run:
+        with connection(args.hardware, folder, client) as run:
             validate(run, folder, False)
             validate(run, folder, True)
             validate(run, folder, False, True)
