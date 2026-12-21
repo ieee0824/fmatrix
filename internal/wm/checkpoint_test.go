@@ -1,0 +1,119 @@
+package wm
+
+import (
+	"encoding/binary"
+	"encoding/json"
+	"math"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// Same public schema, deliberately synthetic weights. No user data needed.
+func sample(t *testing.T) ([]byte, []byte) {
+	t.Helper()
+	var alphabet []rune
+	for i := range 4096 {
+		alphabet = append(alphabet, rune(0x4e00+i))
+	}
+	meta, _ := json.Marshal(map[string]string{"Loop": "W2", "Mode": "A", "QueryLoRA": "second-qv", "Alphabet": string(alphabet)})
+	fields := map[string]any{}
+	raw := make([]byte, 0, 4*Parameters)
+	for _, key := range sortedKeys(shapes()) {
+		dims := shapes()[key]
+		begin := len(raw)
+		n := 1
+		for _, d := range dims {
+			n *= d
+		}
+		for i := range n {
+			raw = binary.LittleEndian.AppendUint32(raw, math.Float32bits(float32((i+begin)%53-26)/128))
+		}
+		fields[key] = map[string]any{"dtype": "F32", "shape": dims, "data_offsets": []int{begin, len(raw)}}
+	}
+	h, _ := json.Marshal(fields)
+	return meta, append(append(binary.LittleEndian.AppendUint64(nil, uint64(len(h))), h...), raw...)
+}
+func sortedKeys(x map[string][]int) []string {
+	var keys []string
+	for k := range x {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+func TestWMProtocol(t *testing.T) {
+	a, b := sample(t)
+	p, e := parse(a, b)
+	if e != nil {
+		t.Fatal(e)
+	}
+	const sampleText = "一万0あ☃"
+	ids := p.Encode(sampleText)
+	r, err := p.Decode(ids)
+	if err != nil || string(r) != sampleText || ids[0] != 256 || ids[2] != '0' {
+		t.Fatal(ids)
+	}
+	for method, size := range map[string]int{"fp32": 3997968, "scalar": 3997968, "w8": 1067152, "w8-dual": 1067152, "w4": 572560, "w4g32": 659472, "w8g32": 1154064} {
+		for _, suffix := range []string{"", "/original"} {
+			profile, err := Select(method + suffix)
+			if err != nil {
+				t.Fatal(err)
+			}
+			z, e := p.Build(profile)
+			if e != nil || z.Bytes() != size {
+				t.Fatal(method, e, z.Bytes(), size)
+			}
+			q, e := z.Request(ids, 64)
+			if e != nil || len(q) != Header+RotationBytes+size+len(ids)*4 {
+				t.Fatal(e)
+			}
+			if binary.LittleEndian.Uint32(q[24:]) != Magic || binary.LittleEndian.Uint32(q[28:]) != uint32(size) {
+				t.Fatal("header")
+			}
+			for _, s := range []int{0, 1, 65} {
+				if _, err := z.Request(ids, s); err == nil {
+					t.Fatal("steps", s)
+				}
+			}
+			if _, err := z.Request([]uint32{Vocab}, 1); err == nil {
+				t.Fatal("id")
+			}
+		}
+	}
+	if _, e := Select("w8/unknown"); e == nil {
+		t.Fatal("bad profile")
+	}
+	if _, e := parse([]byte(strings.Replace(string(a), "second-qv", "none", 1)), b); e == nil {
+		t.Fatal("metadata")
+	}
+	for _, x := range [][]byte{nil, b[:8], b[:len(b)-4], append(slices.Clone(b), 0, 0, 0, 0)} {
+		if _, e := parse(a, x); e == nil {
+			t.Fatal("bad size")
+		}
+	}
+	binary.LittleEndian.PutUint32(b[len(b)-4:], 0x7f800000)
+	if _, e := parse(a, b); e == nil {
+		t.Fatal("infinite weight")
+	}
+}
+func TestLocalCheckpoint(t *testing.T) {
+	prefix := os.Getenv("FMATRIX_TEST_W2")
+	if prefix == "" {
+		t.Skip("optional W2 tensor validation")
+	}
+	p, e := Load(prefix)
+	if e != nil {
+		t.Fatal(e)
+	}
+	for _, name := range []string{"fp32", "w8", "w4", "mixed"} {
+		v, _ := Select(name)
+		z, e := p.Build(v)
+		if e != nil {
+			t.Fatal(e)
+		}
+		t.Logf("%s %d bytes", name, z.Bytes())
+	}
+}
