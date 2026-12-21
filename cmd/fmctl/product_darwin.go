@@ -17,7 +17,7 @@ var (
 	leftFile   = flag.String("a", "", "left matrix: raw little-endian float32")
 	rightFile  = flag.String("b", "", "right matrix: raw little-endian float32")
 	resultFile = flag.String("out", "", "result file, must not already exist")
-	format     = flag.String("format", "auto", "auto, dense, stripe, dict, fused, compact or dsp")
+	format     = flag.String("format", "auto", "auto, dense, stripe, dict, fused, patch, compact or dsp")
 	validate   = flag.Bool("verify", false, "verify every result against float64 on the Mac")
 )
 
@@ -90,6 +90,17 @@ func product(p io.ReadWriter) error {
 			req = append(req, dict...)
 		} else {
 			req = floats(req, a)
+		}
+	case "patch":
+		if *span < 1 || *span > 8192 {
+			return fmt.Errorf("invalid correction width")
+		}
+		le.PutUint32(req, 11)
+		req = floats(req, b)
+		var ok bool
+		req, ok = fm.Patch(a, m, k, *span).AppendPiPatch(req)
+		if !ok {
+			return fmt.Errorf("not suitable for sparse corrections, try compact or dense")
 		}
 	case "dsp":
 		le.PutUint32(req, 7)

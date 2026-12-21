@@ -22,7 +22,7 @@ var seed = flag.Uint64("seed", 31, "input seed")
 var vocab = flag.Int("vocab", 8, "templates per group")
 var span = flag.Int("span", 64, "columns per group")
 var methods = flag.String("only", "", "bench or large methods, separated by commas (run -help for details)")
-var benchNames = []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact", "vfp", "compact32", "dsp", "fused", "stripe"}
+var benchNames = []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact", "vfp", "compact32", "dsp", "fused", "stripe", "patch", "literal-fused"}
 
 func selection(names []string, defaults string) ([]int, error) {
 	value := *methods
@@ -194,13 +194,23 @@ func bench(p io.ReadWriter) error {
 							le.PutUint32(req, 9)
 						}
 						d = fm.Compress(a, m, k, 32)
-					case 4:
+					case 12:
+						le.PutUint32(req, 11)
+						d = fm.Patch(a, m, k, *span)
+					case 4, 13:
+						if mode == 13 {
+							le.PutUint32(req, 9)
+						}
 						d = fm.Literal(a, m, k, *span)
 					case 5:
 						d = fm.Scaled(a, m, k, *span)
 					}
 					var ok bool
-					req, ok = d.AppendPi(req)
+					if mode == 12 {
+						req, ok = d.AppendPiPatch(req)
+					} else {
+						req, ok = d.AppendPi(req)
+					}
 					if !ok {
 						continue
 					}
