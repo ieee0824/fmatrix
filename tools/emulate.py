@@ -72,10 +72,10 @@ def boot(img,gen,update):
   finally:p.terminate()
 def testapp(p):
  for size,width in [(37,32),(145,8),(147,65)]:
-  answers=[unpack(call(p,2,words(8,size,j,347,8,width))) for j in range(6)]
+  answers=[unpack(call(p,2,words(8,size,j,347,8,width))) for j in range(7)]
   assert len(set(v[2] for v in answers))==1,answers
   assert answers[2][4]==answers[3][4] and answers[1][4]==answers[5][4]
-  assert answers[0][4]==answers[4][4]==size*size*4
+  assert answers[0][4]==answers[4][4]==answers[6][4]==size*size*4
  # Reject truncated streams, an out-of-range row reference and an excessive group.
  for fields in [(1,1,0),(1,1,0,1),(2,1,0,0,0),(1,0,0,0)]:
   call(p,2,words(9,1,1,1,1,0,0,*fields),4)
