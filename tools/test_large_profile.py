@@ -4,9 +4,20 @@ import unittest
 
 from large_profile import COLUMNS, PILOT, summary
 from layout_check import layout
+from large_order import ratios
 
 
 class ProfileAudit(unittest.TestCase):
+    def test_common_position_effect(self):
+        def sample(order, us):
+            return dict(order=order, encode_us=us//3, multiply_us=us-us//3,
+                        cycle_ticks=us*700, cycles_per_tick=1, overflow=0)
+        pair = [(sample(0, 800), sample(4, 100)), (sample(4, 200), sample(0, 400))]
+        measured = ratios(3*pair)
+        self.assertEqual(measured[:5], (3, "4.250000", "8.000000", "0.500000", "2.000000"))
+        with self.assertRaises(ValueError):
+            ratios([pair[0]]*6)
+
     def setUp(self):
         self.rows = []
         time = datetime(2026, 1, 1)
