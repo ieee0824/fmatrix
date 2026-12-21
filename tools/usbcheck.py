@@ -1,0 +1,83 @@
+"""Validate file products against an independent scalar integer reference.
+
+Use --hardware explicitly to open the USB device. Otherwise the client
+talks only to a new QEMU process over a private PTY.
+"""
+import argparse
+from contextlib import contextmanager
+import json
+from pathlib import Path
+import struct
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+FORMATS = ("auto memory dense stripe dict fused combined patch compact wide adaptive "
+           "packed dsp scaled8 dsp-slab scaled8-slab adaptive24 row16 row16-combined").split()
+
+
+@contextmanager
+def connection(hardware, folder, client):
+    if hardware:
+        def run(*args):
+            return subprocess.run(["build/fmctl", *args], check=True,
+                                  stdout=subprocess.PIPE, text=True)
+        yield run
+    else:
+        from virtual import board, makecard
+        img = folder / "test.img"
+        makecard(img)
+        with board(img, client=client) as run:
+            yield run
+
+
+def validate(run, folder, ternary):
+    if ternary:
+        m, k, n = 11, 37, 23
+        a = [0 if l == 9 and i % 2 else 1-2*((l*i+i+3*l) % 2)
+             for i in range(m) for l in range(k)]
+        b = [0 if l == 19 and j % 3 else 1-2*((l*j+2*j+l) % 2)
+             for l in range(k) for j in range(n)]
+        formats = ["ternary", "signs"]
+    else:
+        m = k = n = 64
+        a = [((7*(i % 4) + j*j + i % 4*j) % 15 - 7) * (1, -1, 2, -2)[(i//4) % 4]
+             for i in range(m) for j in range(k)]
+        b = [(3*i + i*j + 2*j) % 13 - 6 for i in range(k) for j in range(n)]
+        formats = FORMATS
+
+    def floats(x):
+        return struct.pack(f"<{len(x)}f", *x)
+    expected = floats([sum(a[i*k+l]*b[l*n+j] for l in range(k))
+                       for i in range(m) for j in range(n)])
+    left, right = folder / "a.f32", folder / "b.f32"
+    left.write_bytes(floats(a))
+    right.write_bytes(floats(b))
+    for compressed in [False, True]:
+        for fmt in formats:
+            dest = folder / f"c-{fmt}-{int(compressed)}.f32"
+            flags = ["-pack-output"] if compressed else []
+            reply = run("-m", str(m), "-k", str(k), "-n", str(n), "-a", left,
+                        "-b", right, "-out", dest, "-verify", "-json",
+                        "-format", fmt, *flags, "mul")
+            rec = json.loads(reply.stdout)
+            if (dest.read_bytes() != expected or rec["verified_elements"] != m*n
+                    or rec["max_normalized_error"] != 0 or rec["version"] < 20
+                    or rec["stream"] != compressed or (rec["packed_chunks"] > 0) != compressed):
+                raise ValueError((fmt, compressed, rec))
+            print(f'PASS {m}x{k}x{n} v{rec["version"]} {fmt} return_packed={compressed} '
+                  f'bytes={rec["returned_bytes"]} exact={rec["verified_elements"]}', flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--hardware", action="store_true")
+    parser.add_argument("--virtual-client", default="build/fmctl")
+    args = parser.parse_args()
+    print("Real USB" if args.hardware else "Virtual UART, no hardware timings", flush=True)
+    with TemporaryDirectory() as name:
+        folder = Path(name)
+        with connection(args.hardware, folder, args.virtual_client) as run:
+            validate(run, folder, False)
+            validate(run, folder, True)
+    print("PASS all 21 selection modes with raw and compressed return paths")

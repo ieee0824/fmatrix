@@ -31,9 +31,13 @@ class Case:
 CASES = {
     "ram": Case("ram-8192", "blocks", 271, (8192, 8192, 1024), ("combined",)),
     "square": Case("square-4096", "blocks", 271, (4096, 4096, 4096), ("combined",)),
-    "row16": Case("ram-8192", "blocks", 271, (8192, 8192, 1024), ("row16-combined",)),
+    "row16": Case("ram-8192", "blocks", 271, (8192, 8192, 1024), ("row16-combined+return",)),
     "axes": Case("axes-8192", "axes", 167, (8192, 8192, 1024), ("scaled8-slab",)),
-    "chess": Case("chess-3196", "chess", 31, (3196, 36, 3196), ("signs",)),
+    "chess": Case("chess-3196", "chess", 31, (3196, 36, 3196), ("signs+return",)),
+    "output": Case("return-1024", "blocks", 271, (1024, 1024, 1024),
+                   ("row16-combined", "row16-combined+return"), 6),
+    "output-random": Case("random-512", "random", 31, (512, 512, 512),
+                          ("packed", "packed+return"), 6),
     "panels": Case("random-512", "random", 31, (512, 512, 512),
                    ("packed", "adaptive", "adaptive24"), 6),
     "scaled": Case("axes-512", "axes", 167, (512, 512, 512),
@@ -79,15 +83,20 @@ def trials(case):
             yield r, i, method
 
 
+def options(method):
+    fmt = method.split("+")[0]
+    return ["-format", fmt] + (["-pack-output"] if "+" in method else [])
+
+
 def run_case(name, dest, plan_client):
     case = CASES[name]
     args = inputs(case)
     m, k, n = case.dims
     if dest is None:
         for method in case.formats:
-            result = subprocess.run([plan_client, *args, "-format", method, "plan"],
+            result = subprocess.run([plan_client, *args, *options(method), "plan"],
                                     stdout=subprocess.PIPE, check=True)
-            print(json.dumps(dict(case=name, **json.loads(result.stdout))), flush=True)
+            print(json.dumps(dict(case=name, pack_output="+" in method, **json.loads(result.stdout))), flush=True)
         return
     outputs = {}
     # All candidate methods in a case have identical rounding for these
@@ -96,10 +105,11 @@ def run_case(name, dest, plan_client):
         for r, order, method in trials(case):
             print(name, method, r, file=sys.stderr, flush=True)
             path = Path(scratch) / f"{name}-{method}-{r}.f32"
-            result = subprocess.run(["build/fmctl", *args, "-format", method, "-verify",
+            result = subprocess.run(["build/fmctl", *args, *options(method), "-verify",
                                      "-out", path, "mul"], stdout=subprocess.PIPE, check=True)
             record = json.loads(result.stdout)
-            if (record["format"] != method or record["verified_elements"] != m*n
+            if (record["format"] != method.split("+")[0] or record["verified_elements"] != m*n
+                    or ("+" in method and record["version"] < 20)
                     or record["output_bytes"] != 4*m*n or path.stat().st_size != 4*m*n
                     or not record["stream"] or not record["fits"]):
                 raise ValueError(record)
@@ -113,7 +123,7 @@ def run_case(name, dest, plan_client):
             if method not in outputs:
                 path.rename(dest / f"{name}-{method}.f32")
                 outputs[method] = sha
-            print(json.dumps(dict(case=name, round=r, order=order, output_sha256=sha,
+            print(json.dumps(dict(case=name, round=r, order=order, output_sha256=sha, pack_output="+" in method,
                                   **record)), flush=True)
 
 
