@@ -1,0 +1,65 @@
+"""Exercise the actual Go client, serial framing and ARM code via a private PTY."""
+import csv
+from pathlib import Path
+import struct
+from tempfile import TemporaryDirectory
+
+from virtual import board, makecard
+
+
+def matrix(folder, name, values):
+    path = folder / (name + ".f32")
+    path.write_bytes(struct.pack(f"<{len(values)}f", *values))
+    return path
+
+
+def products(run, folder, m, k, n, formats, stream):
+    # Small integral dot products, including alternating signed scales.
+    a = [((7 * (i % 4) + j * j + i % 4 * j) % 15 - 7) * (1, -1, 2, -2)[(i // 4) % 4]
+         for i in range(m) for j in range(k)]
+    b = [(3 * i + i * j + 2 * j) % 13 - 6 for i in range(k) for j in range(n)]
+    left, right = matrix(folder, "a", a), matrix(folder, "b", b)
+    expected = matrix(folder, "ref", [sum(a[i*k+l]*b[l*n+j] for l in range(k))
+                                      for i in range(m) for j in range(n)]).read_bytes()
+    for name in formats:
+        path = folder / f"out-{m}-{name}-{int(stream)}.f32"
+        flags = ["-stream"] if stream else []
+        r = run("-a", left, "-b", right, "-out", path, "-m", str(m), "-k", str(k),
+                "-n", str(n), "-format", name, "-verify", *flags, "mul")
+        assert "max normalized error 0\n" in r.stdout and path.read_bytes() == expected, name
+    print(f"PASS {m}x{k}x{n} stream={stream} all {m*n} values exact for", ",".join(formats), flush=True)
+
+
+def suite():
+    with TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        img = folder / "test.img"
+        makecard(img)
+        with board(img) as run:
+            assert "generation=1" in run("check").stderr
+            print("PASS check and virtual SD boot, no USB timings", flush=True)
+            all_formats = "auto memory dense stripe dict fused combined patch compact wide adaptive packed dsp".split()
+            for stream in [False, True]:
+                products(run, folder, 64, 64, 64, all_formats, stream)
+            products(run, folder, 513, 9, 257, ["dsp"], True)
+            for kind, shape, names in [
+                ("gain", "129x127x35", "ijk,ikj,panel,joined,literal,scaled,fused,literal-fused"),
+                ("gain", "129x127x35", "stripe,vfp,patch,packed,combined"),
+                ("spread", "31x63x19", "compact,compact32,wide,adaptive"),
+                ("bytes", "31x63x19", "dsp"),
+            ]:
+                r = run("-kind", kind, "-only", names, "-shapes", shape, "-rounds", "1", "bench")
+                data = list(csv.DictReader(r.stdout.splitlines()))
+                assert len(data) == 2 * len(names.split(",")), r.stderr
+                assert {v["method"] for v in data} == set(names.split(","))
+                assert all(float(v["max_error"]) <= 2e-5 for v in data)
+                print("PASS", shape, kind, names, flush=True)
+            assert "generation=1" in run("ram").stderr
+            assert "generation=2" in run("install").stderr
+        with board(img) as run:
+            assert "slot=1 generation=2" in run("check").stderr
+        print("PASS RAM staging, SD installation and boot of second generation", flush=True)
+
+
+if __name__ == "__main__":
+    suite()

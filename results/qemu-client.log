@@ -1,0 +1,9 @@
+PASS check and virtual SD boot, no USB timings
+PASS 64x64x64 stream=False all 4096 values exact for auto,memory,dense,stripe,dict,fused,combined,patch,compact,wide,adaptive,packed,dsp
+PASS 64x64x64 stream=True all 4096 values exact for auto,memory,dense,stripe,dict,fused,combined,patch,compact,wide,adaptive,packed,dsp
+PASS 513x9x257 stream=True all 131841 values exact for dsp
+PASS 129x127x35 gain ijk,ikj,panel,joined,literal,scaled,fused,literal-fused
+PASS 129x127x35 gain stripe,vfp,patch,packed,combined
+PASS 31x63x19 spread compact,compact32,wide,adaptive
+PASS 31x63x19 bytes dsp
+PASS RAM staging, SD installation and boot of second generation
