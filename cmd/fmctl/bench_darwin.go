@@ -18,7 +18,7 @@ var pmu = flag.Bool("pmu", false, "record ARM1176 cycle and L1D counters in benc
 var resident = flag.Bool("resident", true, "upload once to application v2 RAM")
 var rounds = flag.Int("rounds", 8, "rounds per shape")
 var shapes = flag.String("shapes", "32,64,128", "comma-separated square size or MxKxN")
-var kind = flag.String("kind", "gain", "gain, random, repeat, noisy, int8, bytes, digits")
+var kind = flag.String("kind", "gain", "gain, random, spread, repeat, noisy, int8, bytes, digits")
 var seed = flag.Uint64("seed", 31, "input seed")
 var vocab = flag.Int("vocab", 8, "templates per group")
 var span = flag.Int("span", 64, "columns per group")
@@ -47,6 +47,14 @@ func floats(b []byte, v []float32) []byte {
 	}
 	return b
 }
+
+// Independent sign and 23 random fraction bits. A wide spread of normal
+// exponents removes the common binary grid of rand.Float32()*2-1.
+// Products stay normal and sums remain finite even for k=8192.
+func dispersed(rng *rand.Rand) float32 {
+	u := rng.Uint32() & 0x807fffff
+	return math.Float32frombits(u | uint32(127-54+rng.IntN(109))<<23)
+}
 func fixture(m, k, n int, rng *rand.Rand) (a, b []float32) {
 	a = make([]float32, m*k)
 	b = make([]float32, k*n)
@@ -56,6 +64,9 @@ func fixture(m, k, n int, rng *rand.Rand) (a, b []float32) {
 	}
 	for i := range b {
 		b[i] = rng.Float32()*2 - 1
+		if *kind == "spread" {
+			b[i] = dispersed(rng)
+		}
 		if *kind == "bytes" {
 			b[i] = float32(rng.IntN(256) - 128)
 		}
@@ -70,6 +81,8 @@ func fixture(m, k, n int, rng *rand.Rand) (a, b []float32) {
 				case "gain":
 					v *= s
 				case "repeat":
+				case "spread":
+					v = dispersed(rng)
 				case "random":
 					v = rng.Float32()*2 - 1
 				case "int8", "bytes":
@@ -121,7 +134,7 @@ func bench(p io.ReadWriter) error {
 	if err != nil {
 		return err
 	}
-	if !slices.Contains([]string{"gain", "random", "repeat", "noisy", "int8", "bytes", "digits"}, *kind) {
+	if !slices.Contains([]string{"gain", "random", "spread", "repeat", "noisy", "int8", "bytes", "digits"}, *kind) {
 		return fmt.Errorf("invalid -kind")
 	}
 	if *span < 1 || *span > 8192 || *vocab < 1 || *vocab > 8192 || *rounds < 1 {

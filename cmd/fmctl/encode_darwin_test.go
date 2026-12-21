@@ -75,3 +75,14 @@ func TestTinyNoExpansion(t *testing.T) {
 		}
 	}
 }
+
+func TestBroadExponents(t *testing.T) {
+	rng := rand.New(rand.NewPCG(81, 3))
+	for i := 0; i < 10000; i++ {
+		f := dispersed(rng)
+		e := math.Float32bits(f) >> 23 & 255
+		if e < 73 || e > 181 {
+			t.Fatal(f)
+		}
+	}
+}
