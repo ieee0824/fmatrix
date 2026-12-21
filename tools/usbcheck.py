@@ -31,8 +31,17 @@ def connection(hardware, folder, client):
             yield run
 
 
-def validate(run, folder, ternary):
-    if ternary:
+SPARSE = "csr8 tile8 tile8-16 tile8-64 tile8-128 tile8-separate".split()
+
+
+def validate(run, folder, ternary, sparse=False):
+    if sparse:
+        m, k, n = 139, 25, 133
+        a = [((i+37*l) % 256 if (i*17+l*13) % 5 == 0 else 0)
+             for i in range(m) for l in range(k)]
+        b = [a[j*k+l] for l in range(k) for j in range(n)]
+        formats = SPARSE
+    elif ternary:
         m, k, n = 11, 37, 23
         a = [0 if l == 9 and i % 2 else 1-2*((l*i+i+3*l) % 2)
              for i in range(m) for l in range(k)]
@@ -62,7 +71,7 @@ def validate(run, folder, ternary):
                         "-format", fmt, *flags, "mul")
             rec = json.loads(reply.stdout)
             if (dest.read_bytes() != expected or rec["verified_elements"] != m*n
-                    or rec["max_normalized_error"] != 0 or rec["version"] < 21
+                    or rec["max_normalized_error"] != 0 or rec["version"] < 22
                     or rec["stream"] != compressed or (rec["packed_chunks"] > 0) != compressed):
                 raise ValueError((fmt, compressed, rec))
             print(f'PASS {m}x{k}x{n} v{rec["version"]} {fmt} return_packed={compressed} '
@@ -80,4 +89,5 @@ if __name__ == "__main__":
         with connection(args.hardware, folder, args.virtual_client) as run:
             validate(run, folder, False)
             validate(run, folder, True)
-    print(f"PASS all {len(FORMATS)+2} selection modes with raw and compressed return paths")
+            validate(run, folder, False, True)
+    print(f"PASS all {len(FORMATS)+2+len(SPARSE)} selection modes with raw and compressed return paths")

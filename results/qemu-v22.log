@@ -1,0 +1,45 @@
+FM-ZERO 1
+APP OK
+READY
+status (827152966, 1, 0, 1, 40136, 2203082379, 0, 0)
+verified CSR8 and 16..128 sparse tiles, shared operands, invalid lengths, indices and k=8192
+verified affine8 offsets, raw integer corrections, k=1..8192 and invalid metadata
+verified output compression, raw fallback and idempotent reads
+verified sign and zero masks, 31-word accumulation, k=1..8192
+verified 24-bit signed decoding and truncated records
+verified 16-bit references, multiple tables, crossed indices and invalid scales
+verified dense and compressed products
+verified CSR8 and 16..128 sparse tiles, shared operands, invalid lengths, indices and k=8192
+verified affine8 offsets, raw integer corrections, k=1..8192 and invalid metadata
+verified output compression, raw fallback and idempotent reads
+verified sign and zero masks, 31-word accumulation, k=1..8192
+verified 24-bit signed decoding and truncated records
+verified 16-bit references, multiple tables, crossed indices and invalid scales
+verified dense and compressed products
+update verified
+qemu-system-arm: terminating on signal 15 from pid 83528 (<unknown process>)
+FM-ZERO 1
+APP OK
+READY
+status (827152966, 1, 1, 2, 40143, 3186726758, 0, 0)
+verified CSR8 and 16..128 sparse tiles, shared operands, invalid lengths, indices and k=8192
+verified affine8 offsets, raw integer corrections, k=1..8192 and invalid metadata
+verified output compression, raw fallback and idempotent reads
+verified sign and zero masks, 31-word accumulation, k=1..8192
+verified 24-bit signed decoding and truncated records
+verified 16-bit references, multiple tables, crossed indices and invalid scales
+verified dense and compressed products
+qemu-system-arm: terminating on signal 15 from pid 83528 (<unknown process>)
+FM-ZERO 1
+APP OK
+READY
+status (827152966, 1, 0, 1, 40136, 2203082379, 0, 0)
+verified CSR8 and 16..128 sparse tiles, shared operands, invalid lengths, indices and k=8192
+verified affine8 offsets, raw integer corrections, k=1..8192 and invalid metadata
+verified output compression, raw fallback and idempotent reads
+verified sign and zero masks, 31-word accumulation, k=1..8192
+verified 24-bit signed decoding and truncated records
+verified 16-bit references, multiple tables, crossed indices and invalid scales
+verified dense and compressed products
+qemu-system-arm: terminating on signal 15 from pid 83528 (<unknown process>)
+PASS boot, application, rejection, update, reboot, fallback
