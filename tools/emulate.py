@@ -107,6 +107,9 @@ def check24(p):
  print('verified 24-bit signed decoding and truncated records',flush=True)
 def testapp(p):
  version=unpack(call(p,2,words(0,1,1,1,1,0,0,0)))[3]
+ if version>=32:
+  from projection_test import verify_projection
+  verify_projection(call,p,version)
  if version>=29:
   from patch8_test import verify_patch8
   verify_patch8(call,p,version)

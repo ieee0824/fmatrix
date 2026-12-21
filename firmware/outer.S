@@ -229,3 +229,4 @@ gather16:
 #include "paired.S"
 
 #include "ref8.S"
+#include "projection.S"
