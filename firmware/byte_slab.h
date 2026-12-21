@@ -26,17 +26,17 @@ static inline void accumulate_byte(float *c, u32 index, int part, u32 off, int l
     acc[index] = part;
 }
 
-static void byte_slab(float *c, const byte *a, u32 m, u32 k, u32 n) {
+static void byte_slab(float *c, const byte *a, u32 m, u32 k, u32 n, int raw) {
   u32 d = (k + 3) & ~3u;
   if (d < 64) {
-    byte_product(c, a, m, k, n);
+    byte_product(c, a, m, k, n, raw);
     return;
   }
   const byte *b = a + ((m + 1) & ~1u) * d;
   u32 left[64] __attribute__((aligned(32))), right[32 * 64] __attribute__((aligned(32)));
   for (u32 p = 0; p < d; p += 64) {
     u32 depth = small(64, d - p);
-    int last = p + depth == d;
+    int last = !raw && p + depth == d;
     for (u32 col = 0; col < n; col += 64) {
       u32 end = small(col + 64, n);
       if (depth == 64)

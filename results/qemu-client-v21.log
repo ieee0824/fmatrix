@@ -1,0 +1,22 @@
+PASS check and virtual SD boot, no USB timings
+PASS 64x64x64 stream=False all 4096 values exact for auto,memory,dense,stripe,dict,fused,combined,patch,compact,wide,adaptive,packed,dsp,scaled8,dsp-slab,scaled8-slab,adaptive24,row16,row16-combined,affine8,affine8-slab
+PASS verified JSON, phase timers, stream False
+PASS 64x64x64 stream=True all 4096 values exact for auto,memory,dense,stripe,dict,fused,combined,patch,compact,wide,adaptive,packed,dsp,scaled8,dsp-slab,scaled8-slab,adaptive24,row16,row16-combined,affine8,affine8-slab
+PASS verified JSON, phase timers, stream True
+PASS 513x9x257 stream=True all 131841 values exact for dsp,scaled8,dsp-slab,scaled8-slab
+PASS two packed fragments, exact full output
+PASS 129x127x35 gain ijk,ikj,panel,joined,literal,scaled,fused,literal-fused
+PASS 129x127x35 gain stripe,vfp,patch,packed,combined,row16,literal-row16,row16-combined
+PASS 131x1103x11 gain fused,row16,row16-combined,literal-row16
+PASS 149x519x9 gain fused,row16,row16-combined,literal-row16
+PASS 31x63x19 spread compact,compact32,wide,adaptive,adaptive24
+PASS 37x127x273 random adaptive,adaptive24
+PASS 31x63x19 bytes dsp,dsp-slab
+PASS 31x63x19 axes packed,adaptive,scaled8,scaled8-slab
+PASS 23x197x131 axes scaled8,scaled8-slab
+PASS 7x8192x9 bytes dsp,dsp-slab,scaled8-slab,affine8,affine8-slab
+PASS 35x256x13 binary signs,ternary,packed
+PASS 19x36x11 mixed signs,ternary,dsp
+PASS 17x8192x8 mixed signs,ternary
+PASS 9x1321x7 ternary signs,ternary
+PASS RAM staging, SD installation and boot of second generation

@@ -13,7 +13,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 FORMATS = ("auto memory dense stripe dict fused combined patch compact wide adaptive "
-           "packed dsp scaled8 dsp-slab scaled8-slab adaptive24 row16 row16-combined").split()
+           "packed dsp scaled8 dsp-slab scaled8-slab adaptive24 row16 row16-combined affine8 affine8-slab").split()
 
 
 @contextmanager
@@ -62,7 +62,7 @@ def validate(run, folder, ternary):
                         "-format", fmt, *flags, "mul")
             rec = json.loads(reply.stdout)
             if (dest.read_bytes() != expected or rec["verified_elements"] != m*n
-                    or rec["max_normalized_error"] != 0 or rec["version"] < 20
+                    or rec["max_normalized_error"] != 0 or rec["version"] < 21
                     or rec["stream"] != compressed or (rec["packed_chunks"] > 0) != compressed):
                 raise ValueError((fmt, compressed, rec))
             print(f'PASS {m}x{k}x{n} v{rec["version"]} {fmt} return_packed={compressed} '
@@ -80,4 +80,4 @@ if __name__ == "__main__":
         with connection(args.hardware, folder, args.virtual_client) as run:
             validate(run, folder, False)
             validate(run, folder, True)
-    print("PASS all 21 selection modes with raw and compressed return paths")
+    print(f"PASS all {len(FORMATS)+2} selection modes with raw and compressed return paths")

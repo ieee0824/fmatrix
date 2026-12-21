@@ -40,7 +40,7 @@ def suite(client="build/fmctl"):
         with board(img, client=client) as run:
             assert "generation=1" in run("check").stderr
             print("PASS check and virtual SD boot, no USB timings", flush=True)
-            all_formats = "auto memory dense stripe dict fused combined patch compact wide adaptive packed dsp scaled8 dsp-slab scaled8-slab adaptive24 row16 row16-combined".split()
+            all_formats = "auto memory dense stripe dict fused combined patch compact wide adaptive packed dsp scaled8 dsp-slab scaled8-slab adaptive24 row16 row16-combined affine8 affine8-slab".split()
             for stream in [False, True]:
                 products(run, folder, 64, 64, 64, all_formats, stream)
                 flags = ["-pack-output"] if stream else []
@@ -79,7 +79,7 @@ def suite(client="build/fmctl"):
                 ("bytes", "31x63x19", "dsp,dsp-slab"),
                 ("axes", "31x63x19", "packed,adaptive,scaled8,scaled8-slab"),
                 ("axes", "23x197x131", "scaled8,scaled8-slab"),
-                ("bytes", "7x8192x9", "dsp,dsp-slab,scaled8-slab"),
+                ("bytes", "7x8192x9", "dsp,dsp-slab,scaled8-slab,affine8,affine8-slab"),
                 ("binary","35x256x13","signs,ternary,packed"),
                 ("mixed","19x36x11","signs,ternary,dsp"),
                 ("mixed","17x8192x8","signs,ternary"),
