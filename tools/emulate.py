@@ -118,7 +118,7 @@ def testapp(p):
   verify_quad(call,p)
  if version>=23:
   from pair_test import verify_pairs
-  verify_pairs(call,p)
+  verify_pairs(call,p,version)
  if version>=22:
   from sparse_test import verify_sparse
   verify_sparse(call,p)

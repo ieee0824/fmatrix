@@ -18,6 +18,7 @@ var modes = map[string]uint32{
 	"scalar4": 35, "vector4": 36, "scalar4-24": 37, "vector4-24": 38,
 	"vector4-w16": 39, "vector4-w32": 40, "vector4-w64": 41, "vector4-w32h16": 42, "vector4-w32h128": 43, "scalar4-w32": 44, "vector4-w16-24": 45, "vector4-w32-24": 46, "vector4-w64-24": 47, "vector4-w32h16-24": 48,
 	"vector4-w32h128-24": 49, "panel4": 50, "panel4-24": 51,
+	"pair8-2x2": 52, "pair8-match-2x2": 52,
 }
 
 type problem struct {
@@ -35,9 +36,9 @@ func (x problem) encode(name string, reps int) ([]byte, int, bool) {
 	switch name {
 	case "panel4", "panel4-24":
 		return fm.AppendPiPanel4(req, x.a, x.b, m, k, n, name == "panel4-24")
-	case "pair8", "pair8-full", "pair8-match":
+	case "pair8", "pair8-full", "pair8-match", "pair8-2x2", "pair8-match-2x2":
 		pack := fm.PackPairedBytes
-		if name == "pair8-match" {
+		if name == "pair8-match" || name == "pair8-match-2x2" {
 			pack = fm.PackMatchedBytes
 		}
 		pair, ok := pack(x.a, x.b, m, k, n, true)
@@ -219,7 +220,7 @@ func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool)
 			return best, selected, true
 		}
 		format = selected
-	case "stripe", "packed", "fused", "patch", "dsp", "adaptive", "wide", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "row16-combined", "ternary", "signs", "affine8", "affine8-slab", "csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate", "pair8", "pair8-full", "pair8-match", "scalar4", "vector4", "scalar4-24", "vector4-24", "vector4-w16", "vector4-w32", "vector4-w64", "vector4-w32h16", "vector4-w32h128", "scalar4-w32", "vector4-w16-24", "vector4-w32-24", "vector4-w64-24", "vector4-w32h16-24", "vector4-w32h128-24", "panel4", "panel4-24":
+	case "stripe", "packed", "fused", "patch", "dsp", "adaptive", "wide", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "row16-combined", "ternary", "signs", "affine8", "affine8-slab", "csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate", "pair8", "pair8-full", "pair8-match", "scalar4", "vector4", "scalar4-24", "vector4-24", "vector4-w16", "vector4-w32", "vector4-w64", "vector4-w32h16", "vector4-w32h128", "scalar4-w32", "vector4-w16-24", "vector4-w32-24", "vector4-w64-24", "vector4-w32h16-24", "vector4-w32h128-24", "panel4", "panel4-24", "pair8-2x2", "pair8-match-2x2":
 	default:
 		return nil, "", false
 	}

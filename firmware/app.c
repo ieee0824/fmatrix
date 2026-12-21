@@ -240,7 +240,7 @@ static u32 compute(const byte *input, u32 len, byte *output, u32 cap, int stream
   const u32 *x = (const u32 *)input;
   u32 mode = x[0], m = x[1], k = x[2], n = x[3], reps = x[4];
   if (!m || !k || !n || m > 8192 || k > 8192 || n > 8192 || !reps || reps > 10000 || mode == 8 ||
-      (mode > 15 && (mode < 21 || mode == 28 || mode > 51)))
+      (mode > 15 && (mode < 21 || mode == 28 || mode > 52)))
     return 0;
   int quad_dense = mode == 35 || mode == 36 || (mode >= 39 && mode <= 44);
   if (quad_dense && len != 24 + 4 * (m * k + k * n))
@@ -272,8 +272,8 @@ static u32 compute(const byte *input, u32 len, byte *output, u32 cap, int stream
         !quad_product(c, input + 24, input + len, m, k, n, quad_dense ? b + k * n : 0, b,
                       mode, 0))
       goto invalid;
-    if ((mode == 33 || mode == 34) &&
-        !pair_product(c, x + 6, len - 24, m, k, n, mode == 33))
+    if ((mode == 33 || mode == 34 || mode == 52) &&
+        !pair_product(c, x + 6, len - 24, m, k, n, mode != 34, mode == 52))
       goto invalid;
     if (mode == 31 && !csr_product(c, input + 24, input + len, m, k, n))
       goto invalid;

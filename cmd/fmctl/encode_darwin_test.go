@@ -23,7 +23,7 @@ func TestEncoders(t *testing.T) {
 	}
 	for _, method := range benchNames {
 		req, left, ok := x.encode(method, 3)
-		if method == "ternary" || method == "signs" || modes[method] >= 31 && modes[method] <= 34 {
+		if method == "ternary" || method == "signs" || modes[method] >= 31 && modes[method] <= 34 || modes[method] == 52 {
 			if ok {
 				t.Fatal("accepted unrepresentable data")
 			}
@@ -301,6 +301,15 @@ func TestMatchWireDepthAndPlan(t *testing.T) {
 	plan := x.describe(req, name)
 	if plan.K != k || plan.WireK != 4 || plan.Input != 4*(m+n)*k || plan.Encoded != len(req)-24 {
 		t.Fatal(plan)
+	}
+	for _, original := range []string{"pair8", "pair8-match"} {
+		body, _, ok := x.choose(original)
+		batch, chosen, valid := x.choose(original + "-2x2")
+		if !ok || !valid || chosen != original+"-2x2" || minimumVersion(chosen) != 26 ||
+			word(batch, 0) != 52 || !slices.Equal(body[4:], batch[4:]) ||
+			x.describe(body, original).WireK != x.describe(batch, chosen).WireK {
+			t.Fatal(original, chosen, ok, valid)
+		}
 	}
 	if _, old, ok := x.chooseFor("memory", 22); !ok || minimumVersion(old) > 22 {
 		t.Fatal("old firmware", old)

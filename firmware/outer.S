@@ -226,3 +226,4 @@ gather16:
  pop {r4-r10,pc}
 
 #include "quad.S"
+#include "paired.S"

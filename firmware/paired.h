@@ -7,6 +7,8 @@ typedef struct {
   u32 pos, value;
 } pair_entry;
 
+extern void pair_update(u32 *row, u32 *next, u32 u, u32 v, const pair_entry *list, u32 count);
+
 static inline u32 pair_expand(u32 v) { return (v | (v << 8)) & 0x00ff00ffu; }
 
 static inline u32 pair_acc(u32 sum, u32 left, u32 right) {
@@ -21,7 +23,7 @@ static inline u32 pair_pop(u32 *mask) {
 }
 
 static void pair_tile(u32 *tile, const u32 *xm, const u32 *ym, const pair_word *x,
-                      const pair_word *y, u32 depth) {
+                      const pair_word *y, u32 depth, int batch) {
   pair_entry list[32];
   for (u32 i = 0; i < 32 * 32; i++)
     tile[i] = 0;
@@ -47,6 +49,12 @@ static void pair_tile(u32 *tile, const u32 *xm, const u32 *ym, const pair_word *
       if (h) {
         u32 *next = tile + 32 * pair_pop(&h);
         u32 v = pair_expand(*x++);
+        // For very short lists even saving the registers of the assembly
+        // loop can cost more than processing the remaining entries here.
+        if (batch && count >= 4) {
+          pair_update(row, next, u, v, list, count);
+          continue;
+        }
         for (u32 q = 0; q < count; q++) {
           u32 j = list[q].pos, b = list[q].value;
           row[j] = pair_acc(row[j], u, b);
@@ -62,7 +70,8 @@ static void pair_tile(u32 *tile, const u32 *xm, const u32 *ym, const pair_word *
   }
 }
 
-static int pair_product(float *c, const u32 *data, u32 len, u32 m, u32 k, u32 n, int mirror) {
+static int pair_product(float *c, const u32 *data, u32 len, u32 m, u32 k, u32 n, int mirror,
+                        int batch) {
   if (len < 4 || (len & 1))
     return 0;
   u32 left = (m + 31) >> 5, right = (n + 31) >> 5, shared = data[0], depth = (k + 1) >> 1;
@@ -102,7 +111,7 @@ static int pair_product(float *c, const u32 *data, u32 len, u32 m, u32 k, u32 n,
     u32 rows = small(32, m - i * 32);
     for (u32 j = mirror && i < shared ? i : 0; j < right; j++) {
       u32 g = j < shared ? j : left + j - shared;
-      pair_tile(tile, masks + i * depth, masks + g * depth, ptr[i], ptr[g], depth);
+      pair_tile(tile, masks + i * depth, masks + g * depth, ptr[i], ptr[g], depth, batch);
       u32 cols = small(32, n - j * 32);
       for (u32 r = 0; r < rows; r++)
         for (u32 q = 0; q < cols; q++)

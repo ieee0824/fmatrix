@@ -88,6 +88,7 @@ def suite(client="build/fmctl"):
                 ("bytes", "7x8192x9", "dsp,dsp-slab,scaled8-slab,affine8,affine8-slab"),
                 ("u8-15", "33x67x19", "packed,csr8,tile8,tile8-16,tile8-64,tile8-128,tile8-separate,affine8-slab"),
                 ("u8-55", "71x157x65", "pair8,pair8-full,pair8-match,packed,csr8,tile8,affine8-slab"),
+                ("u8-35", "73x127x99", "pair8,pair8-match,pair8-2x2,pair8-match-2x2"),
                 ("binary","35x256x13","signs,ternary,packed"),
                 ("mixed","19x36x11","signs,ternary,dsp"),
                 ("mixed","17x8192x8","signs,ternary"),
