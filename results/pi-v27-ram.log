@@ -1,0 +1,9 @@
+SD=1 slot=1 generation=4 app=48915 CRC=d91973db sd_error=00000000 USB=1
+SD=1 slot=1 generation=4 app=48915 CRC=d91973db sd_error=00000000 USB=1
+SD=1 slot=1 generation=4 app=52152 CRC=04413bc8 sd_error=00000000 USB=1
+SD=1 slot=1 generation=4 app=52152 CRC=04413bc8 sd_error=00000000 USB=1
+SD=1 slot=1 generation=4 app=52152 CRC=04413bc8 sd_error=00000000 USB=1
+mode=0 app=27 round trip 261.25µs device=7 us C= 7 10 15 22
+mode=1 app=27 round trip 236.166µs device=7 us C= 7 10 15 22
+mode=2 app=27 round trip 245.084µs device=15 us C= 7 10 15 22
+mode=3 app=27 round trip 280.875µs device=19 us C= 7 10 15 22
