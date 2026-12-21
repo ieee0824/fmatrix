@@ -1,0 +1,3 @@
+SD=1 slot=1 generation=2 app=23216 CRC=7aab9466 sd_error=00000000 USB=1
+max normalized error 0
+format=combined mode=14 input=18874368 bytes encoded=2629828 bytes prepare=30.99025ms Pi=840771 us transfer+compute=14.946098542s
