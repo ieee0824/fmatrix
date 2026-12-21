@@ -4,7 +4,10 @@ No live client required. Validate both inputs from the pre-registered
 bench CSV and file-plan metadata through their original audit functions.
 Matching SHA-256 is checked on all returned FP32 bytes.
 """
+import argparse
 import csv
+import hashlib
+import struct
 import json
 from pathlib import Path
 from statistics import median
@@ -17,7 +20,35 @@ from grid_trial import verify as verify_grid, PLAN
 from usb_report import load as load_products
 
 
-def compare(rows, checks, files, reference=None):
+def sums(data):
+    # The app reports a polynomial over raw FP32 words. The file client
+    # uses a different recurrence and treats both signs of zero as zero.
+    device = local = 0
+    for (word,) in struct.iter_unpack("<I", data):
+        device = (device*31 + word) & 0xffffffff
+        local = ((local*16777619) ^ (0 if word == 0x80000000 else word)) & 0xffffffff
+    return f"{device:08x}", f"{local:08x}"
+
+
+def manifest(folder, files):
+    out = {}
+    for name in ("diagonal", "normal"):
+        for r in files[name]:
+            if r["round"] != 0:
+                continue
+            suffix = "+return" if r["pack_output"] else ""
+            data = (folder / f"{name}-{r['format']}{suffix}.f32").read_bytes()
+            sha = hashlib.sha256(data).hexdigest()
+            if len(data) != 4*512**2 or r["output_sha256"] != sha:
+                raise ValueError("wrong output file")
+            if sha not in out:
+                out[sha] = sums(data)
+    if len(out) != 2:
+        raise ValueError("expected two distinct outputs")
+    return out
+
+
+def compare(rows, checks, files, signatures, reference=None):
     seen = set()
     for r in files:
         shape = r["m"], r["k"], r["n"]
@@ -26,7 +57,8 @@ def compare(rows, checks, files, reference=None):
         info = checks.get(key)
         tag = method, r["round"]
         if (shape != (512,)*3 or info is None or int(r["version"]) != 27 or
-                r["output_sha256"] != info["sha256"] or r["checksum"] != info["checksum"] or
+                r["output_sha256"] != info["sha256"] or
+                signatures.get(info["sha256"]) != (info["checksum"], r["checksum"]) or
                 r["different_from_rounded_fp64"] != int(info["different"]) or
                 reference and info["sha256"] != reference or tag in seen):
             raise ValueError(f"inconsistent product for {tag}")
@@ -55,6 +87,14 @@ def main():
     if len(grid) != 3 or any(row["sha256"] != reference for row in grid):
         raise ValueError("mismatch with grid and M2")
     files = load_products([Path("results/pi-v27-files.jsonl")], False)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--derive", type=Path, help="write the two checksums from retained FP32 files")
+    args = parser.parse_args()
+    if args.derive:
+        print(json.dumps(manifest(args.derive, files), sort_keys=True, indent=2))
+        return
+    raw = json.loads(Path("results/v27-output-sums.json").read_text())
+    signatures = {key: tuple(pair) for key, pair in raw.items()}
     w = csv.writer(sys.stdout, lineterminator="\n")
     w.writerow(("case","method","payload_bytes","elements","resident_median_us",
                 "file_device_median_us","device_change_percent","output_sha256"))
@@ -65,7 +105,7 @@ def main():
         list(check(name, data, text))
         kind, seed, _, _ = CASES[name]
         checked = read_checks(text, kind, seed)
-        rows = list(compare(data, checked, files[name], reference if name == "diagonal" else None))
+        rows = list(compare(data, checked, files[name], signatures, reference if name == "diagonal" else None))
         if len(rows) != (6 if name == "diagonal" else 4):
             raise ValueError("missing method")
         w.writerows(sorted(rows))
