@@ -1,8 +1,9 @@
-"""Rebuild v27 with stack records and bound the streamed patch16-combined path.
+"""Rebuild a pinned release and bound the streamed patch16-combined path.
 
 Offline. This is a sum of named byte ranges, not high-water telemetry.
-Only the exact binary used in the v27 experiment is accepted.
+Only an exact binary match is accepted. Run in the corresponding checkout.
 """
+import argparse
 from hashlib import sha256
 import json
 import os
@@ -13,7 +14,10 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 
-RELEASE = "a13b25ef6fed9ddd19b4cb4966ce059092c7b74e1157af97adc11f4aab5b477a"
+RELEASES = {
+    27: "a13b25ef6fed9ddd19b4cb4966ce059092c7b74e1157af97adc11f4aab5b477a",
+    28: "08826881cb2d441dc69b3c8e32666d8a743ead9d53a0afc226a5fb734d59a432",
+}
 FLAGS = ("--target=arm-none-eabi", "-mcpu=arm1176jzf-s", "-mfpu=vfp")
 # run dispatches the stream. Its computation command calls compute, and only
 # the mode-54 case is possible here. The other command returns a result chunk.
@@ -21,7 +25,7 @@ SELECTED = {"run": {"compute", "packed_result"}, "compute": {"patch16"}}
 ASM = {"outer", "gather8", "gather16"}
 
 
-def build(folder):
+def build(folder, version=27):
     def run(*args):
         subprocess.run(args, cwd=folder, check=True)
 
@@ -34,14 +38,14 @@ def build(folder):
     run(ld, "-T", source/"app.ld", "app.o", "outer.o", "-o", "app.elf")
     run("llvm-objcopy", "-O", "binary", "app.elf", "app.bin")
     application = (folder/"app.bin").read_bytes()
-    if sha256(application).hexdigest() != RELEASE:
-        raise ValueError("release code differs; use the pinned v27 sources and toolchain")
+    if sha256(application).hexdigest() != RELEASES[version]:
+        raise ValueError(f"release code differs; use the pinned v{version} sources and toolchain")
     listing = subprocess.check_output(
         ["llvm-objdump", "--no-show-raw-insn", "--disassemble", folder/"app.elf"], text=True)
     return len(application), (folder/"app.su").read_text(), listing
 
 
-def frames(stack, listing):
+def frames(stack, listing, version=27):
     sizes = {}
     for line in stack.splitlines():
         name, size, kind = line.split("\t")
@@ -72,6 +76,8 @@ def frames(stack, listing):
             raise ValueError(f"unresolved stack for {name}")
         reachable[name] = sizes[name]
         children = SELECTED.get(name, calls[name])
+        if version >= 28 and name == "run":
+            children = children | {"left_crc"}
         if not children <= calls[name]:
             raise ValueError("missing streamed dispatch")
         # Treat every tail call as retaining its parent for an upper bound.
@@ -83,25 +89,28 @@ def frames(stack, listing):
     return dict(sorted(reachable.items())), size, path
 
 
-def report(app, stack, listing, request_and_product):
-    used, ceiling, path = frames(stack, listing)
+def report(app, stack, listing, request_and_product, version=27):
+    used, ceiling, path = frames(stack, listing, version)
     # Exactly one streamed request at a time. 16-byte transport header.
     # The packed output scratch may expand before reverting to raw bytes.
     chunk = 512 << 10
     regions = dict(matrix_request_and_product=request_and_product,
-                   result_header=16, stream_state=5*4,
+                   result_header=16, stream_state=(7 if version >= 28 else 5)*4,
                    receive_frame=16+16+4064, transmit_scratch=16+16+chunk+2*(chunk//1024),
                    application_image=app, application_stack_bound=ceiling)
-    return dict(app_sha256=RELEASE, mode=54, static_frames_bytes=used,
+    return dict(app_sha256=RELEASES[version], mode=54, static_frames_bytes=used,
                 longest_path=path, counted_regions_bytes=regions,
                 sum_of_counted_regions_bytes=sum(regions.values()))
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", type=int, choices=RELEASES, default=27)
+    version = parser.parse_args().version
     plan = json.loads(Path("results/tiles-8192-plan.json").read_text())
     peak = max(r["encoded_bytes"]+24+r["output_bytes"] for r in plan["tiles"])
     if peak != plan["max_request_plus_product_bytes"] or any(
             r["mode"] != 54 or not r["stream"] for r in plan["tiles"]):
         raise ValueError("expected the v27 streamed patch plan")
     with TemporaryDirectory() as directory:
-        print(json.dumps(report(*build(Path(directory)), peak), indent=2))
+        print(json.dumps(report(*build(Path(directory),version), peak,version), indent=2))

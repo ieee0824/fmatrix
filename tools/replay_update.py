@@ -46,6 +46,42 @@ def replay(version):
         image = Path(folder) / "test.img"
         makecard(image)
         slot_image(image, 0, 3, before)
+        if version == 28:
+            # A private clone of the current generation 5/4 layout. The
+            # recovery monitor itself stays on the original v14 release.
+            stable = Path("build/app-v27.bin").read_bytes()
+            backup = Path("build/app-v25.bin").read_bytes()
+            assert (len(stable), crc32(stable)) == (52152, 0x04413BC8)
+            assert (len(backup), crc32(backup)) == (48915, 0xD91973DB)
+            slot_image(image, 0, 5, stable)
+            slot_image(image, 1, 4, backup)
+            saved = "slot=0 generation=5 app=52152 CRC=04413bc8 sd_error=00000000"
+            temporary = state.replace("slot=1 generation=4","slot=0 generation=5")
+            committed = state.replace("slot=1 generation=4","slot=1 generation=6")
+            with board(image, monitor, client) as run:
+                verify(run, saved, 27)
+                run("-image", proposed, "ram")
+                verify(run, temporary, version)
+                run("-image", "build/app-v27.bin", "ram")
+                verify(run, saved, 27)
+            read_slot(image, 0, 5, stable)
+            read_slot(image, 1, 4, backup)
+            with board(image, monitor, client) as run:
+                verify(run, saved, 27)
+                run("-image", proposed, "install")
+                verify(run, committed, version)
+            read_slot(image, 0, 5, stable)
+            read_slot(image, 1, 6, target)
+            with board(image, monitor, client) as run:
+                verify(run, committed, version)
+            slot_image(image, 1, 6, target, corrupted=True)
+            with board(image, monitor, client) as run:
+                verify(run, saved, 27)
+            read_slot(image, 0, 5, stable)
+            print("PASS QEMU RAM-only rollback, alternate slot commit, generation 6 cold boot and v27 fallback")
+            return
+        if version > 28:
+            raise ValueError("add the current deployed slot layout before replaying a later update")
         if version >= 26:
             # This is the layout of the physical card after the v25 install.
             # Run the candidate from RAM, then reload v25 without touching
