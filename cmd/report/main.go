@@ -112,6 +112,7 @@ func read(files []string) ([]series, string) {
 	return result, fixture
 }
 func main() {
+	split := flag.String("crossover", "", "optional two-panel SVG output path")
 	path := flag.String("svg", "", "optional SVG output path")
 	flag.Parse()
 	if flag.NArg() < 1 {
@@ -130,6 +131,9 @@ func main() {
 	fmt.Println("|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
 	for _, r := range rows {
 		fmt.Printf("| %d | %d | %.4f | %.4f | %.4f | %.4f | %.4f | %.4f | %.2f× [%.2f–%.2f] | %.2f× | %.2f× | %.2f%% |\n", r.n, r.rounds, r.base/1e3, r.literal/1e3, r.litCold/1e3, r.enc/1e3, r.warm/1e3, r.cold/1e3, r.ratio, r.low, r.high, r.warmRatio, r.litRatio, 100*r.bytes/(4*float64(r.n*r.n)))
+	}
+	if *split != "" {
+		crossover(rows, *split, algorithm+" vs "+base+" ／ "+title)
 	}
 	if *path != "" {
 		draw(rows, *path, algorithm+" vs "+base+" ／ "+title)
