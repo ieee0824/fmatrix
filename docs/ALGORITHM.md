@@ -1,6 +1,6 @@
 # 初代ZeroでFP32の行列積をどこまで圧縮できるか
 
-対象は実数の行優先行列 A (m×k)、B (k×n) と C = AB。計算中の出力は非圧縮のFP32で、転置、α、β、複素数、疎行列専用APIは対象外。今回の提案は、既存の辞書積に符号と指数の共有、隣接する列グループの結合判定、固定サイズの部分積を組み合わせた実装である。数学的な世界初や任意の密行列の計算量改善は主張しない。
+対象は実数の行優先行列 A (m×k)、B (k×n) と C = AB。計算中の出力は非圧縮のFP32で、積和に加える既存のC、α、β、複素数、疎な出力を作るAPIは対象外。今回の提案は、既存の辞書積に符号と指数の共有、隣接する列グループの結合判定、固定サイズの部分積を組み合わせた実装である。数学的な世界初や任意の密行列の計算量改善は主張しない。
 
 ## 先行研究からの選択
 
@@ -8,7 +8,7 @@
 - [GEMMFIP](https://arxiv.org/abs/2302.08417) は初回計算とパッキングを融合する。今回は詰め替えの費用を分離できるよう、Macで直接参照と常時パッキングを比較した。小行列の端処理では [BLASFEO](https://publications.syscop.de/Frison2018.pdf) と [IrGEMM](https://cunyangwei.github.io/files/IrGEMM.pdf) も参照した。
 - [Huangら, Strassen’s Algorithm Reloaded](https://jianyuhuang.com/papers/sc16.pdf) は和と差をカーネル側に組み込む。比較用の実装は教科書通りに一段だけ分割し、再利用バッファ上で7つの積と加減算を実行する。融合最適化されたStrassenの性能上限は示さない。
 - [ElgoharyらのCompressed Linear Algebra](https://research.ibm.com/publications/compressed-linear-algebra-for-largescale-machine-learning) と [Baunsgaard・BoehmのAWARE](https://mboehm7.github.io/resources/sigmod2023a.pdf) は、列の組を辞書化し、同じ値の組の演算を共有する。今回の literal は同じ考え方の自前実装。SystemDS自体との比較ではない。
-- [T-MAC](https://arxiv.org/abs/2407.00088) と [CMSIS-NN](https://arxiv.org/abs/1801.06601) では低ビット表現での積を調べた。今回の整数経路は元から符号付きバイトで正確に表せる値に限る。[ARMv6の命令体系](https://www.scs.stanford.edu/~zyedidia/docs/arm/extras/annot/armv6.annot.pdf) を踏まえ、NEONが使えない初代Zeroで符号拡張と二重積和を利用した。
+- [T-MAC](https://arxiv.org/abs/2407.00088) と [CMSIS-NN](https://arxiv.org/abs/1801.06601) では低ビット表現での積を調べた。符号付きバイトで正確に表せる場合を出発点に、[倍率の移動](AXES.md) や [原点補正、非ゼロ位置の共有](PIXELS.md) へ対象を広げた。[ARMv6の命令体系](https://www.scs.stanford.edu/~zyedidia/docs/arm/extras/annot/armv6.annot.pdf) を踏まえ、NEONが使えない初代Zeroで符号拡張と二重積和を利用した。
 
 ## 1. 代表行を倍率付きで共有する
 

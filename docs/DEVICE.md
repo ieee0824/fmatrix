@@ -98,6 +98,7 @@ build/fmctl check
 | 29 / 30 | affine8 / affine8-slab | 画素などを符号付きバイトと原点・尺度に分け、整数のまま補正（第21版以降） |
 | 31 | csr8 | 両辺を行ごとの非ゼロ位置とバイト値で表す（第22版以降） |
 | 32 | tile8 系列 | 疎な外積の局所位置とバイト値を保持し、一致する入力を共有（第22版以降） |
+| 33 / 34 | pair8 / pair8-full | 非空の2項を32ビットのマスクで管理。前者だけ先頭一致部分の対称性を利用（第23版以降） |
 
 `bench` は各方式の入力を最大8個のRAMスロット（1個8 MiB−8 B）に送信する。測定中は実行指示だけを送る。結果の全量照合は各方式の最初の1回。以降はチェックサムを照合する。スロットは全容量を事前に初期化せず、転送した範囲だけ書く。`large` を実行するとスロットは無効になる。
 
@@ -112,8 +113,8 @@ build/fmctl check
 - 小さい要求はRAMスロット0へ分割送信し、通常の計算要求で結果を返す。大容量経路とRAMスロットは同じ領域の一部を共有する。通常の計算へ戻ると古いスロットを無効化する。`bench` は各スロットを使う前に送信し直す。
 - `-format auto` は転送時に元の入力より小さくなる表現を試す。符号表現、符号付きバイト、左辺の辞書と右辺の可逆パネル、[3方向の倍率付きバイト](AXES.md)、[原点の補正を使うバイト表現](PIXELS.md)、可逆パネルの順。符号表現は深さ32以上でゼロの情報が末尾の空きに入る場合、または深さ256以上で追加が1語までの場合に限る。辞書の試行は24行以上・深さ8以上。バイト形式が選べた場合や、辞書の左辺が半分未満になった場合などは残りの探索を省く。選べなければ `stripe` を使う。
 - 対応アプリでは深さを4の倍数に切り上げて64以上のとき、`dsp` と `scaled8` に符号拡張を再利用する `-slab` 版を使う。第17版で `adaptive24`、第18版で `row16-combined` を優先する。自動選択の条件は実測から決めた目安で、最速の保証はない。
-- `-format memory` は上記方式に加えて `ternary`、`patch`、左辺だけの辞書、`csr8`、4種類の幅の `tile8` を試す。小行列や三値でもこれらを候補に含め、使用可能な候補の中で入力バイト数を最小にする。Macでの準備時間とピークメモリは増える。Piでの作業領域や出力は選定基準に含めない。
-- 手動選択の `dense` は `vfp`、`dict` は `joined`、`compact` は `compact32` に対応。ほかは `stripe, packed, fused, combined, patch, dsp, wide, adaptive, scaled8, dsp-slab, scaled8-slab, adaptive24, row16, row16-combined, ternary, signs, affine8, affine8-slab, csr8, tile8-16, tile8, tile8-64, tile8-128, tile8-separate` を使える。入力が表現できない場合はエラーを返す。辞書表現の1グループは128代表が上限。画像用の疎な形式は両辺が0〜255の整数のときに使える。
+- `-format memory` は上記方式に加えて `ternary`、`patch`、左辺だけの辞書、`csr8`、4種類の幅の `tile8`、隣り合う2項をまとめる `pair8` を試す。小行列や三値でもこれらを候補に含め、使用可能な候補の中で入力バイト数を最小にする。Macでの準備時間とピークメモリは増える。Piでの作業領域や出力は選定基準に含めない。
+- 手動選択の `dense` は `vfp`、`dict` は `joined`、`compact` は `compact32` に対応。ほかは `stripe, packed, fused, combined, patch, dsp, wide, adaptive, scaled8, dsp-slab, scaled8-slab, adaptive24, row16, row16-combined, ternary, signs, affine8, affine8-slab, csr8, tile8-16, tile8, tile8-64, tile8-128, tile8-separate, pair8, pair8-full` を使える。入力が表現できない場合はエラーを返す。辞書表現の1グループは128代表が上限。画像用の疎な形式は両辺が0〜255の整数のときに使える。
 
 ### ファイルを使う例
 
