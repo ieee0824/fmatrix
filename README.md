@@ -1,0 +1,97 @@
+# FMatrix　初代 Raspberry Pi Zero で圧縮した行列を掛ける
+
+初代Zero / Zero W（ARM1176、ARMv6）とMacのCPUで、行優先FP32の **C = AB** を計算する実験です。入力の情報を落とさずにメモリと転送量を減らし、繰り返しの多い行列では同じ部分積を何度も計算しないようにしました。出力はFP32の密行列です。
+
+- **Go** で行列ライブラリ、圧縮、比較計測、USBクライアントを実装しています。Apple M2ではNEONと、対応CPUでのみSDOTを使います。
+- **Zero** はOSなしで起動します。常駐モニターと計算アプリはCとARMアセンブリで、VFPv2のスカラー積和とARMv6の整数命令を使います。初代ではNEONを使いません。
+- **16 GBのSD** に起動用ファイルとアプリを2世代分保持します。通常のアプリ更新はUSBで完了します。元の `kernel.img` と起動設定のバックアップは残してあります。
+
+[実測と負荷の検査](docs/RESULTS.md) · [数式・先行研究](docs/ALGORITHM.md) · [整数積への可逆変換](docs/AXES.md) · [USB・SDの手順](docs/DEVICE.md) · [作業記録](docs/LOG.md)
+
+## まず何を使うか
+
+| 入力の特徴 | 試す方式 | 何を節約できるか |
+|---|---|---|
+| 行の部分列が符号や2のべき乗だけ違う | `fused`、`row16` | 部分積を共有し、左辺を代表行と参照に置換 |
+| 同じ条件で右辺も圧縮したい | `combined`、`row16-combined` | 右辺全体を復元せず、使う順に小分けで展開 |
+| 一部の値が違う | `patch` | 辞書に加えて差分が必要な箇所だけを計算 |
+| 両辺が整数または二進の尺度を持つ | `dsp`、`scaled8` | 両辺を可逆に1バイト化できる場合に整数で積和 |
+| 両辺が −1, 0, +1 | `ternary`、`signs` | 符号とゼロの位置をビット列に集約 |
+| 通常のFP32 | `adaptive`、`packed` | 局所的に共通するビットがあれば保存量を削減。圧縮で遅くなる場合もある |
+
+`auto` は入力から実行可能な表現を選びます。`memory` は複数の候補を実際に作り、入力バイト数が最も小さいものを選びます。処理時間は入力の分布と形状に依存します。最速の保証や、任意の密行列で計算量が減るという主張はありません。
+
+## 実測の読みどころ
+
+第14版で同一シードの行列をZero内部で作り、6巡ずつ計測しました。64列につき最大8種類の行を倍率付きで共有できる合成データです。圧縮と行列積の両方を含め、入力生成・検算・USB転送は除きます。2種類の非圧縮実装のうち辺長ごとに速い方と比較しました。
+
+![サイズごとの速度比](results/v14-crossover.svg)
+
+- 24角は0.95倍、28角は1.11倍。圧縮の費用を回収できる境目は代表行の種類や幅で動きます。
+- 1024角は非圧縮4.139秒、完全一致だけを共有した辞書0.700秒、倍率を含む辞書0.266秒。非圧縮に対して15.57倍、同じ計算ループを使った完全一致辞書に対して2.64倍でした。
+- 一様乱数512角では入力を2 MiBから約1.52 MiBへ縮められましたが、積は約5%遅くなりました。UCI手書き数字の 1797×64×256 では、両入力を約1/4にして積が1.32倍速くなりました。これらはMacで圧縮し、Zero上での積だけを比較した値です。
+
+測定の種類、入力の定義、速度が落ちたケースも含めて[レポート](docs/RESULTS.md)で確認できます。倍率は同じ巡で求めた時間比の中央値です。元の論文と今回の実装上の工夫は[方式ごとの解説](docs/ALGORITHM.md)に分けて記載しています。学術上の新規性は未確認です。
+
+## USBで行列を送る
+
+MacとZeroのUSBデータ端子をつなぎます。実機での計測や転送中は同じポートへほかのコマンドを送らないでください。プロジェクトのルートで実行します。
+
+```sh
+mkdir -p build
+go build -buildvcs=false -o build/fmctl ./cmd/fmctl
+go build -buildvcs=false -o build/fmfiles ./cmd/fmfiles
+build/fmfiles -dir build/demo
+build/fmctl -m 64 -k 64 -n 64 -a build/demo/a.f32 -b build/demo/b.f32 plan
+build/fmctl check
+build/fmctl -m 64 -k 64 -n 64 -a build/demo/a.f32 -b build/demo/b.f32 \
+  -out build/demo/c.f32 -verify mul
+```
+
+最初の `plan` までは実機なしで使えます。`check` は4方式で小さな積を照合します。`mul` に渡す入力はAがm×k、Bがk×n。ヘッダのないリトルエンディアン、行優先、4バイト浮動小数点です。`-verify` はMacで全出力をFP64から検算します。既存の出力ファイルやデモディレクトリは上書きしません。
+
+各次元の上限は8192、積和数の上限は2³⁶、圧縮後の要求はヘッダ込み129 MiB、出力は64 MiBまでです。実機では先頭256 MiBのRAMをマップする構成です。入力の全展開やSDへの作業ファイル保存は不要です。
+
+## Goから使う
+
+このモジュールの中で `import fm "fmatrix"` として利用できます。以下は同じ入力に対する選択肢です。各呼び出しはCを上書きします。
+
+```go
+c := make([]float32, m*n)
+fm.Mul(c, a, b, m, k, n)
+
+d := fm.Compress(a, m, k, 32)
+var work fm.DictionaryWorkspace
+work.Mul(c, d, b, n)
+if rows, ok := d.PackRow16(); ok {
+    work.MulRow16(c, rows, b, n)
+}
+
+var panels fm.Workspace
+panels.MulCompact(c, fm.PackLeftAdaptive(a, m, k), fm.PackRightAdaptive(b, k, n))
+
+if pair, ok := fm.PackScaledBytes(a, b, m, k, n); ok {
+    pair.Mul(c)
+}
+if pair, ok := fm.PackSigns(a, b, m, k, n); ok {
+    pair.Mul(c)
+}
+```
+
+各スライス長は寸法と一致させ、Cと入力の領域は分けます。圧縮済みの表現を複数回利用できます。`DictionaryWorkspace` は呼び出しごとに10 KiBの作業配列を再利用します。作業配列を複数のgoroutineから同時に使うときは別々に用意します。圧縮中の一時領域、圧縮済みデータ、出力のメモリは別に必要です。
+
+**精度**　入力の圧縮は可逆です。辞書方式で加算順が変わるため、FP32逐次積和と結果が異なる場合があります。ファイル経由で受け付けるのは有限な正規値とゼロです。Zeroでは非正規値がゼロ化されるため、中間値の範囲にも注意が必要です。整数経路の積は32ビット整数で累積して最後にFP32に丸めます。
+
+## ビルド・検査・更新
+
+```sh
+sh tools/check.sh
+sh firmware/app.sh
+build/fmctl ram
+build/fmctl check
+build/fmctl install
+build/fmctl status
+build/fmctl check
+```
+
+`ram` は一時実行、`install` は現在使っていない方のSDスロットに保存し、読み戻して切り替えます。再起動は不要です。更新は信頼できるアプリとこのカードに対応するローカルの `.local/update.key` を使います。鍵、SDイメージ、試験用の行列はGitに含めていません。仮想機で試す方法、LEDの見方、更新が途切れたときの手順は[実機ガイド](docs/DEVICE.md)にあります。
