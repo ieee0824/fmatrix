@@ -19,6 +19,7 @@ import (
 var pmu = flag.Bool("pmu", false, "record ARM1176 cycle and L1D counters in bench or large (hardware only, large needs v24+)")
 var verifyLog = flag.Bool("verify-log", false, "write the SHA-256 and error counts of each verified bench output to stderr")
 var placement = flag.Bool("placement", false, "compare streamed input and output alignment for one resident method (app v28+)")
+var pairedSlots = flag.Bool("resident16", false, "use four 16 MiB resident slots for large gradients (v35+)")
 var resident = flag.Bool("resident", true, "upload once to application v2 RAM")
 var rounds = flag.Int("rounds", 8, "rounds per shape")
 var benchReps = flag.Int("bench-reps", 0, "products per timed sample (0 for automatic, up to 10000)")
@@ -167,6 +168,13 @@ func bench(p io.ReadWriter) error {
 	if err != nil {
 		return err
 	}
+	capacity, slots, firstSlot := 0x7ffff8, 8, 0
+	if *pairedSlots {
+		if !*resident || *placement {
+			return fmt.Errorf("-resident16 requires resident mode without placement")
+		}
+		capacity, slots, firstSlot = 0xfffff8, 4, 8
+	}
 	if *placement && (!*resident || len(selected) != 1) {
 		return fmt.Errorf("-placement requires a single -only method and -resident")
 	}
@@ -269,16 +277,16 @@ func bench(p io.ReadWriter) error {
 				fmt.Fprintf(os.Stderr, "skip %s %s: input does not fit format\n", shape, name)
 				continue
 			}
-			if len(list) >= 8 {
-				return fmt.Errorf("select up to eight methods with -only")
+			if len(list) >= slots {
+				return fmt.Errorf("select up to %d methods with -only", slots)
 			}
-			if len(req) > 64<<20 || (*resident && len(req) > 0x7ffff8) {
+			if len(req) > 64<<20 || (*resident && len(req) > capacity) {
 				return fmt.Errorf("%s needs %d bytes, check RAM slot capacity or use -resident=false", name, len(req))
 			}
 			if *placement && 16+4*m*n > 8<<20 {
 				return fmt.Errorf("output exceeds placement workspace")
 			}
-			slot := uint32(len(list))
+			slot := uint32(firstSlot + len(list))
 			if p != nil && *resident {
 				readLimit = 4 * time.Second
 				if err := store(p, slot, req); err != nil {

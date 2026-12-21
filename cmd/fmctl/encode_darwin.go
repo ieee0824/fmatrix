@@ -35,6 +35,10 @@ func (x problem) encode(name string, reps int) ([]byte, int, bool) {
 	}
 	m, k, n := x.m, x.k, x.n
 	req := words(id, uint32(m), uint32(k), uint32(n), uint32(reps), 0)
+	if slabMode(id) {
+		s := slabs[id-slabStart]
+		return fm.AppendPiSlabs(req, x.a, x.b, m, k, n, s.depth, s.layout)
+	}
 	if batchMode(id) {
 		return fm.AppendPiBatch(req, x.a, x.b, m, k, n, batchLayout(id))
 	}
@@ -254,7 +258,7 @@ func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool)
 		format = selected
 	case "stripe", "packed", "fused", "patch", "dsp", "adaptive", "wide", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "row16-combined", "ternary", "signs", "affine8", "affine8-slab", "csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate", "pair8", "pair8-full", "pair8-match", "scalar4", "vector4", "scalar4-24", "vector4-24", "vector4-w16", "vector4-w32", "vector4-w64", "vector4-w32h16", "vector4-w32h128", "scalar4-w32", "vector4-w16-24", "vector4-w32-24", "vector4-w64-24", "vector4-w32h16-24", "vector4-w32h128-24", "panel4", "panel4-24", "pair8-2x2", "pair8-match-2x2":
 	default:
-		if (patchWidth(modes[format]) == 0 && !projectionMode(modes[format]) && !batchMode(modes[format])) || version < minimumVersion(format) {
+		if (patchWidth(modes[format]) == 0 && !projectionMode(modes[format]) && !batchMode(modes[format]) && !slabMode(modes[format])) || version < minimumVersion(format) {
 			return nil, "", false
 		}
 	}

@@ -107,6 +107,9 @@ def check24(p):
  print('verified 24-bit signed decoding and truncated records',flush=True)
 def testapp(p):
  version=unpack(call(p,2,words(0,1,1,1,1,0,0,0)))[3]
+ if version>=35:
+  from slab_test import verify_slabs
+  verify_slabs(call,p,version)
  if version>=34:
   from batch_test import verify_batch
   verify_batch(call,p,version)

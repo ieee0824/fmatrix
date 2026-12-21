@@ -18,7 +18,7 @@
 
 @ kind 0: alternate banks. 1: two rows x 8. 2: four ordinary rows.
 @ kind 3: load both banks at once. hint bit 0 for X, 1 for W.
-.macro batch_kernel name,kind,hint
+.macro batch_kernel name,kind,hint,accumulate=0
 .align 5
 .global \name
 .type \name,%function
@@ -43,6 +43,15 @@
  mov r9,r6
 2:
  mov r8,r1
+ .if \accumulate
+  add r2,r0,r5
+  vldmia r0,{s16-s19}
+  vldmia r2,{s20-s23}
+  add r2,r2,r5
+  vldmia r2,{s24-s27}
+  add r2,r2,r5
+  vldmia r2,{s28-s31}
+ .else
  mov r2,#0
  vmov d8,r2,r2
  vmov d9,r2,r2
@@ -52,6 +61,7 @@
  vmov d13,r2,r2
  vmov d14,r2,r2
  vmov d15,r2,r2
+ .endif
  mov r2,r4
  .if \kind == 0
   vldmia r8!,{s0-s3}
@@ -181,3 +191,4 @@ batch_kernel batch4_rows,2,0
 batch_kernel batch4_rows_w,2,2
 batch_kernel batch4_long,3,0
 batch_kernel batch4_long_both,3,3
+batch_kernel batch4_acc,0,3,1

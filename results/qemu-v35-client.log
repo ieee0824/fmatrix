@@ -1,0 +1,7 @@
+verified slab-d64-w24,slab-d64-w32,slab-d64-w40,slab-d80-w16
+verified slab-d80-w24,slab-d80-w32,slab-d96-w16,slab-d96-w24
+verified slab-d96-w32,slab-d128-w16,slab-d128-w24,slab-d160-w16
+verified slab-d48-w40,slab-d32-w64,weight-d64-w32,weight-d80-w24
+verified weight-d96-w24,weight-d96-w32,unpacked-d64-w32,unpacked-d80-w24
+verified unpacked-d96-w24,unpacked-d96-w32
+PASS 22 encoders and double slots, 132x100x40 3a4548a8603bbb1722f5166829c622c7353347354e4e41fd25d97db6eb13bc1a

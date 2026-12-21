@@ -168,7 +168,7 @@ static u32 bulk(const u32 *x, u32 len, u32 *out) {
 // from every resident slot and the monitor buffers. No stream survives a
 // resident access. Result bytes are returned from the usual TX address.
 static __attribute__((noinline)) u32 placement(const u32 *x, u32 len, byte *out, u32 cap) {
-  if (len != 24 || x[5] > 3 || x[4] > 2)
+  if (len != 24 || x[1] >= 8 || x[5] > 3 || x[4] > 2)
     return 0;
   u32 cmd[5] = {17, x[1], x[2], x[3], x[4]};
   const byte *req = (const byte *)cmd;
