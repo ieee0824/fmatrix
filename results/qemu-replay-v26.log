@@ -1,0 +1,5 @@
+verified v25, slot=1 generation=4 app=48915 CRC=d91973db sd_error=00000000, 4 products matched
+verified v26, slot=1 generation=4 app=51128 CRC=5a008f5a sd_error=00000000, 4 products matched
+verified v25, slot=1 generation=4 app=48915 CRC=d91973db sd_error=00000000, 4 products matched
+verified v25, slot=1 generation=4 app=48915 CRC=d91973db sd_error=00000000, 4 products matched
+PASS QEMU recovery monitor, v25 on SD, candidate in RAM, v25 restored and cold booted
