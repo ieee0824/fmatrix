@@ -1,0 +1,10 @@
+random 256 mul=1.68e-07 fixed=1.68e-07 packed=1.68e-07 direct=1.68e-07
+random 384 mul=1.37e-07 fixed=1.37e-07 packed=1.37e-07 direct=1.37e-07
+random 512 mul=1.42e-07 fixed=1.42e-07 packed=1.42e-07 direct=1.42e-07
+random 768 mul=1.44e-07 fixed=1.44e-07 packed=1.44e-07 direct=1.44e-07
+random 1024 mul=1.95e-07 fixed=1.95e-07 packed=1.95e-07 direct=1.95e-07
+random 1280 mul=1.71e-07 fixed=1.71e-07 packed=1.71e-07 direct=1.71e-07
+random 96x256x512 mul=1.79e-07 fixed=1.79e-07 packed=1.79e-07 direct=1.79e-07
+random 256x384x1024 mul=1.6e-07 fixed=1.6e-07 packed=1.6e-07 direct=1.6e-07
+random 4x256x256 mul=1.16e-07 fixed=1.16e-07 packed=1.16e-07 direct=1.16e-07
+random 2x128x512 mul=1.43e-07 fixed=1.43e-07 packed=1.43e-07 direct=1.43e-07

@@ -1,0 +1,57 @@
+goos: darwin
+goarch: arm64
+pkg: fmatrix
+cpu: Apple M2
+BenchmarkTile/6x16/k16-8         	  701205	        39.62 ns/op	        77.53 GF/s
+BenchmarkTile/5x16/k16-8         	  893188	        33.75 ns/op	        75.86 GF/s
+BenchmarkTile/4x16/k16-8         	 1000000	        27.76 ns/op	        73.77 GF/s
+BenchmarkTile/3x16/k16-8         	 1275648	        23.50 ns/op	        65.36 GF/s
+BenchmarkTile/2x16/k16-8         	 1256208	        23.86 ns/op	        42.91 GF/s
+BenchmarkTile/1x16/k16-8         	 1292042	        23.27 ns/op	        22.01 GF/s
+BenchmarkTile/4x24/k16-8         	  746810	        40.23 ns/op	        76.36 GF/s
+BenchmarkTile/5x20/k16-8         	  720144	        42.25 ns/op	        75.73 GF/s
+BenchmarkTile/7x12/k16-8         	  809715	        37.72 ns/op	        71.25 GF/s
+BenchmarkTile/8x8/k16-8          	 1000000	        28.91 ns/op	        70.84 GF/s
+BenchmarkTile/8x4/k16-8          	 1000000	        25.17 ns/op	        40.68 GF/s
+BenchmarkTile/4x8/k16-8          	 1000000	        25.16 ns/op	        40.71 GF/s
+BenchmarkTile/4x4/k16-8          	 1000000	        25.37 ns/op	        20.18 GF/s
+BenchmarkTile/4x12/k16-8         	 1000000	        25.49 ns/op	        60.27 GF/s
+BenchmarkTile/3x24/k16-8         	  883652	        34.77 ns/op	        66.26 GF/s
+BenchmarkTile/2x24/k16-8         	 1000000	        27.51 ns/op	        55.84 GF/s
+BenchmarkTile/1x24/k16-8         	 1000000	        26.86 ns/op	        28.59 GF/s
+BenchmarkTile/6x16/k64-8         	  172215	       176.4 ns/op	        69.66 GF/s
+BenchmarkTile/5x16/k64-8         	  206646	       143.7 ns/op	        71.27 GF/s
+BenchmarkTile/4x16/k64-8         	  265202	       116.2 ns/op	        70.51 GF/s
+BenchmarkTile/3x16/k64-8         	  267817	       114.6 ns/op	        53.63 GF/s
+BenchmarkTile/2x16/k64-8         	  271892	       112.7 ns/op	        36.34 GF/s
+BenchmarkTile/1x16/k64-8         	  278497	       115.8 ns/op	        17.68 GF/s
+BenchmarkTile/4x24/k64-8         	  164251	       185.3 ns/op	        66.33 GF/s
+BenchmarkTile/5x20/k64-8         	  151831	       197.1 ns/op	        64.95 GF/s
+BenchmarkTile/7x12/k64-8         	  179326	       163.5 ns/op	        65.75 GF/s
+BenchmarkTile/8x8/k64-8          	  243210	       126.0 ns/op	        65.02 GF/s
+BenchmarkTile/8x4/k64-8          	  249609	       122.4 ns/op	        33.46 GF/s
+BenchmarkTile/4x8/k64-8          	  246380	       123.2 ns/op	        33.25 GF/s
+BenchmarkTile/4x4/k64-8          	  256227	       119.9 ns/op	        17.07 GF/s
+BenchmarkTile/4x12/k64-8         	  241366	       124.1 ns/op	        49.53 GF/s
+BenchmarkTile/3x24/k64-8         	  202195	       140.4 ns/op	        65.63 GF/s
+BenchmarkTile/2x24/k64-8         	  244822	       135.4 ns/op	        45.39 GF/s
+BenchmarkTile/1x24/k64-8         	  224200	       136.8 ns/op	        22.45 GF/s
+BenchmarkTile/6x16/k256-8        	   37484	       805.1 ns/op	        61.05 GF/s
+BenchmarkTile/5x16/k256-8        	   45198	       681.6 ns/op	        60.09 GF/s
+BenchmarkTile/4x16/k256-8        	   55843	       545.2 ns/op	        60.10 GF/s
+BenchmarkTile/3x16/k256-8        	   55046	       615.0 ns/op	        39.96 GF/s
+BenchmarkTile/2x16/k256-8        	   55593	       547.3 ns/op	        29.94 GF/s
+BenchmarkTile/1x16/k256-8        	   55272	       534.5 ns/op	        15.33 GF/s
+BenchmarkTile/4x24/k256-8        	   35224	       826.4 ns/op	        59.48 GF/s
+BenchmarkTile/5x20/k256-8        	   34881	       854.0 ns/op	        59.96 GF/s
+BenchmarkTile/7x12/k256-8        	   42654	       715.7 ns/op	        60.09 GF/s
+BenchmarkTile/8x8/k256-8         	   56571	       546.0 ns/op	        60.02 GF/s
+BenchmarkTile/8x4/k256-8         	   55323	       547.7 ns/op	        29.91 GF/s
+BenchmarkTile/4x8/k256-8         	   53168	       548.9 ns/op	        29.85 GF/s
+BenchmarkTile/4x4/k256-8         	   55843	       527.4 ns/op	        15.53 GF/s
+BenchmarkTile/4x12/k256-8        	   54217	       549.7 ns/op	        44.71 GF/s
+BenchmarkTile/3x24/k256-8        	   50312	       588.4 ns/op	        62.65 GF/s
+BenchmarkTile/2x24/k256-8        	   61516	       514.7 ns/op	        47.75 GF/s
+BenchmarkTile/1x24/k256-8        	   63050	       476.7 ns/op	        25.78 GF/s
+PASS
+ok  	fmatrix	1.978s

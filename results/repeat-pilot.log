@@ -1,0 +1,4 @@
+repeat 512x512x128 literal[98304B,16g,256r] scaled[98304B,16g,256r] joined[49152B,4g,64r] mul=1.73e-07 accelerate=1.73e-07 literal=3.14e-08 scaled=3.14e-08 joined=6.71e-08 joined-cold=6.71e-08
+repeat 1024x512x256 literal[163840B,16g,256r] scaled[163840B,16g,256r] joined[65536B,4g,64r] mul=2.01e-07 accelerate=2.01e-07 literal=3.92e-08 scaled=3.92e-08 joined=5.59e-08 joined-cold=5.59e-08
+repeat 1024x1024x512 literal[327680B,32g,512r] scaled[327680B,32g,512r] joined[131072B,8g,128r] mul=1.58e-07 accelerate=1.58e-07 literal=3.94e-08 scaled=3.94e-08 joined=4.26e-08 joined-cold=4.26e-08
+repeat 2048x1024x256 literal[589824B,32g,512r] scaled[589824B,32g,512r] joined[196608B,8g,128r] mul=2.08e-07 accelerate=2.08e-07 literal=3.27e-08 scaled=3.27e-08 joined=3.77e-08 joined-cold=3.77e-08

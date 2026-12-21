@@ -1,0 +1,4 @@
+walsh 512x512x128 literal[192512B,16g,992r] scaled[131072B,16g,512r] joined[131072B,16g,512r] mul=1.36e-07 accelerate=1.36e-07 literal=2.87e-08 scaled=2.87e-08 joined=2.87e-08 joined-cold=2.87e-08
+walsh 1024x512x256 literal[258048B,16g,992r] scaled[196608B,16g,512r] joined[196608B,16g,512r] mul=1.38e-07 accelerate=1.38e-07 literal=3.02e-08 scaled=3.02e-08 joined=3.02e-08 joined-cold=3.02e-08
+walsh 1024x1024x512 literal[520192B,32g,2016r] scaled[393216B,32g,1024r] joined[393216B,32g,1024r] mul=1.35e-07 accelerate=1.35e-07 literal=3.2e-08 scaled=3.2e-08 joined=3.2e-08 joined-cold=3.2e-08
+walsh 2048x1024x256 literal[782336B,32g,2016r] scaled[655360B,32g,1024r] joined[655360B,32g,1024r] mul=1.51e-07 accelerate=1.51e-07 literal=2.62e-08 scaled=2.62e-08 joined=2.62e-08 joined-cold=2.62e-08
