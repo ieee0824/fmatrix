@@ -1,6 +1,7 @@
 package main
 
 import (
+	matrixinput "fmatrix/internal/fixture"
 	"math"
 	"math/rand/v2"
 	"slices"
@@ -89,7 +90,7 @@ func TestBroadExponents(t *testing.T) {
 
 func TestAxisSelection(t *testing.T) {
 	const m, k, n = 65, 64, 73
-	a, b := axesFixture(m, k, n, rand.New(rand.NewPCG(167, 42)))
+	a, b := matrixinput.Axes(m, k, n, rand.New(rand.NewPCG(167, 42)))
 	x := problem{a, b, m, k, n, 64}
 	if _, _, ok := x.choose("dsp"); ok {
 		t.Fatal("requires scales")

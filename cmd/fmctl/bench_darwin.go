@@ -2,6 +2,7 @@ package main
 
 import (
 	"flag"
+	matrixinput "fmatrix/internal/fixture"
 
 	"fmt"
 	"hash/crc32"
@@ -57,7 +58,7 @@ func dispersed(rng *rand.Rand) float32 {
 }
 func fixture(m, k, n int, rng *rand.Rand) (a, b []float32) {
 	if *kind == "axes" {
-		return axesFixture(m, k, n, rng)
+		return matrixinput.Axes(m, k, n, rng)
 	}
 	a = make([]float32, m*k)
 	b = make([]float32, k*n)

@@ -4,6 +4,7 @@ package main
 import (
 	"flag"
 	fm "fmatrix"
+	"fmatrix/internal/fixture"
 	"fmt"
 	"gonum.org/v1/gonum/blas"
 	"gonum.org/v1/gonum/blas/gonum"
@@ -161,9 +162,14 @@ func main() {
 				v[i] = rng.Float32()*2 - 1
 			}
 		}
+		if *kind == "axes" {
+			p.a, p.b = fixture.Axes(m, k, n, rand.New(rand.NewPCG(*seed, uint64(m*k+n))))
+		}
 		fmt.Fprintf(os.Stderr, "%s %s", *kind, spec)
 		list := p.dense()
-		if *kind != "random" {
+		if *kind == "axes" {
+			list = p.axes(list)
+		} else if *kind != "random" {
 			list = p.compressed(list, rng)
 		}
 		if *filter != "" {

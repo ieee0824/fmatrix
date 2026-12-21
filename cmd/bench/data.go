@@ -65,3 +65,16 @@ func (p problem) compressed(l []method, rng *rand.Rand) []method {
 	}
 	return l
 }
+
+func (p problem) axes(list []method) []method {
+	build := func() *fm.ScaledBytes {
+		pair, ok := fm.PackScaledBytes(p.a, p.b, p.m, p.k, p.n)
+		if !ok {
+			panic("axes input should fit signed bytes")
+		}
+		return pair
+	}
+	pair := build()
+	fmt.Fprintf(os.Stderr, " scaled8[%dB]", pair.Bytes())
+	return append(list, method{"scaled8", func() { pair.Mul(p.c) }, 1}, method{"scaled8-cold", func() { build().Mul(p.c) }, 1})
+}

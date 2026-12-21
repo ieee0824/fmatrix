@@ -1,14 +1,16 @@
-package main
+// Package fixture supplies identical matrix inputs to the host and board tools.
+package fixture
 
 import (
 	"math"
 	"math/rand/v2"
 )
 
+// Axes builds a pair with three sets of independent power-of-two scales.
 // Both integer matrices have an odd diagonal and even off-diagonal
 // entries. Their leading square minors have odd determinants. The
 // subsequent diagonal scaling is invertible. No template rows are used.
-func axesFixture(m, k, n int, rng *rand.Rand) ([]float32, []float32) {
+func Axes(m, k, n int, rng *rand.Rand) ([]float32, []float32) {
 	e := make([]int, m+k+n)
 	for i := range e {
 		e[i] = rng.IntN(17) - 8
