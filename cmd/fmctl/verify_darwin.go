@@ -9,11 +9,33 @@ import (
 // a contiguous strip of B at a time. The order of terms within each
 // dot product is identical to the scalar i,j,l reference.
 func verify(r []byte, a, b []float32, m, k, n int) (float64, error) {
+	v, err := verifyAll(r, a, b, m, k, n)
+	return v.worst, err
+}
+
+type comparison struct {
+	worst     float64
+	different int
+}
+
+func (v comparison) checkRounding(mode uint32) error {
+	// Both byte kernels accumulate exact int32 dot products. The dyadic
+	// result and its FP64 reference are exact before the final FP32 rounding.
+	switch mode {
+	case 7, 15, 21, 22:
+		if v.different != 0 {
+			return fmt.Errorf("%d byte-kernel results differ from the once-rounded reference", v.different)
+		}
+	}
+	return nil
+}
+
+func verifyAll(r []byte, a, b []float32, m, k, n int) (comparison, error) {
+	var check comparison
 	if len(r) != 16+4*m*n {
-		return 0, fmt.Errorf("bad result length")
+		return check, fmt.Errorf("bad result length")
 	}
 	const width = 128
-	worst := 0.
 	for i := range m {
 		for col := 0; col < n; col += width {
 			w := min(width, n-col)
@@ -30,11 +52,14 @@ func verify(r []byte, a, b []float32, m, k, n int) (float64, error) {
 				x := float64(math.Float32frombits(word(r, 4+i*n+col+j)))
 				e := math.Abs(sum-x) / max(1e-30, norms[j])
 				if !(e <= 2e-5) {
-					return 0, fmt.Errorf("wrong product at %d,%d: %g vs %g", i, col+j, x, sum)
+					return check, fmt.Errorf("wrong product at %d,%d: %g vs %g", i, col+j, x, sum)
 				}
-				worst = max(worst, e)
+				if float32(sum) != float32(x) {
+					check.different++
+				}
+				check.worst = max(check.worst, e)
 			}
 		}
 	}
-	return worst, nil
+	return check, nil
 }

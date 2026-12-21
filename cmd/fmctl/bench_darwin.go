@@ -187,6 +187,7 @@ func bench(p io.ReadWriter) error {
 		if len(list) == 0 {
 			return fmt.Errorf("no applicable methods")
 		}
+		var version uint32
 		for round := -1; round < *rounds; round++ {
 			if round >= 0 {
 				if round%2 == 0 {
@@ -212,6 +213,10 @@ func bench(p io.ReadWriter) error {
 				if e != nil {
 					return fmt.Errorf("%s %s %d: %w", shape, f.name, round, e)
 				}
+				if len(r) < 16 || word(r, 1) != uint32(reps) || (round != -1 || i != 0) && word(r, 3) != version {
+					return fmt.Errorf("%s %s %d: mismatched repetition count or app version", shape, f.name, round)
+				}
+				version = word(r, 3)
 				expected := 16
 				extra := ""
 				if *pmu {
@@ -219,10 +224,14 @@ func bench(p io.ReadWriter) error {
 					extra = ",,,,,,"
 				}
 				if round == -1 {
-					f.worst, e = verify(r, a, b, m, k, n)
-					if e != nil {
-						return e
+					check, err := verifyAll(r, a, b, m, k, n)
+					if err == nil {
+						err = check.checkRounding(word(f.payload, 0))
 					}
+					if err != nil {
+						return fmt.Errorf("%s %s: %w", shape, f.name, err)
+					}
+					f.worst = check.worst
 					f.sum = word(r, 2)
 					le.PutUint32(f.payload[20:], 1)
 					if *pmu {

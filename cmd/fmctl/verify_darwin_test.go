@@ -43,3 +43,30 @@ func TestVerifyStrips(t *testing.T) {
 		}
 	}
 }
+
+func TestEnforceOnceRoundedBytes(t *testing.T) {
+	// 10000.0009765625 passes the general norm tolerance but is the
+	// adjacent float above the exact answer of this 8-bit dot product.
+	r := words(0, 1, 0, 16, math.Float32bits(10000)+1)
+	v, err := verifyAll(r, []float32{100}, []float32{100}, 1, 1, 1)
+	if err != nil || v.different != 1 || v.checkRounding(13) != nil {
+		t.Fatal(v, err)
+	}
+	for _, mode := range []uint32{7, 15, 21, 22} {
+		if v.checkRounding(mode) == nil {
+			t.Fatal(mode)
+		}
+	}
+	// An integer above 2^24 can require correct final rounding.
+	const k = 1025
+	a, b := make([]float32, k), make([]float32, k)
+	for i := range k - 1 {
+		a[i], b[i] = -128, -128
+	}
+	a[k-1], b[k-1] = 1, 1
+	r = words(0, 1, 0, 16, math.Float32bits(1<<24))
+	v, err = verifyAll(r, a, b, 1, k, 1)
+	if err != nil || v.different != 0 || v.worst == 0 || v.checkRounding(7) != nil {
+		t.Fatal(v, err)
+	}
+}
