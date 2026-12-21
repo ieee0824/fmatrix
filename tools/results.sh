@@ -22,6 +22,8 @@ report -crossover "$out/v14-crossover.svg" results/pi-v14-size.csv results/pi-v1
 for kind in narrow wide; do
  report "results/pi-v14-$kind.csv" >"$out/v14-$kind.md"
 done
+python3 tools/controls.py results/pi-v14-ref-before.csv results/pi-v14-xl.csv \
+ results/pi-v14-ref-after.csv >"$out/v14-controls.txt"
 set --
 for series in size xl fusion paired paired-xl v14-size v14-narrow v14-wide v14-xl; do
  set -- "$@" "results/pi-$series.csv"

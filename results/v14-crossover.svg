@@ -33,22 +33,28 @@
 <path d="M633 225.2H1080" stroke="#d2dfe5"/><text x="624" y="229.2" font-size="12" text-anchor="end">20×</text>
 <path d="M633 184.0H1080" stroke="#d2dfe5"/><text x="624" y="188.0" font-size="12" text-anchor="end">25×</text>
 <circle cx="653.0" cy="349.8" r="4" fill="#ad6a16"/>
-<circle cx="753.5" cy="322.5" r="4" fill="#ad6a16"/>
-<circle cx="854.0" cy="279.7" r="4" fill="#ad6a16"/>
-<circle cx="954.5" cy="255.6" r="4" fill="#ad6a16"/>
-<circle cx="1055.0" cy="206.4" r="4" fill="#ad6a16"/>
-<polyline points="653.0,349.8 753.5,322.5 854.0,279.7 954.5,255.6 1055.0,206.4 " stroke="#ad6a16" fill="none" stroke-dasharray="7 4" stroke-width="3"/>
+<circle cx="720.0" cy="322.5" r="4" fill="#ad6a16"/>
+<circle cx="787.0" cy="279.7" r="4" fill="#ad6a16"/>
+<circle cx="854.0" cy="255.6" r="4" fill="#ad6a16"/>
+<circle cx="921.0" cy="206.4" r="4" fill="#ad6a16"/>
+<circle cx="988.0" cy="214.4" r="4" fill="#ad6a16"/>
+<circle cx="1055.0" cy="210.0" r="4" fill="#ad6a16"/>
+<polyline points="653.0,349.8 720.0,322.5 787.0,279.7 854.0,255.6 921.0,206.4 988.0,214.4 1055.0,210.0 " stroke="#ad6a16" fill="none" stroke-dasharray="7 4" stroke-width="3"/>
 <circle cx="653.0" cy="372.4" r="4" fill="#146c80"/>
 <text x="653.0" y="388.4" text-anchor="middle" font-size="12" font-weight="600">2.14</text><text x="653.0" y="410" text-anchor="middle" font-size="12">64</text>
-<circle cx="753.5" cy="356.1" r="4" fill="#146c80"/>
-<text x="753.5" y="372.1" text-anchor="middle" font-size="12" font-weight="600">4.11</text><text x="753.5" y="410" text-anchor="middle" font-size="12">128</text>
-<circle cx="854.0" cy="334.8" r="4" fill="#146c80"/>
-<text x="854.0" y="350.8" text-anchor="middle" font-size="12" font-weight="600">6.70</text><text x="854.0" y="410" text-anchor="middle" font-size="12">256</text>
-<circle cx="954.5" cy="307.2" r="4" fill="#146c80"/>
-<text x="954.5" y="323.2" text-anchor="middle" font-size="12" font-weight="600">10.05</text><text x="954.5" y="410" text-anchor="middle" font-size="12">512</text>
-<circle cx="1055.0" cy="261.7" r="4" fill="#146c80"/>
-<text x="1055.0" y="277.7" text-anchor="middle" font-size="12" font-weight="600">15.57</text><text x="1055.0" y="410" text-anchor="middle" font-size="12">1024</text>
-<polyline points="653.0,372.4 753.5,356.1 854.0,334.8 954.5,307.2 1055.0,261.7 " stroke="#146c80" fill="none" stroke-dasharray="none" stroke-width="3"/>
+<circle cx="720.0" cy="356.1" r="4" fill="#146c80"/>
+<text x="720.0" y="372.1" text-anchor="middle" font-size="12" font-weight="600">4.11</text><text x="720.0" y="410" text-anchor="middle" font-size="12">128</text>
+<circle cx="787.0" cy="334.8" r="4" fill="#146c80"/>
+<text x="787.0" y="350.8" text-anchor="middle" font-size="12" font-weight="600">6.70</text><text x="787.0" y="410" text-anchor="middle" font-size="12">256</text>
+<circle cx="854.0" cy="307.2" r="4" fill="#146c80"/>
+<text x="854.0" y="323.2" text-anchor="middle" font-size="12" font-weight="600">10.05</text><text x="854.0" y="410" text-anchor="middle" font-size="12">512</text>
+<circle cx="921.0" cy="261.7" r="4" fill="#146c80"/>
+<text x="921.0" y="277.7" text-anchor="middle" font-size="12" font-weight="600">15.57</text><text x="921.0" y="410" text-anchor="middle" font-size="12">1024</text>
+<circle cx="988.0" cy="244.1" r="4" fill="#146c80"/>
+<text x="988.0" y="260.1" text-anchor="middle" font-size="12" font-weight="600">17.71</text><text x="988.0" y="410" text-anchor="middle" font-size="12">2048</text>
+<circle cx="1055.0" cy="227.2" r="4" fill="#146c80"/>
+<text x="1055.0" y="243.2" text-anchor="middle" font-size="12" font-weight="600">19.75</text><text x="1055.0" y="410" text-anchor="middle" font-size="12">4096</text>
+<polyline points="653.0,372.4 720.0,356.1 787.0,334.8 854.0,307.2 921.0,261.7 988.0,244.1 1055.0,227.2 " stroke="#146c80" fill="none" stroke-dasharray="none" stroke-width="3"/>
 <g font-size="13" text-anchor="middle"><text x="301" y="436">正方行列の辺長（測定点を等間隔に表示）</text><text x="856" y="436">正方行列の辺長（2倍刻み）</text></g>
  <text x="36" y="478" font-size="13" fill="#40586c">速度比は同じ回の非圧縮時間を圧縮方式の時間で割った値の中央値。入力生成・照合・USB転送を除く。左右で縦軸の目盛りが異なる。</text>
  </g></svg>
