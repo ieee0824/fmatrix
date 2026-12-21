@@ -3,9 +3,11 @@ package main
 import (
 	"flag"
 	"fmt"
+	"io"
 )
 
 var tileMiB = flag.Int("tile-mib", 0, "choose an output grid by the MiB budget for a request plus its uncompressed result")
+var fitEncoded = flag.Bool("tile-packed", false, "size column bands by exact compressed panel costs with -tile-mib and a combined dictionary format")
 
 const requestHeader = 24
 
@@ -47,4 +49,80 @@ func fitGrid(m, k, n, maxRows, maxCols, budget int) (int, int, error) {
 		return 0, 0, fmt.Errorf("tile budget cannot hold one dot product")
 	}
 	return bestH, bestW, nil
+}
+
+type columnBand struct {
+	first, width, request int
+}
+
+// For fixed row bands and a fixed compressed left dictionary, the right
+// side's cost is additive across eight-column panels. The longest fitting
+// prefix minimizes the number of requests among whole-panel partitions:
+// shifting a boundary right can only reduce the load of the next group.
+// Each extra request repeats the same header and left dictionary.
+func fitPanels(h, k, n, capCols, budget, left int, sizes []int) ([]columnBand, error) {
+	if len(sizes) != (n+7)/8 || min(h, k, n, capCols, left) <= 0 {
+		return nil, fmt.Errorf("invalid column costs")
+	}
+	limit := min(capCols, (1<<24)/h, (1<<36)/(h*k))
+	var cuts []columnBand
+	for first, i := 0, 0; first < n; {
+		x := columnBand{first: first, request: left}
+		for i < len(sizes) {
+			if sizes[i] <= 0 {
+				return nil, fmt.Errorf("empty encoded panel")
+			}
+			w := x.width + min(8, n-8*i)
+			next := x.request + sizes[i]
+			if w > limit || next > 129<<20 || next+4*h*w > budget {
+				break
+			}
+			x.width, x.request = w, next
+			i++
+		}
+		if x.width == 0 {
+			return nil, fmt.Errorf("cannot fit one panel at column %d, reduce -tile-rows or increase the budget or column limit", first+1)
+		}
+		cuts = append(cuts, x)
+		first += x.width
+	}
+	return cuts, nil
+}
+
+func (codec bandCodec) columns(r io.ReaderAt, a []float32, h, k, n, capCols, budget int) ([]columnBand, error) {
+	if !*fitEncoded {
+		var bands []columnBand
+		for j := 0; j < n; j += capCols {
+			bands = append(bands, columnBand{first: j, width: min(capCols, n-j)})
+		}
+		return bands, nil
+	}
+	if codec.dict == nil || (*format != "combined" && *format != "row16-combined" && *format != "patch16-combined") {
+		return nil, fmt.Errorf("-tile-packed requires combined, row16-combined or patch16-combined")
+	}
+	// A single dummy column gives the exact prefix length, including
+	// all dictionary tables, padding, and sparse corrections.
+	test := problem{a, make([]float32, k), h, k, 1, *span, *width}
+	probe, _, ok := codec.encode(test)
+	if !ok {
+		return nil, fmt.Errorf("left dictionary does not fit %s", *format)
+	}
+	left := requestHeader + 4 + int(word(probe, 6))
+	if *format == "patch16-combined" {
+		left += 4 + 8*int(word(probe, 7))
+	}
+	var sizes []int
+	for j := 0; j < n; j += 256 {
+		w := min(256, n-j)
+		b, err := readColumns(r, k, n, j, w)
+		if err != nil {
+			return nil, err
+		}
+		cost, ok := codec.dict.PiRightPanelBytes(b, w)
+		if !ok {
+			return nil, fmt.Errorf("cannot measure right panels")
+		}
+		sizes = append(sizes, cost...)
+	}
+	return fitPanels(h, k, n, capCols, budget, left, sizes)
 }

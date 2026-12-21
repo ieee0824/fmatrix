@@ -116,7 +116,7 @@ func TestReusedLeftEncoding(t *testing.T) {
 				t.Fatal(err)
 			}
 			x := problem{a, side, m, k, nc, *span, *width}
-			got, method, ok := pack(x)
+			got, method, ok := pack.encode(x)
 			ref, name, valid := x.chooseFor(format, 27)
 			if !ok || !valid || name != method || !slices.Equal(got, ref) {
 				t.Fatal(j, format, name, method, ok, valid)

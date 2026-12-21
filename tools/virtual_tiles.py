@@ -55,6 +55,17 @@ def verify(client, generator):
                     for key in ("encoded_bytes", "returned_bytes", "device_us", "transfer_compute_ns"):
                         assert record[key] == sum(r[key] for r in parts)
                 print(f"PASS {method} {m}x{k}x{n} height={height} width={width} return_packed={packed} exact={m*n}",flush=True)
+            for method in ("combined","row16-combined","patch16-combined"):
+                dest=root/f"{method}-budget.f32"
+                cmd=[*shape,"-format",method,"-a",x,"-b",y,"-tile-mib","1","-tile-packed",
+                     "-tile-cols","25","-tile-rows","68","-json","-pack-output"]
+                result=json.loads(run(*cmd,"-verify","-out",dest,"mul").stdout)
+                assert dest.read_bytes()==ref
+                assert result["budget_bytes"]==1<<20 and result["layout_ns"]>0
+                assert result["verified_elements"]==m*n
+                assert [t["n"] for t in result["tiles"]]==[24,13,24,13]
+                assert sum(t["input_bytes"]+24 for t in result["tiles"])==result["dense_requests_bytes"]
+                print(f"PASS {method} budget 1 MiB, widths 24+13 rows 68+63 exact={m*n}",flush=True)
         print("PASS virtual SD and UART, all assembled products matched independent integer sums")
 
 

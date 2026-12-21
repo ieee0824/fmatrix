@@ -1,0 +1,179 @@
+[
+  {
+    "name": "raw",
+    "format": "vector4-w32h128",
+    "layout": [
+      [
+        0,
+        0,
+        128,
+        256,
+        786432
+      ],
+      [
+        0,
+        256,
+        128,
+        256,
+        786432
+      ],
+      [
+        128,
+        0,
+        128,
+        256,
+        786432
+      ],
+      [
+        128,
+        256,
+        128,
+        256,
+        786432
+      ],
+      [
+        256,
+        0,
+        128,
+        256,
+        786432
+      ],
+      [
+        256,
+        256,
+        128,
+        256,
+        786432
+      ],
+      [
+        384,
+        0,
+        128,
+        256,
+        786432
+      ],
+      [
+        384,
+        256,
+        128,
+        256,
+        786432
+      ]
+    ],
+    "m": 512,
+    "k": 512,
+    "n": 512,
+    "input_bytes": 2097152,
+    "output_bytes": 1048576,
+    "encoded_bytes": 6291456,
+    "max_request_bytes": 786456,
+    "max_product_bytes": 131072,
+    "max_request_plus_product_bytes": 917528,
+    "budget_bytes": 1048576,
+    "dense_requests_bytes": 6291648
+  },
+  {
+    "name": "fixed",
+    "format": "patch16-combined",
+    "layout": [
+      [
+        0,
+        0,
+        128,
+        256,
+        108020
+      ],
+      [
+        0,
+        256,
+        128,
+        256,
+        108012
+      ],
+      [
+        128,
+        0,
+        128,
+        256,
+        108052
+      ],
+      [
+        128,
+        256,
+        128,
+        256,
+        108044
+      ],
+      [
+        256,
+        0,
+        128,
+        256,
+        107908
+      ],
+      [
+        256,
+        256,
+        128,
+        256,
+        107900
+      ],
+      [
+        384,
+        0,
+        128,
+        256,
+        107908
+      ],
+      [
+        384,
+        256,
+        128,
+        256,
+        107900
+      ]
+    ],
+    "m": 512,
+    "k": 512,
+    "n": 512,
+    "input_bytes": 2097152,
+    "output_bytes": 1048576,
+    "encoded_bytes": 863744,
+    "max_request_bytes": 108076,
+    "max_product_bytes": 131072,
+    "max_request_plus_product_bytes": 239148,
+    "budget_bytes": 1048576,
+    "dense_requests_bytes": 6291648
+  },
+  {
+    "name": "encoded",
+    "format": "patch16-combined",
+    "layout": [
+      [
+        0,
+        0,
+        512,
+        424,
+        175964
+      ],
+      [
+        0,
+        424,
+        512,
+        88,
+        60052
+      ]
+    ],
+    "m": 512,
+    "k": 512,
+    "n": 512,
+    "input_bytes": 2097152,
+    "output_bytes": 1048576,
+    "encoded_bytes": 236016,
+    "max_request_bytes": 175988,
+    "max_product_bytes": 868352,
+    "max_request_plus_product_bytes": 1044340,
+    "budget_bytes": 1048576,
+    "dense_requests_bytes": 3145776
+  }
+]

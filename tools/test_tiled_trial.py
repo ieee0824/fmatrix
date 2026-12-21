@@ -38,6 +38,14 @@ class TestTiledTrial(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 audit(dict(self.r, **{field: value}), self.expected, self.ref)
 
+    def test_sized_by_encoded_cost(self):
+        sized = dict(self.r,budget_bytes=40<<20,layout_ns=3000,
+                     dense_requests_bytes=(N//W)*(4*N*(N+W)+24))
+        self.assertEqual(audit(sized,self.expected,self.ref)["layout_ns"],3000)
+        for field,value in (("budget_bytes",10<<20),("dense_requests_bytes",1),("layout_ns",10**10)):
+            with self.subTest(field=field),self.assertRaises(ValueError):
+                audit(dict(sized,**{field:value}),self.expected,self.ref)
+
     def test_bad_last_tile(self):
         for field, value in (("utc", self.r["tiles"][0]["utc"]), ("checksum", "00000000"),
                              ("first_column", 1), ("first_row", 1), ("mode", 53), ("verified_elements", 0),

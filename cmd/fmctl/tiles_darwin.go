@@ -16,7 +16,7 @@ import (
 var tileCols = flag.Int("tile-cols", 0, "split file products into this many output columns per USB request")
 var tileRows = flag.Int("tile-rows", 0, "split file products into this many output rows per USB request")
 
-func tiled() bool { return *tileCols != 0 || *tileRows != 0 || *tileMiB != 0 }
+func tiled() bool { return *tileCols != 0 || *tileRows != 0 || *tileMiB != 0 || *fitEncoded }
 
 type tileProduct struct {
 	Row   int `json:"first_row,omitempty"`
@@ -36,6 +36,7 @@ type tiledResult struct {
 	PeakData   int           `json:"max_request_plus_product_bytes"`
 	Budget     int           `json:"budget_bytes,omitempty"`
 	GridCost   int64         `json:"dense_requests_bytes,omitempty"`
+	Layout     time.Duration `json:"layout_ns,omitempty"`
 	Returned   int           `json:"returned_bytes,omitempty"`
 	Verified   int           `json:"verified_elements,omitempty"`
 	DeviceUS   uint64        `json:"device_us,omitempty"`
@@ -89,7 +90,12 @@ func putColumns(w io.WriterAt, data []byte, m, n, start, width int) error {
 // The right operand changes between requests. Reuse a dictionary when
 // its encoding depends only on A. General auto and memory choices may
 // vary per tile and so go through the usual two-input planner.
-func tileEncoder(a []float32, m, k int, format string, version uint32) func(problem) ([]byte, string, bool) {
+type bandCodec struct {
+	dict   *fm.Dictionary
+	encode func(problem) ([]byte, string, bool)
+}
+
+func tileEncoder(a []float32, m, k int, format string, version uint32) bandCodec {
 	var d *fm.Dictionary
 	switch format {
 	case "patch16", "patch16-combined":
@@ -97,7 +103,7 @@ func tileEncoder(a []float32, m, k int, format string, version uint32) func(prob
 	case "row16-combined", "combined":
 		d = fm.Compress(a, m, k, *width)
 	}
-	return func(x problem) ([]byte, string, bool) {
+	encode := func(x problem) ([]byte, string, bool) {
 		if d == nil {
 			return x.chooseFor(format, version)
 		}
@@ -113,6 +119,7 @@ func tileEncoder(a []float32, m, k int, format string, version uint32) func(prob
 		}
 		return req, format, ok
 	}
+	return bandCodec{d, encode}
 }
 
 // Publish a complete file without ever replacing a pre-existing path.
@@ -184,6 +191,12 @@ func tileShape(m, k, n, h, w int) (int, int, error) {
 	if w == 0 || w > n {
 		w = n
 	}
+	if *fitEncoded {
+		if *tileMiB < 1 || *tileMiB > 193 {
+			return 0, 0, fmt.Errorf("-tile-packed requires -tile-mib 1..193")
+		}
+		return h, w, nil
+	}
 	if *tileMiB != 0 {
 		if *tileMiB < 1 || *tileMiB > 193 {
 			return 0, 0, fmt.Errorf("-tile-mib must be in 1..193 or 0 to disable")
@@ -233,8 +246,7 @@ func tiledProduct(p io.ReadWriter) error {
 	result := tiledResult{M: m, K: k, N: n, Input: 4 * k * (m + n), Output: 4 * m * n}
 	if *tileMiB > 0 {
 		result.Budget = *tileMiB << 20
-		result.GridCost = gridCost(m, k, n, height, size)
-		phase("FP32 plan, up to %d rows x %d columns per request, budget %d MiB", height, size, *tileMiB)
+		phase("up to %d rows x %d columns per request, budget %d MiB, use encoded costs=%t", height, size, *tileMiB, *fitEncoded)
 	}
 	for row := 0; row < m; row += height {
 		h := min(height, m-row)
@@ -275,10 +287,18 @@ func tiledProduct(p io.ReadWriter) error {
 func (result *tiledResult) band(p io.ReadWriter, out io.WriterAt, r io.ReaderAt, a []float32, row, m, size int, version uint32) error {
 	k, n := result.K, result.N
 	t := time.Now()
-	encode := tileEncoder(a, m, k, *format, version)
+	codec := tileEncoder(a, m, k, *format, version)
 	result.Prepare += time.Since(t)
-	for start := 0; start < n; start += size {
-		w := min(size, n-start)
+	t = time.Now()
+	bands, err := codec.columns(r, a, m, k, n, size, result.Budget)
+	if err != nil {
+		return err
+	}
+	if *fitEncoded {
+		result.Layout += time.Since(t)
+	}
+	for _, band := range bands {
+		start, w := band.first, band.width
 		phase("rows %d..%d of %d, columns %d..%d of %d", row+1, row+m, result.M, start+1, start+w, n)
 		b, err := readColumns(r, k, n, start, w)
 		if err != nil {
@@ -286,11 +306,17 @@ func (result *tiledResult) band(p io.ReadWriter, out io.WriterAt, r io.ReaderAt,
 		}
 		x := problem{a, b, m, k, w, *span, *width}
 		t = time.Now()
-		req, choice, ok := encode(x)
+		req, choice, ok := codec.encode(x)
 		if !ok {
 			return fmt.Errorf("cannot encode columns %d..%d as %s", start+1, start+w, *format)
 		}
 		plan := x.describe(req, choice)
+		if band.request != 0 && band.request != len(req) {
+			return fmt.Errorf("columns %d..%d: actual size %d differs from the plan %d", start+1, start+w, len(req), band.request)
+		}
+		if result.Budget > 0 {
+			result.GridCost += int64(requestHeader + plan.Input)
+		}
 		if !plan.Fits {
 			return fmt.Errorf("columns %d..%d exceed 129 MiB, reduce -tile-rows or -tile-cols or choose a smaller format", start+1, start+w)
 		}

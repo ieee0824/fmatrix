@@ -94,6 +94,13 @@ def audit(rec, expected, ref):
               "load1_before", "load1_after")}
     report.update(tile_count=len(tiles), tile_cols=W,
                   verifiers=sorted({p["verifier"] for p in tiles}))
+    if "budget_bytes" in rec:
+        if (rec["budget_bytes"]!=40 << 20 or rec["max_request_plus_product_bytes"]>rec["budget_bytes"]
+                or rec["dense_requests_bytes"] != sum(t["input_bytes"]+24 for t in tiles)
+                or not 0 < rec["layout_ns"] <= rec["process_ns"]-rec["transfer_compute_ns"]-rec["prepare_ns"]):
+            raise ValueError("bad automatic sizing or timing")
+        for key in ("budget_bytes","layout_ns","dense_requests_bytes"):
+            report[key] = rec[key]
     for key in ("upload_ns", "command_ns", "download_ns", "packed_chunks"):
         report[key] = sum(t[key] for t in tiles)
     return report
@@ -106,6 +113,7 @@ def main():
     p.add_argument("--generator", default="build/fmfiles")
     p.add_argument("--record", type=Path, default=Path("results/pi-v27-tiles.json"))
     p.add_argument("--out", type=Path, default=Path("build/tiles-8192/c.f32"))
+    p.add_argument("--fit",action="store_true",help="automatically fit 40 MiB instead of fixing the width")
     args = p.parse_args()
     if args.op == "audit":
         raw = json.loads(args.record.read_text())
@@ -113,8 +121,9 @@ def main():
         info["retries"] = args.record.with_suffix(".log").read_text().count("retry after serial timeout")
         print(json.dumps(info, indent=2))
         return
+    size = ["-tile-mib","40","-tile-packed"] if args.fit else ["-tile-cols",str(W)]
     cmd = [args.client, *inputs(CASE, args.generator), "-format", "patch16-combined",
-           "-tile-cols", str(W), "-pack-output", "-plan-version", "27"]
+           *size, "-pack-output", "-plan-version", "27"]
     expected = plan(json.loads(subprocess.check_output([*cmd, "plan"])))
     if args.op == "plan":
         print(json.dumps(expected, indent=2))

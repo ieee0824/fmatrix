@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	matrixinput "fmatrix/internal/fixture"
 	"math/rand/v2"
 	"testing"
 )
@@ -40,6 +42,96 @@ func TestFitGridAgainstExhaustive(t *testing.T) {
 			t.Fatalf("case %d: %dx%dx%d limits=%dx%d budget=%d got %dx%d %v, want cost=%d peak=%d",
 				trial, m, k, n, hmax, wmax, budget, h, w, err, best, peak)
 		}
+	}
+}
+
+func TestEncodedCutsAgainstDP(t *testing.T) {
+	rng := rand.New(rand.NewPCG(31, 523))
+	for trial := 0; trial < 3000; trial++ {
+		h, k, n := 1+rng.IntN(300), 1+rng.IntN(50), 1+rng.IntN(200)
+		capCols := 1 + rng.IntN(220)
+		left := 24 + rng.IntN(1000)
+		budget := left + rng.IntN(4*h*n+1)
+		costs := make([]int, (n+7)/8)
+		for i := range costs {
+			costs[i] = 1 + rng.IntN(32*k)
+		}
+		// Independent dynamic program over all possible previous cuts.
+		dp := make([]int, len(costs)+1)
+		inf := len(costs) + 1
+		for end := 1; end <= len(costs); end++ {
+			dp[end] = inf
+			req := left
+			for start := end - 1; start >= 0; start-- {
+				req += costs[start]
+				w := min(n, end*8) - start*8
+				if w <= capCols && req+4*w*h <= budget {
+					dp[end] = min(dp[end], dp[start]+1)
+				}
+			}
+		}
+		out, err := fitPanels(h, k, n, capCols, budget, left, costs)
+		want := dp[len(costs)]
+		if want == inf && err != nil {
+			continue
+		}
+		if err != nil || len(out) != want {
+			t.Fatal(trial, h, k, n, capCols, budget, costs, out, err, want)
+		}
+		first := 0
+		for _, cut := range out {
+			expected := left
+			for _, v := range costs[cut.first/8 : (cut.first+cut.width+7)/8] {
+				expected += v
+			}
+			if cut.first != first || first%8 != 0 || cut.request != expected || cut.request+4*cut.width*h > budget || cut.width > capCols {
+				t.Fatal(cut)
+			}
+			first += cut.width
+		}
+		if first != n {
+			t.Fatal(first, n)
+		}
+	}
+}
+
+func TestEncodedBandSizes(t *testing.T) {
+	f, on, mib := *format, *fitEncoded, *tileMiB
+	defer func() { *format, *fitEncoded, *tileMiB = f, on, mib }()
+	*fitEncoded = true
+	*tileMiB = 0
+	if _, _, err := tileShape(10, 10, 10, 0, 0); err == nil {
+		t.Fatal("missing byte limit")
+	}
+	*tileMiB = 1
+	const m, k, n = 137, 1101, 291
+	a, b := matrixinput.Diagonal(m, k, n, rand.New(rand.NewPCG(13, 101)))
+	r := bytes.NewReader(floats(nil, b))
+	for _, method := range []string{"combined", "row16-combined", "patch16-combined"} {
+		*format = method
+		codec := tileEncoder(a, m, k, method, 27)
+		bands, err := codec.columns(r, a, m, k, n, 90, 1<<20)
+		if err != nil || len(bands) < 4 {
+			t.Fatal(method, bands, err)
+		}
+		for _, band := range bands {
+			side, e := readColumns(r, k, n, band.first, band.width)
+			if e != nil {
+				t.Fatal(e)
+			}
+			x := problem{a, side, m, k, band.width, *span, *width}
+			raw, choice, ok := x.chooseFor(method, 27)
+			if !ok || choice != method || len(raw) != band.request {
+				t.Fatal(method, band, len(raw), choice, ok)
+			}
+		}
+		if _, err = codec.columns(r, a, m, k, n, 90, 10); err == nil {
+			t.Fatal("impossible budget accepted")
+		}
+	}
+	*format = "memory"
+	if _, err := tileEncoder(a, m, k, *format, 27).columns(r, a, m, k, n, 90, 1<<20); err == nil {
+		t.Fatal("unfixed dictionary")
 	}
 }
 
