@@ -61,8 +61,11 @@ def suite(client="build/fmctl"):
             products(run, folder, 513, 9, 257, ["dsp", "scaled8", "dsp-slab", "scaled8-slab"], True)
             big = run("-m","513","-k","9","-n","257","-a",folder / "a.f32",
                       "-b",folder / "b.f32","-out",folder / "two-chunks.f32",
-                      "-verify","-format","dsp","-json","-pack-output","mul")
+                      "-verify","-format","dsp","-json","-pack-output","-progress","mul")
             rec = json.loads(big.stdout)
+            for marker in ("upload bytes 100%", "Pi computing", "decoded output bytes 100%",
+                           "checked rows 100%", "writing FP32 output"):
+                assert big.stderr.count(marker) == 1, big.stderr
             assert rec["packed_chunks"] == 2 and rec["verified_elements"] == 513*257
             assert (folder / "two-chunks.f32").read_bytes() == (folder / "ref.f32").read_bytes()
             print("PASS two packed fragments, exact full output", flush=True)

@@ -168,6 +168,7 @@ func product(p io.ReadWriter) error {
 	if _, e := os.Stat(*resultFile); !os.IsNotExist(e) {
 		return fmt.Errorf("refusing to replace %s", *resultFile)
 	}
+	phase("reading and encoding matrices on the Mac")
 	job, e := prepare()
 	if e != nil {
 		return e
@@ -203,17 +204,20 @@ func product(p io.ReadWriter) error {
 	if !res.Fits {
 		return fmt.Errorf("encoded request exceeds 129 MiB")
 	}
+	phase("%s, %d encoded input bytes, %d FP32 output bytes", choice, res.Encoded, res.Output)
 	t = time.Now()
 	var reply []byte
 	if res.Stream {
 		limit := 4*time.Second + time.Duration(m*k*n)*35*time.Nanosecond
 		reply, e = res.bulkProduct(p, req, m*n, limit)
 	} else {
+		phase("uploading to RAM")
 		if e = store(p, 0, req); e != nil {
 			return e
 		}
 		uploaded := time.Now()
 		res.Upload = uploaded.Sub(t)
+		phase("Pi computing and returning output")
 		readLimit += time.Duration(m*k*n) * 150 * time.Nanosecond
 		reply, e = retryProduct(p, words(17, 0, uint32(len(req)), 1, 0))
 		res.Command = time.Since(uploaded)
@@ -229,6 +233,7 @@ func product(p io.ReadWriter) error {
 	}
 	res.DeviceUS, res.Version = word(reply, 0), word(reply, 3)
 	if *validate {
+		phase("checking %d results against FP64 on the Mac", m*n)
 		check, err := verifyAll(reply, x.a, x.b, m, k, n)
 		if err != nil {
 			return err
@@ -241,6 +246,7 @@ func product(p io.ReadWriter) error {
 			fmt.Printf("max normalized error %.4g\nverified=%d different_from_rounded_fp64=%d\n", check.worst, m*n, check.different)
 		}
 	}
+	phase("writing FP32 output to %s", *resultFile)
 	file, e := os.OpenFile(*resultFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if e != nil {
 		return e

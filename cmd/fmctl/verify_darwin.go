@@ -35,6 +35,7 @@ func verifyAll(r []byte, a, b []float32, m, k, n int) (comparison, error) {
 	if len(r) != 16+4*m*n {
 		return check, fmt.Errorf("bad result length")
 	}
+	checked := stage("checked rows", m)
 	const width = 128
 	for i := range m {
 		for col := 0; col < n; col += width {
@@ -60,6 +61,7 @@ func verifyAll(r []byte, a, b []float32, m, k, n int) (comparison, error) {
 				check.worst = max(check.worst, e)
 			}
 		}
+		checked.advance(i + 1)
 	}
 	return check, nil
 }

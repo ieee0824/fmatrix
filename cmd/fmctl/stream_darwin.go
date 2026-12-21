@@ -30,6 +30,7 @@ func (times *transferTimes) bulkProduct(p io.ReadWriter, req []byte, count int, 
 	previous := readLimit
 	defer func() { readLimit = previous }()
 	readLimit = 4 * time.Second
+	send := stage("upload bytes", len(req))
 	for start := 0; start < len(req); {
 		end := min(start+4064, len(req))
 		input := append(words(18, id, uint32(len(req)), uint32(start)), req[start:end]...)
@@ -41,10 +42,12 @@ func (times *transferTimes) bulkProduct(p io.ReadWriter, req []byte, count int, 
 			return nil, fmt.Errorf("stream upload acknowledgement at %d", start)
 		}
 		start = end
+		send.advance(end)
 	}
 	uploaded := time.Now()
 	times.Upload = uploaded.Sub(started)
 	readLimit = limit
+	phase("Pi computing, waiting for the result without polling USB")
 	meta, err := retryProduct(p, words(19, id))
 	if err != nil {
 		return nil, fmt.Errorf("stream computation: %w", err)
@@ -65,6 +68,7 @@ func (times *transferTimes) bulkProduct(p io.ReadWriter, req []byte, count int, 
 	if *packOutput && word(meta, 3) >= 20 {
 		op = 28
 	}
+	receive := stage("decoded output bytes", count*4)
 	for start := 0; start < count*4; {
 		end := min(start+chunk, count*4)
 		part, err := retryProduct(p, words(op, id, uint32(start), uint32(end-start)))
@@ -87,6 +91,7 @@ func (times *transferTimes) bulkProduct(p io.ReadWriter, req []byte, count int, 
 			times.Returned += len(part) - 8
 		}
 		start = end
+		receive.advance(end)
 	}
 	var sum uint32
 	for i := 0; i < count; i++ {
