@@ -1,12 +1,37 @@
 # Pi Zero の起動とUSB転送
 
-対象は [BCM2835搭載の初代 Raspberry Pi Zero / Zero W](https://www.raspberrypi.com/documentation/computers/zero.html)。OS、LinuxのUSBガジェット、常駐するPC側サーバーは不要。SDにあるVideoCore起動ファイルから `fmatrix.img` を読み、ARM1176のVFPv2・MMU・キャッシュを有効化する。GPIO14を使う診断出力と、ポーリング式のUSB CDC ACMを備える。起動・USB処理は同じ作業環境の `pi-llm`、そのUSB処理の元は `FIDO2-sim`。レジスタの仕様は [BCM2835 ARM Peripherals](https://pip-assets.raspberrypi.com/categories/579-raspberry-pi-zero/documents/RP-008249-DS-1-bcm2835-peripherals.pdf) に基づく。
+対象は [BCM2835搭載の初代 Raspberry Pi Zero / Zero W](https://www.raspberrypi.com/documentation/computers/zero.html)。OS、LinuxのUSBガジェット、常駐するPC側サーバーは不要。SDにあるVideoCore起動ファイルから常駐モニター（現在のカードは `fmrecov.img`）を読み、ARM1176のVFPv2・MMU・キャッシュを有効化する。GPIO14/15を使うUARTと、ポーリング式のUSB CDC ACMを備える。起動・USB処理は同じ作業環境の `pi-llm`、そのUSB処理の元は `FIDO2-sim`。レジスタの仕様は [BCM2835 ARM Peripherals](https://pip-assets.raspberrypi.com/categories/579-raspberry-pi-zero/documents/RP-008249-DS-1-bcm2835-peripherals.pdf) に基づく。
 
 ## 今回のSDカード
 
-元の `kernel.img` とBroadcomの起動ファイルはそのまま。元の設定は `CONFIG.BAK`。変更した起動設定は `kernel=fmatrix.img` の1行のみ。OSを追加したり、パーティションを変更したりしていない。以前の用途に戻すには電源を切ってSDをMacで開き、`CONFIG.BAK` の内容を `config.txt` に戻す。
+16 GBの既存FAT32カードにOSを追加せず、パーティションを維持した。元の `kernel.img` とBroadcomの起動ファイルを残し、`config.txt` の `kernel=` 行だけを切り替えた。
+
+| 起動先 | 設定の保存先 | 役割 |
+|---|---|---|
+| `kernel.img` | `CONFIG.BAK` | 元の用途 |
+| `fmatrix.img` | `FMV1.BAK` | 最初のFMatrixモニター |
+| `fmrecov.img` | `config.txt` | 現在のモニター。USB再試行、ACT点滅、初期アプリ第14版を内蔵 |
+
+使用中のモニターは[復旧版のソース](../firmware/monitor.c)に対応するタグ `pi-recovery-v1` で作成した。以前の用途へ戻す場合は、Piの電源を切ってSDをMacで開き、該当する設定ファイルの内容を `config.txt` に戻す。計算プログラムの世代は `FMATRIX0.BIN` と `FMATRIX1.BIN` の中で管理している。通常のUSB更新ではモニターと起動設定を変更しない。
 
 USB接続には電源専用の PWR IN の隣にある USB データ端子を使う。Macでの通常の接続先は `/dev/cu.usbmodemFMZERO11`。複数台ある場合は `-port` を指定する。ほかのプログラムで同じポートを開いたままにしない。
+
+### USBが認識されないとき
+
+復旧版は [DWC2のソフト切断](https://github.com/torvalds/linux/blob/v6.12/drivers/usb/dwc2/gadget.c) を使って接続開始を明示する。初回の構成に失敗すると、USBコントローラへ給電できている場合に限り約4.5秒ごとに最大4回再初期化する。ハブの給電は操作しない。正常な接続中には実行しない。
+
+緑のACT LEDは起動直後に点灯する。待機中は3秒ごとに次のパターンを繰り返す。短い点滅はその起動中に到達した最も進んだ段階を示す。長い行列積の最中はポーリングが止まり、LEDも途中で止まる。計算完了まで待ってから確認する。
+
+| 発光 | 状態 |
+|---|---|
+| 長めに1回（約0.75秒） | USB構成完了。Macで `build/fmctl status` を実行できる |
+| 短く1回（約0.12秒） | 起動したがUSB初期化が完了していない |
+| 短く2回 | USB初期化完了 |
+| 短く3回 | バスリセット受信 |
+| 短く4回 | 制御要求を受信 |
+| 短く5回 | アドレス設定要求を受信 |
+
+USB未構成時はUARTからも同じプロトコルを使える。GPIO14が送信、GPIO15が受信、115200 bps、8N1。実ボードで確認した通信はUSB、仮想機で確認した通信はUART。復旧版のSDへ切り替えた後に、第3世代の第14版が実機で起動し4方式すべての積が一致した。[保存と起動のログ](../results/pi-deploy.log)を参照。
 
 ## ビルド
 
@@ -16,7 +41,6 @@ Go 1.27.5、Homebrew LLVM 23 の clang と llvm-objcopy、LLD 20、QEMU 11.1.2 �
 mkdir -p build
 go build -buildvcs=false -o build/fmctl ./cmd/fmctl
 sh firmware/app.sh
-sh firmware/reboot.sh
 build/fmctl status
 build/fmctl check
 ```
@@ -25,20 +49,19 @@ build/fmctl check
 
 ## プログラム更新
 
+`install` は検証済みのSD上の内容を直ちに有効化する。通常の更新には再起動もケーブルの抜き差しも不要。同じターミナルから次の順で確認する。ベンチマークや分割転送中には別のプロセスからコマンドを送らない。
+
 ```sh
 build/fmctl ram
 build/fmctl check
 build/fmctl install
-build/fmctl status
-build/fmctl reboot
-# USBが再認識されてから
 build/fmctl status
 build/fmctl check
 ```
 
 - `ram` は即時実行用の置き換え。SDの世代番号とスロット番号は変わらない。電源を落とすと失われる。
 - `install` は、専用の2ファイルのうち現行版でない方に書き込み、内容を比較してから世代ヘッダを確定し、最後にCRCと全体を読み戻す。対象は計算アプリで、常駐モニター、ブート設定、旧 `kernel.img` は書き換えない。同じアプリも再インストールできるため、応答を失ったときは再送前に `status` で世代番号とCRCを確認する。
-- `reboot` は短い再起動用アプリをRAMだけに転送し、BCM2835ウォッチドッグでPiをリセットする。[LinuxのBCM2835ウォッチドッグ実装](https://github.com/torvalds/linux/blob/master/drivers/watchdog/bcm2835_wdt.c) も参照した。応答を失ったら、まず再認識を待って `status` を読む。104 Bの仮アプリのままなら再起動コマンドを再実行する。再起動アプリを `install` しない。
+- `reboot` は起動試験専用。最初のモニターで再起動後にUSBのアドレス設定が失敗した事例がある。抜き差しできない環境では使わない方がよい。`sh firmware/reboot.sh` で作る短い再起動用アプリをRAMだけに転送し、BCM2835ウォッチドッグでPiをリセットする。[LinuxのBCM2835ウォッチドッグ実装](https://github.com/torvalds/linux/blob/master/drivers/watchdog/bcm2835_wdt.c) も参照した。応答を失ったら、まず再認識を待って `status` を読む。104 Bの仮アプリのままなら通常の計算アプリを `ram` で読み直す。再起動アプリを `install` しない。
 - 計算アプリは0x01000000で動くARMコードで、上限は523,264 B。アプリに実行権限の制限はない。既知のソースからビルドしたものだけを使う。
 - `.local/update.key` とSDイメージはGit管理外。16バイトの更新用トークンを信頼できる場所に保管する。物理接続を前提としており、トークンはUSBで平文転送され、SD上でも読める。CRCは破損検出用。署名付きセキュアブートや秘匿通信は実装していない。信頼するMacだけにつなぐ。
 
@@ -64,8 +87,10 @@ build/fmctl check
 | 12 | wide / adaptive | 右辺を最大256列ずつ復元して全行で再利用 |
 | 13 | packed | wideと同じループの非圧縮対照 |
 | 14 | combined | 左辺の辞書と可逆な右辺を一度ずつ読み込む |
+| 15 | scaled8 | 2のべき乗の指数を3方向に分け、整数積の後に出力の指数を補正（第15版以降） |
 | 16 / 17 | RAM転送 / 再実行 | オフセット指定の分割送信・キャッシュ利用 |
 | 18 / 19 / 20 | 大容量転送 | 分割入力、計算、範囲指定の結果取得 |
+| 21 / 22 | dsp-slab / scaled8-slab | 深さ64の符号拡張を再利用する整数積（第16版以降） |
 
 `bench` は各方式の入力を最大8個のRAMスロット（1個8 MiB−8 B）に送信する。測定中は実行指示だけを送る。結果の全量照合は各方式の最初の1回。以降はチェックサムを照合する。スロットは全容量を事前に初期化せず、転送した範囲だけ書く。`large` を実行するとスロットは無効になる。
 
@@ -78,12 +103,12 @@ build/fmctl check
 - 計算量上限は 2³⁶ 積和、入力は圧縮後のヘッダ込みで129 MiB以下、出力は64 MiB以下。4096角の非圧縮2入力と出力もこの範囲。ファイルを使う最大寸法でのUSB実測とPi内生成の `large` による大規模計測は区別する。
 - 入力が8 MiB−8 Bを超える、応答が8 MiBを超える、積和数が20億を超える場合は大容量経路に切り替わる。`-stream` で明示指定も可能。USBで入力を最大4,064 Bずつ送ってからPiで1回計算し、出力を第14版では最大512 KiBずつ取得する。第10〜13版の場合は16 KiBずつ取得する。フラグメントのCRC、入力ID、位置、再構成した全体のチェックサムを確認する。計算結果の取得まで他のプログラムから操作を挟まない。アプリの更新と電源断で入力・出力は失われる。行列の一時保存にはSDを使わない。
 - 小さい要求はRAMスロット0へ分割送信し、通常の計算要求で結果を返す。大容量経路とRAMスロットは同じ領域の一部を共有する。通常の計算へ戻ると古いスロットを無効化する。`bench` は各スロットを使う前に送信し直す。
-- `-format auto` はまず符号付きバイトを試し、次に左辺が小さくなる辞書と右辺の可逆圧縮を試す。さらに可逆パネルが小さければ使い、どれも省メモリでなければ非圧縮の `stripe` に戻る。自動選択は最速保証を持たない。`-format memory` は `dsp, combined, adaptive, patch, fused, stripe` のうち利用可能な入力表現で最小のバイト数を選ぶ。Macでの準備時間とピークメモリは増える。出力は全てFP32。
-- 手動選択の `dense` は `vfp`、`dict` は `joined`、`compact` は `compact32` に対応。ほかは `stripe, packed, fused, combined, patch, dsp, wide, adaptive` を使える。入力が表現できない場合はエラーを返す。辞書表現の1グループは128代表が上限。
+- `-format auto` はまず符号付きバイトを試し、次に左辺が小さくなる辞書と右辺の可逆圧縮を試す。次に第15版以降で利用できる[3方向の倍率付きバイト表現](AXES.md)を試す。さらに可逆パネルが小さければ使い、どれも省メモリでなければ非圧縮の `stripe` に戻る。自動選択は最速保証を持たない。`-format memory` は `dsp, combined, scaled8, adaptive, patch, fused, stripe` のうち利用可能な入力表現で最小のバイト数を選ぶ。Macでの準備時間とピークメモリは増える。出力は全てFP32。
+- 手動選択の `dense` は `vfp`、`dict` は `joined`、`compact` は `compact32` に対応。ほかは `stripe, packed, fused, combined, patch, dsp, wide, adaptive, scaled8, dsp-slab, scaled8-slab` を使える。入力が表現できない場合はエラーを返す。辞書表現の1グループは128代表が上限。
 
 ## キャッシュ計測
 
-実機の `bench -pmu`（フラグはサブコマンドの前）は検証用の最初の実行のあと、結果省略フラグを2にする。第12版は40 Bの応答として従来の16 Bにサイクル数、データキャッシュのアクセス数とミス数、オーバーフロー、MIDR、キャッシュ種別を付ける。[ARM1176技術リファレンス](https://wiki.amperka.ru/_media/rpi%3Araspberry-pi-zero%3Abcm2835-arm1176jzf-s_reference-manual.pdf) と [Linux のARMv6 PMU定義](https://github.com/torvalds/linux/blob/v6.12/drivers/perf/arm_v6_pmu.c) のイベント0x0a、0x0bを参照した。PMU割込みは使わない。カウンターは32ビット。無効なサンプルは生ログに残し、計数値の集計から外す。計時とカウンター操作の境界には数命令分の差がある。仮想環境でこのフラグは使用しない。
+実機の `bench -pmu`（フラグはサブコマンドの前）は検証用の最初の実行のあと、結果省略フラグを2にする。第12版以降は40 Bの応答として従来の16 Bにサイクル数、データキャッシュのアクセス数とミス数、オーバーフロー、MIDR、キャッシュ種別を付ける。[ARM1176技術リファレンス](https://wiki.amperka.ru/_media/rpi%3Araspberry-pi-zero%3Abcm2835-arm1176jzf-s_reference-manual.pdf) と [Linux のARMv6 PMU定義](https://github.com/torvalds/linux/blob/v6.12/drivers/perf/arm_v6_pmu.c) のイベント0x0a、0x0bを参照した。PMU割込みは使わない。カウンターは32ビット。無効なサンプルは生ログに残し、計数値の集計から外す。計時とカウンター操作の境界には数命令分の差がある。仮想環境でこのフラグは使用しない。
 
 ## 復帰手順
 
@@ -95,7 +120,13 @@ build/fmctl check
 
 ```sh
 sh firmware/build.sh
+go build -buildvcs=false -o build/fmctl ./cmd/fmctl
 python3 tools/emulate.py
+python3 tools/virtual_test.py
+python3 tools/virtual.py check
 ```
 
 一時的なスパースファイルに仮想FAT32を作り、[QEMUのraspi0モデル](https://www.qemu.org/docs/master/system/arm/raspi.html) で検査する。UARTでモニターを操作し、キー拒否、RAM更新、SD更新、再起動後の選択、破損した新世代からの復帰を試す。実カードにはアクセスしない。QEMUの命令実行時間は[実機のサイクル時間を模擬しない](https://www.qemu.org/docs/master/devel/tcg-icount.html)のでベンチマークには使用していない。
+
+
+`tools/virtual.py` は専用の擬似端末だけを開き、通常と同じGoクライアントとARMコードを使う。実機が使えないときも、`build/fmctl` の代わりに `python3 tools/virtual.py` と書いて `status`、`check`、`mul` を試せる。仮想SDはコマンド終了時に消える。表示される時間は実機の性能データとして使えない。`virtual_test.py` は両方の転送経路とSDの更新を検査する。
