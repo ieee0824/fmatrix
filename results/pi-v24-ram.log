@@ -1,0 +1,8 @@
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+SD=1 slot=0 generation=3 app=42184 CRC=54b08630 sd_error=00000000 USB=1
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+mode=0 app=24 round trip 228.709µs device=6 us C= 7 10 15 22
+mode=1 app=24 round trip 230.417µs device=6 us C= 7 10 15 22
+mode=2 app=24 round trip 239.167µs device=15 us C= 7 10 15 22
+mode=3 app=24 round trip 259.125µs device=18 us C= 7 10 15 22
