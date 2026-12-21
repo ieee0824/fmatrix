@@ -12,6 +12,13 @@ import (
 	"strings"
 )
 
+var (
+	baseline  = flag.String("base", "vfp", "vfp or stripe")
+	control   = flag.String("control", "literal", "literal or scaled")
+	candidate = flag.String("candidate", "scaled", "scaled or fused")
+)
+var labels = map[string]string{"vfp": "VFP", "stripe": "32列VFP", "literal": "通常辞書", "scaled": "倍率共有", "fused": "一括合成"}
+
 type sample struct{ enc, us, size float64 }
 type series struct {
 	n, rounds                                                                             int
@@ -76,8 +83,16 @@ func read(files []string) ([]series, string) {
 		var size float64
 		for i := 0; i < len(rounds); i++ {
 			pair := rounds[i]
-			b, d, a := pair["vfp"], pair["literal"], pair["scaled"]
-			if len(pair) != 3 || b.us <= 0 || d.us <= 0 || a.us <= 0 || b.size != float64(n*n*4) || (i > 0 && size != a.size) {
+			b, d, a := pair[*baseline], pair[*control], pair[*candidate]
+			if len(pair) != len(rounds[0]) {
+				panic("partial round")
+			}
+			for name := range rounds[0] {
+				if pair[name].us <= 0 || labels[name] == "" {
+					panic("missing or unknown method")
+				}
+			}
+			if len(pair) < 3 || b.us <= 0 || d.us <= 0 || a.us <= 0 || b.size != float64(n*n*4) || (i > 0 && size != a.size) {
 				panic(fmt.Sprintf("invalid n=%d round=%d", n, i))
 			}
 			v = append(v, b.us)
@@ -102,18 +117,22 @@ func main() {
 	if flag.NArg() < 1 {
 		panic("pass paths to the large-mode CSV files")
 	}
+	if !slices.Contains([]string{"vfp", "stripe"}, *baseline) || !slices.Contains([]string{"scaled", "fused"}, *candidate) || !slices.Contains([]string{"literal", "scaled"}, *control) || *candidate == *control {
+		panic("bad comparison")
+	}
 	rows, fixture := read(flag.Args())
 	cfg := strings.Split(fixture, "/")
 	title := fmt.Sprintf("%d 列ごとに最大 %d 種の代表行", number(cfg[1]), number(cfg[0]))
+	base, ctrl, algorithm := labels[*baseline], labels[*control], labels[*candidate]
 	fmt.Printf("# 初代 Pi Zero 実測　%s\n\n", title)
-	fmt.Printf("入力シード %s、アプリ第%s版。時間はミリ秒、各列は中央値。初回は圧縮と積の合計。倍率は同じ回の比較対象の時間を倍率共有の時間で割った値。左辺の格納量は元の FP32 に対する割合。入力生成・検査・USB 転送を除く。\n\n", cfg[2], cfg[3])
-	fmt.Println("| 辺長 | 回数 | VFP | 通常辞書の積 | 通常辞書の初回 | 倍率共有の圧縮 | 倍率共有の積 | 倍率共有の初回 | 対VFP 初回 [最小–最大] | 対VFP 再利用 | 対通常辞書 初回 | 左辺の格納量 |")
+	fmt.Printf("入力シード %s、アプリ第%s版。時間はミリ秒、各列は中央値。初回は圧縮と積の合計。倍率は同じ回の比較対象の時間を%sの時間で割った値。左辺の格納量は元の FP32 に対する割合。入力生成・検査・USB 転送を除く。\n\n", cfg[2], cfg[3], algorithm)
+	fmt.Printf("| 辺長 | 回数 | %[1]s | %[2]sの積 | %[2]sの初回 | %[3]sの圧縮 | %[3]sの積 | %[3]sの初回 | 対%[1]s 初回 [最小–最大] | 対%[1]s 再利用 | 対%[2]s 初回 | 左辺の格納量 |\n", base, ctrl, algorithm)
 	fmt.Println("|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
 	for _, r := range rows {
 		fmt.Printf("| %d | %d | %.4f | %.4f | %.4f | %.4f | %.4f | %.4f | %.2f× [%.2f–%.2f] | %.2f× | %.2f× | %.2f%% |\n", r.n, r.rounds, r.base/1e3, r.literal/1e3, r.litCold/1e3, r.enc/1e3, r.warm/1e3, r.cold/1e3, r.ratio, r.low, r.high, r.warmRatio, r.litRatio, 100*r.bytes/(4*float64(r.n*r.n)))
 	}
 	if *path != "" {
-		draw(rows, *path, title)
+		draw(rows, *path, algorithm+" vs "+base+" ／ "+title)
 	}
 }
 func draw(data []series, path, title string) {
@@ -124,7 +143,7 @@ func draw(data []series, path, title string) {
  <rect width="960" height="482" rx="14" fill="#f6f8f9"/>
  <g font-family="system-ui,sans-serif" fill="#162d42">
  <text x="36" y="45" font-size="23" font-weight="700">行列が大きくなると、圧縮時間を回収できるか</text>
- <text x="36" y="73" font-size="14">初代 Raspberry Pi Zero 系 ／ 非圧縮 VFP に対する速度比 ／ %s</text>
+ <text x="36" y="73" font-size="14">初代 Raspberry Pi Zero 系 ／ %s</text>
  <g font-size="14" font-weight="600"><path d="M46 102h30" stroke="#146c80" stroke-width="4"/><text x="84" y="107">初回（圧縮込み）</text>
  <path d="M265 102h30" stroke="#ba5825" stroke-width="3" stroke-dasharray="6 3"/><text x="304" y="107">圧縮後の再利用</text></g>`, title)
 	limit := 2.
