@@ -123,13 +123,36 @@ func PackScaledBytes(a, b []float32, m, k, n int) (*ScaledBytes, bool) {
 	if min(m, k, n) <= 0 || max(m, k, n) > 8192 || !shape(a, m, k) || !shape(b, k, n) {
 		return nil, false
 	}
+	d := (k + 3) &^ 3
+	paddedRows := ((m + 1) &^ 1) + ((n + 1) &^ 1)
+	s := &ScaledBytes{m: m, k: k, n: n}
+	// Avoid allocating a full byte stream for general FP32 data.
+	for _, x := range [][]float32{a, b} {
+		for _, v := range x[:min(len(x), 32)] {
+			if math.Float32bits(v) != 0 {
+				if lo, hi := byteInterval(v); lo > hi {
+					return nil, false
+				}
+			}
+		}
+	}
+	if len(a)+len(b) >= 8192 {
+		s.e = predictAxes(a, b, m, k, n)
+		if s.e != nil {
+			s.data = make([]byte, paddedRows*d)
+			if s.certify(a, b, d) {
+				return s, true
+			}
+		}
+	}
 	e := byteExponents(a, b, m, k, n)
 	if e == nil {
 		return nil, false
 	}
-	d := (k + 3) &^ 3
-	paddedRows := ((m + 1) &^ 1) + ((n + 1) &^ 1)
-	s := &ScaledBytes{m: m, k: k, n: n, e: e, data: make([]byte, paddedRows*d)}
+	s.e = e
+	if s.data == nil {
+		s.data = make([]byte, paddedRows*d)
+	}
 	for i := range m {
 		for l, x := range a[i*k : (i+1)*k] {
 			s.data[byteIndex(i, l, d)] = scaledCode(x, int(e[i]-e[m+l]))
