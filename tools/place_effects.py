@@ -10,7 +10,7 @@ from placement import PLAN, PREFIX, WORK, analyze, at, labels, paths, records, s
 OP=0x31504d46
 
 
-def retries(rows,log):
+def retries(rows,log,opcode=OP):
     # op 16 uploads happen before the group's warmup. Map each repeated
     # calculation to its measurement by the host-side transaction window.
     bad=set()
@@ -20,7 +20,7 @@ def retries(rows,log):
         stamp,op=line.split(" +0000 UTC retry after serial timeout, op ")
         if op.startswith("16 index "):
             continue
-        if not re.fullmatch(f"{OP} index 0",op):
+        if not re.fullmatch(f"{opcode} index [0-7]",op):
             raise ValueError("unexpected retried request")
         t=datetime.fromisoformat(stamp[:26]).replace(tzinfo=timezone.utc)
         r,=[x for x in rows if at(x)-timedelta(microseconds=int(x["roundtrip_us"])+5000)<=t<=at(x)]

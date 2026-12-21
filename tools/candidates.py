@@ -71,8 +71,8 @@ def read_checks(log, kind, seed):
     return checked
 
 
-def check(name, rows, log):
-    kind, seed, shapes, methods = CASES[name]
+def check(name, rows, log, *, cases=CASES, version=27, families=INPUT_FAMILIES):
+    kind, seed, shapes, methods = cases[name]
     checked = read_checks(log, kind, seed)
     expected = list(shapes_of(shapes))
     if set(checked) != {(s, v) for s in expected for v in methods}:
@@ -84,7 +84,7 @@ def check(name, rows, log):
         m, k, n = shape
         method, j, us = r["method"], int(r["round"]), int(r["device_us"])
         if (shape not in expected or method not in methods or j not in range(-1, 6)
-                or r["kind"] != kind or r["version"] != "27" or int(r["reps"]) != 1
+                or r["kind"] != kind or r["version"] != str(version) or int(r["reps"]) != 1
                 or not 0 <= float(r["max_error"]) <= 2e-5 or us <= 0
                 or previous and at(previous) >= at(r)):
             raise ValueError(f"unexpected trial {name}, {shape}, {method}")
@@ -113,13 +113,13 @@ def check(name, rows, log):
             group = trials[s,j]
             if set(group) != set(methods) or j > 0 and j%2 and list(group) != list(reversed(trials[s,j-1])):
                 raise ValueError("missing method or order not reversed")
-        for family in INPUT_FAMILIES:
+        for family in families:
             if len({inputs[s,v][:3] for v in family if v in methods}) > 1:
                 raise ValueError("control and candidate do not consume identical input")
         for v in methods:
             if (v in INTEGER or kind == "diagonal") and int(checked[s,v]["different"]):
                 raise ValueError("integer product differs from correctly rounded reference")
-        if kind == "noisy":
+        if kind == "noisy" and version == 27:
             classes = [("packed", VFP, CODED), ("patch16", "patch16-combined")]
         elif set(methods) & set(PAIRS):
             classes = [INTEGER]
