@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from products import CASES, trials
-from usb_report import load, method, summarize
+from usb_report import load, read_plans, summarize
 
 
 class TestSummary(unittest.TestCase):
@@ -13,8 +13,7 @@ class TestSummary(unittest.TestCase):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.path = Path(temp.name) / "run.jsonl"
-        plans = [json.loads(line) for line in Path("results/plan-v20.jsonl").read_text().splitlines()]
-        self.plans = {(p["case"], method(p)): p for p in plans}
+        self.plans = read_plans()
 
     def sample(self, *names):
         records = []

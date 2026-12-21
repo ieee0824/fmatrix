@@ -30,6 +30,8 @@ class Case:
     rounds: int = 1
 
 
+IMAGES = ("packed", "packed+return", "affine8-slab+return", "csr8+return", "tile8-128+return")
+
 CASES = {
     "ram": Case("ram-8192", "blocks", 271, (8192, 8192, 1024), ("combined",)),
     "square": Case("square-4096", "blocks", 271, (4096, 4096, 4096), ("combined",)),
@@ -44,6 +46,9 @@ CASES = {
                    ("packed", "adaptive", "adaptive24"), 6),
     "scaled": Case("axes-512", "axes", 167, (512, 512, 512),
                    ("packed", "scaled8", "scaled8-slab"), 6),
+    "mnist": Case("mnist-1024", "mnist", 701, (1024, 784, 1024), IMAGES, 6),
+    "cross": Case("cross-1024", "mnist-cross", 701, (1024, 784, 1024), IMAGES, 6),
+    "gram": Case("gram-4096", "mnist", 701, (4096, 784, 4096), ("tile8-128+return",)),
 }
 
 
@@ -119,7 +124,7 @@ def run_case(name, dest, plan_client):
                     or record["output_bytes"] != 4*m*n or path.stat().st_size != 4*m*n
                     or not record["stream"] or not record["fits"]):
                 raise ValueError(record)
-            if case.kind in ("blocks", "chess") and record["max_normalized_error"] != 0:
+            if case.kind in ("blocks", "chess", "mnist", "mnist-cross") and record["max_normalized_error"] != 0:
                 raise ValueError("exact result expected")
             if name == "square" and record["checksum"] != "64465a80":
                 raise ValueError("disagreement with independent on-board sweep")
