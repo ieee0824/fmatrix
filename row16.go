@@ -183,15 +183,19 @@ func (a *Row16) unpack(dst []float32, narrow bool) {
 	if !shape(dst, a.m, a.k) {
 		panic("fmatrix: invalid Row16 destination")
 	}
+	a.unpackRows(dst, narrow, 0, a.m)
+}
+
+func (a *Row16) unpackRows(dst []float32, narrow bool, first, count int) {
 	var batch rowBatch
 	for rest, start := a.data, 0; len(rest) > 0; {
 		rest = batch.readFormat(rest, a.m, narrow)
-		for i := range a.m {
+		for i := range count {
 			p := i*a.k + start
 			for j, g := range batch.groups[:batch.num] {
 				var id int
 				var scale float32
-				pos := i*batch.num + j
+				pos := (first+i)*batch.num + j
 				if narrow {
 					id, scale = localCode(batch.refs[pos])
 				} else {

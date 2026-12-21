@@ -55,11 +55,30 @@ func (p *PatchLeft) split() (Row16, []byte) {
 // Unpack restores the original row-major A into dst. Multiplication and
 // right-side encoding never call this method.
 func (p *PatchLeft) Unpack(dst []float32) {
+	if !shape(dst, p.m, p.k) {
+		panic("fmatrix: invalid PatchLeft destination")
+	}
+	p.UnpackRows(dst, 0)
+}
+
+// UnpackRows restores a contiguous row interval starting at first.
+// The destination length must be a multiple of the input depth.
+// No other rows are materialized.
+func (p *PatchLeft) UnpackRows(dst []float32, first int) {
+	count := len(dst) / p.k
+	if len(dst)%p.k != 0 || first < 0 || first > p.m-count {
+		panic("fmatrix: invalid PatchLeft row interval")
+	}
+	if count == 0 {
+		return
+	}
 	a, corr := p.split()
-	a.unpack(dst, p.narrow)
+	a.unpackRows(dst, p.narrow, first, count)
 	for len(corr) > 0 {
 		id := binary.LittleEndian.Uint32(corr)
-		dst[int(id&65535)*p.k+int(id>>16)] += math.Float32frombits(binary.LittleEndian.Uint32(corr[4:]))
+		if row := int(id&65535) - first; uint(row) < uint(count) {
+			dst[row*p.k+int(id>>16)] += math.Float32frombits(binary.LittleEndian.Uint32(corr[4:]))
+		}
 		corr = corr[8:]
 	}
 }
