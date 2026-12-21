@@ -91,12 +91,21 @@ func encode(a []float32, m, k, width int, scaled, merge bool) *Dictionary {
 // A short signature is only a filter. Even a collision must pass a full
 // bitwise test. Exponent differences cancel multiplication by 2^s.
 func signature(x []float32, scaled bool) uint64 {
+	samples := [...]int{0, len(x) / 3, len(x) / 2, len(x) - 1}
 	base := uint32(0)
 	if scaled {
-		base = math.Float32bits(x[0]) & 0xff800000
+		// Zero has no exponent to anchor the signature. Pick the first
+		// nonzero sample, so proportional rows with leading zeros collide
+		// as intended. The full bitwise comparison still checks signed zeros.
+		for _, j := range samples {
+			if u := math.Float32bits(x[j]); u<<1 != 0 {
+				base = u & 0xff800000
+				break
+			}
+		}
 	}
 	h := uint64(1469598103934665603)
-	for _, j := range [...]int{0, len(x) / 3, len(x) / 2, len(x) - 1} {
+	for _, j := range samples {
 		u := math.Float32bits(x[j])
 		if scaled {
 			if u<<1 == 0 {
