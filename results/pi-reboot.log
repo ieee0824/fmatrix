@@ -1,0 +1,11 @@
+SD=1 slot=1 generation=2 app=5456 CRC=dff3a4f9 sd_error=00000000 USB=1
+SD=1 slot=1 generation=2 app=104 CRC=e52ef596 sd_error=00000000 USB=1
+i/o timeout
+SD=1 slot=1 generation=2 app=104 CRC=e52ef596 sd_error=00000000 USB=1
+SD=1 slot=1 generation=2 app=104 CRC=e52ef596 sd_error=00000000 USB=1
+Pi watchdog reboot requested
+SD=1 slot=1 generation=2 app=5456 CRC=dff3a4f9 sd_error=00000000 USB=1
+mode=0 USB round trip 240.833µs device=4 us C= 7 10 15 22
+mode=1 USB round trip 224.625µs device=4 us C= 7 10 15 22
+mode=2 USB round trip 216.209µs device=9 us C= 7 10 15 22
+mode=3 USB round trip 244.375µs device=10 us C= 7 10 15 22
