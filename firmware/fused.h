@@ -52,7 +52,8 @@ extern void gather8(float *, const gather_source *, u32, u32, u32, u32);
 // stays in VFP registers across the whole batch, including unrelated IDs.
 // Each group retains its own independent sign and scale. The wire format
 // and group order match dictionary(), so the two can be checked directly.
-static int fused(float *c, const u32 *src, const u32 *end, const float *b, u32 m, u32 k, u32 n) {
+static int fuse_panels(float *c, const u32 *src, const u32 *end, const float *b, u32 m, u32 k,
+                       u32 n, const byte *packed, const byte *limit) {
   float tables[128 * NR], right[KR * NR], left[MR * KR];
   source_group groups[16];
   gather_source refs[16];
@@ -70,7 +71,7 @@ static int fused(float *c, const u32 *src, const u32 *end, const float *b, u32 m
       for (u32 i = 0; i < m; i++)
         if ((ids[i] & 65535) >= r)
           return 0;
-      groups[num] = (source_group){d, r, (const float *)(src + 2), b + p * n};
+      groups[num] = (source_group){d, r, (const float *)(src + 2), b ? b + p * n : 0};
       refs[num] = (gather_source){ids, tables + rows * NR};
       rows += r;
       num++;
@@ -85,7 +86,12 @@ static int fused(float *c, const u32 *src, const u32 *end, const float *b, u32 m
         float *t = refs[g].values;
         for (u32 z = 0; z < x.d; z += KR) {
           u32 d = small(KR, x.d - z);
-          pack_right(right, x.b + z * n + j, d, w, n);
+          if (packed) {
+            packed = expand(right, d * w, packed, limit);
+            if (!packed)
+              return 0;
+          } else
+            pack_right(right, x.b + z * n + j, d, w, n);
           if (d == x.d) {
             fast_tile(t, x.a, right, x.r, d, w, w);
           } else {
@@ -118,7 +124,23 @@ static int fused(float *c, const u32 *src, const u32 *end, const float *b, u32 m
         }
     }
   }
-  return src == end;
+  return src == end && packed == limit;
+}
+
+static int fused(float *c, const u32 *src, const u32 *end, const float *b, u32 m, u32 k, u32 n) {
+  return fuse_panels(c, src, end, b, m, k, n, 0, 0);
+}
+
+// The Go encoder orders B as batch, output column panel, group, depth.
+// The same 128-row budget fixes batch boundaries on both sides.
+static int combined(float *c, const byte *src, const byte *end, u32 m, u32 k, u32 n) {
+  if (end - src < 4)
+    return 0;
+  u32 size = *(const u32 *)src;
+  src += 4;
+  if ((size & 3) || size >= (u32)(end - src))
+    return 0;
+  return fuse_panels(c, (const u32 *)src, (const u32 *)(src + size), 0, m, k, n, src + size, end);
 }
 
 // Sparse corrections are (row << 16 | column, delta bits). The dense
