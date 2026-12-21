@@ -1,0 +1,13 @@
+SD=1 slot=1 generation=2 app=17008 CRC=5184fa95 sd_error=00000000 USB=1
+2026-12-21T14:23:19Z n=2048 round=0 method=fused
+2026-12-21T14:23:24Z n=2048 round=0 method=stripe
+2026-12-21T14:24:04Z n=2048 round=0 method=literal-fused
+2026-12-21T14:24:10Z n=2048 round=1 method=literal-fused
+2026-12-21T14:24:16Z n=2048 round=1 method=stripe
+2026-12-21T14:24:57Z n=2048 round=1 method=fused
+2026-12-21T14:25:01Z n=4096 round=0 method=stripe
+2026-12-21T14:30:12Z n=4096 round=0 method=literal-fused
+2026-12-21T14:30:49Z n=4096 round=0 method=fused
+2026-12-21T14:31:12Z n=4096 round=1 method=fused
+2026-12-21T14:31:34Z n=4096 round=1 method=literal-fused
+2026-12-21T14:32:11Z n=4096 round=1 method=stripe

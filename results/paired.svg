@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 482" width="960" height="482" role="img" aria-label="初代Pi Zero上の倍率共有辞書とVFPの比較">
+ <rect width="960" height="482" rx="14" fill="#f6f8f9"/>
+ <g font-family="system-ui,sans-serif" fill="#162d42">
+ <text x="36" y="45" font-size="23" font-weight="700">行列が大きくなると、圧縮時間を回収できるか</text>
+ <text x="36" y="73" font-size="14">初代 Raspberry Pi Zero 系 ／ 一括合成 vs 32列VFP ／ 64 列ごとに最大 8 種の代表行</text>
+ <g font-size="14" font-weight="600"><path d="M46 102h30" stroke="#146c80" stroke-width="4"/><text x="84" y="107">初回（圧縮込み）</text>
+ <path d="M265 102h30" stroke="#ba5825" stroke-width="3" stroke-dasharray="6 3"/><text x="304" y="107">圧縮後の再利用</text></g>
+<path d="M70 389.00 H924" stroke="#d5dfe5"/><text x="58" y="393.00" text-anchor="end" font-size="13">0×</text>
+<path d="M70 369.69 H924" stroke="#d5dfe5"/><text x="58" y="373.69" text-anchor="end" font-size="13">2×</text>
+<path d="M70 350.38 H924" stroke="#d5dfe5"/><text x="58" y="354.38" text-anchor="end" font-size="13">4×</text>
+<path d="M70 331.08 H924" stroke="#d5dfe5"/><text x="58" y="335.08" text-anchor="end" font-size="13">6×</text>
+<path d="M70 311.77 H924" stroke="#d5dfe5"/><text x="58" y="315.77" text-anchor="end" font-size="13">8×</text>
+<path d="M70 292.46 H924" stroke="#d5dfe5"/><text x="58" y="296.46" text-anchor="end" font-size="13">10×</text>
+<path d="M70 273.15 H924" stroke="#d5dfe5"/><text x="58" y="277.15" text-anchor="end" font-size="13">12×</text>
+<path d="M70 253.85 H924" stroke="#d5dfe5"/><text x="58" y="257.85" text-anchor="end" font-size="13">14×</text>
+<path d="M70 234.54 H924" stroke="#d5dfe5"/><text x="58" y="238.54" text-anchor="end" font-size="13">16×</text>
+<path d="M70 215.23 H924" stroke="#d5dfe5"/><text x="58" y="219.23" text-anchor="end" font-size="13">18×</text>
+<path d="M70 195.92 H924" stroke="#d5dfe5"/><text x="58" y="199.92" text-anchor="end" font-size="13">20×</text>
+<path d="M70 176.62 H924" stroke="#d5dfe5"/><text x="58" y="180.62" text-anchor="end" font-size="13">22×</text>
+<path d="M70 157.31 H924" stroke="#d5dfe5"/><text x="58" y="161.31" text-anchor="end" font-size="13">24×</text>
+<path d="M70 138.00 H924" stroke="#d5dfe5"/><text x="58" y="142.00" text-anchor="end" font-size="13">26×</text>
+<path d="M70 379.35 H924" stroke="#8299a5" stroke-dasharray="3 4"/><text x="58" y="383.35" text-anchor="end" font-size="12">1×</text>
+<text x="79.00" y="413" text-anchor="middle" font-size="13">8</text>
+<circle cx="79.00" cy="379.35" r="4" fill="#ba5825"/>
+<text x="122.63" y="413" text-anchor="middle" font-size="13">16</text>
+<circle cx="122.63" cy="381.36" r="4" fill="#ba5825"/>
+<text x="166.26" y="413" text-anchor="middle" font-size="13">20</text>
+<circle cx="166.26" cy="373.36" r="4" fill="#ba5825"/>
+<text x="209.89" y="413" text-anchor="middle" font-size="13">24</text>
+<circle cx="209.89" cy="371.22" r="4" fill="#ba5825"/>
+<text x="253.53" y="413" text-anchor="middle" font-size="13">28</text>
+<circle cx="253.53" cy="364.50" r="4" fill="#ba5825"/>
+<text x="297.16" y="413" text-anchor="middle" font-size="13">32</text>
+<circle cx="297.16" cy="364.10" r="4" fill="#ba5825"/>
+<text x="340.79" y="413" text-anchor="middle" font-size="13">36</text>
+<circle cx="340.79" cy="357.35" r="4" fill="#ba5825"/>
+<text x="384.42" y="413" text-anchor="middle" font-size="13">40</text>
+<circle cx="384.42" cy="359.02" r="4" fill="#ba5825"/>
+<text x="428.05" y="413" text-anchor="middle" font-size="13">48</text>
+<circle cx="428.05" cy="353.96" r="4" fill="#ba5825"/>
+<text x="471.68" y="413" text-anchor="middle" font-size="13">64</text>
+<circle cx="471.68" cy="342.16" r="4" fill="#ba5825"/>
+<text x="515.32" y="413" text-anchor="middle" font-size="13">96</text>
+<circle cx="515.32" cy="319.11" r="4" fill="#ba5825"/>
+<text x="558.95" y="413" text-anchor="middle" font-size="13">128</text>
+<circle cx="558.95" cy="304.32" r="4" fill="#ba5825"/>
+<text x="602.58" y="413" text-anchor="middle" font-size="13">192</text>
+<circle cx="602.58" cy="269.34" r="4" fill="#ba5825"/>
+<text x="646.21" y="413" text-anchor="middle" font-size="13">256</text>
+<circle cx="646.21" cy="238.60" r="4" fill="#ba5825"/>
+<text x="689.84" y="413" text-anchor="middle" font-size="13">384</text>
+<circle cx="689.84" cy="211.57" r="4" fill="#ba5825"/>
+<text x="733.47" y="413" text-anchor="middle" font-size="13">512</text>
+<circle cx="733.47" cy="213.98" r="4" fill="#ba5825"/>
+<text x="777.11" y="413" text-anchor="middle" font-size="13">768</text>
+<circle cx="777.11" cy="151.46" r="4" fill="#ba5825"/>
+<text x="820.74" y="413" text-anchor="middle" font-size="13">1024</text>
+<circle cx="820.74" cy="142.06" r="4" fill="#ba5825"/>
+<text x="864.37" y="413" text-anchor="middle" font-size="13">2048</text>
+<circle cx="864.37" cy="157.51" r="4" fill="#ba5825"/>
+<text x="908.00" y="413" text-anchor="middle" font-size="13">4096</text>
+<circle cx="908.00" cy="147.52" r="4" fill="#ba5825"/>
+<polyline points="79.00,379.35 122.63,381.36 166.26,373.36 209.89,371.22 253.53,364.50 297.16,364.10 340.79,357.35 384.42,359.02 428.05,353.96 471.68,342.16 515.32,319.11 558.95,304.32 602.58,269.34 646.21,238.60 689.84,211.57 733.47,213.98 777.11,151.46 820.74,142.06 864.37,157.51 908.00,147.52 " stroke="#ba5825" stroke-width="3" stroke-dasharray="7 4" fill="none"/>
+<circle cx="79.00" cy="384.02" r="4" fill="#146c80"/>
+<circle cx="122.63" cy="384.41" r="4" fill="#146c80"/>
+<circle cx="166.26" cy="377.76" r="4" fill="#146c80"/>
+<circle cx="209.89" cy="380.76" r="4" fill="#146c80"/>
+<circle cx="253.53" cy="373.13" r="4" fill="#146c80"/>
+<circle cx="297.16" cy="377.74" r="4" fill="#146c80"/>
+<circle cx="340.79" cy="369.34" r="4" fill="#146c80"/>
+<circle cx="384.42" cy="375.44" r="4" fill="#146c80"/>
+<circle cx="428.05" cy="373.11" r="4" fill="#146c80"/>
+<circle cx="471.68" cy="368.43" r="4" fill="#146c80"/>
+<circle cx="515.32" cy="356.10" r="4" fill="#146c80"/>
+<circle cx="558.95" cy="346.42" r="4" fill="#146c80"/>
+<circle cx="602.58" cy="331.06" r="4" fill="#146c80"/>
+<circle cx="646.21" cy="313.65" r="4" fill="#146c80"/>
+<circle cx="689.84" cy="289.38" r="4" fill="#146c80"/>
+<circle cx="733.47" cy="279.66" r="4" fill="#146c80"/>
+<circle cx="777.11" cy="234.43" r="4" fill="#146c80"/>
+<circle cx="820.74" cy="216.71" r="4" fill="#146c80"/>
+<circle cx="864.37" cy="196.59" r="4" fill="#146c80"/>
+<circle cx="908.00" cy="170.70" r="4" fill="#146c80"/>
+<polyline points="79.00,384.02 122.63,384.41 166.26,377.76 209.89,380.76 253.53,373.13 297.16,377.74 340.79,369.34 384.42,375.44 428.05,373.11 471.68,368.43 515.32,356.10 558.95,346.42 602.58,331.06 646.21,313.65 689.84,289.38 733.47,279.66 777.11,234.43 820.74,216.71 864.37,196.59 908.00,170.70 " stroke="#146c80" stroke-width="3" stroke-dasharray="none" fill="none"/>
+<text x="493" y="438" font-size="13" text-anchor="middle">正方行列の辺長（要素数）</text>
+ <text x="36" y="466" font-size="12" fill="#40586c">同じ回の時間比の中央値。入力生成・検証・USB 転送を除く。1× 未満では非圧縮が高速。一般のランダム行列には適用できない。</text></g></svg>
