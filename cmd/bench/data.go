@@ -60,6 +60,20 @@ func (p problem) compressed(l []method, rng *rand.Rand) []method {
 		}
 		build := func() *fm.Dictionary { return op.fn(p.a, m, k, w) }
 		d := build()
+		if op.name == "joined" {
+			var work fm.DictionaryWorkspace
+			l = append(l, method{"bounded", func() { work.Mul(p.c, d, p.b, n) }, 1})
+			if small, ok := d.PackRow16(); ok {
+				fmt.Fprintf(os.Stderr, " row16[%dB]", small.Bytes())
+				l = append(l, method{"row16", func() { work.MulRow16(p.c, small, p.b, n) }, 1}, method{"row16-cold", func() {
+					q, yes := build().PackRow16()
+					if !yes {
+						panic("inconsistent Row16 packing")
+					}
+					work.MulRow16(p.c, q, p.b, n)
+				}, 1})
+			}
+		}
 		fmt.Fprintf(os.Stderr, " %s[%dB,%dg,%dr]", op.name, d.Bytes(), d.Groups(), d.Rows())
 		l = append(l, method{op.name, func() { d.Mul(p.c, p.b, n) }, 1}, method{op.name + "-cold", func() { build().Mul(p.c, p.b, n) }, 1})
 	}
