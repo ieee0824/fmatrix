@@ -8,6 +8,7 @@
 - [GEMMFIP](https://arxiv.org/abs/2302.08417) は初回計算とパッキングを融合する。今回は詰め替えの費用を分離できるよう、Macで直接参照と常時パッキングを比較した。小行列の端処理では [BLASFEO](https://publications.syscop.de/Frison2018.pdf) と [IrGEMM](https://cunyangwei.github.io/files/IrGEMM.pdf) も参照した。
 - [Huangら, Strassen’s Algorithm Reloaded](https://jianyuhuang.com/papers/sc16.pdf) は和と差をカーネル側に組み込む。比較用の実装は教科書通りに一段だけ分割し、再利用バッファ上で7つの積と加減算を実行する。融合最適化されたStrassenの性能上限は示さない。
 - [ElgoharyらのCompressed Linear Algebra](https://research.ibm.com/publications/compressed-linear-algebra-for-largescale-machine-learning) と [Baunsgaard・BoehmのAWARE](https://mboehm7.github.io/resources/sigmod2023a.pdf) は、列の組を辞書化し、同じ値の組の演算を共有する。今回の literal は同じ考え方の自前実装。SystemDS自体との比較ではない。
+- [Oppelstrupの共通部分式の除去](https://doi.org/10.1016/j.jcp.2013.03.042) と [Ferraginaらの文法圧縮](https://dkppl.de/bin/paper/vldb22improving.pdf) も、行列とベクトルの積で反復部分を共有する。列の並べ替えも既存の研究対象である。ここでは右辺が複数列の状況で、共有した結果を一度に何列・何行ずつ参照できるかを初代Zeroで比較した。両論文の実装との速度比較は行っていない。
 - [T-MAC](https://arxiv.org/abs/2407.00088) と [CMSIS-NN](https://arxiv.org/abs/1801.06601) では低ビット表現での積を調べた。符号付きバイトで正確に表せる場合を出発点に、[倍率の移動](AXES.md) や [原点補正、非ゼロ位置の共有](PIXELS.md) へ対象を広げた。[ARMv6の命令体系](https://www.scs.stanford.edu/~zyedidia/docs/arm/extras/annot/armv6.annot.pdf) を踏まえ、NEONが使えない初代Zeroで符号拡張と二重積和を利用した。
 
 ## 1. 代表行を倍率付きで共有する
@@ -204,6 +205,8 @@ FP32入力を64個ずつ可逆圧縮しても、積和の前に行と列を並�
 ## 12. 辞書積とまばらな差分で右辺の展開を共有する
 
 [低ランク成分と疎な成分の和](https://www.sciencedirect.com/science/article/pii/S106352032300009X)は既知の行列表現である。今回の実験では代表行と倍率が見つかり、かつ差分が正確に表せるときにこの構造を使う。特異値を切り捨てる近似や一般の低ランク分解は行わない。
+
+[AWAREの4.2節](https://baunsgaard.github.io/assets/pdf/AWARE.pdf#page=9)の右行列積では、辞書と右辺の積を先に計算し、その結果をインデックスに応じて出力へ分配する。ここで試す工夫は、同じ出力に二進倍率と少数の正確な差分も反映できるように、両者を運ぶ順番と使う右辺の範囲をそろえることにある。共通の積を一度だけ求める原理自体は既知である。
 
 列区間 g の左辺を A_g = S_g D_g + E_g と書く。D_g は代表行、S_g は各行の参照と二進倍率、E_g は変更点。右辺の対応行を B_g とすると、実数演算では分配法則から
 
