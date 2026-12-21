@@ -45,6 +45,17 @@ func TestClockSensitivity(t *testing.T) {
 	if r[3] != "adaptive" || r[9] != "4.0000" || r[14] != "2" || r[20] != "2" || r[21] != "2.4000" || r[22] != "1" || r[23] != "2.0000" || r[24] != "2.0000" || r[25] != "6.0000" {
 		t.Fatal(r)
 	}
+	// Preordered panels still carry FP32 coefficients. A compressed
+	// panel must not be eligible as an uncompressed reference.
+	for method, base := range map[string]string{"panel4": "panel4", "panel4-24": "packed"} {
+		write(strings.ReplaceAll(warm+first+second, "adaptive", method))
+		out.Reset()
+		process(&out, path)
+		rows, err := csv.NewReader(&out).ReadAll()
+		if err != nil || len(rows) != 2 || rows[0][8] != base || rows[1][8] != base {
+			t.Fatal(rows, err)
+		}
+	}
 	sameOrder := strings.ReplaceAll(first, ",2,2,2,0,", ",2,2,2,1,")
 	for _, bad := range []string{first, warm, warm + first + first, warm + second, warm + first + row(1, "packed", 100, 1000, 0), warm + strings.Replace(first, ",ab,", ",cd,", 1), warm + strings.Replace(first, ",14,", ",17,", 1),
 		warm + first + sameOrder, warm + strings.Replace(first, ",1,adaptive,", ",0,adaptive,", 1),

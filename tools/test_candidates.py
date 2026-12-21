@@ -4,6 +4,7 @@ from pathlib import Path
 import unittest
 
 from candidates import CASES, check, match_plan, records, shapes_of
+from paired_effects import effects
 
 
 class CandidateChecks(unittest.TestCase):
@@ -37,9 +38,27 @@ class CandidateChecks(unittest.TestCase):
             rows,log = self.sample(name)
             match_plan(name, rows, self.plan)
             stats = list(check(name,rows,log))
+            for comparison in effects(name,rows):
+                self.assertEqual(comparison[6:15], ("1.000000",)*9)
             self.assertEqual(len(stats)*7, len(rows))
             count += len(stats)
         self.assertEqual(count,len(self.plan))
+
+    def test_two_orders(self):
+        rows, _ = self.sample("mnist")
+        # Artificial 2x acceleration together with a 4x penalty for a
+        # method appearing in the first position of a two-method pair.
+        for r in rows:
+            early = int(r["round"]) % 2 == 0
+            if r["method"] == "pair8":
+                r["device_us"] = "8000" if early else "2000"
+            if r["method"] == "pair8-match":
+                r["device_us"] = "1000" if early else "4000"
+        pair, = [row for row in effects("mnist",rows) if row[4:6] == ("pair8","pair8-match")]
+        self.assertEqual(set(pair[9:11]), {"0.500000", "8.000000"})
+        self.assertEqual(pair[11:14], ("2.000000",)*3)
+        with self.assertRaises(ValueError):
+            list(effects("mnist", rows[:-1]))
 
     def test_rejections(self):
         name = "diagonal"
