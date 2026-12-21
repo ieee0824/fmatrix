@@ -15,6 +15,7 @@ from tempfile import TemporaryDirectory
 
 
 RELEASES = {
+    30: "9cd30395d9a5abcd9bfe58d4d39d91bcf03c85149b126d745b98194705309be6",
     27: "a13b25ef6fed9ddd19b4cb4966ce059092c7b74e1157af97adc11f4aab5b477a",
     28: "08826881cb2d441dc69b3c8e32666d8a743ead9d53a0afc226a5fb734d59a432",
     29: "69a6b7f5f26febc6ecb234ba0497f2a988af9b68bea2a1a674d45e291ecedd4f",
@@ -25,6 +26,7 @@ FLAGS = ("--target=arm-none-eabi", "-mcpu=arm1176jzf-s", "-mfpu=vfp")
 SELECTED = {"run": {"compute", "packed_result"}, "compute": {"patch16"}}
 ASM = {"outer", "gather8", "gather16", "ref16_vector", "ref16_pipeline",
        "ref8_scalar", "ref8_vector", "ref8_pipeline"}
+ASM.update(f"ref{width}_{hint}" for width in (8,16) for hint in ("nop", "out", "ids", "both"))
 
 
 def build(folder, version=27):
@@ -113,7 +115,12 @@ if __name__ == "__main__":
     plan = json.loads(args.plan.read_text())
     peak = max(r["encoded_bytes"]+24+r["output_bytes"] for r in plan["tiles"])
     mode = plan["tiles"][0]["mode"]
-    if (mode not in (54,56) or mode == 56 and args.version < 29 or
+    modes = {54}
+    if args.version >= 29:
+        modes |= {56, 57, 58, 59, 60}
+    if args.version >= 30:
+        modes.update(range(61,83))
+    if (mode not in modes or
             peak != plan["max_request_plus_product_bytes"] or any(
                 r["mode"] != mode or not r["stream"] for r in plan["tiles"])):
         raise ValueError("expected a supported streamed patch plan")

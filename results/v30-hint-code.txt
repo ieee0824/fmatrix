@@ -1,0 +1,9 @@
+ref8_nop address=0100dd20 size=228 slots=e320f000,e320f000
+ref8_out address=0100de20 size=228 slots=f7d0f105,e320f000
+ref8_ids address=0100df20 size=228 slots=e320f000,f7d2f004
+ref8_both address=0100e020 size=228 slots=f7d0f105,f7d2f004
+ref16_nop address=0100e120 size=208 slots=e320f000,e320f000
+ref16_out address=0100e200 size=208 slots=f7d0f105,e320f000
+ref16_ids address=0100e2e0 size=208 slots=e320f000,f7d2f084
+ref16_both address=0100e3c0 size=208 slots=f7d0f105,f7d2f084
+PASS same row guard, instruction lengths, matched non-hint words and scale table

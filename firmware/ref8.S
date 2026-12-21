@@ -26,7 +26,7 @@
  .endif
 .endm
 
-.macro refkernel name,narrow,vector,pipeline
+.macro refkernel name,narrow,vector,pipeline,hint=-1
 .align 5
 .global \name
 .type \name,%function
@@ -45,6 +45,27 @@
   vmsr fpscr,r9
  .endif
 1:
+ .if \hint >= 0
+  @ Match code size and control flow in all four arms. No hint
+  @ targets an address after the last output row or reference.
+  cmp r3,#1
+  beq 7f
+  .if \hint & 1
+   pld [r0,r5,lsl #2]
+  .else
+   nop
+  .endif
+  .if \hint & 2
+   .if \narrow
+    pld [r2,r4]
+   .else
+    pld [r2,r4,lsl #1]
+   .endif
+  .else
+   nop
+  .endif
+7:
+ .endif
  vldmia r0,{s8-s15}
  .if \narrow
   mov r7,r1
@@ -104,6 +125,14 @@ refkernel ref16_pipeline,0,1,1
 refkernel ref8_scalar,1,0,0
 refkernel ref8_vector,1,1,0
 refkernel ref8_pipeline,1,1,1
+refkernel ref8_nop,1,1,1,0
+refkernel ref8_out,1,1,1,1
+refkernel ref8_ids,1,1,1,2
+refkernel ref8_both,1,1,1,3
+refkernel ref16_nop,0,1,1,0
+refkernel ref16_out,0,1,1,1
+refkernel ref16_ids,0,1,1,2
+refkernel ref16_both,0,1,1,3
 .ltorg
 .align 5
 .Lscales:

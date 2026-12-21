@@ -109,7 +109,7 @@ def testapp(p):
  version=unpack(call(p,2,words(0,1,1,1,1,0,0,0)))[3]
  if version>=29:
   from patch8_test import verify_patch8
-  verify_patch8(call,p)
+  verify_patch8(call,p,version)
   from reuse_test import verify_panel_keep
   verify_panel_keep(call,p)
  if version>=28:

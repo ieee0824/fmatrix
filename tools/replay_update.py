@@ -46,7 +46,7 @@ def replay(version):
         image = Path(folder) / "test.img"
         makecard(image)
         slot_image(image, 0, 3, before)
-        if version in (28, 29):
+        if version in (28, 29, 30):
             # A private clone of the current generation 5/4 layout. The
             # recovery monitor itself stays on the original v14 release.
             stable = Path("build/app-v27.bin").read_bytes()
@@ -80,7 +80,7 @@ def replay(version):
             read_slot(image, 0, 5, stable)
             print("PASS QEMU RAM-only rollback, alternate slot commit, generation 6 cold boot and v27 fallback")
             return
-        if version > 29:
+        if version > 30:
             raise ValueError("add the current deployed slot layout before replaying a later update")
         if version >= 26:
             # This is the layout of the physical card after the v25 install.

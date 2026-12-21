@@ -46,7 +46,7 @@ static u32 keep_left(const u32 *x, u32 len, u32 *out) {
   u32 *q = (u32 *)BULK_INPUT;
   u32 id = x[1], prev = x[2], total = x[3], pos = x[4];
   u32 mode = x[5], m = x[6], k = x[7], n = x[8];
-  int patch = mode >= 53 && mode <= 60;
+  int patch = mode >= 53 && mode <= PATCH_LAST;
   if (!(patch || mode == 50 || mode == 51 || mode == 14 || mode == 25 || mode == 23 || mode == 37 || mode == 38 ||
         (mode >= 45 && mode <= 49)) ||
       !m || !k || !n || m > 8192 || k > 8192 || n > 8192 || m * n > BULK_OUT / 4 ||

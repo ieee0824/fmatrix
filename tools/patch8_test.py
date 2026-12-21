@@ -55,7 +55,7 @@ def operands(m,widths,n,all_codes=False):
     return book8,book16,corr,raw,coded,expected
 
 
-def verify_patch8(call,proc):
+def verify_patch8(call,proc,version=29):
     cases=[(3,[3],9,False)]
     if not getattr(verify_patch8,"checked",False):
         cases.extend([(256,[1],8,True),(1,[2],1,False),(3,[5]*2,16,False),
@@ -64,17 +64,20 @@ def verify_patch8(call,proc):
     for m,widths,n,all_codes in cases:
         k=sum(widths)
         book8,book16,corr,raw,coded,expected=operands(m,widths,n,all_codes)
-        for mode in (53,54,55,56,57,58,59,60):
-            book=book8 if mode in (55,56,59,60) else book16
+        panels=b"".join(expected[4*(i*n+j):4*(i*n+min(j+8,n))]
+                        for j in range(0,n,8) for i in range(m))
+        for mode in range(53,83 if version>=30 else 61):
+            wanted=panels if mode>=69 else expected
+            book=book8 if mode in (55,56,59,60,61,62,63,64,69,71,72,73,74,79,81) else book16
             right=raw if mode in (53,55) else coded
             head=words(mode,m,k,n,2,0,len(book),len(corr)//8)
             data=head+book+corr+right
             # Signed zero has no numerical impact on the matrix product.
             ans=call(proc,2,data)
-            if ans[16:]!=expected:
+            if ans[16:]!=wanted:
                 from struct import unpack
                 x=unpack(f"<{m*n}f",ans[16:])
-                y=unpack(f"<{m*n}f",expected)
+                y=unpack(f"<{m*n}f",wanted)
                 assert x==y, (mode,m,k,n,next((i,u,v) for i,(u,v) in enumerate(zip(x,y)) if u!=v))
             call(proc,2,data[:-1],4)
             call(proc,2,data+bytes(1),4)
@@ -87,6 +90,8 @@ def verify_patch8(call,proc):
                 bad=bytearray(book)
                 bad[4:8]=words(9<<16|3)
                 call(proc,2,head+bad+corr+right,4)
+        if version>=30:
+            call(proc,2,words(83)+data[4:],4)
         # Confirm that vector length did not leak into scalar arithmetic.
         ident=words(0,2,2,2,1,0)+pack("<8f",1,2,3,4,1,2,3,4)
         assert call(proc,2,ident)[16:]==pack("<4f",7,10,15,22)

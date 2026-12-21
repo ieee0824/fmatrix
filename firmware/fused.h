@@ -59,6 +59,9 @@ extern void gather8(float *, const gather_source *, u32, u32, u32, u32);
 static int fuse_stream(float *c, const u32 *src, const u32 *end, const float *b, u32 m, u32 k,
                        u32 n, const byte *packed, const byte *limit, int row16, totals *stats,
                        const u32 *corr, const u32 *cend) {
+  u32 hint = row16 / HINT_STEP;
+  int panel_order = row16 & PANEL_ORDER;
+  row16 &= 7;
   int narrow = row16 >= ROW8_SCALAR;
   float tables[128 * NR], right[KR * NR], left[MR * KR];
   source_group groups[16];
@@ -121,6 +124,11 @@ static int fuse_stream(float *c, const u32 *src, const u32 *end, const float *b,
       if (stats && !(j & 255))
         profile_slice(stats, 1);
       u32 w = small(NR, n - j);
+      // Every C fragment belongs to just one 8-column panel, including
+      // the unpadded tail. The sparse correction and table gather use
+      // the same address on every depth pass, with no second output.
+      float *panel = c + (panel_order ? j * m : j);
+      u32 stride = panel_order ? w : n;
       clear(tables, rows * NR);
       next = corr;
       u32 depth = start;
@@ -144,7 +152,7 @@ static int fuse_stream(float *c, const u32 *src, const u32 *end, const float *b,
             if (l >= d)
               return 0;
             union { u32 u; float f; } delta = {next[1]};
-            float *dst = c + i * n + j;
+            float *dst = panel + i * stride;
             for (u32 q = 0; q < w; q++)
               dst[q] += delta.f * right[l * w + q];
             next += 2;
@@ -163,24 +171,40 @@ static int fuse_stream(float *c, const u32 *src, const u32 *end, const float *b,
           }
         }
       }
-      if (w == NR && row16 == ROW8_PIPE)
-        ref8_pipeline(c + j, tables, refs8, m, num, n);
+      if (w == NR && row16 == ROW8_PIPE && hint == 1)
+        ref8_nop(panel, tables, refs8, m, num, stride);
+      else if (w == NR && row16 == ROW8_PIPE && hint == 2)
+        ref8_out(panel, tables, refs8, m, num, stride);
+      else if (w == NR && row16 == ROW8_PIPE && hint == 3)
+        ref8_ids(panel, tables, refs8, m, num, stride);
+      else if (w == NR && row16 == ROW8_PIPE && hint == 4)
+        ref8_both(panel, tables, refs8, m, num, stride);
+      else if (w == NR && row16 == ROW16_PIPE && hint == 1)
+        ref16_nop(panel, tables, refs16, m, num, stride);
+      else if (w == NR && row16 == ROW16_PIPE && hint == 2)
+        ref16_out(panel, tables, refs16, m, num, stride);
+      else if (w == NR && row16 == ROW16_PIPE && hint == 3)
+        ref16_ids(panel, tables, refs16, m, num, stride);
+      else if (w == NR && row16 == ROW16_PIPE && hint == 4)
+        ref16_both(panel, tables, refs16, m, num, stride);
+      else if (w == NR && row16 == ROW8_PIPE)
+        ref8_pipeline(panel, tables, refs8, m, num, stride);
       else if (w == NR && row16 == ROW8_VECTOR)
-        ref8_vector(c + j, tables, refs8, m, num, n);
+        ref8_vector(panel, tables, refs8, m, num, stride);
       else if (w == NR && row16 == ROW8_SCALAR)
-        ref8_scalar(c + j, tables, refs8, m, num, n);
+        ref8_scalar(panel, tables, refs8, m, num, stride);
       else if (w == NR && row16 == ROW16_PIPE)
-        ref16_pipeline(c + j, tables, refs16, m, num, n);
+        ref16_pipeline(panel, tables, refs16, m, num, stride);
       else if (w == NR && row16 == ROW16_VECTOR)
-        ref16_vector(c + j, tables, refs16, m, num, n);
+        ref16_vector(panel, tables, refs16, m, num, stride);
       else if (w == NR && row16)
-        gather16(c + j, tables, refs16, m, num, n, prior);
+        gather16(panel, tables, refs16, m, num, stride, prior);
       else if (w == NR)
-        gather8(c + j, refs, m, num, n, prior);
+        gather8(panel, refs, m, num, stride, prior);
       else
         for (u32 i = 0; i < m; i++) {
           for (u32 q = 0; q < w; q++) {
-            float v = prior ? c[i * n + j + q] : 0;
+            float v = prior ? panel[i * stride + q] : 0;
             u32 base = 0;
             for (u32 g = 0; g < num; g++) {
               u32 id;
@@ -199,7 +223,7 @@ static int fuse_stream(float *c, const u32 *src, const u32 *end, const float *b,
               } s = {id & 0xffff0000};
               v += s.f * refs[g].values[(id & 65535) * w + q];
             }
-            c[i * n + j + q] = v;
+            panel[i * stride + q] = v;
           }
         }
     }
@@ -219,6 +243,19 @@ static int patch16(float *c, const byte *data, const byte *end, u32 m, u32 k, u3
   int compact = mode != 53 && mode != 55;
   int layout = mode <= 54 ? 1 : mode <= 56 ? ROW8_PIPE : mode == 57 ? ROW16_VECTOR :
                mode == 58 ? ROW16_PIPE : mode == 59 ? ROW8_SCALAR : ROW8_VECTOR;
+  if (mode >= 61 && mode <= 68) {
+    layout = (mode <= 64 ? ROW8_PIPE : ROW16_PIPE) + HINT_STEP * (1 + ((mode - 61) & 3));
+  } else if (mode >= 69) {
+    if (mode <= 70)
+      layout = mode == 69 ? ROW8_PIPE : ROW16_PIPE;
+    else if (mode <= 78)
+      layout = (mode <= 74 ? ROW8_PIPE : ROW16_PIPE) + HINT_STEP * (1 + ((mode - 71) & 3));
+    else if (mode <= 80)
+      layout = mode == 79 ? ROW8_SCALAR : 1;
+    else
+      layout = mode == 81 ? ROW8_VECTOR : ROW16_VECTOR;
+    layout |= PANEL_ORDER;
+  }
   if (end - data < 8)
     return 0;
   const u32 *header = (const u32 *)data;

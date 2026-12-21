@@ -27,6 +27,18 @@ extern void ref8_scalar(float *, const float *, const byte *, u32, u32, u32);
 extern void ref8_vector(float *, const float *, const byte *, u32, u32, u32);
 extern void ref8_pipeline(float *, const float *, const byte *, u32, u32, u32);
 
+// v30 keeps the input representation identical across hint and C
+// layouts. Only PANEL_ORDER changes the order of the result on USB.
+enum { PANEL_ORDER=8, HINT_STEP=16, PATCH_LAST=82 };
+extern void ref8_nop(float *, const float *, const byte *, u32, u32, u32);
+extern void ref8_out(float *, const float *, const byte *, u32, u32, u32);
+extern void ref8_ids(float *, const float *, const byte *, u32, u32, u32);
+extern void ref8_both(float *, const float *, const byte *, u32, u32, u32);
+extern void ref16_nop(float *, const float *, const halfword *, u32, u32, u32);
+extern void ref16_out(float *, const float *, const halfword *, u32, u32, u32);
+extern void ref16_ids(float *, const float *, const halfword *, u32, u32, u32);
+extern void ref16_both(float *, const float *, const halfword *, u32, u32, u32);
+
 static int valid_local(const byte *refs, const source_group *groups, u32 m, u32 num) {
   for (u32 i = 0; i < m; i++)
     for (u32 g = 0; g < num; g++)
