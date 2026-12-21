@@ -52,8 +52,8 @@ def call(p,op,data=b'',err=0):
  body=readexact(p,n)
  assert crc(body)==check
  return body
-def boot(img,gen,update):
- args=['qemu-system-arm','-M','raspi0','-display','none','-serial','stdio','-monitor','none','-nic','none','-bios','build/fmatrix.img','-drive',f'file={img},if=sd,format=raw']
+def boot(img,gen,update,bios="build/fmatrix.img",expected=None):
+ args=['qemu-system-arm','-M','raspi0','-display','none','-serial','stdio','-monitor','none','-nic','none','-bios',bios,'-drive',f'file={img},if=sd,format=raw']
  with subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,bufsize=0) as p:
   try:
    line=b''
@@ -61,6 +61,14 @@ def boot(img,gen,update):
     ch=readexact(p,1);line+=ch;sys.stdout.buffer.write(ch);sys.stdout.flush()
    status=unpack(call(p,1));print('status',status,flush=True)
    assert status[1]==1 and status[3]==gen,status
+   if expected is not None:
+    slot,payload=expected
+    assert status[2:6]==(slot,gen,len(payload),crc(payload)),status
+    if gen==2:
+     data=words(0,2,2,2,1,0)+struct.pack('<8f',1,2,3,4,1,2,3,4)
+     assert call(p,2,data)[16:]==struct.pack('<4f',7,10,15,22)
+     print('verified previous application',flush=True)
+     return
    testapp(p)
    if update:
     call(p,3,b'0'*16+app,5)

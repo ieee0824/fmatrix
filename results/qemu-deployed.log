@@ -1,0 +1,11 @@
+FM-ZERO 1
+APP OK
+READY
+status (827152966, 1, 0, 3, 23216, 2058064998, 0, 0)
+verified dense and compressed products
+FM-ZERO 1
+APP OK
+READY
+status (827152966, 1, 1, 2, 5456, 3757286649, 0, 0)
+verified previous application
+PASS original monitor, gen 3 app v14, damaged slot fallback to gen 2 app v2
