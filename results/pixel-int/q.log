@@ -1,0 +1,10 @@
+SD=1 slot=0 generation=5 app=62504 CRC=37e5087e sd_error=00000000 USB=1
+SD=1 slot=0 generation=5 app=62504 CRC=37e5087e sd_error=00000000 USB=1
+verified kind=files shape=96x96x1 seed=5280 method=w8-scalar count=96 different=96 checksum=a8668d3b sha256=d7fe169eb23cf45759a8de4219902d4b0eb4817d39046b9fafb7ffadeba808ce integer_exact=1
+verified kind=files shape=96x96x1 seed=5280 method=w8-dual count=96 different=96 checksum=a8668d3b sha256=d7fe169eb23cf45759a8de4219902d4b0eb4817d39046b9fafb7ffadeba808ce integer_exact=1
+verified kind=files shape=96x96x1 seed=5280 method=w8-pair count=96 different=96 checksum=a8668d3b sha256=d7fe169eb23cf45759a8de4219902d4b0eb4817d39046b9fafb7ffadeba808ce integer_exact=1
+verified kind=files shape=96x96x1 seed=5280 method=w8-pld count=96 different=96 checksum=a8668d3b sha256=d7fe169eb23cf45759a8de4219902d4b0eb4817d39046b9fafb7ffadeba808ce integer_exact=1
+verified kind=files shape=96x96x1 seed=5280 method=w4-scalar count=96 different=96 checksum=c8e6f082 sha256=c8d1eecee47ae68fccb656ef3c5a12c675f3dfcdf1ecbb6448409bfacba1d028 integer_exact=1
+verified kind=files shape=96x96x1 seed=5280 method=w4-pair count=96 different=96 checksum=c8e6f082 sha256=c8d1eecee47ae68fccb656ef3c5a12c675f3dfcdf1ecbb6448409bfacba1d028 integer_exact=1
+verified kind=files shape=96x96x1 seed=5280 method=w4-pld count=96 different=96 checksum=c8e6f082 sha256=c8d1eecee47ae68fccb656ef3c5a12c675f3dfcdf1ecbb6448409bfacba1d028 integer_exact=1
+verified kind=files shape=96x96x1 seed=5280 method=w4g32 count=96 different=96 checksum=da548773 sha256=44b2423b8922120f1b3dbde2cf8ca5469f9bf2043c52a37c1e16e520847e213c integer_exact=1

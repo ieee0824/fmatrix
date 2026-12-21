@@ -1,0 +1,23 @@
+PASS patch8-nop panels=6 saved=19408 exact=9039
+PASS patch8-pld-c panels=6 saved=19408 exact=9039
+PASS patch8-pld-ref panels=6 saved=19408 exact=9039
+PASS patch8-pld-both panels=6 saved=19408 exact=9039
+PASS patch16-nop panels=6 saved=20192 exact=9039
+PASS patch16-pld-c panels=6 saved=20192 exact=9039
+PASS patch16-pld-ref panels=6 saved=20192 exact=9039
+PASS patch16-pld-both panels=6 saved=20192 exact=9039
+PASS patch8-panel panels=6 saved=19408 exact=9039
+PASS patch16-panel panels=6 saved=20192 exact=9039
+PASS patch8-panel-nop panels=6 saved=19408 exact=9039
+PASS patch8-panel-pld-c panels=6 saved=19408 exact=9039
+PASS patch8-panel-pld-ref panels=6 saved=19408 exact=9039
+PASS patch8-panel-pld-both panels=6 saved=19408 exact=9039
+PASS patch16-panel-nop panels=6 saved=20192 exact=9039
+PASS patch16-panel-pld-c panels=6 saved=20192 exact=9039
+PASS patch16-panel-pld-ref panels=6 saved=20192 exact=9039
+PASS patch16-panel-pld-both panels=6 saved=20192 exact=9039
+PASS patch8-panel-scalar panels=6 saved=19408 exact=9039
+PASS patch16-panel-scalar panels=6 saved=20192 exact=9039
+PASS patch8-panel-vector panels=6 saved=19408 exact=9039
+PASS patch16-panel-vector panels=6 saved=20192 exact=9039
+PASS independent integer reference, online/offline bytes, full and retained A

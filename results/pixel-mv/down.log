@@ -1,0 +1,10 @@
+SD=1 slot=0 generation=5 app=62504 CRC=37e5087e sd_error=00000000 USB=1
+SD=1 slot=0 generation=5 app=62504 CRC=37e5087e sd_error=00000000 USB=1
+verified kind=files shape=96x320x1 seed=5202 method=ijk count=96 different=88 checksum=bd1f2040 sha256=d806ca32f49bfae435b94a017e1fc30847bb3b7c3b9d247e70586ad8d134fb04
+verified kind=files shape=96x320x1 seed=5202 method=panel4 count=96 different=88 checksum=bd1f2040 sha256=d806ca32f49bfae435b94a017e1fc30847bb3b7c3b9d247e70586ad8d134fb04
+verified kind=files shape=96x320x1 seed=5202 method=gemv8 count=96 different=88 checksum=bd1f2040 sha256=d806ca32f49bfae435b94a017e1fc30847bb3b7c3b9d247e70586ad8d134fb04
+verified kind=files shape=96x320x1 seed=5202 method=gemv8-pld count=96 different=88 checksum=bd1f2040 sha256=d806ca32f49bfae435b94a017e1fc30847bb3b7c3b9d247e70586ad8d134fb04
+verified kind=files shape=96x320x1 seed=5202 method=gemv16 count=96 different=88 checksum=bd1f2040 sha256=d806ca32f49bfae435b94a017e1fc30847bb3b7c3b9d247e70586ad8d134fb04
+verified kind=files shape=96x320x1 seed=5202 method=gemv8-scalar count=96 different=88 checksum=bd1f2040 sha256=d806ca32f49bfae435b94a017e1fc30847bb3b7c3b9d247e70586ad8d134fb04
+verified kind=files shape=96x320x1 seed=5202 method=w8-pair count=96 different=96 checksum=74dbdb53 sha256=2669c6b4701180b19326d0337fff190ff0ad04cfba0be71613c32216770fc20f integer_exact=1
+verified kind=files shape=96x320x1 seed=5202 method=w4-pair count=96 different=96 checksum=45e11793 sha256=a3074fe61b597fe44c1c4d324e285a0d1f01210cbce6303946788cba3dd1589b integer_exact=1
