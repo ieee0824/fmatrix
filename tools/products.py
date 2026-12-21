@@ -57,6 +57,13 @@ CASES = {
     "match-tail": Case("tail-512", "mnist-tail", 701, (512, 784, 512),
                        ("packed+return", "vector4+return", *MATCH), 6),
     "match-gram": Case("gram-4096", "mnist", 701, (4096, 784, 4096), ("pair8-match+return",)),
+    "diagonal": Case("diagonal-512", "diagonal", 2011, (512, 512, 512),
+                     ("vector4-w32h128+return", "dsp-slab+return", "row16-combined+return",
+                      "patch+return", "patch16+return", "patch16-combined+return"), 6),
+    "normal": Case("normal-512", "normal", 2047, (512, 512, 512),
+                   ("vector4-w32h128", "vector4-w32h128-24", "panel4", "panel4-24"), 6),
+    "diagonal-large": Case("diagonal-8192", "diagonal", 2011, (8192, 8192, 1024),
+                           ("row16-combined+return", "patch16-combined+return")),
 }
 
 
@@ -68,12 +75,12 @@ def digest(path):
     return h.hexdigest()
 
 
-def inputs(case):
+def inputs(case, generator="build/fmfiles"):
     folder = Path("build") / case.directory
     m, k, n = map(str, case.dims)
     shape = ["-m", m, "-k", k, "-n", n]
     if not folder.exists():
-        subprocess.run(["build/fmfiles", "-dir", folder, "-seed", str(case.seed),
+        subprocess.run([generator, "-dir", folder, "-seed", str(case.seed),
                         "-kind", case.kind, *shape], check=True, stdout=sys.stderr)
     a, b = folder / "a.f32", folder / "b.f32"
     expected = {}
@@ -103,9 +110,9 @@ def options(method):
     return ["-format", fmt] + (["-pack-output"] if "+" in method else [])
 
 
-def run_case(name, dest, plan_client):
+def run_case(name, dest, plan_client, client="build/fmctl", generator="build/fmfiles"):
     case = CASES[name]
-    args = inputs(case)
+    args = inputs(case, generator)
     m, k, n = case.dims
     if dest is None:
         for method in case.formats:
@@ -122,7 +129,7 @@ def run_case(name, dest, plan_client):
             path = Path(scratch) / f"{name}-{method}-{r}.f32"
             load_before = os.getloadavg()[0]
             started = time.perf_counter_ns()
-            result = subprocess.run(["build/fmctl", *args, *options(method), "-verify",
+            result = subprocess.run([client, *args, *options(method), "-verify",
                                      "-out", path, "mul"], stdout=subprocess.PIPE, check=True)
             wall = time.perf_counter_ns() - started
             record = json.loads(result.stdout)
@@ -132,7 +139,7 @@ def run_case(name, dest, plan_client):
                     or record["output_bytes"] != 4*m*n or path.stat().st_size != 4*m*n
                     or not record["stream"] or not record["fits"]):
                 raise ValueError(record)
-            if case.kind in ("blocks", "chess", "mnist", "mnist-cross", "mnist-tail") and record["max_normalized_error"] != 0:
+            if case.kind in ("blocks", "chess", "mnist", "mnist-cross", "mnist-tail", "diagonal") and record["max_normalized_error"] != 0:
                 raise ValueError("exact result expected")
             if name == "square" and record["checksum"] != "64465a80":
                 raise ValueError("disagreement with independent on-board sweep")
@@ -152,6 +159,8 @@ def main():
     parser.add_argument("cases", choices=CASES, nargs="+")
     parser.add_argument("--out", type=Path, help="a new local directory under build/")
     parser.add_argument("--plan-client", default="build/fmctl", help="offline plan executable")
+    parser.add_argument("--client", default="build/fmctl", help="USB client used only by run")
+    parser.add_argument("--generator", default="build/fmfiles", help="input file generator")
     args = parser.parse_args()
     if len(set(args.cases)) != len(args.cases):
         parser.error("duplicate case")
@@ -162,7 +171,7 @@ def main():
     elif args.out:
         parser.error("plan is offline and needs no output directory")
     for case in args.cases:
-        run_case(case, args.out, args.plan_client)
+        run_case(case, args.out, args.plan_client, args.client, args.generator)
 
 
 if __name__ == "__main__":
