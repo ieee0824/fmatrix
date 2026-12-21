@@ -83,6 +83,7 @@ python3 tools/crosscheck27.py >"$out/v27-crosscheck.csv"
 python3 tools/tiled_trial.py audit >"$out/v27-tiles.json"
 python3 tools/placement.py audit >"$out/v28-placement.csv" 2>"$out/v28-placement-controls.txt"
 python3 tools/place_effects.py >"$out/v28-place-effects.csv"
+python3 tools/reuse_trial.py audit >"$out/v28-retain.csv"
 set --
 for series in size xl fusion paired paired-xl v14-size v14-narrow v14-wide v14-xl v24-check-pmu v25-check-pmu v25-size25 v25-xl25; do
  set -- "$@" "results/pi-$series.csv"

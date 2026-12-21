@@ -1,0 +1,129 @@
+diagonal 0 0 raw
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 0 1 fixed
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 0 2 panels
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 0 3 keep
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 0 0 raw
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 0 1 fixed
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 0 2 panels
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 0 3 keep
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 1 0 keep
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 1 1 panels
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 1 2 fixed
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 1 3 raw
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 1 0 keep
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 1 1 panels
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 1 2 fixed
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 1 3 raw
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 2 0 fixed
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 2 1 panels
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 2 2 keep
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 2 3 raw
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 2 0 fixed
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 2 1 panels
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 2 2 keep
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 2 3 raw
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 3 0 raw
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 3 1 keep
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 3 2 panels
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 3 3 fixed
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 3 0 raw
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 3 1 keep
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 3 2 panels
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 3 3 fixed
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 4 0 panels
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 4 1 keep
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 4 2 raw
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 4 3 fixed
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 4 0 panels
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 4 1 keep
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 4 2 raw
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 4 3 fixed
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 5 0 fixed
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 5 1 raw
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 5 2 keep
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 5 3 panels
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 5 0 fixed
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 5 1 raw
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 5 2 keep
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 5 3 panels
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 6 0 keep
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 6 1 raw
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 6 2 fixed
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 6 3 panels
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 6 0 keep
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 6 1 raw
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 6 2 fixed
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 6 3 panels
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 7 0 panels
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 7 1 fixed
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 7 2 raw
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+normal 7 3 keep
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 7 0 panels
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 7 1 fixed
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 7 2 raw
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+diagonal 7 3 keep
+SD=1 slot=0 generation=5 app=53464 CRC=edfbe240 sd_error=00000000 USB=1
+PASS 64 verified 512-square products
