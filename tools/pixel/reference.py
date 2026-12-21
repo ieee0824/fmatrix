@@ -74,6 +74,10 @@ import ("encoding/binary"; "encoding/json"; "fmt"; "math"; "os"; "slices"; "stri
     anchor = "func (t *tape) linear(w, a vec) vec {"
     ops = ops.replace(anchor, anchor + """
     if project != nil { if b:=project(w,a); b.x != nil { return b } }""")
+    anchor = "b := alloc(len(w.x) / d)"
+    if ops.count(anchor) != 1:
+        raise ValueError("could not instrument linear result")
+    ops = ops.replace(anchor, anchor + "\n    if trackLinear != nil { trackLinear(w,a,b) }")
     anchor = "t.push(func() {\n\t\tfor j := range d / h {"
     if ops.count(anchor) != 1:
         raise ValueError("could not instrument attention")

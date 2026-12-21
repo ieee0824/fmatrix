@@ -42,8 +42,15 @@ class Series:
         return tuple(base/(tag+"."+ext) for ext in ("csv","log"))
 
     def inputs(self):
-        meta = Path("results/pixel-"+self.split+"-inputs.log")
-        return {r["case"]:r for r in csv.DictReader(meta.read_text().splitlines()[2:])}
+        out = {}
+        for group in ("pixel", "gradient"):
+            meta = Path(f"results/{group}-{self.split}-inputs.log")
+            if meta.is_file():
+                for r in csv.DictReader(meta.read_text().splitlines()[2:]):
+                    if r["case"] in out:
+                        raise ValueError("duplicate input")
+                    out[r["case"]] = dict(r,group=group)
+        return out
 
     def parameters(self):
         return {"before":REF, **self.cases, "after":REF}
@@ -60,8 +67,12 @@ class Series:
             count = s[0]*s[1]*s[2]
             cmd += ["-kind","files","-seed",str(self.seed+list(self.cases).index(tag)),
                     "-shapes","x".join(map(str,s)),"-bench-reps",str(min(10000,max(1,self.target//count)))]
+            if 24+4*(s[0]+s[2])*s[1]>0x7ffff8:
+                if self.version<35 or len(methods)>4:
+                    raise ValueError("need a double slot")
+                cmd += ["-resident16"]
             for side in "ab":
-                p = Path("build/pixel-"+self.split)/(tag+"."+side)
+                p = Path(f"build/{row['group']}-{self.split}")/(tag+"."+side)
                 if sha256(p.read_bytes()).hexdigest()!=row[side+"_sha256"]:
                     raise ValueError(f"changed {tag} {side}")
                 cmd.extend(["-"+side,str(p)])

@@ -1,0 +1,97 @@
+package main
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+)
+
+// Observe the account of linear calls before backpropagation. A stored vec
+// shares its gradient with the tape. No weight or optimizer update is applied.
+var trackLinear func(w, a, b vec)
+
+func init() { actions["gradient"] = gradient }
+
+func gradient(m *model, c pixelCodec, seqs [][]symbol, split string) {
+	dir := "build/gradient-" + split
+	must(os.Mkdir(dir, 0700))
+	layer := 0
+	if split == "check" {
+		layer = 4
+	}
+	names := namesOf(m)
+	tags := []string{"q", "up", "down", "head"}
+	which := map[string]string{"embed.weight": "head"}
+	for _, s := range tags[:3] {
+		which[fmt.Sprintf("layers.%d.%s.weight", layer, s)] = s
+	}
+	type call struct{ w, a, b vec }
+	trace := map[string][]call{}
+	data := map[string][]call{}
+	trackLinear = func(w, a, b vec) {
+		if name := which[names[&w.x[0]]]; name != "" {
+			trace[name] = append(trace[name], call{w, a, b})
+		}
+	}
+	var examples, hits int
+	var loss float64
+	for _, seq := range seqs {
+		clear(trace)
+		v := c.reference(m, seq)
+		examples += v.n
+		hits += v.hits
+		loss += v.loss
+		for _, tag := range tags {
+			x := trace[tag]
+			if tag == "head" {
+				require(len(x) == 64, "head visits")
+			} else {
+				require(len(x) == 8*32, "sweep visits %s %d", tag, len(x))
+				x = x[7*32:]
+			}
+			data[tag] = append(data[tag], x...)
+		}
+	}
+	trackLinear = nil
+	require(examples == 64*12 && math.IsInf(loss, 0) == false && !math.IsNaN(loss), "invalid backward pass")
+	fmt.Printf("split=%s docs=%d examples=%d hits=%d loss=%.10f layer=%d\n", split, len(seqs), examples, hits, loss/float64(examples), layer)
+	fmt.Println("source=reference tape=reverse reduction=sum sweep=last odd=32 head=64")
+	fmt.Println("case,m,k,n,a_sha256,b_sha256")
+	write := func(tag string, a, b []float32, k int) {
+		require(len(a) > 0 && len(b) > 0 && len(a)%k == 0 && len(b)%k == 0, "invalid shape")
+		aa, bb := toBytes(a), toBytes(b)
+		save(filepath.Join(dir, tag+".a"), aa)
+		save(filepath.Join(dir, tag+".b"), bb)
+		fmt.Printf("%s,%d,%d,%d,%x,%x\n", tag, len(a)/k, k, len(b)/k, sha256.Sum256(aa), sha256.Sum256(bb))
+	}
+	for _, tag := range tags {
+		records := data[tag]
+		first := records[0]
+		cols, rows := len(first.a.x), len(first.b.g)
+		var x, dy []float32
+		for _, call := range records {
+			require(&first.w.x[0] == &call.w.x[0] && len(call.a.x) == cols && len(call.b.g) == rows, "changed call shape")
+			var energy float64
+			for _, v := range call.b.g {
+				energy += float64(v) * float64(v)
+			}
+			require(energy > 0 && !math.IsInf(energy, 0), "invalid gradient %s", tag)
+			x = append(x, call.a.x...)
+			dy = append(dy, call.b.g...)
+		}
+		for _, batch := range []int{8, 12} {
+			size := len(records) * batch / 12
+			name := fmt.Sprintf("%s%d", tag, size)
+			// Match the original operands from the incremental forward capture.
+			ax, err := os.ReadFile("build/pixel-" + split + "/" + name + ".a")
+			must(err)
+			bw, err := os.ReadFile("build/pixel-" + split + "/" + name + ".b")
+			must(err)
+			require(sha256.Sum256(ax) == sha256.Sum256(toBytes(x[:size*cols])) && sha256.Sum256(bw) == sha256.Sum256(toBytes(transpose(first.w.x, cols))), "different forward inputs for %s", name)
+			write("dx-"+name, dy[:size*rows], first.w.x, rows)
+			write("dw-"+name, transpose(dy[:size*rows], rows), x[:size*cols], size)
+		}
+	}
+}
