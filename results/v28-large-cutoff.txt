@@ -1,0 +1,1 @@
+2026-12-21T22:24:24Z Scope changed to time inside the Pi only. End after the running fifth pair. The exclusive log open prevents any sixth-pair USB command.

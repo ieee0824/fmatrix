@@ -1,0 +1,588 @@
+{
+  "m": 8192,
+  "k": 8192,
+  "n": 8192,
+  "input_bytes": 536870912,
+  "output_bytes": 268435456,
+  "encoded_bytes": 64563264,
+  "sent_payload_bytes": 47529856,
+  "reused_bytes": 17033408,
+  "max_request_bytes": 8070456,
+  "max_product_bytes": 33554432,
+  "max_request_plus_product_bytes": 41624888,
+  "budget_bytes": 41943040,
+  "dense_requests_bytes": 2415919296,
+  "layout_ns": 2390167709,
+  "returned_bytes": 146929408,
+  "verified_elements": 67108864,
+  "device_us": 82306670,
+  "prepare_ns": 3455311291,
+  "transfer_compute_ns": 349066071375,
+  "output_sha256": "aea19c7c2e94d553b769217e455cd549632741b4859a231219ec9a50dbe314d2",
+  "tiles": [
+    {
+      "first_column": 0,
+      "m": 8192,
+      "k": 8192,
+      "n": 1024,
+      "format": "patch16-combined",
+      "mode": 54,
+      "input_bytes": 301989888,
+      "encoded_bytes": 8070424,
+      "output_bytes": 33554432,
+      "stream": true,
+      "fits": true,
+      "upload_ns": 18267209042,
+      "command_ns": 10611273417,
+      "returned_bytes": 18352896,
+      "packed_chunks": 64,
+      "download_ns": 18716668583,
+      "utc": "2026-12-21T21:49:46.85551Z",
+      "prepare_ns": 307954416,
+      "transfer_compute_ns": 47595152042,
+      "device_us": 10289000,
+      "version": 28,
+      "checksum": "b8a74a80",
+      "verified_elements": 8388608,
+      "max_normalized_error": 0,
+      "different_from_rounded_fp64": 0,
+      "verifier": "accelerate-fp64-exact"
+    },
+    {
+      "first_column": 1024,
+      "m": 8192,
+      "k": 8192,
+      "n": 1024,
+      "format": "patch16-combined",
+      "mode": 54,
+      "input_bytes": 301989888,
+      "encoded_bytes": 8070432,
+      "output_bytes": 33554432,
+      "stream": true,
+      "fits": true,
+      "upload_ns": 15565192625,
+      "command_ns": 10617125958,
+      "returned_bytes": 18380032,
+      "packed_chunks": 64,
+      "reused_bytes": 2433344,
+      "download_ns": 18966205333,
+      "utc": "2026-12-21T21:50:42.434119Z",
+      "prepare_ns": 516698750,
+      "transfer_compute_ns": 45148524916,
+      "device_us": 10287258,
+      "version": 28,
+      "checksum": "8f505d00",
+      "verified_elements": 8388608,
+      "max_normalized_error": 0,
+      "different_from_rounded_fp64": 0,
+      "verifier": "accelerate-fp64-exact"
+    },
+    {
+      "first_column": 2048,
+      "m": 8192,
+      "k": 8192,
+      "n": 1024,
+      "format": "patch16-combined",
+      "mode": 54,
+      "input_bytes": 301989888,
+      "encoded_bytes": 8070424,
+      "output_bytes": 33554432,
+      "stream": true,
+      "fits": true,
+      "upload_ns": 12955018792,
+      "command_ns": 10610896083,
+      "returned_bytes": 18393088,
+      "packed_chunks": 64,
+      "reused_bytes": 2433344,
+      "download_ns": 18977445333,
+      "utc": "2026-12-21T21:51:34.208028Z",
+      "prepare_ns": 269631750,
+      "transfer_compute_ns": 42543361125,
+      "device_us": 10288794,
+      "version": 28,
+      "checksum": "2e79dd00",
+      "verified_elements": 8388608,
+      "max_normalized_error": 0,
+      "different_from_rounded_fp64": 0,
+      "verifier": "accelerate-fp64-exact"
+    },
+    {
+      "first_column": 3072,
+      "m": 8192,
+      "k": 8192,
+      "n": 1024,
+      "format": "patch16-combined",
+      "mode": 54,
+      "input_bytes": 301989888,
+      "encoded_bytes": 8070400,
+      "output_bytes": 33554432,
+      "stream": true,
+      "fits": true,
+      "upload_ns": 13068977625,
+      "command_ns": 10610646958,
+      "returned_bytes": 18356480,
+      "packed_chunks": 64,
+      "reused_bytes": 2433344,
+      "download_ns": 18762227500,
+      "utc": "2026-12-21T21:52:21.301984Z",
+      "prepare_ns": 393560916,
+      "transfer_compute_ns": 42441853291,
+      "device_us": 10288595,
+      "version": 28,
+      "checksum": "bc7c9a00",
+      "verified_elements": 8388608,
+      "max_normalized_error": 0,
+      "different_from_rounded_fp64": 0,
+      "verifier": "accelerate-fp64-exact"
+    },
+    {
+      "first_column": 4096,
+      "m": 8192,
+      "k": 8192,
+      "n": 1024,
+      "format": "patch16-combined",
+      "mode": 54,
+      "input_bytes": 301989888,
+      "encoded_bytes": 8070392,
+      "output_bytes": 33554432,
+      "stream": true,
+      "fits": true,
+      "upload_ns": 13516316417,
+      "command_ns": 10610759208,
+      "returned_bytes": 18352640,
+      "packed_chunks": 64,
+      "reused_bytes": 2433344,
+      "download_ns": 19122982084,
+      "utc": "2026-12-21T21:53:08.44509Z",
+      "prepare_ns": 318558250,
+      "transfer_compute_ns": 43250058625,
+      "device_us": 10288672,
+      "version": 28,
+      "checksum": "76d21300",
+      "verified_elements": 8388608,
+      "max_normalized_error": 0,
+      "different_from_rounded_fp64": 0,
+      "verifier": "accelerate-fp64-exact"
+    },
+    {
+      "first_column": 5120,
+      "m": 8192,
+      "k": 8192,
+      "n": 1024,
+      "format": "patch16-combined",
+      "mode": 54,
+      "input_bytes": 301989888,
+      "encoded_bytes": 8070416,
+      "output_bytes": 33554432,
+      "stream": true,
+      "fits": true,
+      "upload_ns": 14603041042,
+      "command_ns": 10610541792,
+      "returned_bytes": 18373376,
+      "packed_chunks": 64,
+      "reused_bytes": 2433344,
+      "download_ns": 18743892291,
+      "utc": "2026-12-21T21:53:59.080418Z",
+      "prepare_ns": 298931750,
+      "transfer_compute_ns": 43957475959,
+      "device_us": 10288447,
+      "version": 28,
+      "checksum": "6648d200",
+      "verified_elements": 8388608,
+      "max_normalized_error": 0,
+      "different_from_rounded_fp64": 0,
+      "verifier": "accelerate-fp64-exact"
+    },
+    {
+      "first_column": 6144,
+      "m": 8192,
+      "k": 8192,
+      "n": 1024,
+      "format": "patch16-combined",
+      "mode": 54,
+      "input_bytes": 301989888,
+      "encoded_bytes": 8070384,
+      "output_bytes": 33554432,
+      "stream": true,
+      "fits": true,
+      "upload_ns": 12149100083,
+      "command_ns": 10609299125,
+      "returned_bytes": 18324992,
+      "packed_chunks": 64,
+      "reused_bytes": 2433344,
+      "download_ns": 18924791542,
+      "utc": "2026-12-21T21:54:47.55078Z",
+      "prepare_ns": 280381959,
+      "transfer_compute_ns": 41683191709,
+      "device_us": 10287235,
+      "version": 28,
+      "checksum": "aa7bf180",
+      "verified_elements": 8388608,
+      "max_normalized_error": 0,
+      "different_from_rounded_fp64": 0,
+      "verifier": "accelerate-fp64-exact"
+    },
+    {
+      "first_column": 7168,
+      "m": 8192,
+      "k": 8192,
+      "n": 1024,
+      "format": "patch16-combined",
+      "mode": 54,
+      "input_bytes": 301989888,
+      "encoded_bytes": 8070392,
+      "output_bytes": 33554432,
+      "stream": true,
+      "fits": true,
+      "upload_ns": 12771721541,
+      "command_ns": 10611760375,
+      "returned_bytes": 18395904,
+      "packed_chunks": 64,
+      "reused_bytes": 2433344,
+      "download_ns": 19062970875,
+      "utc": "2026-12-21T21:55:34.618372Z",
+      "prepare_ns": 266254458,
+      "transfer_compute_ns": 42446453708,
+      "device_us": 10288669,
+      "version": 28,
+      "checksum": "77febc00",
+      "verified_elements": 8388608,
+      "max_normalized_error": 0,
+      "different_from_rounded_fp64": 0,
+      "verifier": "accelerate-fp64-exact"
+    }
+  ],
+  "round": 2,
+  "order": 0,
+  "name": "keep",
+  "disk_sha256": "aea19c7c2e94d553b769217e455cd549632741b4859a231219ec9a50dbe314d2",
+  "process_ns": 397624855583,
+  "load1_before": 25.3271484375,
+  "load1_after": 11.19580078125,
+  "load_samples": [
+    [
+      0,
+      25.3271484375
+    ],
+    [
+      5010293333,
+      24.66015625
+    ],
+    [
+      10014857666,
+      24.28662109375
+    ],
+    [
+      15015819875,
+      23.38232421875
+    ],
+    [
+      20017080708,
+      22.87109375
+    ],
+    [
+      25018278041,
+      22.00048828125
+    ],
+    [
+      30020298833,
+      21.19921875
+    ],
+    [
+      35022677125,
+      20.54248046875
+    ],
+    [
+      40023679250,
+      19.8583984375
+    ],
+    [
+      45024084625,
+      18.98876953125
+    ],
+    [
+      50025243708,
+      19.2294921875
+    ],
+    [
+      55026358583,
+      20.171875
+    ],
+    [
+      60026901166,
+      20.23779296875
+    ],
+    [
+      65027140125,
+      19.658203125
+    ],
+    [
+      70033956666,
+      20.806640625
+    ],
+    [
+      75034852333,
+      22.58349609375
+    ],
+    [
+      80041189291,
+      22.37646484375
+    ],
+    [
+      85042334458,
+      21.94580078125
+    ],
+    [
+      90043582083,
+      21.78955078125
+    ],
+    [
+      95044813333,
+      21.32568359375
+    ],
+    [
+      100045992500,
+      20.57861328125
+    ],
+    [
+      105083034041,
+      19.8916015625
+    ],
+    [
+      110083760375,
+      19.41943359375
+    ],
+    [
+      115086174291,
+      18.5048828125
+    ],
+    [
+      120087455375,
+      18.54443359375
+    ],
+    [
+      125088392916,
+      17.77978515625
+    ],
+    [
+      130089084083,
+      16.83642578125
+    ],
+    [
+      135090253583,
+      16.28857421875
+    ],
+    [
+      140091407500,
+      15.46435546875
+    ],
+    [
+      145092605208,
+      15.4267578125
+    ],
+    [
+      150093138458,
+      15.3125
+    ],
+    [
+      155095614041,
+      14.7265625
+    ],
+    [
+      160096764083,
+      14.1875
+    ],
+    [
+      165097919083,
+      15.21337890625
+    ],
+    [
+      170098878166,
+      15.2763671875
+    ],
+    [
+      175100023625,
+      14.533203125
+    ],
+    [
+      180102403666,
+      14.25
+    ],
+    [
+      185103461208,
+      13.66943359375
+    ],
+    [
+      190105469833,
+      14.01611328125
+    ],
+    [
+      195106655583,
+      13.6943359375
+    ],
+    [
+      200106894333,
+      13.078125
+    ],
+    [
+      205111928500,
+      13.39208984375
+    ],
+    [
+      210113059125,
+      12.9599609375
+    ],
+    [
+      215114191291,
+      13.603515625
+    ],
+    [
+      220114488541,
+      13.23486328125
+    ],
+    [
+      225114940541,
+      12.4951171875
+    ],
+    [
+      230115237541,
+      12.615234375
+    ],
+    [
+      235116502791,
+      13.44677734375
+    ],
+    [
+      240118979375,
+      13.65087890625
+    ],
+    [
+      245124625916,
+      14.8798828125
+    ],
+    [
+      250125837375,
+      15.04931640625
+    ],
+    [
+      255126999541,
+      15.365234375
+    ],
+    [
+      260131390958,
+      17.658203125
+    ],
+    [
+      265132526750,
+      18.646484375
+    ],
+    [
+      270132802166,
+      19.47509765625
+    ],
+    [
+      275134695708,
+      19.03662109375
+    ],
+    [
+      280141388208,
+      17.912109375
+    ],
+    [
+      285142599666,
+      16.8779296875
+    ],
+    [
+      290143084375,
+      17.4482421875
+    ],
+    [
+      295144249666,
+      16.53125
+    ],
+    [
+      300145375375,
+      16.0078125
+    ],
+    [
+      305146190291,
+      16.2470703125
+    ],
+    [
+      310147455875,
+      15.66650390625
+    ],
+    [
+      315148657625,
+      14.81201171875
+    ],
+    [
+      320149800083,
+      14.02587890625
+    ],
+    [
+      325150609458,
+      13.3828125
+    ],
+    [
+      330152064208,
+      14.63330078125
+    ],
+    [
+      335153404833,
+      14.18212890625
+    ],
+    [
+      340156389333,
+      14.56787109375
+    ],
+    [
+      345158622791,
+      14.20166015625
+    ],
+    [
+      350164055458,
+      14.26513671875
+    ],
+    [
+      355166725166,
+      14.08349609375
+    ],
+    [
+      360168060791,
+      13.43603515625
+    ],
+    [
+      365170207250,
+      13.08056640625
+    ],
+    [
+      370172900083,
+      12.75341796875
+    ],
+    [
+      375181996750,
+      12.53271484375
+    ],
+    [
+      380183437791,
+      12.08935546875
+    ],
+    [
+      385185638041,
+      12.2421875
+    ],
+    [
+      390187839708,
+      11.822265625
+    ],
+    [
+      395190041750,
+      11.19580078125
+    ],
+    [
+      397624855583,
+      11.19580078125
+    ]
+  ]
+}
