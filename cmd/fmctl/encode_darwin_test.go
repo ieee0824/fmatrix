@@ -106,6 +106,49 @@ func TestBroadExponents(t *testing.T) {
 	}
 }
 
+func TestNewDenseLoopSelection(t *testing.T) {
+	const m, k, n = 128, 64, 128
+	rng := rand.New(rand.NewPCG(393, 217))
+	a, b := matrixinput.Normal(m, k, n, rng)
+	x := problem{a, b, m, k, n, 64, 32}
+	for _, name := range []string{"auto", "memory"} {
+		older, oldf, ok := x.chooseFor(name, 24)
+		newer, newf, yes := x.chooseFor(name, 25)
+		if !ok || !yes || oldf != "adaptive24" || newf != "vector4-w32-24" || !slices.Equal(older[4:], newer[4:]) {
+			t.Fatal(name, oldf, newf)
+		}
+	}
+	// An exponent range of 180 with no removable low fraction bits.
+	for _, data := range [][]float32{a, b} {
+		for i := range data {
+			data[i] = math.Float32frombits((rng.Uint32() & 0x807fffff) | 1 | uint32(30+180*(i%2))<<23)
+		}
+	}
+	for _, name := range []string{"auto", "memory"} {
+		req, chosen, ok := x.chooseFor(name, 25)
+		if !ok || chosen != "vector4-w32h128" || len(req) != 24+4*k*(m+n) {
+			t.Fatal(name, chosen, len(req))
+		}
+	}
+}
+
+func TestAutoMatchesLargePairedSupports(t *testing.T) {
+	const m, k, n = 512, 128, 512
+	x := problem{make([]float32, m*k), make([]float32, k*n), m, k, n, 64, 32}
+	for i := range m {
+		for l := range k {
+			if (i+7*(l/2))%3 == 0 {
+				x.a[i*k+l] = float32(130 + (i+l)%125)
+				x.b[l*n+i] = x.a[i*k+l]
+			}
+		}
+	}
+	req, name, ok := x.chooseFor("auto", 25)
+	if !ok || name != "pair8-match" || word(req, 0) != 33 {
+		t.Fatal(name)
+	}
+}
+
 func TestAxisSelection(t *testing.T) {
 	const m, k, n = 65, 64, 73
 	a, b := matrixinput.Axes(m, k, n, rand.New(rand.NewPCG(167, 42)))

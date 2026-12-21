@@ -168,6 +168,9 @@ func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool)
 					return x.chooseFor("csr8", version)
 				}
 				if preferPair {
+					if min(x.m, x.n) >= 512 && x.k >= 128 {
+						return x.chooseFor("pair8-match", version)
+					}
 					return x.chooseFor("pair8", version)
 				}
 			}
@@ -189,9 +192,15 @@ func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool)
 		if version >= 17 {
 			packed = "adaptive24"
 		}
+		// Same wire bytes, faster VFP11 loop on the independent v25
+		// strip tests. Leave tiny and narrow operands on their old paths.
+		if version >= 25 && min(x.m, x.n) >= 128 && x.k >= 64 {
+			packed = "vector4-w32-24"
+			selected = "vector4-w32h128"
+		}
 		candidates := []string{"signs", plain, combo, scaled, "affine8-slab", packed}
 		if format == "memory" {
-			candidates = append(candidates, "ternary", "patch", "patch16-combined", "panel4-24", leftOnly, "pair8-match", "csr8", "tile8-128", "tile8-64", "tile8", "tile8-16")
+			candidates = append(candidates, "ternary", "patch", "patch16", "patch16-combined", "panel4-24", leftOnly, "pair8-match", "csr8", "tile8-128", "tile8-64", "tile8", "tile8-16")
 		}
 		for _, name := range candidates {
 			if version < minimumVersion(name) || name == scaled && selected == plain {

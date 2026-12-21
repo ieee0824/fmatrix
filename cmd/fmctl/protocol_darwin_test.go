@@ -13,6 +13,35 @@ type fakePort struct {
 }
 
 func (f *fakePort) Write(b []byte) (int, error) { return f.request.Write(b) }
+
+func TestApplicationVersionBeforeAutomaticPacking(t *testing.T) {
+	prior, timeout := *planVersion, readLimit
+	defer func() { *planVersion, readLimit = prior, timeout }()
+	*planVersion = 25
+	if v, err := appVersion(nil, "memory"); err != nil || v != 25 {
+		t.Fatal(v, err)
+	}
+	makePort := func(version, answer uint32) *fakePort {
+		payload := words(0, 1, answer, version, answer)
+		frame := append(words(0x31584d46, 0, uint32(len(payload)), crc32.ChecksumIEEE(payload)), payload...)
+		return &fakePort{Reader: bytes.NewReader(frame)}
+	}
+	for _, name := range []string{"auto", "memory", "patch16-combined", "vector4-w32-24"} {
+		port := makePort(27, 0x3f800000)
+		if v, err := appVersion(port, name); err != nil || v != 27 || port.request.Len() != 48 {
+			t.Fatal(v, name, err)
+		}
+	}
+	for _, port := range []*fakePort{makePort(25, 0x3f800000), makePort(27, 0), makePort(0, 0x3f800000)} {
+		if _, err := appVersion(port, "patch16-combined"); err == nil {
+			t.Fatal("accepted unsuitable target")
+		}
+	}
+	old := makePort(14, 0x3f800000)
+	if v, err := appVersion(old, "stripe"); err != nil || v != 0 || old.request.Len() != 0 {
+		t.Fatal(v, err)
+	}
+}
 func TestFrame(t *testing.T) {
 	payload := []byte{1, 4, 3, 7}
 	for i := 0; i < 4; i++ {

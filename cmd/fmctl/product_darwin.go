@@ -11,15 +11,16 @@ import (
 )
 
 var (
-	rows       = flag.Int("m", 0, "A rows")
-	depth      = flag.Int("k", 0, "A columns and B rows")
-	cols       = flag.Int("n", 0, "B columns")
-	leftFile   = flag.String("a", "", "left matrix: raw little-endian float32")
-	rightFile  = flag.String("b", "", "right matrix: raw little-endian float32")
-	resultFile = flag.String("out", "", "result file, must not already exist")
-	format     = flag.String("format", "auto", "auto, memory, dense, stripe, dict, fused, combined, patch, compact, wide, adaptive, packed, dsp, scaled8, dsp-slab, scaled8-slab, adaptive24, row16, row16-combined, ternary, signs, affine8, affine8-slab, csr8, tile8, tile8-16, tile8-64, tile8-128, tile8-separate, pair8, pair8-full, pair8-match, scalar4, vector4, scalar4-24, vector4-24, vector4-w16, vector4-w32, vector4-w64, vector4-w32h16, vector4-w32h128, scalar4-w32, vector4-w16-24, vector4-w32-24, vector4-w64-24, vector4-w32h16-24, vector4-w32h128-24, panel4, panel4-24, pair8-2x2, pair8-match-2x2, patch16, patch16-combined")
-	validate   = flag.Bool("verify", false, "verify every result against float64 on the Mac")
-	jsonOutput = flag.Bool("json", false, "emit one JSON record for plan or mul")
+	rows        = flag.Int("m", 0, "A rows")
+	depth       = flag.Int("k", 0, "A columns and B rows")
+	cols        = flag.Int("n", 0, "B columns")
+	leftFile    = flag.String("a", "", "left matrix: raw little-endian float32")
+	rightFile   = flag.String("b", "", "right matrix: raw little-endian float32")
+	resultFile  = flag.String("out", "", "result file, must not already exist")
+	format      = flag.String("format", "auto", "auto, memory, dense, stripe, dict, fused, combined, patch, compact, wide, adaptive, packed, dsp, scaled8, dsp-slab, scaled8-slab, adaptive24, row16, row16-combined, ternary, signs, affine8, affine8-slab, csr8, tile8, tile8-16, tile8-64, tile8-128, tile8-separate, pair8, pair8-full, pair8-match, scalar4, vector4, scalar4-24, vector4-24, vector4-w16, vector4-w32, vector4-w64, vector4-w32h16, vector4-w32h128, scalar4-w32, vector4-w16-24, vector4-w32-24, vector4-w64-24, vector4-w32h16-24, vector4-w32h128-24, panel4, panel4-24, pair8-2x2, pair8-match-2x2, patch16, patch16-combined")
+	validate    = flag.Bool("verify", false, "verify every result against float64 on the Mac")
+	jsonOutput  = flag.Bool("json", false, "emit one JSON record for plan or mul")
+	planVersion = flag.Uint("plan-version", 25, "application version for offline auto and memory plans")
 )
 
 func readMatrix(name string, count int) ([]float32, error) {
@@ -68,7 +69,34 @@ type calculation struct {
 	prep   time.Duration
 }
 
-func prepare() (calculation, error) {
+// The status packet identifies SD generations, not application versions.
+// A 1x1 product lets the planner choose once before encoding large files.
+func appVersion(p io.ReadWriter, name string) (uint32, error) {
+	if p == nil {
+		if *planVersion == 0 || *planVersion > math.MaxUint32 {
+			return 0, fmt.Errorf("invalid -plan-version")
+		}
+		return uint32(*planVersion), nil
+	}
+	required := minimumVersion(name)
+	if name != "auto" && name != "memory" && required == 0 {
+		return 0, nil
+	}
+	readLimit = 4 * time.Second
+	v, err := call(p, 2, words(0, 1, 1, 1, 1, 0, 0x3f800000, 0x3f800000))
+	if err != nil {
+		return 0, err
+	}
+	if len(v) != 20 || word(v, 4) != 0x3f800000 || word(v, 3) == 0 {
+		return 0, fmt.Errorf("invalid app probe")
+	}
+	if word(v, 3) < required {
+		return 0, fmt.Errorf("%s requires application v%d or later", name, required)
+	}
+	return word(v, 3), nil
+}
+
+func prepare(p io.ReadWriter) (calculation, error) {
 	m, k, n := *rows, *depth, *cols
 	if min(m, k, n) <= 0 || max(m, k, n) > 8192 || m*k*n > 1<<36 || 4*m*n > 64<<20 {
 		return calculation{}, fmt.Errorf("check -m -k -n and device limits")
@@ -81,9 +109,13 @@ func prepare() (calculation, error) {
 	if e != nil {
 		return calculation{}, e
 	}
+	version, e := appVersion(p, *format)
+	if e != nil {
+		return calculation{}, e
+	}
 	t := time.Now()
 	x := problem{a, b, m, k, n, *span, *width}
-	req, choice, ok := x.choose(*format)
+	req, choice, ok := x.chooseFor(*format, version)
 	if !ok {
 		return calculation{}, fmt.Errorf("unknown format, invalid span or unsuitable input for %q; try -format auto or -format dense", *format)
 	}
@@ -132,7 +164,7 @@ type productResult struct {
 
 // plan reads and encodes actual matrices without opening a USB device.
 func plan() error {
-	x, err := prepare()
+	x, err := prepare(nil)
 	if err != nil {
 		return err
 	}
@@ -191,43 +223,19 @@ func product(p io.ReadWriter) error {
 		return fmt.Errorf("refusing to replace %s", *resultFile)
 	}
 	phase("reading and encoding matrices on the Mac")
-	job, e := prepare()
+	job, e := prepare(p)
 	if e != nil {
 		return e
 	}
 	x, req, choice, prep := job.problem, job.req, job.choice, job.prep
 	m, k, n := x.m, x.k, x.n
 	readLimit = 4 * time.Second
-	var t time.Time
-	// STATUS was defined before app versions were added. Check a tiny
-	// product only for the new format, before transmitting either matrix.
-	if required := minimumVersion(choice); required > 0 {
-		v, err := call(p, 2, words(0, 1, 1, 1, 1, 0, 0x3f800000, 0x3f800000))
-		if err != nil {
-			return err
-		}
-		if len(v) != 20 || word(v, 4) != 0x3f800000 {
-			return fmt.Errorf("invalid app probe")
-		}
-		if word(v, 3) < required {
-			if *format != "auto" && *format != "memory" {
-				return fmt.Errorf("%s requires application v%d or later", choice, required)
-			}
-			t = time.Now()
-			var ok bool
-			req, choice, ok = x.chooseFor(*format, word(v, 3))
-			if !ok {
-				return fmt.Errorf("cannot select compatible format")
-			}
-			prep += time.Since(t)
-		}
-	}
 	res := productResult{productPlan: x.describe(req, choice), Prepare: prep}
 	if !res.Fits {
 		return fmt.Errorf("encoded request exceeds 129 MiB")
 	}
 	phase("%s, %d encoded input bytes, %d FP32 output bytes", choice, res.Encoded, res.Output)
-	t = time.Now()
+	t := time.Now()
 	var reply []byte
 	if res.Stream {
 		limit := 4*time.Second + time.Duration(m*k*n)*35*time.Nanosecond
