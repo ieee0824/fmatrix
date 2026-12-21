@@ -88,6 +88,15 @@ func (times *transferTimes) streamProduct(p io.ReadWriter, req []byte, count int
 	if *packOutput && word(meta, 3) >= 20 {
 		op = 28
 	}
+	panels := panelResult(word(req, 0))
+	var sum uint32
+	var scratch []byte
+	if panels {
+		if word(meta, 3) < 30 {
+			return nil, fmt.Errorf("panel output requires app v30 or later")
+		}
+		scratch = make([]byte, min(chunk, count*4))
+	}
 	receive := stage("decoded output bytes", count*4)
 	for start := 0; start < count*4; {
 		end := min(start+chunk, count*4)
@@ -95,8 +104,12 @@ func (times *transferTimes) streamProduct(p io.ReadWriter, req []byte, count int
 		if err != nil {
 			return nil, fmt.Errorf("stream download offset %d: %w", start, err)
 		}
+		dst := reply[16+start : 16+end]
+		if panels {
+			dst = scratch[:end-start]
+		}
 		if op == 28 {
-			if err := decodeResult(reply[16+start:16+end], part, id, start); err != nil {
+			if err := decodeResult(dst, part, id, start); err != nil {
 				return nil, err
 			}
 			times.Returned += len(part) - 16
@@ -107,15 +120,22 @@ func (times *transferTimes) streamProduct(p io.ReadWriter, req []byte, count int
 			if len(part) != 8+end-start || word(part, 0) != id || word(part, 1) != uint32(start) {
 				return nil, fmt.Errorf("unexpected download fragment at %d", start)
 			}
-			copy(reply[16+start:], part[8:])
+			copy(dst, part[8:])
 			times.Returned += len(part) - 8
+		}
+		if panels {
+			sum, err = putPanels(reply[16:], int(word(req, 1)), int(word(req, 3)), start, dst, sum)
+			if err != nil {
+				return nil, err
+			}
 		}
 		start = end
 		receive.advance(end)
 	}
-	var sum uint32
-	for i := 0; i < count; i++ {
-		sum = sum*31 + word(reply, 4+i)
+	if !panels {
+		for i := 0; i < count; i++ {
+			sum = sum*31 + word(reply, 4+i)
+		}
 	}
 	if sum != word(reply, 2) {
 		return nil, fmt.Errorf("reassembled product checksum mismatch")

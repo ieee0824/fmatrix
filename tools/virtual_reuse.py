@@ -8,6 +8,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from virtual import board, makecard
+from usbcheck import PATCH30
 
 FORMATS = ("combined","row16-combined","patch16","patch16-combined",
            "adaptive24","scalar4-24","vector4-24","vector4-w16-24","vector4-w32-24",
@@ -18,10 +19,11 @@ NEW = ("patch8","patch8-combined","patch16-vector","patch16-pipe",
        "patch8-scalar","patch8-vector","panel4","panel4-24")
 
 
-def verify(client, generator, new=False):
+def verify(client, generator, new=False, panels=False):
+    new = new or panels
     m,k,n = 131,129,69 if new else 37
     cap = 33 if new else 17
-    version = 29 if new else 28
+    version = 30 if panels else 29 if new else 28
     with TemporaryDirectory() as name:
         root = Path(name)
         image = root/"card.img"
@@ -36,7 +38,7 @@ def verify(client, generator, new=False):
         ref = pack(f"<{m*n}f",*(sum(a[i*k+p]*b[p*n+j] for p in range(k))
                                 for i in range(m) for j in range(n)))
         with board(image,client=client) as run:
-            for i,method in enumerate(NEW if new else FORMATS):
+            for i,method in enumerate(PATCH30 if panels else NEW if new else FORMATS):
                 fit = method not in ("patch16","patch8")
                 cmd = [*shape, "-plan-version",str(version),"-format",method, "-a",x,"-b",y,"-json","-tile-rows","68",
                        "-tile-cols",str(cap), *(["-tile-mib","1","-tile-packed"] if fit else []),
@@ -78,5 +80,6 @@ if __name__=="__main__":
     parser.add_argument("--client",default="build/fmctl")
     parser.add_argument("--generator",default="build/fmfiles")
     parser.add_argument("--v29",action="store_true")
+    parser.add_argument("--v30",action="store_true")
     opts=parser.parse_args()
-    verify(opts.client,opts.generator,opts.v29)
+    verify(opts.client,opts.generator,opts.v29,opts.v30)

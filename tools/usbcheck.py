@@ -40,6 +40,13 @@ PATCH29 = ["patch8", "patch8-combined", "patch16-vector", "patch16-pipe",
            "patch8-scalar", "patch8-vector"]
 
 
+PATCH30 = [f"patch{width}{layout}-{hint}"
+           for layout in ("","-panel") for width in (8,16)
+           for hint in ("nop","pld-c","pld-ref","pld-both")]
+PATCH30[8:8] = ["patch8-panel", "patch16-panel"]
+PATCH30 += [f"patch{width}-panel-{issue}" for issue in ("scalar","vector") for width in (8,16)]
+
+
 def validate(run, folder, ternary, sparse=False, residuals=False):
     if residuals:
         # The legacy case can require >8 prototypes (in particular, +0
@@ -86,7 +93,7 @@ def validate(run, folder, ternary, sparse=False, residuals=False):
                         "-format", fmt, *flags, "mul")
             rec = json.loads(reply.stdout)
             if (dest.read_bytes() != expected or rec["verified_elements"] != m*n
-                    or rec["max_normalized_error"] != 0 or rec["version"] < (29 if residuals else 25)
+                    or rec["max_normalized_error"] != 0 or rec["version"] < (30 if fmt in PATCH30 else 29 if residuals else 25)
                     or rec["stream"] != compressed or (rec["packed_chunks"] > 0) != compressed):
                 raise ValueError((fmt, compressed, rec))
             print(f'PASS {m}x{k}x{n} v{rec["version"]} {fmt} return_packed={compressed} '
@@ -128,7 +135,11 @@ if __name__ == "__main__":
     parser.add_argument("--v26", action="store_true", help="also check v26 panel and integer modes")
     parser.add_argument("--v27", action="store_true", help="also check v26 and v27 modes")
     parser.add_argument("--v29", action="store_true", help="also check the six v29 patch modes")
+    parser.add_argument("--v30", action="store_true", help="also check cache hints and panel-order results")
     args = parser.parse_args()
+    if args.v30:
+        args.v29 = True
+        PATCH29.extend(PATCH30)
     if args.v26 or args.v27 or args.v29:
         FORMATS.extend(["vector4-w32h128-24", "panel4", "panel4-24"])
         SPARSE.extend(["pair8-2x2", "pair8-match-2x2"])

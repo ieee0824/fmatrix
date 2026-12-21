@@ -35,6 +35,12 @@ func (x problem) encode(name string, reps int) ([]byte, int, bool) {
 	}
 	m, k, n := x.m, x.k, x.n
 	req := words(id, uint32(m), uint32(k), uint32(n), uint32(reps), 0)
+	switch patchWidth(id) {
+	case 8:
+		return fm.Patch(x.a, m, k, x.span).AppendPiPatch8(req, x.b, n, id != 55)
+	case 16:
+		return fm.Patch(x.a, m, k, x.span).AppendPiPatch16(req, x.b, n, id != 53)
+	}
 	switch name {
 	case "panel4", "panel4-24":
 		return fm.AppendPiPanel4(req, x.a, x.b, m, k, n, name == "panel4-24")
@@ -105,10 +111,6 @@ func (x problem) encode(name string, reps int) ([]byte, int, bool) {
 		req = le.AppendUint32(req, uint32(a.Bytes()))
 		req = a.AppendTo(req)
 		return b.AppendTo(req), a.Bytes(), true
-	case "patch16", "patch16-combined", "patch16-vector", "patch16-pipe":
-		return fm.Patch(x.a, m, k, x.span).AppendPiPatch16(req, x.b, n, name != "patch16")
-	case "patch8", "patch8-combined", "patch8-scalar", "patch8-vector":
-		return fm.Patch(x.a, m, k, x.span).AppendPiPatch8(req, x.b, n, name != "patch8")
 	case "row16-combined":
 		return fm.Compress(x.a, m, k, x.width).AppendPiRow16Combined(req, x.b, n)
 	case "combined":
@@ -244,9 +246,11 @@ func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool)
 			return best, selected, true
 		}
 		format = selected
-	case "stripe", "packed", "fused", "patch", "dsp", "adaptive", "wide", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "row16-combined", "ternary", "signs", "affine8", "affine8-slab", "csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate", "pair8", "pair8-full", "pair8-match", "scalar4", "vector4", "scalar4-24", "vector4-24", "vector4-w16", "vector4-w32", "vector4-w64", "vector4-w32h16", "vector4-w32h128", "scalar4-w32", "vector4-w16-24", "vector4-w32-24", "vector4-w64-24", "vector4-w32h16-24", "vector4-w32h128-24", "panel4", "panel4-24", "pair8-2x2", "pair8-match-2x2", "patch16", "patch16-combined", "patch8", "patch8-combined", "patch16-vector", "patch16-pipe", "patch8-scalar", "patch8-vector":
+	case "stripe", "packed", "fused", "patch", "dsp", "adaptive", "wide", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "row16-combined", "ternary", "signs", "affine8", "affine8-slab", "csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate", "pair8", "pair8-full", "pair8-match", "scalar4", "vector4", "scalar4-24", "vector4-24", "vector4-w16", "vector4-w32", "vector4-w64", "vector4-w32h16", "vector4-w32h128", "scalar4-w32", "vector4-w16-24", "vector4-w32-24", "vector4-w64-24", "vector4-w32h16-24", "vector4-w32h128-24", "panel4", "panel4-24", "pair8-2x2", "pair8-match-2x2":
 	default:
-		return nil, "", false
+		if patchWidth(modes[format]) == 0 || version < minimumVersion(format) {
+			return nil, "", false
+		}
 	}
 	req, _, ok := x.encode(format, 1)
 	return req, format, ok

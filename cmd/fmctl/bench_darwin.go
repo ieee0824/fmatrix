@@ -330,6 +330,12 @@ func bench(p io.ReadWriter) error {
 					extra = ",,,,,,"
 				}
 				if round == -1 {
+					if panelResult(word(f.payload, 0)) {
+						r, e = normalizePanels(r, m, n)
+						if e != nil {
+							return fmt.Errorf("%s %s: %w", shape, f.name, e)
+						}
+					}
 					check, err := verifyAll(r, a, b, m, k, n)
 					if err == nil {
 						err = check.checkRounding(word(f.payload, 0))
@@ -340,8 +346,18 @@ func bench(p io.ReadWriter) error {
 					f.worst = check.worst
 					f.sum = word(r, 2)
 					if *verifyLog {
-						fmt.Fprintf(os.Stderr, "verified kind=%s shape=%dx%dx%d seed=%d method=%s count=%d different=%d checksum=%08x sha256=%x\n",
-							*kind, m, k, n, *seed, f.name, m*n, check.different, f.sum, sha256.Sum256(r[16:]))
+						// Log SHA-256 and rolling sum in the same row-major order
+						// for all layouts. Timed replies still return the wire sum.
+						sum, suffix := f.sum, ""
+						if panelResult(word(f.payload, 0)) {
+							sum = 0
+							for q := range m * n {
+								sum = sum*31 + word(r, 4+q)
+							}
+							suffix = fmt.Sprintf(" wire_checksum=%08x", f.sum)
+						}
+						fmt.Fprintf(os.Stderr, "verified kind=%s shape=%dx%dx%d seed=%d method=%s count=%d different=%d checksum=%08x sha256=%x%s\n",
+							*kind, m, k, n, *seed, f.name, m*n, check.different, sum, sha256.Sum256(r[16:]), suffix)
 					}
 					le.PutUint32(f.payload[20:], 1)
 					if *pmu {

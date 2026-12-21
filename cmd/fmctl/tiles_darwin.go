@@ -107,14 +107,11 @@ func tileEncoder(a []float32, m, k int, format string, version uint32) bandCodec
 	var d *fm.Dictionary
 	var left *fm.Compact
 	var quad *fm.Panel4Left
-	switch format {
-	case "patch16", "patch16-combined", "patch8", "patch8-combined", "patch16-vector", "patch16-pipe", "patch8-scalar", "patch8-vector":
-		bits := 16
-		if format == "patch8" || format == "patch8-combined" || format == "patch8-vector" || format == "patch8-scalar" {
-			bits = 8
-		}
+	if bits := patchWidth(modes[format]); bits != 0 {
 		patch, _ := fm.Patch(a, m, k, *span).PackPatchLeft(bits)
 		return patchCodec(patch, format)
+	}
+	switch format {
 	case "panel4", "panel4-24":
 		quad, _ = fm.PackPiPanel4Left(a, m, k, format == "panel4-24")
 	case "row16-combined", "combined":

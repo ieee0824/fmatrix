@@ -15,7 +15,7 @@ const keepLeft = 0x31554146
 // Only modes with a request prefix independent of the number of columns
 // can use this protocol. New row bands always begin with a full request.
 func leftFirst(mode uint32) bool {
-	return mode == 50 || mode == 51 || mode == 14 || mode == 25 || mode >= 53 && mode <= 60 || mode == 23 ||
+	return mode == 50 || mode == 51 || mode == 14 || mode == 25 || patchWidth(mode) != 0 || mode == 23 ||
 		mode == 37 || mode == 38 || mode >= 45 && mode <= 49
 }
 
@@ -31,7 +31,7 @@ func leftOf(req []byte, id uint32) (retainedLeft, error) {
 	}
 	mode := word(req, 0)
 	end := uint64(28) + uint64(word(req, 6))
-	if mode >= 53 && mode <= 60 {
+	if patchWidth(mode) != 0 {
 		if len(req) <= 32 {
 			return retainedLeft{}, fmt.Errorf("truncated patch lengths")
 		}
