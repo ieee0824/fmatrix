@@ -147,7 +147,7 @@ func (x problem) encode(name string, reps int) ([]byte, int, bool) {
 // dictionary, then saves USB traffic where reversible panel coding pays.
 // memory explicitly tries all listed families and minimizes payload bytes.
 func (x problem) choose(format string) ([]byte, string, bool) {
-	return x.chooseFor(format, 25)
+	return x.chooseFor(format, 27)
 }
 func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool) {
 	switch format {

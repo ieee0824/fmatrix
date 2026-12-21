@@ -20,7 +20,7 @@ var (
 	format      = flag.String("format", "auto", "auto, memory, dense, stripe, dict, fused, combined, patch, compact, wide, adaptive, packed, dsp, scaled8, dsp-slab, scaled8-slab, adaptive24, row16, row16-combined, ternary, signs, affine8, affine8-slab, csr8, tile8, tile8-16, tile8-64, tile8-128, tile8-separate, pair8, pair8-full, pair8-match, scalar4, vector4, scalar4-24, vector4-24, vector4-w16, vector4-w32, vector4-w64, vector4-w32h16, vector4-w32h128, scalar4-w32, vector4-w16-24, vector4-w32-24, vector4-w64-24, vector4-w32h16-24, vector4-w32h128-24, panel4, panel4-24, pair8-2x2, pair8-match-2x2, patch16, patch16-combined")
 	validate    = flag.Bool("verify", false, "verify every result against float64 on the Mac")
 	jsonOutput  = flag.Bool("json", false, "emit one JSON record for plan or mul")
-	planVersion = flag.Uint("plan-version", 25, "application version for offline auto and memory plans")
+	planVersion = flag.Uint("plan-version", 27, "application version for offline auto and memory plans")
 )
 
 func readMatrix(name string, count int) ([]float32, error) {
