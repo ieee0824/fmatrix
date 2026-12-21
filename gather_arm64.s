@@ -1,0 +1,125 @@
+//go:build !purego
+
+#include "textflag.h"
+
+// Compute 32 adjacent outputs in registers. The upper word of a descriptor
+// is the floating-point scale and the lower word selects a product row.
+TEXT ·gather(SB), NOSPLIT, $0-48
+ MOVD c+0(FP), R0
+ MOVD t+8(FP), R1
+ MOVD ids+16(FP), R2
+ MOVD m+24(FP), R3
+ MOVD n+32(FP), R4
+ MOVD groups+40(FP), R5
+ LSL $2, R4, R4
+row:
+ MOVD ZR, R6
+chunk:
+ MOVD R2, R7
+ MOVD R5, R8
+ ADD R6, R1, R9
+ VEOR V0.B16, V0.B16, V0.B16
+ VEOR V1.B16, V1.B16, V1.B16
+ VEOR V2.B16, V2.B16, V2.B16
+ VEOR V3.B16, V3.B16, V3.B16
+ VEOR V4.B16, V4.B16, V4.B16
+ VEOR V5.B16, V5.B16, V5.B16
+ VEOR V6.B16, V6.B16, V6.B16
+ VEOR V7.B16, V7.B16, V7.B16
+group:
+ MOVWU.P 4(R7), R10
+ VLD1R.P 4(R7), [V16.S4]
+ MADD R4, R9, R10, R11
+ VLD1.P 64(R11), [V8.S4,V9.S4,V10.S4,V11.S4]
+ VLD1 (R11), [V12.S4,V13.S4,V14.S4,V15.S4]
+ VFMLA V16.S4, V8.S4, V0.S4
+ VFMLA V16.S4, V9.S4, V1.S4
+ VFMLA V16.S4, V10.S4, V2.S4
+ VFMLA V16.S4, V11.S4, V3.S4
+ VFMLA V16.S4, V12.S4, V4.S4
+ VFMLA V16.S4, V13.S4, V5.S4
+ VFMLA V16.S4, V14.S4, V6.S4
+ VFMLA V16.S4, V15.S4, V7.S4
+ SUBS $1, R8
+ BNE group
+ ADD R6, R0, R11
+ VST1.P [V0.S4,V1.S4,V2.S4,V3.S4],64(R11)
+ VST1 [V4.S4,V5.S4,V6.S4,V7.S4],(R11)
+ ADD $128, R6
+ SUB R6, R4, R12
+ CMP $128, R12
+ BGE chunk
+ CBZ R12, done
+ SUB $128, R4, R6
+ B chunk
+done:
+ ADD R4, R0
+ MOVD R7, R2
+ SUBS $1, R3
+ BNE row
+ RET
+
+// Same reduction for a variable number of terms. Bit 31 selects B.
+TEXT ·gatherPatch(SB), NOSPLIT, $0-56
+ MOVD c+0(FP), R0
+ MOVD t+8(FP), R1
+ MOVD b+16(FP), R13
+ MOVD ids+24(FP), R2
+ MOVD offsets+32(FP), R14
+ MOVD m+40(FP), R3
+ MOVD n+48(FP), R4
+ LSL $2, R4, R4
+row:
+ MOVWU.P 4(R14), R15
+ MOVWU (R14), R5
+ SUB R15, R5
+
+ MOVD ZR, R6
+chunk:
+ MOVD R2, R7
+ MOVD R5, R8
+ ADD R6, R1, R9
+ VEOR V0.B16, V0.B16, V0.B16
+ VEOR V1.B16, V1.B16, V1.B16
+ VEOR V2.B16, V2.B16, V2.B16
+ VEOR V3.B16, V3.B16, V3.B16
+ VEOR V4.B16, V4.B16, V4.B16
+ VEOR V5.B16, V5.B16, V5.B16
+ VEOR V6.B16, V6.B16, V6.B16
+ VEOR V7.B16, V7.B16, V7.B16
+group:
+ MOVWU.P 4(R7), R10
+ VLD1R.P 4(R7), [V16.S4]
+ TST $0x80000000, R10
+ ADD R6, R13, R15
+ CSEL EQ, R9, R15, R15
+ AND $0x7fffffff, R10
+ MADD R4, R15, R10, R11
+ VLD1.P 64(R11), [V8.S4,V9.S4,V10.S4,V11.S4]
+ VLD1 (R11), [V12.S4,V13.S4,V14.S4,V15.S4]
+ VFMLA V16.S4, V8.S4, V0.S4
+ VFMLA V16.S4, V9.S4, V1.S4
+ VFMLA V16.S4, V10.S4, V2.S4
+ VFMLA V16.S4, V11.S4, V3.S4
+ VFMLA V16.S4, V12.S4, V4.S4
+ VFMLA V16.S4, V13.S4, V5.S4
+ VFMLA V16.S4, V14.S4, V6.S4
+ VFMLA V16.S4, V15.S4, V7.S4
+ SUBS $1, R8
+ BNE group
+ ADD R6, R0, R11
+ VST1.P [V0.S4,V1.S4,V2.S4,V3.S4],64(R11)
+ VST1 [V4.S4,V5.S4,V6.S4,V7.S4],(R11)
+ ADD $128, R6
+ SUB R6, R4, R12
+ CMP $128, R12
+ BGE chunk
+ CBZ R12, done
+ SUB $128, R4, R6
+ B chunk
+done:
+ ADD R4, R0
+ MOVD R7, R2
+ SUBS $1, R3
+ BNE row
+ RET
