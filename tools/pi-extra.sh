@@ -35,6 +35,9 @@ for name do
  quad-mnist) profile mnist 701 1024x784x1024 "$image" 6 ;;
  quad-tail) profile mnist-tail 701 512x784x512 "$image" 6 ;;
  quad-cross) profile mnist-cross 701 1024x784x1024 "$image" 6 ;;
+ strips) profile random 91 13x63x29,131x65x277,128,256,512,768 packed,vector4,vector4-w16,vector4-w32,vector4-w64,vector4-w32h16,vector4-w32h128,scalar4-w32 6 ;;
+ strips24) profile random 91 128,256,512,768 packed,adaptive24,vector4,vector4-24,vector4-w16-24,vector4-w32-24,vector4-w64-24,vector4-w32h16-24 6 ;;
+ strips-spread) profile spread 109 512 packed,adaptive24,vector4,vector4-24,vector4-w16-24,vector4-w32-24,vector4-w64-24,vector4-w32h16-24 6 ;;
  check-pmu) record -pmu -shapes 32,256,1024 -only packed,vector4,row16 -rounds 2 -seed 271 -vocab 8 -span 64 large ;;
  size24) record -pmu -shapes 8,16,20,24,28,32,36,40,48,64,96,128,192,256,384,512,768,1024 -only "$paired",scalar4,vector4 -rounds 6 -seed 271 -vocab 8 -span 64 large ;;
  xl24) record -pmu -shapes 2048,4096 -only "$paired",scalar4,vector4 -rounds 6 -seed 271 -vocab 8 -span 64 large ;;

@@ -13,7 +13,7 @@ import sys
 from controls import records, at
 
 
-DENSE = ("vfp", "stripe", "packed", "scalar4", "vector4")
+DENSE = ("vfp", "stripe", "packed", "scalar4", "vector4", "vector4-w16", "vector4-w32", "vector4-w64", "vector4-w32h16", "vector4-w32h128", "scalar4-w32")
 METHODS = ("stripe", "packed", "literal-fused", "fused", "literal-row16", "row16",
            "scalar4", "vector4")
 SIZES = (8, 16, 20, 24, 28, 32, 36, 40, 48, 64, 96, 128, 192, 256, 384, 512, 768,
