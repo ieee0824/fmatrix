@@ -1,0 +1,190 @@
+package main
+
+import (
+	"crypto/sha256"
+	fm "fmatrix"
+	"fmt"
+	"math"
+	"os"
+	"slices"
+	"strings"
+)
+
+// A configuration affects the five main projections in each layer, the
+// shared input/output table and the four 48-row K/V projections. Norms,
+// routers, small second-pass adapters and attention remain FP32.
+type recipe struct {
+	name                  string
+	blocks, embedding, kv fm.ProjectionLayout
+	headOnly              bool
+}
+
+var recipes = []recipe{
+	{name: "fp32"},
+	{"head-w8", 0, fm.Q8Pair, 0, true},
+	{"head-w4", 0, fm.Q4Pair, 0, true},
+	{"w8", fm.Q8Pair, fm.Q8Pair, fm.Q8Pair, false},
+	{"w4", fm.Q4Pair, fm.Q4Pair, fm.Q4Pair, false},
+	{"w4g32", fm.Q4Pair32, fm.Q4Pair32, fm.Q4Pair32, false},
+	{"w8g32", fm.Q8Pair32, fm.Q8Pair32, fm.Q8Pair32, false},
+	{"w8-head4", fm.Q8Pair, fm.Q4Pair, fm.Q8Pair, false},
+	{"fp32-head8", 0, fm.Q8Pair, 0, false},
+}
+
+func init() { actions["quality"] = quality }
+
+func (r recipe) method(name string) fm.ProjectionLayout {
+	switch name {
+	case "embed.weight":
+		return r.embedding
+	case "kmix.proj.0.weight", "kmix.proj.1.weight", "vmix.proj.0.weight", "vmix.proj.1.weight":
+		return r.kv
+	}
+	if strings.HasPrefix(name, "layers.") {
+		switch strings.Split(name, ".")[2] {
+		case "q", "up", "gate", "out", "down":
+			return r.blocks
+		}
+	}
+	return 0
+}
+
+func (r recipe) setup(m *model) (size, count int) {
+	project, lookup = nil, nil
+	size = 4 * m.count()
+	packed := map[*float32]*fm.Projection{}
+	for name, w := range m.w {
+		method := r.method(name)
+		if method == 0 {
+			continue
+		}
+		dims := m.shapes[name]
+		p, ok := fm.PackProjection(w.x, dims[0], dims[1], method)
+		require(ok, "unsupported %s", name)
+		packed[&w.x[0]] = p
+		size += p.Bytes() - 4*len(w.x)
+		count += len(w.x)
+	}
+	if len(packed) > 0 {
+		scratch := make([]int8, m.f)
+		project = func(w, a vec) vec {
+			p := packed[&w.x[0]]
+			if p == nil {
+				return vec{}
+			}
+			b := alloc(p.Rows())
+			require(p.MulVec(b.x, a.x, scratch), "projection")
+			return b
+		}
+	}
+	if p := packed[&m.emb.x[0]]; p != nil {
+		if r.headOnly {
+			// Diagnostic: keep the original full FP32 input embedding and
+			// count both physical tables for this special case.
+			size += 4 * len(m.emb.x)
+		} else {
+			lookup = func(id int) vec {
+				a := alloc(m.d)
+				require(p.Row(a.x, id), "row lookup")
+				return a
+			}
+		}
+	}
+	return
+}
+
+type qualityStats struct {
+	n, top, same5, hit               int
+	nll, err2, mag2, kl, max, margin float64
+}
+
+func top5(z []float32) [5]int {
+	ix := [5]int{-1, -1, -1, -1, -1}
+	for i, v := range z {
+		if ix[4] >= 0 && v <= z[ix[4]] {
+			continue
+		}
+		j := 4
+		for j > 0 && (ix[j-1] < 0 || v > z[ix[j-1]]) {
+			ix[j] = ix[j-1]
+			j--
+		}
+		ix[j] = i
+	}
+	return ix
+}
+
+func lse(z []float32) float64 {
+	peak := float64(slices.Max(z))
+	var sum float64
+	for _, v := range z {
+		sum += math.Exp(float64(v) - peak)
+	}
+	return peak + math.Log(sum)
+}
+
+func (s *qualityStats) add(ref, z []float32, label int) {
+	a, b := top5(ref), top5(z)
+	s.n++
+	if a[0] == b[0] {
+		s.top++
+	}
+	if label == b[0] {
+		s.hit++
+	}
+	for _, k := range a {
+		if slices.Contains(b[:], k) {
+			s.same5++
+		}
+	}
+	l0, l := lse(ref), lse(z)
+	s.nll += l - float64(z[label])
+	for j, v := range ref {
+		r := float64(v)
+		d := float64(z[j]) - r
+		s.err2 += d * d
+		s.mag2 += r * r
+		s.max = max(s.max, math.Abs(d))
+		s.kl += math.Exp(r-l0) * (-d + (l - l0))
+	}
+	if a[0] != b[0] {
+		s.margin += float64(ref[a[0]] - ref[a[1]])
+	}
+}
+
+func (s qualityStats) print(split, recipe, scope string, size, count int, hash []byte) {
+	n := float64(s.n)
+	require(n > 0 && !math.IsNaN(s.nll) && !math.IsInf(s.nll, 0) && s.mag2 > 0, "invalid logits")
+	fmt.Printf("%s,%s,%s,%d,%d,%d,%d,%d,%d,%.10f,%.10f,%.10f,%.10f,%.10f,%x\n", split, recipe, scope, size, count, s.n, s.top, s.same5, s.hit, s.nll/n, math.Sqrt(s.err2/s.mag2), s.kl/n, s.max, s.margin/float64(max(1, s.n-s.top)), hash)
+}
+
+func quality(m *model, c pixelCodec, seqs [][]symbol, split string) {
+	fmt.Println("split,method,scope,weight_bytes,quantized,steps,agree,common5,hits,nll,rel_l2,kl,max_abs,flipped_margin,logits_sha256")
+	var refs [][]float32
+	for _, r := range recipes {
+		if r.name != "fp32" && len(os.Args) > 4 && !slices.Contains(os.Args[4:], r.name) {
+			continue
+		}
+		size, count := r.setup(m)
+		var total qualityStats
+		hash := sha256.New()
+		t := &tape{eval: true}
+		for j, seq := range seqs {
+			d := decoder(m, c)
+			var one qualityStats
+			for i := range 64 {
+				h := d.push(seq[i])
+				z := c.logits(m, t, h, seq[i+1], 0).x
+				hash.Write(toBytes(z))
+				if r.name == "fp32" {
+					refs = append(refs, z)
+				}
+				ref := refs[j*64+i]
+				one.add(ref, z, seq[i+1][0])
+				total.add(ref, z, seq[i+1][0])
+			}
+			one.print(split, r.name, fmt.Sprintf("doc%02d", j), size, count, nil)
+		}
+		total.print(split, r.name, "all", size, count, hash.Sum(nil))
+	}
+}
