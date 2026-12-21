@@ -107,6 +107,11 @@ def check24(p):
  print('verified 24-bit signed decoding and truncated records',flush=True)
 def testapp(p):
  version=unpack(call(p,2,words(0,1,1,1,1,0,0,0)))[3]
+ if version>=33:
+  # An incomplete model frame must not reach a matrix or cache access.
+  for n in (0,1,65):
+   call(p,2,words(110,n,15,1,1,0,0x31574d46,0,*([91]*6),0,0),4)
+  print("verified malformed W2 headers",flush=True)
  if version>=32:
   from projection_test import verify_projection
   verify_projection(call,p,version)

@@ -1,0 +1,94 @@
+FM-ZERO 1
+APP OK
+READY
+status (827152966, 1, 0, 1, 62504, 937756798, 0, 0)
+PASS 50 projections in 13 modes, tie rounding, zeros, malformed frames, FPSCR
+verified ref8 and ref16 3 3 9 groups 1
+verified ref8 and ref16 256 1 8 groups 1
+verified ref8 and ref16 1 2 1 groups 1
+verified ref8 and ref16 3 10 16 groups 2
+verified ref8 and ref16 7 21 17 groups 3
+verified ref8 and ref16 5 129 15 groups 2
+verified ref8 and ref16 5 48 8 groups 16
+verified ref8 and ref16 3 34 19 groups 17
+verified ref8 and ref16 5 111 11 groups 33
+verified panel4 and panel4-24 retained prefix, padding and changed width
+verified retained left, stale data, lost acknowledgement, column tails, and invalidation
+verified all four input/output offsets, CRC 016fe420 and rejected invalid requests
+verified fused residuals, multiple depth batches and malformed inputs on 6 shapes
+verified preordered panels, exact tails and rejected padding over 11 shapes
+verified 10 strip loops on 5 shapes
+verified scalar/vector FP32 and 24-bit quad products over 12 shapes
+verified 2x2 SMLAD updates, odd tails and list lengths 1..32
+verified adjacent byte pairs, partial symmetry, invalid masks and padding, k=8192
+verified CSR8 and 16..128 sparse tiles, shared operands, invalid lengths, indices and k=8192
+verified affine8 offsets, raw integer corrections, k=1..8192 and invalid metadata
+verified output compression, raw fallback and idempotent reads
+verified sign and zero masks, 31-word accumulation, k=1..8192
+verified 24-bit signed decoding and truncated records
+verified 16-bit references, multiple tables, crossed indices and invalid scales
+verified dense and compressed products
+PASS 50 projections in 13 modes, tie rounding, zeros, malformed frames, FPSCR
+verified ref8 and ref16 3 3 9 groups 1
+verified panel4 and panel4-24 retained prefix, padding and changed width
+verified retained left, stale data, lost acknowledgement, column tails, and invalidation
+verified all four input/output offsets, CRC 016fe420 and rejected invalid requests
+verified fused residuals, multiple depth batches and malformed inputs on 1 shapes
+verified preordered panels, exact tails and rejected padding over 1 shapes
+verified 10 strip loops on 1 shapes
+verified scalar/vector FP32 and 24-bit quad products over 12 shapes
+verified 2x2 SMLAD updates, odd tails and list lengths 1..32
+verified adjacent byte pairs, partial symmetry, invalid masks and padding, k=8192
+verified CSR8 and 16..128 sparse tiles, shared operands, invalid lengths, indices and k=8192
+verified affine8 offsets, raw integer corrections, k=1..8192 and invalid metadata
+verified output compression, raw fallback and idempotent reads
+verified sign and zero masks, 31-word accumulation, k=1..8192
+verified 24-bit signed decoding and truncated records
+verified 16-bit references, multiple tables, crossed indices and invalid scales
+verified dense and compressed products
+update verified
+FM-ZERO 1
+APP OK
+READY
+status (827152966, 1, 1, 2, 62511, 458700635, 0, 0)
+PASS 50 projections in 13 modes, tie rounding, zeros, malformed frames, FPSCR
+verified ref8 and ref16 3 3 9 groups 1
+verified panel4 and panel4-24 retained prefix, padding and changed width
+verified retained left, stale data, lost acknowledgement, column tails, and invalidation
+verified all four input/output offsets, CRC 016fe420 and rejected invalid requests
+verified fused residuals, multiple depth batches and malformed inputs on 1 shapes
+verified preordered panels, exact tails and rejected padding over 1 shapes
+verified 10 strip loops on 1 shapes
+verified scalar/vector FP32 and 24-bit quad products over 12 shapes
+verified 2x2 SMLAD updates, odd tails and list lengths 1..32
+verified adjacent byte pairs, partial symmetry, invalid masks and padding, k=8192
+verified CSR8 and 16..128 sparse tiles, shared operands, invalid lengths, indices and k=8192
+verified affine8 offsets, raw integer corrections, k=1..8192 and invalid metadata
+verified output compression, raw fallback and idempotent reads
+verified sign and zero masks, 31-word accumulation, k=1..8192
+verified 24-bit signed decoding and truncated records
+verified 16-bit references, multiple tables, crossed indices and invalid scales
+verified dense and compressed products
+FM-ZERO 1
+APP OK
+READY
+status (827152966, 1, 0, 1, 62504, 937756798, 0, 0)
+PASS 50 projections in 13 modes, tie rounding, zeros, malformed frames, FPSCR
+verified ref8 and ref16 3 3 9 groups 1
+verified panel4 and panel4-24 retained prefix, padding and changed width
+verified retained left, stale data, lost acknowledgement, column tails, and invalidation
+verified all four input/output offsets, CRC 016fe420 and rejected invalid requests
+verified fused residuals, multiple depth batches and malformed inputs on 1 shapes
+verified preordered panels, exact tails and rejected padding over 1 shapes
+verified 10 strip loops on 1 shapes
+verified scalar/vector FP32 and 24-bit quad products over 12 shapes
+verified 2x2 SMLAD updates, odd tails and list lengths 1..32
+verified adjacent byte pairs, partial symmetry, invalid masks and padding, k=8192
+verified CSR8 and 16..128 sparse tiles, shared operands, invalid lengths, indices and k=8192
+verified affine8 offsets, raw integer corrections, k=1..8192 and invalid metadata
+verified output compression, raw fallback and idempotent reads
+verified sign and zero masks, 31-word accumulation, k=1..8192
+verified 24-bit signed decoding and truncated records
+verified 16-bit references, multiple tables, crossed indices and invalid scales
+verified dense and compressed products
+PASS boot, application, rejection, update, reboot, fallback
