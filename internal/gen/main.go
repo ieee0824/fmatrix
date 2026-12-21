@@ -142,6 +142,7 @@ func main() {
 			kernel(h, w+1)
 		}
 	}
+	byteTile()
 	fmt.Fprintln(decl, "\nvar table = [7][9]micro{")
 	for w, hmax := range []int{8, 8, 7, 6, 5, 4} {
 		fmt.Fprintf(decl, "%d: {nil", w+1)

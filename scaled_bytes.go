@@ -128,7 +128,8 @@ func PackScaledBytes(a, b []float32, m, k, n int) (*ScaledBytes, bool) {
 		return nil, false
 	}
 	d := (k + 3) &^ 3
-	s := &ScaledBytes{m: m, k: k, n: n, e: e, data: make([]byte, ((m+1)&^1+(n+1)&^1)*d)}
+	paddedRows := ((m + 1) &^ 1) + ((n + 1) &^ 1)
+	s := &ScaledBytes{m: m, k: k, n: n, e: e, data: make([]byte, paddedRows*d)}
 	for i := range m {
 		for l, x := range a[i*k : (i+1)*k] {
 			s.data[byteIndex(i, l, d)] = scaledCode(x, int(e[i]-e[m+l]))
@@ -208,9 +209,14 @@ func (s *ScaledBytes) Mul(c []float32) {
 	}
 	d := (k + 3) &^ 3
 	base := ((m + 1) &^ 1) * d
+	fullRows, fullCols := s.byteTiles(c, d, base)
 	for i := 0; i < m; i += 2 {
+		start := 0
+		if i < fullRows {
+			start = fullCols
+		}
 		a := s.data[i*d : (i+2)*d]
-		for j := 0; j < n; j += 2 {
+		for j := start; j < n; j += 2 {
 			b := s.data[base+j*d : base+(j+2)*d]
 			var sum [4]int32
 			for p := 0; p < 2*d; p += 8 {

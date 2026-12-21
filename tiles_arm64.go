@@ -118,6 +118,9 @@ func tile3x6(c, a, b *float32, k, sa, sb, sc, add int)
 //go:noescape
 func tile4x6(c, a, b *float32, k, sa, sb, sc, add int)
 
+//go:noescape
+func byteTile(c *float32, a, b *byte, r, u *int16, d, stride int)
+
 var table = [7][9]micro{
 	1: {nil, tile1x1, tile2x1, tile3x1, tile4x1, tile5x1, tile6x1, tile7x1, tile8x1},
 	2: {nil, tile1x2, tile2x2, tile3x2, tile4x2, tile5x2, tile6x2, tile7x2, tile8x2},
