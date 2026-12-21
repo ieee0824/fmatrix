@@ -1,0 +1,43 @@
+{
+  "app_sha256": "69a6b7f5f26febc6ecb234ba0497f2a988af9b68bea2a1a674d45e291ecedd4f",
+  "mode": 56,
+  "static_frames_bytes": {
+    "compute": 168,
+    "expand": 56,
+    "expand24": 48,
+    "fuse_stream": 10904,
+    "gather16": 40,
+    "gather8": 44,
+    "left_crc": 1048,
+    "outer": 64,
+    "packed_result": 64,
+    "padded_edge": 2664,
+    "patch16": 72,
+    "profile_slice": 24,
+    "ref16_pipeline": 104,
+    "ref16_vector": 104,
+    "ref8_pipeline": 104,
+    "ref8_scalar": 104,
+    "ref8_vector": 104,
+    "run": 8368,
+    "tile": 72
+  },
+  "longest_path": [
+    "run",
+    "compute",
+    "patch16",
+    "fuse_stream",
+    "padded_edge",
+    "outer"
+  ],
+  "counted_regions_bytes": {
+    "matrix_request_and_product": 40576312,
+    "result_header": 16,
+    "stream_state": 28,
+    "receive_frame": 4096,
+    "transmit_scratch": 525344,
+    "application_image": 55840,
+    "application_stack_bound": 22240
+  },
+  "sum_of_counted_regions_bytes": 41183876
+}

@@ -1,0 +1,13 @@
+SD=1 slot=0 generation=5 app=55840 CRC=a1c89f11 sd_error=00000000 USB=1
+verified kind=diagonal shape=2048x2048x256 seed=3049 method=patch16-combined count=524288 different=0 checksum=e91c3c00 sha256=9f526272efb0c9a90d44462d9f50d8ea69bf3ed6934b6649aba1a19d97cfe9cc
+verified kind=diagonal shape=2048x2048x256 seed=3049 method=patch8-combined count=524288 different=0 checksum=e91c3c00 sha256=9f526272efb0c9a90d44462d9f50d8ea69bf3ed6934b6649aba1a19d97cfe9cc
+verified kind=diagonal shape=2048x2048x256 seed=3049 method=patch16-vector count=524288 different=0 checksum=e91c3c00 sha256=9f526272efb0c9a90d44462d9f50d8ea69bf3ed6934b6649aba1a19d97cfe9cc
+verified kind=diagonal shape=2048x2048x256 seed=3049 method=patch16-pipe count=524288 different=0 checksum=e91c3c00 sha256=9f526272efb0c9a90d44462d9f50d8ea69bf3ed6934b6649aba1a19d97cfe9cc
+verified kind=diagonal shape=2048x2048x256 seed=3049 method=patch8-scalar count=524288 different=0 checksum=e91c3c00 sha256=9f526272efb0c9a90d44462d9f50d8ea69bf3ed6934b6649aba1a19d97cfe9cc
+verified kind=diagonal shape=2048x2048x256 seed=3049 method=patch8-vector count=524288 different=0 checksum=e91c3c00 sha256=9f526272efb0c9a90d44462d9f50d8ea69bf3ed6934b6649aba1a19d97cfe9cc
+verified kind=diagonal shape=4096x4096x96 seed=3049 method=patch16-combined count=393216 different=0 checksum=955b5800 sha256=30c9409f36c8377bd5776c54d87cb6c145ce1df283d13d0d1f7f38ed78d70e91
+verified kind=diagonal shape=4096x4096x96 seed=3049 method=patch8-combined count=393216 different=0 checksum=955b5800 sha256=30c9409f36c8377bd5776c54d87cb6c145ce1df283d13d0d1f7f38ed78d70e91
+verified kind=diagonal shape=4096x4096x96 seed=3049 method=patch16-vector count=393216 different=0 checksum=955b5800 sha256=30c9409f36c8377bd5776c54d87cb6c145ce1df283d13d0d1f7f38ed78d70e91
+verified kind=diagonal shape=4096x4096x96 seed=3049 method=patch16-pipe count=393216 different=0 checksum=955b5800 sha256=30c9409f36c8377bd5776c54d87cb6c145ce1df283d13d0d1f7f38ed78d70e91
+verified kind=diagonal shape=4096x4096x96 seed=3049 method=patch8-scalar count=393216 different=0 checksum=955b5800 sha256=30c9409f36c8377bd5776c54d87cb6c145ce1df283d13d0d1f7f38ed78d70e91
+verified kind=diagonal shape=4096x4096x96 seed=3049 method=patch8-vector count=393216 different=0 checksum=955b5800 sha256=30c9409f36c8377bd5776c54d87cb6c145ce1df283d13d0d1f7f38ed78d70e91

@@ -1,0 +1,4 @@
+SD=1 slot=0 generation=5 app=55840 CRC=a1c89f11 sd_error=00000000 USB=1
+verified kind=diagonal shape=127x193x129 seed=3041 method=patch16-combined count=16383 different=0 checksum=cab3e000 sha256=25f2f08974074b060b2073f0bec82729978f1e2e4ae2d811239a54731e586a80
+verified kind=diagonal shape=127x193x129 seed=3041 method=patch16-vector count=16383 different=0 checksum=cab3e000 sha256=25f2f08974074b060b2073f0bec82729978f1e2e4ae2d811239a54731e586a80
+verified kind=diagonal shape=127x193x129 seed=3041 method=patch16-pipe count=16383 different=0 checksum=cab3e000 sha256=25f2f08974074b060b2073f0bec82729978f1e2e4ae2d811239a54731e586a80

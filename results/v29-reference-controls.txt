@@ -1,0 +1,4 @@
+control us 8816.500 to 8841.000 (+0.2779%)
+control cycles 6171675.000 to 6188885.500 (+0.2789%)
+control misses 53317.000 to 53286.000 (-0.0581%)
+control cycles/us 700.051 to 700.021 (-0.0043%)
