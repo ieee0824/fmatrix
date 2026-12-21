@@ -38,7 +38,9 @@ def suite(client="build/fmctl"):
         img = folder / "test.img"
         makecard(img)
         with board(img, client=client) as run:
-            assert "generation=1" in run("check").stderr
+            startup = run("check")
+            assert "generation=1" in startup.stderr
+            v27 = "app=27 " in startup.stdout
             print("PASS check and virtual SD boot, no USB timings", flush=True)
             all_formats = "auto memory dense stripe dict fused combined patch compact wide adaptive packed dsp scaled8 dsp-slab scaled8-slab adaptive24 row16 row16-combined affine8 affine8-slab scalar4 vector4 scalar4-24 vector4-24 vector4-w16 vector4-w32 vector4-w64 vector4-w32h16 vector4-w32h128 scalar4-w32 vector4-w16-24 vector4-w32-24 vector4-w64-24 vector4-w32h16-24".split()
             for stream in [False, True]:
@@ -69,7 +71,13 @@ def suite(client="build/fmctl"):
             assert rec["packed_chunks"] == 2 and rec["verified_elements"] == 513*257
             assert (folder / "two-chunks.f32").read_bytes() == (folder / "ref.f32").read_bytes()
             print("PASS two packed fragments, exact full output", flush=True)
+            residuals = [
+                ("diagonal", "137x129x65", "patch,patch16,patch16-combined,row16,packed,dsp-slab"),
+                ("diagonal", "257x1103x11", "patch16,patch16-combined"),
+                ("noisy", "171x131x17", "packed,patch,patch16,patch16-combined"),
+            ] if v27 else []
             for kind, shape, names in [
+                *residuals,
                 ("gain", "129x127x35", "ijk,ikj,panel,joined,literal,scaled,fused,literal-fused"),
                 ("gain", "129x127x35", "stripe,vfp,patch,packed,combined,row16,literal-row16,row16-combined"),
                 ("gain", "131x1103x11", "fused,row16,row16-combined,literal-row16"),

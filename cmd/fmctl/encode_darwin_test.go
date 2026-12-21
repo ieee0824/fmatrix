@@ -384,3 +384,24 @@ func TestPanel4Commands(t *testing.T) {
 		}
 	}
 }
+
+func TestPatch16Plan(t *testing.T) {
+	const m, k, n = 256, 256, 256
+	a, b := matrixinput.Diagonal(m, k, n, rand.New(rand.NewPCG(2011, uint64(m*k+n))))
+	x := problem{a, b, m, k, n, 64, 32}
+	compact, chosen, ok := x.choose("patch16-combined")
+	raw, rawName, valid := x.choose("patch16")
+	if !ok || !valid || chosen != "patch16-combined" || rawName != "patch16" || word(compact, 0) != 54 || word(raw, 0) != 53 || minimumVersion(chosen) != 27 || minimumVersion(rawName) != 27 {
+		t.Fatal(chosen, rawName)
+	}
+	left := len(raw) - 24 - 4*k*n
+	if !slices.Equal(compact[24:24+left], raw[24:24+left]) || len(compact) >= len(raw) || int(word(compact, 6)+8*word(compact, 7)+8) != left {
+		t.Fatal(left, len(compact), len(raw))
+	}
+	for _, version := range []uint32{25, 26, 27} {
+		p, name, ok := x.chooseFor("memory", version)
+		if !ok || minimumVersion(name) > version || version == 27 && len(p) > len(compact) {
+			t.Fatal(version, name, len(p))
+		}
+	}
+}

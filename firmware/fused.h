@@ -56,11 +56,14 @@ extern void gather8(float *, const gather_source *, u32, u32, u32, u32);
 // stays in VFP registers across the whole batch, including unrelated IDs.
 // Each group retains its own independent sign and scale. The wire format
 // and group order match dictionary(), so the two can be checked directly.
-static int fuse_panels(float *c, const u32 *src, const u32 *end, const float *b, u32 m, u32 k,
-                       u32 n, const byte *packed, const byte *limit, int row16, totals *stats) {
+static int fuse_stream(float *c, const u32 *src, const u32 *end, const float *b, u32 m, u32 k,
+                       u32 n, const byte *packed, const byte *limit, int row16, totals *stats,
+                       const u32 *corr, const u32 *cend) {
   float tables[128 * NR], right[KR * NR], left[MR * KR];
   source_group groups[16];
   gather_source refs[16];
+  if (corr)
+    clear(c, m * n);
   for (u32 p = 0; p < k;) {
     u32 start = p, num = 0, rows = 0;
     u32 count = 16;
@@ -102,22 +105,41 @@ static int fuse_panels(float *c, const u32 *src, const u32 *end, const float *b,
         return 0;
       src += words;
     }
+    const u32 *next = corr;
+    u32 prior = start || corr != 0;
     for (u32 j = 0; j < n; j += NR) {
       if (stats && !(j & 255))
         profile_slice(stats, 1);
       u32 w = small(NR, n - j);
       clear(tables, rows * NR);
+      next = corr;
+      u32 depth = start;
       for (u32 g = 0; g < num; g++) {
         source_group x = groups[g];
         float *t = refs[g].values;
         for (u32 z = 0; z < x.d; z += KR) {
           u32 d = small(KR, x.d - z);
           if (packed) {
-            packed = expand(right, d * w, packed, limit);
+            packed = corr ? expand24(right, d * w, packed, limit)
+                          : expand(right, d * w, packed, limit);
             if (!packed)
               return 0;
           } else
             pack_right(right, x.b + z * n + j, d, w, n);
+          // Corrections are sorted by (depth,row) and checked in advance.
+          // The dense dictionary table and the sparse stream both use
+          // this copy of the B panel before it is overwritten.
+          while (next != cend && (next[0] >> 16) < depth + d) {
+            u32 i = next[0] & 65535, l = (next[0] >> 16) - depth;
+            if (l >= d)
+              return 0;
+            union { u32 u; float f; } delta = {next[1]};
+            float *dst = c + i * n + j;
+            for (u32 q = 0; q < w; q++)
+              dst[q] += delta.f * right[l * w + q];
+            next += 2;
+          }
+          depth += d;
           if (d == x.d) {
             fast_tile(t, x.a, right, x.r, d, w, w);
           } else {
@@ -132,13 +154,13 @@ static int fuse_panels(float *c, const u32 *src, const u32 *end, const float *b,
         }
       }
       if (w == NR && row16)
-        gather16(c + j, tables, refs16, m, num, n, start);
+        gather16(c + j, tables, refs16, m, num, n, prior);
       else if (w == NR)
-        gather8(c + j, refs, m, num, n, start);
+        gather8(c + j, refs, m, num, n, prior);
       else
         for (u32 i = 0; i < m; i++) {
           for (u32 q = 0; q < w; q++) {
-            float v = start ? c[i * n + j + q] : 0;
+            float v = prior ? c[i * n + j + q] : 0;
             u32 base = 0;
             for (u32 g = 0; g < num; g++) {
               u32 id;
@@ -158,8 +180,43 @@ static int fuse_panels(float *c, const u32 *src, const u32 *end, const float *b,
           }
         }
     }
+    corr = next;
   }
-  return src == end && packed == limit;
+  return src == end && packed == limit && corr == cend;
+}
+
+static int fuse_panels(float *c, const u32 *src, const u32 *end, const float *b, u32 m, u32 k,
+                       u32 n, const byte *packed, const byte *limit, int row16, totals *stats) {
+  return fuse_stream(c, src, end, b, m, k, n, packed, limit, row16, stats, 0, 0);
+}
+
+// v27 wire: lengths in bytes and entries, Row16 dictionary, unique
+// (column << 16 | row, delta) entries, then the raw or compressed B.
+static int patch16(float *c, const byte *data, const byte *end, u32 m, u32 k, u32 n, int compact) {
+  if (end - data < 8)
+    return 0;
+  const u32 *header = (const u32 *)data;
+  u32 bytes = header[0], count = header[1];
+  data += 8;
+  if (!bytes || (bytes & 3) || bytes > (u32)(end - data))
+    return 0;
+  const u32 *book = (const u32 *)data;
+  data += bytes;
+  if (count > m * k || count > (u32)(end - data) / 8)
+    return 0;
+  const u32 *corr = (const u32 *)data;
+  data += 8 * count;
+  const u32 *cend = (const u32 *)data;
+  if (compact ? data == end : (u32)(end - data) != 4 * k * n)
+    return 0;
+  for (const u32 *p = corr; p != cend; p += 2) {
+    u32 e = (p[1] >> 23) & 255;
+    if ((p != corr && p[0] <= p[-2]) || (p[0] >> 16) >= k || (p[0] & 65535) >= m ||
+        e == 0 || e == 255)
+      return 0;
+  }
+  return fuse_stream(c, book, corr, compact ? 0 : (const float *)data, m, k, n,
+                     compact ? data : 0, compact ? end : 0, 1, 0, corr, cend);
 }
 
 static int fused(float *c, const u32 *src, const u32 *end, const float *b, u32 m, u32 k, u32 n) {
