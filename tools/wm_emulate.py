@@ -65,7 +65,7 @@ def run(requests,dst,bios="build/fmatrix.img"):
                             f.write(out)
                 # Corrupt only RAM in the private emulator. Request length
                 # must stay unchanged while replacing one header word.
-                for index,value in ((1,65),(1,0),(2,16),(3,0),(6,0),(7,1),(8,83),(10,0xffffffff),(14,99),(sizes[0]//4-1,4352)):
+                for index,value in ((1,65),(1,0),(2,0x80000000),(3,0),(6,0),(7,1),(8,83),(10,0xffffffff),(14,99),(sizes[0]//4-1,4352)):
                     offset=4*index
                     original=requests[0].read_bytes()[offset:]
                     def update(tail):

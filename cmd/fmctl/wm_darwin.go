@@ -20,7 +20,7 @@ import (
 
 var (
 	wmCheckpoint = flag.String("checkpoint", "", "Pixel A W2 second-qv checkpoint prefix (no suffix)")
-	wmProfile    = flag.String("profile", "fp32", "scalar, fp32, w8-dual, w8, w4, w4g32, w8g32 or mixed; append /original to keep all visits")
+	wmProfile    = flag.String("profile", "fp32", "scalar, fp32, w8-dual, w8, w4, w4g32, w8g32 or mixed. Append /original for all visits or /decode for v36 tiled attention and short exp")
 	wmPrompt     = flag.String("prompt", "", "nonempty UTF-8 prefix for wm or wm-plan")
 	wmGenerate   = flag.Int("generate", 1, "greedy tokens to generate, within the 64-position context")
 	wmCorpus     = flag.String("wm-input", "", "one prefix per line for wm-bench, wm-bench-plan or wm-plan")
@@ -44,13 +44,18 @@ func writePrivate(path string, b []byte) error {
 	return closed
 }
 
-func wmProbe(p io.ReadWriter) error {
+func wmProbe(p io.ReadWriter, names string) error {
 	if p == nil {
 		return nil
 	}
 	version, err := appVersion(p, "auto")
 	if err != nil {
 		return err
+	}
+	for _, name := range strings.Split(names, ",") {
+		if spec, e := wm.Select(name); e == nil && (spec.Flags&^wm.Optimized) != 0 && version < 36 {
+			return fmt.Errorf("profile %s needs application v36, current v%d", name, version)
+		}
 	}
 	if version < 33 {
 		return fmt.Errorf("Pixel W2 requires application v33, current v%d", version)
@@ -146,7 +151,7 @@ type wmRun struct {
 }
 
 func wmOne(p io.ReadWriter) error {
-	if err := wmProbe(p); err != nil {
+	if err := wmProbe(p, *wmProfile); err != nil {
 		return err
 	}
 	if *wmDocs != 1 {
@@ -260,7 +265,7 @@ type wmJob struct {
 }
 
 func wmBench(p io.ReadWriter) error {
-	if e := wmProbe(p); e != nil {
+	if e := wmProbe(p, *methods); e != nil {
 		return e
 	}
 	model, e := wm.Load(*wmCheckpoint)

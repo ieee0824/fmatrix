@@ -19,6 +19,10 @@ const (
 	Combine       = 4
 	ShareNorm     = 8
 	Optimized     = Trim | ReuseQuery | Combine | ShareNorm
+	Table         = 16
+	Tiles         = 32
+	Tail          = 64
+	Decode        = Optimized | Table | Tiles | Tail
 )
 const (
 	Embedding = iota
@@ -43,6 +47,16 @@ func Select(name string) (Profile, error) {
 	p := Profile{Flags: Optimized}
 	switch schedule {
 	case "", "fast":
+	case "table":
+		p.Flags |= Table
+	case "tiles":
+		p.Flags |= Tiles
+	case "both":
+		p.Flags |= Table | Tiles
+	case "tail":
+		p.Flags |= Tail
+	case "decode":
+		p.Flags = Decode
 	case "original":
 		p.Flags = 0
 	case "trim":
@@ -108,7 +122,7 @@ func addFloats(out []byte, w []float32) []byte {
 // Build stores only one representation for each tensor. The shared
 // embedding comes first; the firmware reads the exact same bytes both ways.
 func (p *Checkpoint) Build(profile Profile) (*Packed, error) {
-	if profile.Flags&^Optimized != 0 {
+	if profile.Flags&^Decode != 0 {
 		return nil, fmt.Errorf("invalid schedule flags")
 	}
 	for _, id := range profile.Kernel {

@@ -1,0 +1,9 @@
+verified app=36 steps=64 profile=fp32-decode logits_sha256=7b2c71dbd361aaff0e42559e4388bb8e5186ed5d5638c59ce2cd1151386c1c23
+verified app=36 steps=64 profile=mixed-decode logits_sha256=a2b962103c1b21d1ae581212daf5e8e239bcfdd9ae9cfc5d3a2708afcc693824
+verified app=36 steps=64 profile=w4-decode logits_sha256=908fd7d3ed9a88f72cc8cd5d0c4ba94bc1084ed6225483a936f56d1dd1bc5038
+verified app=36 steps=64 profile=w8-both logits_sha256=0b260743804122a508ac79d80a26e53e26779551ed9575ccb8994c21c45a13ce
+verified app=36 steps=64 profile=w8-decode logits_sha256=0b260743804122a508ac79d80a26e53e26779551ed9575ccb8994c21c45a13ce
+verified app=36 steps=64 profile=w8-table logits_sha256=0b260743804122a508ac79d80a26e53e26779551ed9575ccb8994c21c45a13ce
+verified app=36 steps=64 profile=w8-tail logits_sha256=0b260743804122a508ac79d80a26e53e26779551ed9575ccb8994c21c45a13ce
+verified app=36 steps=64 profile=w8-tiles logits_sha256=0b260743804122a508ac79d80a26e53e26779551ed9575ccb8994c21c45a13ce
+PASS finite full outputs, argmax, repeated checksums and invalid frames

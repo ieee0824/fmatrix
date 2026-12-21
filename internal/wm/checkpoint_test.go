@@ -117,3 +117,20 @@ func TestLocalCheckpoint(t *testing.T) {
 		t.Logf("%s %d bytes", name, z.Bytes())
 	}
 }
+
+func TestDecodeSchedules(t *testing.T) {
+	for name, flags := range map[string]uint32{
+		"w8": Optimized, "w8/table": Optimized | Table, "w8/tiles": Optimized | Tiles,
+		"w8/both": Optimized | Table | Tiles, "w8/tail": Optimized | Tail, "w8/decode": Decode,
+	} {
+		p, e := Select(name)
+		if e != nil || p.Flags != flags || p.Kernel[Embedding] != 97 {
+			t.Fatal(name, e, p)
+		}
+	}
+	for _, bad := range []string{"w8/table/tiles", "w8/tile", "w8/both/tail"} {
+		if _, e := Select(bad); e == nil {
+			t.Fatal(bad)
+		}
+	}
+}

@@ -46,7 +46,7 @@ def replay(version):
         image = Path(folder) / "test.img"
         makecard(image)
         slot_image(image, 0, 3, before)
-        if version in (28, 29, 30, 32, 33, 34, 35):
+        if version in (28, 29, 30, 32, 33, 34, 35, 36):
             # A private clone of the current generation 5/4 layout. The
             # recovery monitor itself stays on the original v14 release.
             stable = Path("build/app-v27.bin").read_bytes()
