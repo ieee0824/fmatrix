@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/sha256"
 	"flag"
 	matrixinput "fmatrix/internal/fixture"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 )
 
 var pmu = flag.Bool("pmu", false, "record ARM1176 cycle and L1D counters in bench or large (hardware only, large needs v24+)")
+var verifyLog = flag.Bool("verify-log", false, "write the SHA-256 and error counts of each verified bench output to stderr")
 var resident = flag.Bool("resident", true, "upload once to application v2 RAM")
 var rounds = flag.Int("rounds", 8, "rounds per shape")
 var shapes = flag.String("shapes", "32,64,128", "comma-separated square size or MxKxN")
@@ -147,10 +149,16 @@ func fixture(m, k, n int, rng *rand.Rand) (a, b []float32) {
 	}
 	return
 }
+
+// A nil connection is the offline bench-plan command. It shares all
+// input generation, shape checks and encoders with the real benchmark.
 func bench(p io.ReadWriter) error {
 	header := "utc,kind,m,k,n,round,order,method,reps,device_us,roundtrip_us,request_bytes,left_bytes,crc,version,max_error"
 	if *pmu {
 		header += ",cycles,l1d_access,l1d_miss,overflow,midr,cache_type"
+	}
+	if p == nil {
+		header = "kind,m,k,n,seed,method,mode,wire_k,reps,request_bytes,left_bytes,crc"
 	}
 	fmt.Println(header)
 	selected, err := selection(benchNames, "ijk,ikj,panel,joined,literal,compact,vfp,compact32")
@@ -240,7 +248,9 @@ func bench(p io.ReadWriter) error {
 			if len(req) > 64<<20 || (*resident && len(req) > 0x7ffff8) {
 				return fmt.Errorf("%s needs %d bytes, check RAM slot capacity or use -resident=false", name, len(req))
 			}
-			if *resident {
+			if p == nil {
+				fmt.Printf("%s,%d,%d,%d,%d,%s,%d,%d,%d,%d,%d,%08x\n", *kind, m, k, n, *seed, name, word(req, 0), word(req, 2), reps, len(req), left, crc32.ChecksumIEEE(req[24:]))
+			} else if *resident {
 				readLimit = 4 * time.Second
 				if err := store(p, uint32(len(list)), req); err != nil {
 					return fmt.Errorf("uploading %s %s: %w", shape, name, err)
@@ -250,6 +260,9 @@ func bench(p io.ReadWriter) error {
 		}
 		if len(list) == 0 {
 			return fmt.Errorf("no applicable methods")
+		}
+		if p == nil {
+			continue
 		}
 		var version uint32
 		for round := -1; round < *rounds; round++ {
@@ -297,6 +310,10 @@ func bench(p io.ReadWriter) error {
 					}
 					f.worst = check.worst
 					f.sum = word(r, 2)
+					if *verifyLog {
+						fmt.Fprintf(os.Stderr, "verified kind=%s shape=%dx%dx%d seed=%d method=%s count=%d different=%d checksum=%08x sha256=%x\n",
+							*kind, m, k, n, *seed, f.name, m*n, check.different, f.sum, sha256.Sum256(r[16:]))
+					}
 					le.PutUint32(f.payload[20:], 1)
 					if *pmu {
 						le.PutUint32(f.payload[20:], 2)
