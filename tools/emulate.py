@@ -105,6 +105,21 @@ def testapp(p):
   data=interleave([row[i*k:i*k+k] for i in range(m)])+interleave([b[j::n] for j in range(n)])
   reply=call(p,2,words(7,m,k,n,1,0)+data)
   assert list(struct.unpack('<%df'%(m*n),reply[16:]))==expect
+  if answers[0][3]>=15:
+   # Independent encoder: input exponents r,t,u followed by the same
+   # signed bytes. The inner vector may vary arbitrarily and cancels.
+   r=[i%31-14 for i in range(m)]
+   u=[j%21-8 for j in range(n)]
+   def axes(r,u):
+    vec=r+[l%51-27 for l in range(k)]+u
+    return words(15,m,k,n,1,0)+struct.pack('<%dh'%len(vec),*vec)+bytes(2*(len(vec)%2))+data
+   req=axes(r,u)
+   got=call(p,2,req)
+   assert got[16:]==fp([x*2.**(r[i//n]-u[i%n]) for i,x in enumerate(expect)])
+   for bad in [req[:-1],req+b'0',axes([200]*m,u),axes([-200]*m,u)]:
+    call(p,2,bad,4)
+   boundary=call(p,2,axes([0]*m,[126 if j%2 else -100 for j in range(n)]))
+   assert boundary[16:]==fp([x*2.**(-126 if (i%n)%2 else 100) for i,x in enumerate(expect)])
   for mode in (0,1,2,3,5,9,10,13):
    left=fp(row) if mode not in (3,9) else words(k,3)+fp(a)+words(*[(0xc0000000 if i%2 else 0x3f800000)|(i%3) for i in range(m)])
    reply=call(p,2,words(mode,m,k,n,2,0)+fp(b)+left)
