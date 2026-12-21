@@ -17,10 +17,10 @@ var (
 	leftFile    = flag.String("a", "", "left matrix: raw little-endian float32")
 	rightFile   = flag.String("b", "", "right matrix: raw little-endian float32")
 	resultFile  = flag.String("out", "", "result file, must not already exist")
-	format      = flag.String("format", "auto", "auto, memory, dense, stripe, dict, fused, combined, patch, consensus, compact, wide, adaptive, packed, dsp, scaled8, dsp-slab, scaled8-slab, adaptive24, row16, row16-combined, ternary, signs, affine8, affine8-slab, csr8, tile8, tile8-16, tile8-64, tile8-128, tile8-separate, pair8, pair8-full, pair8-match, scalar4, vector4, scalar4-24, vector4-24, vector4-w16, vector4-w32, vector4-w64, vector4-w32h16, vector4-w32h128, scalar4-w32, vector4-w16-24, vector4-w32-24, vector4-w64-24, vector4-w32h16-24, vector4-w32h128-24, panel4, panel4-24, pair8-2x2, pair8-match-2x2, patch16, patch16-combined, patch8, patch8-combined, patch16-vector, patch16-pipe, patch8-scalar, patch8-vector or v30 patch variants listed by -help")
+	format      = flag.String("format", "auto", "auto, memory, dense, stripe, dict, fused, combined, patch, consensus, compact, wide, adaptive, packed, dsp, scaled8, dsp-slab, scaled8-slab, adaptive24, row16, row16-combined, ternary, signs, affine8, affine8-slab, csr8, tile8, tile8-16, tile8-64, tile8-128, tile8-separate, pair8, pair8-full, pair8-match, scalar4, vector4, scalar4-24, vector4-24, vector4-w16, vector4-w32, vector4-w64, vector4-w32h16, vector4-w32h128, scalar4-w32, vector4-w16-24, vector4-w32-24, vector4-w64-24, vector4-w32h16-24, vector4-w32h128-24, panel4, panel4-24, pair8-2x2, pair8-match-2x2, patch16, patch16-combined, patch8, patch8-combined, patch16-vector, patch16-pipe, patch8-scalar, patch8-vector or v30 patch and v32 projection variants listed by -help (w4/w8 are lossy)")
 	validate    = flag.Bool("verify", false, "verify every result against float64 on the Mac")
 	jsonOutput  = flag.Bool("json", false, "emit one JSON record for plan or mul")
-	planVersion = flag.Uint("plan-version", 30, "target application version for offline plans")
+	planVersion = flag.Uint("plan-version", 32, "target application version for offline plans")
 )
 
 func readMatrix(name string, count int) ([]float32, error) {
@@ -193,6 +193,9 @@ func plan() error {
 	return nil
 }
 func minimumVersion(choice string) uint32 {
+	if projectionMode(modes[choice]) {
+		return 32
+	}
 	if id := modes[choice]; id >= 61 && id <= 82 {
 		return 30
 	}
@@ -315,8 +318,8 @@ func (job calculation) executeWith(p io.ReadWriter, res *productResult, prior *r
 	}
 	res.DeviceUS, res.Version = word(reply, 0), word(reply, 3)
 	if *validate {
-		phase("checking %d results against FP64 on the Mac", m*n)
-		check, verifier, err := verifyOriginal(reply, x, original)
+		phase("checking %d results on the Mac", m*n)
+		check, verifier, err := verifyMode(reply, x, res.Mode, original)
 		if err != nil {
 			return nil, err
 		}

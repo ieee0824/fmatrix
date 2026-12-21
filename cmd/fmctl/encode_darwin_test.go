@@ -23,7 +23,7 @@ func TestEncoders(t *testing.T) {
 	}
 	for _, method := range benchNames {
 		req, left, ok := x.encode(method, 3)
-		if method == "ternary" || method == "signs" || modes[method] >= 31 && modes[method] <= 34 || modes[method] == 52 {
+		if projectionMode(modes[method]) || method == "ternary" || method == "signs" || modes[method] >= 31 && modes[method] <= 34 || modes[method] == 52 {
 			if ok {
 				t.Fatal("accepted unrepresentable data")
 			}

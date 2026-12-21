@@ -358,7 +358,13 @@ func bench(p io.ReadWriter) error {
 							return fmt.Errorf("%s %s: %w", shape, f.name, e)
 						}
 					}
-					check, err := verifyAll(r, a, b, m, k, n)
+					var check comparison
+					var err error
+					if quantizedMode(word(f.payload, 0)) {
+						check, err = verifyProjection(r, problem{a, b, m, k, n, *span, *width}, word(f.payload, 0))
+					} else {
+						check, err = verifyAll(r, a, b, m, k, n)
+					}
 					if err == nil {
 						err = check.checkRounding(word(f.payload, 0))
 					}
@@ -371,6 +377,9 @@ func bench(p io.ReadWriter) error {
 						// Log SHA-256 and rolling sum in the same row-major order
 						// for all layouts. Timed replies still return the wire sum.
 						sum, suffix := f.sum, ""
+						if quantizedMode(word(f.payload, 0)) {
+							suffix = " integer_exact=1"
+						}
 						if panelResult(word(f.payload, 0)) {
 							sum = 0
 							for q := range m * n {
