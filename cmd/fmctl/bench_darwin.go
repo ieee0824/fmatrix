@@ -104,29 +104,6 @@ func fixture(m, k, n int, rng *rand.Rand) (a, b []float32) {
 	}
 	return
 }
-func verify(r []byte, a, b []float32, m, k, n int) (float64, error) {
-	if len(r) != 16+4*m*n {
-		return 0, fmt.Errorf("bad result length %d", len(r))
-	}
-	worst := 0.
-	for i := 0; i < m; i++ {
-		for j := 0; j < n; j++ {
-			sum, norm := 0., 0.
-			for l := 0; l < k; l++ {
-				v := float64(a[i*k+l]) * float64(b[l*n+j])
-				sum += v
-				norm += math.Abs(v)
-			}
-			x := float64(math.Float32frombits(word(r, 4+i*n+j)))
-			e := math.Abs(sum-x) / max(1e-30, norm)
-			if !(e <= 2e-5) {
-				return 0, fmt.Errorf("wrong product at %d,%d: %g vs %g", i, j, x, sum)
-			}
-			worst = max(worst, e)
-		}
-	}
-	return worst, nil
-}
 func bench(p io.ReadWriter) error {
 	header := "utc,kind,m,k,n,round,order,method,reps,device_us,roundtrip_us,request_bytes,left_bytes,crc,version,max_error"
 	if *pmu {
