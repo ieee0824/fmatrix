@@ -182,10 +182,14 @@ func (p *Signs) Mul(c []float32) {
 	}
 	stride := p.words + p.masks
 	rows := p.data[p.header:]
+	first := p.signTiles(c, rows)
+	if first == p.n {
+		return
+	}
 	last := uint32(0xffffffff) >> uint(32*p.words-p.k)
 	for i := range p.m {
 		a := rows[i*stride:]
-		for j := range p.n {
+		for j := first; j < p.n; j++ {
 			b := rows[(p.m+j)*stride:]
 			sum := p.k
 			for w := range p.words {

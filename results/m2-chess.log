@@ -1,0 +1,2 @@
+chess 3196x36x16 scaled8[122128B] ternary[51392B] signs[25708B] row16[36432B A only] mul=0 accelerate=0 scaled8=0 scaled8-cold=0 ternary=0 signs=0 signs-cold=0 row16=0 joined=0
+chess 3196x36x256 scaled8[131248B] ternary[55232B] signs[27628B] row16[36432B A only] mul=0 accelerate=0 scaled8=0 scaled8-cold=0 ternary=0 signs=0 signs-cold=0 row16=0 joined=0

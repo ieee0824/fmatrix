@@ -8,7 +8,7 @@ mkdir -p build
 out=${1:-build/reports-$(date -u +%Y%m%d-%H%M%S)}
 mkdir "$out"
 set --
-for series in m2-dense m2-gain m2-repeat-dense m2-repeat-gain m2-axes-base m2-axes m2-row16-base m2-row16 \
+for series in m2-dense m2-gain m2-repeat-dense m2-repeat-gain m2-axes-base m2-axes m2-row16-base m2-row16 m2-chess-base m2-chess \
  pi-v4-random pi-v4-large pi-v4-gain pi-v4-int8 pi-digits pi-v12-gain pi-v12-noisy \
  pi-v14-random pi-v14-random-steady pi-v14-spread pi-v14-digits pi-v14-bytes pi-v14-ref-before pi-v14-ref-after; do
  set -- "$@" "results/$series.csv"

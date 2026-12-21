@@ -91,3 +91,58 @@ func TestSignsReject(t *testing.T) {
 		t.Fatal("shape")
 	}
 }
+
+// Include the largest removal count, 128, which must be widened as
+// unsigned before subtracting it from the length of a 64-term product.
+func TestSignTileEdges(t *testing.T) {
+	const m = 5
+	for _, k := range []int{33, 36, 40, 56, 63, 64} {
+		for _, n := range []int{1, 7, 8, 9, 16, 23, 32, 39} {
+			a, b := make([]float32, m*k), make([]float32, k*n)
+			for i := range m {
+				for l := range k {
+					a[i*k+l] = 1
+					if i != 0 && (l*i+13)%5 < 2 {
+						a[i*k+l] = -1
+					}
+					if i == 4 && l < 64-k {
+						a[i*k+l] = 0
+					}
+				}
+			}
+			for l := range k {
+				for j := range n {
+					b[l*n+j] = -1
+					if j > 0 && (l+j*3)%7 < 4 {
+						b[l*n+j] = 1
+					}
+				}
+			}
+			s, ok := PackSigns(a, b, m, k, n)
+			if !ok || s.masks != 0 || s.words != 2 {
+				t.Fatal(k, n)
+			}
+			out := make([]float32, m*n+4)
+			for i := range out {
+				out[i] = 9999
+			}
+			s.Mul(out[2 : len(out)-2])
+			for i := range m {
+				for j := range n {
+					var want float32
+					for l := range k {
+						want += a[i*k+l] * b[l*n+j]
+					}
+					if out[2+i*n+j] != want {
+						t.Fatal(k, n, i, j, want, out[2+i*n+j])
+					}
+				}
+			}
+			for _, z := range []int{0, 1, m*n + 2, m*n + 3} {
+				if out[z] != 9999 {
+					t.Fatal("overrun", z)
+				}
+			}
+		}
+	}
+}
