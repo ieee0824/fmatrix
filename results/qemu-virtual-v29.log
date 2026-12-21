@@ -1,0 +1,37 @@
+PASS check and virtual SD boot, no USB timings
+PASS 64x64x64 stream=False all 4096 values exact for auto,memory,dense,stripe,dict,fused,combined,patch,compact,wide,adaptive,packed,dsp,scaled8,dsp-slab,scaled8-slab,adaptive24,row16,row16-combined,affine8,affine8-slab,scalar4,vector4,scalar4-24,vector4-24,vector4-w16,vector4-w32,vector4-w64,vector4-w32h16,vector4-w32h128,scalar4-w32,vector4-w16-24,vector4-w32-24,vector4-w64-24,vector4-w32h16-24
+PASS verified JSON, phase timers, stream False
+PASS 64x64x64 stream=True all 4096 values exact for auto,memory,dense,stripe,dict,fused,combined,patch,compact,wide,adaptive,packed,dsp,scaled8,dsp-slab,scaled8-slab,adaptive24,row16,row16-combined,affine8,affine8-slab,scalar4,vector4,scalar4-24,vector4-24,vector4-w16,vector4-w32,vector4-w64,vector4-w32h16,vector4-w32h128,scalar4-w32,vector4-w16-24,vector4-w32-24,vector4-w64-24,vector4-w32h16-24
+PASS verified JSON, phase timers, stream True
+PASS 513x9x257 stream=True all 131841 values exact for dsp,scaled8,dsp-slab,scaled8-slab
+PASS two packed fragments, exact full output
+PASS patch16-combined four stream placements
+PASS vector4-w32h128-24 four stream placements
+PASS 137x129x65 diagonal patch,patch16,patch16-combined,row16,packed,dsp-slab
+PASS 257x1103x11 diagonal patch16,patch16-combined
+PASS 171x131x17 noisy packed,patch,patch16,patch16-combined
+PASS 131x129x69 diagonal patch16,patch16-combined,patch8,patch8-combined,patch16-vector,patch16-pipe,patch8-scalar,patch8-vector
+PASS 129x127x35 gain ijk,ikj,panel,joined,literal,scaled,fused,literal-fused
+PASS 129x127x35 gain stripe,vfp,patch,packed,combined,row16,literal-row16,row16-combined
+PASS 131x1103x11 gain fused,row16,row16-combined,literal-row16
+PASS 149x519x9 gain fused,row16,row16-combined,literal-row16
+PASS 31x63x19 spread compact,compact32,wide,adaptive,adaptive24
+PASS 37x127x273 random packed,adaptive,adaptive24,scalar4,vector4,scalar4-24,vector4-24
+PASS 67x65x277 random packed,vector4-w16,vector4-w32,vector4-w64,vector4-w32h16,vector4-w32h128,scalar4-w32
+PASS 131x19x71 spread adaptive24,vector4-w16-24,vector4-w32-24,vector4-w64-24,vector4-w32h16-24
+PASS 19x65x9 spread packed,adaptive24,scalar4,vector4,scalar4-24,vector4-24
+PASS 137x65x267 normal packed,vector4-w32h128-24,panel4,panel4-24
+PASS 33x127x513 random panel4,panel4-24,vector4-w32h128
+PASS 257x67x129 spread panel4,panel4-24,vector4-w32h128-24
+PASS 31x63x19 bytes dsp,dsp-slab
+PASS 31x63x19 axes packed,adaptive,scaled8,scaled8-slab
+PASS 23x197x131 axes scaled8,scaled8-slab
+PASS 7x8192x9 bytes dsp,dsp-slab,scaled8-slab,affine8,affine8-slab
+PASS 33x67x19 u8-15 packed,csr8,tile8,tile8-16,tile8-64,tile8-128,tile8-separate,affine8-slab
+PASS 71x157x65 u8-55 pair8,pair8-full,pair8-match,packed,csr8,tile8,affine8-slab
+PASS 73x127x99 u8-35 pair8,pair8-match,pair8-2x2,pair8-match-2x2
+PASS 35x256x13 binary signs,ternary,packed
+PASS 19x36x11 mixed signs,ternary,dsp
+PASS 17x8192x8 mixed signs,ternary
+PASS 9x1321x7 ternary signs,ternary
+PASS RAM staging, SD installation and boot of second generation
