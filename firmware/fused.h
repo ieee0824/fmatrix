@@ -59,6 +59,7 @@ extern void gather8(float *, const gather_source *, u32, u32, u32, u32);
 static int fuse_stream(float *c, const u32 *src, const u32 *end, const float *b, u32 m, u32 k,
                        u32 n, const byte *packed, const byte *limit, int row16, totals *stats,
                        const u32 *corr, const u32 *cend) {
+  int narrow = row16 >= ROW8_SCALAR;
   float tables[128 * NR], right[KR * NR], left[MR * KR];
   source_group groups[16];
   gather_source refs[16];
@@ -68,6 +69,7 @@ static int fuse_stream(float *c, const u32 *src, const u32 *end, const float *b,
     u32 start = p, num = 0, rows = 0;
     u32 count = 16;
     const halfword *refs16 = 0;
+    const byte *refs8 = 0;
     if (row16) {
       if (src == end || !(count = *src++) || count > 16)
         return 0;
@@ -77,7 +79,7 @@ static int fuse_stream(float *c, const u32 *src, const u32 *end, const float *b,
         return 0;
       u32 d = row16 ? src[0] & 65535 : src[0];
       u32 r = row16 ? src[0] >> 16 : src[1];
-      if (!d || d > k - p || !r || r > 128)
+      if (!d || d > k - p || !r || r > 128 || (narrow && r > 8))
         return 0;
       if (rows + r > 128)
         break;
@@ -91,12 +93,20 @@ static int fuse_stream(float *c, const u32 *src, const u32 *end, const float *b,
             return 0;
       groups[num] = (source_group){d, r, (const float *)src, b ? b + p * n : 0};
       refs[num] = (gather_source){ids, tables + rows * NR};
-      rows += r;
+      rows += narrow ? 8 : r;
       num++;
       src = ids + (row16 ? 0 : m);
       p += d;
     }
-    if (row16) {
+    if (narrow) {
+      u32 words = (m * num + 3) >> 2;
+      if (num != count || (u32)(end - src) < words)
+        return 0;
+      refs8 = (const byte *)src;
+      if (!valid_local(refs8, groups, m, num))
+        return 0;
+      src += words;
+    } else if (row16) {
       u32 words = (m * num + 1) >> 1;
       if (num != count || (u32)(end - src) < words)
         return 0;
@@ -153,7 +163,17 @@ static int fuse_stream(float *c, const u32 *src, const u32 *end, const float *b,
           }
         }
       }
-      if (w == NR && row16)
+      if (w == NR && row16 == ROW8_PIPE)
+        ref8_pipeline(c + j, tables, refs8, m, num, n);
+      else if (w == NR && row16 == ROW8_VECTOR)
+        ref8_vector(c + j, tables, refs8, m, num, n);
+      else if (w == NR && row16 == ROW8_SCALAR)
+        ref8_scalar(c + j, tables, refs8, m, num, n);
+      else if (w == NR && row16 == ROW16_PIPE)
+        ref16_pipeline(c + j, tables, refs16, m, num, n);
+      else if (w == NR && row16 == ROW16_VECTOR)
+        ref16_vector(c + j, tables, refs16, m, num, n);
+      else if (w == NR && row16)
         gather16(c + j, tables, refs16, m, num, n, prior);
       else if (w == NR)
         gather8(c + j, refs, m, num, n, prior);
@@ -164,7 +184,10 @@ static int fuse_stream(float *c, const u32 *src, const u32 *end, const float *b,
             u32 base = 0;
             for (u32 g = 0; g < num; g++) {
               u32 id;
-              if (row16) {
+              if (narrow) {
+                u32 code = refs8[i * num + g];
+                id = ((code & 128) << 24) | ((119 + ((code >> 3) & 15)) << 23) | (code & 7);
+              } else if (row16) {
                 u32 v = refs16[i * num + g];
                 id = ((v & 0xff80u) << 16) | ((v & 127) - base);
                 base += groups[g].r;
@@ -192,7 +215,10 @@ static int fuse_panels(float *c, const u32 *src, const u32 *end, const float *b,
 
 // v27 wire: lengths in bytes and entries, Row16 dictionary, unique
 // (column << 16 | row, delta) entries, then the raw or compressed B.
-static int patch16(float *c, const byte *data, const byte *end, u32 m, u32 k, u32 n, int compact) {
+static int patch16(float *c, const byte *data, const byte *end, u32 m, u32 k, u32 n, u32 mode) {
+  int compact = mode != 53 && mode != 55;
+  int layout = mode <= 54 ? 1 : mode <= 56 ? ROW8_PIPE : mode == 57 ? ROW16_VECTOR :
+               mode == 58 ? ROW16_PIPE : mode == 59 ? ROW8_SCALAR : ROW8_VECTOR;
   if (end - data < 8)
     return 0;
   const u32 *header = (const u32 *)data;
@@ -216,7 +242,7 @@ static int patch16(float *c, const byte *data, const byte *end, u32 m, u32 k, u3
       return 0;
   }
   return fuse_stream(c, book, corr, compact ? 0 : (const float *)data, m, k, n,
-                     compact ? data : 0, compact ? end : 0, 1, 0, corr, cend);
+                     compact ? data : 0, compact ? end : 0, layout, 0, corr, cend);
 }
 
 static int fused(float *c, const u32 *src, const u32 *end, const float *b, u32 m, u32 k, u32 n) {

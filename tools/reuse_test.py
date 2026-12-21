@@ -74,3 +74,43 @@ def verify_keep(call, proc):
     assert cmd(words(0,1,1,1,1,0)+pack('<2f',2,3))[16:]==pack('<f',6)
     assert cmd(words(*args))==ack0(old,new)
     print('verified retained left, stale data, lost acknowledgement, column tails, and invalidation',flush=True)
+
+
+def verify_panel_keep(call,proc):
+    from quad_test import panels
+    # The first word of A is deliberately zero. Mode 50 has a computed
+    # prefix size, no length field. Exercise both partial K and row padding.
+    for mode in (50,51):
+        m,k=3,5
+        a=list(range(m*k))
+        x,xc=panels(a,m,k,k,1)
+        left=x if mode==50 else words(len(xc))+xc
+        start=24+len(left)
+        def request(n):
+            b=[i%7-3 for i in range(k*n)]
+            raw,coded=panels(b,n,k,1,n)
+            req=words(mode,m,k,n,1,0)+left+(raw if mode==50 else coded)
+            expected=pack(f"<{m*n}f",*(sum(a[i*k+p]*b[p*n+j] for p in range(k))/64
+                                       for i in range(m) for j in range(n)))
+            return req,expected
+        def cmd(data,err=0):
+            return call(proc,2,data,err)
+        def run(pair,pos):
+            r,want=pair
+            key=crc32(r)
+            assert cmd(words(18,key,len(r),pos)+r[pos:])==words(key,len(r))
+            assert cmd(words(19,key))[16:]==words(len(want),key)
+            assert cmd(words(20,key,0,len(want)))==words(key,0)+want
+            return key
+        prev=run(request(9),0)
+        nextpair=request(3)
+        key=crc32(nextpair[0])
+        args=[KEEP,key,prev,len(nextpair[0]),start,mode,m,k,3,crc32(left)]
+        for idx in [4,6,7,9]+([3,8] if mode==50 else []):
+            bad=args.copy()
+            bad[idx]+=5
+            assert cmd(words(*bad))==words(KEEP,key,prev,0)
+        for _ in range(2):
+            assert cmd(words(*args))==words(KEEP,key,prev,start)
+        run(nextpair,start)
+    print("verified panel4 and panel4-24 retained prefix, padding and changed width",flush=True)

@@ -46,8 +46,8 @@ static u32 keep_left(const u32 *x, u32 len, u32 *out) {
   u32 *q = (u32 *)BULK_INPUT;
   u32 id = x[1], prev = x[2], total = x[3], pos = x[4];
   u32 mode = x[5], m = x[6], k = x[7], n = x[8];
-  int patch = mode == 53 || mode == 54;
-  if (!(patch || mode == 14 || mode == 25 || mode == 23 || mode == 37 || mode == 38 ||
+  int patch = mode >= 53 && mode <= 60;
+  if (!(patch || mode == 50 || mode == 51 || mode == 14 || mode == 25 || mode == 23 || mode == 37 || mode == 38 ||
         (mode >= 45 && mode <= 49)) ||
       !m || !k || !n || m > 8192 || k > 8192 || n > 8192 || m * n > BULK_OUT / 4 ||
       (unsigned long long)m * k * n > (1ULL << 36) || total > BULK_MAX ||
@@ -69,6 +69,15 @@ static u32 keep_left(const u32 *x, u32 len, u32 *out) {
   unsigned long long expected = 28ULL + q[6];
   if (patch)
     expected += 4ULL + 8ULL * q[7];
+  if (mode == 50) {
+    // Raw panel4 has no leading length field. Its zero-padded extent
+    // depends only on M and K. Validate both the old and new extents.
+    u32 stride = 4 * ((k + 1) & ~1u);
+    expected = 24 + stride * ((m + 3) & ~3u);
+    if (!q[3] || q[3] > 8192 || s[2] != expected + stride * ((q[3] + 3) & ~3u) ||
+        total != expected + stride * ((n + 3) & ~3u))
+      return 16;
+  }
   if (expected != pos || left_crc(BULK_INPUT + 24, pos - 24) != x[9])
     return 16;
   q[3] = n;

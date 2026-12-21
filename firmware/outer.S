@@ -227,3 +227,5 @@ gather16:
 
 #include "quad.S"
 #include "paired.S"
+
+#include "ref8.S"

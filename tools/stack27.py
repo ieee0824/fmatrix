@@ -1,4 +1,4 @@
-"""Rebuild a pinned release and bound the streamed patch16-combined path.
+"""Rebuild a pinned release and bound the streamed patch product paths.
 
 Offline. This is a sum of named byte ranges, not high-water telemetry.
 Only an exact binary match is accepted. Run in the corresponding checkout.
@@ -17,12 +17,14 @@ from tempfile import TemporaryDirectory
 RELEASES = {
     27: "a13b25ef6fed9ddd19b4cb4966ce059092c7b74e1157af97adc11f4aab5b477a",
     28: "08826881cb2d441dc69b3c8e32666d8a743ead9d53a0afc226a5fb734d59a432",
+    29: "69a6b7f5f26febc6ecb234ba0497f2a988af9b68bea2a1a674d45e291ecedd4f",
 }
 FLAGS = ("--target=arm-none-eabi", "-mcpu=arm1176jzf-s", "-mfpu=vfp")
 # run dispatches the stream. Its computation command calls compute, and only
-# the mode-54 case is possible here. The other command returns a result chunk.
+# the patch16 handler (also used by mode 56) is possible here. The other command returns a result chunk.
 SELECTED = {"run": {"compute", "packed_result"}, "compute": {"patch16"}}
-ASM = {"outer", "gather8", "gather16"}
+ASM = {"outer", "gather8", "gather16", "ref16_vector", "ref16_pipeline",
+       "ref8_scalar", "ref8_vector", "ref8_pipeline"}
 
 
 def build(folder, version=27):
@@ -89,7 +91,7 @@ def frames(stack, listing, version=27):
     return dict(sorted(reachable.items())), size, path
 
 
-def report(app, stack, listing, request_and_product, version=27):
+def report(app, stack, listing, request_and_product, version=27, mode=54):
     used, ceiling, path = frames(stack, listing, version)
     # Exactly one streamed request at a time. 16-byte transport header.
     # The packed output scratch may expand before reverting to raw bytes.
@@ -98,7 +100,7 @@ def report(app, stack, listing, request_and_product, version=27):
                    result_header=16, stream_state=(7 if version >= 28 else 5)*4,
                    receive_frame=16+16+4064, transmit_scratch=16+16+chunk+2*(chunk//1024),
                    application_image=app, application_stack_bound=ceiling)
-    return dict(app_sha256=RELEASES[version], mode=54, static_frames_bytes=used,
+    return dict(app_sha256=RELEASES[version], mode=mode, static_frames_bytes=used,
                 longest_path=path, counted_regions_bytes=regions,
                 sum_of_counted_regions_bytes=sum(regions.values()))
 
@@ -106,11 +108,14 @@ def report(app, stack, listing, request_and_product, version=27):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", type=int, choices=RELEASES, default=27)
-    version = parser.parse_args().version
-    plan = json.loads(Path("results/tiles-8192-plan.json").read_text())
+    parser.add_argument("--plan", type=Path, default=Path("results/tiles-8192-plan.json"))
+    args = parser.parse_args()
+    plan = json.loads(args.plan.read_text())
     peak = max(r["encoded_bytes"]+24+r["output_bytes"] for r in plan["tiles"])
-    if peak != plan["max_request_plus_product_bytes"] or any(
-            r["mode"] != 54 or not r["stream"] for r in plan["tiles"]):
-        raise ValueError("expected the v27 streamed patch plan")
+    mode = plan["tiles"][0]["mode"]
+    if (mode not in (54,56) or mode == 56 and args.version < 29 or
+            peak != plan["max_request_plus_product_bytes"] or any(
+                r["mode"] != mode or not r["stream"] for r in plan["tiles"])):
+        raise ValueError("expected a supported streamed patch plan")
     with TemporaryDirectory() as directory:
-        print(json.dumps(report(*build(Path(directory),version), peak,version), indent=2))
+        print(json.dumps(report(*build(Path(directory),args.version), peak,args.version,mode), indent=2))
