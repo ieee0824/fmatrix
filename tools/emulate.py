@@ -125,6 +125,16 @@ def testapp(p):
    call(p,2,stream[:29]+bytes([0])+stream[30:],4)
   # Add positive and negative changes to two rows, including a final column.
   desc=words(k,3)+fp(a)+words(*[(0xc0000000 if i%2 else 0x3f800000)|(i%3) for i in range(m)])
+  # Combined operand format, one deep group with several column tiles.
+  panel=bytearray()
+  for j in range(0,n,8):
+   for off in range(0,k,64):
+    panel+=record([b[l*n+q] for l in range(off,min(k,off+64)) for q in range(j,min(n,j+8))])
+  joint=words(14,m,k,n,1,0,len(desc))+desc+panel
+  reply=call(p,2,joint)
+  assert list(struct.unpack("<%df"%(m*n),reply[16:]))==expect
+  call(p,2,joint[:-1],4)
+  call(p,2,joint+b'1',4)
   base=words(11,m,k,n,1,0)+fp(b)+words(len(desc))+desc
   reply=call(p,2,base+words(0)+fp([2])+words(((m-1)<<16)|(k-1))+fp([-1]))
   for j in range(n):
