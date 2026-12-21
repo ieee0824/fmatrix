@@ -3,6 +3,7 @@
 // RX/TX buffers while this workspace is live. No SD scratch is needed.
 // [0x02200000,0x06200010) overlaps ordinary RX beyond its first 2 MiB.
 // [0x07800000,0x0f900000) overlaps ordinary TX and resident input slots.
+#include "result.h"
 #define BULK_C ((byte *)0x02200000u)
 #define BULK_INPUT ((byte *)0x07800000u)
 #define BULK_STATE ((volatile u32 *)0x06f40000u)
@@ -65,13 +66,18 @@ static u32 bulk(const u32 *x, u32 len, u32 *out) {
     out[5] = id;
     return 24;
   }
-  if (x[0] == 20 && len == 16) {
+  if ((x[0] == 20 || x[0] == 28) && len == 16) {
     u32 pos = x[2], count = x[3];
     if (s[4] <= 16 || s[4] > BULK_OUT + 16 || !count || count > (512u << 10) || pos > s[4] - 16 ||
         count > s[4] - 16 - pos)
       return 0;
     out[0] = id;
     out[1] = pos;
+    if (x[0] == 28) {
+      if (pos & 3)
+        return 0;
+      return packed_result(out, (const u32 *)(BULK_C + 16 + pos), count);
+    }
     byte *dst = (byte *)(out + 2);
     for (u32 i = 0; i < count; i++)
       dst[i] = BULK_C[16 + pos + i];

@@ -2,7 +2,7 @@
 typedef unsigned char byte;
 typedef unsigned u32;
 #define NOW (*(volatile u32 *)0x20003004)
-enum { MR = 16, KR = 64, NR = 8, APP_VERSION = 19 };
+enum { MR = 16, KR = 64, NR = 8, APP_VERSION = 20 };
 static void clear(float *p, u32 count) {
   for (u32 i = 0; i < count; i++)
     p[i] = 0;
@@ -216,7 +216,8 @@ static int dictionary(float *c, const u32 *src, const u32 *end, const float *b, 
 // Request words: algorithm, m,k,n,repetitions,omit-output, then B and A.
 // Response: elapsed microseconds, repetitions, checksum of C, app version, C.
 __attribute__((section(".entry"))) u32 run(const byte *input, u32 len, byte *output, u32 cap) {
-  if (len >= 4 && *(const u32 *)input >= 18 && *(const u32 *)input <= 20 && len <= 4096)
+  if (len >= 4 && len <= 4096 &&
+      ((*(const u32 *)input >= 18 && *(const u32 *)input <= 20) || *(const u32 *)input == 28))
     return bulk((const u32 *)input, len, (u32 *)output);
   bulk_close();
   if (len == 24 && *(const u32 *)input == 8)
