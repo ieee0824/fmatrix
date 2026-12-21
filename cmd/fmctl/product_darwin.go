@@ -17,7 +17,7 @@ var (
 	leftFile   = flag.String("a", "", "left matrix: raw little-endian float32")
 	rightFile  = flag.String("b", "", "right matrix: raw little-endian float32")
 	resultFile = flag.String("out", "", "result file, must not already exist")
-	format     = flag.String("format", "auto", "auto, memory, dense, stripe, dict, fused, combined, patch, compact, wide, adaptive, packed, dsp, scaled8, dsp-slab, scaled8-slab or adaptive24")
+	format     = flag.String("format", "auto", "auto, memory, dense, stripe, dict, fused, combined, patch, compact, wide, adaptive, packed, dsp, scaled8, dsp-slab, scaled8-slab, adaptive24, row16 or row16-combined")
 	validate   = flag.Bool("verify", false, "verify every result against float64 on the Mac")
 	jsonOutput = flag.Bool("json", false, "emit one JSON record for plan or mul")
 )
@@ -147,6 +147,8 @@ func plan() error {
 }
 func minimumVersion(choice string) uint32 {
 	switch choice {
+	case "row16", "literal-row16", "row16-combined":
+		return 18
 	case "adaptive24":
 		return 17
 	case "dsp-slab", "scaled8-slab":
@@ -188,7 +190,7 @@ func product(p io.ReadWriter) error {
 			}
 			t = time.Now()
 			var ok bool
-			req, choice, ok = x.chooseFor(*format, false)
+			req, choice, ok = x.chooseFor(*format, word(v, 3))
 			if !ok {
 				return fmt.Errorf("cannot select compatible format")
 			}

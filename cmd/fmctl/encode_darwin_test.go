@@ -43,6 +43,17 @@ func TestEncoders(t *testing.T) {
 	if _, name, ok = x.choose("auto"); !ok || name != "combined" {
 		t.Fatal(name)
 	}
+	for _, version := range []uint32{14, 15, 17, 18} {
+		req, chosen, yes := x.chooseFor("memory", version)
+		if !yes || minimumVersion(chosen) > version || version == 18 && chosen != "row16-combined" {
+			t.Fatal(version, chosen)
+		}
+		for _, name := range []string{"row16", "row16-combined", "combined", "adaptive", "patch", "fused", "scaled8", "stripe"} {
+			if other, _, yes := x.encode(name, 1); minimumVersion(name) <= version && yes && len(other) < len(req) {
+				t.Fatal(version, name, chosen)
+			}
+		}
+	}
 	if _, _, ok = x.choose("dsp"); ok {
 		t.Fatal("rounded")
 	}
@@ -106,7 +117,7 @@ func TestAxisSelection(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"auto", "memory"} {
-		_, choice, ok := x.chooseFor(name, false)
+		_, choice, ok := x.chooseFor(name, 14)
 		if !ok || choice == "scaled8" {
 			t.Fatal(name, choice)
 		}

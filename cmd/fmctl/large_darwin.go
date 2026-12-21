@@ -14,11 +14,11 @@ import (
 // Large tests generate the same input on the Pi for each method and
 // compare the result checksums. The device verifies two projections too.
 func large(p io.ReadWriter) error {
-	if *vocab < 1 || *vocab > 16 || *vocab&(*vocab-1) != 0 || *span < 1 || *span > 128 || *rounds < 1 || uint32(*seed) == 0 {
+	if *vocab < 1 || *vocab > 16 || *vocab&(*vocab-1) != 0 || *span < 1 || *span > 128 || *rounds < 1 || *seed == 0 || *seed > 1<<32-1 {
 		return fmt.Errorf("bad large options")
 	}
 	fmt.Println("utc,n,vocab,span,seed,round,order,method,generate_us,encode_us,multiply_us,roundtrip_us,left_bytes,checksum,version")
-	names := []string{"vfp", "literal", "scaled", "fused", "stripe", "literal-fused", "packed"}
+	names := []string{"vfp", "literal", "scaled", "fused", "stripe", "literal-fused", "packed", "row16", "literal-row16"}
 	selected, err := selection(names, "vfp,literal,scaled")
 	if err != nil {
 		return err
