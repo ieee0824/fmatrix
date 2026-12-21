@@ -1,0 +1,7 @@
+verified v14, slot=0 generation=3 app=23216 CRC=7aab9466 sd_error=00000000, 4 products matched
+verified v24, slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000, 4 products matched
+verified v14, slot=0 generation=3 app=23216 CRC=7aab9466 sd_error=00000000, 4 products matched
+verified v24, slot=1 generation=4 app=47244 CRC=df5007e4 sd_error=00000000, 4 products matched
+verified v24, slot=1 generation=4 app=47244 CRC=df5007e4 sd_error=00000000, 4 products matched
+verified v14, slot=0 generation=3 app=23216 CRC=7aab9466 sd_error=00000000, 4 products matched
+PASS QEMU recovery monitor, RAM-only rollback, SD commit, cold boot, damaged SD slot fallback
