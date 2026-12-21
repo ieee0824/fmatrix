@@ -137,8 +137,24 @@ func start() error {
 		switch flag.Arg(0) {
 		case "", "status":
 			return nil
+		case "bench":
+			return bench(p)
 		case "check":
 			return check(p)
+		case "reboot":
+			*image = "build/reboot.bin"
+			if err := update(p, 4); err != nil {
+				return err
+			}
+			b, err := call(p, 2, []byte("BOOT"))
+			if err != nil {
+				return err
+			}
+			if string(b) != "BOOT" {
+				return fmt.Errorf("reset not acknowledged")
+			}
+			fmt.Println("Pi watchdog reboot requested")
+			return nil
 		case "install":
 			return update(p, 3)
 		case "ram":

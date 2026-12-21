@@ -28,13 +28,20 @@ func (fd serial) wait(event int16, timeout time.Duration) error {
 		return nil
 	}
 }
+
+var readLimit = 4 * time.Second
+
 func (fd serial) Read(b []byte) (int, error) {
+	deadline := time.Now().Add(readLimit)
 	for {
-		if e := fd.wait(unix.POLLIN, time.Minute); e != nil {
-			return 0, e
-		}
 		n, e := unix.Read(int(fd), b)
 		if e == unix.EAGAIN || e == unix.EINTR {
+			if time.Now().After(deadline) {
+				return 0, os.ErrDeadlineExceeded
+			}
+			if e := fd.wait(unix.POLLIN, 20*time.Millisecond); e != nil && e != os.ErrDeadlineExceeded {
+				return 0, e
+			}
 			continue
 		}
 		if n == 0 && e == nil {
@@ -49,7 +56,7 @@ func (fd serial) Write(b []byte) (int, error) {
 		if e := fd.wait(unix.POLLOUT, 5*time.Second); e != nil {
 			return done, e
 		}
-		n, e := unix.Write(int(fd), b[done:])
+		n, e := unix.Write(int(fd), b[done:min(len(b), done+1024)])
 		if e == unix.EAGAIN || e == unix.EINTR {
 			continue
 		}
@@ -60,6 +67,9 @@ func (fd serial) Write(b []byte) (int, error) {
 			return done, io.ErrShortWrite
 		}
 		done += n
+		if done < len(b) {
+			time.Sleep(1400 * time.Microsecond)
+		}
 	}
 	return done, nil
 }
