@@ -123,7 +123,7 @@ var image = flag.String("image", "build/app.bin", "application image")
 func start() error {
 	path := flag.String("port", "", "serial device")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "fmctl [options] status | check | ram | install | reboot | mul | bench | large")
+		fmt.Fprintln(os.Stderr, "fmctl [options] status | check | ram | install | reboot | plan | mul | bench | large")
 		fmt.Fprintln(os.Stderr, "bench -only choices:", benchNames)
 		fmt.Fprintln(os.Stderr, "large -only choices: vfp literal scaled fused stripe literal-fused packed")
 		flag.PrintDefaults()
@@ -131,6 +131,9 @@ func start() error {
 	flag.Parse()
 	if flag.NArg() > 1 {
 		return fmt.Errorf("put all options before the operation")
+	}
+	if flag.Arg(0) == "plan" {
+		return plan()
 	}
 	if *path == "" {
 		paths, _ := filepath.Glob("/dev/cu.usbmodemFMZERO1*")
@@ -173,7 +176,7 @@ func start() error {
 		case "ram":
 			return update(p, 4)
 		}
-		return fmt.Errorf("expected status, check, install, ram, reboot, bench, large or mul")
+		return fmt.Errorf("expected status, check, install, ram, reboot, plan, bench, large or mul")
 	})
 }
 func main() {
