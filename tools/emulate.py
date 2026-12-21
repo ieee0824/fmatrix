@@ -71,6 +71,8 @@ def boot(img,gen,update):
     print('update verified',flush=True)
   finally:p.terminate()
 def testapp(p):
+ answers=[unpack(call(p,2,words(8,37,j,347,8,32))) for j in range(3)]
+ assert len(set(v[2] for v in answers))==1,answers
  import random
  rng=random.Random(103)
  for m,k,n in [(2,2,2),(17,65,11),(31,129,32)]:

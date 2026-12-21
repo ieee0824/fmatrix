@@ -115,9 +115,11 @@ static int dictionary(float*c,const u32*src,const u32*end,const float*b,u32 m,u3
 }
 #include "compact.h"
 #include "resident.h"
+#include "large.h"
 // Request words: algorithm, m,k,n,repetitions,omit-output, then B and A.
 // Response: elapsed microseconds, repetitions, checksum of C, app version, C.
 __attribute__((section(".entry"))) u32 run(const byte *input,u32 len,byte *output,u32 cap){
+ if(len==24&&*(const u32*)input==8)return large_product((const u32*)input,(u32*)output);
  if(len>=4&&*(const u32*)input>=16){
  u32 result=resident(&input,&len,output);
  if(result!=1)return result;
@@ -141,7 +143,7 @@ __attribute__((section(".entry"))) u32 run(const byte *input,u32 len,byte *outpu
   __asm__ volatile("":::"memory");
  }
  u32 *res=(u32*)output;
- res[0]=NOW-t;res[1]=reps;res[2]=0;res[3]=4;
+ res[0]=NOW-t;res[1]=reps;res[2]=0;res[3]=5;
  for(u32 i=0;i<m*n;i++)res[2]=res[2]*31+res[4+i];
  return x[5]?16:16+4*m*n;
 }
