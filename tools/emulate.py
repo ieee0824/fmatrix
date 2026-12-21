@@ -165,6 +165,7 @@ def testapp(p):
  assert result==call(p,2,words(19,key))
  assert unpack(result)[4:]==(128,key)
  call(p,2,words(20,key,125,4),4)
+ call(p,2,words(20,key,0,524289),4)
  for i in [64,0,32,96]:
   assert call(p,2,words(20,key,i,32))==words(key,i)+struct.pack('<8f',*([96.]*8))
  # Going back to the ordinary interface releases the overlaid RAM.
