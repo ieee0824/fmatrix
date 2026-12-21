@@ -6,7 +6,7 @@ from zlib import crc32
 from emulate import boot, first, makecard, spc, words
 
 
-def slot_image(number, generation, payload, corrupted=False):
+def slot_image(image, number, generation, payload, corrupted=False):
     # Cluster 2 holds the root directory. Slots start in clusters 3 and 67.
     offset = (first + (1 + number * 64) * spc) * 512
     metadata = words(0x31414D46, generation, len(payload), crc32(payload))
@@ -32,9 +32,9 @@ if __name__ == "__main__":
     with TemporaryDirectory() as folder:
         image = Path(folder) / "test.img"
         makecard(image)
-        slot_image(0, 3, current)
-        slot_image(1, 2, previous)
+        slot_image(image, 0, 3, current)
+        slot_image(image, 1, 2, previous)
         boot(image, 3, False, monitor, (0, current))
-        slot_image(0, 3, current, corrupted=True)
+        slot_image(image, 0, 3, current, corrupted=True)
         boot(image, 2, False, monitor, (1, previous))
         print("PASS original monitor, gen 3 app v14, damaged slot fallback to gen 2 app v2")

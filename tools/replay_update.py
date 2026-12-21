@@ -1,0 +1,71 @@
+"""Simulate upgrading the deployed recovery monitor and exact prior binaries.
+
+The build artifacts are local and excluded from Git. Uses only a temporary
+card image. The actual SD and USB port are never opened.
+"""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from zlib import crc32
+from struct import unpack_from
+import sys
+
+from replay import slot_image
+from virtual import board, makecard
+from emulate import first, spc
+
+
+def read_slot(image, number, generation, data):
+    off = (first + (1 + number * 64) * spc) * 512
+    with image.open("rb") as f:
+        f.seek(off+512)
+        header = f.read(512)
+        assert unpack_from("<5I", header) == (0x31414D46, generation, len(data),
+                                             crc32(data), crc32(header[:16]))
+        assert f.read(len(data)) == data
+
+
+def replay(version):
+    monitor = "build/fmrecov.img"
+    before = Path("build/app-v14.bin").read_bytes()
+    old = Path("build/app-v2.bin").read_bytes()
+    proposed = Path(f"build/app-v{version}.bin")
+    target = proposed.read_bytes()
+    assert Path(monitor).stat().st_size == 37751
+    assert (len(before), crc32(before)) == (23216, 0x7AAB9466)
+    assert (len(old), crc32(old)) == (5456, 0xDFF3A4F9)
+    state = f"slot=1 generation=4 app={len(target)} CRC={crc32(target):08x} sd_error=00000000"
+    prior = "slot=0 generation=3 app=23216 CRC=7aab9466 sd_error=00000000"
+    client = f"build/fmctl-v{version}"
+
+    def verify(run, status, v):
+        result = run("check")
+        assert status in result.stderr and result.stdout.count(f"app={v} ") == 4
+        print(f"verified v{v}, {status}, 4 products matched", flush=True)
+
+    with TemporaryDirectory() as folder:
+        image = Path(folder) / "test.img"
+        makecard(image)
+        slot_image(image, 0, 3, before)
+        slot_image(image, 1, 2, old)
+        with board(image, monitor, client) as run:
+            verify(run, prior, 14)
+            run("-image", proposed, "ram")
+            verify(run, state.replace("slot=1 generation=4", "slot=0 generation=3"), version)
+        read_slot(image, 0, 3, before)
+        read_slot(image, 1, 2, old)
+        with board(image, monitor, client) as run:
+            verify(run, prior, 14)
+            run("-image", proposed, "install")
+            verify(run, state, version)
+        read_slot(image, 0, 3, before)
+        read_slot(image, 1, 4, target)
+        with board(image, monitor, client) as run:
+            verify(run, state, version)
+        slot_image(image, 1, 4, target, corrupted=True)
+        with board(image, monitor, client) as run:
+            verify(run, prior, 14)
+        print("PASS QEMU recovery monitor, RAM-only rollback, SD commit, cold boot, damaged SD slot fallback")
+
+
+if __name__ == "__main__":
+    replay(int(sys.argv[1]))
