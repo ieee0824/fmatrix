@@ -13,14 +13,15 @@ import (
 )
 
 var (
-	baseline  = flag.String("base", "vfp", "vfp, stripe or packed")
+	baseline  = flag.String("base", "vfp", "vfp, stripe, packed or best")
 	control   = flag.String("control", "literal", "literal, literal-fused or scaled")
 	candidate = flag.String("candidate", "scaled", "scaled or fused")
 )
-var labels = map[string]string{"vfp": "VFP", "stripe": "32列VFP", "packed": "256列VFP", "literal": "通常辞書", "scaled": "倍率共有", "fused": "一括合成", "literal-fused": "通常辞書一括"}
+var labels = map[string]string{"best": "最速の非圧縮", "vfp": "VFP", "stripe": "32列VFP", "packed": "256列VFP", "literal": "通常辞書", "scaled": "倍率共有", "fused": "一括合成", "literal-fused": "通常辞書一括"}
 
 type sample struct{ enc, us, size float64 }
 type series struct {
+	dense                                                                                 string
 	n, rounds                                                                             int
 	base, enc, warm, cold, literal, litCold, litRatio, ratio, warmRatio, bytes, low, high float64
 }
@@ -81,9 +82,25 @@ func read(files []string) ([]series, string) {
 	for n, rounds := range data {
 		var v, e, w, c, l, lc, rs, r, rw []float64
 		var size float64
+		base := *baseline
+		if base == "best" {
+			best := math.Inf(1)
+			for _, name := range []string{"vfp", "stripe", "packed"} {
+				if _, ok := rounds[0][name]; !ok {
+					continue
+				}
+				var times []float64
+				for _, pair := range rounds {
+					times = append(times, pair[name].us)
+				}
+				if x := median(times); x < best {
+					base, best = name, x
+				}
+			}
+		}
 		for i := 0; i < len(rounds); i++ {
 			pair := rounds[i]
-			b, d, a := pair[*baseline], pair[*control], pair[*candidate]
+			b, d, a := pair[base], pair[*control], pair[*candidate]
 			if len(pair) != len(rounds[0]) {
 				panic("partial round")
 			}
@@ -106,7 +123,7 @@ func read(files []string) ([]series, string) {
 			rw = append(rw, b.us/a.us)
 			size = a.size
 		}
-		result = append(result, series{n, len(rounds), median(v), median(e), median(w), median(c), median(l), median(lc), median(rs), median(r), median(rw), size, slices.Min(r), slices.Max(r)})
+		result = append(result, series{base, n, len(rounds), median(v), median(e), median(w), median(c), median(l), median(lc), median(rs), median(r), median(rw), size, slices.Min(r), slices.Max(r)})
 	}
 	slices.SortFunc(result, func(a, b series) int { return a.n - b.n })
 	return result, fixture
@@ -118,7 +135,7 @@ func main() {
 	if flag.NArg() < 1 {
 		panic("pass paths to the large-mode CSV files")
 	}
-	if !slices.Contains([]string{"vfp", "stripe", "packed"}, *baseline) || !slices.Contains([]string{"scaled", "fused"}, *candidate) || !slices.Contains([]string{"literal", "literal-fused", "scaled"}, *control) || *candidate == *control {
+	if !slices.Contains([]string{"vfp", "stripe", "packed", "best"}, *baseline) || !slices.Contains([]string{"scaled", "fused"}, *candidate) || !slices.Contains([]string{"literal", "literal-fused", "scaled"}, *control) || *candidate == *control {
 		panic("bad comparison")
 	}
 	rows, fixture := read(flag.Args())
@@ -127,10 +144,18 @@ func main() {
 	base, ctrl, algorithm := labels[*baseline], labels[*control], labels[*candidate]
 	fmt.Printf("# 初代 Pi Zero 実測　%s\n\n", title)
 	fmt.Printf("入力シード %s、アプリ第%s版。時間はミリ秒、各列は中央値。初回は圧縮と積の合計。倍率は同じ回の比較対象の時間を%sの時間で割った値。左辺の格納量は元の FP32 に対する割合。入力生成・検査・USB 転送を除く。\n\n", cfg[2], cfg[3], algorithm)
+	if *baseline == "best" {
+		fmt.Println("非圧縮の候補のうち、各辺長で全回の時間の中央値が最小の方式を1つ選んだ。括弧内はその方式。32列または256列は右辺を一度に詰め替える幅を表す。")
+		fmt.Println()
+	}
 	fmt.Printf("| 辺長 | 回数 | %[1]s | %[2]sの積 | %[2]sの初回 | %[3]sの圧縮 | %[3]sの積 | %[3]sの初回 | 対%[1]s 初回 [最小–最大] | 対%[1]s 再利用 | 対%[2]s 初回 | 左辺の格納量 |\n", base, ctrl, algorithm)
 	fmt.Println("|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
 	for _, r := range rows {
-		fmt.Printf("| %d | %d | %.4f | %.4f | %.4f | %.4f | %.4f | %.4f | %.2f× [%.2f–%.2f] | %.2f× | %.2f× | %.2f%% |\n", r.n, r.rounds, r.base/1e3, r.literal/1e3, r.litCold/1e3, r.enc/1e3, r.warm/1e3, r.cold/1e3, r.ratio, r.low, r.high, r.warmRatio, r.litRatio, 100*r.bytes/(4*float64(r.n*r.n)))
+		cell := fmt.Sprintf("%.4f", r.base/1e3)
+		if *baseline == "best" {
+			cell += " (" + r.dense + ")"
+		}
+		fmt.Printf("| %d | %d | %s | %.4f | %.4f | %.4f | %.4f | %.4f | %.2f× [%.2f–%.2f] | %.2f× | %.2f× | %.2f%% |\n", r.n, r.rounds, cell, r.literal/1e3, r.litCold/1e3, r.enc/1e3, r.warm/1e3, r.cold/1e3, r.ratio, r.low, r.high, r.warmRatio, r.litRatio, 100*r.bytes/(4*float64(r.n*r.n)))
 	}
 	if *split != "" {
 		crossover(rows, *split, algorithm+" vs "+base+" ／ "+title)
