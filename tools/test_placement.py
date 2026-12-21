@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 import unittest
 
 from placement import PLAN, OUTPUTS, WORK, analyze, labels, records, select, shape, shapes_of
+from place_effects import OP, effects, retries
 
 
 class AddressTest(unittest.TestCase):
@@ -57,6 +58,21 @@ class AddressTest(unittest.TestCase):
                 list(analyze(name,bad,log,self.plan))
         with self.assertRaises(ValueError):
             list(analyze(name,rows,log.replace("sha256=","sha256=1"),self.plan))
+
+    def test_retry_pair(self):
+        name="diag-row16"
+        rows,log=self.sample(name)
+        log+=f"\n2026-01-01 00:00:06.998000 +0000 UTC retry after serial timeout, op {OP} index 0\n"
+        self.assertEqual(retries(rows,log),{((512,512,512),0)})
+        summary,=effects(name,rows,log)
+        self.assertEqual(summary["kept_rounds"],4)
+        self.assertEqual(summary["aligned_ratio"],2.)
+        self.assertAlmostEqual(summary["input_ratio"],2**.5)
+        self.assertAlmostEqual(summary["output_ratio"],2**.5)
+        self.assertEqual(summary["miss_change_pct"],-50)
+        self.assertEqual(summary["clean_aligned"],2.)
+        with self.assertRaises(ValueError):
+            retries(rows,log.replace("00:00:06","00:00:59"))
 
 
 if __name__=="__main__":
