@@ -11,10 +11,12 @@ import argparse
 from dataclasses import dataclass
 import hashlib
 import json
+import os
 from pathlib import Path
 import random
 import subprocess
 import sys
+import time
 from tempfile import TemporaryDirectory
 
 
@@ -105,9 +107,13 @@ def run_case(name, dest, plan_client):
         for r, order, method in trials(case):
             print(name, method, r, file=sys.stderr, flush=True)
             path = Path(scratch) / f"{name}-{method}-{r}.f32"
+            load_before = os.getloadavg()[0]
+            started = time.perf_counter_ns()
             result = subprocess.run(["build/fmctl", *args, *options(method), "-verify",
                                      "-out", path, "mul"], stdout=subprocess.PIPE, check=True)
+            wall = time.perf_counter_ns() - started
             record = json.loads(result.stdout)
+            record.update(process_ns=wall, load1_before=load_before, load1_after=os.getloadavg()[0])
             if (record["format"] != method.split("+")[0] or record["verified_elements"] != m*n
                     or ("+" in method and record["version"] < 20)
                     or record["output_bytes"] != 4*m*n or path.stat().st_size != 4*m*n
