@@ -1,0 +1,5 @@
+PASS diagonal shape=131x129x69 mode=56 tiles=1 reused=0 exact=9039
+PASS diagonal shape=131x129x69 mode=56 tiles=6 reused=19360 exact=9039
+PASS wide shape=97x128x33 mode=54 tiles=1 reused=0 exact=3201
+PASS wide shape=97x128x33 mode=54 tiles=4 reused=9644 exact=3201
+PASS v28 plan fallback, automatic 8/16-bit v29 paths, independent integer reference
