@@ -71,8 +71,14 @@ def boot(img,gen,update):
     print('update verified',flush=True)
   finally:p.terminate()
 def testapp(p):
- answers=[unpack(call(p,2,words(8,37,j,347,8,32))) for j in range(3)]
- assert len(set(v[2] for v in answers))==1,answers
+ for size,width in [(37,32),(145,8),(147,65)]:
+  answers=[unpack(call(p,2,words(8,size,j,347,8,width))) for j in range(5)]
+  assert len(set(v[2] for v in answers))==1,answers
+  assert answers[2][4]==answers[3][4]
+  assert answers[0][4]==answers[4][4]==size*size*4
+ # Reject truncated streams, an out-of-range row reference and an excessive group.
+ for fields in [(1,1,0),(1,1,0,1),(2,1,0,0,0),(1,0,0,0)]:
+  call(p,2,words(9,1,1,1,1,0,0,*fields),4)
  import random
  rng=random.Random(103)
  for m,k,n in [(2,2,2),(17,65,11),(31,129,32)]:
@@ -91,8 +97,8 @@ def testapp(p):
   data=interleave([row[i*k:i*k+k] for i in range(m)])+interleave([b[j::n] for j in range(n)])
   reply=call(p,2,words(7,m,k,n,1,0)+data)
   assert list(struct.unpack('<%df'%(m*n),reply[16:]))==expect
-  for mode in (0,1,2,3,5):
-   left=fp(row) if mode!=3 else words(k,3)+fp(a)+words(*[(0xc0000000 if i%2 else 0x3f800000)|(i%3) for i in range(m)])
+  for mode in (0,1,2,3,5,9,10):
+   left=fp(row) if mode not in (3,9) else words(k,3)+fp(a)+words(*[(0xc0000000 if i%2 else 0x3f800000)|(i%3) for i in range(m)])
    reply=call(p,2,words(mode,m,k,n,2,0)+fp(b)+left)
    assert list(struct.unpack("<%df"%(m*n),reply[16:]))==expect,(mode,m,k,n,reply[:32])
  # Constant panel records, routed via a resident input slot.
