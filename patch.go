@@ -1,6 +1,9 @@
 package fmatrix
 
-import "math"
+import (
+	"encoding/binary"
+	"math"
+)
 
 // Patch encodes A in fixed-width blocks, allowing sparse, exactly
 // representable corrections to a shared scaled row. For each output row
@@ -176,4 +179,46 @@ func (v *vote) prototype() []float32 {
 		}
 	}
 	return out
+}
+
+// AppendPiPatch appends a dictionary and a sparse correction stream for
+// the Pi's fused kernel. Each correction stores the row and column in one
+// word, followed by an FP32 delta. Nothing is appended if unrepresentable.
+func (d *Dictionary) AppendPiPatch(dst []byte) ([]byte, bool) {
+	if d.offsets == nil || d.m > 8192 || d.k > 8192 || len(d.groups) == 0 {
+		return dst, false
+	}
+	refs := make([]code, len(d.groups)*d.m)
+	flat := Dictionary{m: d.m, k: d.k, groups: d.groups, codes: refs}
+	var corrections []byte
+	for i := 0; i < d.m; i++ {
+		g := 0
+		for _, id := range d.codes[d.offsets[i]:d.offsets[i+1]] {
+			if id.index&original != 0 {
+				u := math.Float32bits(id.factor)
+				// The Pi's run-fast mode would flush a subnormal correction to zero.
+				if u&0x7fffffff < 1<<23 || u&0x7fffffff >= 0x7f800000 {
+					return dst, false
+				}
+				corrections = binary.LittleEndian.AppendUint32(corrections, uint32(i)<<16|id.index&^original)
+				corrections = binary.LittleEndian.AppendUint32(corrections, u)
+			} else {
+				if g == len(d.groups) {
+					return dst, false
+				}
+				refs[i*len(d.groups)+g] = id
+				g++
+			}
+		}
+		if g != len(d.groups) {
+			return dst, false
+		}
+	}
+	start := len(dst)
+	out, ok := flat.AppendPi(binary.LittleEndian.AppendUint32(dst, 0))
+	if !ok {
+		return dst, false
+	}
+	binary.LittleEndian.PutUint32(out[start:], uint32(len(out)-start-4))
+	return append(out, corrections...), true
 }
