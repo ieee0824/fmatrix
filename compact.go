@@ -20,11 +20,11 @@ func (p *Compact) Bytes() int { return len(p.data) }
 func (p *Compact) AppendTo(dst []byte) []byte { return append(dst, p.data...) }
 
 // PackLeft makes an m by k left operand.
-func PackLeft(a []float32, m, k int) *Compact { return pack(a, m, k, false) }
+func PackLeft(a []float32, m, k int) *Compact { return pack(a, m, k, false, false) }
 
 // PackRight makes a k by n right operand.
-func PackRight(b []float32, k, n int) *Compact { return pack(b, k, n, true) }
-func pack(x []float32, r, c int, right bool) *Compact {
+func PackRight(b []float32, k, n int) *Compact { return pack(b, k, n, true, false) }
+func pack(x []float32, r, c int, right, adaptive bool) *Compact {
 	if !shape(x, r, c) {
 		panic("fmatrix: invalid compact shape")
 	}
@@ -37,6 +37,10 @@ func pack(x []float32, r, c int, right bool) *Compact {
 		outer, inner, step = r, c, nr
 	}
 	var block [mr * kr]float32
+	encode := encodeRecord
+	if adaptive {
+		encode = adaptiveRecord
+	}
 	// Measure first to avoid successively larger copies of a large matrix.
 	for pass := 0; pass < 2; pass++ {
 		pos := 0
@@ -50,7 +54,7 @@ func pack(x []float32, r, c int, right bool) *Compact {
 					copy(block[j*w:(j+1)*w], x[start+j*c:])
 				}
 				for j := 0; j < h*w; j += 64 {
-					pos = encodeRecord(dst.data, pos, block[j:min(j+64, h*w)])
+					pos = encode(dst.data, pos, block[j:min(j+64, h*w)])
 				}
 			}
 		}
@@ -150,6 +154,8 @@ func decodePanel(x []float32, in []byte, pos int) int {
 			for j := range row {
 				row[j] = v
 			}
+		case 34, 35, 36:
+			pos = fixedDecode(row, in, pos, int(width)-33)
 		case 33:
 			for j := range row {
 				row[j] = float32(int8(in[pos]))
