@@ -54,34 +54,45 @@ func (d *Dictionary) PiRightPanelBytes(b []float32, n int) ([]int, bool) {
 func (d *Dictionary) visitPanels(out []byte, b []float32, n int, sizes []int) []byte {
 	// Use the same maximal prefix rule as fused.h. Each B value is sent
 	// exactly once, including for a joined group wider than 64 columns.
-	var buf [kr * nr]float32
-	var rec [257]byte
+	var groups [16]rowGroup
 	for first, p := 0, 0; first < len(d.groups); {
 		last, _, depth := d.batchEnd(first)
-		for j := 0; j < n; j += nr {
-			w := min(nr, n-j)
-			pos := p
-			for _, g := range d.groups[first:last] {
-				for z := 0; z < g.width; z += kr {
-					h := min(kr, g.width-z)
-					for l := 0; l < h; l++ {
-						copy(buf[l*w:(l+1)*w], b[(pos+z+l)*n+j:])
-					}
-					for l := 0; l < h*w; l += 64 {
-						values := buf[l:min(l+64, h*w)]
-						if sizes != nil {
-							sizes[j/nr] += adaptiveRecord(nil, 0, values)
-						} else {
-							used := adaptiveRecord(rec[:], 0, values)
-							out = append(out, rec[:used]...)
-						}
-					}
-				}
-				pos += g.width
-			}
+		for j, g := range d.groups[first:last] {
+			groups[j].width = g.width
 		}
+		out = visitRightBatch(out, b, n, sizes, p, groups[:last-first])
 		first = last
 		p += depth
+	}
+	return out
+}
+
+// Read each entry of the current depth slab once in the order shared
+// by the Pi unpacker and the Go workspace.
+func visitRightBatch(out []byte, b []float32, n int, sizes []int, p int, groups []rowGroup) []byte {
+	var buf [kr * nr]float32
+	var rec [257]byte
+	for j := 0; j < n; j += nr {
+		w := min(nr, n-j)
+		pos := p
+		for _, g := range groups {
+			for z := 0; z < g.width; z += kr {
+				h := min(kr, g.width-z)
+				for l := 0; l < h; l++ {
+					copy(buf[l*w:(l+1)*w], b[(pos+z+l)*n+j:])
+				}
+				for l := 0; l < h*w; l += 64 {
+					values := buf[l:min(l+64, h*w)]
+					if sizes != nil {
+						sizes[j/nr] += adaptiveRecord(nil, 0, values)
+					} else {
+						used := adaptiveRecord(rec[:], 0, values)
+						out = append(out, rec[:used]...)
+					}
+				}
+			}
+			pos += g.width
+		}
 	}
 	return out
 }

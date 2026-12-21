@@ -33,36 +33,9 @@ func (p *Patch16) Unpack(a, b []float32) {
 }
 
 func (p *Patch16) unpack(a, b []float32, narrow bool) {
-	if !shape(a, p.m, p.k) || !shape(b, p.k, p.n) {
-		panic("fmatrix: invalid Patch16 destination")
-	}
-	le := binary.LittleEndian
-	end := 8 + int(le.Uint32(p.data))
-	left := Row16{p.m, p.k, p.data[8:end]}
-	left.unpack(a, narrow)
-	for corr := p.data[end:p.left]; len(corr) > 0; corr = corr[8:] {
-		id := le.Uint32(corr)
-		a[int(id&65535)*p.k+int(id>>16)] += math.Float32frombits(le.Uint32(corr[4:]))
-	}
-	var batch rowBatch
-	var buf [kr * nr]float32
-	pos := p.left
-	for rest, start := left.data, 0; len(rest) > 0; start += batch.depth {
-		rest = batch.readFormat(rest, p.m, narrow)
-		for j := 0; j < p.n; j += nr {
-			w, first := min(nr, p.n-j), start
-			for _, g := range batch.groups[:batch.num] {
-				for q := 0; q < g.width; q += kr {
-					d := min(kr, g.width-q)
-					pos = decodePanel(buf[:d*w], p.data, pos)
-					for l := range d {
-						copy(b[(first+l)*p.n+j:], buf[l*w:(l+1)*w])
-					}
-					first += d
-				}
-			}
-		}
-	}
+	left := PatchLeft{p.m, p.k, narrow, p.data[:p.left]}
+	both := PatchProduct{&left, p.n, p.data[p.left:]}
+	both.Unpack(a, b)
 }
 
 // PackPatch16 prepares a product from a Patch dictionary and a dense B.
@@ -87,15 +60,37 @@ func (d *Dictionary) appendPiPatch(dst []byte, b []float32, n int, compact, narr
 	if n < 1 || n > 8192 || !shape(b, d.k, n) {
 		return dst, 0, false
 	}
-	flat, offsets, ok := d.splitPatch()
+	out, ok := d.appendPatchLeft(dst, narrow)
 	if !ok {
 		return dst, 0, false
+	}
+	left := len(out) - len(dst)
+	if compact {
+		out = d.appendPanelRight(out, b, n)
+	} else {
+		out = appendRawRight(out, b)
+	}
+	return out, left, true
+}
+
+func appendRawRight(dst []byte, b []float32) []byte {
+	out := slices.Grow(dst, 4*len(b))
+	for _, v := range b {
+		out = binary.LittleEndian.AppendUint32(out, math.Float32bits(v))
+	}
+	return out
+}
+
+func (d *Dictionary) appendPatchLeft(dst []byte, narrow bool) ([]byte, bool) {
+	flat, offsets, ok := d.splitPatch()
+	if !ok {
+		return dst, false
 	}
 	start := len(dst)
 	le := binary.LittleEndian
 	out, ok := flat.appendRowsFormat(le.AppendUint64(dst, 0), narrow)
 	if !ok {
-		return dst, 0, false
+		return dst, false
 	}
 	le.PutUint32(out[start:], uint32(len(out)-start-8))
 	le.PutUint32(out[start+4:], uint32(len(offsets)))
@@ -108,16 +103,7 @@ func (d *Dictionary) appendPiPatch(dst []byte, b []float32, n int, compact, narr
 		out = le.AppendUint32(out, e.index)
 		out = le.AppendUint32(out, math.Float32bits(e.factor))
 	}
-	left := len(out) - start
-	if compact {
-		out = flat.appendPanelRight(out, b, n)
-	} else {
-		out = slices.Grow(out, 4*len(b))
-		for _, v := range b {
-			out = le.AppendUint32(out, math.Float32bits(v))
-		}
-	}
-	return out, left, true
+	return out, true
 }
 
 // MulPatch16 writes the product to c without materializing either operand.
