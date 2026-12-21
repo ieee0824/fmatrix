@@ -172,10 +172,11 @@ static int dictionary(float *c, const u32 *src, const u32 *end, const float *b, 
   }
   return src == end;
 }
-#include "compact.h"
-#include "resident.h"
-#include "large.h"
 #include "byte.h"
+#include "compact.h"
+#include "fused.h"
+#include "large.h"
+#include "resident.h"
 // Request words: algorithm, m,k,n,repetitions,omit-output, then B and A.
 // Response: elapsed microseconds, repetitions, checksum of C, app version, C.
 __attribute__((section(".entry"))) u32 run(const byte *input, u32 len, byte *output, u32 cap) {
@@ -190,21 +191,28 @@ __attribute__((section(".entry"))) u32 run(const byte *input, u32 len, byte *out
     return 0;
   const u32 *x = (const u32 *)input;
   u32 mode = x[0], m = x[1], k = x[2], n = x[3], reps = x[4];
-  if (!m || !k || !n || m > 8192 || k > 8192 || n > 8192 || !reps || reps > 10000 || mode > 7)
+  if (!m || !k || !n || m > 8192 || k > 8192 || n > 8192 || !reps || reps > 10000 || mode == 8 ||
+      mode > 10)
     return 0;
   if (mode == 7 && len != 24 + (((m + 1) & ~1u) + ((n + 1) & ~1u)) * ((k + 3) & ~3u))
     return 0;
   if (16 + 4 * m * n > cap)
     return 0;
-  if ((mode < 4 || mode == 5) &&
-      ((len & 3) || len < 24 + 4 * k * n || (mode != 3 && len != 24 + 4 * (m * k + k * n))))
+  if ((mode < 4 || mode == 5 || mode >= 9) &&
+      ((len & 3) || len < 24 + 4 * k * n ||
+       (mode != 3 && mode != 9 && len != 24 + 4 * (m * k + k * n))))
     return 0;
   if ((unsigned long long)m * n * k * reps > 2000000000ULL)
     return 0;
-  const float *b = (const float *)(x + 6), *a = (mode == 4 || mode >= 6) ? b : b + k * n;
+  const float *b = (const float *)(x + 6),
+              *a = (mode == 4 || mode == 6 || mode == 7) ? b : b + k * n;
   float *c = (float *)(output + 16);
   u32 t = NOW;
   for (u32 i = 0; i < reps; i++) {
+    if (mode == 9 && !fused(c, (const u32 *)a, (const u32 *)(input + len), b, m, k, n))
+      return 0;
+    if (mode == 10)
+      stripe(c, a, b, m, k, n);
     if (mode == 7)
       byte_product(c, input + 24, m, k, n);
     if (mode == 0)
@@ -223,7 +231,7 @@ __attribute__((section(".entry"))) u32 run(const byte *input, u32 len, byte *out
   res[0] = NOW - t;
   res[1] = reps;
   res[2] = 0;
-  res[3] = 6;
+  res[3] = 7;
   for (u32 i = 0; i < m * n; i++)
     res[2] = res[2] * 31 + res[4 + i];
   return x[5] ? 16 : 16 + 4 * m * n;

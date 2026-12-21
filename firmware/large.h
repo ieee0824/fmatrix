@@ -113,7 +113,7 @@ static int projections(const float *a, const float *b, const float *c, u32 n, u3
 }
 static u32 large_product(const u32 *x, u32 *out) {
   u32 n = x[1], kind = x[2], seed = x[3], vocab = x[4], width = x[5];
-  if (n < 4 || n > 4096 || kind > 2 || !seed || !vocab || vocab > 16 || (vocab & (vocab - 1)) ||
+  if (n < 4 || n > 4096 || kind > 4 || !seed || !vocab || vocab > 16 || (vocab & (vocab - 1)) ||
       !width || width > 128)
     return 0;
   float *a = BIG_A, *b = BIG_B, *c = BIG_C;
@@ -121,15 +121,20 @@ static u32 large_product(const u32 *x, u32 *out) {
   generate_pair(a, b, n, seed, vocab, width);
   u32 gen = NOW - before;
   u32 *end = 0, pack = 0;
-  if (kind) {
+  if (kind && kind != 4) {
     before = NOW;
-    end = encode_left(a, n, width, kind == 2);
+    end = encode_left(a, n, width, kind >= 2);
     pack = NOW - before;
     if (!end)
       return 0;
   }
   before = NOW;
-  if (kind) {
+  if (kind == 4)
+    stripe(c, a, b, n, n, n);
+  else if (kind == 3) {
+    if (!fused(c, BOOK, end, b, n, n, n))
+      return 0;
+  } else if (kind) {
     if (!dictionary(c, BOOK, end, b, n, n, n))
       return 0;
   } else
@@ -147,8 +152,8 @@ static u32 large_product(const u32 *x, u32 *out) {
   out[0] = elapsed;
   out[1] = pack;
   out[2] = sum;
-  out[3] = 6;
-  out[4] = kind ? (u32)(end - BOOK) * 4 : 4 * n * n;
+  out[3] = 7;
+  out[4] = end ? (u32)(end - BOOK) * 4 : 4 * n * n;
   out[5] = gen;
   out[6] = n;
   out[7] = kind;

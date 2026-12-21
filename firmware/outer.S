@@ -87,3 +87,58 @@ dot4:
  ldr r3,[sp]
  stmia r3,{r4-r7}
  pop {r3-r11,pc}
+
+@ gather8(C, [ids,table] pairs, rows, groups, ldc, priorDepth)
+@ ids were checked before entering. The high halfword is an FP32 scale.
+.align 5
+.global gather8
+.type gather8,%function
+gather8:
+ push {r4-r11,lr}
+ ldr r4,[sp,#36]
+ ldr r5,[sp,#40]
+ vpush {d8}
+ mov r6,#0
+1:
+ cmp r5,#0
+ bne 3f
+ mov r7,#0
+ vmov s0,r7
+ vmov s1,r7
+ vmov s2,r7
+ vmov s3,r7
+ vmov s4,r7
+ vmov s5,r7
+ vmov s6,r7
+ vmov s7,r7
+ b 4f
+3:
+ vldmia r0,{s0-s7}
+4:
+ mov r7,r1
+ mov r8,r3
+2:
+ ldmia r7!,{r9,r10}
+ ldr r11,[r9,r6,lsl #2]
+ uxth r9,r11
+ bic r11,r11,r9
+ vmov s16,r11
+ add r10,r10,r9,lsl #5
+ vldmia r10,{s8-s15}
+ subs r8,r8,#1
+ vmla.f32 s0,s8,s16
+ vmla.f32 s1,s9,s16
+ vmla.f32 s2,s10,s16
+ vmla.f32 s3,s11,s16
+ vmla.f32 s4,s12,s16
+ vmla.f32 s5,s13,s16
+ vmla.f32 s6,s14,s16
+ vmla.f32 s7,s15,s16
+ bne 2b
+ vstmia r0,{s0-s7}
+ add r0,r0,r4,lsl #2
+ add r6,r6,#1
+ cmp r6,r2
+ blo 1b
+ vpop {d8}
+ pop {r4-r11,pc}
