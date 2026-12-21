@@ -43,8 +43,12 @@ func bulkProduct(p io.ReadWriter, req []byte, count int, limit time.Duration) ([
 	readLimit = 4 * time.Second
 	reply := make([]byte, 16+4*count)
 	copy(reply, meta[:16])
+	chunk := 16384
+	if word(meta, 3) >= 14 {
+		chunk = 512 << 10
+	}
 	for start := 0; start < count*4; {
-		end := min(start+16384, count*4)
+		end := min(start+chunk, count*4)
 		part, err := retryProduct(p, words(20, id, uint32(start), uint32(end-start)))
 		if err != nil {
 			return nil, fmt.Errorf("stream download offset %d: %w", start, err)

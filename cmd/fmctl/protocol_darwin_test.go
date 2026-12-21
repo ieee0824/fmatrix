@@ -106,3 +106,23 @@ func TestBulkFraming(t *testing.T) {
 		}
 	}
 }
+
+func TestLargeReplyChunks(t *testing.T) {
+	req := words(10, 1, 1, 1, 1, 0)
+	id := crc32.ChecksumIEEE(req)
+	const count = (512<<10)/4 + 3
+	var packets []byte
+	respond := func(x []byte) {
+		packets = append(packets, words(0x31584d46, 0, uint32(len(x)), crc32.ChecksumIEEE(x))...)
+		packets = append(packets, x...)
+	}
+	respond(words(id, uint32(len(req))))
+	respond(words(25, 1, 0, 14, count*4, id))
+	respond(append(words(id, 0), make([]byte, 512<<10)...))
+	respond(append(words(id, 512<<10), make([]byte, 12)...))
+	port := &fakePort{Reader: bytes.NewReader(packets)}
+	reply, err := bulkProduct(port, req, count, time.Second)
+	if err != nil || len(reply) != 16+4*count || port.Len() != 0 {
+		t.Fatal(len(reply), err)
+	}
+}

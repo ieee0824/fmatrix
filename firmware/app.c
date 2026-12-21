@@ -285,7 +285,7 @@ static u32 compute(const byte *input, u32 len, byte *output, u32 cap, int stream
     profile_stop(&perf);
   res[1] = reps;
   res[2] = 0;
-  res[3] = 13;
+  res[3] = 14;
   for (u32 i = 0; i < m * n; i++)
     res[2] = res[2] * 31 + res[4 + i];
   if (measure) {

@@ -67,7 +67,7 @@ static u32 bulk(const u32 *x, u32 len, u32 *out) {
   }
   if (x[0] == 20 && len == 16) {
     u32 pos = x[2], count = x[3];
-    if (s[4] <= 16 || s[4] > BULK_OUT + 16 || !count || count > 16384 || pos > s[4] - 16 ||
+    if (s[4] <= 16 || s[4] > BULK_OUT + 16 || !count || count > (512u << 10) || pos > s[4] - 16 ||
         count > s[4] - 16 - pos)
       return 0;
     out[0] = id;
