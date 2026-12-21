@@ -14,6 +14,7 @@ import (
 	"time"
 )
 
+var pmu = flag.Bool("pmu", false, "record ARM1176 cycle and L1D counters in bench (hardware only)")
 var resident = flag.Bool("resident", true, "upload once to application v2 RAM")
 var rounds = flag.Int("rounds", 8, "rounds per shape")
 var shapes = flag.String("shapes", "32,64,128", "comma-separated square size or MxKxN")
@@ -111,7 +112,11 @@ func verify(r []byte, a, b []float32, m, k, n int) (float64, error) {
 	return worst, nil
 }
 func bench(p io.ReadWriter) error {
-	fmt.Println("utc,kind,m,k,n,round,order,method,reps,device_us,roundtrip_us,request_bytes,left_bytes,crc,version,max_error")
+	header := "utc,kind,m,k,n,round,order,method,reps,device_us,roundtrip_us,request_bytes,left_bytes,crc,version,max_error"
+	if *pmu {
+		header += ",cycles,l1d_access,l1d_miss,overflow,midr,cache_type"
+	}
+	fmt.Println(header)
 	selected, err := selection(benchNames, "ijk,ikj,panel,joined,literal,compact,vfp,compact32")
 	if err != nil {
 		return err
@@ -206,6 +211,12 @@ func bench(p io.ReadWriter) error {
 				if e != nil {
 					return fmt.Errorf("%s %s %d: %w", shape, f.name, round, e)
 				}
+				expected := 16
+				extra := ""
+				if *pmu {
+					expected = 40
+					extra = ",,,,,,"
+				}
 				if round == -1 {
 					f.worst, e = verify(r, a, b, m, k, n)
 					if e != nil {
@@ -213,10 +224,16 @@ func bench(p io.ReadWriter) error {
 					}
 					f.sum = word(r, 2)
 					le.PutUint32(f.payload[20:], 1)
-				} else if len(r) != 16 || word(r, 2) != f.sum {
+					if *pmu {
+						le.PutUint32(f.payload[20:], 2)
+					}
+				} else if len(r) != expected || word(r, 2) != f.sum {
 					return fmt.Errorf("output changed: %s", f.name)
 				}
-				fmt.Printf("%s,%s,%d,%d,%d,%d,%d,%s,%d,%d,%d,%d,%d,%08x,%d,%.3g\n", time.Now().UTC().Format(time.RFC3339Nano), *kind, m, k, n, round, i, f.name, word(r, 1), word(r, 0), elapsed.Microseconds(), len(f.payload), f.left, crc32.ChecksumIEEE(f.payload[24:]), word(r, 3), f.worst)
+				if *pmu && round >= 0 {
+					extra = fmt.Sprintf(",%d,%d,%d,%d,%08x,%08x", word(r, 4), word(r, 5), word(r, 6), word(r, 7), word(r, 8), word(r, 9))
+				}
+				fmt.Printf("%s,%s,%d,%d,%d,%d,%d,%s,%d,%d,%d,%d,%d,%08x,%d,%.3g%s\n", time.Now().UTC().Format(time.RFC3339Nano), *kind, m, k, n, round, i, f.name, word(r, 1), word(r, 0), elapsed.Microseconds(), len(f.payload), f.left, crc32.ChecksumIEEE(f.payload[24:]), word(r, 3), f.worst, extra)
 			}
 		}
 	}

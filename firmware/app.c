@@ -176,6 +176,7 @@ static int dictionary(float *c, const u32 *src, const u32 *end, const float *b, 
 #include "compact.h"
 #include "fused.h"
 #include "large.h"
+#include "profile.h"
 #include "resident.h"
 #include "stream.h"
 #include "wide.h"
@@ -216,17 +217,21 @@ static u32 compute(const byte *input, u32 len, byte *output, u32 cap, int stream
               *a =
                   (mode == 4 || mode == 6 || mode == 7 || mode == 12 || mode == 14) ? b : b + k * n;
   float *c = (float *)(output + 16);
+  int measure = x[5] == 2;
+  profile perf;
+  if (measure && (cap < 40 || !profile_start(&perf)))
+    return 0;
   u32 t = NOW;
   for (u32 i = 0; i < reps; i++) {
     if (mode == 14 && !combined(c, input + 24, input + len, m, k, n))
-      return 0;
+      goto invalid;
     if ((mode == 12 || mode == 13) &&
         !wide_product(c, input + 24, input + len, m, k, n, mode == 12))
-      return 0;
+      goto invalid;
     if (mode == 11 && !patched(c, (const u32 *)a, (const u32 *)(input + len), b, m, k, n))
-      return 0;
+      goto invalid;
     if (mode == 9 && !fused(c, (const u32 *)a, (const u32 *)(input + len), b, m, k, n))
-      return 0;
+      goto invalid;
     if (mode == 10)
       stripe(c, a, b, m, k, n);
     if (mode == 7)
@@ -238,17 +243,32 @@ static u32 compute(const byte *input, u32 len, byte *output, u32 cap, int stream
     if (mode == 2 || mode == 5)
       panel(c, a, b, m, k, n, mode == 5);
     if ((mode == 4 || mode == 6) && !compact(c, input + 24, input + len, m, k, n, mode == 6))
-      return 0;
+      goto invalid;
     if (mode == 3 && !dictionary(c, (const u32 *)a, (const u32 *)(input + len), b, m, k, n))
-      return 0;
+      goto invalid;
     __asm__ volatile("" ::: "memory");
   }
   u32 *res = (u32 *)output;
   res[0] = NOW - t;
+  if (measure)
+    profile_stop(&perf);
   res[1] = reps;
   res[2] = 0;
-  res[3] = 11;
+  res[3] = 12;
   for (u32 i = 0; i < m * n; i++)
     res[2] = res[2] * 31 + res[4 + i];
+  if (measure) {
+    res[4] = perf.cycles;
+    res[5] = perf.access;
+    res[6] = perf.miss;
+    res[7] = perf.flags;
+    res[8] = perf.midr;
+    res[9] = perf.cachetype;
+    return 40;
+  }
   return x[5] ? 16 : 16 + 4 * m * n;
+invalid:
+  if (measure)
+    profile_stop(&perf);
+  return 0;
 }
