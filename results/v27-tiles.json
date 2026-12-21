@@ -1,0 +1,33 @@
+{
+  "m": 8192,
+  "k": 8192,
+  "n": 8192,
+  "input_bytes": 536870912,
+  "output_bytes": 268435456,
+  "encoded_bytes": 64563264,
+  "max_request_bytes": 8070456,
+  "max_product_bytes": 33554432,
+  "max_request_plus_product_bytes": 41624888,
+  "returned_bytes": 146929408,
+  "verified_elements": 67108864,
+  "output_sha256": "aea19c7c2e94d553b769217e455cd549632741b4859a231219ec9a50dbe314d2",
+  "device_us": 97888681,
+  "prepare_ns": 1228212791,
+  "transfer_compute_ns": 372237924127,
+  "process_ns": 386740560334,
+  "load1_before": 6.34912109375,
+  "load1_after": 4.16357421875,
+  "tile_count": 8,
+  "tile_cols": 1024,
+  "verifiers": [
+    "accelerate-fp64-exact"
+  ],
+  "budget_bytes": 41943040,
+  "layout_ns": 955211542,
+  "dense_requests_bytes": 2415919296,
+  "upload_ns": 122957294416,
+  "command_ns": 100314282625,
+  "download_ns": 148966342917,
+  "packed_chunks": 512,
+  "retries": 0
+}
