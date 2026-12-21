@@ -58,7 +58,7 @@ def reference():
     return ref
 
 
-def audit(rec, expected, ref):
+def audit(rec, expected, ref, *, version=27):
     if plan(rec) != expected:
         raise ValueError("device request differs from offline plan")
     if rec["output_sha256"] != ref["output_sha256"]:
@@ -71,7 +71,7 @@ def audit(rec, expected, ref):
             raise ValueError("timestamp ordering")
         previous = stamp
         size, packed = part["returned_bytes"], part["packed_chunks"]
-        if (part["version"] != 27 or part["verifier"] not in ("go-fp64", "accelerate-fp64-exact")
+        if (part["version"] != version or part["verifier"] not in ("go-fp64", "accelerate-fp64-exact")
                 or part["max_normalized_error"] != 0 or part["different_from_rounded_fp64"] != 0
                 or part["verified_elements"] != N*W or part["checksum"] != h
                 or not 0 < size <= 4*N*W or not 0 <= packed <= (4*N*W)//(512 << 10)
