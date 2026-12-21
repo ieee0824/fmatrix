@@ -171,6 +171,37 @@ def trial(client,generator):
             yield rec
 
 
+def validate_measurements(r,case,prev,checks,version):
+    """Common full-output, rounding and timer checks for the 512-square trials."""
+    load_range(r)
+    for part in r["tiles"]:
+        dt=datetime.fromisoformat(part["utc"].replace("Z","+00:00"))
+        if dt.tzinfo is None or prev and dt<=prev:
+            raise ValueError("timestamp ordering")
+        prev=dt
+        stages=[part[t+"_ns"] for t in ("upload","command","download")]
+        stamp = case,part.get("first_row",0),part["first_column"],part["m"],part["n"]
+        stable = part["checksum"],part["different_from_rounded_fp64"],part["max_normalized_error"]
+        if (part["version"]!=version or part["verified_elements"]!=part["m"]*part["n"] or
+                part["verifier"]!="go-fp64" or checks.setdefault(stamp,stable)!=stable or
+                not 0<=part["max_normalized_error"]<=(2e-5 if case=="normal" else 0) or
+                not 0<=part["different_from_rounded_fp64"]<=part["verified_elements"] or
+                not 0<part["returned_bytes"]<=part["output_bytes"] or
+                min(stages)<=0 or sum(stages)>part["transfer_compute_ns"] or
+                not 0<part["device_us"]*1000<=part["command_ns"]):
+            raise ValueError("invalid device measurements")
+    for field in ("verified_elements","returned_bytes","device_us","transfer_compute_ns"):
+        if sum(t[field] for t in r["tiles"])!=r[field]:
+            raise ValueError("incorrect aggregate")
+    total=r["prepare_ns"]+r.get("layout_ns",0)+r["transfer_compute_ns"]
+    if (not 0<total<=r["process_ns"] or r.get("layout_ns",1)<=0 or
+            r["prepare_ns"]<sum(t["prepare_ns"] for t in r["tiles"]) or
+            sum(t["different_from_rounded_fp64"] for t in r["tiles"])!=
+                (242966 if case=="normal" else 0)):
+        raise ValueError("invalid execution time")
+    return prev,total
+
+
 def analyze(records):
     frozen=json.loads(PLAN.read_text())
     plans={(r["case"],r["name"]):r for r in frozen}
@@ -187,32 +218,7 @@ def analyze(records):
                 r["output_sha256"]!=refs[case] or r["verified_elements"]!=512*512 or
                 r["returned_bytes"]!=(526336 if case=="diagonal" else 1<<20)):
             raise ValueError("trial sequence, payload, or output mismatch")
-        load_range(r)
-        for part in r["tiles"]:
-            dt=datetime.fromisoformat(part["utc"].replace("Z","+00:00"))
-            if dt.tzinfo is None or prev and dt<=prev:
-                raise ValueError("timestamp ordering")
-            prev=dt
-            stages=[part[t+"_ns"] for t in ("upload","command","download")]
-            stamp = case,part.get("first_row",0),part["first_column"],part["m"],part["n"]
-            stable = part["checksum"],part["different_from_rounded_fp64"],part["max_normalized_error"]
-            if (part["version"]!=28 or part["verified_elements"]!=part["m"]*part["n"] or
-                    part["verifier"]!="go-fp64" or checks.setdefault(stamp,stable)!=stable or
-                    not 0<=part["max_normalized_error"]<=(2e-5 if case=="normal" else 0) or
-                    not 0<=part["different_from_rounded_fp64"]<=part["verified_elements"] or
-                    not 0<part["returned_bytes"]<=part["output_bytes"] or
-                    min(stages)<=0 or sum(stages)>part["transfer_compute_ns"] or
-                    not 0<part["device_us"]*1000<=part["command_ns"]):
-                raise ValueError("invalid device measurements")
-        for field in ("verified_elements","returned_bytes","device_us","transfer_compute_ns"):
-            if sum(t[field] for t in r["tiles"])!=r[field]:
-                raise ValueError("incorrect aggregate")
-        total=r["prepare_ns"]+r.get("layout_ns",0)+r["transfer_compute_ns"]
-        if (not 0<total<=r["process_ns"] or r.get("layout_ns",1)<=0 or
-                r["prepare_ns"]<sum(t["prepare_ns"] for t in r["tiles"]) or
-                sum(t["different_from_rounded_fp64"] for t in r["tiles"])!=
-                    (242966 if case=="normal" else 0)):
-            raise ValueError("invalid execution time")
+        prev,total=validate_measurements(r,case,prev,checks,28)
         by[case,i,name]=dict(r,total_ns=total,upload_ns=sum(t["upload_ns"] for t in r["tiles"]))
     for case in METHODS:
         for name,base in [*((x,"raw") for x in NAMES),("keep","fixed"),("keep","panels")]:
