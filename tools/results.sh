@@ -20,6 +20,13 @@ for series in m2-dense m2-gain m2-repeat-dense m2-repeat-gain m2-axes-base m2-ax
  set -- "$@" "results/$series.csv"
 done
 go run ./cmd/summarize "$@" >"$out/summary.csv"
+# Use the archived counts when replaying without the external dataset.
+if [ -f build/t10k-images-idx3-ubyte.gz ]; then
+ go run ./cmd/pairplan >"$out/pair-plan.csv"
+ cmp "$out/pair-plan.csv" results/pair-plan.csv
+ python3 tools/image_work.py >"$out/image-work.csv"
+ cmp "$out/image-work.csv" results/image-work.csv
+fi
 python3 tools/image_audit.py >"$out/image-audit.csv" 2>"$out/image-check.log"
 go build -o "$out/report" ./cmd/report
 report() {
