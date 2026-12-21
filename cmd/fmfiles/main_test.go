@@ -10,7 +10,7 @@ import (
 
 func TestFiles(t *testing.T) {
 	dir := t.TempDir()
-	for _, kind := range []string{"blocks", "axes", "random", "normal"} {
+	for _, kind := range []string{"blocks", "axes", "random", "normal", "diagonal"} {
 		dst := filepath.Join(dir, kind)
 		if err := create(dst, kind, 7, 13, 21, 8, 4, 271); err != nil {
 			t.Fatal(err)

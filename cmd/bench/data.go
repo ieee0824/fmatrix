@@ -14,7 +14,7 @@ var span = flag.Int("span", 128, "columns sharing an assignment")
 var vocab = flag.Int("vocab", 16, "number of templates per span")
 
 func (p problem) compressed(l []method, rng *rand.Rand) []method {
-	m, k, n := p.m, p.k, p.n
+	m, k := p.m, p.k
 	if *span <= 0 || *vocab <= 0 {
 		panic("bad span/vocabulary")
 	}
@@ -48,6 +48,11 @@ func (p problem) compressed(l []method, rng *rand.Rand) []method {
 			}
 		}
 	}
+	return p.dictionaries(l)
+}
+
+func (p problem) dictionaries(l []method) []method {
+	m, k, n := p.m, p.k, p.n
 	for _, op := range []struct {
 		name string
 		fn   func([]float32, int, int, int) *fm.Dictionary
