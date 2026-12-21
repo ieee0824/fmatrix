@@ -137,6 +137,10 @@ func start() error {
 		switch flag.Arg(0) {
 		case "", "status":
 			return nil
+		case "large":
+			return large(p)
+		case "mul":
+			return product(p)
 		case "bench":
 			return bench(p)
 		case "check":
@@ -160,7 +164,7 @@ func start() error {
 		case "ram":
 			return update(p, 4)
 		}
-		return fmt.Errorf("expected status/check/install/ram")
+		return fmt.Errorf("expected status, check, install, ram, reboot, bench or mul")
 	})
 }
 func main() {
