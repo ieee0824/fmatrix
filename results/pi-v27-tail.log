@@ -1,0 +1,7 @@
+SD=1 slot=1 generation=4 app=52152 CRC=04413bc8 sd_error=00000000 USB=1
+verified kind=mnist-tail shape=512x784x512 seed=701 method=affine8-slab count=262144 different=0 checksum=2b909ef6 sha256=b447537fbc3d1fd5ac2581ef8344c614cfa49d1b1f13b4623f883823c2c74fbb
+verified kind=mnist-tail shape=512x784x512 seed=701 method=pair8 count=262144 different=0 checksum=2b909ef6 sha256=b447537fbc3d1fd5ac2581ef8344c614cfa49d1b1f13b4623f883823c2c74fbb
+verified kind=mnist-tail shape=512x784x512 seed=701 method=pair8-match count=262144 different=0 checksum=2b909ef6 sha256=b447537fbc3d1fd5ac2581ef8344c614cfa49d1b1f13b4623f883823c2c74fbb
+verified kind=mnist-tail shape=512x784x512 seed=701 method=vector4-w32h128 count=262144 different=0 checksum=2b909ef6 sha256=b447537fbc3d1fd5ac2581ef8344c614cfa49d1b1f13b4623f883823c2c74fbb
+verified kind=mnist-tail shape=512x784x512 seed=701 method=pair8-2x2 count=262144 different=0 checksum=2b909ef6 sha256=b447537fbc3d1fd5ac2581ef8344c614cfa49d1b1f13b4623f883823c2c74fbb
+verified kind=mnist-tail shape=512x784x512 seed=701 method=pair8-match-2x2 count=262144 different=0 checksum=2b909ef6 sha256=b447537fbc3d1fd5ac2581ef8344c614cfa49d1b1f13b4623f883823c2c74fbb

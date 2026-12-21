@@ -1,0 +1,8 @@
+SD=1 slot=1 generation=4 app=52152 CRC=04413bc8 sd_error=00000000 USB=1
+verified kind=random shape=512x512x512 seed=2053 method=packed count=262144 different=242821 checksum=a2b16db5 sha256=fd9ec385a5b7a0752a11aca89655bb548c6762411c7653862f4445816b043075
+verified kind=random shape=512x512x512 seed=2053 method=adaptive24 count=262144 different=242821 checksum=a2b16db5 sha256=fd9ec385a5b7a0752a11aca89655bb548c6762411c7653862f4445816b043075
+verified kind=random shape=512x512x512 seed=2053 method=vector4-w32h128 count=262144 different=242821 checksum=a2b16db5 sha256=fd9ec385a5b7a0752a11aca89655bb548c6762411c7653862f4445816b043075
+verified kind=random shape=512x512x512 seed=2053 method=vector4-w32-24 count=262144 different=242821 checksum=a2b16db5 sha256=fd9ec385a5b7a0752a11aca89655bb548c6762411c7653862f4445816b043075
+verified kind=random shape=512x512x512 seed=2053 method=vector4-w32h128-24 count=262144 different=242821 checksum=a2b16db5 sha256=fd9ec385a5b7a0752a11aca89655bb548c6762411c7653862f4445816b043075
+verified kind=random shape=512x512x512 seed=2053 method=panel4 count=262144 different=242821 checksum=a2b16db5 sha256=fd9ec385a5b7a0752a11aca89655bb548c6762411c7653862f4445816b043075
+verified kind=random shape=512x512x512 seed=2053 method=panel4-24 count=262144 different=242821 checksum=a2b16db5 sha256=fd9ec385a5b7a0752a11aca89655bb548c6762411c7653862f4445816b043075

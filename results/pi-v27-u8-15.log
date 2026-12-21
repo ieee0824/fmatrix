@@ -1,0 +1,8 @@
+SD=1 slot=1 generation=4 app=52152 CRC=04413bc8 sd_error=00000000 USB=1
+verified kind=u8-15 shape=256x256x256 seed=2099 method=affine8-slab count=65536 different=0 checksum=d8997340 sha256=0c3ba77d3ee247466a87fa7564953e035ba2451754cb4d59bf6f5c9707f69a76
+verified kind=u8-15 shape=256x256x256 seed=2099 method=csr8 count=65536 different=0 checksum=d8997340 sha256=0c3ba77d3ee247466a87fa7564953e035ba2451754cb4d59bf6f5c9707f69a76
+verified kind=u8-15 shape=256x256x256 seed=2099 method=pair8 count=65536 different=0 checksum=d8997340 sha256=0c3ba77d3ee247466a87fa7564953e035ba2451754cb4d59bf6f5c9707f69a76
+verified kind=u8-15 shape=256x256x256 seed=2099 method=pair8-match count=65536 different=0 checksum=d8997340 sha256=0c3ba77d3ee247466a87fa7564953e035ba2451754cb4d59bf6f5c9707f69a76
+verified kind=u8-15 shape=256x256x256 seed=2099 method=vector4-w32h128 count=65536 different=0 checksum=d8997340 sha256=0c3ba77d3ee247466a87fa7564953e035ba2451754cb4d59bf6f5c9707f69a76
+verified kind=u8-15 shape=256x256x256 seed=2099 method=pair8-2x2 count=65536 different=0 checksum=d8997340 sha256=0c3ba77d3ee247466a87fa7564953e035ba2451754cb4d59bf6f5c9707f69a76
+verified kind=u8-15 shape=256x256x256 seed=2099 method=pair8-match-2x2 count=65536 different=0 checksum=d8997340 sha256=0c3ba77d3ee247466a87fa7564953e035ba2451754cb4d59bf6f5c9707f69a76

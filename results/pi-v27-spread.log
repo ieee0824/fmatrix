@@ -1,0 +1,8 @@
+SD=1 slot=1 generation=4 app=52152 CRC=04413bc8 sd_error=00000000 USB=1
+verified kind=spread shape=512x512x512 seed=2059 method=packed count=262144 different=164753 checksum=2e29f9a9 sha256=7be69b8e9c5a21e01eed627cd3decef56e8e6928bceb97ad5871635534b728b3
+verified kind=spread shape=512x512x512 seed=2059 method=adaptive24 count=262144 different=164753 checksum=2e29f9a9 sha256=7be69b8e9c5a21e01eed627cd3decef56e8e6928bceb97ad5871635534b728b3
+verified kind=spread shape=512x512x512 seed=2059 method=vector4-w32h128 count=262144 different=164753 checksum=2e29f9a9 sha256=7be69b8e9c5a21e01eed627cd3decef56e8e6928bceb97ad5871635534b728b3
+verified kind=spread shape=512x512x512 seed=2059 method=vector4-w32-24 count=262144 different=164753 checksum=2e29f9a9 sha256=7be69b8e9c5a21e01eed627cd3decef56e8e6928bceb97ad5871635534b728b3
+verified kind=spread shape=512x512x512 seed=2059 method=vector4-w32h128-24 count=262144 different=164753 checksum=2e29f9a9 sha256=7be69b8e9c5a21e01eed627cd3decef56e8e6928bceb97ad5871635534b728b3
+verified kind=spread shape=512x512x512 seed=2059 method=panel4 count=262144 different=164753 checksum=2e29f9a9 sha256=7be69b8e9c5a21e01eed627cd3decef56e8e6928bceb97ad5871635534b728b3
+verified kind=spread shape=512x512x512 seed=2059 method=panel4-24 count=262144 different=164753 checksum=2e29f9a9 sha256=7be69b8e9c5a21e01eed627cd3decef56e8e6928bceb97ad5871635534b728b3
