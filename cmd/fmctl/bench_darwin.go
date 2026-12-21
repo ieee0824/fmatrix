@@ -3,7 +3,6 @@ package main
 import (
 	"flag"
 	matrixinput "fmatrix/internal/fixture"
-
 	"fmt"
 	"hash/crc32"
 	"io"
@@ -24,7 +23,7 @@ var seed = flag.Uint64("seed", 31, "input seed")
 var vocab = flag.Int("vocab", 8, "templates per group")
 var span = flag.Int("span", 64, "columns per group")
 var methods = flag.String("only", "", "bench or large methods, separated by commas (run -help for details)")
-var benchNames = []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact", "vfp", "compact32", "dsp", "fused", "stripe", "patch", "literal-fused", "wide", "adaptive", "packed", "combined", "scaled8"}
+var benchNames = []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact", "vfp", "compact32", "dsp", "fused", "stripe", "patch", "literal-fused", "wide", "adaptive", "packed", "combined", "scaled8", "dsp-slab", "scaled8-slab"}
 
 func selection(names []string, defaults string) ([]int, error) {
 	value := *methods

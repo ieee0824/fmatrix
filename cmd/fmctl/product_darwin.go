@@ -2,7 +2,6 @@ package main
 
 import (
 	"flag"
-
 	"fmt"
 	"io"
 	"math"
@@ -17,7 +16,7 @@ var (
 	leftFile   = flag.String("a", "", "left matrix: raw little-endian float32")
 	rightFile  = flag.String("b", "", "right matrix: raw little-endian float32")
 	resultFile = flag.String("out", "", "result file, must not already exist")
-	format     = flag.String("format", "auto", "auto, memory, dense, stripe, dict, fused, combined, patch, compact, wide, adaptive, packed, dsp or scaled8")
+	format     = flag.String("format", "auto", "auto, memory, dense, stripe, dict, fused, combined, patch, compact, wide, adaptive, packed, dsp, scaled8, dsp-slab or scaled8-slab")
 	validate   = flag.Bool("verify", false, "verify every result against float64 on the Mac")
 )
 
@@ -72,13 +71,16 @@ func product(p io.ReadWriter) error {
 	prep := time.Since(t)
 	// STATUS was defined before app versions were added. Check a tiny
 	// product only for the new format, before transmitting either matrix.
-	if choice == "scaled8" {
+	if choice == "scaled8" || choice == "scaled8-slab" || choice == "dsp-slab" {
 		v, err := call(p, 2, words(0, 1, 1, 1, 1, 0, 0x3f800000, 0x3f800000))
 		if err != nil {
 			return err
 		}
 		if len(v) != 20 || word(v, 4) != 0x3f800000 {
 			return fmt.Errorf("invalid app probe")
+		}
+		if choice != "scaled8" && word(v, 3) < 16 {
+			return fmt.Errorf("%s requires application v16 or later", choice)
 		}
 		if word(v, 3) < 15 {
 			if *format == "scaled8" {
