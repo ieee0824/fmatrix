@@ -81,6 +81,34 @@ func sameStripe(a, b []float32, k, n, first, h int) bool {
 // Shared is the number of leading stripes encoded only once.
 func (p *PairedBytes) Shared() int { return p.shared }
 
+// Updates counts integer accumulator updates for Mul and MulFull using
+// only the masks. One update covers two terms, including any zero lanes.
+// It is a work estimate, independent of the device and its clock.
+func (p *PairedBytes) Updates() (mirrored, full uint64) {
+	depth := (p.k + 1) / 2
+	left := (p.m + 31) / 32
+	right := (p.n + 31) / 32
+	for l := range depth {
+		var rows, cols, saved uint64
+		for i := range left {
+			h := uint64(bits.OnesCount32(p.masks[i*depth+l]))
+			if i < p.shared {
+				// Each earlier shared stripe has one matching
+				// off-diagonal tile that does not need to run.
+				saved += rows * h
+				cols += h
+			}
+			rows += h
+		}
+		for j := p.shared; j < right; j++ {
+			cols += uint64(bits.OnesCount32(p.masks[p.right(j)*depth+l]))
+		}
+		full += rows * cols
+		mirrored += rows*cols - saved
+	}
+	return mirrored, full
+}
+
 // Bytes counts the shared-stripe count, all masks and nonempty pairs on the wire.
 func (p *PairedBytes) Bytes() int { return 4 + 4*len(p.masks) + 2*len(p.values) }
 

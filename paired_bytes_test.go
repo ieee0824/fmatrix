@@ -65,6 +65,24 @@ func TestPairOverlaps(t *testing.T) {
 			t.Fatal(iter, "unpack")
 		}
 		c := make([]float32, m*n)
+		var full, mirrored uint64
+		for i := range m {
+			for j := range n {
+				for z := 0; z < k; z += 2 {
+					x := a[i*k+z] != 0 || z+1 < k && a[i*k+z+1] != 0
+					y := b[z*n+j] != 0 || z+1 < k && b[(z+1)*n+j] != 0
+					if x && y {
+						full++
+						if i/32 <= j/32 || i/32 >= want {
+							mirrored++
+						}
+					}
+				}
+			}
+		}
+		if u, v := p.Updates(); u != mirrored || v != full {
+			t.Fatal("update counts", iter, u, v, mirrored, full)
+		}
 		for _, mul := range []func([]float32){p.Mul, p.MulFull} {
 			for i := range c {
 				c[i] = -1
