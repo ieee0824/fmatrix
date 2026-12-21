@@ -1,0 +1,11 @@
+random 16 mul=8.59e-08 fixed=8.59e-08 packed=8.59e-08 blocked=8.59e-08 strassen=1.44e-07 gonum=8.59e-08 accelerate=8.59e-08
+random 32 mul=1.27e-07 fixed=1.27e-07 packed=1.27e-07 blocked=1.27e-07 strassen=1.65e-07 gonum=1.27e-07 accelerate=1.27e-07
+random 64 mul=1.86e-07 fixed=1.86e-07 packed=1.86e-07 blocked=1.86e-07 strassen=1.94e-07 gonum=1.86e-07 accelerate=1.86e-07
+random 127 mul=1.59e-07 fixed=1.59e-07 packed=1.59e-07 blocked=1.59e-07 gonum=1.59e-07 accelerate=1.59e-07
+random 128 mul=1.64e-07 fixed=1.64e-07 packed=1.64e-07 blocked=1.64e-07 strassen=2.33e-07 gonum=1.64e-07 accelerate=1.64e-07
+random 192 mul=1.82e-07 fixed=1.82e-07 packed=1.82e-07 blocked=1.82e-07 strassen=1.95e-07 gonum=1.82e-07 accelerate=1.82e-07
+random 256 mul=1.97e-07 fixed=1.97e-07 packed=1.97e-07 blocked=1.97e-07 strassen=2.21e-07 gonum=1.97e-07 accelerate=1.97e-07
+random 384 mul=1.37e-07 fixed=1.37e-07 packed=1.37e-07 blocked=1.37e-07 strassen=1.7e-07 gonum=1.37e-07 accelerate=1.37e-07
+random 512 mul=1.91e-07 fixed=1.91e-07 packed=1.91e-07 blocked=1.91e-07 strassen=3.41e-07 gonum=1.91e-07 accelerate=1.91e-07
+random 4x256x256 mul=1.75e-07 fixed=1.75e-07 packed=1.75e-07 blocked=1.75e-07 strassen=2.29e-07 gonum=1.75e-07 accelerate=1.75e-07
+random 13x512x128 mul=1.19e-07 fixed=1.19e-07 packed=1.19e-07 blocked=1.19e-07 gonum=1.19e-07 accelerate=1.19e-07
