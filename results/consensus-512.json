@@ -1,0 +1,26 @@
+{
+  "m": 512,
+  "k": 512,
+  "width": 64,
+  "requested_bits": 0,
+  "reference_bits": 8,
+  "raw_bytes": 1048576,
+  "packed_bytes": 24620,
+  "layout": {
+    "Groups": 8,
+    "Batches": 1,
+    "Prototypes": 64,
+    "MaxPrototypes": 8,
+    "BasisProducts": 4096,
+    "References": 4096,
+    "Corrections": 512
+  },
+  "reads": 4096,
+  "bytes_read": 1048576,
+  "largest_read": 256,
+  "input_buffer_bytes": 131328,
+  "go_allocated_during_encoding": 289136,
+  "input_sha256": "1bcad565a60ed48317f91e63972fa37eb4ac7aaa90250f163bfc27860a97053d",
+  "restored_sha256": "1bcad565a60ed48317f91e63972fa37eb4ac7aaa90250f163bfc27860a97053d",
+  "packed_sha256": "a29d1d4e46f58d7770e69476e37fbdb853ad6532f43dc29d10202efb02ccbcd6"
+}
