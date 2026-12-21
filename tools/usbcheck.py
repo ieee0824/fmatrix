@@ -114,12 +114,16 @@ if __name__ == "__main__":
     parser.add_argument("--hardware-client", default="build/fmctl")
     parser.add_argument("--v26", action="store_true", help="also check v26 panel and integer modes")
     parser.add_argument("--v27", action="store_true", help="also check v26 and v27 modes")
+    parser.add_argument("--v29", action="store_true", help="also check the six v29 patch modes")
     args = parser.parse_args()
-    if args.v26 or args.v27:
+    if args.v26 or args.v27 or args.v29:
         FORMATS.extend(["vector4-w32h128-24", "panel4", "panel4-24"])
         SPARSE.extend(["pair8-2x2", "pair8-match-2x2"])
-    if args.v27:
+    if args.v27 or args.v29:
         FORMATS.extend(["patch16", "patch16-combined"])
+    if args.v29:
+        FORMATS.extend(["patch8", "patch8-combined", "patch16-vector", "patch16-pipe",
+                        "patch8-scalar", "patch8-vector"])
     client = args.hardware_client if args.hardware else args.virtual_client
     print("Real USB" if args.hardware else "Virtual UART, no hardware timings", flush=True)
     with TemporaryDirectory() as name:

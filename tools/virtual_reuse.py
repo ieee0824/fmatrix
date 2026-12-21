@@ -14,8 +14,14 @@ FORMATS = ("combined","row16-combined","patch16","patch16-combined",
            "vector4-w64-24","vector4-w32h16-24","vector4-w32h128-24")
 
 
-def verify(client, generator):
-    m,k,n = 131,129,37
+NEW = ("patch8","patch8-combined","patch16-vector","patch16-pipe",
+       "patch8-scalar","patch8-vector","panel4","panel4-24")
+
+
+def verify(client, generator, new=False):
+    m,k,n = 131,129,69 if new else 37
+    cap = 33 if new else 17
+    version = 29 if new else 28
     with TemporaryDirectory() as name:
         root = Path(name)
         image = root/"card.img"
@@ -30,10 +36,10 @@ def verify(client, generator):
         ref = pack(f"<{m*n}f",*(sum(a[i*k+p]*b[p*n+j] for p in range(k))
                                 for i in range(m) for j in range(n)))
         with board(image,client=client) as run:
-            for i,method in enumerate(FORMATS):
-                fit = method != "patch16"
-                cmd = [*shape, "-plan-version","28","-format",method, "-a",x,"-b",y,"-json","-tile-rows","68",
-                       "-tile-cols","17", *(["-tile-mib","1","-tile-packed"] if fit else []),
+            for i,method in enumerate(NEW if new else FORMATS):
+                fit = method not in ("patch16","patch8")
+                cmd = [*shape, "-plan-version",str(version),"-format",method, "-a",x,"-b",y,"-json","-tile-rows","68",
+                       "-tile-cols",str(cap), *(["-tile-mib","1","-tile-packed"] if fit else []),
                        *(["-pack-output"] if i%2 else [])]
                 plan = json.loads(subprocess.check_output([client,*cmd,"-tile-reuse","plan"]))
                 full = None
@@ -46,8 +52,9 @@ def verify(client, generator):
                     assert res["verified_elements"]==m*n
                     parts = res["tiles"]
                     assert len(parts)==6
-                    assert [t["n"] for t in parts]==([16,16,5] if fit else [17,17,3])*2
-                    assert all(t["version"]>=28 and t["stream"] for t in parts)
+                    w=cap-1 if fit else cap
+                    assert [t["n"] for t in parts]==[w,w,n-2*w]*2
+                    assert all(t["version"]>=version and t["stream"] for t in parts)
                     if not keep:
                         assert not res.get("reused_bytes")
                         full = res
@@ -70,5 +77,6 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--client",default="build/fmctl")
     parser.add_argument("--generator",default="build/fmfiles")
+    parser.add_argument("--v29",action="store_true")
     opts=parser.parse_args()
-    verify(opts.client,opts.generator)
+    verify(opts.client,opts.generator,opts.v29)

@@ -97,16 +97,29 @@ func putColumns(w io.WriterAt, data []byte, m, n, start, width int) error {
 // vary per tile and so go through the usual two-input planner.
 type bandCodec struct {
 	dict    *fm.Dictionary
+	patch   *fm.PatchLeft
 	compact *fm.Compact
+	quad    *fm.Panel4Left
 	encode  func(problem) ([]byte, string, bool)
 }
 
 func tileEncoder(a []float32, m, k int, format string, version uint32) bandCodec {
 	var d *fm.Dictionary
+	var patch *fm.PatchLeft
 	var left *fm.Compact
+	var quad *fm.Panel4Left
 	switch format {
-	case "patch16", "patch16-combined":
-		d = fm.Patch(a, m, k, *span)
+	case "patch16", "patch16-combined", "patch8", "patch8-combined", "patch16-vector", "patch16-pipe", "patch8-scalar", "patch8-vector":
+		bits := 16
+		if format == "patch8" || format == "patch8-combined" || format == "patch8-vector" || format == "patch8-scalar" {
+			bits = 8
+		}
+		patch, _ = fm.Patch(a, m, k, *span).PackPatchLeft(bits)
+		if patch == nil {
+			return bandCodec{encode: func(problem) ([]byte, string, bool) { return nil, format, false }}
+		}
+	case "panel4", "panel4-24":
+		quad, _ = fm.PackPiPanel4Left(a, m, k, format == "panel4-24")
 	case "row16-combined", "combined":
 		d = fm.Compress(a, m, k, *width)
 	default:
@@ -115,6 +128,16 @@ func tileEncoder(a []float32, m, k int, format string, version uint32) bandCodec
 		}
 	}
 	encode := func(x problem) ([]byte, string, bool) {
+		if patch != nil {
+			req := words(modes[format], uint32(m), uint32(k), uint32(x.n), 1, 0)
+			req, ok := patch.AppendPi(req, x.b, x.n, format != "patch8" && format != "patch16")
+			return req, format, ok
+		}
+		if quad != nil {
+			req := words(modes[format], uint32(m), uint32(k), uint32(x.n), 1, 0)
+			req, ok := quad.AppendPi(req, x.b, x.n)
+			return req, format, ok
+		}
 		if left != nil {
 			b := fm.PackRightAdaptive(x.b, k, x.n)
 			req := words(modes[format], uint32(m), uint32(k), uint32(x.n), 1, 0, uint32(left.Bytes()))
@@ -131,12 +154,10 @@ func tileEncoder(a []float32, m, k int, format string, version uint32) bandCodec
 			req, _, ok = d.AppendPiRow16Combined(req, x.b, x.n)
 		case "combined":
 			req, _, ok = d.AppendPiCombined(req, x.b, x.n)
-		default:
-			req, _, ok = d.AppendPiPatch16(req, x.b, x.n, format == "patch16-combined")
 		}
 		return req, format, ok
 	}
-	return bandCodec{dict: d, compact: left, encode: encode}
+	return bandCodec{dict: d, patch: patch, compact: left, quad: quad, encode: encode}
 }
 
 // Publish a complete file without ever replacing a pre-existing path.
@@ -218,6 +239,9 @@ func tileShape(m, k, n, h, w int) (int, int, error) {
 		if *tileMiB < 1 || *tileMiB > 193 {
 			return 0, 0, fmt.Errorf("-tile-mib must be in 1..193 or 0 to disable")
 		}
+		if *format == "panel4" {
+			return fitPanelGrid(m, k, n, h, w, *tileMiB<<20, *reuseLeft)
+		}
 		return fitGrid(m, k, n, h, w, *tileMiB<<20)
 	}
 	if h*k*w > 1<<36 || h*w > 1<<24 {
@@ -250,7 +274,7 @@ func tiledProduct(p io.ReadWriter) error {
 	probe := *format
 	if *reuseLeft {
 		if !leftFirst(modes[*format]) {
-			return fmt.Errorf("-tile-reuse requires a fixed format with compressed A first, such as patch16-combined")
+			return fmt.Errorf("-tile-reuse requires a fixed format with A first, such as patch16-combined")
 		}
 		// Some eligible formats predate mandatory version queries.
 		probe = "auto"
@@ -258,6 +282,12 @@ func tiledProduct(p io.ReadWriter) error {
 	version, err := appVersion(p, probe)
 	if err != nil {
 		return err
+	}
+	if required := minimumVersion(*format); version < required {
+		return fmt.Errorf("%s requires application v%d or later", *format, required)
+	}
+	if *reuseLeft && (*format == "panel4" || *format == "panel4-24") && version < 29 {
+		return fmt.Errorf("-tile-reuse with panel4 requires application v29 or later")
 	}
 	if *reuseLeft && version < 28 {
 		return fmt.Errorf("-tile-reuse requires application v28 or later")

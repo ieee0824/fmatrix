@@ -107,9 +107,9 @@ func TestEncodedBandSizes(t *testing.T) {
 	const m, k, n = 137, 1101, 291
 	a, b := matrixinput.Diagonal(m, k, n, rand.New(rand.NewPCG(13, 101)))
 	r := bytes.NewReader(floats(nil, b))
-	for _, method := range []string{"combined", "row16-combined", "patch16-combined", "adaptive24", "vector4-w32h128-24"} {
+	for _, method := range []string{"combined", "row16-combined", "patch16-combined", "patch8-combined", "patch16-vector", "patch16-pipe", "patch8-scalar", "patch8-vector", "panel4", "panel4-24", "adaptive24", "vector4-w32h128-24"} {
 		*format = method
-		codec := tileEncoder(a, m, k, method, 27)
+		codec := tileEncoder(a, m, k, method, 29)
 		bands, err := codec.columns(r, a, m, k, n, 90, 1<<20)
 		if err != nil || len(bands) < 4 {
 			t.Fatal(method, bands, err)
@@ -120,7 +120,7 @@ func TestEncodedBandSizes(t *testing.T) {
 				t.Fatal(e)
 			}
 			x := problem{a, side, m, k, band.width, *span, *width}
-			raw, choice, ok := x.chooseFor(method, 27)
+			raw, choice, ok := x.chooseFor(method, 29)
 			actual, _, valid := codec.encode(x)
 			if !valid || !bytes.Equal(raw, actual) || !ok || choice != method || len(raw) != band.request {
 				t.Fatal(method, band, len(raw), choice, ok)

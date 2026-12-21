@@ -448,3 +448,42 @@ func TestPatch16Plan(t *testing.T) {
 		}
 	}
 }
+
+func TestPatch8Plan(t *testing.T) {
+	const m, k, n = 256, 256, 256
+	a, b := matrixinput.Diagonal(m, k, n, rand.New(rand.NewPCG(2011, uint64(m*k+n))))
+	x := problem{a, b, m, k, n, 64, 32}
+	long, _, ok := x.chooseFor("patch16-combined", 29)
+	short, _, yes := x.chooseFor("patch8-combined", 29)
+	if !ok || !yes || len(long)-len(short) != m*(k/64) {
+		t.Fatal(len(short), len(long))
+	}
+	for j, name := range []string{"patch8", "patch8-combined", "patch16-vector", "patch16-pipe", "patch8-scalar", "patch8-vector"} {
+		p, selected, valid := x.chooseFor(name, 29)
+		if !valid || selected != name || word(p, 0) != uint32(55+j) || minimumVersion(name) != 29 {
+			t.Fatal(name)
+		}
+		ref := short
+		if j == 2 || j == 3 {
+			ref = long
+		}
+		if j == 0 {
+			left := 8 + int(word(p, 6)+8*word(p, 7))
+			if len(p) != 24+left+4*k*n || !slices.Equal(p[24:24+left], short[24:24+left]) {
+				t.Fatal(name, left)
+			}
+		} else if !slices.Equal(p[4:], ref[4:]) {
+			t.Fatal("variants must share exact input", name)
+		}
+	}
+	for _, version := range []uint32{27, 28, 29} {
+		p, selected, valid := x.chooseFor("memory", version)
+		bound := len(long)
+		if version >= 29 {
+			bound = len(short)
+		}
+		if !valid || minimumVersion(selected) > version || len(p) > bound {
+			t.Fatal(version, selected, len(p), bound)
+		}
+	}
+}

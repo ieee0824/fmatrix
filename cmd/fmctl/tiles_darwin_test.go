@@ -107,8 +107,8 @@ func TestTileShape(t *testing.T) {
 func TestReusedLeftEncoding(t *testing.T) {
 	const m, k, n = 137, 129, 37
 	a, b := matrixinput.Diagonal(m, k, n, rand.New(rand.NewPCG(2011, 9)))
-	for _, format := range []string{"patch16", "patch16-combined", "row16-combined", "combined", "vector4-w32h128", "memory", "auto"} {
-		pack := tileEncoder(a, m, k, format, 27)
+	for _, format := range []string{"patch16", "patch16-combined", "patch8", "patch8-combined", "patch16-vector", "patch16-pipe", "patch8-scalar", "patch8-vector", "panel4", "panel4-24", "row16-combined", "combined", "vector4-w32h128", "memory", "auto"} {
+		pack := tileEncoder(a, m, k, format, 29)
 		for j := 0; j < n; j += 9 {
 			nc := min(9, n-j)
 			side, err := readColumns(bytes.NewReader(floats(nil, b)), k, n, j, nc)
@@ -117,7 +117,7 @@ func TestReusedLeftEncoding(t *testing.T) {
 			}
 			x := problem{a, side, m, k, nc, *span, *width}
 			got, method, ok := pack.encode(x)
-			ref, name, valid := x.chooseFor(format, 27)
+			ref, name, valid := x.chooseFor(format, 29)
 			if !ok || !valid || name != method || !slices.Equal(got, ref) {
 				t.Fatal(j, format, name, method, ok, valid)
 			}

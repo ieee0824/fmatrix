@@ -8,14 +8,14 @@ import (
 	"time"
 )
 
-var reuseLeft = flag.Bool("tile-reuse", false, "retain compressed A between column tiles within a row band (app v28+)")
+var reuseLeft = flag.Bool("tile-reuse", false, "retain A between column tiles within a row band (v28+, panel4 needs v29)")
 
 const keepLeft = 0x31554146
 
 // Only modes with a request prefix independent of the number of columns
 // can use this protocol. New row bands always begin with a full request.
 func leftFirst(mode uint32) bool {
-	return mode == 14 || mode == 25 || mode == 53 || mode == 54 || mode == 23 ||
+	return mode == 50 || mode == 51 || mode == 14 || mode == 25 || mode >= 53 && mode <= 60 || mode == 23 ||
 		mode == 37 || mode == 38 || mode >= 45 && mode <= 49
 }
 
@@ -31,13 +31,24 @@ func leftOf(req []byte, id uint32) (retainedLeft, error) {
 	}
 	mode := word(req, 0)
 	end := uint64(28) + uint64(word(req, 6))
-	if mode == 53 || mode == 54 {
+	if mode >= 53 && mode <= 60 {
 		if len(req) <= 32 {
 			return retainedLeft{}, fmt.Errorf("truncated patch lengths")
 		}
 		end += 4 + 8*uint64(word(req, 7))
 	}
-	if word(req, 6) == 0 || end >= uint64(len(req)) {
+	if mode == 50 {
+		m, k, n := int(word(req, 1)), int(word(req, 2)), int(word(req, 3))
+		if min(m, k, n) < 1 || max(m, k, n) > 8192 {
+			return retainedLeft{}, fmt.Errorf("invalid panel4 dimensions")
+		}
+		total, _ := panelSizes(m, k, n)
+		if total != len(req) {
+			return retainedLeft{}, fmt.Errorf("invalid padded panel4 size")
+		}
+		end = uint64(requestHeader + 4*roundFour(m)*((k+1)&^1))
+	}
+	if mode != 50 && word(req, 6) == 0 || end >= uint64(len(req)) {
 		return retainedLeft{}, fmt.Errorf("invalid left length")
 	}
 	return retainedLeft{id, mode, word(req, 1), word(req, 2), crc32.ChecksumIEEE(req[24:end]), int(end)}, nil

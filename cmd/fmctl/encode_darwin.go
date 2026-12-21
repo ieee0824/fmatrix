@@ -20,6 +20,7 @@ var modes = map[string]uint32{
 	"vector4-w32h128-24": 49, "panel4": 50, "panel4-24": 51,
 	"pair8-2x2": 52, "pair8-match-2x2": 52,
 	"patch16": 53, "patch16-combined": 54,
+	"patch8": 55, "patch8-combined": 56, "patch16-vector": 57, "patch16-pipe": 58, "patch8-scalar": 59, "patch8-vector": 60,
 }
 
 type problem struct {
@@ -104,8 +105,10 @@ func (x problem) encode(name string, reps int) ([]byte, int, bool) {
 		req = le.AppendUint32(req, uint32(a.Bytes()))
 		req = a.AppendTo(req)
 		return b.AppendTo(req), a.Bytes(), true
-	case "patch16", "patch16-combined":
-		return fm.Patch(x.a, m, k, x.span).AppendPiPatch16(req, x.b, n, name == "patch16-combined")
+	case "patch16", "patch16-combined", "patch16-vector", "patch16-pipe":
+		return fm.Patch(x.a, m, k, x.span).AppendPiPatch16(req, x.b, n, name != "patch16")
+	case "patch8", "patch8-combined", "patch8-scalar", "patch8-vector":
+		return fm.Patch(x.a, m, k, x.span).AppendPiPatch8(req, x.b, n, name != "patch8")
 	case "row16-combined":
 		return fm.Compress(x.a, m, k, x.width).AppendPiRow16Combined(req, x.b, n)
 	case "combined":
@@ -200,7 +203,7 @@ func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool)
 		}
 		candidates := []string{"signs", plain, combo, scaled, "affine8-slab", packed}
 		if format == "memory" {
-			candidates = append(candidates, "ternary", "patch", "patch16", "patch16-combined", "panel4-24", leftOnly, "pair8-match", "csr8", "tile8-128", "tile8-64", "tile8", "tile8-16")
+			candidates = append(candidates, "ternary", "patch", "patch16", "patch16-combined", "patch8-combined", "panel4-24", leftOnly, "pair8-match", "csr8", "tile8-128", "tile8-64", "tile8", "tile8-16")
 		}
 		for _, name := range candidates {
 			if version < minimumVersion(name) || name == scaled && selected == plain {
@@ -232,7 +235,7 @@ func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool)
 			return best, selected, true
 		}
 		format = selected
-	case "stripe", "packed", "fused", "patch", "dsp", "adaptive", "wide", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "row16-combined", "ternary", "signs", "affine8", "affine8-slab", "csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate", "pair8", "pair8-full", "pair8-match", "scalar4", "vector4", "scalar4-24", "vector4-24", "vector4-w16", "vector4-w32", "vector4-w64", "vector4-w32h16", "vector4-w32h128", "scalar4-w32", "vector4-w16-24", "vector4-w32-24", "vector4-w64-24", "vector4-w32h16-24", "vector4-w32h128-24", "panel4", "panel4-24", "pair8-2x2", "pair8-match-2x2", "patch16", "patch16-combined":
+	case "stripe", "packed", "fused", "patch", "dsp", "adaptive", "wide", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "row16-combined", "ternary", "signs", "affine8", "affine8-slab", "csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate", "pair8", "pair8-full", "pair8-match", "scalar4", "vector4", "scalar4-24", "vector4-24", "vector4-w16", "vector4-w32", "vector4-w64", "vector4-w32h16", "vector4-w32h128", "scalar4-w32", "vector4-w16-24", "vector4-w32-24", "vector4-w64-24", "vector4-w32h16-24", "vector4-w32h128-24", "panel4", "panel4-24", "pair8-2x2", "pair8-match-2x2", "patch16", "patch16-combined", "patch8", "patch8-combined", "patch16-vector", "patch16-pipe", "patch8-scalar", "patch8-vector":
 	default:
 		return nil, "", false
 	}

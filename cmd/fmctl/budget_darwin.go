@@ -8,7 +8,7 @@ import (
 )
 
 var tileMiB = flag.Int("tile-mib", 0, "choose an output grid by the MiB budget for a request plus its uncompressed result")
-var fitEncoded = flag.Bool("tile-packed", false, "size column bands by exact compressed panel costs with -tile-mib and a combined dictionary or adaptive FP32 panels")
+var fitEncoded = flag.Bool("tile-packed", false, "size column bands by exact compressed panel costs with -tile-mib and a combined dictionary, adaptive FP32 panels or panel4")
 
 const requestHeader = 24
 
@@ -62,7 +62,11 @@ type columnBand struct {
 // shifting a boundary right can only reduce the load of the next group.
 // Each extra request repeats the same header and left dictionary.
 func fitPanels(h, k, n, capCols, budget, left int, sizes []int) ([]columnBand, error) {
-	if len(sizes) != (n+7)/8 || min(h, k, n, capCols, left) <= 0 {
+	return fitPanelUnits(h, k, n, capCols, budget, left, 8, sizes)
+}
+
+func fitPanelUnits(h, k, n, capCols, budget, left, unit int, sizes []int) ([]columnBand, error) {
+	if unit < 1 || len(sizes) != ceilDiv(n, unit) || min(h, k, n, capCols, left) <= 0 {
 		return nil, fmt.Errorf("invalid column costs")
 	}
 	limit := min(capCols, (1<<24)/h, (1<<36)/(h*k))
@@ -73,7 +77,7 @@ func fitPanels(h, k, n, capCols, budget, left int, sizes []int) ([]columnBand, e
 			if sizes[i] <= 0 {
 				return nil, fmt.Errorf("empty encoded panel")
 			}
-			w := x.width + min(8, n-8*i)
+			w := x.width + min(unit, n-unit*i)
 			next := x.request + sizes[i]
 			if w > limit || next > 129<<20 || next+4*h*w > budget {
 				break
@@ -99,23 +103,28 @@ func (codec bandCodec) columns(r io.ReaderAt, a []float32, h, k, n, capCols, bud
 		return bands, nil
 	}
 	var left int
-	if codec.compact != nil {
+	unit := 8
+	if codec.patch != nil {
+		if *format == "patch8" || *format == "patch16" {
+			return nil, fmt.Errorf("-tile-packed requires compressed right panels with patch dictionaries")
+		}
+		left = requestHeader + codec.patch.Bytes()
+	} else if codec.quad != nil {
+		left = requestHeader + codec.quad.Bytes()
+	} else if codec.compact != nil {
 		left = requestHeader + 4 + codec.compact.Bytes()
 	} else {
-		if codec.dict == nil || (*format != "combined" && *format != "row16-combined" && *format != "patch16-combined") {
-			return nil, fmt.Errorf("-tile-packed requires a combined dictionary or adaptive FP32 panels")
+		if codec.dict == nil || (*format != "combined" && *format != "row16-combined") {
+			return nil, fmt.Errorf("-tile-packed requires a combined dictionary, adaptive FP32 panels or panel4")
 		}
 		// A single dummy column gives the exact prefix length, including
-		// all dictionary tables, padding, and sparse corrections.
+		// all dictionary tables and padding.
 		test := problem{a, make([]float32, k), h, k, 1, *span, *width}
 		probe, _, ok := codec.encode(test)
 		if !ok {
 			return nil, fmt.Errorf("left dictionary does not fit %s", *format)
 		}
 		left = requestHeader + 4 + int(word(probe, 6))
-		if *format == "patch16-combined" {
-			left += 4 + 8*int(word(probe, 7))
-		}
 	}
 	var sizes []int
 	for j := 0; j < n; j += 256 {
@@ -124,15 +133,30 @@ func (codec bandCodec) columns(r io.ReaderAt, a []float32, h, k, n, capCols, bud
 		if err != nil {
 			return nil, err
 		}
+		if codec.quad != nil {
+			step, cost, ok := codec.quad.RightPanelBytes(b, w)
+			if !ok || j > 0 && unit != step {
+				return nil, fmt.Errorf("cannot measure panel4 columns")
+			}
+			unit = step
+			sizes = append(sizes, cost...)
+			continue
+		}
 		if codec.compact != nil {
 			sizes = append(sizes, fm.AdaptiveRightPanelBytes(b, k, w)...)
 			continue
 		}
-		cost, ok := codec.dict.PiRightPanelBytes(b, w)
+		var cost []int
+		var ok bool
+		if codec.patch != nil {
+			cost, ok = codec.patch.PiRightPanelBytes(b, w)
+		} else {
+			cost, ok = codec.dict.PiRightPanelBytes(b, w)
+		}
 		if !ok {
 			return nil, fmt.Errorf("cannot measure right panels")
 		}
 		sizes = append(sizes, cost...)
 	}
-	return fitPanels(h, k, n, capCols, budget, left, sizes)
+	return fitPanelUnits(h, k, n, capCols, budget, left, unit, sizes)
 }

@@ -37,6 +37,16 @@ func TestApplicationVersionBeforeAutomaticPacking(t *testing.T) {
 			t.Fatal("accepted unsuitable target")
 		}
 	}
+	for _, name := range []string{"patch8", "patch8-combined", "patch8-scalar", "patch8-vector", "patch16-vector", "patch16-pipe"} {
+		for _, version := range []uint32{27, 28, 29, 30} {
+			*planVersion = uint(version)
+			online, err := appVersion(makePort(version, 0x3f800000), name)
+			offline, planErr := appVersion(nil, name)
+			if (err == nil) != (version >= 29) || (planErr == nil) != (err == nil) || online != offline || err == nil && online != version {
+				t.Fatal(name, version, online, offline, err, planErr)
+			}
+		}
+	}
 	old := makePort(14, 0x3f800000)
 	if v, err := appVersion(old, "stripe"); err != nil || v != 0 || old.request.Len() != 0 {
 		t.Fatal(v, err)

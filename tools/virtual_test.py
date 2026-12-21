@@ -79,6 +79,9 @@ def suite(client="build/fmctl"):
                 ("diagonal", "257x1103x11", "patch16,patch16-combined"),
                 ("noisy", "171x131x17", "packed,patch,patch16,patch16-combined"),
             ] if version >= 27 else []
+            if version >= 29:
+                residuals.append(("diagonal", "131x129x69",
+                    "patch16,patch16-combined,patch8,patch8-combined,patch16-vector,patch16-pipe,patch8-scalar,patch8-vector"))
             if version >= 28:
                 for kind, method in [("diagonal","patch16-combined"),
                                      ("normal","vector4-w32h128-24")]:
