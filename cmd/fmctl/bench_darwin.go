@@ -2,7 +2,7 @@ package main
 
 import (
 	"flag"
-	fm "fmatrix"
+
 	"fmt"
 	"hash/crc32"
 	"io"
@@ -22,7 +22,7 @@ var seed = flag.Uint64("seed", 31, "input seed")
 var vocab = flag.Int("vocab", 8, "templates per group")
 var span = flag.Int("span", 64, "columns per group")
 var methods = flag.String("only", "", "bench or large methods, separated by commas (run -help for details)")
-var benchNames = []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact", "vfp", "compact32", "dsp", "fused", "stripe", "patch", "literal-fused", "wide", "adaptive", "packed"}
+var benchNames = []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact", "vfp", "compact32", "dsp", "fused", "stripe", "patch", "literal-fused", "wide", "adaptive", "packed", "combined"}
 
 func selection(names []string, defaults string) ([]int, error) {
 	value := *methods
@@ -159,73 +159,10 @@ func bench(p io.ReadWriter) error {
 			if !slices.Contains(selected, mode) {
 				continue
 			}
-			req := words(uint32(min(3, mode)), uint32(m), uint32(k), uint32(n), uint32(reps), 0)
-			left := 0
-			if mode == 9 {
-				le.PutUint32(req, 7)
-				var ok bool
-				req, ok = fm.AppendBytes(req, a, b, m, k, n)
-				if !ok {
-					continue
-				}
-				left = ((m + 1) &^ 1) * ((k + 3) &^ 3)
-			} else if mode == 6 || mode == 8 || mode == 14 || mode == 15 {
-				le.PutUint32(req, uint32(mode-2))
-				packA, packB := fm.PackLeft, fm.PackRight
-				if mode >= 14 {
-					le.PutUint32(req, 12)
-				}
-				if mode == 15 {
-					packA, packB = fm.PackLeftAdaptive, fm.PackRightAdaptive
-				}
-				ac, bc := packA(a, m, k), packB(b, k, n)
-				req = le.AppendUint32(req, uint32(ac.Bytes()))
-				req = ac.AppendTo(req)
-				req = bc.AppendTo(req)
-				left = ac.Bytes()
-			} else {
-				req = floats(req, b)
-				if mode < 3 || mode == 7 || mode == 11 || mode == 16 {
-					if mode == 16 {
-						le.PutUint32(req, 13)
-					}
-					if mode == 11 {
-						le.PutUint32(req, 10)
-					}
-					if mode == 7 {
-						le.PutUint32(req, 5)
-					}
-					req = floats(req, a)
-				} else {
-					var d *fm.Dictionary
-					switch mode {
-					case 3, 10:
-						if mode == 10 {
-							le.PutUint32(req, 9)
-						}
-						d = fm.Compress(a, m, k, 32)
-					case 12:
-						le.PutUint32(req, 11)
-						d = fm.Patch(a, m, k, *span)
-					case 4, 13:
-						if mode == 13 {
-							le.PutUint32(req, 9)
-						}
-						d = fm.Literal(a, m, k, *span)
-					case 5:
-						d = fm.Scaled(a, m, k, *span)
-					}
-					var ok bool
-					if mode == 12 {
-						req, ok = d.AppendPiPatch(req)
-					} else {
-						req, ok = d.AppendPi(req)
-					}
-					if !ok {
-						continue
-					}
-				}
-				left = len(req) - 24 - 4*k*n
+			req, left, ok := (problem{a, b, m, k, n, *span}).encode(name, reps)
+			if !ok {
+				fmt.Fprintf(os.Stderr, "skip %s %s: input does not fit format\n", shape, name)
+				continue
 			}
 			if len(list) >= 8 {
 				return fmt.Errorf("select up to eight methods with -only")

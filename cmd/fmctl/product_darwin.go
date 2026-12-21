@@ -2,7 +2,7 @@ package main
 
 import (
 	"flag"
-	fm "fmatrix"
+
 	"fmt"
 	"io"
 	"math"
@@ -17,7 +17,7 @@ var (
 	leftFile   = flag.String("a", "", "left matrix: raw little-endian float32")
 	rightFile  = flag.String("b", "", "right matrix: raw little-endian float32")
 	resultFile = flag.String("out", "", "result file, must not already exist")
-	format     = flag.String("format", "auto", "auto, dense, stripe, dict, fused, patch, compact, wide, adaptive, packed or dsp")
+	format     = flag.String("format", "auto", "auto, memory, dense, stripe, dict, fused, combined, patch, compact, wide, adaptive, packed or dsp")
 	validate   = flag.Bool("verify", false, "verify every result against float64 on the Mac")
 )
 
@@ -64,69 +64,9 @@ func product(p io.ReadWriter) error {
 	}
 	readLimit = 4*time.Second + time.Duration(m*k*n)*150*time.Nanosecond
 	t := time.Now()
-	req := words(5, uint32(m), uint32(k), uint32(n), 1, 0)
-	switch *format {
-	case "auto", "dense", "dict", "fused", "stripe", "packed":
-		var dict []byte
-		if *format == "packed" {
-			le.PutUint32(req, 13)
-		}
-		if *format == "stripe" {
-			le.PutUint32(req, 10)
-		}
-		if *format != "dense" && *format != "stripe" && *format != "packed" {
-			d := fm.Compress(a, m, k, 32)
-			packed, ok := d.AppendPi(nil)
-			if ok && (*format != "auto" || len(packed) < 2*len(a)) {
-				dict = packed
-			}
-			if !ok && *format != "auto" {
-				return fmt.Errorf("not suitable for the 128-template dictionary, use compact or dense")
-			}
-		}
-		req = floats(req, b)
-		if dict != nil {
-			le.PutUint32(req, 3)
-			if *format == "fused" {
-				le.PutUint32(req, 9)
-			}
-			req = append(req, dict...)
-		} else {
-			req = floats(req, a)
-		}
-	case "patch":
-		if *span < 1 || *span > 8192 {
-			return fmt.Errorf("invalid correction width")
-		}
-		le.PutUint32(req, 11)
-		req = floats(req, b)
-		var ok bool
-		req, ok = fm.Patch(a, m, k, *span).AppendPiPatch(req)
-		if !ok {
-			return fmt.Errorf("not suitable for sparse corrections, try compact or dense")
-		}
-	case "dsp":
-		le.PutUint32(req, 7)
-		var ok bool
-		req, ok = fm.AppendBytes(req, a, b, m, k, n)
-		if !ok {
-			return fmt.Errorf("dsp requires both inputs to be exact signed bytes")
-		}
-	case "compact", "wide", "adaptive":
-		le.PutUint32(req, 6)
-		packA, packB := fm.PackLeft, fm.PackRight
-		if *format != "compact" {
-			le.PutUint32(req, 12)
-		}
-		if *format == "adaptive" {
-			packA, packB = fm.PackLeftAdaptive, fm.PackRightAdaptive
-		}
-		x, y := packA(a, m, k), packB(b, k, n)
-		req = le.AppendUint32(req, uint32(x.Bytes()))
-		req = x.AppendTo(req)
-		req = y.AppendTo(req)
-	default:
-		return fmt.Errorf("unknown -format")
+	req, choice, ok := (problem{a, b, m, k, n, *span}).choose(*format)
+	if !ok {
+		return fmt.Errorf("unknown format, invalid span or unsuitable input for %q; try -format auto or -format dense", *format)
 	}
 	prep := time.Since(t)
 	t = time.Now()
@@ -163,6 +103,6 @@ func product(p io.ReadWriter) error {
 	if e != nil {
 		return e
 	}
-	fmt.Printf("mode=%d input=%d bytes encoded=%d bytes prepare=%s Pi=%d us transfer+compute=%s\n", word(req, 0), 4*(len(a)+len(b)), len(req)-24, prep, word(reply, 0), elapsed)
+	fmt.Printf("format=%s mode=%d input=%d bytes encoded=%d bytes prepare=%s Pi=%d us transfer+compute=%s\n", choice, word(req, 0), 4*(len(a)+len(b)), len(req)-24, prep, word(reply, 0), elapsed)
 	return closeErr
 }
