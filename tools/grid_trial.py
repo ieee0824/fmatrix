@@ -68,6 +68,16 @@ def verify(rows, expected):
     return out
 
 
+def prepare(client, generator):
+    common=[client,*inputs(CASES["diagonal"],generator),"-tile-mib","1","-pack-output"]
+    commands,plans=[],[]
+    for name,method,encoded in TRIALS:
+        cmd=[*common,"-format",method,*(["-tile-packed"] if encoded else [])]
+        commands.append(cmd)
+        plans.append(describe(json.loads(subprocess.check_output([*cmd,"plan"])),name,method,encoded))
+    return commands, plans
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("op",choices=("plan","run","audit"))
@@ -80,12 +90,7 @@ def main():
         rows=[json.loads(line) for line in args.record.read_text().splitlines()]
         print(json.dumps(verify(rows,json.loads(PLAN.read_text())),indent=2))
         return
-    common=[args.client,*inputs(CASES["diagonal"],args.generator),"-tile-mib","1","-pack-output"]
-    commands,plans=[],[]
-    for name,method,encoded in TRIALS:
-        cmd=[*common,"-format",method,*(["-tile-packed"] if encoded else [])]
-        commands.append(cmd)
-        plans.append(describe(json.loads(subprocess.check_output([*cmd,"plan"])),name,method,encoded))
+    commands,plans=prepare(args.client,args.generator)
     if args.op=="plan":
         print(json.dumps(plans,indent=2))
         return
