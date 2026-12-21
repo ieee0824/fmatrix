@@ -18,6 +18,7 @@ import (
 
 var pmu = flag.Bool("pmu", false, "record ARM1176 cycle and L1D counters in bench or large (hardware only, large needs v24+)")
 var verifyLog = flag.Bool("verify-log", false, "write the SHA-256 and error counts of each verified bench output to stderr")
+var placement = flag.Bool("placement", false, "compare streamed input and output alignment for one resident method (app v28+)")
 var resident = flag.Bool("resident", true, "upload once to application v2 RAM")
 var rounds = flag.Int("rounds", 8, "rounds per shape")
 var shapes = flag.String("shapes", "32,64,128", "comma-separated square size or MxKxN")
@@ -165,6 +166,9 @@ func bench(p io.ReadWriter) error {
 	if err != nil {
 		return err
 	}
+	if *placement && (!*resident || len(selected) != 1) {
+		return fmt.Errorf("-placement requires a single -only method and -resident")
+	}
 	if _, ok := density(*kind); !ok && !slices.Contains([]string{"gain", "random", "normal", "diagonal", "spread", "repeat", "noisy", "int8", "bytes", "digits", "pixels", "axes", "chess", "chess-linear", "binary", "ternary", "mixed", "mnist", "mnist-cross", "mnist-tail"}, *kind) {
 		return fmt.Errorf("invalid -kind")
 	}
@@ -226,6 +230,7 @@ func bench(p io.ReadWriter) error {
 		reps := min(256, max(1, 500000/(m*k*n)))
 		type method struct {
 			slot    uint32
+			layout  uint32
 			left    int
 			name    string
 			payload []byte
@@ -248,15 +253,34 @@ func bench(p io.ReadWriter) error {
 			if len(req) > 64<<20 || (*resident && len(req) > 0x7ffff8) {
 				return fmt.Errorf("%s needs %d bytes, check RAM slot capacity or use -resident=false", name, len(req))
 			}
-			if p == nil {
-				fmt.Printf("%s,%d,%d,%d,%d,%s,%d,%d,%d,%d,%d,%08x\n", *kind, m, k, n, *seed, name, word(req, 0), word(req, 2), reps, len(req), left, crc32.ChecksumIEEE(req[24:]))
-			} else if *resident {
+			if *placement && 16+4*m*n > 8<<20 {
+				return fmt.Errorf("output exceeds placement workspace")
+			}
+			slot := uint32(len(list))
+			if p != nil && *resident {
 				readLimit = 4 * time.Second
-				if err := store(p, uint32(len(list)), req); err != nil {
+				if err := store(p, slot, req); err != nil {
 					return fmt.Errorf("uploading %s %s: %w", shape, name, err)
 				}
 			}
-			list = append(list, method{name: name, payload: req, slot: uint32(len(list)), left: left})
+			variants := 1
+			if *placement {
+				variants = 4
+			}
+			for layout := 0; layout < variants; layout++ {
+				label := name
+				data := req
+				if *placement {
+					label = fmt.Sprintf("%s@%d", name, layout)
+					if layout > 0 {
+						data = slices.Clone(req)
+					}
+				}
+				if p == nil {
+					fmt.Printf("%s,%d,%d,%d,%d,%s,%d,%d,%d,%d,%d,%08x\n", *kind, m, k, n, *seed, label, word(req, 0), word(req, 2), reps, len(req), left, crc32.ChecksumIEEE(req[24:]))
+				}
+				list = append(list, method{name: label, payload: data, slot: slot, left: left, layout: uint32(layout)})
+			}
 		}
 		if len(list) == 0 {
 			return fmt.Errorf("no applicable methods")
@@ -282,7 +306,9 @@ func bench(p io.ReadWriter) error {
 					readLimit += time.Duration(m*k*n*reps) * 150 * time.Nanosecond
 				}
 				request := f.payload
-				if *resident {
+				if *placement {
+					request = words(0x31504d46, f.slot, uint32(len(f.payload)), uint32(reps), word(f.payload, 5), f.layout)
+				} else if *resident {
 					request = words(17, f.slot, uint32(len(f.payload)), uint32(reps), word(f.payload, 5))
 				}
 				r, e := retryProduct(p, request)
@@ -294,6 +320,9 @@ func bench(p io.ReadWriter) error {
 					return fmt.Errorf("%s %s %d: mismatched repetition count or app version", shape, f.name, round)
 				}
 				version = word(r, 3)
+				if *placement && version < 28 {
+					return fmt.Errorf("placement comparison requires app v28")
+				}
 				expected := 16
 				extra := ""
 				if *pmu {
