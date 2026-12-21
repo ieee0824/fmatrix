@@ -94,6 +94,7 @@ build/fmctl check
 | 23 | adaptive24 | 24ビット整数の先頭ビットを使った復元（第17版以降） |
 | 24 / 25 | row16 / row16-combined | 16ビットの行参照、後者は右辺も圧縮（第18版以降） |
 | 26 / 27 | ternary / signs | 三値の符号とゼロ情報、後者はゼロの出る位置をまとめる（第19版以降） |
+| 28 | 分割した結果を可逆圧縮して取得 | FP32の出力を保持したまま小さく送れる区間だけ圧縮（第20版以降） |
 
 `bench` は各方式の入力を最大8個のRAMスロット（1個8 MiB−8 B）に送信する。測定中は実行指示だけを送る。結果の全量照合は各方式の最初の1回。以降はチェックサムを照合する。スロットは全容量を事前に初期化せず、転送した範囲だけ書く。`large` を実行するとスロットは無効になる。
 
@@ -123,6 +124,20 @@ build/fmctl -m 128 -k 128 -n 128 -a build/sample/a.f32 -b build/sample/b.f32 \
 
 `-json` は `plan` と `mul` の出力を機械可読にする。`prepare_ns` はMacの圧縮・整形、`transfer_compute_ns` は入力送信から出力再構成まで、`device_us` はそのうちPi内の積。時間単位が異なる。分割経路では `upload_ns`、`command_ns`、`download_ns` を区別し、通常経路では応答に結果全体が含まれるので `command_ns` が受信を含む。計時にファイル読み書きと参照計算は含めない。`-verify` は計算した出力をすべて検査してからファイルへ書く。整数経路ではFP64をFP32に1回丸めた値との一致も検査する。
 
+### 結果のUSB転送も減らす場合
+
+`mul` に `-pack-output` を付けると、小さい積でも分割転送を使う。第20版以降では、入力ID・位置・復元後の長さを指定して結果を取得する。返却区間ごとに、入力ID・位置・元の長さ・圧縮の有無の4語が先頭にある。第14〜19版など圧縮返却に対応しない分割転送版では、通常の取得要求に切り替える。
+
+- 各区間は最大512 KiB。256要素単位で、全て正のゼロ、共通の2のべき乗に対する符号付き1〜3バイト整数、FP32のいずれかを選ぶ。[Piでの圧縮](../firmware/result.h) と [Goでの復元](../cmd/fmctl/result_darwin.go) を参照。縮まない区間はそのまま送る。負のゼロ等を含む記録もビット列のまま扱う。
+- `returned_bytes` は結果区間のデータ部分の合計。各区間のヘッダ、USBのフレーム、再送は含めない。`packed_chunks` は実際に圧縮して送った区間の数。`download_ns` はPiでの圧縮、受信待ち、Macでの復元と全体のチェックサム検査を含む。縮まない入力では処理が増える。
+- Piは再読出しに備えて元の出力をRAMに保持する。出力の上限は圧縮前で64 MiB。ディスクに書くファイルも通常のFP32で、圧縮して送ってもバイト列は同じ。
+
+```sh
+build/fmctl -m 128 -k 128 -n 128 -a build/sample/a.f32 -b build/sample/b.f32 \
+  -out build/sample/returned.f32 -pack-output -verify -json mul
+cmp build/sample/c.f32 build/sample/returned.f32
+```
+
 ## キャッシュ計測
 
 実機の `bench -pmu`（フラグはサブコマンドの前）は検証用の最初の実行のあと、結果省略フラグを2にする。第12版以降は40 Bの応答として従来の16 Bにサイクル数、データキャッシュのアクセス数とミス数、オーバーフロー、MIDR、キャッシュ種別を付ける。[ARM1176技術リファレンス](https://wiki.amperka.ru/_media/rpi%3Araspberry-pi-zero%3Abcm2835-arm1176jzf-s_reference-manual.pdf) と [Linux のARMv6 PMU定義](https://github.com/torvalds/linux/blob/v6.12/drivers/perf/arm_v6_pmu.c) のイベント0x0a、0x0bを参照した。PMU割込みは使わない。カウンターは32ビット。無効なサンプルは生ログに残し、計数値の集計から外す。計時とカウンター操作の境界には数命令分の差がある。仮想環境でこのフラグは使用しない。
@@ -140,6 +155,7 @@ sh firmware/build.sh
 go build -buildvcs=false -o build/fmctl ./cmd/fmctl
 python3 tools/emulate.py
 python3 tools/virtual_test.py
+python3 tools/usbcheck.py
 python3 tools/virtual.py check
 ```
 

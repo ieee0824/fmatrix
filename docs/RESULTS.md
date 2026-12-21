@@ -84,6 +84,7 @@
 - 倍率違いの反復入力 1024×1024×512 は、Accelerate 742.6 µs、圧縮済み `joined` 378.3 µs、圧縮からやり直す `joined-cold` 1,914.8 µs。圧縮費用を後二者の差と近似すれば同じAを約5回使うと回収できる。Mac版 `gain` は128列ごとに16種類、倍率は±2⁻³〜±2³。Zero版とは異なる分布。
 - [10 KiBの作業配列で計算する版](../results/m2-row16.csv) は、2048×2048×512で16ビット辞書の積が2.199 ms、Accelerate 3.567 ms、より大きい中間表を許す `joined` 1.233 ms。Aの格納量は元の16 MiBから16ビット辞書で196,680 B。比較用 [SIMD追加前](../results/m2-row16-base.csv) の16ビット版は11.973 ms。別の計測回のため比率を主結果に含めない。
 - [フルランクの合成行列1024角](../results/m2-axes.csv) では、両入力が8,388,608 Bから2,103,296 Bになった。Goの通常積20.797 ms、[3方向に倍率を分ける方式](AXES.md) は圧縮後5.945 ms、圧縮込み15.486 ms、Accelerateは1.555 ms。候補生成の導入前は[圧縮込み43.05 ms](../results/m2-axes-base.csv)。同一シードの行列で、各16巡を比較した。
+- [UCIチェスの3196×36×256](../results/m2-chess.csv) は16巡でAccelerate 0.0738 ms、倍率付き辞書0.172 ms、整数バイト0.303 ms、符号ビット `signs` 0.373 ms、Goの通常積0.648 ms。符号ビットの積は[NEON追加前](../results/m2-chess-base.csv) の4.459 msより短いが、圧縮を毎回行うと0.926 ms。対Accelerate比は圧縮済みで0.201倍、基準処理が安定した14巡でも0.201倍だった。
 
 ## USBでファイルを渡す
 
@@ -101,7 +102,7 @@ PMUを使った場合、両方式のカウンターが有効な巡で `paired_cy
 sh tools/results.sh
 ```
 
-Macで計測し直す場合は `sh tools/m2.sh`、`sh tools/m2-axes.sh`、`sh tools/m2-row16.sh`。他の負荷の高い処理と同時に走らせると壁時計時間が大きく変わる。実機では[接続方法](DEVICE.md)を確認した後、以下のように入力・方式を選ぶ。同時に複数のコマンドを送らない。
+Macで計測し直す場合は `sh tools/m2.sh`、`sh tools/m2-axes.sh`、`sh tools/m2-row16.sh`、`sh tools/m2-chess.sh`。他の負荷の高い処理と同時に走らせると壁時計時間が大きく変わる。実機では[接続方法](DEVICE.md)を確認した後、以下のように入力・方式を選ぶ。同時に複数のコマンドを送らない。
 
 ```sh
 sh tools/optdigits.sh
