@@ -21,9 +21,14 @@ def check_log(text, count, reference, seed=2011, shapes=N):
     sizes = {}
     for n in shapes[::-1] if count == 4 else shapes:
         header = next(lines, "")
-        m = re.fullmatch(fr"diagonal {n} seed={seed} rhs={count} left_bytes=(\d+) groups={n//64} representatives={n//8}", header)
-        if not m or not 0 < int(m[1]) < 4*n*n:
+        m = re.fullmatch(fr"diagonal {n} seed={seed} rhs={count} left_bytes=(\d+) groups={n//64} representatives=(\d+)", header)
+        if not m or not 0 < int(m[1]) < 4*n*n or not n//64 <= int(m[2]) <= n*n//64:
             raise ValueError(f"wrong batch metadata: {header}")
+        # Eight source patterns do not imply exactly eight inferred
+        # representatives. A prototype may itself contain an exception.
+        residual = int(m[1]) - (4*(n+1) + 8*n*(n//64) + 4*64*int(m[2]))
+        if residual % 8 or not 0 <= residual <= n*n:
+            raise ValueError("inconsistent dictionary byte count")
         sizes[n] = int(m[1])
         seen = set()
         for index in range(count):

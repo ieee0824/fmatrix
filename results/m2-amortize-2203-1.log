@@ -1,0 +1,5 @@
+diagonal 1024 seed=2203 rhs=1 left_bytes=177164 groups=16 representatives=128
+int32 shape=1024x1024x1024 rhs=0 exact=1048576 sha256=621bc1112733c73124bed960159c309fd4a60f78a7d6ec050a38ebd9926a46e8
+verified accelerate outputs=1048576
+verified patch outputs=1048576
+verified patch-cold outputs=1048576
