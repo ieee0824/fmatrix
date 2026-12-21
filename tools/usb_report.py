@@ -174,12 +174,28 @@ def summarize(name, trials_for_case):
         yield out
 
 
+def check_repeat(first, second):
+    # load() already checks the sequence and identities within each session.
+    # Keep the distributions separate and pair only within a session.
+    fields = ("case", "round", "order", "format", "pack_output", "version",
+              "mode", "checksum", "output_sha256", "encoded_bytes", "returned_bytes")
+    for name, rows in second.items():
+        if name not in first or len(rows) != len(first[name]):
+            raise ValueError("repeat has no matching series")
+        for a, b in zip(first[name], rows):
+            if any(a[k] != b[k] for k in fields):
+                raise ValueError(f"{name}: repeat differs from reference")
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--all", action="store_true")
+    p.add_argument("--reference", type=Path, help="check a second run of the same firmware")
     p.add_argument("files", type=Path, nargs="+")
     args = p.parse_args()
     data = load(args.files, args.all)
+    if args.reference:
+        check_repeat(load([args.reference], False), data)
     records = [rec for name in CASES if name in data for rec in summarize(name, data[name])]
     writer = csv.DictWriter(sys.stdout, fieldnames=list(records[0]), lineterminator="\n")
     writer.writeheader()

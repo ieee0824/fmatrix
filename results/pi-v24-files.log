@@ -1,0 +1,98 @@
+match pair8+return 0
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match pair8-match+return 0
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match pair8-match+return 1
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match pair8+return 1
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match pair8-match+return 2
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match pair8+return 2
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match pair8+return 3
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match pair8-match+return 3
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match pair8+return 4
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match pair8-match+return 4
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match pair8-match+return 5
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match pair8+return 5
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-cross pair8+return 0
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-cross pair8-match+return 0
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-cross pair8-match+return 1
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-cross pair8+return 1
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-cross pair8-match+return 2
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-cross pair8+return 2
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-cross pair8+return 3
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-cross pair8-match+return 3
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-cross pair8+return 4
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-cross pair8-match+return 4
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-cross pair8-match+return 5
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-cross pair8+return 5
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail packed+return 0
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail pair8-match+return 0
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail vector4+return 0
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail pair8+return 0
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail pair8+return 1
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail vector4+return 1
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail pair8-match+return 1
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail packed+return 1
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail pair8-match+return 2
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail pair8+return 2
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail packed+return 2
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail vector4+return 2
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail vector4+return 3
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail packed+return 3
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail pair8+return 3
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail pair8-match+return 3
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail pair8-match+return 4
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail packed+return 4
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail pair8+return 4
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail vector4+return 4
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail vector4+return 5
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail pair8+return 5
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail packed+return 5
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-tail pair8-match+return 5
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1
+match-gram pair8-match+return 0
+SD=1 slot=0 generation=3 app=47244 CRC=df5007e4 sd_error=00000000 USB=1

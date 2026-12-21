@@ -31,6 +31,8 @@ fi
 python3 tools/image_audit.py >"$out/image-audit.csv" 2>"$out/image-check.log"
 python3 tools/match_audit.py >"$out/match-audit.csv"
 python3 tools/large_profile.py --pilot results/pi-v24-check-pmu.csv >"$out/v24-pilot.csv"
+python3 tools/usb_report.py --all results/pi-v14-files.jsonl results/pi-v20-files.jsonl \
+  results/pi-v23-files.jsonl results/pi-v24-files.jsonl >"$out/usb-summary.csv"
 go build -o "$out/report" ./cmd/report
 report() {
  "$out/report" -base best -control literal-fused -candidate fused "$@"

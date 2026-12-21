@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from products import CASES, trials
-from usb_report import load, read_plans, summarize
+from usb_report import check_repeat, load, read_plans, summarize
 
 
 class TestSummary(unittest.TestCase):
@@ -63,6 +63,19 @@ class TestSummary(unittest.TestCase):
         for bad in (rows[:-1], rows + rows[-1:], list(reversed(rows))):
             with self.assertRaises(ValueError):
                 self.read(bad)
+
+    def test_repeat(self):
+        first = self.read(self.sample("match", "match-cross"))
+        sample = self.sample("match")
+        sample[0]["prepare_ns"] += 1
+        other = self.read(sample)
+        check_repeat(first, other)
+        for key, value in (("output_sha256", "b"*64), ("order", 42), ("version", 25)):
+            old = other["match"][0][key]
+            other["match"][0][key] = value
+            with self.assertRaisesRegex(ValueError, "differs from reference"):
+                check_repeat(first, other)
+            other["match"][0][key] = old
 
     def test_same_output_across_versions(self):
         rows = self.sample("ram", "row16")
