@@ -36,8 +36,21 @@ def connection(hardware, folder, client):
 SPARSE = "csr8 tile8 tile8-16 tile8-64 tile8-128 tile8-separate pair8 pair8-full pair8-match".split()
 
 
-def validate(run, folder, ternary, sparse=False):
-    if sparse:
+PATCH29 = ["patch8", "patch8-combined", "patch16-vector", "patch16-pipe",
+           "patch8-scalar", "patch8-vector"]
+
+
+def validate(run, folder, ternary, sparse=False, residuals=False):
+    if residuals:
+        # The legacy case can require >8 prototypes (in particular, +0
+        # and -0 must not be interchanged in the input). Keep it intact
+        # and exercise the v29 modes with 115 actual sparse corrections.
+        m, k, n = 131, 129, 69
+        a = [2*(1+((i%8)*(j+1)+j*j)%7)*(1,-1,2,-2)[(i//4)%4]
+             + int(i>=16 and j<128 and j==(i+3)%128) for i in range(m) for j in range(k)]
+        b = [(3*i + i*j + 2*j) % 13 - 6 for i in range(k) for j in range(n)]
+        formats = PATCH29
+    elif sparse:
         m, k, n = 139, 25, 133
         a = [((i+37*l) % 256 if (i*17+l*13) % 5 == 0 else 0)
              for i in range(m) for l in range(k)]
@@ -73,7 +86,7 @@ def validate(run, folder, ternary, sparse=False):
                         "-format", fmt, *flags, "mul")
             rec = json.loads(reply.stdout)
             if (dest.read_bytes() != expected or rec["verified_elements"] != m*n
-                    or rec["max_normalized_error"] != 0 or rec["version"] < 25
+                    or rec["max_normalized_error"] != 0 or rec["version"] < (29 if residuals else 25)
                     or rec["stream"] != compressed or (rec["packed_chunks"] > 0) != compressed):
                 raise ValueError((fmt, compressed, rec))
             print(f'PASS {m}x{k}x{n} v{rec["version"]} {fmt} return_packed={compressed} '
@@ -121,9 +134,6 @@ if __name__ == "__main__":
         SPARSE.extend(["pair8-2x2", "pair8-match-2x2"])
     if args.v27 or args.v29:
         FORMATS.extend(["patch16", "patch16-combined"])
-    if args.v29:
-        FORMATS.extend(["patch8", "patch8-combined", "patch16-vector", "patch16-pipe",
-                        "patch8-scalar", "patch8-vector"])
     client = args.hardware_client if args.hardware else args.virtual_client
     print("Real USB" if args.hardware else "Virtual UART, no hardware timings", flush=True)
     with TemporaryDirectory() as name:
@@ -133,4 +143,7 @@ if __name__ == "__main__":
             validate(run, folder, True)
             validate(run, folder, False, True)
             check_matching(run, folder)
-    print(f"PASS all {len(FORMATS)+2+len(SPARSE)} selection modes with raw and compressed return paths")
+            if args.v29:
+                validate(run, folder, False, residuals=True)
+    selections = len(FORMATS)+2+len(SPARSE)+(len(PATCH29) if args.v29 else 0)
+    print(f"PASS all {selections} selection modes with raw and compressed return paths")

@@ -1,0 +1,22 @@
+PASS combined panels=6 saved=54120 exact=4847
+PASS row16-combined panels=6 saved=51696 exact=4847
+PASS patch16 panels=6 saved=20464 exact=4847
+PASS patch16-combined panels=6 saved=20464 exact=4847
+PASS adaptive24 panels=6 saved=25336 exact=4847
+PASS scalar4-24 panels=6 saved=25336 exact=4847
+PASS vector4-24 panels=6 saved=25336 exact=4847
+PASS vector4-w16-24 panels=6 saved=25336 exact=4847
+PASS vector4-w32-24 panels=6 saved=25336 exact=4847
+PASS vector4-w64-24 panels=6 saved=25336 exact=4847
+PASS vector4-w32h16-24 panels=6 saved=25336 exact=4847
+PASS vector4-w32h128-24 panels=6 saved=25336 exact=4847
+PASS independent integer reference, online/offline bytes, full and retained A
+PASS patch8 panels=6 saved=19408 exact=9039
+PASS patch8-combined panels=6 saved=19408 exact=9039
+PASS patch16-vector panels=6 saved=20192 exact=9039
+PASS patch16-pipe panels=6 saved=20192 exact=9039
+PASS patch8-scalar panels=6 saved=19408 exact=9039
+PASS patch8-vector panels=6 saved=19408 exact=9039
+PASS panel4 panels=6 saved=137280 exact=9039
+PASS panel4-24 panels=6 saved=27258 exact=9039
+PASS independent integer reference, online/offline bytes, full and retained A
