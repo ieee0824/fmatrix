@@ -1,0 +1,27 @@
+SD=1 slot=1 generation=2 app=23216 CRC=238d624d sd_error=00000000 USB=1
+2026-12-21 14:42:10.588491 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:42:15.883674 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:42:20.373363 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:42:24.730419 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:42:28.973555 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:42:33.331191 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:42:37.9452 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:42:42.012349 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:42:46.413389 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:42:50.757057 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:42:54.937889 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:43:00.302295 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:43:04.689431 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:43:09.155135 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:43:13.916028 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:43:18.058336 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:43:22.156586 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:43:26.245433 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:43:30.474626 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:43:35.131153 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:43:39.258128 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:43:43.598925 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:43:48.037263 +0000 UTC retry after serial timeout, op 20 index 1075865335
+2026-12-21 14:43:52.126597 +0000 UTC retry after serial timeout, op 20 index 1075865335
+max normalized error 0
+format=combined mode=14 input=18874368 bytes encoded=2629828 bytes prepare=32.402084ms Pi=841180 us transfer+compute=1m52.073175792s
