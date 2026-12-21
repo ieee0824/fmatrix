@@ -65,6 +65,20 @@ func (p problem) dictionaries(l []method) []method {
 		}
 		build := func() *fm.Dictionary { return op.fn(p.a, m, k, w) }
 		d := build()
+		if op.name == "patch" {
+			if pair, ok := d.PackPatch16(p.b, n); ok {
+				fmt.Fprintf(os.Stderr, " patch16-combined[%dB A+B]", pair.Bytes())
+				var work fm.DictionaryWorkspace
+				l = append(l, method{"patch16-combined", func() { work.MulPatch16(p.c, pair) }, 1},
+					method{"patch16-combined-cold", func() {
+						q, ok := build().PackPatch16(p.b, n)
+						if !ok {
+							panic("inconsistent patch packing")
+						}
+						work.MulPatch16(p.c, q)
+					}, 1})
+			}
+		}
 		if op.name == "joined" {
 			var work fm.DictionaryWorkspace
 			l = append(l, method{"bounded", func() { work.Mul(p.c, d, p.b, n) }, 1})

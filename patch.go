@@ -185,34 +185,9 @@ func (v *vote) prototype() []float32 {
 // the Pi's fused kernel. Each correction stores the row and column in one
 // word, followed by an FP32 delta. Nothing is appended if unrepresentable.
 func (d *Dictionary) AppendPiPatch(dst []byte) ([]byte, bool) {
-	if d.offsets == nil || d.m > 8192 || d.k > 8192 || len(d.groups) == 0 {
+	flat, corrections, ok := d.splitPatch()
+	if !ok {
 		return dst, false
-	}
-	refs := make([]code, len(d.groups)*d.m)
-	flat := Dictionary{m: d.m, k: d.k, groups: d.groups, codes: refs}
-	var corrections []byte
-	for i := 0; i < d.m; i++ {
-		g := 0
-		for _, id := range d.codes[d.offsets[i]:d.offsets[i+1]] {
-			if id.index&original != 0 {
-				u := math.Float32bits(id.factor)
-				// The Pi's run-fast mode would flush a subnormal correction to zero.
-				if u&0x7fffffff < 1<<23 || u&0x7fffffff >= 0x7f800000 {
-					return dst, false
-				}
-				corrections = binary.LittleEndian.AppendUint32(corrections, uint32(i)<<16|id.index&^original)
-				corrections = binary.LittleEndian.AppendUint32(corrections, u)
-			} else {
-				if g == len(d.groups) {
-					return dst, false
-				}
-				refs[i*len(d.groups)+g] = id
-				g++
-			}
-		}
-		if g != len(d.groups) {
-			return dst, false
-		}
 	}
 	start := len(dst)
 	out, ok := flat.AppendPi(binary.LittleEndian.AppendUint32(dst, 0))
@@ -220,5 +195,43 @@ func (d *Dictionary) AppendPiPatch(dst []byte) ([]byte, bool) {
 		return dst, false
 	}
 	binary.LittleEndian.PutUint32(out[start:], uint32(len(out)-start-4))
-	return append(out, corrections...), true
+	for _, c := range corrections {
+		out = binary.LittleEndian.AppendUint32(out, c.index)
+		out = binary.LittleEndian.AppendUint32(out, math.Float32bits(c.factor))
+	}
+	return out, true
+}
+
+// Split each variable-length row into a regular dictionary and an exact
+// sparse stream. The legacy wire format stores the row in the high half.
+func (d *Dictionary) splitPatch() (Dictionary, []code, bool) {
+	if d.offsets == nil || d.m > 8192 || d.k > 8192 || len(d.groups) == 0 {
+		return Dictionary{}, nil, false
+	}
+	refs := make([]code, len(d.groups)*d.m)
+	flat := Dictionary{m: d.m, k: d.k, groups: d.groups, codes: refs, count: d.count}
+	corrections := make([]code, 0, max(0, len(d.codes)-len(refs)))
+	for i := 0; i < d.m; i++ {
+		g := 0
+		for _, id := range d.codes[d.offsets[i]:d.offsets[i+1]] {
+			if id.index&original != 0 {
+				u := math.Float32bits(id.factor)
+				// The Pi's run-fast mode would flush a subnormal correction to zero.
+				if u&0x7fffffff < 1<<23 || u&0x7fffffff >= 0x7f800000 {
+					return Dictionary{}, nil, false
+				}
+				corrections = append(corrections, code{uint32(i)<<16 | (id.index &^ original), id.factor})
+			} else {
+				if g == len(d.groups) {
+					return Dictionary{}, nil, false
+				}
+				refs[i*len(d.groups)+g] = id
+				g++
+			}
+		}
+		if g != len(d.groups) {
+			return Dictionary{}, nil, false
+		}
+	}
+	return flat, corrections, true
 }

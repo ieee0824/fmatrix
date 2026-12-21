@@ -25,6 +25,11 @@ func (d *Dictionary) appendCombined(dst []byte, b []float32, n int, row16 bool) 
 	}
 	size := len(out) - start - 4
 	binary.LittleEndian.PutUint32(out[start:], uint32(size))
+	return d.appendPanelRight(out, b, n), size, true
+}
+
+// Only call after validating a dictionary against the Pi batch limits.
+func (d *Dictionary) appendPanelRight(out []byte, b []float32, n int) []byte {
 	// Use the same maximal prefix rule as fused.h. Each B value is sent
 	// exactly once, including for a joined group wider than 64 columns.
 	var buf [kr * nr]float32
@@ -51,5 +56,5 @@ func (d *Dictionary) appendCombined(dst []byte, b []float32, n int, row16 bool) 
 		first = last
 		p += depth
 	}
-	return out, size, true
+	return out
 }

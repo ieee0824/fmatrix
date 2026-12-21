@@ -169,11 +169,17 @@ func (w *DictionaryWorkspace) MulRow16(c []float32, a *Row16, b []float32, n int
 	if !shape(c, a.m, n) || !shape(b, a.k, n) {
 		panic("fmatrix: invalid Row16 product")
 	}
+	w.mulRow16(c, a, b, n, nil, nil)
+}
+
+func (w *DictionaryWorkspace) mulRow16(c []float32, a *Row16, b []float32, n int, packed, corrections []byte) {
 	clear(c)
 	var batch rowBatch
 	for rest, start := a.data, 0; len(rest) > 0; {
 		rest = batch.read(rest, a.m)
+		next := corrections
 		for j := 0; j < n; j += nr {
+			next = corrections
 			width := min(nr, n-j)
 			table := w.table[:batch.total*width]
 			clear(table)
@@ -182,8 +188,15 @@ func (w *DictionaryWorkspace) MulRow16(c []float32, a *Row16, b []float32, n int
 				for p := 0; p < g.width; p += kr {
 					d := min(kr, g.width-p)
 					right := w.panels.right[:d*width]
-					for l := range d {
-						copy(right[l*width:(l+1)*width], b[(k+p+l)*n+j:])
+					if packed != nil {
+						packed = packed[decodePanel(right, packed, 0):]
+					} else {
+						for l := range d {
+							copy(right[l*width:(l+1)*width], b[(k+p+l)*n+j:])
+						}
+					}
+					if len(next) > 0 {
+						next = correctPanel(c[j:], right, next, n, width, k+p, d)
 					}
 					for i := 0; i < g.count; i += mr {
 						h := min(mr, g.count-i)
@@ -210,6 +223,7 @@ func (w *DictionaryWorkspace) MulRow16(c []float32, a *Row16, b []float32, n int
 				}
 			}
 		}
+		corrections = next
 		start += batch.depth
 	}
 }
