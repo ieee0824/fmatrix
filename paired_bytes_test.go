@@ -65,10 +65,16 @@ func TestPairOverlaps(t *testing.T) {
 			t.Fatal(iter, "unpack")
 		}
 		c := make([]float32, m*n)
-		var full, mirrored uint64
+		var full, mirrored, scalar uint64
 		for i := range m {
 			for j := range n {
 				for z := 0; z < k; z += 2 {
+					if a[i*k+z] != 0 && b[z*n+j] != 0 {
+						scalar++
+					}
+					if z+1 < k && a[i*k+z+1] != 0 && b[(z+1)*n+j] != 0 {
+						scalar++
+					}
 					x := a[i*k+z] != 0 || z+1 < k && a[i*k+z+1] != 0
 					y := b[z*n+j] != 0 || z+1 < k && b[(z+1)*n+j] != 0
 					if x && y {
@@ -99,6 +105,10 @@ func TestPairOverlaps(t *testing.T) {
 					}
 				}
 			}
+		}
+		work, ok := EstimateByteWork(a, b, m, k, n, true)
+		if !ok || work.Dense != uint64(m*k*n) || work.CSR != scalar || work.Paired != mirrored {
+			t.Fatal("estimate", iter, work, scalar, mirrored)
 		}
 	}
 }

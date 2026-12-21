@@ -6,7 +6,7 @@ import (
 	"slices"
 )
 
-// PairedBytes encodes two unsigned-byte matrices. Two adjacent coordinates
+// PairedBytes encodes two unsigned-byte matrices. Two coordinates
 // along the common dimension form one pair. Within a stripe of 32 rows of A
 // or columns of B, a set mask bit selects one nonzero pair, in row order.
 // Masks and byte pairs have separate contiguous storage.
@@ -16,28 +16,31 @@ type PairedBytes struct {
 	offset  []int
 	masks   []uint32
 	values  []uint16
+	order   []uint16 // wire to original K indices, nil for identity
 }
 
 // PackPairedBytes accepts integers 0..255, preserving every input bit.
 // When share is true, identical leading stripes in A and B^T are stored
 // just once. The incomplete final stripe is eligible only at equal width.
 func PackPairedBytes(a, b []float32, m, k, n int, share bool) (*PairedBytes, bool) {
+	return packPaired(a, b, m, k, n, share, false)
+}
+
+func packPaired(a, b []float32, m, k, n int, share, match bool) (*PairedBytes, bool) {
 	if !unsignedPair(a, b, m, k, n) {
 		return nil, false
 	}
 	p := &PairedBytes{m: m, k: k, n: n}
 	if share {
-		for first := 0; first < min(m, n); first += 32 {
-			h := min(32, m-first)
-			if h != min(32, n-first) || !sameStripe(a, b, k, n, first, h) {
-				break
-			}
-			p.shared++
-		}
+		p.shared = matchingPrefix(a, b, m, k, n)
 	}
+	if match {
+		p.order = matchedOrder(a, b, m, k, n, p.shared)
+	}
+	wire := p.WireDepth()
 	groups := (m+31)/32 + (n+31)/32 - p.shared
 	p.offset = make([]int, 0, groups+1)
-	p.masks = make([]uint32, 0, groups*((k+1)/2))
+	p.masks = make([]uint32, 0, groups*((wire+1)/2))
 	for side, src := range [][]float32{a, b} {
 		count, step, stride, start := m, k, 1, 0
 		if side == 1 {
@@ -46,13 +49,17 @@ func PackPairedBytes(a, b []float32, m, k, n int, share bool) (*PairedBytes, boo
 		for first := start; first < count; first += 32 {
 			p.offset = append(p.offset, len(p.values))
 			h := min(32, count-first)
-			for l := 0; l < k; l += 2 {
+			for l := 0; l < wire; l += 2 {
+				lo, hi := p.original(l)*stride, 0
+				if l+1 < wire {
+					hi = p.original(l+1) * stride
+				}
 				var mask uint32
 				for r := range h {
-					i := (first+r)*step + l*stride
-					v := uint16(src[i])
-					if l+1 < k {
-						v |= uint16(src[i+stride]) << 8
+					i := (first + r) * step
+					v := uint16(src[i+lo])
+					if l+1 < wire {
+						v |= uint16(src[i+hi]) << 8
 					}
 					if v != 0 {
 						mask |= uint32(1) << (31 - r)
@@ -65,6 +72,18 @@ func PackPairedBytes(a, b []float32, m, k, n int, share bool) (*PairedBytes, boo
 	}
 	p.offset = append(p.offset, len(p.values))
 	return p, true
+}
+
+func matchingPrefix(a, b []float32, m, k, n int) int {
+	count := 0
+	for first := 0; first < min(m, n); first += 32 {
+		h := min(32, m-first)
+		if h != min(32, n-first) || !sameStripe(a, b, k, n, first, h) {
+			break
+		}
+		count++
+	}
+	return count
 }
 
 func sameStripe(a, b []float32, k, n, first, h int) bool {
@@ -85,7 +104,7 @@ func (p *PairedBytes) Shared() int { return p.shared }
 // only the masks. One update covers two terms, including any zero lanes.
 // It is a work estimate, independent of the device and its clock.
 func (p *PairedBytes) Updates() (mirrored, full uint64) {
-	depth := (p.k + 1) / 2
+	depth := (p.WireDepth() + 1) / 2
 	left := (p.m + 31) / 32
 	right := (p.n + 31) / 32
 	for l := range depth {
@@ -115,11 +134,13 @@ func (p *PairedBytes) Bytes() int { return 4 + 4*len(p.masks) + 2*len(p.values) 
 // LeftBytes includes the common header and all shared data.
 func (p *PairedBytes) LeftBytes() int {
 	h := (p.m + 31) / 32
-	return 4 + 4*h*((p.k+1)/2) + 2*p.offset[h]
+	return 4 + 4*h*((p.WireDepth()+1)/2) + 2*p.offset[h]
 }
 
 // AppendTo appends the little-endian encoding. Bit 31 selects row 0.
-// In the last pair of an odd depth the high byte is zero.
+// In the last pair of an odd depth the high byte is zero. A matched
+// product uses WireDepth() and the same permutation for both operands.
+// Only Unpack needs the original coordinate order, so it stays on the host.
 func (p *PairedBytes) AppendTo(dst []byte) []byte {
 	dst = slices.Grow(dst, p.Bytes())
 	dst = binary.LittleEndian.AppendUint32(dst, uint32(p.shared))
@@ -144,7 +165,7 @@ func (p *PairedBytes) Unpack(a, b []float32) {
 	if !shape(a, p.m, p.k) || !shape(b, p.k, p.n) {
 		panic("fmatrix: invalid pair destinations")
 	}
-	d := (p.k + 1) / 2
+	d := (p.WireDepth() + 1) / 2
 	for side, dst := range [][]float32{a, b} {
 		count, step, stride := p.m, p.k, 1
 		if side == 1 {
@@ -163,10 +184,10 @@ func (p *PairedBytes) Unpack(a, b []float32) {
 					mask ^= uint32(1) << (31 - r)
 					v := p.values[pos]
 					pos++
-					z := (start+r)*step + 2*l*stride
-					dst[z] = float32(byte(v))
-					if 2*l+1 < p.k {
-						dst[z+stride] = float32(v >> 8)
+					z := (start + r) * step
+					dst[z+p.original(2*l)*stride] = float32(byte(v))
+					if 2*l+1 < p.WireDepth() {
+						dst[z+p.original(2*l+1)*stride] = float32(v >> 8)
 					}
 				}
 			}
@@ -186,7 +207,7 @@ func (p *PairedBytes) mul(c []float32, mirror bool) {
 	if !shape(c, p.m, p.n) {
 		panic("fmatrix: invalid pair output")
 	}
-	d := (p.k + 1) / 2
+	d := (p.WireDepth() + 1) / 2
 	var sums [32][32]uint32
 	var cols [32]int
 	for i := 0; i*32 < p.m; i++ {
