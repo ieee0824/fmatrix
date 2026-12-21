@@ -86,27 +86,38 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("prefix")
     p.add_argument("--compare",type=Path,help="v27 diagonal bench log for the same 512-square inputs")
-    p.add_argument("--confirm",action="store_true",help="two other seeds of the 1024-square trial")
+    extra=p.add_mutually_exclusive_group()
+    extra.add_argument("--confirm",action="store_true",help="two other seeds of the 1024-square trial")
+    extra.add_argument("--repeat",action="store_true",help="interleaved repeat of all three seeds at 1024")
     args=p.parse_args()
-    if args.confirm and args.compare:
+    grouped = args.confirm or args.repeat
+    if grouped and args.compare:
         p.error("use --compare on the first trial only")
     writer=csv.writer(sys.stdout,lineterminator="\n")
     columns = ("n","right_operands","method","left_bytes","accelerate_batch_ms","batch_ms",
                "paired_ratio","min_ratio","max_ratio","balanced_ratio","cpu_ratio","wins",
                "stable_pairs","stable_ratio")
-    writer.writerow(("seed", *columns) if args.confirm else columns)
-    for seed in ((2113,2203) if args.confirm else (2011,)):
+    writer.writerow(("seed", *columns) if grouped else columns)
+    seeds=(2011,2113,2203) if args.repeat else ((2113,2203) if args.confirm else (2011,))
+    for seed in seeds:
         ref, sizes = {}, None
-        shapes=(1024,) if args.confirm else N
-        prefix=f"{args.prefix}{seed}-" if args.confirm else args.prefix
-        for count in ((*COUNTS,16) if args.confirm else COUNTS):
+        shapes=(1024,) if grouped else N
+        prefix=f"{args.prefix}{seed}-" if grouped else args.prefix
+        if args.repeat:
+            # Compare identical products, including the exact integer
+            # reference for every previously measured right operand.
+            old = "results/m2-rhs-8" if seed==2011 else f"results/m2-amortize-{seed}-16"
+            previous = check_log(Path(old+".log").read_text(),8 if seed==2011 else 16,
+                                 ref,seed,N if seed==2011 else shapes)
+            sizes = {1024:previous[1024]}
+        for count in ((*COUNTS,16) if grouped else COUNTS):
             stem=f"{prefix}{count}"
             measured=check_log(Path(stem+".log").read_text(),count,ref,seed,shapes)
             if sizes and measured!=sizes:
                 raise ValueError("dictionary changed across batches")
             sizes=measured
             for row in table(records(Path(stem+".csv")),count,sizes):
-                writer.writerow((seed,*row) if args.confirm else row)
+                writer.writerow((seed,*row) if grouped else row)
     if args.compare:
         kind,seed,_,methods=CASES["diagonal"]
         pi=read_checks(args.compare.read_text(),kind,seed)
