@@ -192,7 +192,7 @@ __attribute__((section(".entry"))) u32 run(const byte *input, u32 len, byte *out
   const u32 *x = (const u32 *)input;
   u32 mode = x[0], m = x[1], k = x[2], n = x[3], reps = x[4];
   if (!m || !k || !n || m > 8192 || k > 8192 || n > 8192 || !reps || reps > 10000 || mode == 8 ||
-      mode > 10)
+      mode > 11)
     return 0;
   if (mode == 7 && len != 24 + (((m + 1) & ~1u) + ((n + 1) & ~1u)) * ((k + 3) & ~3u))
     return 0;
@@ -200,7 +200,7 @@ __attribute__((section(".entry"))) u32 run(const byte *input, u32 len, byte *out
     return 0;
   if ((mode < 4 || mode == 5 || mode >= 9) &&
       ((len & 3) || len < 24 + 4 * k * n ||
-       (mode != 3 && mode != 9 && len != 24 + 4 * (m * k + k * n))))
+       (mode != 3 && mode != 9 && mode != 11 && len != 24 + 4 * (m * k + k * n))))
     return 0;
   if ((unsigned long long)m * n * k * reps > 2000000000ULL)
     return 0;
@@ -209,6 +209,8 @@ __attribute__((section(".entry"))) u32 run(const byte *input, u32 len, byte *out
   float *c = (float *)(output + 16);
   u32 t = NOW;
   for (u32 i = 0; i < reps; i++) {
+    if (mode == 11 && !patched(c, (const u32 *)a, (const u32 *)(input + len), b, m, k, n))
+      return 0;
     if (mode == 9 && !fused(c, (const u32 *)a, (const u32 *)(input + len), b, m, k, n))
       return 0;
     if (mode == 10)
@@ -231,7 +233,7 @@ __attribute__((section(".entry"))) u32 run(const byte *input, u32 len, byte *out
   res[0] = NOW - t;
   res[1] = reps;
   res[2] = 0;
-  res[3] = 7;
+  res[3] = 8;
   for (u32 i = 0; i < m * n; i++)
     res[2] = res[2] * 31 + res[4 + i];
   return x[5] ? 16 : 16 + 4 * m * n;

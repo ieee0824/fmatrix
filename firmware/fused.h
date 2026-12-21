@@ -120,3 +120,39 @@ static int fused(float *c, const u32 *src, const u32 *end, const float *b, u32 m
   }
   return src == end;
 }
+
+// Sparse corrections are (row << 16 | column, delta bits). The dense
+// 8-column fragment of B is read directly. No original A is reconstructed.
+static int patched(float *c, const u32 *src, const u32 *end, const float *b, u32 m, u32 k, u32 n) {
+  if (src == end)
+    return 0;
+  u32 bytes = *src++;
+  if ((bytes & 3) || bytes / 4 > (u32)(end - src))
+    return 0;
+  const u32 *corr = src + bytes / 4;
+  if (((end - corr) & 1) || !fused(c, src, corr, b, m, k, n))
+    return 0;
+  for (; corr < end; corr += 2) {
+    u32 i = corr[0] >> 16, l = corr[0] & 65535;
+    if (i >= m || l >= k)
+      return 0;
+    union {
+      u32 u;
+      float f;
+    } s = {corr[1]};
+    u32 j = 0;
+    for (; j + 8 <= n; j += 8) {
+      __asm__ volatile(
+          "vldmia %1,{s0-s7}\nvldmia %0,{s8-s15}\n"
+          "vmla.f32 s8,s0,%2\nvmla.f32 s9,s1,%2\nvmla.f32 s10,s2,%2\nvmla.f32 s11,s3,%2\n"
+          "vmla.f32 s12,s4,%2\nvmla.f32 s13,s5,%2\nvmla.f32 s14,s6,%2\nvmla.f32 s15,s7,%2\n"
+          "vstmia %0,{s8-s15}" ::"r"(c + i * n + j),
+          "r"(b + l * n + j), "t"(s.f)
+          : "memory", "s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "s9", "s10", "s11",
+            "s12", "s13", "s14", "s15");
+    }
+    for (; j < n; j++)
+      c[i * n + j] += s.f * b[l * n + j];
+  }
+  return 1;
+}
