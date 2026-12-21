@@ -18,7 +18,7 @@ else
 fi
 methods=mul,accelerate,affine8,affine8-cold,csr8,csr8-cold,tile8-16,tile8,tile8-cold,tile8-64,tile8-128,tile8-separate
 if [ "${PAIRS:-0}" = 1 ]; then
- methods=mul,accelerate,affine8,csr8,tile8,tile8-64,tile8-128,pair8-full,pair8,pair8-cold
+ methods=mul,accelerate,affine8,csr8,tile8,tile8-64,tile8-128,pair8-full,pair8,pair8-cold,pair8-match,pair8-match-cold
 fi
 for name do
  build/image-bench -kind "$name" -seed 71 -only "$methods" \

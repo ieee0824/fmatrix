@@ -14,7 +14,7 @@ var modes = map[string]uint32{
 	"dsp-slab": 21, "scaled8-slab": 22, "adaptive24": 23,
 	"row16": 24, "literal-row16": 24, "row16-combined": 25, "ternary": 26, "signs": 27, "affine8": 29, "affine8-slab": 30,
 	"csr8": 31, "tile8": 32, "tile8-16": 32, "tile8-64": 32, "tile8-128": 32, "tile8-separate": 32,
-	"pair8": 33, "pair8-full": 34,
+	"pair8": 33, "pair8-full": 34, "pair8-match": 33,
 	"scalar4": 35, "vector4": 36, "scalar4-24": 37, "vector4-24": 38,
 }
 
@@ -31,11 +31,16 @@ func (x problem) encode(name string, reps int) ([]byte, int, bool) {
 	m, k, n := x.m, x.k, x.n
 	req := words(id, uint32(m), uint32(k), uint32(n), uint32(reps), 0)
 	switch name {
-	case "pair8", "pair8-full":
-		pair, ok := fm.PackPairedBytes(x.a, x.b, m, k, n, true)
+	case "pair8", "pair8-full", "pair8-match":
+		pack := fm.PackPairedBytes
+		if name == "pair8-match" {
+			pack = fm.PackMatchedBytes
+		}
+		pair, ok := pack(x.a, x.b, m, k, n, true)
 		if !ok {
 			return nil, 0, false
 		}
+		le.PutUint32(req[8:], uint32(pair.WireDepth()))
 		return pair.AppendTo(req), pair.LeftBytes(), true
 	case "csr8":
 		pair, ok := fm.PackCSRBytes(x.a, x.b, m, k, n)
@@ -145,6 +150,20 @@ func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool)
 	case "compact":
 		format = "compact32"
 	case "auto", "memory":
+		// Thresholds from the v23 density sweep. Restrict the heuristic
+		// to sufficiently wide images; exact work does not imply exact time.
+		if format == "auto" && version >= 22 && min(x.m, x.n) >= 128 && x.k >= 64 {
+			if work, ok := fm.EstimateByteWork(x.a, x.b, x.m, x.k, x.n, true); ok {
+				preferCSR := 15*work.CSR <= work.Dense
+				preferPair := version >= 23 && 12*work.Paired <= work.Dense
+				if preferCSR && (!preferPair || 4*work.CSR <= 3*work.Paired) {
+					return x.chooseFor("csr8", version)
+				}
+				if preferPair {
+					return x.chooseFor("pair8", version)
+				}
+			}
+		}
 		dense := 24 + 4*(len(x.a)+len(x.b))
 		bestSize := dense
 		var best []byte
@@ -164,7 +183,7 @@ func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool)
 		}
 		candidates := []string{"signs", plain, combo, scaled, "affine8-slab", packed}
 		if format == "memory" {
-			candidates = append(candidates, "ternary", "patch", leftOnly, "pair8", "csr8", "tile8-128", "tile8-64", "tile8", "tile8-16")
+			candidates = append(candidates, "ternary", "patch", leftOnly, "pair8-match", "csr8", "tile8-128", "tile8-64", "tile8", "tile8-16")
 		}
 		for _, name := range candidates {
 			if version < minimumVersion(name) || name == scaled && selected == plain {
@@ -196,7 +215,7 @@ func (x problem) chooseFor(format string, version uint32) ([]byte, string, bool)
 			return best, selected, true
 		}
 		format = selected
-	case "stripe", "packed", "fused", "patch", "dsp", "adaptive", "wide", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "row16-combined", "ternary", "signs", "affine8", "affine8-slab", "csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate", "pair8", "pair8-full", "scalar4", "vector4", "scalar4-24", "vector4-24":
+	case "stripe", "packed", "fused", "patch", "dsp", "adaptive", "wide", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "row16-combined", "ternary", "signs", "affine8", "affine8-slab", "csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate", "pair8", "pair8-full", "pair8-match", "scalar4", "vector4", "scalar4-24", "vector4-24":
 	default:
 		return nil, "", false
 	}

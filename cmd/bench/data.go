@@ -146,6 +146,17 @@ func (p problem) images(list []method) []method {
 		method{"pair8-full", func() { bp.MulFull(p.c) }, 1},
 		method{"pair8-cold", func() { packedPairs().Mul(p.c) }, 1})
 
+	buildMatched := func() *fm.PairedBytes {
+		t, ok := fm.PackMatchedBytes(p.a, p.b, p.m, p.k, p.n, true)
+		if !ok {
+			panic("bad matched image input")
+		}
+		return t
+	}
+	match := buildMatched()
+	updates, _ := match.Updates()
+	fmt.Fprintf(os.Stderr, " pair8-match[%dB, order=%dB, updates=%d, depth=%d]", match.Bytes(), match.OrderBytes(), updates, match.WireDepth())
+	list = append(list, method{"pair8-match", func() { match.Mul(p.c) }, 1}, method{"pair8-match-cold", func() { buildMatched().Mul(p.c) }, 1})
 	type byteProduct interface {
 		Mul([]float32)
 		Bytes() int

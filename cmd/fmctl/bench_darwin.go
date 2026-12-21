@@ -25,7 +25,7 @@ var vocab = flag.Int("vocab", 8, "templates per group")
 var width = flag.Int("width", 32, "initial dictionary width for joined, fused, combined and row16")
 var span = flag.Int("span", 64, "columns per group")
 var methods = flag.String("only", "", "bench or large methods, separated by commas (run -help for details)")
-var benchNames = []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact", "vfp", "compact32", "dsp", "fused", "stripe", "patch", "literal-fused", "wide", "adaptive", "packed", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "literal-row16", "row16-combined", "ternary", "signs", "affine8", "affine8-slab", "csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate", "pair8", "pair8-full", "scalar4", "vector4", "scalar4-24", "vector4-24"}
+var benchNames = []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact", "vfp", "compact32", "dsp", "fused", "stripe", "patch", "literal-fused", "wide", "adaptive", "packed", "combined", "scaled8", "dsp-slab", "scaled8-slab", "adaptive24", "row16", "literal-row16", "row16-combined", "ternary", "signs", "affine8", "affine8-slab", "csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate", "pair8", "pair8-full", "pair8-match", "scalar4", "vector4", "scalar4-24", "vector4-24"}
 
 func selection(names []string, defaults string) ([]int, error) {
 	value := *methods

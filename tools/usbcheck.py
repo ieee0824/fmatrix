@@ -32,7 +32,7 @@ def connection(hardware, folder, client):
             yield run
 
 
-SPARSE = "csr8 tile8 tile8-16 tile8-64 tile8-128 tile8-separate pair8 pair8-full".split()
+SPARSE = "csr8 tile8 tile8-16 tile8-64 tile8-128 tile8-separate pair8 pair8-full pair8-match".split()
 
 
 def validate(run, folder, ternary, sparse=False):
@@ -79,6 +79,33 @@ def validate(run, folder, ternary, sparse=False):
                   f'bytes={rec["returned_bytes"]} exact={rec["verified_elements"]}', flush=True)
 
 
+def check_matching(run, folder):
+    # Disjoint supports in each original pair become fully overlapping
+    # after reordering. End with three all-zero coordinates.
+    m, k, n = 64, 7, 64
+    a = [float(200+l if l < 4 and i//32 == l%2 else 0) for i in range(m) for l in range(k)]
+    b = [a[j*k+l] for l in range(k) for j in range(n)]
+    for zero in (False, True):
+        if zero:
+            a, b = [0.0] * len(a), [0.0] * len(b)
+        for name, data in (("x", a), ("y", b)):
+            (folder/name).write_bytes(struct.pack(f"<{len(data)}f", *data))
+        ref = [sum(a[i*k+l]*b[l*n+j] for l in range(k)) for i in range(m) for j in range(n)]
+        for stream in (False, True):
+            out = folder / f"match-{zero}-{stream}.f32"
+            rec = json.loads(run("-m", str(m), "-k", str(k), "-n", str(n),
+                                 "-a", folder/"x", "-b", folder/"y", "-out", out,
+                                 "-format", "pair8-match", "-json", "-verify",
+                                 *(["-pack-output"] if stream else []), "mul").stdout)
+            if (rec["k"] != k or rec["wire_k"] != (1 if zero else 4)
+                    or rec["mode"] != 33 or rec["stream"] != stream
+                    or rec["verified_elements"] != m*n or rec["max_normalized_error"] != 0
+                    or out.read_bytes() != struct.pack(f"<{m*n}f", *ref)):
+                raise ValueError(rec)
+            print(f'PASS paired permutation k={k} wire_k={rec["wire_k"]} '
+                  f'return_packed={stream} exact={m*n}', flush=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hardware", action="store_true")
@@ -91,4 +118,5 @@ if __name__ == "__main__":
             validate(run, folder, False)
             validate(run, folder, True)
             validate(run, folder, False, True)
+            check_matching(run, folder)
     print(f"PASS all {len(FORMATS)+2+len(SPARSE)} selection modes with raw and compressed return paths")

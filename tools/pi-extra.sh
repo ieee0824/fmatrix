@@ -25,7 +25,7 @@ panels=stripe,packed,wide,adaptive,adaptive24
 bits=stripe,packed,dsp,dsp-slab,ternary,signs
 paired=stripe,packed,literal-fused,fused,literal-row16,row16
 quad=stripe,packed,adaptive24,scalar4,vector4,scalar4-24,vector4-24
-image=stripe,packed,scalar4,vector4,affine8-slab,csr8,pair8-full,pair8
+image=packed,scalar4,vector4,affine8-slab,csr8,pair8-full,pair8,pair8-match
 for name do
  case "$name" in
  ref-before|ref-after) profile random 91 128 packed 6 ;;

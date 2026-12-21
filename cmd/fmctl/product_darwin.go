@@ -17,7 +17,7 @@ var (
 	leftFile   = flag.String("a", "", "left matrix: raw little-endian float32")
 	rightFile  = flag.String("b", "", "right matrix: raw little-endian float32")
 	resultFile = flag.String("out", "", "result file, must not already exist")
-	format     = flag.String("format", "auto", "auto, memory, dense, stripe, dict, fused, combined, patch, compact, wide, adaptive, packed, dsp, scaled8, dsp-slab, scaled8-slab, adaptive24, row16, row16-combined, ternary, signs, affine8, affine8-slab, csr8, tile8, tile8-16, tile8-64, tile8-128, tile8-separate, pair8, pair8-full, scalar4, vector4, scalar4-24 or vector4-24")
+	format     = flag.String("format", "auto", "auto, memory, dense, stripe, dict, fused, combined, patch, compact, wide, adaptive, packed, dsp, scaled8, dsp-slab, scaled8-slab, adaptive24, row16, row16-combined, ternary, signs, affine8, affine8-slab, csr8, tile8, tile8-16, tile8-64, tile8-128, tile8-separate, pair8, pair8-full, pair8-match, scalar4, vector4, scalar4-24 or vector4-24")
 	validate   = flag.Bool("verify", false, "verify every result against float64 on the Mac")
 	jsonOutput = flag.Bool("json", false, "emit one JSON record for plan or mul")
 )
@@ -104,11 +104,16 @@ type productPlan struct {
 	Output  int    `json:"output_bytes"`
 	Stream  bool   `json:"stream"`
 	Fits    bool   `json:"fits"`
+	WireK   int    `json:"wire_k,omitempty"`
 }
 
 func (x problem) describe(req []byte, name string) productPlan {
+	wire := 0
+	if name == "pair8-match" {
+		wire = int(word(req, 2))
+	}
 	return productPlan{x.m, x.k, x.n, name, word(req, 0), 4 * (len(x.a) + len(x.b)), len(req) - 24,
-		4 * x.m * x.n, usesStream(len(req), x.m, x.k, x.n), len(req) <= 129<<20}
+		4 * x.m * x.n, usesStream(len(req), x.m, x.k, x.n), len(req) <= 129<<20, wire}
 }
 
 type productResult struct {
@@ -139,6 +144,9 @@ func plan() error {
 	} else {
 		fmt.Printf("format=%s mode=%d input=%d bytes encoded=%d bytes output=%d bytes saved=%.3f%% stream=%t fits=%t\n",
 			info.Format, info.Mode, info.Input, info.Encoded, info.Output, 100*float64(info.Input-info.Encoded)/float64(info.Input), info.Stream, info.Fits)
+		if info.WireK != 0 {
+			fmt.Printf("original_k=%d wire_k=%d\n", info.K, info.WireK)
+		}
 	}
 	if !info.Fits {
 		return fmt.Errorf("encoded request exceeds 129 MiB")
@@ -149,7 +157,7 @@ func minimumVersion(choice string) uint32 {
 	switch choice {
 	case "scalar4", "vector4", "scalar4-24", "vector4-24":
 		return 24
-	case "pair8", "pair8-full":
+	case "pair8", "pair8-full", "pair8-match":
 		return 23
 	case "csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate":
 		return 22

@@ -273,3 +273,69 @@ func TestQuadPayloadEquivalence(t *testing.T) {
 		}
 	}
 }
+
+func TestMatchWireDepthAndPlan(t *testing.T) {
+	const m, k, n = 64, 7, 64
+	x := problem{make([]float32, m*k), make([]float32, k*n), m, k, n, 64, 32}
+	for i := range m {
+		for l := range 4 {
+			if i/32 == l%2 {
+				x.a[i*k+l] = float32(200 + l)
+				x.b[l*n+i] = float32(200 + l)
+			}
+		}
+	}
+	req, name, ok := x.choose("pair8-match")
+	if !ok || name != "pair8-match" || word(req, 0) != 33 || word(req, 2) != 4 || minimumVersion(name) != 23 {
+		t.Fatal(name, ok)
+	}
+	plan := x.describe(req, name)
+	if plan.K != k || plan.WireK != 4 || plan.Input != 4*(m+n)*k || plan.Encoded != len(req)-24 {
+		t.Fatal(plan)
+	}
+	if _, old, ok := x.chooseFor("memory", 22); !ok || minimumVersion(old) > 22 {
+		t.Fatal("old firmware", old)
+	}
+	if r, n, ok := x.choose("memory"); !ok || len(r) > len(req) {
+		t.Fatal(n, len(r), len(req))
+	}
+}
+
+func TestAutoSparseWork(t *testing.T) {
+	const m, k, n = 128, 128, 128
+	x := problem{make([]float32, m*k), make([]float32, k*n), m, k, n, 64, 32}
+	check := func(v uint32, want string) {
+		req, name, ok := x.chooseFor("auto", v)
+		if !ok || name != want || minimumVersion(name) > v || word(req, 0) != modes[want] {
+			t.Fatal(v, name, want)
+		}
+	}
+	for i := range m {
+		x.a[i*k+i] = 255
+		x.b[i*n+i] = 254
+	}
+	check(22, "csr8")
+	check(23, "csr8")
+	// Co-located nonzeros, with a symmetric prefix.
+	for i := range m {
+		for l := range k {
+			value := float32(0)
+			if (i+7*(l/2))%3 == 0 {
+				value = float32(130 + (i+l)%125)
+			}
+			x.a[i*k+l] = value
+			x.b[l*n+i] = value
+		}
+	}
+	check(23, "pair8")
+	if _, name, ok := x.chooseFor("auto", 22); !ok || minimumVersion(name) > 22 {
+		t.Fatal(name)
+	}
+	for i := range x.a {
+		x.a[i] = float32((i*41+i/127*17)%255 + 1)
+		x.b[i] = float32((i*29+i/113*43)%255 + 1)
+	}
+	if _, name, ok := x.chooseFor("auto", 23); !ok || name == "csr8" || name == "pair8" {
+		t.Fatal(name)
+	}
+}
