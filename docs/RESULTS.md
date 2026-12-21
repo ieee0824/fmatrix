@@ -22,7 +22,7 @@
 - Piの `bench` では `gain` は一様乱数で作った代表行の倍率違い、`repeat` は完全一致のみ、`noisy` は `gain` の約1%を変更、`random` は両辺とも区間 [−1,1) の乱数。`int8` は左辺だけ整数、`bytes` は両辺とも符号付きバイトで表現できる整数。`gain` と `large` は値の分布が異なる。同じ辺長でも時間を別系列間で直接割らない。
 - `digits` は E. Alpaydin と C. Kaynak による [Optical Recognition of Handwritten Digits](https://doi.org/10.24432/C50P49)（UCI Machine Learning Repository、1998、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。[配布元](https://archive.ics.uci.edu/dataset/80/optical+recognition+of+handwritten+digits) の `optdigits.tes` をファイル順に読み、ラベルを除いた8×8画素の特徴量を行とした。Aは先頭m行、Bは先頭n行を転置したもの。正規化や量子化なし。Cは画像どうしの内積の表で、分類精度の測定ではない。ファイル本体はGit管理外。取得時にSHA-256を照合する。
 - `chess` は Alen Shapiro（1983）の [Chess (King-Rook vs. King-Pawn)](https://doi.org/10.24432/C5DK5C)（UCI Machine Learning Repository、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。[配布元](https://archive.ics.uci.edu/dataset/22/chess%2Bking%2Brook%2Bvs%2Bking%2Bpawn%29%2B) のメタデータは35特徴と表示されるが、[付属の仕様](https://archive.ics.uci.edu/ml/machine-learning-databases/chess/king-rook-vs-king-pawn/kr-vs-kp.names) と実データは36特徴と結果ラベルの37列。3,196局面をファイル順に読み、ラベルは除外した。二値の項目は文字順に−1と+1、15番目の三値の項目は b, n, w を −1, 0, +1 に変換。これは比較のために選んだ数値化で、局面評価や分類の検証はしていない。Bは先頭n局面の転置。`chess-linear` はAだけを実データとし、Bに一様乱数を使用する。ファイルの取得時と読み込み時にSHA-256を照合する。
-- `mnist` は [LeCun、Cortes、Burges のMNIST](https://www.lri.fr/~marc/Master2/MNIST_doc.pdf) からテスト用の画像1万枚のみを取得した。[TensorFlow Datasets が使うファイルとSHA-256](https://github.com/tensorflow/datasets/blob/master/tensorflow_datasets/url_checksums/mnist.txt) を照合し、配布順の28×28画素を0〜255のままFP32にした。Aの各行に先頭m枚、Bの各列に先頭n枚を使用する。ラベルは使用していない。先頭1,024枚の非ゼロ率は18.14%。127より大きい奇数の画素が51,665個あり、2のべき乗で割るだけでは符号付きバイトに可逆に収まらない。
+- `mnist` は [LeCun、Cortes、Burges のMNIST](https://www.lri.fr/~marc/Master2/MNIST_doc.pdf) からテスト用の画像1万枚のみを取得した。[TensorFlow Datasets が使うファイルとSHA-256](https://github.com/tensorflow/datasets/blob/master/tensorflow_datasets/url_checksums/mnist.txt) を照合し、配布順の28×28画素を0〜255のままFP32にした。Aの各行に先頭m枚、Bの各列に先頭n枚を使用する。ラベルは使用していない。異なる画像を使う `mnist-cross` はBに先頭m枚の直後のn枚を使う。先頭1,024枚の非ゼロ率は18.14%。127より大きい奇数の画素が51,665個あり、2のべき乗で割るだけでは符号付きバイトに可逆に収まらない。
 
 ## 小さいと効果が出ないか
 
@@ -77,11 +77,62 @@
 
 一様乱数はGoの生成方法による共通の刻みがあり、約24.2%縮む。指数が−54〜54、仮数部23ビットと符号を独立に生成する `spread` は約2.0%しか縮まない。どちらも従来の `adaptive` の復元コストのため計算だけでは遅くなった。後二つは `dsp`。手書き数字は全460,032要素がFP64と一致した。
 
+## 第20版での同一入力の比較
+
+PiのRAMに圧縮済み入力を置いたときの積を比較した。AとBの格納量に計算要求のヘッダ24 Bと出力Cは含めない。比較対象は各形状で中央値が最小の非圧縮実装。測定順は2巡ごとに反転させ、以下の比率は同じ巡の時間比の中央値である。
+
+### 辞書を読む順序と入力の反復
+
+[512角の反復入力](../results/pi-v20-gain.csv)、各6巡。AとB各1 MiB。先頭2行と下の完全一致辞書は、効果を切り分けるための対照を含む。
+
+| 方式 | AとBの合計 | 積 | L1データミス数 | 対非圧縮 |
+|---|---:|---:|---:|---:|
+| 非圧縮256列 `packed` | 2,097,152 B | 516.005 ms | 2,244,043 | 1.00倍 |
+| 完全一致 `literal-fused` | 1,196,096 B | 107.093 ms | 582,809 | 4.82倍 |
+| 完全一致 `literal-row16` | 1,187,888 B | 104.864 ms | 550,325 | 4.92倍 |
+| 倍率共有 `fused` | 1,081,408 B | 32.189 ms | 198,343 | 16.03倍 |
+| 倍率共有 `row16` | 1,073,188 B | 27.400 ms | 126,291 | 18.83倍 |
+| 両辺圧縮 `combined` | 827,460 B | 44.398 ms | 236,483 | 11.62倍 |
+| 両辺圧縮 `row16-combined` | 819,240 B | 39.671 ms | 156,822 | 13.01倍 |
+
+`fused` と `row16` は同じ代表行から同じ数の部分積を計算する。参照幅と配置を変えてミス数が約36%、積の時間が約15%減った。768角では `row16` は左辺を2,359,296 Bから43,060 Bにして77.014 ms、両辺を圧縮すると合計1,830,968 Bで103.010 ms。[左辺の約1%を変更した512角](../results/pi-v20-noisy.csv)では1組128代表の上限を超えた。`patch` は合計1,106,220 B、80.946 msで非圧縮の6.37倍。
+
+### 反復に頼らない圧縮
+
+| 入力 | 圧縮方式 | A+BのFP32 | 圧縮後 | 非圧縮 | 圧縮後の積 | 対非圧縮 |
+|---|---|---:|---:|---:|---:|---:|
+| [フルランク512角](../results/pi-v20-axes.csv) | scaled8-slab | 2,097,152 B | 527,360 B | 515.787 ms | 370.793 ms | 1.391倍 |
+| [フルランク768角](../results/pi-v20-axes.csv) | scaled8-slab | 4,718,592 B | 1,184,256 B | 1,722.850 ms | 1,238.515 ms | 1.391倍 |
+| [整数512角](../results/pi-v20-bytes.csv) | dsp-slab | 2,097,152 B | 524,288 B | 515.800 ms | 356.938 ms | 1.445倍 |
+| [一様乱数512角](../results/pi-v20-random.csv) | adaptive24 | 2,097,152 B | 1,589,252 B | 515.797 ms | 520.901 ms | 0.990倍 |
+| [指数範囲が広い512角](../results/pi-v20-spread.csv) | adaptive24 | 2,097,152 B | 2,056,196 B | 515.948 ms | 538.057 ms | 0.959倍 |
+
+各6巡、整数のみ8巡。[フルランクの構成と計算の仕組み](AXES.md)を参照。512角のL1データミスは非圧縮の2,242,515回、同じ整数表現を毎回符号拡張する `scaled8` の1,019,753回に対して、右辺の展開を使い回す `scaled8-slab` は834,409回。同じデータ量の `scaled8` は427.132 msだった。
+
+一様乱数での従来の `adaptive` は541.197 ms。復元ループを変えて20.296 ms短縮したが、非圧縮より約1%遅い。指数が広い場合は格納量自体も約2%しか減らず、圧縮が有利な範囲には限りがある。
+
+### 実データの内積と符号の分布
+
+| 入力 | 圧縮方式 | A+BのFP32 | 圧縮後 | 非圧縮 | 圧縮後の積 | 対非圧縮 |
+|---|---|---:|---:|---:|---:|---:|
+| [手書き数字 1797×64×256](../results/pi-v20-digits.csv) | dsp-slab | 525,568 B | 131,456 B | 112.400 ms | 68.861 ms | 1.632倍 |
+| [同じ数字の両辺を1/16倍](../results/pi-v20-pixels.csv) | scaled8-slab | 525,568 B | 135,692 B | 112.386 ms | 92.757 ms | 1.211倍 |
+| [手書き数字 1797×64×1797](../results/pi-v20-digits-full.csv) | dsp-slab | 920,064 B | 230,144 B | 818.766 ms | 482.035 ms | 1.699倍 |
+| [チェス 3196×36×256](../results/pi-v20-chess.csv) | signs | 497,088 B | 27,628 B | 129.443 ms | 85.648 ms | 1.511倍 |
+| 同じチェス | row16-combined | 497,088 B | 39,916 B | 129.443 ms | 72.992 ms | 1.774倍 |
+| 同じチェス | row16 | 497,088 B | 73,296 B | 129.443 ms | 72.849 ms | 1.777倍 |
+
+各8巡。チェスは9列ごとに処理した。格納量が最小の `signs` と時間が最小の `row16` が異なる。[右辺だけ一様乱数に変更](../results/pi-v20-chess-linear.csv)すると、完全一致の16ビット参照で72.804 ms、倍率共有で72.847 msだった。チェスでは元から同じ部分行が多く、倍率共有による追加の短縮は見られない。
+
+512角で各座標が[二値](../results/pi-v20-binary.csv)のとき、`signs` は2,097,152 Bを65,604 Bに圧縮、積は212.508 msで2.43倍。内積の[1項だけ三値](../results/pi-v20-mixed.csv)は69,700 Bで227.221 ms、2.27倍。一方[全項が三値](../results/pi-v20-ternary.csv)だと、ゼロの位置をまとめるための情報が増えて131,140 Bで366.600 ms。二つのビット面をそのまま持つ `ternary` は131,072 Bで363.777 ms、バイトの `dsp-slab` は524,288 Bで356.956 msだった。
+
 ## 負荷の影響をどう見分けたか
 
 **Zero側**では、[再接続直後](../results/pi-v14-random.csv) の256角と512角の間でPMUのサイクル数を時間で割った値が約1,000から700サイクル/µsに下がった。[同じシードで再測定](../results/pi-v14-random-steady.csv)した256角の `packed` は47.238 msから67.351 msへ変わったが、サイクル数は47.238百万と47.146百万で差が約0.2%。`adaptive` の対照比は0.9397倍と0.9388倍だった。クロック変化の原因は特定していない。絶対時間の差だけなら大きな性能低下と解釈し得る例である。
 
 [2048角・4096角の計測前後](../results/v14-controls.txt)には、同じ入力CRCの128角でそれぞれ6巡の参照積を測った。所要時間の中央値は8.876 msと8.860 ms、PMUで見たサイクル/µsの中央値は700.030と700.026。間の約73分間で前後の時間差は0.18%。4096角の6巡で最大時間を最小時間で割った値は、圧縮込みの倍率共有で1.0000815、非圧縮256列で1.0003074。試験中のクロックや温度を連続して測ったわけではない。
+
+第20版の約19分の試験では[直前](../results/pi-v20-ref-before.csv) 8.780 ms、[直後](../results/pi-v20-ref-after.csv) 8.785 msで約0.057%の差。計時した2,262件すべてでPMUが有効で、同じ巡の非圧縮とのサイクル/µsの差も2%以内だった。[入力送信中に1回だけ再送](../results/pi-v20-random.log)した。Pi側の計時区間には含まれない。
 
 **Mac側**でも[初回](../results/m2-gain.csv) の1024×1024×512で `joined` は1,272 µsだったが、[反復](../results/m2-repeat-gain.csv) は378 µs。前後の基準処理が安定した回は2/12から11/12に増えた。対Accelerate比は全回で2.092倍と1.963倍、安定した回に限ると1.951倍と1.962倍。初回の方は安定した回が少なく誤差が大きい。安定した回だけを抜き出した値は補助情報にとどめる。
 
@@ -92,6 +143,8 @@
 - [10 KiBの作業配列で計算する版](../results/m2-row16.csv) は、2048×2048×512で16ビット辞書の積が2.199 ms、Accelerate 3.567 ms、より大きい中間表を許す `joined` 1.233 ms。Aの格納量は元の16 MiBから16ビット辞書で196,680 B。比較用 [SIMD追加前](../results/m2-row16-base.csv) の16ビット版は11.973 ms。別の計測回のため比率を主結果に含めない。
 - [フルランクの合成行列1024角](../results/m2-axes.csv) では、両入力が8,388,608 Bから2,103,296 Bになった。Goの通常積20.797 ms、[3方向に倍率を分ける方式](AXES.md) は圧縮後5.945 ms、圧縮込み15.486 ms、Accelerateは1.555 ms。候補生成の導入前は[圧縮込み43.05 ms](../results/m2-axes-base.csv)。同一シードの行列で、各16巡を比較した。
 - [UCIチェスの3196×36×256](../results/m2-chess.csv) は16巡でAccelerate 0.0738 ms、倍率付き辞書0.172 ms、整数バイト0.303 ms、符号ビット `signs` 0.373 ms、Goの通常積0.648 ms。符号ビットの積は[NEON追加前](../results/m2-chess-base.csv) の4.459 msより短いが、圧縮を毎回行うと0.926 ms。対Accelerate比は圧縮済みで0.201倍、基準処理が安定した14巡でも0.201倍だった。
+
+- [MNISTの1024×784×1024](../results/m2-mnist.csv) は12巡でAccelerate 1.223 ms、Goの `affine8` が圧縮済み6.097 ms、圧縮込み9.970 ms、通常積16.314 ms、幅64の疎な外積34.649 ms、CSR 66.638 ms。[順序を逆にした再試験](../results/m2-repeat-mnist.csv)でAccelerate 1.239 ms、圧縮済みの `affine8` は6.275 ms。[異なる画像どうしの積](../results/m2-mnist-cross.csv)はAccelerate 1.648 ms、`affine8` が7.773 ms、[逆順の再試験](../results/m2-repeat-mnist-cross.csv)は1.215 msと6.074 ms。別の試験時刻の絶対時間は大きく動いた。同じ巡の比率はそれぞれ0.225倍と0.202倍、前後の基準で安定した各6巡に限ると0.217倍と0.202倍。
 
 ## USBでファイルを渡す
 
@@ -122,11 +175,12 @@ PMUを使った場合、両方式のカウンターが有効な巡で `paired_cy
 sh tools/results.sh
 ```
 
-Macで計測し直す場合は `sh tools/m2.sh`、`sh tools/m2-axes.sh`、`sh tools/m2-row16.sh`、`sh tools/m2-chess.sh`。他の負荷の高い処理と同時に走らせると壁時計時間が大きく変わる。実機では[接続方法](DEVICE.md)を確認した後、以下のように入力・方式を選ぶ。同時に複数のコマンドを送らない。
+Macで計測し直す場合は `sh tools/m2.sh`、`sh tools/m2-axes.sh`、`sh tools/m2-row16.sh`、`sh tools/m2-chess.sh`、`sh tools/m2-mnist.sh`。他の負荷の高い処理と同時に走らせると壁時計時間が大きく変わる。実機では[接続方法](DEVICE.md)を確認した後、以下のように入力・方式を選ぶ。同時に複数のコマンドを送らない。
 
 ```sh
 sh tools/optdigits.sh
 sh tools/chess.sh
+sh tools/mnist.sh
 sh tools/pi.sh build/example-pi random-steady spread bytes digits
 sh tools/pi.sh build/example-pi size narrow wide
 sh tools/pi-extra.sh build/example-v19 axes gain chess pixels
