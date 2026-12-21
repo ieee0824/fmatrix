@@ -82,6 +82,28 @@ func TestColumnRejections(t *testing.T) {
 	}
 }
 
+func TestTileShape(t *testing.T) {
+	for _, tc := range []struct{ m, k, n, h, w, height, width int }{
+		{8192, 8192, 8192, 2048, 2048, 2048, 2048},
+		{8192, 8192, 8192, 0, 1024, 8192, 1024},
+		{8192, 8192, 8192, 1024, 0, 1024, 8192},
+		{7, 9, 11, 13, 15, 7, 11},
+	} {
+		h, w, err := tileShape(tc.m, tc.k, tc.n, tc.h, tc.w)
+		if err != nil || h != tc.height || w != tc.width {
+			t.Fatal(tc, h, w, err)
+		}
+	}
+	for _, hw := range [][2]int{{0, 0}, {-1, 1}, {1, -1}, {0, 1025}, {1025, 0}, {1, 8193}} {
+		if _, _, err := tileShape(8192, 8192, 8192, hw[0], hw[1]); err == nil {
+			t.Fatal(hw)
+		}
+	}
+	if _, _, err := tileShape(8192, 1, 8192, 4096, 4097); err == nil {
+		t.Fatal("accepted more than 64 MiB of output")
+	}
+}
+
 func TestReusedLeftEncoding(t *testing.T) {
 	const m, k, n = 137, 129, 37
 	a, b := matrixinput.Diagonal(m, k, n, rand.New(rand.NewPCG(2011, 9)))
@@ -145,6 +167,48 @@ func TestTiledFileCommitAndFailure(t *testing.T) {
 		}
 		if parts, err := filepath.Glob(filepath.Join(dir, ".fmtiles-*")); err != nil || len(parts) != 0 {
 			t.Fatal(parts, err)
+		}
+	}
+}
+
+func TestGridReassemblyAndVersionChange(t *testing.T) {
+	m, k, n, h, w, f := *rows, *depth, *cols, *tileRows, *tileCols, *format
+	af, bf, cf, verify, rtime := *leftFile, *rightFile, *resultFile, *validate, readLimit
+	defer func() {
+		*rows, *depth, *cols, *tileRows, *tileCols, *format = m, k, n, h, w, f
+		*leftFile, *rightFile, *resultFile, *validate, readLimit = af, bf, cf, verify, rtime
+	}()
+	dir := t.TempDir()
+	*rows, *depth, *cols, *tileRows, *tileCols, *format, *validate = 2, 2, 3, 1, 2, "packed", true
+	*leftFile, *rightFile, *resultFile = filepath.Join(dir, "a"), filepath.Join(dir, "b"), filepath.Join(dir, "c")
+	a, b := []float32{1, 2, -3, 4}, []float32{5, 6, 7, 8, 9, 10}
+	for file, data := range map[string][]float32{*leftFile: a, *rightFile: b} {
+		if err := os.WriteFile(file, floats(nil, data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	frame := func(data []byte) []byte {
+		return append(words(0x31584d46, 0, uint32(len(data)), crc32.ChecksumIEEE(data)), data...)
+	}
+	for _, change := range []bool{true, false} {
+		var wire []byte
+		for i, c := range [][]float32{{21, 24}, {27}, {17, 18}, {19}} {
+			version := uint32(27)
+			if i >= 2 && change {
+				version = 25
+			}
+			wire = append(wire, frame(words(uint32(24+4*(2+2*len(c)))))...)
+			wire = append(wire, frame(floats(words(5, 1, 0, version), c))...)
+		}
+		port := &fakePort{Reader: bytes.NewReader(wire)}
+		err := product(port)
+		buf, read := os.ReadFile(*resultFile)
+		if change {
+			if err == nil || !strings.Contains(err.Error(), "application changed") || !os.IsNotExist(read) {
+				t.Fatal(err, read)
+			}
+		} else if err != nil || read != nil || !bytes.Equal(buf, floats(nil, []float32{21, 24, 27, 17, 18, 19})) {
+			t.Fatal(err, read)
 		}
 	}
 }

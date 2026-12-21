@@ -23,6 +23,8 @@ PARTS = ("first_column", "m", "k", "n", "format", "mode", "input_bytes",
 
 
 def plan(rec):
+    if any(part.get("first_row", 0) for part in rec["tiles"]):
+        raise ValueError("unexpected row split")
     out = {k: rec[k] for k in TOTALS}
     tiles = out["tiles"] = [{k: part[k] for k in PARTS} for part in rec["tiles"]]
     if [part["first_column"] for part in tiles] != list(range(0, N, W)):

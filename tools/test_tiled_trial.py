@@ -40,7 +40,7 @@ class TestTiledTrial(unittest.TestCase):
 
     def test_bad_last_tile(self):
         for field, value in (("utc", self.r["tiles"][0]["utc"]), ("checksum", "00000000"),
-                             ("first_column", 1), ("mode", 53), ("verified_elements", 0),
+                             ("first_column", 1), ("first_row", 1), ("mode", 53), ("verified_elements", 0),
                              ("max_normalized_error", 0.000001), ("different_from_rounded_fp64", 1),
                              ("version", 25), ("verifier", ""), ("upload_ns", 10**9),
                              ("packed_chunks", 0), ("returned_bytes", 0), ("encoded_bytes", 0)):

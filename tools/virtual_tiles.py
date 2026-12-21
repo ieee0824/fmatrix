@@ -26,28 +26,35 @@ def verify(client, generator):
         ref = pack(f"<{m*n}f",*(sum(a[i*k+p]*b[p*n+j] for p in range(k))
                                 for i in range(m) for j in range(n)))
         with board(image,client=client) as run:
-            for method,width,packed in [("packed",0,False),("patch16-combined",8,True),
-                                        ("patch16",17,False),("row16-combined",19,True),
-                                        ("memory",24,False),("auto",36,True)]:
-                dest = root/f"{method}.f32"
+            for method,height,width,packed in [
+                    ("packed",0,0,False),("patch16-combined",0,8,True),
+                    ("patch16",0,17,False),("row16-combined",0,19,True),
+                    ("memory",0,24,False),("auto",0,36,True),
+                    ("vector4-w32h128",37,0,False),("panel4-24",47,13,True),
+                    ("patch16-combined",68,19,True),("auto",65,18,False)]:
+                dest = root/f"{method}-{height}-{width}.f32"
                 record = json.loads(run(*shape, "-format",method,"-a",x,"-b",y,
+                                        "-tile-rows",str(height),
                                         "-tile-cols",str(width),"-out",dest,"-json","-verify",
                                         *(["-pack-output"] if packed else []),"mul").stdout)
                 assert dest.read_bytes() == ref
                 assert record["verified_elements"] == m*n
-                if width:
+                if width or height:
+                    h,w = height or m,width or n
                     assert record["output_sha256"] == hashlib.sha256(ref).hexdigest()
-                    assert record["max_product_bytes"] == 4*m*width
+                    assert record["max_product_bytes"] == 4*h*w
                     parts = record["tiles"]
-                    assert [r["first_column"] for r in parts] == list(range(0,n,width))
-                    assert [r["n"] for r in parts] == [min(width,n-j) for j in range(0,n,width)]
+                    assert [(r.get("first_row",0),r["first_column"],r["m"],r["n"]) for r in parts] == [
+                        (i,j,min(h,m-i),min(w,n-j)) for i in range(0,m,h) for j in range(0,n,w)]
+                    assert record["max_request_plus_product_bytes"] == max(
+                        r["encoded_bytes"]+24+r["output_bytes"] for r in parts)
                     for r in parts:
-                        assert r["verified_elements"] == m*r["n"] and r["version"] == 27
+                        assert r["verified_elements"] == r["m"]*r["n"] and r["version"] == 27
                         assert r["max_normalized_error"] == 0 and r["different_from_rounded_fp64"] == 0
                         assert r["stream"] == packed and r["verifier"] == "go-fp64"
                     for key in ("encoded_bytes", "returned_bytes", "device_us", "transfer_compute_ns"):
                         assert record[key] == sum(r[key] for r in parts)
-                print(f"PASS {method} {m}x{k}x{n} width={width} return_packed={packed} exact={m*n}",flush=True)
+                print(f"PASS {method} {m}x{k}x{n} height={height} width={width} return_packed={packed} exact={m*n}",flush=True)
         print("PASS virtual SD and UART, all assembled products matched independent integer sums")
 
 

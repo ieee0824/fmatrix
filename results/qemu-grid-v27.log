@@ -1,0 +1,11 @@
+PASS packed 131x129x37 height=0 width=0 return_packed=False exact=4847
+PASS patch16-combined 131x129x37 height=0 width=8 return_packed=True exact=4847
+PASS patch16 131x129x37 height=0 width=17 return_packed=False exact=4847
+PASS row16-combined 131x129x37 height=0 width=19 return_packed=True exact=4847
+PASS memory 131x129x37 height=0 width=24 return_packed=False exact=4847
+PASS auto 131x129x37 height=0 width=36 return_packed=True exact=4847
+PASS vector4-w32h128 131x129x37 height=37 width=0 return_packed=False exact=4847
+PASS panel4-24 131x129x37 height=47 width=13 return_packed=True exact=4847
+PASS patch16-combined 131x129x37 height=68 width=19 return_packed=True exact=4847
+PASS auto 131x129x37 height=65 width=18 return_packed=False exact=4847
+PASS virtual SD and UART, all assembled products matched independent integer sums

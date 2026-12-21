@@ -14,8 +14,12 @@ import (
 )
 
 var tileCols = flag.Int("tile-cols", 0, "split file products into this many output columns per USB request")
+var tileRows = flag.Int("tile-rows", 0, "split file products into this many output rows per USB request")
+
+func tiled() bool { return *tileCols != 0 || *tileRows != 0 }
 
 type tileProduct struct {
+	Row   int `json:"first_row,omitempty"`
 	Start int `json:"first_column"`
 	productResult
 }
@@ -54,7 +58,7 @@ func readColumns(r io.ReaderAt, k, n, start, width int) ([]float32, error) {
 		for j := range width {
 			u := word(buf, j)
 			if u&0x7fffffff >= 0x7f800000 || u&0x7fffffff != 0 && u&0x7f800000 == 0 {
-				return nil, fmt.Errorf("right matrix[%d]: use finite normal floats or zero", i*n+start+j)
+				return nil, fmt.Errorf("input window[%d]: use finite normal floats or zero", i*n+start+j)
 			}
 			b[i*width+j] = math.Float32frombits(u)
 		}
@@ -134,31 +138,75 @@ func publishTiles(f *os.File, name string, size int) (string, error) {
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }
 
+type inputFile struct {
+	*os.File
+	before os.FileInfo
+}
+
+func openInput(name string, count int) (inputFile, error) {
+	f, err := os.Open(name)
+	if err != nil {
+		return inputFile{}, err
+	}
+	info, err := f.Stat()
+	if err == nil && (!info.Mode().IsRegular() || info.Size() != 4*int64(count)) {
+		err = fmt.Errorf("%s: expected regular file of %d bytes", name, 4*count)
+	}
+	if err != nil {
+		f.Close()
+		return inputFile{}, err
+	}
+	return inputFile{f, info}, nil
+}
+
+func (f inputFile) unchanged() error {
+	info, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	if info.Size() != f.before.Size() || !info.ModTime().Equal(f.before.ModTime()) {
+		return fmt.Errorf("%s changed during product", f.Name())
+	}
+	return nil
+}
+
+func tileShape(m, k, n, h, w int) (int, int, error) {
+	if min(m, k, n) < 1 || min(h, w) < 0 || max(m, k, n, h, w) > 8192 {
+		return 0, 0, fmt.Errorf("check dimensions (1..8192) and tile sizes (0..8192)")
+	}
+	if h == 0 || h > m {
+		h = m
+	}
+	if w == 0 || w > n {
+		w = n
+	}
+	if h*k*w > 1<<36 || h*w > 1<<24 {
+		return 0, 0, fmt.Errorf("a tile exceeds device limits, reduce -tile-rows or use -tile-cols %d or smaller", min((1<<36)/(h*k), (1<<24)/h))
+	}
+	return h, w, nil
+}
+
+// Keep the whole inner dimension in every request. Each result is
+// produced once, with no host accumulation of FP32 partial sums.
 func tiledProduct(p io.ReadWriter) error {
-	m, k, n, size := *rows, *depth, *cols, *tileCols
-	if min(m, k, n, size, *span, *width) < 1 || max(m, k, n, size, *span, *width) > 8192 {
-		return fmt.Errorf("check dimensions, -tile-cols, -width and -span (1..8192)")
-	}
-	size = min(size, n)
-	if m*k*size > 1<<36 || m*size > 1<<24 {
-		return fmt.Errorf("a tile exceeds device limits, use -tile-cols %d or smaller", min((1<<36)/(m*k), (1<<24)/m))
-	}
-	a, err := readMatrix(*leftFile, m*k)
+	m, k, n := *rows, *depth, *cols
+	height, size, err := tileShape(m, k, n, *tileRows, *tileCols)
 	if err != nil {
 		return err
 	}
-	r, err := os.Open(*rightFile)
+	if min(*span, *width) < 1 || max(*span, *width) > 8192 {
+		return fmt.Errorf("check -width and -span (1..8192)")
+	}
+	left, err := openInput(*leftFile, m*k)
 	if err != nil {
 		return err
 	}
-	defer r.Close()
-	stat, err := r.Stat()
+	defer left.Close()
+	right, err := openInput(*rightFile, k*n)
 	if err != nil {
 		return err
 	}
-	if !stat.Mode().IsRegular() || stat.Size() != int64(4*k*n) {
-		return fmt.Errorf("right input must be a regular file of %d bytes", 4*k*n)
-	}
+	defer right.Close()
 	version, err := appVersion(p, *format)
 	if err != nil {
 		return err
@@ -173,15 +221,53 @@ func tiledProduct(p io.ReadWriter) error {
 		defer out.Close()
 	}
 	result := tiledResult{M: m, K: k, N: n, Input: 4 * k * (m + n), Output: 4 * m * n}
-	t := time.Now()
-	encode := tileEncoder(a, m, k, *format, version)
-	result.Prepare = time.Since(t)
-	for start := 0; start < n; start += size {
-		w := min(size, n-start)
-		phase("columns %d..%d of %d", start+1, start+w, n)
-		b, err := readColumns(r, k, n, start, w)
+	for row := 0; row < m; row += height {
+		h := min(height, m-row)
+		window := io.NewSectionReader(left, int64(4*row*k), int64(4*h*k))
+		a, err := readColumns(window, h, k, 0, k)
+		if err != nil {
+			return fmt.Errorf("left rows %d..%d: %w", row+1, row+h, err)
+		}
+		var dst io.WriterAt
+		if out != nil {
+			dst = io.NewOffsetWriter(out, int64(4*row*n))
+		}
+		if err := result.band(p, dst, right, a, row, h, size, version); err != nil {
+			return fmt.Errorf("rows %d..%d: %w", row+1, row+h, err)
+		}
+	}
+	for _, file := range []inputFile{left, right} {
+		if err := file.unchanged(); err != nil {
+			return err
+		}
+	}
+	if out != nil {
+		result.SHA256, err = publishTiles(out, *resultFile, result.Output)
 		if err != nil {
 			return err
+		}
+	}
+	if *jsonOutput {
+		return json.NewEncoder(os.Stdout).Encode(result)
+	}
+	fmt.Printf("tiles=%d input=%d bytes sent_payload=%d bytes output=%d bytes largest_request_plus_product=%d bytes\n", len(result.Tiles), result.Input, result.Encoded, result.Output, result.PeakData)
+	if p != nil {
+		fmt.Printf("Pi=%d us transfer+compute=%s verified=%d sha256=%s\n", result.DeviceUS, result.Elapsed, result.Verified, result.SHA256)
+	}
+	return nil
+}
+
+func (result *tiledResult) band(p io.ReadWriter, out io.WriterAt, r io.ReaderAt, a []float32, row, m, size int, version uint32) error {
+	k, n := result.K, result.N
+	t := time.Now()
+	encode := tileEncoder(a, m, k, *format, version)
+	result.Prepare += time.Since(t)
+	for start := 0; start < n; start += size {
+		w := min(size, n-start)
+		phase("rows %d..%d of %d, columns %d..%d of %d", row+1, row+m, result.M, start+1, start+w, n)
+		b, err := readColumns(r, k, n, start, w)
+		if err != nil {
+			return fmt.Errorf("right input: %w", err)
 		}
 		x := problem{a, b, m, k, w, *span, *width}
 		t = time.Now()
@@ -191,16 +277,16 @@ func tiledProduct(p io.ReadWriter) error {
 		}
 		plan := x.describe(req, choice)
 		if !plan.Fits {
-			return fmt.Errorf("columns %d..%d exceed 129 MiB, reduce -tile-cols or choose a smaller format", start+1, start+w)
+			return fmt.Errorf("columns %d..%d exceed 129 MiB, reduce -tile-rows or -tile-cols or choose a smaller format", start+1, start+w)
 		}
-		tile := tileProduct{Start: start, productResult: productResult{productPlan: plan, Prepare: time.Since(t)}}
+		tile := tileProduct{Row: row, Start: start, productResult: productResult{productPlan: plan, Prepare: time.Since(t)}}
 		if p != nil {
 			job := calculation{x, req, choice, tile.Prepare}
 			data, err := job.execute(p, &tile.productResult)
 			if err != nil {
 				return fmt.Errorf("columns %d..%d: %w", start+1, start+w, err)
 			}
-			if start > 0 && tile.Version != result.Tiles[0].Version {
+			if len(result.Tiles) > 0 && tile.Version != result.Tiles[0].Version {
 				return fmt.Errorf("application changed during product")
 			}
 			if err := putColumns(out, data, m, n, start, w); err != nil {
@@ -217,26 +303,6 @@ func tiledProduct(p io.ReadWriter) error {
 		result.PeakData = max(result.PeakData, len(req)+plan.Output)
 		result.Encoded += int64(plan.Encoded)
 		result.Prepare += tile.Prepare
-	}
-	end, err := r.Stat()
-	if err != nil {
-		return err
-	}
-	if end.Size() != stat.Size() || !end.ModTime().Equal(stat.ModTime()) {
-		return fmt.Errorf("right input changed during product")
-	}
-	if out != nil {
-		result.SHA256, err = publishTiles(out, *resultFile, result.Output)
-		if err != nil {
-			return err
-		}
-	}
-	if *jsonOutput {
-		return json.NewEncoder(os.Stdout).Encode(result)
-	}
-	fmt.Printf("tiles=%d input=%d bytes sent_payload=%d bytes output=%d bytes largest_request_plus_product=%d bytes\n", len(result.Tiles), result.Input, result.Encoded, result.Output, result.PeakData)
-	if p != nil {
-		fmt.Printf("Pi=%d us transfer+compute=%s verified=%d sha256=%s\n", result.DeviceUS, result.Elapsed, result.Verified, result.SHA256)
 	}
 	return nil
 }

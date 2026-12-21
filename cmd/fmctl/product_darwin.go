@@ -165,7 +165,7 @@ type productResult struct {
 
 // plan reads and encodes actual matrices without opening a USB device.
 func plan() error {
-	if *tileCols != 0 {
+	if tiled() {
 		return tiledProduct(nil)
 	}
 	x, err := prepare(nil)
@@ -226,7 +226,7 @@ func product(p io.ReadWriter) error {
 	if _, e := os.Stat(*resultFile); !os.IsNotExist(e) {
 		return fmt.Errorf("refusing to replace %s", *resultFile)
 	}
-	if *tileCols != 0 {
+	if tiled() {
 		return tiledProduct(p)
 	}
 	phase("reading and encoding matrices on the Mac")
@@ -310,7 +310,7 @@ func (job calculation) execute(p io.ReadWriter, res *productResult) ([]byte, err
 			return nil, err
 		}
 		res.Verified, res.Worst, res.Different = m*n, &check.worst, &check.different
-		if !*jsonOutput && *tileCols == 0 {
+		if !*jsonOutput && !tiled() {
 			fmt.Printf("max normalized error %.4g\nverified=%d different_from_rounded_fp64=%d\n", check.worst, m*n, check.different)
 		}
 	}
