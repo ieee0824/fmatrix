@@ -86,3 +86,28 @@ func TestBroadExponents(t *testing.T) {
 		}
 	}
 }
+
+func TestAxisSelection(t *testing.T) {
+	const m, k, n = 65, 64, 73
+	a, b := axesFixture(m, k, n, rand.New(rand.NewPCG(167, 42)))
+	x := problem{a, b, m, k, n, 64}
+	if _, _, ok := x.choose("dsp"); ok {
+		t.Fatal("requires scales")
+	}
+	for _, name := range []string{"auto", "memory", "scaled8"} {
+		req, choice, ok := x.choose(name)
+		if !ok || choice != "scaled8" || word(req, 0) != 15 {
+			t.Fatal(name, choice)
+		}
+		want := 24 + 2*(m+k+n) + (66+74)*64
+		if len(req) != want {
+			t.Fatal(len(req), want)
+		}
+	}
+	for _, name := range []string{"auto", "memory"} {
+		_, choice, ok := x.chooseFor(name, false)
+		if !ok || choice == "scaled8" {
+			t.Fatal(name, choice)
+		}
+	}
+}

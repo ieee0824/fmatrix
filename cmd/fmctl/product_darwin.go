@@ -17,7 +17,7 @@ var (
 	leftFile   = flag.String("a", "", "left matrix: raw little-endian float32")
 	rightFile  = flag.String("b", "", "right matrix: raw little-endian float32")
 	resultFile = flag.String("out", "", "result file, must not already exist")
-	format     = flag.String("format", "auto", "auto, memory, dense, stripe, dict, fused, combined, patch, compact, wide, adaptive, packed or dsp")
+	format     = flag.String("format", "auto", "auto, memory, dense, stripe, dict, fused, combined, patch, compact, wide, adaptive, packed, dsp or scaled8")
 	validate   = flag.Bool("verify", false, "verify every result against float64 on the Mac")
 )
 
@@ -64,11 +64,34 @@ func product(p io.ReadWriter) error {
 	}
 	readLimit = 4*time.Second + time.Duration(m*k*n)*150*time.Nanosecond
 	t := time.Now()
-	req, choice, ok := (problem{a, b, m, k, n, *span}).choose(*format)
+	x := problem{a, b, m, k, n, *span}
+	req, choice, ok := x.choose(*format)
 	if !ok {
 		return fmt.Errorf("unknown format, invalid span or unsuitable input for %q; try -format auto or -format dense", *format)
 	}
 	prep := time.Since(t)
+	// STATUS was defined before app versions were added. Check a tiny
+	// product only for the new format, before transmitting either matrix.
+	if choice == "scaled8" {
+		v, err := call(p, 2, words(0, 1, 1, 1, 1, 0, 0x3f800000, 0x3f800000))
+		if err != nil {
+			return err
+		}
+		if len(v) != 20 || word(v, 4) != 0x3f800000 {
+			return fmt.Errorf("invalid app probe")
+		}
+		if word(v, 3) < 15 {
+			if *format == "scaled8" {
+				return fmt.Errorf("scaled8 requires application v15 or later")
+			}
+			t = time.Now()
+			req, choice, ok = x.chooseFor(*format, false)
+			if !ok {
+				return fmt.Errorf("cannot select compatible format")
+			}
+			prep += time.Since(t)
+		}
+	}
 	t = time.Now()
 	var reply []byte
 	if *stream || len(req) > 0x7ffff8 || m*k*n > 2000000000 || 16+4*m*n > 8<<20 {

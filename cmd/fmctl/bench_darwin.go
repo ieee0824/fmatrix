@@ -18,12 +18,12 @@ var pmu = flag.Bool("pmu", false, "record ARM1176 cycle and L1D counters in benc
 var resident = flag.Bool("resident", true, "upload once to application v2 RAM")
 var rounds = flag.Int("rounds", 8, "rounds per shape")
 var shapes = flag.String("shapes", "32,64,128", "comma-separated square size or MxKxN")
-var kind = flag.String("kind", "gain", "gain, random, spread, repeat, noisy, int8, bytes, digits")
+var kind = flag.String("kind", "gain", "gain, random, spread, repeat, noisy, int8, bytes, digits, pixels, axes")
 var seed = flag.Uint64("seed", 31, "input seed")
 var vocab = flag.Int("vocab", 8, "templates per group")
 var span = flag.Int("span", 64, "columns per group")
 var methods = flag.String("only", "", "bench or large methods, separated by commas (run -help for details)")
-var benchNames = []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact", "vfp", "compact32", "dsp", "fused", "stripe", "patch", "literal-fused", "wide", "adaptive", "packed", "combined"}
+var benchNames = []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact", "vfp", "compact32", "dsp", "fused", "stripe", "patch", "literal-fused", "wide", "adaptive", "packed", "combined", "scaled8"}
 
 func selection(names []string, defaults string) ([]int, error) {
 	value := *methods
@@ -56,6 +56,9 @@ func dispersed(rng *rand.Rand) float32 {
 	return math.Float32frombits(u | uint32(127-54+rng.IntN(109))<<23)
 }
 func fixture(m, k, n int, rng *rand.Rand) (a, b []float32) {
+	if *kind == "axes" {
+		return axesFixture(m, k, n, rng)
+	}
 	a = make([]float32, m*k)
 	b = make([]float32, k*n)
 	book := make([]float32, *vocab*k)
@@ -134,7 +137,7 @@ func bench(p io.ReadWriter) error {
 	if err != nil {
 		return err
 	}
-	if !slices.Contains([]string{"gain", "random", "spread", "repeat", "noisy", "int8", "bytes", "digits"}, *kind) {
+	if !slices.Contains([]string{"gain", "random", "spread", "repeat", "noisy", "int8", "bytes", "digits", "pixels", "axes"}, *kind) {
 		return fmt.Errorf("invalid -kind")
 	}
 	if *span < 1 || *span > 8192 || *vocab < 1 || *vocab > 8192 || *rounds < 1 {
@@ -154,11 +157,19 @@ func bench(p io.ReadWriter) error {
 		}
 		rng := rand.New(rand.NewPCG(*seed, uint64(m*k+n)))
 		var a, b []float32
-		if *kind == "digits" {
+		if *kind == "digits" || *kind == "pixels" {
 			var err error
 			a, b, err = digits(m, k, n)
 			if err != nil {
 				return err
+			}
+			if *kind == "pixels" {
+				for i := range a {
+					a[i] *= 1.0 / 16
+				}
+				for i := range b {
+					b[i] *= 1.0 / 16
+				}
 			}
 		} else {
 			a, b = fixture(m, k, n, rng)

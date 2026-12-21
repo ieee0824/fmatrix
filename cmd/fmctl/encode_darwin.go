@@ -10,7 +10,7 @@ import (
 var modes = map[string]uint32{
 	"ijk": 0, "ikj": 1, "panel": 2, "joined": 3, "literal": 3, "scaled": 3,
 	"compact": 4, "vfp": 5, "compact32": 6, "dsp": 7, "fused": 9, "literal-fused": 9,
-	"stripe": 10, "patch": 11, "wide": 12, "adaptive": 12, "packed": 13, "combined": 14,
+	"stripe": 10, "patch": 11, "wide": 12, "adaptive": 12, "packed": 13, "combined": 14, "scaled8": 15,
 }
 
 type problem struct {
@@ -26,6 +26,12 @@ func (x problem) encode(name string, reps int) ([]byte, int, bool) {
 	m, k, n := x.m, x.k, x.n
 	req := words(id, uint32(m), uint32(k), uint32(n), uint32(reps), 0)
 	switch name {
+	case "scaled8":
+		pair, ok := fm.PackScaledBytes(x.a, x.b, m, k, n)
+		if !ok {
+			return nil, 0, false
+		}
+		return pair.AppendTo(req), pair.LeftBytes(), true
 	case "dsp":
 		req, ok = fm.AppendBytes(req, x.a, x.b, m, k, n)
 		return req, ((m + 1) &^ 1) * ((k + 3) &^ 3), ok
@@ -76,6 +82,9 @@ func (x problem) encode(name string, reps int) ([]byte, int, bool) {
 // dictionary, then saves USB traffic where reversible panel coding pays.
 // memory explicitly tries all listed families and minimizes payload bytes.
 func (x problem) choose(format string) ([]byte, string, bool) {
+	return x.chooseFor(format, true)
+}
+func (x problem) chooseFor(format string, scaled8 bool) ([]byte, string, bool) {
 	switch format {
 	case "dense":
 		format = "vfp"
@@ -88,7 +97,10 @@ func (x problem) choose(format string) ([]byte, string, bool) {
 		bestSize := dense
 		var best []byte
 		selected := "stripe"
-		for _, name := range []string{"dsp", "combined", "adaptive", "patch", "fused"} {
+		for _, name := range []string{"dsp", "combined", "scaled8", "adaptive", "patch", "fused"} {
+			if name == "scaled8" && (!scaled8 || selected == "dsp") {
+				continue
+			}
 			if format == "auto" && (name == "patch" || name == "fused" || name == "combined" && (x.m < 24 || x.k < 8)) {
 				continue
 			}
@@ -97,7 +109,7 @@ func (x problem) choose(format string) ([]byte, string, bool) {
 				continue
 			}
 			best, bestSize, selected = req, len(req), name
-			if format == "auto" && (name == "dsp" || name == "combined" && left < 2*len(x.a)) {
+			if format == "auto" && (name == "dsp" || name == "scaled8" || name == "combined" && left < 2*len(x.a)) {
 				break
 			}
 		}
@@ -105,7 +117,7 @@ func (x problem) choose(format string) ([]byte, string, bool) {
 			return best, selected, true
 		}
 		format = selected
-	case "stripe", "packed", "fused", "patch", "dsp", "adaptive", "wide", "combined":
+	case "stripe", "packed", "fused", "patch", "dsp", "adaptive", "wide", "combined", "scaled8":
 	default:
 		return nil, "", false
 	}

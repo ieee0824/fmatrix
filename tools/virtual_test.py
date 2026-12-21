@@ -2,6 +2,7 @@
 import csv
 from pathlib import Path
 import struct
+import sys
 from tempfile import TemporaryDirectory
 
 from virtual import board, makecard
@@ -30,23 +31,24 @@ def products(run, folder, m, k, n, formats, stream):
     print(f"PASS {m}x{k}x{n} stream={stream} all {m*n} values exact for", ",".join(formats), flush=True)
 
 
-def suite():
+def suite(client="build/fmctl"):
     with TemporaryDirectory() as tmp:
         folder = Path(tmp)
         img = folder / "test.img"
         makecard(img)
-        with board(img) as run:
+        with board(img, client=client) as run:
             assert "generation=1" in run("check").stderr
             print("PASS check and virtual SD boot, no USB timings", flush=True)
-            all_formats = "auto memory dense stripe dict fused combined patch compact wide adaptive packed dsp".split()
+            all_formats = "auto memory dense stripe dict fused combined patch compact wide adaptive packed dsp scaled8".split()
             for stream in [False, True]:
                 products(run, folder, 64, 64, 64, all_formats, stream)
-            products(run, folder, 513, 9, 257, ["dsp"], True)
+            products(run, folder, 513, 9, 257, ["dsp", "scaled8"], True)
             for kind, shape, names in [
                 ("gain", "129x127x35", "ijk,ikj,panel,joined,literal,scaled,fused,literal-fused"),
                 ("gain", "129x127x35", "stripe,vfp,patch,packed,combined"),
                 ("spread", "31x63x19", "compact,compact32,wide,adaptive"),
                 ("bytes", "31x63x19", "dsp"),
+                ("axes", "31x63x19", "packed,adaptive,scaled8"),
             ]:
                 r = run("-kind", kind, "-only", names, "-shapes", shape, "-rounds", "1", "bench")
                 data = list(csv.DictReader(r.stdout.splitlines()))
@@ -56,10 +58,10 @@ def suite():
                 print("PASS", shape, kind, names, flush=True)
             assert "generation=1" in run("ram").stderr
             assert "generation=2" in run("install").stderr
-        with board(img) as run:
+        with board(img, client=client) as run:
             assert "slot=1 generation=2" in run("check").stderr
         print("PASS RAM staging, SD installation and boot of second generation", flush=True)
 
 
 if __name__ == "__main__":
-    suite()
+    suite(*sys.argv[1:])

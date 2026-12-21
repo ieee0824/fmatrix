@@ -12,7 +12,7 @@ from emulate import makecard
 
 
 @contextmanager
-def board(image, bios="build/fmatrix.img"):
+def board(image, bios="build/fmatrix.img", client="build/fmctl"):
     master, slave = os.openpty()
     try:
         tty.setraw(slave)
@@ -36,7 +36,7 @@ def board(image, bios="build/fmatrix.img"):
                     for x in options:
                         if str(x).lstrip("-").split("=")[0] in {"port", "pmu"}:
                             raise ValueError("virtual board requires its own port and no PMU")
-                    r = subprocess.run(["build/fmctl", "-port", os.ttyname(slave), *options],
+                    r = subprocess.run([client, "-port", os.ttyname(slave), *options],
                                        capture_output=True, timeout=timeout, text=True)
                     if r.returncode or "USB=0" not in r.stderr or "SD=1" not in r.stderr:
                         raise RuntimeError(f"fmctl {options}: {r.stderr[:800]}")
