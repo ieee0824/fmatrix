@@ -10,13 +10,17 @@ mkdir "$out"
 set --
 for series in m2-dense m2-gain m2-repeat-dense m2-repeat-gain m2-axes-base m2-axes m2-row16-base m2-row16 m2-chess-base m2-chess \
  m2-mnist m2-mnist-cross m2-repeat-mnist m2-repeat-mnist-cross \
+ m2-pairs-mnist m2-pairs-mnist-cross m2-pairs-repeat-mnist m2-pairs-repeat-mnist-cross \
  pi-v4-random pi-v4-large pi-v4-gain pi-v4-int8 pi-digits pi-v12-gain pi-v12-noisy \
  pi-v14-random pi-v14-random-steady pi-v14-spread pi-v14-digits pi-v14-bytes pi-v14-ref-before pi-v14-ref-after \
  pi-v20-ref-before pi-v20-axes pi-v20-bytes pi-v20-digits pi-v20-pixels pi-v20-chess pi-v20-chess-linear \
- pi-v20-binary pi-v20-mixed pi-v20-ternary pi-v20-random pi-v20-spread pi-v20-gain pi-v20-noisy pi-v20-digits-full pi-v20-ref-after; do
+ pi-v20-binary pi-v20-mixed pi-v20-ternary pi-v20-random pi-v20-spread pi-v20-gain pi-v20-noisy pi-v20-digits-full pi-v20-ref-after \
+ pi-v23-image-before pi-v23-mnist pi-v23-cross pi-v23-tiles pi-v23-tiles-cross pi-v23-digits pi-v23-offsets \
+ pi-v23-u8-1 pi-v23-u8-5 pi-v23-u8-15 pi-v23-u8-25 pi-v23-u8-40 pi-v23-u8-55 pi-v23-u8-75 pi-v23-u8-100 pi-v23-image-after; do
  set -- "$@" "results/$series.csv"
 done
 go run ./cmd/summarize "$@" >"$out/summary.csv"
+python3 tools/image_audit.py >"$out/image-audit.csv" 2>"$out/image-check.log"
 go build -o "$out/report" ./cmd/report
 report() {
  "$out/report" -base best -control literal-fused -candidate fused "$@"
