@@ -1,0 +1,13 @@
+SD=1 slot=1 generation=2 app=9760 CRC=40d3d009 sd_error=00000000 USB=1
+2026-12-21T13:58:44Z n=2048 round=0 method=scaled
+2026-12-21T13:58:52Z n=2048 round=0 method=vfp
+2026-12-21T13:59:40Z n=2048 round=0 method=literal
+2026-12-21T13:59:48Z n=2048 round=1 method=literal
+2026-12-21T13:59:56Z n=2048 round=1 method=vfp
+2026-12-21T14:00:44Z n=2048 round=1 method=scaled
+2026-12-21T14:00:52Z n=4096 round=0 method=vfp
+2026-12-21T14:07:09Z n=4096 round=0 method=literal
+2026-12-21T14:08:01Z n=4096 round=0 method=scaled
+2026-12-21T14:08:50Z n=4096 round=1 method=scaled
+2026-12-21T14:09:39Z n=4096 round=1 method=literal
+2026-12-21T14:10:32Z n=4096 round=1 method=vfp
