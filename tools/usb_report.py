@@ -51,13 +51,18 @@ def read_file(path):
 
 def read_plans():
     plans = {}
-    for version in (20, 22):
+    for version in (20, 22, 23):
+        seen = set()
         for line in Path(f"results/plan-v{version}.jsonl").read_text().splitlines():
             plan = json.loads(line)
             key = plan["case"], method(plan)
-            if key in plans:
-                raise ValueError(f"duplicate plan {key}")
+            if key in seen or key in plans and plans[key] != plan:
+                raise ValueError(f"duplicate or inconsistent plan {key}")
+            seen.add(key)
             plans[key] = plan
+    expected = {(name, fmt) for name, case in CASES.items() for fmt in case.formats}
+    if set(plans) != expected:
+        raise ValueError("plan and case definitions differ")
     return plans
 
 

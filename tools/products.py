@@ -30,7 +30,8 @@ class Case:
     rounds: int = 1
 
 
-IMAGES = ("packed", "packed+return", "affine8-slab+return", "csr8+return", "tile8-128+return")
+IMAGES = ("packed", "packed+return", "affine8-slab+return", "csr8+return", "tile8-128+return",
+          "pair8+return")
 
 CASES = {
     "ram": Case("ram-8192", "blocks", 271, (8192, 8192, 1024), ("combined",)),
@@ -48,7 +49,8 @@ CASES = {
                    ("packed", "scaled8", "scaled8-slab"), 6),
     "mnist": Case("mnist-1024", "mnist", 701, (1024, 784, 1024), IMAGES, 6),
     "cross": Case("cross-1024", "mnist-cross", 701, (1024, 784, 1024), IMAGES, 6),
-    "gram": Case("gram-4096", "mnist", 701, (4096, 784, 4096), ("tile8-128+return",)),
+    "gram": Case("gram-4096", "mnist", 701, (4096, 784, 4096),
+                 ("tile8-128+return", "pair8+return")),
 }
 
 

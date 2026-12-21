@@ -1,0 +1,14 @@
+{"case": "mnist", "pack_output": false, "m": 1024, "k": 784, "n": 1024, "format": "packed", "mode": 13, "input_bytes": 6422528, "encoded_bytes": 6422528, "output_bytes": 4194304, "stream": true, "fits": true}
+{"case": "mnist", "pack_output": true, "m": 1024, "k": 784, "n": 1024, "format": "packed", "mode": 13, "input_bytes": 6422528, "encoded_bytes": 6422528, "output_bytes": 4194304, "stream": true, "fits": true}
+{"case": "mnist", "pack_output": true, "m": 1024, "k": 784, "n": 1024, "format": "affine8-slab", "mode": 30, "input_bytes": 6422528, "encoded_bytes": 1622016, "output_bytes": 4194304, "stream": true, "fits": true}
+{"case": "mnist", "pack_output": true, "m": 1024, "k": 784, "n": 1024, "format": "csr8", "mode": 31, "input_bytes": 6422528, "encoded_bytes": 880960, "output_bytes": 4194304, "stream": true, "fits": true}
+{"case": "mnist", "pack_output": true, "m": 1024, "k": 784, "n": 1024, "format": "tile8-128", "mode": 32, "input_bytes": 6422528, "encoded_bytes": 303796, "output_bytes": 4194304, "stream": true, "fits": true}
+{"case": "mnist", "pack_output": true, "m": 1024, "k": 784, "n": 1024, "format": "pair8", "mode": 33, "input_bytes": 6422528, "encoded_bytes": 221868, "output_bytes": 4194304, "stream": true, "fits": true}
+{"case": "cross", "pack_output": false, "m": 1024, "k": 784, "n": 1024, "format": "packed", "mode": 13, "input_bytes": 6422528, "encoded_bytes": 6422528, "output_bytes": 4194304, "stream": true, "fits": true}
+{"case": "cross", "pack_output": true, "m": 1024, "k": 784, "n": 1024, "format": "packed", "mode": 13, "input_bytes": 6422528, "encoded_bytes": 6422528, "output_bytes": 4194304, "stream": true, "fits": true}
+{"case": "cross", "pack_output": true, "m": 1024, "k": 784, "n": 1024, "format": "affine8-slab", "mode": 30, "input_bytes": 6422528, "encoded_bytes": 1622016, "output_bytes": 4194304, "stream": true, "fits": true}
+{"case": "cross", "pack_output": true, "m": 1024, "k": 784, "n": 1024, "format": "csr8", "mode": 31, "input_bytes": 6422528, "encoded_bytes": 875548, "output_bytes": 4194304, "stream": true, "fits": true}
+{"case": "cross", "pack_output": true, "m": 1024, "k": 784, "n": 1024, "format": "tile8-128", "mode": 32, "input_bytes": 6422528, "encoded_bytes": 603972, "output_bytes": 4194304, "stream": true, "fits": true}
+{"case": "cross", "pack_output": true, "m": 1024, "k": 784, "n": 1024, "format": "pair8", "mode": 33, "input_bytes": 6422528, "encoded_bytes": 442046, "output_bytes": 4194304, "stream": true, "fits": true}
+{"case": "gram", "pack_output": true, "m": 4096, "k": 784, "n": 4096, "format": "tile8-128", "mode": 32, "input_bytes": 25690112, "encoded_bytes": 1217542, "output_bytes": 67108864, "stream": true, "fits": true}
+{"case": "gram", "pack_output": true, "m": 4096, "k": 784, "n": 4096, "format": "pair8", "mode": 33, "input_bytes": 25690112, "encoded_bytes": 889432, "output_bytes": 67108864, "stream": true, "fits": true}
