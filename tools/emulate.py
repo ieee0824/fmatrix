@@ -72,9 +72,9 @@ def boot(img,gen,update):
   finally:p.terminate()
 def testapp(p):
  for size,width in [(37,32),(145,8),(147,65)]:
-  answers=[unpack(call(p,2,words(8,size,j,347,8,width))) for j in range(5)]
+  answers=[unpack(call(p,2,words(8,size,j,347,8,width))) for j in range(6)]
   assert len(set(v[2] for v in answers))==1,answers
-  assert answers[2][4]==answers[3][4]
+  assert answers[2][4]==answers[3][4] and answers[1][4]==answers[5][4]
   assert answers[0][4]==answers[4][4]==size*size*4
  # Reject truncated streams, an out-of-range row reference and an excessive group.
  for fields in [(1,1,0),(1,1,0,1),(2,1,0,0,0),(1,0,0,0)]:
@@ -101,6 +101,16 @@ def testapp(p):
    left=fp(row) if mode not in (3,9) else words(k,3)+fp(a)+words(*[(0xc0000000 if i%2 else 0x3f800000)|(i%3) for i in range(m)])
    reply=call(p,2,words(mode,m,k,n,2,0)+fp(b)+left)
    assert list(struct.unpack("<%df"%(m*n),reply[16:]))==expect,(mode,m,k,n,reply[:32])
+  # Add positive and negative changes to two rows, including a final column.
+  desc=words(k,3)+fp(a)+words(*[(0xc0000000 if i%2 else 0x3f800000)|(i%3) for i in range(m)])
+  base=words(11,m,k,n,1,0)+fp(b)+words(len(desc))+desc
+  reply=call(p,2,base+words(0)+fp([2])+words(((m-1)<<16)|(k-1))+fp([-1]))
+  for j in range(n):
+   expect[j]+=2*b[j]
+   expect[(m-1)*n+j]-=b[(k-1)*n+j]
+  assert list(struct.unpack("<%df"%(m*n),reply[16:]))==expect
+  for bad in [words(m<<16,0),words(k,0),words(0)]:
+   call(p,2,base+bad,4)
  # Constant panel records, routed via a resident input slot.
  payload=words(6,4,16,8,3,0,5)+b'\0'+words(0x40000000)+b'\0'+words(0x40400000)+b'\0'+words(0x40400000)
  assert call(p,2,words(16,0,0)+payload)==words(len(payload))
