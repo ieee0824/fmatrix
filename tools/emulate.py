@@ -81,6 +81,16 @@ def testapp(p):
   row=[a[i%3*k+j]*(-2 if i%2 else 1) for i in range(m) for j in range(k)]
   expect=[sum(row[i*k+l]*b[l*n+j] for l in range(k)) for i in range(m) for j in range(n)]
   fp=lambda a:struct.pack('<%df'%len(a),*a)
+  def interleave(rows):
+   out=bytearray()
+   if len(rows)%2:rows.append([0]*k)
+   for i in range(0,len(rows),2):
+    for j in range(0,k,4):
+     for r in rows[i:i+2]:out+=bytes(v&255 for v in r[j:j+4]).ljust(4,b'\0')
+   return out
+  data=interleave([row[i*k:i*k+k] for i in range(m)])+interleave([b[j::n] for j in range(n)])
+  reply=call(p,2,words(7,m,k,n,1,0)+data)
+  assert list(struct.unpack('<%df'%(m*n),reply[16:]))==expect
   for mode in (0,1,2,3,5):
    left=fp(row) if mode!=3 else words(k,3)+fp(a)+words(*[(0xc0000000 if i%2 else 0x3f800000)|(i%3) for i in range(m)])
    reply=call(p,2,words(mode,m,k,n,2,0)+fp(b)+left)

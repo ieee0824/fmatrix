@@ -1,111 +1,156 @@
 // On-board size sweep. No per-product USB traffic. These workspaces are
 // disjoint from the command header, its reply, and the resident monitor.
 // A large result can overlap cached inputs, so invalidate those slots.
-#define BIG_A ((float*)0x02100000u)
-#define BIG_B ((float*)0x07100000u)
-#define BIG_C ((float*)0x0b100000u)
-#define BOOK ((u32*)0x06200000u)
-#define BOOK_END ((u32*)0x06f00000u)
-typedef union {u32 u;float f;} scalar;
-static u32 step_rng(u32 *state){
- u32 x=*state;x^=x<<13;x^=x>>17;x^=x<<5;*state=x;return x;
+#define BIG_A ((float *)0x02100000u)
+#define BIG_B ((float *)0x07100000u)
+#define BIG_C ((float *)0x0b100000u)
+#define BOOK ((u32 *)0x06200000u)
+#define BOOK_END ((u32 *)0x06f00000u)
+typedef union {
+  u32 u;
+  float f;
+} scalar;
+static u32 step_rng(u32 *state) {
+  u32 x = *state;
+  x ^= x << 13;
+  x ^= x >> 17;
+  x ^= x << 5;
+  *state = x;
+  return x;
 }
-static void generate_pair(float *a,float *b,u32 n,u32 seed,u32 vocab,u32 width){
- float templates[16*128];
- for(u32 p=0;p<n;p+=width){
-  u32 d=small(width,n-p);
-  for(u32 i=0;i<d*vocab;i++){
-   u32 u=step_rng(&seed);
-   int v=(int)(u&15)+1;
-   templates[i]=(u&16)?(float)v:-(float)v;
+static void generate_pair(float *a, float *b, u32 n, u32 seed, u32 vocab, u32 width) {
+  float templates[16 * 128];
+  for (u32 p = 0; p < n; p += width) {
+    u32 d = small(width, n - p);
+    for (u32 i = 0; i < d * vocab; i++) {
+      u32 u = step_rng(&seed);
+      int v = (int)(u & 15) + 1;
+      templates[i] = (u & 16) ? (float)v : -(float)v;
+    }
+    for (u32 i = 0; i < n; i++) {
+      u32 v = step_rng(&seed), id = v & (vocab - 1);
+      scalar s = {((126 + ((v >> 16) & 3)) << 23) | (v & 0x80000000)};
+      for (u32 l = 0; l < d; l++)
+        a[i * n + p + l] = templates[id * d + l] * s.f;
+    }
   }
-  for(u32 i=0;i<n;i++){
-   u32 v=step_rng(&seed),id=v&(vocab-1);
-   scalar s={((126+((v>>16)&3))<<23)|(v&0x80000000)};
-   for(u32 l=0;l<d;l++)a[i*n+p+l]=templates[id*d+l]*s.f;
-  }
- }
- for(u32 i=0;i<n*n;i++)b[i]=(float)((int)(step_rng(&seed)&15)-8);
+  for (u32 i = 0; i < n * n; i++)
+    b[i] = (float)((int)(step_rng(&seed) & 15) - 8);
 }
 // Fit the codebook from A alone. Input values are finite, nonzero
 // dyadics in [0.5,64] in magnitude. No generator IDs are reused.
-static u32 *encode_left(const float *a,u32 n,u32 width,u32 scaled){
- u32 *out=BOOK;
- for(u32 p=0;p<n;p+=width){
-  u32 d=small(n-p,width),r=0;
-  if((u32)(BOOK_END-out)<2+n+128*d)return 0;
-  *out++=d;
-  u32 *rank=out++;
-  float *rows=(float*)out;
-  u32 *codes=(u32*)0x06f00000u;
-  for(u32 i=0;i<n;i++){
-   const float *x=a+i*n+p;
-   u32 id=0;scalar factor={0x3f800000};
-   for(;id<r;id++){
-    const float *y=rows+id*d;
-    if(scaled){
-     scalar u={.f=x[0]},v={.f=y[0]};
-     if((u.u^v.u)&0x7fffff)continue;
-     factor.u=((u.u^v.u)&0x80000000)|((u.u&0x7f800000)-(v.u&0x7f800000)+0x3f800000);
+static u32 *encode_left(const float *a, u32 n, u32 width, u32 scaled) {
+  u32 *out = BOOK;
+  for (u32 p = 0; p < n; p += width) {
+    u32 d = small(n - p, width), r = 0;
+    if ((u32)(BOOK_END - out) < 2 + n + 128 * d)
+      return 0;
+    *out++ = d;
+    u32 *rank = out++;
+    float *rows = (float *)out;
+    u32 *codes = (u32 *)0x06f00000u;
+    for (u32 i = 0; i < n; i++) {
+      const float *x = a + i * n + p;
+      u32 id = 0;
+      scalar factor = {0x3f800000};
+      for (; id < r; id++) {
+        const float *y = rows + id * d;
+        if (scaled) {
+          scalar u = {.f = x[0]}, v = {.f = y[0]};
+          if ((u.u ^ v.u) & 0x7fffff)
+            continue;
+          factor.u =
+              ((u.u ^ v.u) & 0x80000000) | ((u.u & 0x7f800000) - (v.u & 0x7f800000) + 0x3f800000);
+        }
+        u32 j = 0;
+        for (; j < d; j++)
+          if (factor.f * y[j] != x[j])
+            break;
+        if (j == d)
+          break;
+      }
+      if (id == r) {
+        if (r == 128)
+          return 0;
+        for (u32 j = 0; j < d; j++)
+          rows[r * d + j] = x[j];
+        r++;
+        factor.u = 0x3f800000;
+      }
+      codes[i] = factor.u | id;
     }
-    u32 j=0;
-    for(;j<d;j++)if(factor.f*y[j]!=x[j])break;
-    if(j==d)break;
-   }
-   if(id==r){
-    if(r==128)return 0;
-    for(u32 j=0;j<d;j++)rows[r*d+j]=x[j];
-    r++;factor.u=0x3f800000;
-   }
-   codes[i]=factor.u|id;
+    *rank = r;
+    out += r * d;
+    for (u32 i = 0; i < n; i++)
+      *out++ = codes[i];
   }
-  *rank=r;out+=r*d;
-  for(u32 i=0;i<n;i++)*out++=codes[i];
- }
- return out;
+  return out;
 }
 // Every product and partial sum fits exactly in float32 (multiples of
 // 1/2 of magnitude <=4096*64*8). Use two independent signed projections
 // and checksum every output bit apart from the sign of zero.
-static int projections(const float *a,const float*b,const float*c,u32 n,u32 seed){
- double *br=(double*)0x06f00000u;
- int *signs=(int*)0x06f10000u;
- for(u32 pass=0;pass<2;pass++){
-  for(u32 j=0;j<n;j++)signs[j]=(step_rng(&seed)&1)?1:-1;
-  for(u32 i=0;i<n;i++){
-   double v=0;
-   for(u32 j=0;j<n;j++)v+=b[i*n+j]*signs[j];
-   br[i]=v;
+static int projections(const float *a, const float *b, const float *c, u32 n, u32 seed) {
+  double *br = (double *)0x06f00000u;
+  int *signs = (int *)0x06f10000u;
+  for (u32 pass = 0; pass < 2; pass++) {
+    for (u32 j = 0; j < n; j++)
+      signs[j] = (step_rng(&seed) & 1) ? 1 : -1;
+    for (u32 i = 0; i < n; i++) {
+      double v = 0;
+      for (u32 j = 0; j < n; j++)
+        v += b[i * n + j] * signs[j];
+      br[i] = v;
+    }
+    for (u32 i = 0; i < n; i++) {
+      double v = 0;
+      for (u32 j = 0; j < n; j++)
+        v += a[i * n + j] * br[j] - (double)c[i * n + j] * signs[j];
+      if (v != 0)
+        return 0;
+    }
   }
-  for(u32 i=0;i<n;i++){
-   double v=0;
-   for(u32 j=0;j<n;j++)v+=a[i*n+j]*br[j]-(double)c[i*n+j]*signs[j];
-   if(v!=0)return 0;
-  }
- }
- return 1;
+  return 1;
 }
-static u32 large_product(const u32*x,u32 *out){
- u32 n=x[1],kind=x[2],seed=x[3],vocab=x[4],width=x[5];
- if(n<4||n>4096||kind>2||!seed||!vocab||vocab>16||(vocab&(vocab-1))||!width||width>128)return 0;
- float *a=BIG_A,*b=BIG_B,*c=BIG_C;
- u32 before=NOW;
- generate_pair(a,b,n,seed,vocab,width);
- u32 gen=NOW-before;
- u32 *end=0,pack=0;
- if(kind){
-  before=NOW;end=encode_left(a,n,width,kind==2);pack=NOW-before;
-  if(!end)return 0;
- }
- before=NOW;
- if(kind){if(!dictionary(c,BOOK,end,b,n,n,n))return 0;}
- else panel(c,a,b,n,n,n,1);
- u32 elapsed=NOW-before;
- if(!projections(a,b,c,n,seed^0xf76831bd))return 0;
- u32 sum=0;
- for(u32 i=0;i<n*n;i++){scalar v={.f=c[i]};sum=sum*16777619u^(v.f==0?0:v.u);}
- for(u32 i=0;i<8;i++)((volatile u32*)(0xc000000+i*0x800000))[1]=0;
- out[0]=elapsed;out[1]=pack;out[2]=sum;out[3]=5;
- out[4]=kind?(u32)(end-BOOK)*4:4*n*n;out[5]=gen;out[6]=n;out[7]=kind;
- return 32;
+static u32 large_product(const u32 *x, u32 *out) {
+  u32 n = x[1], kind = x[2], seed = x[3], vocab = x[4], width = x[5];
+  if (n < 4 || n > 4096 || kind > 2 || !seed || !vocab || vocab > 16 || (vocab & (vocab - 1)) ||
+      !width || width > 128)
+    return 0;
+  float *a = BIG_A, *b = BIG_B, *c = BIG_C;
+  u32 before = NOW;
+  generate_pair(a, b, n, seed, vocab, width);
+  u32 gen = NOW - before;
+  u32 *end = 0, pack = 0;
+  if (kind) {
+    before = NOW;
+    end = encode_left(a, n, width, kind == 2);
+    pack = NOW - before;
+    if (!end)
+      return 0;
+  }
+  before = NOW;
+  if (kind) {
+    if (!dictionary(c, BOOK, end, b, n, n, n))
+      return 0;
+  } else
+    panel(c, a, b, n, n, n, 1);
+  u32 elapsed = NOW - before;
+  if (!projections(a, b, c, n, seed ^ 0xf76831bd))
+    return 0;
+  u32 sum = 0;
+  for (u32 i = 0; i < n * n; i++) {
+    scalar v = {.f = c[i]};
+    sum = sum * 16777619u ^ (v.f == 0 ? 0 : v.u);
+  }
+  for (u32 i = 0; i < 8; i++)
+    ((volatile u32 *)(0xc000000 + i * 0x800000))[1] = 0;
+  out[0] = elapsed;
+  out[1] = pack;
+  out[2] = sum;
+  out[3] = 6;
+  out[4] = kind ? (u32)(end - BOOK) * 4 : 4 * n * n;
+  out[5] = gen;
+  out[6] = n;
+  out[7] = kind;
+  return 32;
 }

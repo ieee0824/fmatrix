@@ -1,0 +1,18 @@
+FM-ZERO 1
+APP OK
+READY
+status (827152966, 1, 0, 1, 10548, 2061216384, 0, 0)
+verified dense and compressed products
+verified dense and compressed products
+update verified
+FM-ZERO 1
+APP OK
+READY
+status (827152966, 1, 1, 2, 10555, 212680765, 0, 0)
+verified dense and compressed products
+FM-ZERO 1
+APP OK
+READY
+status (827152966, 1, 0, 1, 10548, 2061216384, 0, 0)
+verified dense and compressed products
+PASS boot, application, rejection, update, reboot, fallback

@@ -49,3 +49,41 @@ outer:
  bne 1b
  vpop {d8-d12}
  pop {r4-r8,pc}
+
+@ Dot products of two rows by two columns. 4 signed bytes per word,
+@ K rounded up to four. Sign-extension separates the two interleaved
+@ pairs without expanding either operand to a full halfword matrix.
+.align 5
+.global dot4
+.type dot4,%function
+dot4:
+ push {r3-r11,lr}
+ mov r4,#0
+ mov r5,#0
+ mov r6,#0
+ mov r7,#0
+1:
+ ldr r8,[r1],#4
+ ldr r10,[r1],#4
+ ldmia r0!,{r3,r12}
+ sxtb16 r9,r8,ror #8
+ sxtb16 r8,r8
+ sxtb16 r11,r10,ror #8
+ sxtb16 r10,r10
+ sxtb16 lr,r3
+ sxtb16 r3,r3,ror #8
+ smlad r4,r8,lr,r4
+ smlad r5,r10,lr,r5
+ sxtb16 lr,r12
+ smlad r4,r9,r3,r4
+ smlad r5,r11,r3,r5
+ sxtb16 r12,r12,ror #8
+ smlad r6,r8,lr,r6
+ smlad r7,r10,lr,r7
+ subs r2,r2,#1
+ smlad r6,r9,r12,r6
+ smlad r7,r11,r12,r7
+ bne 1b
+ ldr r3,[sp]
+ stmia r3,{r4-r7}
+ pop {r3-r11,pc}
