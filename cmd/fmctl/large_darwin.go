@@ -18,7 +18,11 @@ func large(p io.ReadWriter) error {
 		return fmt.Errorf("bad large options")
 	}
 	fmt.Println("utc,n,vocab,span,seed,round,order,method,generate_us,encode_us,multiply_us,roundtrip_us,left_bytes,checksum,version")
-	methods := []string{"vfp", "literal", "scaled"}
+	names := []string{"vfp", "literal", "scaled", "fused", "stripe"}
+	selected, err := selection(names, "vfp,literal,scaled")
+	if err != nil {
+		return err
+	}
 	rng := rand.New(rand.NewPCG(*seed, 97))
 	for _, str := range strings.Split(*shapes, ",") {
 		n, e := strconv.Atoi(str)
@@ -26,7 +30,7 @@ func large(p io.ReadWriter) error {
 			return fmt.Errorf("size must be 4..4096")
 		}
 		var checksum uint32
-		order := []int{0, 1, 2}
+		order := slices.Clone(selected)
 		for round := 0; round < *rounds; round++ {
 			if round%2 == 0 {
 				rng.Shuffle(len(order), func(i, j int) { order[i], order[j] = order[j], order[i] })
@@ -36,11 +40,11 @@ func large(p io.ReadWriter) error {
 			for pos, mode := range order {
 				// Include time for generation, verification and a conservative compute margin.
 				terms := n * n * n
-				if mode > 0 {
+				if mode > 0 && mode != 4 {
 					terms = min(terms, n*n*((n+*span-1) / *span)*(*vocab*8+12))
 				}
 				readLimit = 4*time.Second + time.Duration(terms)*12*time.Nanosecond + time.Duration(n*n)*600*time.Nanosecond
-				fmt.Fprintf(os.Stderr, "%s n=%d round=%d method=%s\n", time.Now().UTC().Format(time.RFC3339), n, round, methods[mode])
+				fmt.Fprintf(os.Stderr, "%s n=%d round=%d method=%s\n", time.Now().UTC().Format(time.RFC3339), n, round, names[mode])
 				t := time.Now()
 				r, e := retryProduct(p, words(8, uint32(n), uint32(mode), uint32(*seed), uint32(*vocab), uint32(*span)))
 				elapsed := time.Since(t)
@@ -56,7 +60,7 @@ func large(p io.ReadWriter) error {
 				if word(r, 2) != checksum {
 					return fmt.Errorf("different result: %08x vs %08x", word(r, 2), checksum)
 				}
-				fmt.Printf("%s,%d,%d,%d,%d,%d,%d,%s,%d,%d,%d,%d,%d,%08x,%d\n", time.Now().UTC().Format(time.RFC3339Nano), n, *vocab, *span, *seed, round, pos, methods[mode], word(r, 5), word(r, 1), word(r, 0), elapsed.Microseconds(), word(r, 4), checksum, word(r, 3))
+				fmt.Printf("%s,%d,%d,%d,%d,%d,%d,%s,%d,%d,%d,%d,%d,%08x,%d\n", time.Now().UTC().Format(time.RFC3339Nano), n, *vocab, *span, *seed, round, pos, names[mode], word(r, 5), word(r, 1), word(r, 0), elapsed.Microseconds(), word(r, 4), checksum, word(r, 3))
 			}
 		}
 	}

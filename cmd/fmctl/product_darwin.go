@@ -17,7 +17,7 @@ var (
 	leftFile   = flag.String("a", "", "left matrix: raw little-endian float32")
 	rightFile  = flag.String("b", "", "right matrix: raw little-endian float32")
 	resultFile = flag.String("out", "", "result file, must not already exist")
-	format     = flag.String("format", "auto", "auto, dense, dict, compact or dsp")
+	format     = flag.String("format", "auto", "auto, dense, stripe, dict, fused, compact or dsp")
 	validate   = flag.Bool("verify", false, "verify every result against float64 on the Mac")
 )
 
@@ -66,21 +66,27 @@ func product(p io.ReadWriter) error {
 	t := time.Now()
 	req := words(5, uint32(m), uint32(k), uint32(n), 1, 0)
 	switch *format {
-	case "auto", "dense", "dict":
+	case "auto", "dense", "dict", "fused", "stripe":
 		var dict []byte
-		if *format != "dense" {
+		if *format == "stripe" {
+			le.PutUint32(req, 10)
+		}
+		if *format != "dense" && *format != "stripe" {
 			d := fm.Compress(a, m, k, 32)
 			packed, ok := d.AppendPi(nil)
-			if ok && (*format == "dict" || len(packed) < 2*len(a)) {
+			if ok && (*format != "auto" || len(packed) < 2*len(a)) {
 				dict = packed
 			}
-			if !ok && *format == "dict" {
+			if !ok && *format != "auto" {
 				return fmt.Errorf("not suitable for the 128-template dictionary, use compact or dense")
 			}
 		}
 		req = floats(req, b)
 		if dict != nil {
 			le.PutUint32(req, 3)
+			if *format == "fused" {
+				le.PutUint32(req, 9)
+			}
 			req = append(req, dict...)
 		} else {
 			req = floats(req, a)

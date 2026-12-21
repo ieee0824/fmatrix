@@ -21,7 +21,24 @@ var kind = flag.String("kind", "gain", "gain, random, repeat, noisy, int8, bytes
 var seed = flag.Uint64("seed", 31, "input seed")
 var vocab = flag.Int("vocab", 8, "templates per group")
 var span = flag.Int("span", 64, "columns per group")
-var methods = flag.String("only", "ijk,ikj,panel,joined,literal,compact,vfp,compact32", "comma-separated methods")
+var methods = flag.String("only", "", "bench or large methods, separated by commas (run -help for details)")
+var benchNames = []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact", "vfp", "compact32", "dsp", "fused", "stripe"}
+
+func selection(names []string, defaults string) ([]int, error) {
+	value := *methods
+	if value == "" {
+		value = defaults
+	}
+	var ids []int
+	for _, s := range strings.Split(value, ",") {
+		i := slices.Index(names, s)
+		if i < 0 || slices.Contains(ids, i) {
+			return nil, fmt.Errorf("unknown or repeated method %q, choose from %v", s, names)
+		}
+		ids = append(ids, i)
+	}
+	return ids, nil
+}
 
 func floats(b []byte, v []float32) []byte {
 	for _, x := range v {
@@ -95,7 +112,14 @@ func verify(r []byte, a, b []float32, m, k, n int) (float64, error) {
 }
 func bench(p io.ReadWriter) error {
 	fmt.Println("utc,kind,m,k,n,round,order,method,reps,device_us,roundtrip_us,request_bytes,left_bytes,crc,version,max_error")
-	if *span < 1 || *vocab < 1 || *rounds < 1 {
+	selected, err := selection(benchNames, "ijk,ikj,panel,joined,literal,compact,vfp,compact32")
+	if err != nil {
+		return err
+	}
+	if !slices.Contains([]string{"gain", "random", "repeat", "noisy", "int8", "bytes", "digits"}, *kind) {
+		return fmt.Errorf("invalid -kind")
+	}
+	if *span < 1 || *span > 8192 || *vocab < 1 || *vocab > 8192 || *rounds < 1 {
 		return fmt.Errorf("invalid flags")
 	}
 	for _, shape := range strings.Split(*shapes, ",") {
@@ -107,7 +131,7 @@ func bench(p io.ReadWriter) error {
 			k = m
 			n = m
 		}
-		if min(m, k, n) < 1 || max(m, k, n) > 8192 || m*k*n > 2000000000 {
+		if min(m, k, n) < 1 || max(m, k, n) > 8192 || m*k*n > 2000000000 || 4*m*n+16 > 64<<20 {
 			return fmt.Errorf("invalid dimensions")
 		}
 		rng := rand.New(rand.NewPCG(*seed, uint64(m*k+n)))
@@ -131,8 +155,8 @@ func bench(p io.ReadWriter) error {
 			worst   float64
 		}
 		var list []method
-		for mode, name := range []string{"ijk", "ikj", "panel", "joined", "literal", "scaled", "compact", "vfp", "compact32", "dsp"} {
-			if *methods != "" && !slices.Contains(strings.Split(*methods, ","), name) {
+		for mode, name := range benchNames {
+			if !slices.Contains(selected, mode) {
 				continue
 			}
 			req := words(uint32(min(3, mode)), uint32(m), uint32(k), uint32(n), uint32(reps), 0)
@@ -154,7 +178,10 @@ func bench(p io.ReadWriter) error {
 				left = ac.Bytes()
 			} else {
 				req = floats(req, b)
-				if mode < 3 || mode == 7 {
+				if mode < 3 || mode == 7 || mode == 11 {
+					if mode == 11 {
+						le.PutUint32(req, 10)
+					}
 					if mode == 7 {
 						le.PutUint32(req, 5)
 					}
@@ -162,7 +189,10 @@ func bench(p io.ReadWriter) error {
 				} else {
 					var d *fm.Dictionary
 					switch mode {
-					case 3:
+					case 3, 10:
+						if mode == 10 {
+							le.PutUint32(req, 9)
+						}
 						d = fm.Compress(a, m, k, 32)
 					case 4:
 						d = fm.Literal(a, m, k, *span)
@@ -179,6 +209,9 @@ func bench(p io.ReadWriter) error {
 			}
 			if len(list) >= 8 {
 				return fmt.Errorf("select up to eight methods with -only")
+			}
+			if len(req) > 64<<20 || (*resident && len(req) > 0x7ffff8) {
+				return fmt.Errorf("%s needs %d bytes, check RAM slot capacity or use -resident=false", name, len(req))
 			}
 			if *resident {
 				readLimit = 4 * time.Second
