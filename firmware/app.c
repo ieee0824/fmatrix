@@ -177,10 +177,14 @@ static int dictionary(float *c, const u32 *src, const u32 *end, const float *b, 
 #include "fused.h"
 #include "large.h"
 #include "resident.h"
+#include "stream.h"
 #include "wide.h"
 // Request words: algorithm, m,k,n,repetitions,omit-output, then B and A.
 // Response: elapsed microseconds, repetitions, checksum of C, app version, C.
 __attribute__((section(".entry"))) u32 run(const byte *input, u32 len, byte *output, u32 cap) {
+  if (len >= 4 && *(const u32 *)input >= 18 && *(const u32 *)input <= 20 && len <= 4096)
+    return bulk((const u32 *)input, len, (u32 *)output);
+  bulk_close();
   if (len == 24 && *(const u32 *)input == 8)
     return large_product((const u32 *)input, (u32 *)output);
   if (len >= 4 && *(const u32 *)input >= 16) {
@@ -188,6 +192,9 @@ __attribute__((section(".entry"))) u32 run(const byte *input, u32 len, byte *out
     if (result != 1)
       return result;
   }
+  return compute(input, len, output, cap, 0);
+}
+static u32 compute(const byte *input, u32 len, byte *output, u32 cap, int streamed) {
   if (len < 24)
     return 0;
   const u32 *x = (const u32 *)input;
@@ -203,7 +210,7 @@ __attribute__((section(".entry"))) u32 run(const byte *input, u32 len, byte *out
       ((len & 3) || len < 24 + 4 * k * n ||
        (mode != 3 && mode != 9 && mode != 11 && len != 24 + 4 * (m * k + k * n))))
     return 0;
-  if ((unsigned long long)m * n * k * reps > 2000000000ULL)
+  if ((unsigned long long)m * n * k * reps > (streamed ? (1ULL << 36) : 2000000000ULL))
     return 0;
   const float *b = (const float *)(x + 6),
               *a = (mode == 4 || mode == 6 || mode == 7 || mode == 12) ? b : b + k * n;
@@ -237,7 +244,7 @@ __attribute__((section(".entry"))) u32 run(const byte *input, u32 len, byte *out
   res[0] = NOW - t;
   res[1] = reps;
   res[2] = 0;
-  res[3] = 9;
+  res[3] = 10;
   for (u32 i = 0; i < m * n; i++)
     res[2] = res[2] * 31 + res[4 + i];
   return x[5] ? 16 : 16 + 4 * m * n;
