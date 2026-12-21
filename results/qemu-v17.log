@@ -1,0 +1,25 @@
+FM-ZERO 1
+APP OK
+READY
+status (827152966, 1, 0, 1, 28096, 1012023483, 0, 0)
+verified 24-bit signed decoding and truncated records
+verified dense and compressed products
+verified 24-bit signed decoding and truncated records
+verified dense and compressed products
+update verified
+qemu-system-arm: terminating on signal 15 from pid 75120 (<unknown process>)
+FM-ZERO 1
+APP OK
+READY
+status (827152966, 1, 1, 2, 28103, 329210995, 0, 0)
+verified 24-bit signed decoding and truncated records
+verified dense and compressed products
+qemu-system-arm: terminating on signal 15 from pid 75120 (<unknown process>)
+FM-ZERO 1
+APP OK
+READY
+status (827152966, 1, 0, 1, 28096, 1012023483, 0, 0)
+verified 24-bit signed decoding and truncated records
+verified dense and compressed products
+qemu-system-arm: terminating on signal 15 from pid 75120 (<unknown process>)
+PASS boot, application, rejection, update, reboot, fallback

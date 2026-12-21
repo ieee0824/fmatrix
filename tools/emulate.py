@@ -78,7 +78,36 @@ def boot(img,gen,update,bios="build/fmatrix.img",expected=None):
     testapp(p)
     print('update verified',flush=True)
   finally:p.terminate()
+def check24(p):
+ # Multiply a row by an identity, so every decoded bit reaches the output.
+ # Vary both records' alignment, length and exponent independently.
+ import random
+ rng = random.Random(124901)
+ for k in [1,2,3,4,5,7,8,15,16,31,62,63,64]:
+  values=[-8388608,8388607,0,-1,1,-2,3,-129,128,65535]
+  values=(values+[rng.randrange(-8388608,8388608) for _ in range(k)])[:k]
+  def record(vals,e):
+   return bytes([36,e])+b''.join(x.to_bytes(3,'little',signed=True) for x in vals)
+  right=bytearray()
+  for j in range(0,k,8):
+   flat=[int(i==z) for i in range(k) for z in range(j,min(k,j+8))]
+   for l in range(0,len(flat),64):right+=record(flat[l:l+64],127)
+  for e in (1,126,231,232):
+   # For exponent 232, -2^23 would overflow. Exercise the fallback.
+   row=[x if e<=231 else x//2 for x in values]
+   a=record(row,e)
+   req=words(23,1,k,k,1,0,len(a))+a+right
+   got=call(p,2,req)[16:]
+   want=struct.pack('<%df'%k,*[x*2.0**(e-127) for x in row])
+   assert got==want,(e,k,got[:8],want[:8])
+  call(p,2,req[:-1],4)
+  call(p,2,req[:29]+bytes([255])+req[30:],4)
+  call(p,2,req[:29]+bytes([0])+req[30:],4)
+  call(p,2,req[:24]+words(1)+req[28:],4)
+ print('verified 24-bit signed decoding and truncated records',flush=True)
 def testapp(p):
+ version=unpack(call(p,2,words(0,1,1,1,1,0,0,0)))[3]
+ if version>=17:check24(p)
  for size,width in [(37,32),(145,8),(147,65)]:
   answers=[unpack(call(p,2,words(8,size,j,347,8,width))) for j in range(7)]
   assert len(set(v[2] for v in answers))==1,answers
@@ -145,7 +174,7 @@ def testapp(p):
     left+=record([row[r*k+l] for r in range(i,min(m,i+16)) for l in range(off,min(k,off+64))])
    for j in range(0,n,8):
     right+=record([b[l*n+q] for l in range(off,min(k,off+64)) for q in range(j,min(n,j+8))])
-  for mode in (6,12):
+  for mode in ([6,12,23] if version>=17 else [6,12]):
    stream=words(mode,m,k,n,1,0,len(left))+left+right
    reply=call(p,2,stream)
    assert list(struct.unpack("<%df"%(m*n),reply[16:]))==expect
