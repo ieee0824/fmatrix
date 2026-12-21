@@ -1,0 +1,11 @@
+{"case": "ram", "m": 8192, "k": 8192, "n": 1024, "format": "combined", "mode": 14, "input_bytes": 301989888, "encoded_bytes": 12929966, "output_bytes": 33554432, "stream": true, "fits": true}
+{"case": "square", "m": 4096, "k": 4096, "n": 4096, "format": "combined", "mode": 14, "input_bytes": 134217728, "encoded_bytes": 18124220, "output_bytes": 67108864, "stream": true, "fits": true}
+{"case": "row16", "m": 8192, "k": 8192, "n": 1024, "format": "row16-combined", "mode": 25, "input_bytes": 301989888, "encoded_bytes": 10832334, "output_bytes": 33554432, "stream": true, "fits": true}
+{"case": "axes", "m": 8192, "k": 8192, "n": 1024, "format": "scaled8-slab", "mode": 22, "input_bytes": 301989888, "encoded_bytes": 75532288, "output_bytes": 33554432, "stream": true, "fits": true}
+{"case": "chess", "m": 3196, "k": 36, "n": 3196, "format": "signs", "mode": 27, "input_bytes": 920448, "encoded_bytes": 51148, "output_bytes": 40857664, "stream": true, "fits": true}
+{"case": "panels", "m": 512, "k": 512, "n": 512, "format": "packed", "mode": 13, "input_bytes": 2097152, "encoded_bytes": 2097152, "output_bytes": 1048576, "stream": true, "fits": true}
+{"case": "panels", "m": 512, "k": 512, "n": 512, "format": "adaptive", "mode": 12, "input_bytes": 2097152, "encoded_bytes": 1589252, "output_bytes": 1048576, "stream": true, "fits": true}
+{"case": "panels", "m": 512, "k": 512, "n": 512, "format": "adaptive24", "mode": 23, "input_bytes": 2097152, "encoded_bytes": 1589252, "output_bytes": 1048576, "stream": true, "fits": true}
+{"case": "scaled", "m": 512, "k": 512, "n": 512, "format": "packed", "mode": 13, "input_bytes": 2097152, "encoded_bytes": 2097152, "output_bytes": 1048576, "stream": true, "fits": true}
+{"case": "scaled", "m": 512, "k": 512, "n": 512, "format": "scaled8", "mode": 15, "input_bytes": 2097152, "encoded_bytes": 527360, "output_bytes": 1048576, "stream": true, "fits": true}
+{"case": "scaled", "m": 512, "k": 512, "n": 512, "format": "scaled8-slab", "mode": 22, "input_bytes": 2097152, "encoded_bytes": 527360, "output_bytes": 1048576, "stream": true, "fits": true}
