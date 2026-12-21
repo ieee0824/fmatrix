@@ -21,6 +21,31 @@ static const byte *expand(float *dst, u32 count, const byte *p, const byte *end)
       for (u32 j = 0; j < n; j++)
         values[j] = (float)(signed char)*p++;
       out += n;
+    } else if (w >= 34 && w <= 36) {
+      // Exact two's-complement integers with one normal power of two.
+      u32 bytes = w - 33;
+      if ((u32)(end - p) < 1 + bytes * n || *p == 0 || *p == 255)
+        return 0;
+      union {
+        u32 u;
+        float f;
+      } scale = {(u32)*p++ << 23};
+      float *values = (float *)out;
+      if (bytes == 3) {
+        for (u32 j = 0; j < n; j++, p += 3) {
+          u32 u = p[0] | (u32)p[1] << 8 | (u32)p[2] << 16;
+          values[j] = (float)((int)(u << 8) >> 8) * scale.f;
+        }
+      } else if (bytes == 2) {
+        for (u32 j = 0; j < n; j++, p += 2) {
+          u32 u = p[0] | (u32)p[1] << 8;
+          values[j] = (float)(short)u * scale.f;
+        }
+      } else {
+        for (u32 j = 0; j < n; j++)
+          values[j] = (float)(signed char)*p++ * scale.f;
+      }
+      out += n;
     } else if (w == 32) {
       if ((u32)(end - p) < 4 * n)
         return 0;

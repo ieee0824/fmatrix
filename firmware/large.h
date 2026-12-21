@@ -152,7 +152,7 @@ static u32 large_product(const u32 *x, u32 *out) {
   out[0] = elapsed;
   out[1] = pack;
   out[2] = sum;
-  out[3] = 8;
+  out[3] = 9;
   out[4] = end ? (u32)(end - BOOK) * 4 : 4 * n * n;
   out[5] = gen;
   out[6] = n;
