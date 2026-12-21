@@ -259,6 +259,22 @@ func (d *Dictionary) Groups() int { return len(d.groups) }
 // Rows returns the sum of the group vocabulary sizes.
 func (d *Dictionary) Rows() int { return d.count }
 
+// ProductsPerColumn counts scalar products for one column of the result.
+// The three terms are dictionary coefficients times B, scaled references
+// to those partial sums, and individual corrections times B. A dense
+// fallback returns (m*k, 0, 0). This is a count of terms in the algebraic
+// expression. It excludes setup, decoding, padding and memory traffic.
+func (d *Dictionary) ProductsPerColumn() (basis, references, corrections int) {
+	if len(d.groups) == 0 {
+		return len(d.raw), 0, 0
+	}
+	for _, g := range d.groups {
+		basis += len(g.rows)
+	}
+	references = d.m * len(d.groups)
+	return basis, references, len(d.codes) - references
+}
+
 // Mul computes C = A B from the encoded A without materializing A.
 // As in other factored products, intermediate sums must fit in float32.
 // C must not overlap B.
