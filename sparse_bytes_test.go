@@ -81,6 +81,18 @@ func TestSparseBytes(t *testing.T) {
 			t.Fatal(shape)
 		}
 		check(csr)
+		for _, share := range []bool{false, true} {
+			p, ok := PackPairedBytes(a, b, m, k, n, share)
+			if !ok || !share && p.Shared() != 0 || share && m == n && p.Shared() != (m+31)/32 {
+				t.Fatal(shape, share)
+			}
+			check(p)
+			all := make([]float32, m*n)
+			p.MulFull(all)
+			if !slices.Equal(all, golden) {
+				t.Fatal(shape, "paired full product")
+			}
+		}
 		for _, w := range []int{16, 32, 64, 128} {
 			for _, share := range []bool{false, true} {
 				p, ok := PackTileBytes(a, b, m, k, n, w, share)
@@ -104,6 +116,9 @@ func TestSparseReject(t *testing.T) {
 			t.Fatal(v)
 		}
 		if _, ok := PackTileBytes(b, a, 2, 2, 2, 32, true); ok {
+			t.Fatal(v)
+		}
+		if _, ok := PackPairedBytes(a, b, 2, 2, 2, true); ok {
 			t.Fatal(v)
 		}
 	}

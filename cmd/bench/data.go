@@ -133,6 +133,18 @@ func (p problem) images(list []method) []method {
 	pair := build()
 	fmt.Fprintf(os.Stderr, " affine8[%dB]", pair.Bytes())
 	list = append(list, method{"affine8", func() { pair.Mul(p.c) }, 1}, method{"affine8-cold", func() { build().Mul(p.c) }, 1})
+	packedPairs := func() *fm.PairedBytes {
+		t, ok := fm.PackPairedBytes(p.a, p.b, p.m, p.k, p.n, true)
+		if !ok {
+			panic("bad image pair input")
+		}
+		return t
+	}
+	bp := packedPairs()
+	fmt.Fprintf(os.Stderr, " pair8[%dB; shared=%d]", bp.Bytes(), bp.Shared())
+	list = append(list, method{"pair8", func() { bp.Mul(p.c) }, 1},
+		method{"pair8-full", func() { bp.MulFull(p.c) }, 1},
+		method{"pair8-cold", func() { packedPairs().Mul(p.c) }, 1})
 
 	type byteProduct interface {
 		Mul([]float32)
