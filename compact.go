@@ -32,6 +32,30 @@ func pack(x []float32, r, c int, right, adaptive bool) *Compact {
 	if len(x) == 0 {
 		return dst
 	}
+	// Measure first to avoid successively larger copies of a large matrix.
+	size := visitCompact(nil, x, r, c, right, adaptive, nil)
+	dst.data = make([]byte, size)
+	visitCompact(dst.data, x, r, c, right, adaptive, nil)
+	return dst
+}
+
+// AdaptiveRightPanelBytes gives exact byte lengths for successive groups
+// of eight columns in PackRightAdaptive. The last group may be short.
+// Summing an interval gives the cost of sending those columns as their own
+// matrix, without storing an encoded copy of the full right operand.
+func AdaptiveRightPanelBytes(b []float32, k, n int) []int {
+	if !shape(b, k, n) {
+		panic("fmatrix: invalid right shape")
+	}
+	if n == 0 {
+		return nil
+	}
+	lengths := make([]int, (n-1)/nr+1)
+	visitCompact(nil, b, k, n, true, true, lengths)
+	return lengths
+}
+
+func visitCompact(out []byte, x []float32, r, c int, right, adaptive bool, sizes []int) int {
 	outer, inner, step := c, r, mr
 	if right {
 		outer, inner, step = r, c, nr
@@ -41,28 +65,26 @@ func pack(x []float32, r, c int, right, adaptive bool) *Compact {
 	if adaptive {
 		encode = adaptiveRecord
 	}
-	// Measure first to avoid successively larger copies of a large matrix.
-	for pass := 0; pass < 2; pass++ {
-		pos := 0
-		for p := 0; p < outer; p += kr {
-			for i := 0; i < inner; i += step {
-				h, w, start := min(inner-i, step), min(outer-p, kr), i*c+p
-				if right {
-					h, w, start = w, h, p*c+i
-				}
-				for j := 0; j < h; j++ {
-					copy(block[j*w:(j+1)*w], x[start+j*c:])
-				}
-				for j := 0; j < h*w; j += 64 {
-					pos = encode(dst.data, pos, block[j:min(j+64, h*w)])
-				}
+	pos := 0
+	for p := 0; p < outer; p += kr {
+		for i := 0; i < inner; i += step {
+			before := pos
+			h, w, start := min(inner-i, step), min(outer-p, kr), i*c+p
+			if right {
+				h, w, start = w, h, p*c+i
+			}
+			for j := 0; j < h; j++ {
+				copy(block[j*w:(j+1)*w], x[start+j*c:])
+			}
+			for j := 0; j < h*w; j += 64 {
+				pos = encode(out, pos, block[j:min(j+64, h*w)])
+			}
+			if sizes != nil {
+				sizes[i/nr] += pos - before
 			}
 		}
-		if pass == 0 {
-			dst.data = make([]byte, pos)
-		}
 	}
-	return dst
+	return pos
 }
 
 // Each record stores a sign, local exponent difference and only the
