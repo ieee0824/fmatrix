@@ -10,6 +10,8 @@ from datetime import datetime
 from pathlib import Path
 from statistics import median
 
+from pick_strip import calibrate
+
 
 def records(path):
     with path.open() as f:
@@ -42,23 +44,34 @@ def control(rows):
     return (identity, cpu), values
 
 
-def report(before, trials, after):
+def sweep_methods(version, calibration=None):
+    methods = ("stripe", "packed", "literal-fused", "fused")
+    if version >= 18:
+        methods += ("literal-row16", "row16")
+    if version == 24:
+        methods += ("scalar4", "vector4")
+    if version == 25:
+        methods += (calibrate(calibration)[0][0],)
+    if version > 25:
+        raise ValueError("unknown sweep version")
+    return methods
+
+
+def report(before, trials, after, calibration=None):
     ref, start = control(before)
     other, end = control(after)
     if ref != other or not at(before[-1]) < at(trials[0]) <= at(trials[-1]) < at(after[0]):
         raise ValueError("reference mismatch or time window")
     version = before[0]["version"]
-    methods = {"stripe", "packed", "literal-fused", "fused"}
-    if int(version) >= 18:
-        methods.update(("row16", "literal-row16"))
-    if int(version) >= 24:
-        methods.update(("scalar4", "vector4"))
+    methods = set(sweep_methods(int(version), calibration))
     groups = defaultdict(list)
     seen = set()
     for r in trials:
         if (r["version"] != version or r["seed"] != "271" or r["span"] != "64" or
                 r["vocab"] != "8" or not at(before[-1]) < at(r) < at(after[0])):
             raise ValueError("wrong series or unbracketed trial")
+        if int(version) >= 24 and (r["midr"], r["cache_type"]) not in ref[1]:
+            raise ValueError("reference and sweep CPUs differ")
         key = (int(r["n"]), int(r["round"]))
         seen.add(key[0])
         if int(r["order"]) != len(groups[key]):
@@ -89,7 +102,8 @@ def report(before, trials, after):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--calibration", type=Path)
     for name in ("before", "trials", "after"):
         p.add_argument(name, type=Path)
     args = p.parse_args()
-    report(records(args.before), records(args.trials), records(args.after))
+    report(records(args.before), records(args.trials), records(args.after), args.calibration)

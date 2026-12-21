@@ -1,4 +1,4 @@
-"""Audit the v24 large trials. Use the same within-round baseline as cmd/report.
+"""Audit large trials with PMU segments. Use the same baseline as cmd/report.
 
 Each timing covers encoding plus multiplication. A counter overflow
 invalidates only the affected event. The measured time is always retained.
@@ -10,12 +10,10 @@ from pathlib import Path
 from statistics import median
 import sys
 
-from controls import records, at
+from controls import records, at, sweep_methods
 
 
 DENSE = ("vfp", "stripe", "packed", "scalar4", "vector4", "vector4-w16", "vector4-w32", "vector4-w64", "vector4-w32h16", "vector4-w32h128", "scalar4-w32")
-METHODS = ("stripe", "packed", "literal-fused", "fused", "literal-row16", "row16",
-           "scalar4", "vector4")
 SIZES = (8, 16, 20, 24, 28, 32, 36, 40, 48, 64, 96, 128, 192, 256, 384, 512, 768,
          1024, 2048, 4096)
 PILOT = ("packed", "vector4", "row16")
@@ -99,8 +97,13 @@ def stat(v, f=median, digits=4):
     return f"{f(v):.{digits}f}" if v else ""
 
 
-def summary(rows, pilot=False):
-    sizes, methods, rounds = ((32, 256, 1024), PILOT, 2) if pilot else (SIZES, METHODS, 6)
+def summary(rows, pilot=False, calibration=None):
+    if not rows:
+        raise ValueError("no large trials")
+    if pilot:
+        sizes, methods, rounds = (32, 256, 1024), PILOT, 2
+    else:
+        sizes, methods, rounds = SIZES, sweep_methods(int(rows[0]["version"]), calibration), 6
     groups = validate(rows, sizes, methods, rounds)
     for n in sizes:
         series = defaultdict(list)
@@ -137,9 +140,10 @@ def summary(rows, pilot=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pilot", action="store_true")
+    parser.add_argument("--calibration", type=Path)
     parser.add_argument("files", type=Path, nargs="+")
     args = parser.parse_args()
     data = [r for path in args.files for r in records(path)]
     w = csv.writer(sys.stdout, lineterminator="\n")
     w.writerow(COLUMNS)
-    w.writerows(summary(data, args.pilot))
+    w.writerows(summary(data, args.pilot, args.calibration))

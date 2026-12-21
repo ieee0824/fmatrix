@@ -1,6 +1,10 @@
 """Offline tests for selection of the independently calibrated dense control."""
+import csv
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
+from controls import sweep_methods
 from pick_strip import select, NAMES, SIZES
 
 
@@ -23,6 +27,19 @@ class PickStripTest(unittest.TestCase):
         self.assertEqual(best[0], "vector4-w16")
         self.assertAlmostEqual(best[3], (1/.72)**.5)
         self.assertAlmostEqual(best[3], best[4])
+
+    def test_full_sweep(self):
+        with self.assertRaisesRegex(ValueError, "calibration"):
+            sweep_methods(25)
+        with TemporaryDirectory() as root:
+            p = Path(root) / "strips.csv"
+            with p.open("w") as f:
+                out = csv.DictWriter(f, self.rows[0].keys())
+                out.writeheader()
+                out.writerows(self.rows)
+            self.assertEqual(sweep_methods(25, p),
+                             ("stripe", "packed", "literal-fused", "fused",
+                              "literal-row16", "row16", "vector4-w16"))
 
     def test_errors(self):
         for key, value in (("crc", "bad"), ("order", 9), ("version", 24),

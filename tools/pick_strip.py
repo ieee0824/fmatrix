@@ -4,6 +4,7 @@ Only independent, uniform, uncompressed 512 and 768 squares determine the
 choice. Compare within each round against packed, with equal log weight
 for both shapes. Do not silently drop trials or substitute the large data.
 """
+import argparse
 from collections import defaultdict
 import csv
 import math
@@ -57,9 +58,22 @@ def select(rows):
     return sorted(data, key=lambda r: (-r[3], r[0]))
 
 
+def calibrate(path):
+    if path is None:
+        raise ValueError("supply the independent random trials with --calibration FILE")
+    with Path(path).open() as f:
+        return select(csv.DictReader(f))
+
+
 if __name__ == "__main__":
-    with Path(sys.argv[1]).open() as f:
-        ranking = select(csv.DictReader(f))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--first", action="store_true", help="print just the selected name")
+    parser.add_argument("calibration", type=Path)
+    args = parser.parse_args()
+    ranking = calibrate(args.calibration)
+    if args.first:
+        print(ranking[0][0])
+        sys.exit(0)
     output = csv.writer(sys.stdout, lineterminator="\n")
     output.writerow(("method", "ratio_512", "ratio_768", "time_score", "cycle_score"))
     for name, *values in ranking:
