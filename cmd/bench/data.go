@@ -132,5 +132,39 @@ func (p problem) images(list []method) []method {
 	}
 	pair := build()
 	fmt.Fprintf(os.Stderr, " affine8[%dB]", pair.Bytes())
-	return append(list, method{"affine8", func() { pair.Mul(p.c) }, 1}, method{"affine8-cold", func() { build().Mul(p.c) }, 1})
+	list = append(list, method{"affine8", func() { pair.Mul(p.c) }, 1}, method{"affine8-cold", func() { build().Mul(p.c) }, 1})
+
+	type byteProduct interface {
+		Mul([]float32)
+		Bytes() int
+	}
+	for _, name := range []string{"csr8", "tile8", "tile8-16", "tile8-64", "tile8-128", "tile8-separate"} {
+		makePair := func() byteProduct {
+			if name == "csr8" {
+				t, ok := fm.PackCSRBytes(p.a, p.b, p.m, p.k, p.n)
+				if !ok {
+					panic("bad image input")
+				}
+				return t
+			}
+			d := 32
+			switch name {
+			case "tile8-16":
+				d = 16
+			case "tile8-64":
+				d = 64
+			case "tile8-128":
+				d = 128
+			}
+			t, ok := fm.PackTileBytes(p.a, p.b, p.m, p.k, p.n, d, name != "tile8-separate")
+			if !ok {
+				panic("bad image input")
+			}
+			return t
+		}
+		t := makePair()
+		fmt.Fprintf(os.Stderr, " %s[%dB]", name, t.Bytes())
+		list = append(list, method{name, func() { t.Mul(p.c) }, 1}, method{name + "-cold", func() { makePair().Mul(p.c) }, 1})
+	}
+	return list
 }

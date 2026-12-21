@@ -13,8 +13,18 @@ import (
 // MNIST uses only the official test images. Rows of A are the first m
 // images in IDX order; columns of B contain the first n images.
 func MNIST(m, k, n int) ([]float32, []float32, error) {
-	if k != 784 || min(m, n) < 1 || max(m, n) > 10000 {
-		return nil, nil, fmt.Errorf("mnist needs k=784 and 1<=m,n<=10000")
+	return mnist(m, k, n, 0)
+}
+
+// MNISTCross uses the next n images after the first m, avoiding the shared
+// input and the symmetry of a Gram matrix.
+func MNISTCross(m, k, n int) ([]float32, []float32, error) {
+	return mnist(m, k, n, m)
+}
+
+func mnist(m, k, n, skip int) ([]float32, []float32, error) {
+	if k != 784 || min(m, n) < 1 || max(m, n) > 10000 || n+skip > 10000 {
+		return nil, nil, fmt.Errorf("mnist needs k=784 and up to 10000 images")
 	}
 	raw, err := os.ReadFile("build/t10k-images-idx3-ubyte.gz")
 	if err != nil {
@@ -32,11 +42,11 @@ func MNIST(m, k, n int) ([]float32, []float32, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	return imageProduct(data, m, k, n, 10000, 28, 28)
+	return imageProduct(data, m, k, n, 10000, 28, 28, skip)
 }
 
-func imageProduct(data []byte, m, k, n, count, height, width int) ([]float32, []float32, error) {
-	if len(data) != 16+count*k || k != height*width || min(m, n) < 1 || max(m, n) > count {
+func imageProduct(data []byte, m, k, n, count, height, width, skip int) ([]float32, []float32, error) {
+	if len(data) != 16+count*k || k != height*width || min(m, n) < 1 || max(m, n) > count || skip < 0 || skip > count-n {
 		return nil, nil, fmt.Errorf("wrong image count or shape")
 	}
 	for i, v := range []int{2051, count, height, width} {
@@ -49,7 +59,7 @@ func imageProduct(data []byte, m, k, n, count, height, width int) ([]float32, []
 		a[i] = float32(x)
 	}
 	for j := range n {
-		for l, x := range data[16+j*k : 16+(j+1)*k] {
+		for l, x := range data[16+(skip+j)*k : 16+(skip+j+1)*k] {
 			b[l*n+j] = float32(x)
 		}
 	}

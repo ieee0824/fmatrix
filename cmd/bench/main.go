@@ -162,10 +162,12 @@ func main() {
 				v[i] = rng.Float32()*2 - 1
 			}
 		}
-		if *kind == "chess" || *kind == "mnist" {
+		if *kind == "chess" || *kind == "mnist" || *kind == "mnist-cross" {
 			source := fixture.Chess
 			if *kind == "mnist" {
 				source = fixture.MNIST
+			} else if *kind == "mnist-cross" {
+				source = fixture.MNISTCross
 			}
 			var err error
 			p.a, p.b, err = source(m, k, n)
@@ -179,7 +181,7 @@ func main() {
 		list := p.dense()
 		if *kind == "chess" {
 			list = p.chess(list)
-		} else if *kind == "mnist" {
+		} else if *kind == "mnist" || *kind == "mnist-cross" {
 			list = p.images(list)
 		} else if *kind == "axes" {
 			list = p.axes(list)
