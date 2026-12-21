@@ -19,7 +19,7 @@ var pmu = flag.Bool("pmu", false, "record ARM1176 cycle and L1D counters in benc
 var resident = flag.Bool("resident", true, "upload once to application v2 RAM")
 var rounds = flag.Int("rounds", 8, "rounds per shape")
 var shapes = flag.String("shapes", "32,64,128", "comma-separated square size or MxKxN")
-var kind = flag.String("kind", "gain", "gain, random, spread, repeat, noisy, int8, bytes, digits, pixels, axes, chess, chess-linear, binary, ternary, mixed, mnist, mnist-cross, mnist-tail, u8-P (P percent nonzeros)")
+var kind = flag.String("kind", "gain", "gain, random, normal, spread, repeat, noisy, int8, bytes, digits, pixels, axes, chess, chess-linear, binary, ternary, mixed, mnist, mnist-cross, mnist-tail, u8-P (P percent nonzeros)")
 var seed = flag.Uint64("seed", 31, "input seed")
 var vocab = flag.Int("vocab", 8, "templates per group")
 var width = flag.Int("width", 32, "initial dictionary width for joined, fused, combined and row16")
@@ -96,6 +96,9 @@ func fixture(m, k, n int, rng *rand.Rand) (a, b []float32) {
 	if *kind == "axes" {
 		return matrixinput.Axes(m, k, n, rng)
 	}
+	if *kind == "normal" {
+		return matrixinput.Normal(m, k, n, rng)
+	}
 	a = make([]float32, m*k)
 	b = make([]float32, k*n)
 	book := make([]float32, *vocab*k)
@@ -151,7 +154,7 @@ func bench(p io.ReadWriter) error {
 	if err != nil {
 		return err
 	}
-	if _, ok := density(*kind); !ok && !slices.Contains([]string{"gain", "random", "spread", "repeat", "noisy", "int8", "bytes", "digits", "pixels", "axes", "chess", "chess-linear", "binary", "ternary", "mixed", "mnist", "mnist-cross", "mnist-tail"}, *kind) {
+	if _, ok := density(*kind); !ok && !slices.Contains([]string{"gain", "random", "normal", "spread", "repeat", "noisy", "int8", "bytes", "digits", "pixels", "axes", "chess", "chess-linear", "binary", "ternary", "mixed", "mnist", "mnist-cross", "mnist-tail"}, *kind) {
 		return fmt.Errorf("invalid -kind")
 	}
 	if *width < 1 || *width > 8192 || *span < 1 || *span > 8192 || *vocab < 1 || *vocab > 8192 || *rounds < 1 {

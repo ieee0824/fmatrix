@@ -178,6 +178,8 @@ func main() {
 			}
 		} else if *kind == "axes" {
 			p.a, p.b = fixture.Axes(m, k, n, rand.New(rand.NewPCG(*seed, uint64(m*k+n))))
+		} else if *kind == "normal" {
+			p.a, p.b = fixture.Normal(m, k, n, rand.New(rand.NewPCG(*seed, uint64(m*k+n))))
 		}
 		fmt.Fprintf(os.Stderr, "%s %s", *kind, spec)
 		list := p.dense()
@@ -187,7 +189,7 @@ func main() {
 			list = p.images(list)
 		} else if *kind == "axes" {
 			list = p.axes(list)
-		} else if *kind != "random" {
+		} else if *kind != "random" && *kind != "normal" {
 			list = p.compressed(list, rng)
 		}
 		if *filter != "" {
