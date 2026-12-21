@@ -24,10 +24,12 @@ static void byte_product(float *c, const byte *a, u32 m, u32 k, u32 n) {
     }
 }
 
+#include "byte_slab.h"
+
 // A[i,l] = X[i,l] 2^(r[i]-t[l]), B[l,j] = Y[l,j] 2^(t[l]-u[j]).
 // The t vector permits lossless reconstruction but cancels in every dot
 // product. Check the range of all output exponents in O(m+n) time.
-static int scaled_bytes(float *c, const byte *data, u32 len, u32 m, u32 k, u32 n) {
+static int scaled_bytes(float *c, const byte *data, u32 len, u32 m, u32 k, u32 n, int slab) {
   u32 header = ((m + k + n + 1) & ~1u) * 2;
   if (len != header + (((m + 1) & ~1u) + ((n + 1) & ~1u)) * ((k + 3) & ~3u))
     return 0;
@@ -42,7 +44,10 @@ static int scaled_bytes(float *c, const byte *data, u32 len, u32 m, u32 k, u32 n
   for (u32 i = 0; i < m; i++)
     if (r[i] - high < -126 || r[i] - low > 100)
       return 0;
-  byte_product(c, data + header, m, k, n);
+  if (slab)
+    byte_slab(c, data + header, m, k, n);
+  else
+    byte_product(c, data + header, m, k, n);
   // Every nonzero rounded dot has exponent 0..27. After scaling it
   // remains normal, so an unsigned exponent adjustment is exact.
   for (u32 i = 0; i < m; i++) {

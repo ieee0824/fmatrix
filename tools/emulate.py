@@ -105,6 +105,9 @@ def testapp(p):
   data=interleave([row[i*k:i*k+k] for i in range(m)])+interleave([b[j::n] for j in range(n)])
   reply=call(p,2,words(7,m,k,n,1,0)+data)
   assert list(struct.unpack('<%df'%(m*n),reply[16:]))==expect
+  if answers[0][3]>=16:
+   assert call(p,2,words(21,m,k,n,2,0)+data)[16:]==reply[16:]
+   call(p,2,words(21,m,k,n,1,0)+data[:-1],4)
   if answers[0][3]>=15:
    # Independent encoder: input exponents r,t,u followed by the same
    # signed bytes. The inner vector may vary arbitrarily and cancels.
@@ -116,6 +119,8 @@ def testapp(p):
    req=axes(r,u)
    got=call(p,2,req)
    assert got[16:]==fp([x*2.**(r[i//n]-u[i%n]) for i,x in enumerate(expect)])
+   if answers[0][3]>=16:
+    assert call(p,2,words(22)+req[4:])[16:]==got[16:]
    for bad in [req[:-1],req+b'0',axes([200]*m,u),axes([-200]*m,u)]:
     call(p,2,bad,4)
    boundary=call(p,2,axes([0]*m,[126 if j%2 else -100 for j in range(n)]))

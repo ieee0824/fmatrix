@@ -142,3 +142,31 @@ gather8:
  blo 1b
  vpop {d8}
  pop {r4-r11,pc}
+
+@ dot64(expanded pair of A rows, expanded pair of B columns, sums)
+@ Each four original bytes are stored as two pairs of signed halfwords.
+@ The two inputs use the same permutation of the depth dimension.
+.align 5
+.global dot64
+.type dot64,%function
+dot64:
+ push {r2,r4-r11,lr}
+ mov r4,#0
+ mov r5,#0
+ mov r6,#0
+ mov r7,#0
+ .rept 16
+ ldmia r0!,{r2,r3,r8,r9}
+ ldmia r1!,{r10,r11,r12,lr}
+ smlad r4,r2,r10,r4
+ smlad r5,r2,r11,r5
+ smlad r6,r3,r10,r6
+ smlad r7,r3,r11,r7
+ smlad r4,r8,r12,r4
+ smlad r5,r8,lr,r5
+ smlad r6,r9,r12,r6
+ smlad r7,r9,lr,r7
+ .endr
+ ldr r2,[sp],#4
+ stmia r2,{r4-r7}
+ pop {r4-r11,pc}
