@@ -65,6 +65,23 @@ def replay(version):
             with board(image, monitor, client) as run:
                 verify(run, saved, 25)
             print("PASS QEMU recovery monitor, v25 on SD, candidate in RAM, v25 restored and cold booted")
+            if version >= 27:
+                # The monitor must select the new signed-off candidate
+                # from the other application file after a virtual boot.
+                committed = state.replace("slot=1 generation=4", "slot=0 generation=5")
+                with board(image, monitor, client) as run:
+                    verify(run, saved, 25)
+                    run("-image", proposed, "install")
+                    verify(run, committed, version)
+                read_slot(image, 0, 5, target)
+                read_slot(image, 1, 4, stable)
+                with board(image, monitor, client) as run:
+                    verify(run, committed, version)
+                slot_image(image, 0, 5, target, corrupted=True)
+                with board(image, monitor, client) as run:
+                    verify(run, saved, 25)
+                read_slot(image, 1, 4, stable)
+                print("PASS QEMU alternate slot commit, generation 5 cold boot and v25 fallback")
             return
         slot_image(image, 1, 2, old)
         with board(image, monitor, client) as run:
