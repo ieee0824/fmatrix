@@ -1,0 +1,8 @@
+axes 16 scaled8[608B] mul=0 accelerate=0 scaled8=0 scaled8-cold=0
+axes 31x63x19 scaled8[3556B] mul=0 accelerate=0 scaled8=0 scaled8-cold=0
+axes 64 scaled8[8576B] mul=0 accelerate=0 scaled8=0 scaled8-cold=0
+axes 128 scaled8[33536B] mul=0 accelerate=0 scaled8=0 scaled8-cold=0
+axes 256 scaled8[132608B] mul=0 accelerate=0 scaled8=0 scaled8-cold=0
+axes 512 scaled8[527360B] mul=0 accelerate=0 scaled8=0 scaled8-cold=0
+axes 768 scaled8[1184256B] mul=0 accelerate=0 scaled8=0 scaled8-cold=0
+axes 1024 scaled8[2103296B] mul=0 accelerate=0 scaled8=0 scaled8-cold=0
