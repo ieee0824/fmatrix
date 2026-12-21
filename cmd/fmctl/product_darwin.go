@@ -48,7 +48,7 @@ func readMatrix(name string, count int) ([]float32, error) {
 }
 func product(p io.ReadWriter) error {
 	m, k, n := *rows, *depth, *cols
-	if min(m, k, n) <= 0 || max(m, k, n) > 8192 || m*k*n > 2000000000 || 4*m*n+16 > 64<<20 || *resultFile == "" {
+	if min(m, k, n) <= 0 || max(m, k, n) > 8192 || m*k*n > 1<<36 || 4*m*n > 64<<20 || *resultFile == "" {
 		return fmt.Errorf("check -m -k -n -a -b -out and device limits")
 	}
 	if _, e := os.Stat(*resultFile); !os.IsNotExist(e) {
@@ -131,13 +131,14 @@ func product(p io.ReadWriter) error {
 	prep := time.Since(t)
 	t = time.Now()
 	var reply []byte
-	if len(req) <= 0x7ffff8 {
+	if *stream || len(req) > 0x7ffff8 || m*k*n > 2000000000 || 16+4*m*n > 8<<20 {
+		limit := 4*time.Second + time.Duration(m*k*n)*35*time.Nanosecond
+		reply, e = bulkProduct(p, req, m*n, limit)
+	} else {
 		if e = store(p, 0, req); e != nil {
 			return e
 		}
 		reply, e = retryProduct(p, words(17, 0, uint32(len(req)), 1, 0))
-	} else {
-		reply, e = call(p, 2, req)
 	}
 	if e != nil {
 		return e

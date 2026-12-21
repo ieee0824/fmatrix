@@ -1,0 +1,66 @@
+package main
+
+import (
+	"flag"
+	"fmt"
+	"hash/crc32"
+	"io"
+	"time"
+)
+
+var stream = flag.Bool("stream", false, "use a segmented upload and download for mul (automatic for large products)")
+
+// The monitor checks each frame. The id guards against stale responses, while
+// the rolling output sum verifies the order after reassembling the fragments.
+func bulkProduct(p io.ReadWriter, req []byte, count int, limit time.Duration) ([]byte, error) {
+	if len(req) < 24 || len(req) > 129<<20 || count <= 0 || count > 1<<24 {
+		return nil, fmt.Errorf("exceeds streamed memory limits")
+	}
+	id := crc32.ChecksumIEEE(req)
+	previous := readLimit
+	defer func() { readLimit = previous }()
+	readLimit = 4 * time.Second
+	for start := 0; start < len(req); {
+		end := min(start+4064, len(req))
+		input := append(words(18, id, uint32(len(req)), uint32(start)), req[start:end]...)
+		ack, err := retryProduct(p, input)
+		if err != nil {
+			return nil, fmt.Errorf("stream upload offset %d: %w", start, err)
+		}
+		if len(ack) != 8 || word(ack, 0) != id || word(ack, 1) != uint32(end) {
+			return nil, fmt.Errorf("stream upload acknowledgement at %d", start)
+		}
+		start = end
+	}
+	readLimit = limit
+	meta, err := retryProduct(p, words(19, id))
+	if err != nil {
+		return nil, fmt.Errorf("stream computation: %w", err)
+	}
+	if len(meta) != 24 || word(meta, 1) != 1 || word(meta, 4) != uint32(count*4) || word(meta, 5) != id {
+		return nil, fmt.Errorf("unexpected stream result header")
+	}
+	readLimit = 4 * time.Second
+	reply := make([]byte, 16+4*count)
+	copy(reply, meta[:16])
+	for start := 0; start < count*4; {
+		end := min(start+16384, count*4)
+		part, err := retryProduct(p, words(20, id, uint32(start), uint32(end-start)))
+		if err != nil {
+			return nil, fmt.Errorf("stream download offset %d: %w", start, err)
+		}
+		if len(part) != 8+end-start || word(part, 0) != id || word(part, 1) != uint32(start) {
+			return nil, fmt.Errorf("unexpected download fragment at %d", start)
+		}
+		copy(reply[16+start:], part[8:])
+		start = end
+	}
+	var sum uint32
+	for i := 0; i < count; i++ {
+		sum = sum*31 + word(reply, 4+i)
+	}
+	if sum != word(reply, 2) {
+		return nil, fmt.Errorf("reassembled product checksum mismatch")
+	}
+	return reply, nil
+}
