@@ -1,0 +1,2 @@
+PASS exact logits across two prefixes, two schedules, W8/W4, 12 repeats
+PASS greedy 5 positions, untrimmed and optimized logits match

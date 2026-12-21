@@ -166,7 +166,7 @@ var image = flag.String("image", "build/app.bin", "application image")
 func start() error {
 	path := flag.String("port", "", "serial device")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "fmctl [options] status | check | ram | install | reboot | plan | mul | bench-plan | bench | large")
+		fmt.Fprintln(os.Stderr, "fmctl [options] status | check | ram | install | reboot | plan | mul | bench-plan | bench | large | wm | wm-plan | wm-bench | wm-bench-plan")
 		fmt.Fprintln(os.Stderr, "bench -only choices:", benchNames)
 		fmt.Fprintln(os.Stderr, "large -only choices: vfp literal scaled fused stripe literal-fused packed row16 literal-row16 scalar4 vector4 vector4-w16 vector4-w32 vector4-w64 vector4-w32h16 vector4-w32h128 scalar4-w32")
 		flag.PrintDefaults()
@@ -174,6 +174,12 @@ func start() error {
 	flag.Parse()
 	if flag.NArg() > 1 {
 		return fmt.Errorf("put all options before the operation")
+	}
+	if flag.Arg(0) == "wm-plan" {
+		return wmOne(nil)
+	}
+	if flag.Arg(0) == "wm-bench-plan" {
+		return wmBench(nil)
 	}
 	if flag.Arg(0) == "plan" {
 		return plan()
@@ -198,6 +204,10 @@ func start() error {
 			return nil
 		case "large":
 			return large(p)
+		case "wm":
+			return wmOne(p)
+		case "wm-bench":
+			return wmBench(p)
 		case "mul":
 			return product(p)
 		case "bench":

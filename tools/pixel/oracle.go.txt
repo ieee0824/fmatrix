@@ -1,0 +1,51 @@
+package main
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+)
+
+// Each file is local, row-major FP32. Use the model's CPU decoder and
+// already-verified projection implementation as the whole-step oracle.
+func init() { actions["oracle"] = oracle }
+
+func oracle(m *model, c pixelCodec, seqs [][]symbol, split string) {
+	require(len(os.Args) >= 7, "oracle DIR STEPS DOCUMENTS [recipe ...]")
+	steps, e := strconv.Atoi(os.Args[5])
+	must(e)
+	docs, e := strconv.Atoi(os.Args[6])
+	must(e)
+	require(steps >= 1 && steps <= 64 && docs >= 1 && docs <= len(seqs), "invalid oracle dimensions")
+	dir := filepath.Join("build", os.Args[4])
+	require(filepath.Base(dir) == os.Args[4] && os.Args[4] != "..", "use an empty name inside build")
+	must(os.Mkdir(dir, 0700))
+	selected := os.Args[7:]
+	if len(selected) == 0 {
+		selected = []string{"fp32", "w8", "w4", "w4g32", "w8g32", "mixed"}
+	}
+	byName := map[string]recipe{}
+	for _, r := range recipes {
+		byName[r.name] = r
+	}
+	fmt.Println("split,doc,steps,recipe,bytes,quantized,logits_sha256")
+	for _, name := range selected {
+		r, ok := byName[name]
+		require(ok, "unknown recipe")
+		size, count := r.setup(m)
+		for j, seq := range seqs[:docs] {
+			d := decoder(m, c)
+			t := &tape{eval: true}
+			var b []byte
+			for i := range steps {
+				h := d.push(seq[i])
+				z := c.logits(m, t, h, seq[i+1], 0)
+				b = append(b, toBytes(z.x)...)
+			}
+			save(filepath.Join(dir, fmt.Sprintf("%s-%02d.logits", name, j)), b)
+			fmt.Printf("%s,%d,%d,%s,%d,%d,%x\n", split, j, steps, name, size, count, sha256.Sum256(b))
+		}
+	}
+}

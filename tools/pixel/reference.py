@@ -34,7 +34,7 @@ def read(path, expected):
     return b
 
 
-def build(project):
+def build(project, strict=False):
     def source(name):
         data = read(project / "internal" / (name + ".go"), FILES[name])
         return data.decode().replace("package train", "package main", 1)
@@ -59,6 +59,18 @@ import ("encoding/binary"; "encoding/json"; "fmt"; "math"; "os"; "slices"; "stri
                           "if lookup != nil { return lookup(z[0]) }; return m.emb.part(z[0]*m.d, m.d)")
     (OUT / "pixel.go").write_text(pixel)
     ops = source("train/ops")
+    if strict:
+        # Match ARM1176's separate multiply/add roundings. Keep a separate
+        # unmodified build for the comparison with native pi-llm semantics.
+        for old, new in [
+            ("v += x * b[i]", "v += float32(x * b[i])"),
+            ("y[i] += v * k", "y[i] += float32(v * k)"),
+            ("a.x[i]*c - a.x[i+1]*s", "float32(a.x[i]*c) - float32(a.x[i+1]*s)"),
+            ("a.x[i]*s + a.x[i+1]*c", "float32(a.x[i]*s) + float32(a.x[i+1]*c)"),
+        ]:
+            if ops.count(old)!=1:
+                raise ValueError("unexpected FP32 order")
+            ops=ops.replace(old,new)
     anchor = "func (t *tape) linear(w, a vec) vec {"
     ops = ops.replace(anchor, anchor + """
     if project != nil { if b:=project(w,a); b.x != nil { return b } }""")
@@ -75,6 +87,7 @@ import ("encoding/binary"; "encoding/json"; "fmt"; "math"; "os"; "slices"; "stri
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--strict", action="store_true", help="disable FP32 contraction in dot, axpy and rotary products")
     ap.add_argument("--project", type=Path, default=ROOT.parent / "pi-llm")
     ap.add_argument("split", choices=MODELS)
     ap.add_argument("command", nargs="?", default="capture")
@@ -86,7 +99,7 @@ def main():
     path = project / "build/more-prose" / name
     read(path.with_suffix(".json"), META)
     read(path.with_suffix(".safetensors"), digest)
-    build(project)
+    build(project,args.strict)
     subprocess.run([OUT / "reference", args.command, args.split, path, *args.args],
                    check=True, cwd=ROOT)
 

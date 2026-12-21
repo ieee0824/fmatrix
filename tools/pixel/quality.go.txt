@@ -28,6 +28,7 @@ var recipes = []recipe{
 	{"w4g32", fm.Q4Pair32, fm.Q4Pair32, fm.Q4Pair32, false},
 	{"w8g32", fm.Q8Pair32, fm.Q8Pair32, fm.Q8Pair32, false},
 	{"w8-head4", fm.Q8Pair, fm.Q4Pair, fm.Q8Pair, false},
+	{"mixed", fm.Q8Pair, fm.Q8Pair, fm.Q8Pair, false},
 	{"fp32-head8", 0, fm.Q8Pair, 0, false},
 }
 
@@ -41,6 +42,12 @@ func (r recipe) method(name string) fm.ProjectionLayout {
 		return r.kv
 	}
 	if strings.HasPrefix(name, "layers.") {
+		if r.name == "mixed" {
+			switch strings.Split(name, ".")[2] {
+			case "gate", "up", "down":
+				return fm.Q4Pair
+			}
+		}
 		switch strings.Split(name, ".")[2] {
 		case "q", "up", "gate", "out", "down":
 			return r.blocks
