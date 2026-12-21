@@ -126,6 +126,7 @@ func main() {
 	filter := flag.String("only", "", "comma-separated method names")
 	seed := flag.Uint64("seed", 17, "input and order seed")
 	kind := flag.String("kind", "random", "input distribution")
+	rhs := flag.Int("rhs", 0, "measure a batch sharing A with this many distinct diagonal right operands")
 	flag.Parse()
 	runtime.GOMAXPROCS(1)
 	runtime.LockOSThread()
@@ -184,17 +185,26 @@ func main() {
 			p.a, p.b = fixture.Diagonal(m, k, n, rand.New(rand.NewPCG(*seed, uint64(m*k+n))))
 		}
 		fmt.Fprintf(os.Stderr, "%s %s", *kind, spec)
-		list := p.dense()
-		if *kind == "chess" {
-			list = p.chess(list)
-		} else if *kind == "mnist" || *kind == "mnist-cross" || *kind == "mnist-tail" {
-			list = p.images(list)
-		} else if *kind == "axes" {
-			list = p.axes(list)
-		} else if *kind == "diagonal" {
-			list = p.dictionaries(p.axes(list))
-		} else if *kind != "random" && *kind != "normal" {
-			list = p.compressed(list, rng)
+		var list []method
+		var series batch
+		label := *kind
+		if *rhs != 0 {
+			series = makeBatch(p, *seed, *rhs, *span)
+			list = series.methods(*span)
+			label = fmt.Sprintf("%s-rhs%d", *kind, *rhs)
+		} else {
+			list = p.dense()
+			if *kind == "chess" {
+				list = p.chess(list)
+			} else if *kind == "mnist" || *kind == "mnist-cross" || *kind == "mnist-tail" {
+				list = p.images(list)
+			} else if *kind == "axes" {
+				list = p.axes(list)
+			} else if *kind == "diagonal" {
+				list = p.dictionaries(p.axes(list))
+			} else if *kind != "random" && *kind != "normal" {
+				list = p.compressed(list, rng)
+			}
 		}
 		if *filter != "" {
 			list = slices.DeleteFunc(list, func(f method) bool { return !slices.Contains(strings.Split(*filter, ","), f.name) })
@@ -202,7 +212,11 @@ func main() {
 		if len(list) == 0 {
 			panic("empty method set")
 		}
-		p.validate(list)
+		if *rhs != 0 {
+			series.verify(list, *seed, *span)
+		} else {
+			p.validate(list)
+		}
 		runtime.GC()
 		for i := range list {
 			calibrate(&list[i], *duration)
@@ -218,7 +232,7 @@ func main() {
 				f.run()
 				ns, cp := measure(f)
 				post, _ := measure(probe)
-				fmt.Printf("%s,%s,%d,%d,%d,%d,%d,%s,%d,%.3f,%.5f,%.3f,%.3f\n", time.Now().UTC().Format(time.RFC3339Nano), *kind, m, k, n, r, i, f.name, f.reps, ns, cp, pre, post)
+				fmt.Printf("%s,%s,%d,%d,%d,%d,%d,%s,%d,%.3f,%.5f,%.3f,%.3f\n", time.Now().UTC().Format(time.RFC3339Nano), label, m, k, n, r, i, f.name, f.reps, ns, cp, pre, post)
 			}
 		}
 	}
