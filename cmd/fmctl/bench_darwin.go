@@ -19,7 +19,7 @@ var pmu = flag.Bool("pmu", false, "record ARM1176 cycle and L1D counters in benc
 var resident = flag.Bool("resident", true, "upload once to application v2 RAM")
 var rounds = flag.Int("rounds", 8, "rounds per shape")
 var shapes = flag.String("shapes", "32,64,128", "comma-separated square size or MxKxN")
-var kind = flag.String("kind", "gain", "gain, random, spread, repeat, noisy, int8, bytes, digits, pixels, axes, chess, chess-linear, binary, ternary, mixed, mnist, mnist-cross, u8-P (P percent nonzeros)")
+var kind = flag.String("kind", "gain", "gain, random, spread, repeat, noisy, int8, bytes, digits, pixels, axes, chess, chess-linear, binary, ternary, mixed, mnist, mnist-cross, mnist-tail, u8-P (P percent nonzeros)")
 var seed = flag.Uint64("seed", 31, "input seed")
 var vocab = flag.Int("vocab", 8, "templates per group")
 var width = flag.Int("width", 32, "initial dictionary width for joined, fused, combined and row16")
@@ -151,7 +151,7 @@ func bench(p io.ReadWriter) error {
 	if err != nil {
 		return err
 	}
-	if _, ok := density(*kind); !ok && !slices.Contains([]string{"gain", "random", "spread", "repeat", "noisy", "int8", "bytes", "digits", "pixels", "axes", "chess", "chess-linear", "binary", "ternary", "mixed", "mnist", "mnist-cross"}, *kind) {
+	if _, ok := density(*kind); !ok && !slices.Contains([]string{"gain", "random", "spread", "repeat", "noisy", "int8", "bytes", "digits", "pixels", "axes", "chess", "chess-linear", "binary", "ternary", "mixed", "mnist", "mnist-cross", "mnist-tail"}, *kind) {
 		return fmt.Errorf("invalid -kind")
 	}
 	if *width < 1 || *width > 8192 || *span < 1 || *span > 8192 || *vocab < 1 || *vocab > 8192 || *rounds < 1 {
@@ -171,10 +171,12 @@ func bench(p io.ReadWriter) error {
 		}
 		rng := rand.New(rand.NewPCG(*seed, uint64(m*k+n)))
 		var a, b []float32
-		if *kind == "mnist" || *kind == "mnist-cross" {
+		if *kind == "mnist" || *kind == "mnist-cross" || *kind == "mnist-tail" {
 			source := matrixinput.MNIST
 			if *kind == "mnist-cross" {
 				source = matrixinput.MNISTCross
+			} else if *kind == "mnist-tail" {
+				source = matrixinput.MNISTTail
 			}
 			a, b, err = source(m, k, n)
 			if err != nil {

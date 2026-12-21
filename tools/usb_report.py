@@ -51,7 +51,7 @@ def read_file(path):
 
 def read_plans():
     plans = {}
-    for version in (20, 22, 23):
+    for version in (20, 22, 23, 24):
         seen = set()
         for line in Path(f"results/plan-v{version}.jsonl").read_text().splitlines():
             plan = json.loads(line)
@@ -90,7 +90,7 @@ def load(paths, require_all):
                     or not 0 <= rec["different_from_rounded_fp64"] <= m*n
                     or not re.fullmatch("[0-9a-f]{64}", rec["output_sha256"])):
                 raise ValueError(f"{name}: bad payload or incorrect result")
-            if case.kind in ("blocks", "chess", "axes", "mnist", "mnist-cross") and rec["different_from_rounded_fp64"]:
+            if case.kind in ("blocks", "chess", "axes", "mnist", "mnist-cross", "mnist-tail") and rec["different_from_rounded_fp64"]:
                 raise ValueError(f"{name}: different from once-rounded result")
             # Also covers ram vs row16 and panels vs output-random.
             identity = (rec["output_sha256"], rec["checksum"])

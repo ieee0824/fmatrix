@@ -44,7 +44,7 @@ func create(dir, kind string, m, k, n, vocab, span int, seed uint64) error {
 	if min(m, k, n) < 1 || max(m, k, n) > 8192 || uint64(m)*uint64(k)*uint64(n) > 1<<36 || m*n > 1<<24 || seed == 0 || seed > math.MaxUint32 {
 		return fmt.Errorf("check nonzero seed, dimensions and device output limits")
 	}
-	if kind != "axes" && kind != "blocks" && kind != "random" && kind != "chess" && kind != "mnist" && kind != "mnist-cross" {
+	if kind != "axes" && kind != "blocks" && kind != "random" && kind != "chess" && kind != "mnist" && kind != "mnist-cross" && kind != "mnist-tail" {
 		return fmt.Errorf("unknown input kind %q", kind)
 	}
 	if kind == "blocks" && (span < 1 || span > 128 || vocab < 1 || vocab > 16 || vocab&(vocab-1) != 0) {
@@ -56,12 +56,14 @@ func create(dir, kind string, m, k, n, vocab, span int, seed uint64) error {
 	var left, right func(int) float32
 	rng := rand.New(rand.NewPCG(seed, uint64(m*k+n)))
 	switch kind {
-	case "chess", "mnist", "mnist-cross":
+	case "chess", "mnist", "mnist-cross", "mnist-tail":
 		source := fixture.Chess
 		if kind == "mnist" {
 			source = fixture.MNIST
 		} else if kind == "mnist-cross" {
 			source = fixture.MNISTCross
+		} else if kind == "mnist-tail" {
+			source = fixture.MNISTTail
 		}
 		a, b, err := source(m, k, n)
 		if err != nil {
@@ -88,7 +90,7 @@ func create(dir, kind string, m, k, n, vocab, span int, seed uint64) error {
 }
 func main() {
 	dir := flag.String("dir", "build/example", "new directory for a.f32 and b.f32")
-	kind := flag.String("kind", "blocks", "blocks, axes, random, chess, mnist, mnist-cross")
+	kind := flag.String("kind", "blocks", "blocks, axes, random, chess, mnist, mnist-cross, mnist-tail")
 	m := flag.Int("m", 64, "rows of A")
 	k := flag.Int("k", 64, "inner dimension")
 	n := flag.Int("n", 64, "columns of B")

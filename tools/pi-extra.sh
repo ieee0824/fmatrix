@@ -33,6 +33,7 @@ for name do
  quad-spread) profile spread 109 256,512 "$quad" 6 ;;
  quad-axes) profile axes 167 256,512,768 packed,scalar4,vector4,scaled8-slab,adaptive24,vector4-24 6 ;;
  quad-mnist) profile mnist 701 1024x784x1024 "$image" 6 ;;
+ quad-tail) profile mnist-tail 701 512x784x512 "$image" 6 ;;
  quad-cross) profile mnist-cross 701 1024x784x1024 "$image" 6 ;;
  check-pmu) record -pmu -shapes 32,256,1024 -only packed,vector4,row16 -rounds 2 -seed 271 -vocab 8 -span 64 large ;;
  size24) record -pmu -shapes 8,16,20,24,28,32,36,40,48,64,96,128,192,256,384,512,768,1024 -only "$paired",scalar4,vector4 -rounds 6 -seed 271 -vocab 8 -span 64 large ;;

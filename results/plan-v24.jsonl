@@ -1,0 +1,9 @@
+{"case": "match", "pack_output": true, "m": 1024, "k": 784, "n": 1024, "format": "pair8", "mode": 33, "input_bytes": 6422528, "encoded_bytes": 221868, "output_bytes": 4194304, "stream": true, "fits": true}
+{"case": "match", "pack_output": true, "m": 1024, "k": 784, "n": 1024, "format": "pair8-match", "mode": 33, "input_bytes": 6422528, "encoded_bytes": 204950, "output_bytes": 4194304, "stream": true, "fits": true, "wire_k": 606}
+{"case": "match-cross", "pack_output": true, "m": 1024, "k": 784, "n": 1024, "format": "pair8", "mode": 33, "input_bytes": 6422528, "encoded_bytes": 442046, "output_bytes": 4194304, "stream": true, "fits": true}
+{"case": "match-cross", "pack_output": true, "m": 1024, "k": 784, "n": 1024, "format": "pair8-match", "mode": 33, "input_bytes": 6422528, "encoded_bytes": 410388, "output_bytes": 4194304, "stream": true, "fits": true, "wire_k": 624}
+{"case": "match-tail", "pack_output": true, "m": 512, "k": 784, "n": 512, "format": "packed", "mode": 13, "input_bytes": 3211264, "encoded_bytes": 3211264, "output_bytes": 1048576, "stream": true, "fits": true}
+{"case": "match-tail", "pack_output": true, "m": 512, "k": 784, "n": 512, "format": "vector4", "mode": 36, "input_bytes": 3211264, "encoded_bytes": 3211264, "output_bytes": 1048576, "stream": true, "fits": true}
+{"case": "match-tail", "pack_output": true, "m": 512, "k": 784, "n": 512, "format": "pair8", "mode": 33, "input_bytes": 3211264, "encoded_bytes": 235484, "output_bytes": 1048576, "stream": true, "fits": true}
+{"case": "match-tail", "pack_output": true, "m": 512, "k": 784, "n": 512, "format": "pair8-match", "mode": 33, "input_bytes": 3211264, "encoded_bytes": 220632, "output_bytes": 1048576, "stream": true, "fits": true, "wire_k": 614}
+{"case": "match-gram", "pack_output": true, "m": 4096, "k": 784, "n": 4096, "format": "pair8-match", "mode": 33, "input_bytes": 25690112, "encoded_bytes": 833996, "output_bytes": 67108864, "stream": true, "fits": true, "wire_k": 654}

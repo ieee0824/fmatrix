@@ -33,6 +33,7 @@ class Case:
 IMAGES = ("packed", "packed+return", "affine8-slab+return", "csr8+return", "tile8-128+return",
           "pair8+return")
 
+MATCH = ("pair8+return", "pair8-match+return")
 CASES = {
     "ram": Case("ram-8192", "blocks", 271, (8192, 8192, 1024), ("combined",)),
     "square": Case("square-4096", "blocks", 271, (4096, 4096, 4096), ("combined",)),
@@ -51,6 +52,11 @@ CASES = {
     "cross": Case("cross-1024", "mnist-cross", 701, (1024, 784, 1024), IMAGES, 6),
     "gram": Case("gram-4096", "mnist", 701, (4096, 784, 4096),
                  ("tile8-128+return", "pair8+return")),
+    "match": Case("mnist-1024", "mnist", 701, (1024, 784, 1024), MATCH, 6),
+    "match-cross": Case("cross-1024", "mnist-cross", 701, (1024, 784, 1024), MATCH, 6),
+    "match-tail": Case("tail-512", "mnist-tail", 701, (512, 784, 512),
+                       ("packed+return", "vector4+return", *MATCH), 6),
+    "match-gram": Case("gram-4096", "mnist", 701, (4096, 784, 4096), ("pair8-match+return",)),
 }
 
 
@@ -126,7 +132,7 @@ def run_case(name, dest, plan_client):
                     or record["output_bytes"] != 4*m*n or path.stat().st_size != 4*m*n
                     or not record["stream"] or not record["fits"]):
                 raise ValueError(record)
-            if case.kind in ("blocks", "chess", "mnist", "mnist-cross") and record["max_normalized_error"] != 0:
+            if case.kind in ("blocks", "chess", "mnist", "mnist-cross", "mnist-tail") and record["max_normalized_error"] != 0:
                 raise ValueError("exact result expected")
             if name == "square" and record["checksum"] != "64465a80":
                 raise ValueError("disagreement with independent on-board sweep")
