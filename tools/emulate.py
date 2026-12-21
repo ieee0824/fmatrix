@@ -107,6 +107,9 @@ def check24(p):
  print('verified 24-bit signed decoding and truncated records',flush=True)
 def testapp(p):
  version=unpack(call(p,2,words(0,1,1,1,1,0,0,0)))[3]
+ if version>=23:
+  from pair_test import verify_pairs
+  verify_pairs(call,p)
  if version>=22:
   from sparse_test import verify_sparse
   verify_sparse(call,p)

@@ -31,7 +31,7 @@ def connection(hardware, folder, client):
             yield run
 
 
-SPARSE = "csr8 tile8 tile8-16 tile8-64 tile8-128 tile8-separate".split()
+SPARSE = "csr8 tile8 tile8-16 tile8-64 tile8-128 tile8-separate pair8 pair8-full".split()
 
 
 def validate(run, folder, ternary, sparse=False):
@@ -71,7 +71,7 @@ def validate(run, folder, ternary, sparse=False):
                         "-format", fmt, *flags, "mul")
             rec = json.loads(reply.stdout)
             if (dest.read_bytes() != expected or rec["verified_elements"] != m*n
-                    or rec["max_normalized_error"] != 0 or rec["version"] < 22
+                    or rec["max_normalized_error"] != 0 or rec["version"] < 23
                     or rec["stream"] != compressed or (rec["packed_chunks"] > 0) != compressed):
                 raise ValueError((fmt, compressed, rec))
             print(f'PASS {m}x{k}x{n} v{rec["version"]} {fmt} return_packed={compressed} '
