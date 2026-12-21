@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+V34 = "SD=1 slot=0 generation=5 app=80720 CRC=ce6cff2e sd_error=00000000 USB=1"
 V29 = "SD=1 slot=0 generation=5 app=55840 CRC=a1c89f11 sd_error=00000000 USB=1"
 V32 = "SD=1 slot=0 generation=5 app=62504 CRC=37e5087e sd_error=00000000 USB=1"
 FP32 = ("panel4","ijk","gemv8","gemv8-pld","gemv16","gemv8-scalar","w8-pair","w4-pair")
@@ -104,7 +105,19 @@ class Series:
             print("complete",tag,flush=True,file=sys.stderr)
 
 
+TUNE = SMALL + ("q384","up256","down256")
+BATCH_VARIANTS = {
+    "depth": ("panel4","vector4-w32h128","full4-w4","full4-w8","full4-w16","full4-w24","full4-w32","long4-w24"),
+    "hints": ("panel4","full4-p4","full4-p8","full4-p16","full4-p24","full4-p32","long4-p8","long4-p24"),
+    "lanes": ("panel4","vector4-w32h128","rows8-w8","rows8-w16","rows8-w32","rows8-p8","rows8-p16","rows8-p32"),
+    "rows": ("panel4","rows4-w8","rows4-w24","rows4-p8","rows4-p24","long4-w8","full4-w8","full4-w24"),
+    "sides": ("panel4","full4-w8","full4-p24","full4-x8","full4-x24","full4-b8","full4-b24","full4-p8"),
+}
+
 SERIES = {
+    **{label:Series("pixel-"+label,"build/fmctl-v34",34,V34,"dev",6,
+                    dict.fromkeys(TUNE,methods),6000000,8100+i*20)
+       for i,(label,methods) in enumerate(BATCH_VARIANTS.items())},
     "mv":Series("pixel-mv","build/fmctl-v32",32,V32,"dev",8,
                 {**dict.fromkeys(DECODE,FP32),"up256":TRAIN},10000000,5200),
     "int":Series("pixel-int","build/fmctl-v32",32,V32,"dev",8,
