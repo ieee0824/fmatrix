@@ -7,11 +7,19 @@ import "encoding/binary"
 // length in bytes. The returned left size excludes that word. Requires
 // app v11+ on the Pi. On failure dst is unchanged.
 func (d *Dictionary) AppendPiCombined(dst []byte, b []float32, n int) ([]byte, int, bool) {
+	return d.appendCombined(dst, b, n, false)
+}
+
+func (d *Dictionary) appendCombined(dst []byte, b []float32, n int, row16 bool) ([]byte, int, bool) {
 	if !shape(b, d.k, n) || min(d.m, d.k, n) <= 0 || max(d.m, d.k, n) > 8192 {
 		return dst, 0, false
 	}
 	start := len(dst)
-	out, ok := d.AppendPi(binary.LittleEndian.AppendUint32(dst, 0))
+	write := d.AppendPi
+	if row16 {
+		write = d.AppendPiRow16
+	}
+	out, ok := write(binary.LittleEndian.AppendUint32(dst, 0))
 	if !ok {
 		return dst, 0, false
 	}
@@ -22,17 +30,7 @@ func (d *Dictionary) AppendPiCombined(dst []byte, b []float32, n int) ([]byte, i
 	var buf [kr * nr]float32
 	var rec [257]byte
 	for first, p := 0, 0; first < len(d.groups); {
-		last, count, depth := first, 0, 0
-		for last < len(d.groups) && last < first+16 {
-			g := d.groups[last]
-			r := len(g.rows) / g.width
-			if count+r > 128 {
-				break
-			}
-			count += r
-			depth += g.width
-			last++
-		}
+		last, _, depth := d.batchEnd(first)
 		for j := 0; j < n; j += nr {
 			w := min(nr, n-j)
 			pos := p

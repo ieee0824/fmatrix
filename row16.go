@@ -1,0 +1,216 @@
+package fmatrix
+
+import (
+	"encoding/binary"
+	"math"
+	"slices"
+)
+
+// Row16 is an immutable dictionary in exactly the byte layout consumed
+// by the Zero. Each row reference stores a sign, an 8-bit biased exponent,
+// and an index into a batch of at most 128 representatives.
+type Row16 struct {
+	m, k int
+	data []byte
+}
+
+// Bytes counts the complete left payload including batch metadata and padding.
+func (a *Row16) Bytes() int { return len(a.data) }
+
+// AppendTo appends the left payload for the Pi's row16 mode.
+func (a *Row16) AppendTo(dst []byte) []byte { return append(dst, a.data...) }
+
+// PackRow16 makes a standalone compressed matrix. The original dictionary
+// is no longer needed. Raw matrices, patch streams and groups with more
+// than 128 representatives are not representable by this format.
+func (d *Dictionary) PackRow16() (*Row16, bool) {
+	b, ok := d.appendRows(nil)
+	if !ok {
+		return nil, false
+	}
+	return &Row16{d.m, d.k, b}, true
+}
+
+// A maximal batch fixes both the table addresses and the consumption order
+// of a compressed B. A batch never splits a group.
+func (d *Dictionary) batchEnd(first int) (last, rows, depth int) {
+	last = first
+	for last < len(d.groups) && last < first+16 {
+		g := d.groups[last]
+		r := len(g.rows) / g.width
+		if rows+r > 128 {
+			break
+		}
+		rows += r
+		depth += g.width
+		last++
+	}
+	return
+}
+
+func (d *Dictionary) appendRows(dst []byte) ([]byte, bool) {
+	if len(d.groups) == 0 || d.offsets != nil || d.m > 8192 || d.k > 8192 {
+		return dst, false
+	}
+	size := 0
+	for first := 0; first < len(d.groups); {
+		last, _, _ := d.batchEnd(first)
+		if last == first {
+			return dst, false
+		}
+		size += 4 + 4*((d.m*(last-first)+1)/2)
+		for _, g := range d.groups[first:last] {
+			size += 4 + 4*len(g.rows)
+		}
+		first = last
+	}
+	out := slices.Grow(dst, size)
+	le := binary.LittleEndian
+	for first, base := 0, 0; first < len(d.groups); {
+		last, rows, _ := d.batchEnd(first)
+		out = le.AppendUint32(out, uint32(last-first))
+		for _, g := range d.groups[first:last] {
+			out = le.AppendUint32(out, uint32(g.width)|uint32(len(g.rows)/g.width)<<16)
+			for _, x := range g.rows {
+				out = le.AppendUint32(out, math.Float32bits(x))
+			}
+		}
+		for i := range d.m {
+			pos := i * len(d.groups)
+			for _, c := range d.codes[pos+first : pos+last] {
+				u := math.Float32bits(c.factor)
+				id := int(c.index) - base
+				if u&0x7fffff != 0 || (u>>23)&255 == 0 || (u>>23)&255 == 255 || id < 0 || id >= rows {
+					return dst, false
+				}
+				out = le.AppendUint16(out, uint16(u>>16)|uint16(id))
+			}
+		}
+		if d.m*(last-first)%2 != 0 {
+			out = le.AppendUint16(out, 0)
+		}
+		base += rows
+		first = last
+	}
+	return out, true
+}
+
+// AppendPiRow16 writes a fused dictionary with 16-bit references for app v18+.
+func (d *Dictionary) AppendPiRow16(dst []byte) ([]byte, bool) { return d.appendRows(dst) }
+
+// AppendPiRow16Combined also compresses B, in the same order as AppendPiCombined.
+func (d *Dictionary) AppendPiRow16Combined(dst []byte, b []float32, n int) ([]byte, int, bool) {
+	return d.appendCombined(dst, b, n, true)
+}
+
+type rowGroup struct {
+	width, count, base int
+	values             []byte
+}
+type rowBatch struct {
+	num, depth, total int
+	groups            [16]rowGroup
+	refs              []byte
+}
+
+// Only streams built by appendRows can back a Row16. External data is
+// instead validated by the Zero before reaching its inner loop.
+func (t *rowBatch) read(src []byte, m int) []byte {
+	le := binary.LittleEndian
+	t.num, t.depth, t.total = int(le.Uint32(src)), 0, 0
+	src = src[4:]
+	for j := range t.num {
+		tag := le.Uint32(src)
+		d, r := int(tag&65535), int(tag>>16)
+		end := 4 + 4*d*r
+		t.groups[j] = rowGroup{d, r, t.total, src[4:end]}
+		t.depth += d
+		t.total += r
+		src = src[end:]
+	}
+	t.refs = src[:2*m*t.num]
+	return src[4*((m*t.num+1)/2):]
+}
+func rowCode(b []byte) (int, float32) {
+	h := binary.LittleEndian.Uint16(b)
+	return int(h & 127), math.Float32frombits(uint32(h&0xff80) << 16)
+}
+
+// Unpack reconstructs all the original FP32 input bits into dst.
+func (a *Row16) Unpack(dst []float32) {
+	if !shape(dst, a.m, a.k) {
+		panic("fmatrix: invalid Row16 destination")
+	}
+	var batch rowBatch
+	for rest, start := a.data, 0; len(rest) > 0; {
+		rest = batch.read(rest, a.m)
+		for i := range a.m {
+			p := i*a.k + start
+			for j, g := range batch.groups[:batch.num] {
+				id, scale := rowCode(batch.refs[2*(i*batch.num+j):])
+				s := g.values[4*(id-g.base)*g.width:]
+				for z := range g.width {
+					x := math.Float32frombits(binary.LittleEndian.Uint32(s[4*z:]))
+					if scale != 1 {
+						x *= scale
+					}
+					dst[p+z] = x
+				}
+				p += g.width
+			}
+		}
+		start += batch.depth
+	}
+}
+
+// MulRow16 computes C=AB from the compressed bytes without unpacking A.
+// Use separate workspaces and outputs for concurrent products.
+func (w *DictionaryWorkspace) MulRow16(c []float32, a *Row16, b []float32, n int) {
+	if !shape(c, a.m, n) || !shape(b, a.k, n) {
+		panic("fmatrix: invalid Row16 product")
+	}
+	clear(c)
+	var batch rowBatch
+	for rest, start := a.data, 0; len(rest) > 0; {
+		rest = batch.read(rest, a.m)
+		for j := 0; j < n; j += nr {
+			width := min(nr, n-j)
+			table := w.table[:batch.total*width]
+			clear(table)
+			k := start
+			for _, g := range batch.groups[:batch.num] {
+				for p := 0; p < g.width; p += kr {
+					d := min(kr, g.width-p)
+					right := w.panels.right[:d*width]
+					for l := range d {
+						copy(right[l*width:(l+1)*width], b[(k+p+l)*n+j:])
+					}
+					for i := 0; i < g.count; i += mr {
+						h := min(mr, g.count-i)
+						left := w.panels.left[:h*d]
+						for z := range h {
+							s := g.values[4*((i+z)*g.width+p):]
+							for l := range d {
+								left[z*d+l] = math.Float32frombits(binary.LittleEndian.Uint32(s[4*l:]))
+							}
+						}
+						panelProduct(table[(g.base+i)*width:], left, right, h, d, width, width)
+					}
+				}
+				k += g.width
+			}
+			ids := batch.refs
+			for i := range a.m {
+				dst := c[i*n+j:][:width]
+				for range batch.num {
+					id, scale := rowCode(ids)
+					ids = ids[2:]
+					for t, x := range table[id*width : (id+1)*width] {
+						dst[t] += scale * x
+					}
+				}
+			}
+		}
+		start += batch.depth
+	}
+}
