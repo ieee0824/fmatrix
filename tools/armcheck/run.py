@@ -6,13 +6,15 @@ import struct
 import subprocess
 import sys
 import time
+import zlib
 
 
 def main():
     out = Path(sys.argv[1])
     raw = (out / "data.bin").read_bytes()
     magic, size, count = struct.unpack_from("<3I", raw)
-    if (magic, size) != (0x31524d51, len(raw)):
+    segmented = magic == 0x31534d51
+    if not (segmented or magic == 0x31524d51) or size != len(raw):
         raise ValueError("bad fixture file")
     args = ["qemu-system-arm", "-M", "raspi0", "-accel", "tcg,thread=single",
             "-icount", "shift=3,align=off,sleep=off", "-display", "none",
@@ -43,6 +45,20 @@ def main():
             pos = 12
             for i in range(count):
                 length, output = struct.unpack_from("<2I", raw, pos)
+                if segmented:
+                    record = raw[pos+8:pos+8+length]
+                    signature,m,k,b = struct.unpack_from("<4I", record)
+                    crc, = struct.unpack_from("<I", record, length-4)
+                    if (signature != 0x31534d46 or crc != zlib.crc32(record[:-4])
+                            or length != 20 + ((m+7)//8)*4*((k+15)&~15) + 32*b):
+                        raise ValueError(f"invalid FMS1 at case {i+1}")
+                    result = words(6)
+                    if result != (i+1,m,k,b,output,0):
+                        raise AssertionError(f"case {i+1} failed: {result}")
+                    rows.append((i+1,m,k,b,output,length,m*output))
+                    elements += m*output
+                    pos += 8+length+output*(((k+3)&~3)+4*m)
+                    continue
                 tag,m,k,n,za,zb,order = struct.unpack_from("<7I", raw, pos+8)
                 result = words(9)
                 if tag != 0x31524d46 or result[:5] != (i+1,m,k,n,order):
@@ -63,8 +79,13 @@ def main():
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait()
-    print(f"{count} simple and {fast} run products verified, {elements} primary outputs", file=sys.stderr)
     outcsv = csv.writer(sys.stdout, lineterminator="\n")
+    if segmented:
+        print(f"{count} FMS1 matrices verified, {elements} outputs", file=sys.stderr)
+        outcsv.writerow(("case","m","k","segments","vectors","file_bytes","checked"))
+        outcsv.writerows(rows)
+        return
+    print(f"{count} simple and {fast} run products verified, {elements} primary outputs", file=sys.stderr)
     outcsv.writerow(("case","m","k","n","order_flags","left_nnz","right_nnz",
                      "file_bytes","runs_checked","simple_virtual_us","runs_virtual_us"))
     outcsv.writerows(rows)
