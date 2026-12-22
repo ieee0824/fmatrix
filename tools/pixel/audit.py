@@ -87,7 +87,9 @@ def check_case(series,tag):
     for name in methods:
         if name.startswith(("w4","w8")):
             need(checks[name].get("integer_exact")=="1",tag+" exact quantized result")
-    for group in (("w4-scalar","w4-pair","w4-pld"),("w8-scalar","w8-dual","w8-pair","w8-pld")):
+    for group in (("w4-scalar","w4-pair","w4-pld","w4-stream"),
+                  ("w8-scalar","w8-dual","w8-pair","w8-pld","w8-stream"),
+                  ("w8-a16","w8-stream16","w8-wide16"),("w4-a16","w4-stream16")):
         need(len({checks[m]["sha256"] for m in group if m in checks})<=1,tag+" quantized layouts disagree")
     if tag in ("dx-head512","dx-head768") and (series.ordered or any(m.startswith("sum") for m in methods)):
         with Path(f"results/trace-{series.split}-{plan[methods[0]]['m']}.csv").open() as f:
