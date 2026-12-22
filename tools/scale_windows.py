@@ -31,16 +31,17 @@ def schedule(study):
     cases += [(name, k) for name in ("down0", "down11", "down23") for k in (4096, 4480)]
     cases.append(("mnist", 784))
     cases = [(name, k, g) for name, k in cases for g in (32, 512, k)]
-    if study != "scales":
+    if study not in ("scales", "scales-repeat"):
         raise ValueError("unknown study")
-    seed = 20270108
+    seed = 20270108 if study == "scales" else 20270109
+    shuffle = seed if study == "scales" else seed + 1000
     for w in range(4):
         copy = list(cases)
-        random.Random(seed+w).shuffle(copy)
+        random.Random(shuffle+w).shuffle(copy)
         for pos, (label, k, g) in enumerate(copy):
             m = 1024 if label == "mnist" else 384
             yield dict(window=w, position=pos, case=f"{label}-{m}x{k}-g{g}@4",
-                       spec=f"{label}:{k}:{g}", seed=seed, order=seed+(w+1)*100+pos,
+                       spec=f"{label}:{k}:{g}", seed=seed, order=shuffle+(w+1)*100+pos,
                        methods=METHODS)
 
 
