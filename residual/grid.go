@@ -17,7 +17,7 @@ type Grid struct {
 // Exact includes gradual underflow. The guarantee does not apply on
 // machines configured to flush subnormal values to zero.
 func (g Grid) Exact() bool {
-	return g.Units == 0 || g.Units <= 1<<24 && g.Exponent >= -149 &&
+	return g.Units == 0 || g.Units <= 1<<24 && g.Exponent >= -149 && g.Exponent <= 127 &&
 		math.Ldexp(float64(g.Units), g.Exponent) <= math.MaxFloat32
 }
 
