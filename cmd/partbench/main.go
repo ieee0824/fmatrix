@@ -120,6 +120,10 @@ func main() {
 	target := flag.Duration("target", 16*time.Millisecond, "target time per batch")
 	flag.Parse()
 	defer single.Start()()
+	if *fitQueries != "" {
+		runFit(*cases, *fitQueries, *fitRows, *seed, single.Schedule{Pairs: *pairs, Seed: *order, Probe: *probe, Target: *target})
+		return
+	}
 	if *prep != "" {
 		prepare(*cases, *count, *seed, single.Schedule{Pairs: *pairs, Seed: *order, Probe: *probe, Target: *target})
 		return

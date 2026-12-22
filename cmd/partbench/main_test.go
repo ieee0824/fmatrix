@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmatrix/blockquant"
 	"fmatrix/internal/single"
 	"math"
 	"math/rand/v2"
@@ -84,6 +85,21 @@ func TestPreparation(t *testing.T) {
 		p.verify(&f)
 		if f.alloc == 0 {
 			t.Fatal(name)
+		}
+	}
+}
+
+func TestFitCases(t *testing.T) {
+	for _, spec := range []string{"normal:193", "uniform:248", "repeat:127"} {
+		p := newFitSource(spec, 7829, 11)
+		for _, q := range []string{"16", "64", "row", "tree32", "tree512"} {
+			a := p.query(q, blockquant.LeastSquares)
+			b := p.query(q, blockquant.Chord)
+			p.reconstruct(a)
+			p.reconstruct(b)
+			if math.Abs(a.SquaredError-b.SquaredError) > 1e-12*p.norm {
+				t.Fatal(spec, q)
+			}
 		}
 	}
 }
