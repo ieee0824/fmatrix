@@ -1,0 +1,5 @@
+dw-up256 excluded rounds [4, 5]
+device_us 8813.500 to 8830.000 (+0.1872%)
+cycles 6170024.500 to 6181638.000 (+0.1882%)
+l1d_miss 53296.500 to 53413.500 (+0.2195%)
+74 verified results, 432 timed products, 1 retries

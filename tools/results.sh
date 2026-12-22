@@ -88,9 +88,10 @@ python3 tools/device_repeat.py >"$out/v28-device-repeat.csv"
 python3 tools/device_repeat.py --summary >"$out/v28-device-range.csv"
 python3 tools/ref_trial.py audit >"$out/v29-reference.csv" 2>"$out/v29-reference-controls.txt"
 python3 tools/kernel_trial.py audit >"$out/v29-left.csv" 2>"$out/v29-left-controls.txt"
-for series in ref mv int depth hints lanes rows sides output slab1 slab2 wiring short outpack; do
+for series in ref mv int depth hints lanes rows sides output slab1 slab2 wiring short outpack grad; do
  python3 tools/pixel/trial.py "$series" audit >"$out/pixel-$series.csv" 2>"$out/pixel-$series-controls.txt"
 done
+python3 tools/pixel/trial.py grad audit --minus-retry-pair >"$out/pixel-grad-clean.csv" 2>"$out/pixel-grad-clean-controls.txt"
 for series in early length stages; do
  python3 tools/pixel/wm_trial.py "$series" audit >"$out/wm-$series.csv" 2>"$out/wm-$series-controls.txt"
 done

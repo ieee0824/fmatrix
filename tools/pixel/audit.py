@@ -93,19 +93,52 @@ def comparison(base,candidate):
     return median(ratios),median(pairs),min(pairs),max(pairs)
 
 
-def report(series):
+def without_retries(series,tag,original):
+    """Remove a full balanced pair when a timed resident call was retried."""
+    samples,checks,retries=original
+    if not retries:
+        return original
+    path,log=series.paths(tag)
+    with path.open() as f:
+        allrows=list(csv.DictReader(f))
+    slots=[r["method"] for r in allrows if r["round"]=="-1"]
+    excluded=set()
+    for line in log.read_text().splitlines():
+        if "retry after serial timeout" not in line:
+            continue
+        when,which=line.split(" +0000 UTC retry after serial timeout, op ")
+        op,slot=map(int,which.split(" index "))
+        need(op in (16,17),"unsupported retry label")
+        if op==16:
+            continue
+        ts=datetime.fromisoformat(when+"+00:00")
+        following=next(r for r in allrows if datetime.fromisoformat(r["utc"].replace("Z","+00:00"))>ts)
+        num=int(following["round"])
+        need(slots[slot%8]==following["method"],"wrong slot for retry")
+        if num>=0:
+            excluded.update({num&~1,num|1})
+    if excluded:
+        print(f"{tag} excluded rounds {sorted(excluded)}",file=sys.stderr)
+    new={name:[r for r in rows if int(r["round"]) not in excluded] for name,rows in samples.items()}
+    need(all(len(v)>=2 for v in new.values()),"insufficient retry-free rounds")
+    return new,checks,retries
+
+
+def report(series,omit_retries=False):
     with series.paths("plan")[0].open() as f:
         expected=series.parameters()
         plan=list(csv.DictReader(f))
         need({r["case"] for r in plan}==set(expected),"unrecognized cases")
     allcases={tag:check_case(series,tag) for tag in expected}
+    if omit_retries:
+        allcases={tag:without_retries(series,tag,v) for tag,v in allcases.items()}
     for key in ("device_us","cycles","l1d_miss"):
         endpoints=[median(values(allcases[tag][0]["packed"],key)) for tag in ("before","after")]
         change=endpoints[1]/endpoints[0]-1
         print(f"{key} {endpoints[0]:.3f} to {endpoints[1]:.3f} ({100*change:+.4f}%)",file=sys.stderr)
         if key!="l1d_miss":
             need(abs(change)<=.02,"control drift")
-    print(f"{len(plan)} verified results, {len(plan)*series.rounds} timed products, "
+    print(f"{len(plan)} verified results, {sum(len(v) for a,_,_ in allcases.values() for v in a.values())} timed products, "
           f"{sum(t[2] for t in allcases.values())} retries",file=sys.stderr)
     w=csv.writer(sys.stdout,lineterminator="\n")
     w.writerow("case m k n method base left right reps rounds us min_us max_us paired balanced min_pair max_pair cycles cycles_per_mac access misses mhz max_error different sha256 retries_case".split())

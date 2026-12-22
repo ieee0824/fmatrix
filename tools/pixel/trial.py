@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+V37 = "SD=1 slot=0 generation=5 app=90004 CRC=7e83cc9f sd_error=00000000 USB=1"
 V35 = "SD=1 slot=0 generation=5 app=84064 CRC=51e4fccd sd_error=00000000 USB=1"
 V34 = "SD=1 slot=0 generation=5 app=80720 CRC=ce6cff2e sd_error=00000000 USB=1"
 V29 = "SD=1 slot=0 generation=5 app=55840 CRC=a1c89f11 sd_error=00000000 USB=1"
@@ -142,7 +143,19 @@ GRADS = {side+"-"+tag:(D96 if side=="dx" and not tag.startswith("up") else D80)
 BIGGRADS = {side+"-"+tag:("panel4","vector4-w32h128","slab-d80-w24",
                            "weight-d80-w24" if side=="dx" else "unpacked-d80-w24")
             for side in ("dx","dw") for tag in VOCAB}
+def blocks(depth, heights):
+    return tuple(f"block-d{depth}-h{h}" for h in heights)
+
+
+B96 = ("full4-p32","weight-d96-w32")+blocks(96,(32,64,96,128,192,"copy128"))
+B80 = ("slab-d80-w24","weight-d80-w24")+blocks(80,(32,64,96,128,192,"copy128"))
+BOTH = {**dict.fromkeys(("q384","up256","up384"),B96),**dict.fromkeys(("down256","dw-up384"),B80)}
+MORE = {k:(v[0],)+blocks(96 if v==B96 else 80,(96,128,192,256,384)) for k,v in BOTH.items()}
 SERIES = {
+    "block":Series("pixel-block","build/fmctl-v37",37,V37,"dev",6,BOTH,6000000,8701),
+    "more":Series("pixel-more","build/fmctl-v37",37,V37,"dev",6,MORE,6000000,8721),
+    "bhead":Series("pixel-bhead","build/fmctl-v37",37,V37,"dev",6,
+                   {"head512":B96,"head768":B96[:2]+blocks(96,(64,128,192,256,384,"copy128"))},6000000,8751),
     "grad":Series("pixel-grad","build/fmctl-v35",35,V35,"dev",6,GRADS,6000000,8509),
     "outgrad":Series("pixel-outgrad","build/fmctl-v35",35,V35,"dev",6,BIGGRADS,6000000,8539),
     **{label:Series("pixel-"+label,"build/fmctl-v35",35,V35,"dev",6,
@@ -168,6 +181,7 @@ def main():
     ap.add_argument("series",choices=SERIES)
     ap.add_argument("command",choices=("plan","run","audit"))
     ap.add_argument("--resume",action="store_true")
+    ap.add_argument("--minus-retry-pair",action="store_true")
     args=ap.parse_args()
     s=SERIES[args.series]
     if args.command=="plan":
@@ -181,7 +195,7 @@ def main():
         s.run(args.resume)
     else:
         from audit import report
-        report(s)
+        report(s,args.minus_retry_pair)
 
 
 if __name__=="__main__":

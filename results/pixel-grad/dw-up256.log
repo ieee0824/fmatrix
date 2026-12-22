@@ -1,0 +1,9 @@
+SD=1 slot=0 generation=5 app=84064 CRC=51e4fccd sd_error=00000000 USB=1
+SD=1 slot=0 generation=5 app=84064 CRC=51e4fccd sd_error=00000000 USB=1
+verified kind=files shape=320x256x96 seed=8517 method=vector4-w32h128 count=30720 different=27309 checksum=96da0609 sha256=da1f8b0695c4a6a931601313ab4099e6f53a9e1a53f2d20acb912bf113fea19d
+verified kind=files shape=320x256x96 seed=8517 method=panel4 count=30720 different=27309 checksum=96da0609 sha256=da1f8b0695c4a6a931601313ab4099e6f53a9e1a53f2d20acb912bf113fea19d
+verified kind=files shape=320x256x96 seed=8517 method=slab-d80-w24 count=30720 different=27309 checksum=96da0609 sha256=da1f8b0695c4a6a931601313ab4099e6f53a9e1a53f2d20acb912bf113fea19d
+verified kind=files shape=320x256x96 seed=8517 method=slab-d96-w32 count=30720 different=27309 checksum=96da0609 sha256=da1f8b0695c4a6a931601313ab4099e6f53a9e1a53f2d20acb912bf113fea19d
+verified kind=files shape=320x256x96 seed=8517 method=weight-d80-w24 count=30720 different=27309 checksum=96da0609 sha256=da1f8b0695c4a6a931601313ab4099e6f53a9e1a53f2d20acb912bf113fea19d
+verified kind=files shape=320x256x96 seed=8517 method=unpacked-d80-w24 count=30720 different=27309 checksum=96da0609 sha256=da1f8b0695c4a6a931601313ab4099e6f53a9e1a53f2d20acb912bf113fea19d
+2026-12-21 23:56:58.942261 +0000 UTC retry after serial timeout, op 17 index 3
