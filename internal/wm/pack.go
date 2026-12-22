@@ -50,6 +50,13 @@ type Profile struct {
 // are explicitly selected and are never inferred from the checkpoint.
 func Select(name string) (Profile, error) {
 	method, schedule, _ := strings.Cut(name, "/")
+	base, kernel, combined := strings.Cut(schedule, "+")
+	if combined {
+		if base != "routed" && base != "shared" || kernel != "stream" && kernel != "wide" && kernel != "twice" && kernel != "linear" {
+			return Profile{}, fmt.Errorf("unknown combined schedule %q", schedule)
+		}
+		schedule = base
+	}
 	p := Profile{Flags: Optimized}
 	switch schedule {
 	case "", "fast":
@@ -83,6 +90,9 @@ func Select(name string) (Profile, error) {
 		p.Flags = Trim | ReuseQuery | Combine
 	default:
 		return Profile{}, fmt.Errorf("unknown schedule %q", schedule)
+	}
+	if combined {
+		schedule = kernel
 	}
 	switch method {
 	case "w4-l2":

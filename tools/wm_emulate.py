@@ -58,6 +58,14 @@ def run(requests,dst,bios="build/fmatrix.img"):
                     assert c==checksum
                     short=unpack(call(p,2,words(17,i,sizes[i],1,1)))
                     assert short[1:]==(reps,checksum,ver)
+                    if ver>=42:
+                        if flags&32:
+                            phases=unpack(call(p,2,words(17,i,sizes[i],1,4)))
+                            assert len(phases)==23 and phases[1:4]==short[1:4] and not any(phases[4:10])
+                            assert phases[0]==sum(phases[10:]) and phases[0]>0
+                            call(p,2,words(17,i,sizes[i],2,4),4)
+                        else:
+                            call(p,2,words(17,i,sizes[i],1,4),4)
                     print(f"verified app={ver} steps={n} profile={path.stem} logits_sha256={sha256(out).hexdigest()}",flush=True)
                     if dst:
                         dst.mkdir(parents=True,exist_ok=True)

@@ -14,6 +14,7 @@ from reference import ROOT, MODELS, META
 from trial import Series, REF
 
 V40 = "SD=1 slot=0 generation=5 app=99892 CRC=271b1b79 sd_error=00000000 USB=1"
+V42 = "SD=1 slot=0 generation=5 app=100244 CRC=29d39d72 sd_error=00000000 USB=1"
 V41 = "SD=1 slot=0 generation=5 app=100596 CRC=4d3b33e1 sd_error=00000000 USB=1"
 V39 = "SD=1 slot=0 generation=5 app=94036 CRC=9712b4a1 sd_error=00000000 USB=1"
 V38="SD=1 slot=0 generation=5 app=90772 CRC=ded8ea63 sd_error=00000000 USB=1"
@@ -41,6 +42,7 @@ class WM:
     start:int=0
     version:int=33
     status:str=V33
+    phases:bool=False
 
     @property
     def client(self):
@@ -59,6 +61,8 @@ class WM:
         args=[self.client,"-checkpoint",prefix,"-wm-input","tools/pixel/"+self.split+".txt",
               "-wm-steps",str(self.steps),"-wm-start",str(self.start),"-wm-docs",str(self.docs),
               "-only",",".join(self.methods),"-rounds",str(self.rounds),"-seed",str(self.seed)]
+        if self.phases:
+            args.append("-wm-phases")
         if offline:
             return args+["wm-bench-plan"]
         return args+["-pmu","-wm-oracle","build/pixel-"+self.split+"-strict",
@@ -162,6 +166,15 @@ class WM:
             group=order.setdefault((doc,rnd),[])
             need(name not in group,"duplicate method")
             group.append(name)
+            if self.phases:
+                need(all(k in r for k in PHASE_FIELDS), "no phase values")
+                if rnd==-1:
+                    need(not any(r[k] for k in PHASE_FIELDS), "warm-up phase values")
+                else:
+                    need(all(int(r[k])>=0 for k in PHASE_FIELDS) and
+                         sum(int(r[k]) for k in PHASE_FIELDS)==int(r["device_us"]), "stage sum")
+            else:
+                need(not any(k in r for k in PHASE_FIELDS), "unexpected instrumentation")
             output=r["logits_sha256"]
             ref = oracle[doc,recipe(name)]
             need(ref["logits_sha256"] == output and ref["bytes"] == r["weight_bytes"],
@@ -211,6 +224,8 @@ def stamp(row):
     return datetime.fromisoformat(row["utc"].replace("Z","+00:00"))
 
 
+PHASE_FIELDS="other pool query qk softmax pv att_output norm up_gate silu down head choose".split()
+COMBINE=("w8-16/decode","w8-16/wide","w8-16/routed+wide","w8-16/shared+wide","w4-16/shared+stream","w6-16/shared","w6-16/shared+twice","fp32/shared")
 SIX=("w8-16/decode","w8-16/wide","w4-16/stream","w6-16/linear","w6-16/decode","w6-16/twice","w6-fit16/decode","w6-fit16/shared")
 CACHE=tuple("w8-16/"+name for name in ("decode","front","route","half","routed","shared"))+("fp32/shared","w4-fit16/shared")
 STREAM=("w8/decode","w8/stream","w8-16/decode","w8-16/stream","w8-16/wide","w4/decode","w4/stream","w4-16/stream")
@@ -225,7 +240,10 @@ EXPERIMENTS={t.label:t for t in (WM("early",BASE,8,6,7101),WM("length",FULL,64,6
                                    WM("stream",STREAM,64,6,9013,version=39,status=V39),
                                    WM("cache8",CACHE,8,6,9113,version=40,status=V40),
                                    WM("cache64",CACHE,64,6,9121,version=40,status=V40),
-                                   WM("six",SIX,64,6,9199,version=41,status=V41))}
+                                   WM("six",SIX,64,6,9199,version=41,status=V41),
+                                   WM("combine",COMBINE,64,6,9253,version=42,status=V42),
+                                   WM("phases",COMBINE,64,6,9253,version=42,status=V42,phases=True),
+                                   WM("phase8",COMBINE,8,6,9251,version=42,status=V42,phases=True))}
 
 
 if __name__=="__main__":

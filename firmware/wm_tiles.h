@@ -27,12 +27,13 @@ static void wm_insert(wm_history *hist, const wm_kv *pair, u32 pos, u32 flags) {
 }
 
 static void wm_tiled_attention(float *out, const float *q, const wm_history *hist, u32 n, u32 channel,
-                               u32 flags) {
+                               u32 flags, wm_clock *clock) {
   u32 padded = (n + 7) & ~7u;
   float both[2 * WM_LEN] __attribute__((aligned(32)));
   for (u32 group = 0; group < WM_KV / WM_HEAD; group++) {
     const wm_head_cache *h = &hist->tiles[channel][group];
     batch8_rows(both, q + 2*group*WM_HEAD, h->key, 2, WM_HEAD, padded, padded);
+    wm_mark(clock, T_QK);
     for (u32 j = 0; j < 2; j++) {
       float *scores = both + j*padded;
       float peak = -__FLT_MAX__;
@@ -53,6 +54,8 @@ static void wm_tiled_attention(float *out, const float *q, const wm_history *his
       for (u32 i = n; i < padded; i++)
         scores[i] = 0;
     }
+    wm_mark(clock, T_SOFTMAX);
     batch8_rows(out + 2*group*WM_HEAD, both, h->value, 2, padded, WM_HEAD, WM_HEAD);
+    wm_mark(clock, T_PV);
   }
 }

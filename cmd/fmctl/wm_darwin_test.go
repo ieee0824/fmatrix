@@ -43,3 +43,26 @@ func TestWMFullReply(t *testing.T) {
 		t.Fatal("recipe")
 	}
 }
+
+func TestPhaseReply(t *testing.T) {
+	saved := *wmPhases
+	defer func() { *wmPhases = saved }()
+	*wmPhases = true
+	if s, e := wmPhaseValues(nil, true); e != nil || s != ",,,,,,,,,,,,," {
+		t.Fatal("warm phases", s, e)
+	}
+	r := make([]byte, 4*23)
+	le.PutUint32(r, 42)
+	le.PutUint32(r[4*10:], 23)
+	le.PutUint32(r[4*22:], 19)
+	if s, e := wmPhaseValues(r, false); e != nil || s != ",23,0,0,0,0,0,0,0,0,0,0,0,19" {
+		t.Fatal(s, e)
+	}
+	if _, e := wmPhaseValues(r[:40], false); e == nil {
+		t.Fatal("short timing report")
+	}
+	le.PutUint32(r[4*20:], 1)
+	if _, e := wmPhaseValues(r, false); e == nil {
+		t.Fatal("inconsistent timing report")
+	}
+}

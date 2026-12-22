@@ -1,6 +1,7 @@
 // Pixel A / W2, five blocks, two independent sweeps of four KV snapshots.
 // Every weight pointer comes from a checked, fixed-size, pointer-free layout.
 // The only writable data is the current request's stack and reply buffer.
+#include "wm_clock.h"
 enum {
   WM_OP = 110,
   WM_MAGIC = 0x31574d46,
@@ -48,6 +49,7 @@ typedef struct {
   wm_mix mix[2];
   const u32 *ids;
   u32 flags;
+  wm_clock *clock;
 } wm_model;
 typedef struct {
   float k[2][WM_KV], v[2][WM_KV];
@@ -76,7 +78,7 @@ static wm_matrix wm_take_projection(const byte **cursor, u32 op, u32 m, u32 k) {
 }
 static int wm_open(wm_model *m, const u32 *x, u32 len) {
   if (len < 64 || x[0] != WM_OP || !x[1] || x[1] > WM_LEN || x[2] > 1023 || ((x[2] & WM_HALF) && !(x[2] & WM_TILES)) || !x[3] || x[3] > x[1] ||
-      !x[4] || x[4] > 8 || x[5] > 2 || x[6] != WM_MAGIC || x[14] || x[15])
+      !x[4] || x[4] > 8 || x[5] > 4 || (x[5] >= 3 && (!(x[2] & WM_TILES) || x[4] != 1)) || x[6] != WM_MAGIC || x[14] || x[15])
     return 0;
   const u32 *kind = x + 8;
   for (u32 i = 0; i < 6; i++)
@@ -319,8 +321,10 @@ static int wm_pass(float *x, const wm_model *m, void *history, u32 pass, u32 pos
   // there, so position 1 also sees identical histories on both visits.
   int same = (m->flags & WM_FRONT) && pos < 2;
   int store = !(m->flags & WM_TAIL) || pos + 1 < steps;
+  wm_mark(m->clock, T_OTHER);
   if (store && !wm_pool(&pair, m, states, angle, pass, 1))
     return 0;
+  wm_mark(m->clock, T_POOL);
   for (u32 turn = 0; turn < 4; turn++) {
     if (store)
       wm_record(history, pass, turn, &pair, pos+1, m->flags);
@@ -337,6 +341,7 @@ static int wm_pass(float *x, const wm_model *m, void *history, u32 pass, u32 pos
       }
       if (!same && (m->flags & WM_TRIM) && turn < 2 && i == 4)
         break;
+      wm_mark(m->clock, T_OTHER);
       if ((m->flags & WM_REUSE_Q) && turn >= 2 && i == 0)
         wm_copy(q, first, WM_WIDTH);
       else {
@@ -349,12 +354,13 @@ static int wm_pass(float *x, const wm_model *m, void *history, u32 pass, u32 pos
         if ((m->flags & WM_REUSE_Q) && i == 0)
           wm_copy(first, q, WM_WIDTH);
       }
+      wm_mark(m->clock, T_QUERY);
       if (m->flags & WM_HALF)
-        wm_half_attention(y, q, history, pass, turn, pos + 1, i % 2, m->flags);
+        wm_half_attention(y, q, history, pass, turn, pos + 1, i % 2, m->flags, m->clock);
       else {
         wm_history *hist = &((wm_cache *)history)->at[pass][turn];
         if (m->flags & WM_TILES)
-          wm_tiled_attention(y, q, hist, pos + 1, i % 2, m->flags);
+          wm_tiled_attention(y, q, hist, pos + 1, i % 2, m->flags, m->clock);
         else
           wm_attention(y, q, hist->seq, pos + 1, i % 2, m->flags);
       }
@@ -362,23 +368,30 @@ static int wm_pass(float *x, const wm_model *m, void *history, u32 pass, u32 pos
         return 0;
       for (u32 j = 0; j < WM_WIDTH; j++)
         h[j] += proj[j];
+      wm_mark(m->clock, T_ATT_OUT);
       wm_norm(y, h, b->ff, WM_WIDTH);
+      wm_mark(m->clock, T_NORM);
       if (!wm_project(ff, &b->up, y))
         return 0;
       if (!(m->flags & WM_PAIR) && !wm_project(ff + WM_INNER, &b->gate, y))
         return 0;
+      wm_mark(m->clock, T_UP_GATE);
       for (u32 j = 0; j < WM_INNER; j++) {
         float g = ff[WM_INNER + j];
         float sig = 1.0f / (1.0f + (float)wm_exp_eval(-g, m->flags));
         ff[j] = g * sig * ff[j];
       }
+      wm_mark(m->clock, T_SILU);
       if (!wm_project(proj, &b->down, ff))
         return 0;
       for (u32 j = 0; j < WM_WIDTH; j++)
         h[j] += proj[j];
+      wm_mark(m->clock, T_DOWN);
     }
+    wm_mark(m->clock, T_OTHER);
     if (store && turn < 3 && !wm_pool(&pair, m, states, angle, pass, 0))
       return 0;
+    wm_mark(m->clock, T_POOL);
     // Keep the original input until its second visit.
     if (same || turn >= 2)
       wm_copy(x, h, WM_WIDTH);
@@ -416,14 +429,17 @@ static __attribute__((noinline)) int wm_run(float *logits, u32 *top, const wm_mo
     if (!wm_pass(x, m, history, 0, pos, steps) || !wm_pass(x, m, history, 1, pos, steps))
       return 0;
     wm_norm(x, x, m->final, WM_WIDTH);
+    wm_mark(m->clock, T_OTHER);
     if (!wm_project(logits, &m->embedding, x))
       return 0;
+    wm_mark(m->clock, T_HEAD);
     u32 best = 0;
     for (u32 i = 1; i < WM_VOCAB; i++)
       if (logits[i] > logits[best])
         best = i;
     top[pos] = best;
     logits += WM_VOCAB;
+    wm_mark(m->clock, T_CHOOSE);
   }
   return 1;
 }
@@ -447,10 +463,14 @@ static __attribute__((noinline)) u32 wm_compute(const u32 *x, u32 len, u32 *res,
   if (cap < 16 + 4 * words)
     return 0;
   profile perf;
-  int measure = x[5] == 2;
+  int measure = x[5] == 2 || x[5] == 3;
+  wm_clock costs;
+  model.clock=x[5]>=3?&costs:(wm_clock*)0;
+  for (u32 i=0;i<T_COUNT;i++) costs.us[i]=0;
   if (measure && !profile_start(&perf))
     return 0;
   u32 start = NOW;
+  costs.last=start;
   for (u32 rep = 0; rep < reps; rep++) {
     if (!(model.flags & WM_HALF ? wm_half_run : wm_full_run)(
             (float *)(res + 4), res + 4 + steps * WM_VOCAB, &model, steps, known)) {
@@ -460,7 +480,10 @@ static __attribute__((noinline)) u32 wm_compute(const u32 *x, u32 len, u32 *res,
     }
     __asm__ volatile("" ::: "memory");
   }
-  res[0] = NOW - start;
+  u32 end = NOW;
+  if (model.clock)
+    costs.us[T_OTHER]+=end-costs.last;
+  res[0] = end - start;
   if (measure)
     profile_stop(&perf);
   res[1] = reps;
@@ -479,7 +502,13 @@ static __attribute__((noinline)) u32 wm_compute(const u32 *x, u32 len, u32 *res,
     res[7] = perf.flags;
     res[8] = perf.midr;
     res[9] = perf.cachetype;
-    return 40;
   }
-  return x[5] ? 16 : 16 + 4 * words;
+  if (model.clock) {
+    if (!measure)
+      for (u32 i=4;i<10;i++) res[i]=0;
+    for (u32 i=0;i<T_COUNT;i++)
+      res[10+i]=costs.us[i];
+    return 40+4*T_COUNT;
+  }
+  return measure ? 40 : x[5] ? 16 : 16 + 4 * words;
 }

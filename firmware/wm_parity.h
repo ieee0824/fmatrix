@@ -50,7 +50,7 @@ static void wm_half_init(wm_halves *a, u32 steps) {
 }
 
 static void wm_half_attention(float *out, const float *q, const wm_halves *a, u32 pass, u32 turn,
-                              u32 n, u32 channel, u32 flags) {
+                              u32 n, u32 channel, u32 flags, wm_clock *clock) {
   const wm_bank *e = &a->bank[pass][wm_even_bank(turn)], *o = &a->bank[pass][wm_odd_bank(turn)];
   u32 padded = (n + 7) & ~7u;
   float dots[2 * WM_LEN] __attribute__((aligned(32)));
@@ -58,6 +58,7 @@ static void wm_half_attention(float *out, const float *q, const wm_halves *a, u3
   for (u32 group = 0; group < WM_KV / WM_HEAD; group++) {
     const wm_half_head *even = &e->h[channel][group], *odd = &o->h[channel][group];
     wm_qk_half(dots, q + 2 * group * WM_HEAD, even->key, odd->key, padded);
+    wm_mark(clock, T_QK);
     for (u32 j = 0; j < 2; j++) {
       float *scores = both + j * padded;
       const float *z = dots + j * padded;
@@ -80,6 +81,8 @@ static void wm_half_attention(float *out, const float *q, const wm_halves *a, u3
       for (u32 i = n; i < padded; i++)
         scores[i] = 0;
     }
+    wm_mark(clock, T_SOFTMAX);
     wm_pv_half(out + 2 * group * WM_HEAD, both, even->value, odd->value, padded);
+    wm_mark(clock, T_PV);
   }
 }

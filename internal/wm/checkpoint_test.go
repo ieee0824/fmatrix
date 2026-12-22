@@ -180,3 +180,17 @@ func TestHistorySchedules(t *testing.T) {
 		}
 	}
 }
+
+func TestCombinedSchedule(t *testing.T) {
+	for name, id := range map[string]uint32{"w8-16/shared+wide": 107, "w4-fit16/routed+stream": 106, "w6-16/shared+linear": 111, "w6-fit16/shared+twice": 115} {
+		p, e := Select(name)
+		if e != nil || p.Flags&(Front|Route|Decode) != Front|Route|Decode || p.Kernel[Embedding] != id {
+			t.Fatal(name, p, e)
+		}
+	}
+	for _, bad := range []string{"w8-16/route+", "w4-16/shared+wide", "w8/shared+wide+stream", "w8/trim+stream", "w6-16/shared+stream"} {
+		if _, err := Select(bad); err == nil {
+			t.Fatal(bad)
+		}
+	}
+}

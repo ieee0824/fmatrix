@@ -19,6 +19,7 @@ import (
 )
 
 var (
+	wmPhases     = flag.Bool("wm-phases", false, "include Zero stage timings on tiled W2 schedules (v42 or later)")
 	wmCheckpoint = flag.String("checkpoint", "", "Pixel A W2 second-qv checkpoint prefix (no suffix)")
 	wmProfile    = flag.String("profile", "fp32", "scalar, fp32, w8-dual, w8, w4, w4g32, w8g32 mixed, w4-l2, w4-fit, w8-fit, w4-16, w8-16, w4-fit16, w8-fit16 or w4g32-fit. Append /original for all visits or /decode for v36 tiled attention and short exp. Use /stream with row-scaled w4 and w8, or /wide with w8-16 on v39, or /shared for v40 compact W2 histories. v41 supports w6-16 or w6-fit16")
 	wmPrompt     = flag.String("prompt", "", "nonempty UTF-8 prefix for wm or wm-plan")
@@ -51,6 +52,9 @@ func wmProbe(p io.ReadWriter, names string) error {
 	version, err := appVersion(p, "auto")
 	if err != nil {
 		return err
+	}
+	if *wmPhases && version < 42 {
+		return fmt.Errorf("W2 phase timing needs application v42")
 	}
 	for _, name := range strings.Split(names, ",") {
 		if spec, e := wm.Select(name); e == nil && spec.Kernel[wm.Embedding] >= 111 && version < 41 {
@@ -276,6 +280,32 @@ type wmJob struct {
 	input, output string
 }
 
+const wmPhasesCSV = "other,pool,query,qk,softmax,pv,att_output,norm,up_gate,silu,down,head,choose"
+
+func wmPhaseValues(r []byte, warmup bool) (string, error) {
+	if !*wmPhases {
+		return "", nil
+	}
+	count := strings.Count(wmPhasesCSV, ",") + 1
+	if warmup {
+		return strings.Repeat(",", count), nil
+	}
+	if len(r) != 40+4*count {
+		return "", fmt.Errorf("invalid phase length")
+	}
+	var elapsed uint64
+	var b strings.Builder
+	for j := range count {
+		t := word(r, 10+j)
+		elapsed += uint64(t)
+		fmt.Fprintf(&b, ",%d", t)
+	}
+	if elapsed != uint64(word(r, 0)) {
+		return "", fmt.Errorf("phase sum mismatch")
+	}
+	return b.String(), nil
+}
+
 func wmBench(p io.ReadWriter) error {
 	if e := wmProbe(p, *methods); e != nil {
 		return e
@@ -303,6 +333,9 @@ func wmBench(p io.ReadWriter) error {
 		if e != nil {
 			return e
 		}
+		if *wmPhases && profile.Flags&wm.Tiles == 0 {
+			return fmt.Errorf("W2 phases require tiled attention")
+		}
 		packed, e := model.Build(profile)
 		if e != nil {
 			return e
@@ -320,7 +353,11 @@ func wmBench(p io.ReadWriter) error {
 	if p == nil {
 		fmt.Println("doc,steps,profile,weight_bytes,request_sha256,model_sha256,metadata_sha256,seed,rounds")
 	} else {
-		fmt.Println("utc,doc,steps,round,order,profile,weight_bytes,version,device_us,cycles,l1d_access,l1d_miss,overflow,midr,cache_type,request_sha256,logits_sha256,oracle")
+		header := "utc,doc,steps,round,order,profile,weight_bytes,version,device_us,cycles,l1d_access,l1d_miss,overflow,midr,cache_type,request_sha256,logits_sha256,oracle"
+		if *wmPhases {
+			header += "," + wmPhasesCSV
+		}
+		fmt.Println(header)
 	}
 	for j, ids := range lines {
 		doc := *wmStart + j
@@ -373,6 +410,13 @@ func wmBench(p io.ReadWriter) error {
 					if *pmu {
 						kind = 2
 					}
+					if *wmPhases {
+						if *pmu {
+							kind = 3
+						} else {
+							kind = 4
+						}
+					}
 				}
 				r, e := wmCall(p, job.slot, job.n, steps, kind)
 				if e != nil {
@@ -403,6 +447,9 @@ func wmBench(p io.ReadWriter) error {
 					if *pmu {
 						size = 40
 					}
+					if *wmPhases {
+						size = 40 + 4*(1+strings.Count(wmPhasesCSV, ","))
+					}
 					if len(r) != size || job.sum != word(r, 2) {
 						return fmt.Errorf("unstable scores for %s", job.name)
 					}
@@ -410,7 +457,11 @@ func wmBench(p io.ReadWriter) error {
 						extra = fmt.Sprintf("%d,%d,%d,%d,%08x,%08x", word(r, 4), word(r, 5), word(r, 6), word(r, 7), word(r, 8), word(r, 9))
 					}
 				}
-				fmt.Printf("%s,%d,%d,%d,%d,%s,%d,%d,%d,%s,%s,%s,%t\n", time.Now().UTC().Format(time.RFC3339Nano), doc, steps, round, at, job.name, job.model.Bytes(), version, word(r, 0), extra, job.input, job.output, *wmOracle != "")
+				ph, e := wmPhaseValues(r, round < 0)
+				if e != nil {
+					return e
+				}
+				fmt.Printf("%s,%d,%d,%d,%d,%s,%d,%d,%d,%s,%s,%s,%t%s\n", time.Now().UTC().Format(time.RFC3339Nano), doc, steps, round, at, job.name, job.model.Bytes(), version, word(r, 0), extra, job.input, job.output, *wmOracle != "", ph)
 			}
 		}
 	}
