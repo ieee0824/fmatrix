@@ -51,3 +51,37 @@ func TestDotBounds(t *testing.T) {
 		}
 	}
 }
+
+func TestBothNibbles(t *testing.T) {
+	if !HasDot() {
+		t.Skip("ASIMDDP unavailable")
+	}
+	rng := rand.New(rand.NewPCG(4687, 8623))
+	for _, k := range []int{1, 5, 15, 16, 17, 63, 128, 129, 1280, 4096, 4097} {
+		for _, n := range []int{1, 2, 3, 4, 7, 8, 15, 16} {
+			m := 8 + rng.IntN(39)
+			a, b := make([]int8, m*k), make([]int8, k*n)
+			for _, x := range [][]int8{a, b} {
+				for i := range x {
+					x[i] = int8(rng.Uint32()>>28) - 8
+				}
+			}
+			p, _ := PackLeft(a, m, k, 4)
+			x, _ := PackRight(b, k, n, 4)
+			y, _ := PackRight(b, k, n, 8)
+			want, other, all := make([]int32, m*n), make([]int32, m*n), make([]int32, m*n+2)
+			p.portable(want, x, 0)
+			got := all[1 : 1+m*n]
+			all[0], all[1+m*n] = 113, -231
+			if err := p.Mul(got, x); err != nil || !slices.Equal(got, want) || all[0] != 113 || all[1+m*n] != -231 {
+				t.Fatal("both", m, k, n, err)
+			}
+			if err := p.Mul(other, y); err != nil || !slices.Equal(got, other) {
+				t.Fatal("right8", m, k, n, err)
+			}
+			if testing.AllocsPerRun(2, func() { p.Mul(got, x) }) != 0 {
+				t.Fatal("allocation")
+			}
+		}
+	}
+}

@@ -27,9 +27,9 @@ type Left struct {
 	sum                []int32 // row sums, used only if the right operand also packs digits
 }
 
-// Right holds consecutive columns in one byte stream. A byte stores
-// the first column in its most significant digit. The sums apply to
-// signed prefixes of those bytes, one per real output column.
+// Right holds consecutive columns in one byte stream. A partial
+// group occupies the low part of each signed byte with sign extension.
+// The sums apply to signed prefixes, one per real output column.
 type Right struct {
 	k, n, width, pitch int
 	data               []int8
@@ -114,7 +114,7 @@ func PackRight(b []int8, k, n, w int) (*Right, error) {
 				}
 				s[q] += p
 			}
-			dst[t] = int8(p << uint((d-len(s))*w))
+			dst[t] = int8(p)
 		}
 	}
 	return r, nil
@@ -163,8 +163,9 @@ func (r *Right) Unpack(b []int8) error {
 	}
 	d := 8 / r.width
 	for j := range r.n {
+		pad := uint((d - min(d, r.n-j/d*d)) * r.width)
 		for t := range r.k {
-			b[t*r.n+j] = digit(r.data[j/d*r.pitch+t], r.width, j%d)
+			b[t*r.n+j] = digit(r.data[j/d*r.pitch+t]<<pad, r.width, j%d)
 		}
 	}
 	return nil

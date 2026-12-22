@@ -14,3 +14,6 @@ func stripPrefix2(dst *int32, data, x *int8, strips, blocks, step int, sums *int
 
 //go:noescape
 func stripPrefix3(dst *int32, data, x *int8, strips, blocks, step int, sums *int32)
+
+//go:noescape
+func stripBoth2(dst *int32, data, x *int8, strips, blocks, step int, sums *int32, leftSums *int32)

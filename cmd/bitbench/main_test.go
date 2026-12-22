@@ -61,3 +61,17 @@ func TestRejectPotentialFPRounding(t *testing.T) {
 	}()
 	makeTrial("8x1025x1", 8, 8, 1, []string{"blas"}, 1)
 }
+
+func TestBothSides(t *testing.T) {
+	for _, n := range []string{"1", "2", "3", "8", "9"} {
+		p := makeTrial("24x259x"+n, 4, 4, 3, []string{"prefix", "right8", "bytes"}, 17)
+		p.setup()
+		for _, f := range p.methods {
+			clear(p.c)
+			f.Run()
+			if !slices.Equal(p.c, p.result(p.count-1)) {
+				t.Fatal(f.Name)
+			}
+		}
+	}
+}

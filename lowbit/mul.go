@@ -64,8 +64,9 @@ func (a *Left) portable(c []int32, b *Right, first int) {
 			start := j / d * b.pitch
 			y := b.data[start : start+b.k]
 			var previous [8]int32
-			for col := 0; col < min(d, b.n-j); col++ {
-				shift := uint(8 - (col+1)*b.width)
+			columns := min(d, b.n-j)
+			for col := 0; col < columns; col++ {
+				shift := uint((columns - 1 - col) * b.width)
 				var dot [8]int32
 				if a.width == 4 && shift == 0 {
 					dot = four(x, y)

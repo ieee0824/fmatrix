@@ -25,7 +25,30 @@ func vectorSum(x []int8) int32 {
 }
 
 func (a *Left) native(c []int32, b *Right) int {
+	if HasDot() && a.m >= 8 && a.width == 4 && b.width == 4 {
+		return a.both(c, b)
+	}
 	return a.nativeGroup(c, b, 3)
+}
+
+// Each pair needs the same four dot products as two ordinary
+// columns but reads just one column of packed right-hand data.
+func (a *Left) both(c []int32, b *Right) int {
+	rows := a.m &^ 7
+	panel := panelRows(rows, b.n, 4, a.pitch)
+	for i := 0; i < rows; i += panel {
+		data := &a.data[(i/8)*a.width*a.pitch]
+		strips := min(rows-i, panel) / 8
+		for j := 0; j < b.n; j += 2 {
+			dst, x := &c[i*b.n+j], &b.data[j/2*b.pitch]
+			if j+1 == b.n {
+				dot4(dst, data, x, strips, a.pitch/16, 4*b.n, b.sum[j]<<3)
+			} else {
+				stripBoth2(dst, data, x, strips, a.pitch/16, 4*b.n, &b.sum[j], &a.sum[i])
+			}
+		}
+	}
+	return rows
 }
 
 func groupSize(remaining, limit int) int {

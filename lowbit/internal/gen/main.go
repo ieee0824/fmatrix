@@ -115,15 +115,26 @@ func store(cols int) {
 
 func kernel(mode string, cols int) {
 	name := fmt.Sprintf("strip%s%d", mode, cols)
+	both := mode == "Both"
+	if both {
+		mode = "Prefix"
+	}
 	extra, size := "", 48
 	if mode == "Prefix" {
 		extra = ", sums *int32"
+		size += 8
+	}
+	if both {
+		extra += ", leftSums *int32"
 		size += 8
 	}
 	fmt.Fprintf(&decl, "\n//go:noescape\nfunc %s(dst *int32, data,x *int8,strips,blocks,step int%s)\n", name, extra)
 	fmt.Fprintf(&asm, "\nTEXT ·%s(SB), NOSPLIT, $0-%d\n", name, size)
 	for i, key := range []string{"dst", "data", "x", "strips", "blocks", "step"} {
 		op("MOVD %s+%d(FP),R%d", key, 8*i, i)
+	}
+	if both {
+		op("MOVD leftSums+56(FP),R14")
 	}
 	if mode == "Prefix" {
 		op("MOVD sums+48(FP),R10")
@@ -138,7 +149,7 @@ func kernel(mode string, cols int) {
 	}
 	label("row")
 	op("MOVD R2,R6")
-	for c := 1; c < cols; c++ {
+	for c := 1; c < cols && !both; c++ {
 		op("ADD R4<<4,R%d,R%d", 5+c, 6+c)
 	}
 	op("MOVD R4,R9")
@@ -146,13 +157,29 @@ func kernel(mode string, cols int) {
 		op("VEOR V%d.B16,V%d.B16,V%d.B16", i, i, i)
 	}
 	label("loop")
-	for c := range cols {
-		op("VLD1.P 16(R%d),[V%d.B16]", 6+c, 28+c)
+	if both {
+		op("VLD1.P 16(R6),[V29.B16]")
+		op("VSSHR $4,V29.B16,V28.B16")
+	} else {
+		for c := range cols {
+			op("VLD1.P 16(R%d),[V%d.B16]", 6+c, 28+c)
+		}
 	}
 	add(mode, cols)
 	op("SUBS $1,R9")
 	op("BNE loop")
 	reduce(mode, cols)
+	if both {
+		// U=AQ. Restore the second column from the first and the
+		// sum of the corresponding original row of A.
+		op("VLD1.P 32(R14),[V24.S4,V25.S4]")
+		for i, base := range []int{0, 4} {
+			op("VSHL $3,V%d.S4,V26.S4", 24+i)
+			op("VSHL $4,V%d.S4,V27.S4", base)
+			op("VSUB V26.S4,V%d.S4,V%d.S4", base+1, base+1)
+			op("VSUB V27.S4,V%d.S4,V%d.S4", base+1, base+1)
+		}
+	}
 	store(cols)
 }
 
@@ -170,7 +197,9 @@ func emit(prefix, tags string, modes ...string) {
 	asm.WriteString(head + "#include \"textflag.h\"\n#include \"dot.h\"\n")
 	for _, mode := range modes {
 		kernel(mode, 2)
-		kernel(mode, 3)
+		if mode != "Both" {
+			kernel(mode, 3)
+		}
 	}
 	body, err := format.Source(decl.Bytes())
 	if err != nil {
@@ -181,6 +210,6 @@ func emit(prefix, tags string, modes ...string) {
 }
 
 func main() {
-	emit("multi", "!purego", "Byte", "Prefix")
+	emit("multi", "!purego", "Byte", "Prefix", "Both")
 	emit("control_multi", "benchcontrol && !purego", "Shift", "Scaled")
 }

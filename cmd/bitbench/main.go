@@ -179,6 +179,17 @@ var controls func(*trial, *lowbit.Left, []*lowbit.Right)
 func (p *trial) setup() {
 	l, r := p.pack(p.w, p.x)
 	p.integer("prefix", size{l.Bytes(), r[0].Bytes(), 0}, func(i int) error { return l.Mul(p.c, r[i]) })
+	if p.wantMethod("right8") {
+		plain := make([]*lowbit.Right, p.count)
+		for q := range plain {
+			z, err := lowbit.PackRight(p.rhs(q), p.k, p.n, 8)
+			if err != nil {
+				panic(err)
+			}
+			plain[q] = z
+		}
+		p.integer("right8", size{l.Bytes(), plain[0].Bytes(), 0}, func(i int) error { return l.Mul(p.c, plain[i]) })
+	}
 	if p.n == 1 {
 		p.integer("fresh", size{l.Bytes(), int64(p.k), 0}, func(i int) error { return l.MulVec(p.c, p.rhs(i)) })
 	}
