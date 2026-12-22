@@ -1,0 +1,82 @@
+//go:build benchcontrol && !purego
+
+#include "textflag.h"
+#include "dot.h"
+#include "quad.h"
+
+// Same bytes as segmentDot. The lower digit shifted left by four
+// can go straight into a second dot. Choose the identity using the
+// clipped length, without changing the operands or any FP32 rounding.
+DATA ·shortWeights<>+0(SB)/8,$0x0000000200000001
+DATA ·shortWeights<>+8(SB)/8,$0x0000000800000004
+GLOBL ·shortWeights<>(SB),RODATA|NOPTR,$16
+TEXT ·segmentShort(SB), NOSPLIT, $0-56
+ MOVD dst+0(FP),R0
+ MOVD data+8(FP),R1
+ MOVD x+16(FP),R2
+ MOVD limit+24(FP),R3
+ MOVD scales+32(FP),R4
+ MOVD strips+40(FP),R5
+ MOVD blocks+48(FP),R6
+ MOVD $1,R7
+ MOVD $·shortWeights<>(SB),R8
+ VLD1 (R8),[V30.S4]
+strip:
+ MOVD R6,R9
+ MOVD R2,R10
+ VEOR V18.B16,V18.B16,V18.B16
+ VEOR V19.B16,V19.B16,V19.B16
+next:
+ VLD1.P 32(R4),[V20.S4,V21.S4]
+ VSSHR $31,V20.S4,V22.S4
+ VAND V30.B16,V22.B16,V22.B16
+ VADDV V22.S4,V22
+ VMOV V22.S[0],R13
+ LSL R13,R7,R12
+ CMP R12,R9
+ CSEL LT,R9,R12,R12
+ SUB R12,R9,R9
+ VEOR V0.B16,V0.B16,V0.B16
+ VEOR V1.B16,V1.B16,V1.B16
+ VEOR V2.B16,V2.B16,V2.B16
+ VEOR V3.B16,V3.B16,V3.B16
+ VEOR V4.B16,V4.B16,V4.B16
+ VEOR V5.B16,V5.B16,V5.B16
+ VEOR V6.B16,V6.B16,V6.B16
+ VEOR V7.B16,V7.B16,V7.B16
+ CMP R3,R12
+ BLE small
+loop:
+ LOAD_QUAD
+ SHIFT_QUAD(VSRSHR)
+ QUAD_ACC4(8,9,10,11,12,13,14,15)
+ SUBS $1,R12
+ BNE loop
+ SUM_FOUR
+ FINISH_QUAD
+ VSCVTF V0.S4,V0.S4
+ VSCVTF V1.S4,V1.S4
+ B convert
+small:
+ LOAD_QUAD
+ SHIFT_QUAD(VSRSHR)
+ VSHL $4,V8.B16,V8.B16
+ VSHL $4,V9.B16,V9.B16
+ VSHL $4,V10.B16,V10.B16
+ VSHL $4,V11.B16,V11.B16
+ QUAD_ACC4(8,9,10,11,12,13,14,15)
+ SUBS $1,R12
+ BNE small
+ SUM_FOUR
+ VSCVTF V0.S4,V0.S4
+ WORD $0x4f3ce421  // SCVTF V1.4S,V1.4S,#4
+convert:
+ VFMUL V20.S4,V0.S4,V0.S4
+ VFMUL V21.S4,V1.S4,V1.S4
+ VFADD V0.S4,V18.S4,V18.S4
+ VFADD V1.S4,V19.S4,V19.S4
+ CBNZ R9,next
+ VST1.P [V18.S4,V19.S4],32(R0)
+ SUBS $1,R5
+ BNE strip
+ RET

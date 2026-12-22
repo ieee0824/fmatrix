@@ -12,7 +12,7 @@ func TestOperators(t *testing.T) {
 	defer single.Start()()
 	methods := []string{"fixed32", "fixed512", "peak32", "peak512", "fit32", "fit512", "peak", "fit", "half", "double", "match32", "match512", "tight32", "tight512"}
 	if controls != nil {
-		methods = append(methods, "std32", "std512", "explicit", "best32", "best512")
+		methods = append(methods, "std32", "std512", "explicit", "best32", "best512", "match32-low64", "tight32-low0", "fit-low131072")
 	}
 	if single.BLASBatch != nil {
 		methods = append(methods, "blas")

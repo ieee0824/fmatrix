@@ -5,15 +5,32 @@ package main
 import (
 	"fmatrix/blockquant"
 	"fmatrix/lowbit"
+	"strconv"
+	"strings"
 )
 
 func init() {
+	separateSort = blockquant.SeparateSort
 	conventional = func(p *problem, q *blockquant.Plan, g int) operator {
 		l := must(lowbit.PackLeft(q.Digits, p.m, p.k, 4))
 		c := must(l.Conventional())
 		return must(must(c.WithScales(min(g, p.k), p.scales(q, g))).Quad())
 	}
 	controls = func(p *trial, name string) bool {
+		// e.g. match32-low64 uses the shifted lower digit only up
+		// to length 64. All versions read identical signed pairs.
+		if base, n, ok := strings.Cut(name, "-low"); ok {
+			v := p.values[base]
+			limit := must(strconv.Atoi(n))
+			if v == nil {
+				panic("unknown base plan " + base)
+			}
+			s := must(v.plan.Pack())
+			p.add(name, v, s.Bytes(), func(dst []float32, x []int8) error {
+				return s.MulShort(dst, x, limit)
+			})
+			return true
+		}
 		switch name {
 		case "explicit":
 			v := p.values["fit"]

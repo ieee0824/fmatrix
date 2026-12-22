@@ -168,3 +168,14 @@ func (s *ScaledLeft) variant(dst []float32, x []int8, mode int) bool {
 	}
 	return true
 }
+
+//go:noescape
+func segmentShort(dst *float32, data, x *int8, limit int, scales *float32, strips, blocks int)
+
+func (p *SegmentedLeft) shortNative(dst []float32, x []int8, limit int) bool {
+	if !HasDot() || p.m%8 != 0 || p.k%16 != 0 {
+		return false
+	}
+	segmentShort(&dst[0], &p.data[0], &x[0], limit/16, &p.scale[0], p.m/8, p.k/16)
+	return true
+}

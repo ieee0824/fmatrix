@@ -111,13 +111,20 @@ type fitRun struct {
 	seed   uint64
 }
 
+var separateSort func([]float32, int, int, int, int) (*blockquant.Plan, error)
+
+type fitQuery struct {
+	label string
+	kind  blockquant.Fit
+}
+
 func (r *fitRun) run(f *fitSource, query string) {
 	name := fmt.Sprintf("%s-%dx%d-%s", f.name, f.m, f.k, query)
-	methods := []struct {
-		label string
-		kind  blockquant.Fit
-	}{
+	methods := []fitQuery{
 		{"sweep", blockquant.LeastSquares}, {"chord", blockquant.Chord},
+	}
+	if separateSort != nil && strings.HasPrefix(query, "tree") {
+		methods = append(methods, fitQuery{"separate", blockquant.Chord})
 	}
 	var last *blockquant.Plan
 	var trials []single.Method
@@ -126,6 +133,11 @@ func (r *fitRun) run(f *fitSource, query string) {
 	var baseline float64
 	for _, m := range methods {
 		run := func() { last = f.query(query, m.kind) }
+		if m.label == "separate" {
+			width := must(strconv.Atoi(query[4:]))
+			budget := ((f.m + 7) / 8) * ((f.k + width - 1) / width)
+			run = func() { last = must(separateSort(f.w, f.m, f.k, 16, budget)) }
+		}
 		runtime.GC()
 		var before, after runtime.MemStats
 		runtime.ReadMemStats(&before)

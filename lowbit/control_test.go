@@ -126,3 +126,79 @@ func TestScaledConventional(t *testing.T) {
 		}
 	}
 }
+
+func TestScaledTiles(t *testing.T) {
+	for _, m := range []int{7, 8, 17} {
+		for _, k := range []int{3, 8, 127, 128, 129, 512} {
+			for n := 1; n < 19; n++ {
+				a, b, y, want := tileFixture(t, m, k, n, 4)
+				c, err := a.ConventionalTile()
+				if err != nil {
+					t.Fatal(err)
+				}
+				testTileProduct(t, c, b, y, want)
+			}
+		}
+	}
+	a, b, y, want := tileFixture(t, 8, 131071, 2, 4)
+	c, err := a.ConventionalTile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	testTileProduct(t, c, b, y, want)
+	c.k++
+	b.k++
+	if c.Mul(want, b) != ErrRange {
+		t.Fatal("scaled dot must fit")
+	}
+}
+
+func TestMixedSegmentDots(t *testing.T) {
+	for _, shape := range [][2]int{{7, 123}, {8, 16}, {16, 1280}, {24, 4096}, {16, 4480}, {8, 1 << 17}, {8, (1 << 17) + 16}, {8, 1 << 19}} {
+		m, k := shape[0], shape[1]
+		rng := rand.New(rand.NewPCG(421, 394))
+		var codes []Segment
+		for start := 0; start < ((m+7)/8)*k; {
+			w := 16 << rng.IntN(7)
+			if k >= 1<<17 {
+				w = 1 << 19
+			}
+			s := Segment{Width: w}
+			for i := range s.Scale {
+				s.Scale[i] = float32(i+3) / 41
+			}
+			codes = append(codes, s)
+			start += min(w, k-start%k)
+		}
+		a := make([]int8, m*k)
+		x := make([]int8, k)
+		for i := range a {
+			a[i] = int8(rng.IntN(15) - 7)
+			if k >= 1<<17 {
+				a[i] = -7
+			}
+		}
+		for i := range x {
+			x[i] = int8(rng.Uint32())
+			if k >= 1<<17 {
+				x[i] = -128
+			}
+		}
+		op, err := PackSegments(a, m, k, codes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dst, ref := make([]float32, m), make([]float32, m)
+		if op.MulVec(ref, x) != nil {
+			t.Fatal("ref")
+		}
+		for _, limit := range []int{0, 16, 32, 48, 64, 128, 256, 1 << 17} {
+			if err := op.MulShort(dst, x, limit); err != nil || !slices.Equal(dst, ref) {
+				t.Fatal(m, k, limit, err)
+			}
+		}
+		if op.MulShort(dst[:m-1], x, 16) != ErrShape || op.MulShort(dst, x, -1) != ErrRange || op.MulShort(dst, x, 1<<18) != ErrRange {
+			t.Fatal("invalid length")
+		}
+	}
+}

@@ -11,11 +11,14 @@ func TestAllRights(t *testing.T) {
 	for _, spec := range []string{"16x131x1", "24x128x3", "8x1024x5", "32x64x17"} {
 		for _, width := range []int{2, 4, 8} {
 			names := []string{"prefix", "bytes"}
+			if width == 4 {
+				names = append(names, "tile", "tilebytes", "tile-fresh", "tilebytes-fresh")
+			}
 			if spec == "16x131x1" {
 				names = append(names, "fresh")
 			}
 			if controls != nil && width == 4 {
-				names = append(names, "serial", "shift", "scaled", "expand")
+				names = append(names, "serial", "shift", "scaled", "expand", "tilescaled", "tilescaled-fresh")
 				if spec == "16x131x1" {
 					names = append(names, "tail")
 				}

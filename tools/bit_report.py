@@ -53,6 +53,14 @@ def check(key, group, simd):
                     scratch = m*padded
             elif name == "right8":
                 b = padded*n+4*n
+            elif name.removesuffix("-fresh") in ("tile", "tilebytes", "tilescaled"):
+                if (left, right) != (4, 8) or r.get("i8mm_available") not in ("true", "false"):
+                    raise ValueError("unexpected tile fixture")
+                pitch = (k+7)//8*8
+                width = 8 if name.startswith("tilebytes") else 4
+                a, b = (m+7)//8*width*pitch, ((n+1)//2*2)*(pitch+4)
+                if name.endswith("-fresh"):
+                    b, scratch = k*n, b
             elif name not in ("serial", "prefix"):
                 raise ValueError("unknown method "+name)
             reported = tuple(int(r[q]) for q in ("left_bytes", "right_bytes", "scratch_bytes",

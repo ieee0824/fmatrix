@@ -5,6 +5,7 @@ package main
 import "fmatrix/lowbit"
 
 func init() {
+	conventionalTiles = (*lowbit.TileLeft).ConventionalTile
 	controls = extraction
 	withLanes = (*lowbit.Left).CompressLanes
 	goIndex = (*lowbit.IndexedLeft).MulGoIndex

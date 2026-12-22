@@ -48,13 +48,15 @@ def summarize(folder):
     for key, group in groups.items():
         check(key, group)
         health.append(audit("fit", key, group))
-        for name, r in group[0, 0].items():
-            if name == "sweep":
-                continue
-            z = ratio_stats(group, name, "sweep")
+        comparisons = [("chord","sweep")]
+        if "separate" in group[0, 0]:
+            comparisons.extend([("chord","separate"),("separate","sweep")])
+        for name, ref in comparisons:
+            r = group[0, 0][name]
+            z = ratio_stats(group, name, ref)
             ratios.append(dict(case=key[0], seed=key[1], order_seed=key[2], **z,
                                weights=r["weights"], segments=r["segments"], relative_w=r["relative_w"],
-                               alloc_once=r["alloc_once"], base_alloc_once=group[0, 0]["sweep"]["alloc_once"],
+                               alloc_once=r["alloc_once"], base_alloc_once=group[0, 0][ref]["alloc_once"],
                                reconstructed_diff=r["reconstructed_diff"], normalized_loss_diff=r["normalized_loss_diff"]))
     save(folder/"audit.csv", health)
     save(folder/"paired.csv", ratios)

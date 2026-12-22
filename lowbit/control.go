@@ -4,6 +4,22 @@ package lowbit
 
 import "math"
 
+// ConventionalTile uses the same 8-element blocks with two ordinary
+// signed nibbles for comparison. The matrix instruction sees each
+// digit multiplied by 16, then the complete dot is shifted back.
+func (l *TileLeft) ConventionalTile() (*TileLeft, error) {
+	if l == nil || l.width != 4 || l.scaled {
+		return nil, ErrWidth
+	}
+	z := *l
+	z.scaled = true
+	z.data = make([]int8, len(l.data))
+	for i, p := range l.data {
+		z.data[i] = p ^ 8
+	}
+	return &z, nil
+}
+
 // MulGoIndex uses the same dictionary but decodes the indices in Go.
 func (p *IndexedLeft) MulGoIndex(c []int32, b *Right, work []int8) error {
 	if p.bits == 8 {
@@ -282,3 +298,18 @@ func (p *SegmentedLeft) Explicit() *ExplicitSegments {
 }
 func (q *ExplicitSegments) Bytes() int64                         { return q.base.Bytes() + int64(len(q.codes)) }
 func (q *ExplicitSegments) MulVec(dst []float32, x []int8) error { return q.base.mul(dst, x, q.codes) }
+
+// MulShort uses the alternative lower-digit identity on groups up to
+// limit elements. Scaled lower products fit through 131072 columns.
+func (p *SegmentedLeft) MulShort(dst []float32, x []int8, limit int) error {
+	if p.m == 0 || p.m != len(dst) || p.k != len(x) {
+		return ErrShape
+	}
+	if limit < 0 || limit > 1<<17 || limit%16 != 0 {
+		return ErrRange
+	}
+	if p.shortNative(dst, x, limit) {
+		return nil
+	}
+	return p.MulVec(dst, x)
+}

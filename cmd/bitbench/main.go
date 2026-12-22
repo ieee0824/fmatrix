@@ -187,6 +187,7 @@ func (p *trial) setup() {
 	l, r := p.pack(p.w, p.x)
 	p.entropy(l, r)
 	p.indexes(l, r)
+	p.tiles()
 	p.integer("prefix", size{l.Bytes(), r[0].Bytes(), 0}, func(i int) error { return l.Mul(p.c, r[i]) })
 	if p.wantMethod("right8") {
 		plain := make([]*lowbit.Right, p.count)
@@ -221,7 +222,7 @@ func (p *trial) setup() {
 
 func main() {
 	cases := flag.String("cases", "384x1280x1,384x4096x3", "M x K x N list without spaces")
-	names := flag.String("methods", "prefix,bytes", "also right8, fresh for one column, ans4/ans8 with optional strip/all, blas/sgemm with accelerate, tail/serial/shift/scaled/expand and ans4go/ans8go with benchcontrol")
+	names := flag.String("methods", "prefix,bytes", "also right8, fresh for one column, tile/tilebytes with optional -fresh, ans4/ans8 with optional strip/all, blas/sgemm with accelerate, tail/serial/shift/scaled/expand/tilescaled and ans4go/ans8go with benchcontrol")
 	wa := flag.Int("left", 4, "left signed width")
 	wb := flag.Int("right", 8, "right signed width")
 	count := flag.Int("rights", 1, "distinct right operands in a cycle")
@@ -235,6 +236,10 @@ func main() {
 	defer single.Start()()
 	columns := []string{"case", "seed", "order_seed", "input_bytes", "scratch_bytes", "retained_bytes", "left_bytes", "right_bytes", "macs", "max_abs", "max_scaled", "rights", "cycles", "left_width", "right_width", "dot_available"}
 	selected := strings.Split(*names, ",")
+	tiled := uses(selected, "tile")
+	if tiled {
+		columns = append(columns, "i8mm_available")
+	}
 	index := uses(selected, "idx")
 	entropy := uses(selected, "ans") || index
 	if entropy {
@@ -262,6 +267,9 @@ func main() {
 			cycles := s.Reps
 			s.Reps *= p.count
 			fields := []any{key, *seed, sch.Seed, u.left + u.right, u.scratch, u.left + u.right*int64(p.count), u.left, u.right, int64(p.m) * int64(p.k) * int64(p.n), 0, 0, p.count, cycles, p.w, p.x, lowbit.HasDot()}
+			if tiled {
+				fields = append(fields, lowbit.HasI8MM())
+			}
 			if entropy {
 				fields = append(fields, prof.single, prof.pair, prof.mutual, p.states)
 			}

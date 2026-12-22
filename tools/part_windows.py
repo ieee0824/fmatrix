@@ -58,8 +58,11 @@ def schedule(study):
 def storage(r, m, k):
     name = r["method"]
     n = int(r["segments"])
-    plan = ALIASES.get(name, name)
-    if r["plan"] != plan or name not in METHODS.split(","):
+    kernel, _, cutoff = name.partition("-low")
+    plan = ALIASES.get(kernel, kernel)
+    if cutoff and (int(cutoff) % 16 or not 0<=int(cutoff)<=131072):
+        raise ValueError("invalid crossover")
+    if r["plan"] != plan or kernel not in METHODS.split(","):
         raise ValueError("unexpected cut")
     frequencies = list(map(int, r["widths"].removeprefix("[").removesuffix("]").split()))
     if len(frequencies) != 16 or sum(frequencies) != n or min(frequencies) < 0:
