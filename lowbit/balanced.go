@@ -50,7 +50,12 @@ func (s *ScaledLeft) Balance() (*ScaledLeft, error) {
 				return nil, ErrBalance
 			}
 			if tail > 0 {
-				p.literal = balanceBytes(p.literal, 0, tail)
+				head := 0
+				if p.local {
+					tail = p.LocalTable()
+					head = literalGuard - tail
+				}
+				p.literal = balanceBytes(p.literal, head, tail)
 				if p.literal == nil {
 					return nil, ErrBalance
 				}

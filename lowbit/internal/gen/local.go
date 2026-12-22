@@ -8,10 +8,17 @@ import (
 // The last 16 dictionary entries come from one sliding load. Codes
 // are assigned densely. Thus the largest code in the vector determines
 // how many bytes that load consumed (at most 16, possibly zero).
-func localKernel(bits int) {
+func localKernel(bits int, shared bool) {
 	fn := fmt.Sprintf("decodeLocal%d", bits)
-	fmt.Fprintf(&decl, "\n//go:noescape\nfunc %s(dst,table *int8,code *byte,literal *int8,blocks int)int\n", fn)
-	fmt.Fprintf(&asm, "\nTEXT ·%s(SB), NOSPLIT, $0-48\n", fn)
+	extra := ""
+	args := 48
+	if shared {
+		fn = fmt.Sprintf("decodeShared%d", bits)
+		extra = ", patch *int8, limit int"
+		args = 64
+	}
+	fmt.Fprintf(&decl, "\n//go:noescape\nfunc %s(dst,table *int8,code *byte,literal *int8,blocks int%s)int\n", fn, extra)
+	fmt.Fprintf(&asm, "\nTEXT ·%s(SB), NOSPLIT, $0-%d\n", fn, args)
 	for i, key := range []string{"dst", "table", "code", "literal", "blocks"} {
 		op("MOVD %s+%d(FP),R%d", key, i*8, i)
 	}
@@ -22,6 +29,13 @@ func localKernel(bits int) {
 	op("VDUP R6,V31.B16")
 	if static > 0 {
 		readVectors(1, 8, static)
+	}
+	if shared {
+		op("MOVD patch+40(FP),R7")
+		op("MOVD limit+48(FP),R8")
+		op("VLD1 (R7),[V24.B16,V25.B16]")
+		op("VDUP R8,V30.B16")
+	} else if static > 0 {
 		op("MOVD $%d,R6", last-16)
 		op("VDUP R6,V30.B16")
 	}
@@ -34,7 +48,10 @@ func localKernel(bits int) {
 	for field := range 8 {
 		extractIndex(bits, field)
 		op("VLD1 (R3),[V%d.B16]", 8+static)
-		if static > 0 {
+		if shared {
+			op("VBIT V25.B16,V24.B16,V%d.B16", 8+static)
+		}
+		if shared || static > 0 {
 			op("VUMAX V30.B16,V16.B16,V19.B16")
 			op("VUMAXV V19.B16,V19")
 		} else {
@@ -46,7 +63,9 @@ func localKernel(bits int) {
 			op("VSUB V29.B16,V16.B16,V18.B16")
 			op("VTBX V18.B16,%s,V17.B16", vectorList(12, 4))
 		}
-		if static == 0 {
+		if shared {
+			op("SUB R8,R6,R6")
+		} else if static == 0 {
 			op("ADD $1,R6")
 		} else {
 			op("SUB $%d,R6", last-16)
@@ -57,7 +76,7 @@ func localKernel(bits int) {
 	op("SUBS $1,R4")
 	op("BNE group")
 	op("SUB R5,R3,R5")
-	op("MOVD R5,ret+40(FP)")
+	op("MOVD R5,ret+%d(FP)", args-8)
 	op("RET")
 }
 
@@ -68,7 +87,8 @@ func generateLocal() {
 	decl.WriteString(head + "package lowbit\n")
 	asm.WriteString(head + "#include \"textflag.h\"\n")
 	for b := 4; b <= 7; b++ {
-		localKernel(b)
+		localKernel(b, false)
+		localKernel(b, true)
 	}
 	decl.WriteString(`
 func(d *indexCursor) decodeLocal(out []int8){
@@ -77,12 +97,26 @@ func(d *indexCursor) decodeLocal(out []int8){
 		var used int
 		var table *int8
 		if len(d.table)>0{table=&d.table[0]}
+		limit:=len(d.table)
+		if pad:=len(d.table)+16-(1<<d.bits);pad>0{
+			var patch [32]int8
+			copy(patch[:16],d.table[limit-pad:])
+			for j:=range pad{patch[16+j]=-1}
+			switch d.bits{
+`)
+	for b := 4; b <= 7; b++ {
+		fmt.Fprintf(&decl, "case %d:used=decodeShared%d(&out[0],table,&d.code[0],&d.literal[0],blocks,&patch[0],limit-1)\n", b, b)
+	}
+	decl.WriteString(`
+			}
+		}else{
 		switch d.bits{
 `)
 	for b := 4; b <= 7; b++ {
 		fmt.Fprintf(&decl, "case %d:used=decodeLocal%d(&out[0],table,&d.code[0],&d.literal[0],blocks)\n", b, b)
 	}
 	decl.WriteString(`
+		}
 		}
 		d.literal=d.literal[used:]
 		d.code=d.code[blocks*16*d.bits:]
