@@ -20,7 +20,10 @@ type Certificate struct {
 	Independent, LowerBound, Score int64
 	LeftEdges, RightEdges          int
 	WeightsTried                   int
-	Optimal                        bool
+	// OrderClasses is nonzero if exact search used orders of projected
+	// subset sums instead of enumerating individual count vectors.
+	OrderClasses int
+	Optimal      bool
 }
 
 func dot(x, y []int64) int64 {
@@ -58,6 +61,8 @@ func (p *problem) score(x, y choice) int64 {
 type box struct {
 	low, high []int64
 	count     int
+	rep       []int
+	dim       int
 }
 
 func sizeBox(low, high []int64, limit int) box {
@@ -69,7 +74,7 @@ func sizeBox(low, high []int64, limit int) box {
 		}
 		count *= width
 	}
-	return box{low, high, count}
+	return box{low: low, high: high, count: count}
 }
 
 func (g *graph) box(limit int) box {
@@ -85,17 +90,16 @@ func (p *problem) weights(limit int) (box, bool) {
 	if x := p.a.box(limit); smaller(x, b) {
 		b, flip = x, true
 	}
-	if p.row == 0 && p.col == 0 && p.value == 0 && p.a.d <= 4 {
-		// Theorem 5. Pure product count only. Never intersect this box
-		// with the count bounds: each is a separate sufficient search.
-		d := p.a.d
-		lo, hi := make([]int64, d), make([]int64, d)
-		for i := range d {
-			lo[i] = 1
-			hi[i] = [...]int64{0, 1, 2, 5, 16}[d]
-		}
-		if x := sizeBox(lo, hi, limit); smaller(x, b) {
-			b, flip = x, false
+	if p.row == 0 && p.col == 0 && p.value == 0 {
+		// Pure product count only. Never intersect order representatives
+		// with count bounds: these are separate sufficient searches.
+		for j, g := range [2]*graph{&p.a, &p.b} {
+			other := [2]*graph{&p.b, &p.a}[j]
+			rep := g.classes(other)
+			count := orderCount[len(rep)]
+			if len(rep) > 0 && count <= limit && (b.count == 0 || count < b.count) {
+				b, flip = box{count: count, rep: rep, dim: g.d}, j == 1
+			}
 		}
 	}
 	return b, flip
@@ -103,6 +107,10 @@ func (p *problem) weights(limit int) (box, bool) {
 
 func (b box) visit(f func([]int64) bool) {
 	if b.count == 0 {
+		return
+	}
+	if len(b.rep) > 0 {
+		b.visitOrders(f)
 		return
 	}
 	w := append([]int64(nil), b.low...)
@@ -157,6 +165,7 @@ func (p *problem) solve(s Search) (forest, forest, Certificate) {
 	}
 	if c.Score > lower && s.ExactLimit > 0 {
 		b, flip := p.weights(s.ExactLimit)
+		c.OrderClasses = len(b.rep)
 		b.visit(func(w []int64) bool {
 			c.WeightsTried++
 			if flip {

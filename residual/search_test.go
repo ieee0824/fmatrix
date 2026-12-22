@@ -116,12 +116,12 @@ func TestExamples(t *testing.T) {
 		if d == 2 && (best != 12 || num != 128 || c.LowerBound != 12 || c.Independent != 13) {
 			t.Fatal(c, best, num)
 		}
-		if d == 3 && (best != 17 || num != 64 || c.LowerBound != 16 || c.WeightsTried != 27) {
+		if d == 3 && (best != 17 || num != 64 || c.LowerBound != 16 || c.WeightsTried != 2 || c.OrderClasses != 2) {
 			t.Fatal(c, best, num)
 		}
 		checkPlan(t, p, a, b, true)
 		if d == 3 {
-			s.ExactLimit = 26
+			s.ExactLimit = 1
 			_, c, err = Optimize(a, b, 4, d, 4, s)
 			if err != nil || c.Optimal || c.WeightsTried != 0 {
 				t.Fatal(c, err)
