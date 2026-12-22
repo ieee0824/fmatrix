@@ -1,0 +1,9 @@
+SD=1 slot=0 generation=5 app=100596 CRC=4d3b33e1 sd_error=00000000 USB=1
+SD=1 slot=0 generation=5 app=100596 CRC=4d3b33e1 sd_error=00000000 USB=1
+verified kind=files shape=48x96x1 seed=9195 method=w4-stream16 count=48 different=48 checksum=7f4bd95a sha256=599b6ba45d578c4948bf8ec24e31280c947e1c3f596ad7f8a8f7f26b1892b2df integer_exact=1
+verified kind=files shape=48x96x1 seed=9195 method=w8-wide16 count=48 different=48 checksum=541c42a3 sha256=2869c07dca41524e870161646f113ab7aae2d079e0c9b506ed829f43e0bff3f5 integer_exact=1
+verified kind=files shape=48x96x1 seed=9195 method=w6-linear count=48 different=48 checksum=a8e97c49 sha256=1ffade042a1cbaab693d33e0ac0c8aeadf688f47ba7194897b3f023cb4fb8c21 integer_exact=1
+verified kind=files shape=48x96x1 seed=9195 method=w6-scalar count=48 different=48 checksum=a8e97c49 sha256=1ffade042a1cbaab693d33e0ac0c8aeadf688f47ba7194897b3f023cb4fb8c21 integer_exact=1
+verified kind=files shape=48x96x1 seed=9195 method=w6-direct count=48 different=48 checksum=a8e97c49 sha256=1ffade042a1cbaab693d33e0ac0c8aeadf688f47ba7194897b3f023cb4fb8c21 integer_exact=1
+verified kind=files shape=48x96x1 seed=9195 method=w6-pld count=48 different=48 checksum=a8e97c49 sha256=1ffade042a1cbaab693d33e0ac0c8aeadf688f47ba7194897b3f023cb4fb8c21 integer_exact=1
+verified kind=files shape=48x96x1 seed=9195 method=w6-twice count=48 different=48 checksum=a8e97c49 sha256=1ffade042a1cbaab693d33e0ac0c8aeadf688f47ba7194897b3f023cb4fb8c21 integer_exact=1
