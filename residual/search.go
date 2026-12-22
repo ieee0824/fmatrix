@@ -73,13 +73,7 @@ func sizeBox(low, high []int64, limit int) box {
 }
 
 func (g *graph) box(limit int) box {
-	high := make([]int64, g.d)
-	for i, x := range g.lower {
-		if x > 0 {
-			high[i] = int64(g.h)
-		}
-	}
-	return sizeBox(g.lower, high, limit)
+	return sizeBox(g.lower, g.upper, limit)
 }
 
 func smaller(x, y box) bool { return x.count > 0 && (y.count == 0 || x.count < y.count) }

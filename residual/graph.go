@@ -2,7 +2,6 @@ package residual
 
 import (
 	"cmp"
-	"math"
 	"math/bits"
 	"slices"
 )
@@ -25,13 +24,13 @@ type edge struct {
 }
 
 type graph struct {
-	h, d  int
-	edges []edge
-	lower []int64
+	h, d         int
+	edges        []edge
+	lower, upper []int64
 }
 
 func makeGraph(x []float32, h, d int, cols bool, opts Graph) graph {
-	g := graph{h: h, d: d, lower: make([]int64, d)}
+	g := graph{h: h, d: d}
 	if opts.Span == 0 {
 		opts.Span = h
 	}
@@ -43,26 +42,6 @@ func makeGraph(x []float32, h, d int, cols bool, opts Graph) graph {
 			return x[t*h+i]
 		}
 		return x[i*d+t]
-	}
-	// A nonzero class must be entered at least once in every stripe.
-	// The last stripe stamp avoids clearing a large map for every stripe.
-	seen := make(map[uint32]int)
-	for t := range d {
-		clear(seen)
-		for i := range h {
-			u := math.Float32bits(elem(i, t))
-			if u == 0 {
-				continue
-			}
-			if opts.Signed {
-				u &= 0x7fffffff
-			}
-			stamp := i/opts.Span + 1
-			if seen[u] != stamp {
-				g.lower[t]++
-				seen[u] = stamp
-			}
-		}
 	}
 	add := func(i, j int, neg bool) {
 		e := edge{u: int32(j + 1), v: int32(i + 1), neg: neg, mask: make([]uint64, 1+(d-1)/64)}
@@ -93,6 +72,7 @@ func makeGraph(x []float32, h, d int, cols bool, opts Graph) graph {
 			}
 		}
 	}
+	g.bounds()
 	return g
 }
 
@@ -146,11 +126,9 @@ func (g *graph) minimum(w []int64, perValue, perLink int64) choice {
 	count := 0
 	for _, it := range ranked {
 		e := g.edges[it.id]
-		x, y := sets.find(int(e.u)), sets.find(int(e.v))
-		if x == y {
+		if !sets.join(int(e.u), int(e.v)) {
 			continue
 		}
-		sets[y] = x
 		if e.u != 0 {
 			s.links++
 		}
@@ -201,4 +179,41 @@ func (g *graph) minimum(w []int64, perValue, perLink int64) choice {
 		}
 	}
 	return s
+}
+
+// bounds computes the exact minimum and maximum number of residuals
+// possible in each individual coordinate, not necessarily simultaneously.
+// The rank of the zero-labelled subgraph is the largest number of free
+// edges in a tree. Likewise the rank of its complement bounds paid edges.
+// Every forest can be extended to a spanning tree in the original graph.
+func (g *graph) bounds() {
+	g.lower, g.upper = make([]int64, g.d), make([]int64, g.d)
+	zero, one := make(vertexSet, g.h+1), make(vertexSet, g.h+1)
+	for t := range g.d {
+		for v := range zero {
+			zero[v] = v
+			one[v] = v
+		}
+		low, high := int64(g.h), int64(0)
+		word, bit := t>>6, uint64(1)<<(t&63)
+		for _, e := range g.edges {
+			if e.mask[word]&bit == 0 {
+				if zero.join(int(e.u), int(e.v)) {
+					low--
+				}
+			} else if one.join(int(e.u), int(e.v)) {
+				high++
+			}
+		}
+		g.lower[t], g.upper[t] = low, high
+	}
+}
+
+func (s vertexSet) join(i, j int) bool {
+	x, y := s.find(i), s.find(j)
+	if x == y {
+		return false
+	}
+	s[y] = x
+	return true
 }
