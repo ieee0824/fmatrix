@@ -27,6 +27,9 @@ func Start() func() {
 type Method struct {
 	Name string
 	Run  func()
+	// Setup may change the layout of a shared operand between batches.
+	// It runs outside the timer and before the first reference probe.
+	Setup func()
 	// Limit batches that allocate. Use zero if no cap is needed.
 	Cap int
 }
@@ -64,6 +67,9 @@ func measure(run func(), reps int) (time.Time, time.Duration, time.Duration) {
 	return start, dur, cpu() - before
 }
 func calibrate(f Method, target time.Duration) int {
+	if f.Setup != nil {
+		f.Setup()
+	}
 	cap := f.Cap
 	if cap == 0 {
 		cap = 1 << 24
@@ -142,6 +148,9 @@ func (s Schedule) Run(methods []Method, emit func(Sample)) {
 					runtime.GC()
 					runtime.ReadMemStats(&mem)
 					minHeap = mem.HeapAlloc
+				}
+				if f.Setup != nil {
+					f.Setup()
 				}
 				_, pre, _ := measure(ref, count)
 				t, wall, used := measure(f.Run, reps[i])
