@@ -82,7 +82,7 @@ def select_row(suite, key, group, ref="blas"):
 def comparisons(suite, key, group):
     methods = group[0, 0]
     targets = [("select", ["one", "rle", "go", "gonum", "blocked", "csr", "patch",
-                           "spmm", "signs", "pair8", "csr8", "chain", "gemv"]),
+                           "spmm", "signs", "pair8", "csr8", "chain", "gemv","runs"]),
                ("select-first", ["left-first", "rle-first", "gemv"]),
                ("sum-sweep", ["sum", "sum-left", "blas"]),
                ("changes", ["events", "one"]),
@@ -117,6 +117,7 @@ def audit(suite, key, group):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("directory", type=Path)
+    ap.add_argument("--seed", default="20261223")
     ap.add_argument("--suites", default=",".join(SUITES))
     args = ap.parse_args()
     directory = args.directory
@@ -125,7 +126,7 @@ def main():
         with open(directory / (s+".csv"), newline="", encoding="utf8") as f:
             groups = collect(csv.DictReader(f))
         for key, group in groups.items():
-            if key[1] != "20261223" or len(group) < 16:
+            if key[1] != args.seed or len(group) < 16:
                 raise ValueError("unexpected confirmation run")
             if "select" in group[0, 0]:
                 choices.append(select_row(s, key, group))

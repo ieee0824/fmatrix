@@ -1,9 +1,6 @@
 package residual
 
-import (
-	"math"
-	"unsafe"
-)
+import "math"
 
 // Budget limits fast-path construction. Zero uses the heuristic defaults:
 // at most one nonzero per eight input values in total, and at most one
@@ -142,22 +139,11 @@ func (s *side) change(j int, x, y float32, limit int64) bool {
 	return true
 }
 
-// Comparing fixed-size arrays of words lets the Go compiler use its
-// optimized equality routine. Every read is entirely within both slices.
+// With start=1 the two slices overlap: y[j+1] aliases x[j].
 func (s *side) differences(x, y []float32, start int, limit int64) bool {
-	const block = 32
-	j := 0
-	for ; j <= len(x)-block; j += block {
-		a := (*[block]uint32)(unsafe.Pointer(&x[j]))
-		b := (*[block]uint32)(unsafe.Pointer(&y[j]))
-		if *a == *b {
-			continue
-		}
-		for u := range block {
-			if a[u] != b[u] && !s.change(j+u+start, x[j+u], y[j+u], limit) {
-				return false
-			}
-		}
+	j, ok := s.diffBlocks(x, y, start, limit)
+	if !ok {
+		return false
 	}
 	for ; j < len(x); j++ {
 		if !s.change(j+start, x[j], y[j], limit) {

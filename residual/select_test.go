@@ -34,6 +34,9 @@ func TestSelect(t *testing.T) {
 			if !ok || !p.Grid().Exact() || p.Both() != (kind == 0 && n > 1) {
 				t.Fatal(n, kind, p, ok)
 			}
+			if (p.Plan() != nil) != p.Both() || p.Stats().ScratchBytes != int64(8*p.ScratchWords()) {
+				t.Fatal("inconsistent product metadata")
+			}
 			if p.RetainedBytes() >= 4*int64(len(a)+len(b)) || p.Stats().Products >= int64(m*k*n) {
 				t.Fatal(p.Stats())
 			}

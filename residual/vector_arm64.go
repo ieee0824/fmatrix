@@ -2,6 +2,33 @@
 
 package residual
 
+import "math/bits"
+
+//go:noescape
+func changed16(x, y *float32, n, adjacent int) (skip int, mask uint64)
+
+func (s *side) diffBlocks(x, y []float32, start int, limit int64) (int, bool) {
+	n := len(x) &^ 15
+	j := 0
+	for j < n {
+		skip, mask := changed16(&x[j], &y[j], n-j, start)
+		j += skip
+		if mask == 0 {
+			break
+		}
+		for mask != 0 {
+			b := bits.TrailingZeros64(mask)
+			u := j + (b >> 2)
+			if !s.change(u+start, x[u], y[u], limit) {
+				return j, false
+			}
+			mask &^= uint64(15) << b
+		}
+		j += 16
+	}
+	return j, true
+}
+
 //go:noescape
 func add16(dst, src *float32, n int, x float32)
 

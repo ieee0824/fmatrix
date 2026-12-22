@@ -60,7 +60,7 @@ func (g *Grid) term(v float32) {
 	g.add(uint64(m>>zeros), max(1, e)-150+zeros)
 }
 
-// ProductGrid computes a certificate for Mul and MulRuns in time
+// ProductGrid computes a certificate for Mul, MulRuns, MulMerged and Rows in time
 // proportional to k plus the stored nonzeros. It uses O(k) scratch.
 // Each intermediate sum uses each pair (E_it,F_tj) at most once.
 // A bound on total absolute product mass thus covers every stage.

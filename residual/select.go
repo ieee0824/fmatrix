@@ -112,10 +112,15 @@ func promising(a, b []float32, m, k, n int) bool {
 
 // Both reports whether both inputs were compressed.
 func (p *Product) Both() bool { return p.pair != nil }
+
+// Plan returns the immutable two-sided plan for serialization, streaming
+// or sharing individual operands. It is nil for a one-sided product.
+func (p *Product) Plan() *Plan { return p.pair }
+
 func (p *Product) Grid() Grid { return p.grid }
 func (p *Product) ScratchWords() int {
 	if p.Both() {
-		return p.pair.ScratchWords()
+		return p.pair.MergeWords()
 	}
 	return 0
 }
@@ -127,7 +132,9 @@ func (p *Product) RetainedBytes() int64 {
 }
 func (p *Product) Stats() Stats {
 	if p.Both() {
-		return p.pair.Stats()
+		z := p.pair.Stats()
+		z.ScratchBytes = 8 * int64(p.pair.MergeWords())
+		return z
 	}
 	l, n := p.left, p.n
 	var links int
@@ -145,7 +152,7 @@ func (p *Product) Stats() Stats {
 // products, c must be disjoint from the retained dense right input.
 func (p *Product) Mul(c []float32, scratch []uint64) {
 	if p.Both() {
-		p.pair.MulRuns(c, scratch)
+		p.pair.MulMerged(c, scratch)
 	} else {
 		p.left.Mul(c, p.b, p.n)
 	}

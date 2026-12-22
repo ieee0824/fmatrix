@@ -83,3 +83,73 @@ loop:
  SUBS $16, R3
  BNE loop
  RET
+
+// Return the first unequal 16-word block and a 4-bit mask per word.
+// All comparisons are on bits. n is positive and a multiple of 16.
+// When y=x-1, constant runs require reading only x and the initial
+// predecessor. On a changed block, compare the real adjacent pairs.
+TEXT ·changed16(SB), NOSPLIT, $0-48
+ MOVD x+0(FP), R0
+ MOVD y+8(FP), R1
+ MOVD n+16(FP), R2
+ MOVD adjacent+24(FP), R3
+ MOVD R2,R4
+ CBZ R3,ordinary
+ VLD1R (R1),[V4.S4]
+constant:
+ VLD1.P 64(R0),[V0.S4,V1.S4,V2.S4,V3.S4]
+ VCMEQ V0.S4,V4.S4,V8.S4
+ VCMEQ V1.S4,V4.S4,V9.S4
+ VCMEQ V2.S4,V4.S4,V10.S4
+ VCMEQ V3.S4,V4.S4,V11.S4
+ VAND V8.B16,V9.B16,V12.B16
+ VAND V10.B16,V11.B16,V13.B16
+ VAND V12.B16,V13.B16,V12.B16
+ VMOV V12.D[0],R5
+ VMOV V12.D[1],R6
+ AND R5,R6,R6
+ CMN $1,R6
+ BNE adjacentBlock
+ SUBS $16,R2
+ BNE constant
+ B allEqual
+adjacentBlock:
+ SUB $68,R0,R1
+ VLD1 (R1),[V4.S4,V5.S4,V6.S4,V7.S4]
+ VCMEQ V0.S4,V4.S4,V8.S4
+ VCMEQ V1.S4,V5.S4,V9.S4
+ VCMEQ V2.S4,V6.S4,V10.S4
+ VCMEQ V3.S4,V7.S4,V11.S4
+ B mask
+ordinary:
+ VLD1.P 64(R0),[V0.S4,V1.S4,V2.S4,V3.S4]
+ VLD1.P 64(R1),[V4.S4,V5.S4,V6.S4,V7.S4]
+ VCMEQ V0.S4,V4.S4,V8.S4
+ VCMEQ V1.S4,V5.S4,V9.S4
+ VCMEQ V2.S4,V6.S4,V10.S4
+ VCMEQ V3.S4,V7.S4,V11.S4
+ VAND V8.B16,V9.B16,V12.B16
+ VAND V10.B16,V11.B16,V13.B16
+ VAND V12.B16,V13.B16,V12.B16
+ VMOV V12.D[0],R5
+ VMOV V12.D[1],R6
+ AND R5,R6,R6
+ CMN $1,R6
+ BNE mask
+ SUBS $16,R2
+ BNE ordinary
+allEqual:
+ MOVD R4,skip+32(FP)
+ MOVD ZR,mask+40(FP)
+ RET
+mask:
+ VUZP1 V9.H8,V8.H8,V8.H8
+ VUZP1 V11.H8,V10.H8,V10.H8
+ VUZP1 V10.B16,V8.B16,V8.B16
+ VSHRN $4,V8.H8,V8.B8
+ VMOV V8.D[0],R5
+ MVN R5,R5
+ SUB R2,R4,R4
+ MOVD R4,skip+32(FP)
+ MOVD R5,mask+40(FP)
+ RET
