@@ -87,6 +87,9 @@ func TestCenterAcceptOnlyOptimum(t *testing.T) {
 			}
 			q, ok := TryCentered(x, x, n, 1, n, Budget{math.MaxInt64, math.MaxInt64})
 			if !ok {
+				if 2*constantCost(x) < n+1 {
+					t.Fatal("missed a strict majority", x)
+				}
 				continue
 			}
 			count++

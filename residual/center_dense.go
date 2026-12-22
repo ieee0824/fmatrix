@@ -31,54 +31,39 @@ func TryCentered(a, b []float32, m, k, n int, budget Budget) (*StateProduct, boo
 	}
 	l := &Baseline{m: m, k: k, offset: make([]uint32, m+1), split: make([]uint32, m)}
 	centers := make([]float32, k)
-	s := newCenterScan(m, k, limit)
-	for t := range k {
-		c := nominate(a[t:], k, m)
-		if !s.initial(t, c) {
-			return nil, false
-		}
-		centers[t] = c
-	}
-	l.changes = len(s.data)
-	var width uint32
-	for i := range m {
-		l.split[i] = uint32(len(s.data))
-		if !s.row(a[i*k:(i+1)*k], centers, 0) {
-			return nil, false
-		}
-		l.offset[i+1] = uint32(len(s.data))
-		width = max(width, l.offset[i+1]-l.split[i])
-		if i+1 == m/32 {
-			s.reserve(l.changes, i+1, m, false)
-		}
-	}
-	// Count the actual exceptions after the scan. The initial zero
-	// votes once in the fixed-center problem.
 	freq := make([]uint32, k)
-	for _, e := range s.data[l.changes:] {
-		freq[e.j]++
+	for t := range k {
+		centers[t] = nominate(a[t:], k, m)
 	}
-	for t, c := range centers {
-		if !wins(c, m, int(freq[t])) {
-			return nil, false
-		}
+	width, ok := l.fixedLeft(a, centers, freq, limit)
+	if !ok {
+		return nil, false
 	}
-	l.entries = s.finish()
 	q := &StateProduct{left: l, n: n, offset: make([]uint32, k+1), split: make([]uint32, k), uniform: true}
 	q.mixed = l.changes > 0 && l.offset[1] > l.split[0]
-	s = newCenterScan(k, n, limit-int64(len(l.entries)))
+	s := newCenterScan(k, n, limit-int64(len(l.entries)))
 	for t := range k {
 		row := b[t*n : (t+1)*n]
 		c := nominate(row, 1, n)
 		start := len(s.data)
-		if !s.initial(0, c) {
-			return nil, false
+		for retry := false; ; retry = true {
+			if !s.initial(0, c) {
+				return nil, false
+			}
+			q.split[t] = uint32(len(s.data))
+			if !s.row(row, nil, c) {
+				return nil, false
+			}
+			if wins(c, n, len(s.data)-int(q.split[t])) {
+				break
+			}
+			if retry {
+				return nil, false
+			}
+			c = majority(row, 1, n)
+			s.data = s.data[:start]
 		}
-		q.updates += len(s.data) - start
-		q.split[t] = uint32(len(s.data))
-		if !s.row(row, nil, c) || !wins(c, n, len(s.data)-int(q.split[t])) {
-			return nil, false
-		}
+		q.updates += int(q.split[t]) - start
 		q.offset[t+1] = uint32(len(s.data))
 		if t+1 == k/32 {
 			s.reserve(0, t+1, k, true)
@@ -97,6 +82,77 @@ func TryCentered(a, b []float32, m, k, n int, budget Budget) (*StateProduct, boo
 		return nil, false
 	}
 	return q, true
+}
+
+// The first equal pair can belong to an atypical run. Correct only
+// those columns that failed the frequency check, then repeat the
+// contiguous scan once. A retry does not raise the event budget.
+func (l *Baseline) fixedLeft(a, centers []float32, freq []uint32, limit int64) (uint32, bool) {
+	m, k := l.m, l.k
+	s := newCenterScan(m, k, limit)
+	for retry := false; ; retry = true {
+		s.data = s.data[:0]
+		for t, c := range centers {
+			if !s.initial(t, c) {
+				return 0, false
+			}
+		}
+		l.changes = len(s.data)
+		var width uint32
+		for i := range m {
+			l.split[i] = uint32(len(s.data))
+			if !s.row(a[i*k:(i+1)*k], centers, 0) {
+				return 0, false
+			}
+			l.offset[i+1] = uint32(len(s.data))
+			width = max(width, l.offset[i+1]-l.split[i])
+			if i+1 == m/32 {
+				s.reserve(l.changes, i+1, m, false)
+			}
+		}
+		clear(freq)
+		for _, e := range s.data[l.changes:] {
+			freq[e.j]++
+		}
+		ok := true
+		for t, c := range centers {
+			if wins(c, m, int(freq[t])) {
+				continue
+			}
+			if retry {
+				return 0, false
+			}
+			centers[t] = majority(a[t:], k, m)
+			ok = false
+		}
+		if ok {
+			l.entries = s.finish()
+			return width, true
+		}
+	}
+}
+
+// Boyer-Moore cancellation with one initial zero vote. On a tie
+// try zero. Neither result is trusted until
+// the exact exception counts have been checked.
+func majority(x []float32, stride, h int) float32 {
+	var c float32
+	balance := 1
+	for i := range h {
+		v := x[i*stride]
+		if balance == 0 {
+			c = v
+		}
+		if v == c {
+			balance++
+		} else {
+			balance--
+		}
+	}
+	if balance == 0 {
+		return 0
+	}
+	return c
 }
 
 // Each intermediate uses at most one row of point corrections and
