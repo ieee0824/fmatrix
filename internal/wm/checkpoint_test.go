@@ -134,3 +134,22 @@ func TestDecodeSchedules(t *testing.T) {
 		}
 	}
 }
+
+func TestStreamSchedule(t *testing.T) {
+	for name, id := range map[string]uint32{"w8/stream": 108, "w4/stream": 109, "w8-16/stream": 105, "w4-16/stream": 106, "w8-16/wide": 107, "w8-fit16/wide": 107, "w4-fit/stream": 109} {
+		p, err := Select(name)
+		if err != nil || p.Flags != Decode {
+			t.Fatal(name, p, err)
+		}
+		for _, op := range p.Kernel {
+			if op != id || layout(op) == 0 {
+				t.Fatal(name, op)
+			}
+		}
+	}
+	for _, bad := range []string{"w8/wide", "w4/wide", "w4g32/stream", "fp32/stream", "mixed/stream", "w8-pair/stream"} {
+		if _, err := Select(bad); err == nil {
+			t.Fatal(bad)
+		}
+	}
+}

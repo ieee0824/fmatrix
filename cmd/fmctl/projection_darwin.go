@@ -18,6 +18,8 @@ var projections = []struct {
 	{"w8-scalar", fm.Q8Row}, {"w8-dual", fm.Q8Row}, {"w8-pair", fm.Q8Pair}, {"w8-pld", fm.Q8Pair},
 	{"w4-scalar", fm.Q4Row}, {"w4-pair", fm.Q4Pair}, {"w4-pld", fm.Q4Pair}, {"w4g32", fm.Q4Pair32}, {"w8g32", fm.Q8Pair32},
 	{"w8-a16", fm.Q8Pair}, {"w4-a16", fm.Q4Pair},
+	{"w8-stream16", fm.Q8Pair}, {"w4-stream16", fm.Q4Pair}, {"w8-wide16", fm.Q8Pair},
+	{"w8-stream", fm.Q8Pair}, {"w4-stream", fm.Q4Pair},
 }
 
 func init() {
@@ -27,6 +29,7 @@ func init() {
 	}
 }
 func projectionMode(id uint32) bool { return id >= mvStart && id < mvStart+uint32(len(projections)) }
+func projectionA16(id uint32) bool  { return id >= 103 && id <= 107 }
 func quantizedMode(id uint32) bool  { return projectionMode(id) && id >= 94 }
 
 func (x problem) encodeProjection(req []byte, id uint32) ([]byte, int, bool) {
@@ -38,7 +41,7 @@ func (x problem) encodeProjection(req []byte, id uint32) ([]byte, int, bool) {
 		return nil, 0, false
 	}
 	if p.Bits() < 32 {
-		if id >= 103 {
+		if projectionA16(id) {
 			if _, ok := fm.QuantizeActivation16(make([]int16, x.k), x.b); !ok {
 				return nil, 0, false
 			}
@@ -67,7 +70,7 @@ func verifyProjection(r []byte, x problem, mode uint32) (comparison, error) {
 		return v, fmt.Errorf("invalid block size")
 	}
 	limit := float32(127)
-	if mode >= 98 && mode <= 101 || mode == 104 {
+	if mode >= 98 && mode <= 101 || mode == 104 || mode == 106 || mode == 109 {
 		limit = 7
 	}
 	var peak float32
@@ -75,7 +78,7 @@ func verifyProjection(r []byte, x problem, mode uint32) (comparison, error) {
 		peak = max(peak, z, -z)
 	}
 	activation := float32(127)
-	if mode == 103 || mode == 104 {
+	if projectionA16(mode) {
 		activation = 32767
 	}
 	sx := peak / activation

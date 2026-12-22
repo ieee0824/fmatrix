@@ -1,0 +1,10 @@
+verified app=39 steps=64 profile=w4-16-stream logits_sha256=233fcb04d6a5400008116dafa693190f7f9e3f96566f7d4622d2272ad3e764a6
+verified app=39 steps=64 profile=w4-fit-stream logits_sha256=e6bacfdb72773f92322ef5b29a66620ad7c58beedc961615fc2cbec4847e39cd
+verified app=39 steps=64 profile=w4-fit16-stream logits_sha256=610d624e92e5b05c7217b4023cce9025c752a2b23d65e975751efa9510dfb987
+verified app=39 steps=64 profile=w4-stream logits_sha256=908fd7d3ed9a88f72cc8cd5d0c4ba94bc1084ed6225483a936f56d1dd1bc5038
+verified app=39 steps=64 profile=w8-16-stream logits_sha256=0982bda31df9450630d5a0ea17ab5cd0b93c51ca078014aa85a5d481bdbac23e
+verified app=39 steps=64 profile=w8-16-wide logits_sha256=0982bda31df9450630d5a0ea17ab5cd0b93c51ca078014aa85a5d481bdbac23e
+verified app=39 steps=64 profile=w8-fit16-wide logits_sha256=5509befea630bc274819e17b753d4d16a52fbb1e0f4f35cb5e66cef178be99f9
+verified app=39 steps=64 profile=w8-stream logits_sha256=0b260743804122a508ac79d80a26e53e26779551ed9575ccb8994c21c45a13ce
+PASS finite full outputs, argmax, repeated checksums and invalid frames
+PASS compared 8 x 64 x 4352 FP32 scores with strict Go reference, dev doc 0

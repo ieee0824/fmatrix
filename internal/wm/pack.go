@@ -57,7 +57,7 @@ func Select(name string) (Profile, error) {
 		p.Flags |= Table | Tiles
 	case "tail":
 		p.Flags |= Tail
-	case "decode":
+	case "decode", "stream", "wide":
 		p.Flags = Decode
 	case "original":
 		p.Flags = 0
@@ -87,6 +87,18 @@ func Select(name string) (Profile, error) {
 	if !ok {
 		return Profile{}, fmt.Errorf("unknown profile %q", method)
 	}
+	if schedule == "stream" {
+		x, ok := map[uint32]uint32{97: 108, 100: 109, 103: 105, 104: 106}[id]
+		if !ok || method == "mixed" {
+			return Profile{}, fmt.Errorf("stream requires row-scaled w8 or w4")
+		}
+		id = x
+	} else if schedule == "wide" {
+		if id != 103 {
+			return Profile{}, fmt.Errorf("wide requires w8 and 16-bit activations")
+		}
+		id = 107
+	}
 	for i := range p.Kernel {
 		p.Kernel[i] = id
 	}
@@ -104,11 +116,11 @@ func layout(id uint32) fm.ProjectionLayout {
 		return fm.FP32x16
 	case 94, 95:
 		return fm.Q8Row
-	case 96, 97, 103:
+	case 96, 97, 103, 105, 107, 108:
 		return fm.Q8Pair
 	case 98:
 		return fm.Q4Row
-	case 99, 100, 104:
+	case 99, 100, 104, 106, 109:
 		return fm.Q4Pair
 	case 101:
 		return fm.Q4Pair32

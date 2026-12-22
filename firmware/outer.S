@@ -231,3 +231,4 @@ gather16:
 #include "ref8.S"
 #include "projection.S"
 #include "batch.S"
+#include "stream_dot.S"

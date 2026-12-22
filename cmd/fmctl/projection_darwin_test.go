@@ -21,7 +21,9 @@ func TestProjectionClient(t *testing.T) {
 	for i, desc := range projections {
 		id := uint32(i + mvStart)
 		version := uint32(32)
-		if id >= 103 {
+		if id >= 105 {
+			version = 39
+		} else if id >= 103 {
 			version = 38
 		}
 		if modes[desc.name] != id || minimumVersion(desc.name) != version {
@@ -39,7 +41,7 @@ func TestProjectionClient(t *testing.T) {
 			t.Fatal(desc)
 		}
 		y := make([]float32, m)
-		if id >= 103 {
+		if projectionA16(id) {
 			if !p.MulVec16(y, x.b, make([]int16, k)) {
 				t.Fatal(desc)
 			}

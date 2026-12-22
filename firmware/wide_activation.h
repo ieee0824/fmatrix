@@ -1,8 +1,11 @@
 // Limit K so |sum_i qx_i qw_i| <= 512 * 32767 * 128 < INT32_MAX.
 // INT4 has a conservative bound of 512 * 32767 * (15+8).
 // The two 16-bit halves required by SMLAD hold all activation bits.
+typedef void stream_pair(const byte *,const u32 *,u32,u32,float *,const float *,int,float);
+extern stream_pair stream8, stream8_wide, stream4;
 static __attribute__((noinline)) int mv_quant16(float *out, const byte *w, const float *x,
-                                                u32 m, u32 k, int four) {
+                                                u32 m, u32 k, u32 mode) {
+  int four = mv_four(mode);
   u32 lanes[256] __attribute__((aligned(32)));
   if (k > 512 || (k&15) || (m&1))
     return 0;
@@ -18,7 +21,8 @@ static __attribute__((noinline)) int mv_quant16(float *out, const byte *w, const
   if (peak < 0x00800000 || peak >= 0x7f800000)
     return 0;
   float hi = ((mv_number){.u=peak}).f;
-  float step = hi / 32767.0f, mul = 32767.0f / hi;
+  float bound = mode >= W8_STREAM ? 127.0f : 32767.0f;
+  float step = hi / bound, mul = bound / hi;
   if (step == 0 || mul == 0 || ((mv_number){.f=mul}).u >= 0x7f800000)
     return 0;
   int sum = 0;
@@ -32,6 +36,11 @@ static __attribute__((noinline)) int mv_quant16(float *out, const byte *w, const
         sum += lo + high;
     }
   const float *scales = (const float *)(w + (four ? m*k/2 : m*k));
+  if (mode >= W8_STREAM16) {
+    stream_pair *fn = four ? stream4 : mode == W8_WIDE16 ? stream8_wide : stream8;
+    fn(w,lanes,k,m,out,scales,-8*sum,step);
+    return 1;
+  }
   for (u32 i = 0; i < m; i += 2) {
     dot_pair d = four ? dot4_hint(w,lanes,k,-8*sum) : dot8_hint(w,lanes,k);
     w += four ? k : 2*k;
