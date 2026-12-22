@@ -32,13 +32,9 @@ func restoreRow(c []float32, i, w int, link int32) {
 	d := c[i*w : (i+1)*w]
 	x := parentRow(c, w, link)
 	if link > 0 {
-		for j, v := range x {
-			d[j] += v
-		}
+		update(d, d, x, 1)
 	} else {
-		for j, v := range x {
-			d[j] -= v
-		}
+		update(d, d, x, -1)
 	}
 }
 
@@ -73,22 +69,13 @@ func (p *Plan) MulLeft(c, b []float32) {
 	if len(c) != p.m*p.n || len(b) != p.k*p.n {
 		panic(ErrShape)
 	}
-	l, n := &p.left, p.n
-	for pos := 0; pos < p.m; pos++ {
-		i := l.vertex(pos)
-		row := c[i*n : (i+1)*n]
-		clear(row)
-		for a := l.offset[i]; a < l.offset[i+1]; a++ {
-			t, x := int(l.index[a]), l.value[a]
-			axpy(row, b[t*n:(t+1)*n], x)
-		}
-		restoreRow(c, i, n, l.parent[i])
-	}
+	p.Left().Mul(c, b, p.n)
 }
 
-func axpy(out, in []float32, x float32) {
-	for j, y := range in {
-		out[j] += x * y
+// update writes one row. base can alias dst.
+func update(dst, base, src []float32, x float32) {
+	for j := vectorUpdate(dst, base, src, x); j < len(src); j++ {
+		dst[j] = base[j] + float32(x*src[j])
 	}
 }
 
@@ -117,8 +104,8 @@ func fill(d, base []float32, start, end int, v float32, neg bool) {
 }
 
 func addScalar(dst, src []float32, v float32) {
-	for j, x := range src {
-		dst[j] = x + v
+	for j := vectorShift(dst, src, v); j < len(src); j++ {
+		dst[j] = src[j] + v
 	}
 }
 
