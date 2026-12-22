@@ -167,6 +167,16 @@ func (p *Projection) Row(dst []float32, row int) bool {
 // QuantizeActivation writes signed values in logical order and returns
 // their FP32 scale. The multiplier is computed once per input vector.
 func QuantizeActivation(dst []int8, x []float32) (float32, bool) {
+	return quantActivation(dst, x, 127)
+}
+
+// QuantizeActivation16 uses all 15 magnitude bits of an SMLAD halfword.
+// MulVec16 and the corresponding firmware restrict reduction depth to 512.
+func QuantizeActivation16(dst []int16, x []float32) (float32, bool) {
+	return quantActivation(dst, x, 32767)
+}
+
+func quantActivation[T int8 | int16](dst []T, x []float32, limit float32) (float32, bool) {
 	if len(dst) != len(x) || len(x) == 0 {
 		return 0, false
 	}
@@ -181,12 +191,12 @@ func QuantizeActivation(dst []int8, x []float32) (float32, bool) {
 		clear(dst)
 		return 0, true
 	}
-	mul, scale := float32(127)/peak, peak/127
+	mul, scale := limit/peak, peak/limit
 	if !projectionValue(mul) || !projectionValue(scale) || scale == 0 || mul == 0 {
 		return 0, false
 	}
 	for j, v := range x {
-		dst[j] = int8(math.RoundToEven(float64(float32(v * mul))))
+		dst[j] = T(math.RoundToEven(float64(float32(v * mul))))
 	}
 	return scale, true
 }
@@ -212,11 +222,23 @@ func (p *Projection) MulVec(y, x []float32, scratch []int8) bool {
 		}
 		return true
 	}
+	return mulQuantized(p, y, x, scratch, 127)
+}
+
+// MulVec16 uses signed 16-bit activations. At K <= 512 even 512
+// terms of magnitude 32767*128 fit in a signed 32-bit accumulator.
+func (p *Projection) MulVec16(y, x []float32, scratch []int16) bool {
+	if p.k > 512 || p.bits == 32 || len(y) != p.m || len(x) != p.k {
+		return false
+	}
+	return mulQuantized(p, y, x, scratch, 32767)
+}
+func mulQuantized[T int8 | int16](p *Projection, y, x []float32, scratch []T, limit float32) bool {
 	if len(scratch) < p.k {
 		return false
 	}
 	q := scratch[:p.k]
-	s, ok := QuantizeActivation(q, x)
+	s, ok := quantActivation(q, x, limit)
 	if !ok {
 		return false
 	}

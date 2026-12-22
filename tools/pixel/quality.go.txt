@@ -30,6 +30,14 @@ var recipes = []recipe{
 	{"w8-head4", fm.Q8Pair, fm.Q4Pair, fm.Q8Pair, false},
 	{"mixed", fm.Q8Pair, fm.Q8Pair, fm.Q8Pair, false},
 	{"fp32-head8", 0, fm.Q8Pair, 0, false},
+	{"w8-16", fm.Q8Pair, fm.Q8Pair, fm.Q8Pair, false},
+	{"w8-fit", fm.Q8Pair, fm.Q8Pair, fm.Q8Pair, false},
+	{"w8-fit16", fm.Q8Pair, fm.Q8Pair, fm.Q8Pair, false},
+	{"w4-16", fm.Q4Pair, fm.Q4Pair, fm.Q4Pair, false},
+	{"w4-l2", fm.Q4Pair, fm.Q4Pair, fm.Q4Pair, false},
+	{"w4-fit", fm.Q4Pair, fm.Q4Pair, fm.Q4Pair, false},
+	{"w4-fit16", fm.Q4Pair, fm.Q4Pair, fm.Q4Pair, false},
+	{"w4g32-fit", fm.Q4Pair32, fm.Q4Pair32, fm.Q4Pair32, false},
 }
 
 func init() { actions["quality"] = quality }
@@ -66,7 +74,13 @@ func (r recipe) setup(m *model) (size, count int) {
 			continue
 		}
 		dims := m.shapes[name]
-		p, ok := fm.PackProjection(w.x, dims[0], dims[1], method)
+		var p *fm.Projection
+		var ok bool
+		if strings.Contains(r.name, "-fit") || r.name == "w4-l2" {
+			p, ok = fm.PackProjectionL2(w.x, dims[0], dims[1], method, r.name != "w4-l2")
+		} else {
+			p, ok = fm.PackProjection(w.x, dims[0], dims[1], method)
+		}
 		require(ok, "unsupported %s", name)
 		packed[&w.x[0]] = p
 		size += p.Bytes() - 4*len(w.x)
@@ -74,13 +88,19 @@ func (r recipe) setup(m *model) (size, count int) {
 	}
 	if len(packed) > 0 {
 		scratch := make([]int8, m.f)
+		wide := make([]int16, m.f)
+		a16 := strings.HasSuffix(r.name, "16")
 		project = func(w, a vec) vec {
 			p := packed[&w.x[0]]
 			if p == nil {
 				return vec{}
 			}
 			b := alloc(p.Rows())
-			require(p.MulVec(b.x, a.x, scratch), "projection")
+			if a16 {
+				require(p.MulVec16(b.x, a.x, wide), "projection16")
+			} else {
+				require(p.MulVec(b.x, a.x, scratch), "projection")
+			}
 			return b
 		}
 	}
@@ -169,6 +189,11 @@ func quality(m *model, c pixelCodec, seqs [][]symbol, split string) {
 	fmt.Println("split,method,scope,weight_bytes,quantized,steps,agree,common5,hits,nll,rel_l2,kl,max_abs,flipped_margin,logits_sha256")
 	var refs [][]float32
 	for _, r := range recipes {
+		// Retain the original ten-method experiment unless a fitted or
+		// widened profile is requested by name.
+		if len(os.Args) == 4 && (strings.HasSuffix(r.name, "16") || strings.Contains(r.name, "-fit") || r.name == "w4-l2") {
+			continue
+		}
 		if r.name != "fp32" && len(os.Args) > 4 && !slices.Contains(os.Args[4:], r.name) {
 			continue
 		}
