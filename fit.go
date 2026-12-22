@@ -78,7 +78,7 @@ func fitScales(block []float32, bits int, asymmetric bool, buf []scaleBreak) [2]
 
 // PackProjectionL2 minimizes per-block reconstruction error before the
 // integer data are shipped. The layout and inference kernels are unchanged.
-// With bothSigns, [-8,7] or [-128,127] also admits the reversed codebook
+// With bothSigns, [-8,7], [-32,31] or [-128,127] also admits the reversed codebook
 // through a negative scale. Without it, use the symmetric range. Falls back
 // to the usual peak scale if FP32 reconstruction would have greater L2 error.
 func PackProjectionL2(w []float32, m, k int, layout ProjectionLayout, bothSigns bool) (*Projection, bool) {
@@ -132,15 +132,7 @@ func PackProjectionL2(w []float32, m, k int, layout ProjectionLayout, bothSigns 
 				}
 				best = cost
 				binary.LittleEndian.PutUint32(p.data[raw+4*(i/p.group):], math.Float32bits(scale))
-				for j, q := range tmp {
-					pos := p.intIndex(i/k, i%k+j)
-					if p.bits == 8 {
-						p.data[pos] = byte(q)
-					} else {
-						shift := uint(4 * (pos & 1))
-						p.data[pos/2] = (p.data[pos/2] &^ (15 << shift)) | (byte(q+8) << shift)
-					}
-				}
+				p.writeCodes(i, tmp)
 			}
 		}
 	}

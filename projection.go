@@ -25,6 +25,7 @@ const (
 type Projection struct {
 	m, k, bits, group, lanes int
 	data                     []byte
+	rotate                   bool
 }
 
 func (p *Projection) Bytes() int { return len(p.data) }
@@ -51,6 +52,8 @@ func projectionSpec(m, k int, layout ProjectionLayout) (Projection, bool) {
 		if layout != Q8Row {
 			p.lanes = 2
 		}
+	case Q6Linear, Q6Rotate:
+		p.bits, p.rotate = 6, layout == Q6Rotate
 	case Q4Row, Q4Pair, Q4Pair32:
 		p.bits = 4
 		if layout != Q4Row {
@@ -67,7 +70,7 @@ func projectionSpec(m, k int, layout ProjectionLayout) (Projection, bool) {
 
 // PackProjection packs finite normal FP32 values and zeros. Weights in
 // integer layouts are rounded to nearest, ties to even, symmetrically
-// around zero in [-127,127] or [-7,7]. A zero block has scale zero.
+// around zero with maxima 127, 31 or 7. A zero block has scale zero.
 // Unsupported shape, nonnormal scale or invalid data returns nil, false.
 func PackProjection(w []float32, m, k int, layout ProjectionLayout) (*Projection, bool) {
 	p, ok := projectionSpec(m, k, layout)
@@ -91,6 +94,7 @@ func PackProjection(w []float32, m, k int, layout ProjectionLayout) (*Projection
 	}
 	p.data = make([]byte, raw+4*(m*k/p.group))
 	limit := float32(int(1)<<(p.bits-1) - 1)
+	codes := make([]int8, p.group)
 	for i := 0; i < len(w); i += p.group {
 		block := w[i : i+p.group]
 		peak := float32(0)
@@ -107,13 +111,9 @@ func PackProjection(w []float32, m, k int, layout ProjectionLayout) (*Projection
 			if scale != 0 {
 				q = int8(math.RoundToEven(float64(v / scale)))
 			}
-			pos := p.intIndex(i/k, i%k+j)
-			if p.bits == 8 {
-				p.data[pos] = byte(q)
-			} else {
-				p.data[pos/2] |= byte(q+8) << uint(4*(pos&1))
-			}
+			codes[j] = q
 		}
+		p.writeCodes(i, codes)
 	}
 	return &p, true
 }
@@ -136,6 +136,9 @@ func (p *Projection) scale(i int) float32 {
 	return math.Float32frombits(binary.LittleEndian.Uint32(p.data[p.m*p.k*p.bits/8+4*(i/p.group):]))
 }
 func (p *Projection) q(r, j int) int32 {
+	if p.bits == 6 {
+		return p.six(r*p.k + j)
+	}
 	pos := p.intIndex(r, j)
 	if p.bits == 8 {
 		return int32(int8(p.data[pos]))

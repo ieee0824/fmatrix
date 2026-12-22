@@ -38,6 +38,8 @@ var recipes = []recipe{
 	{"w4-fit", fm.Q4Pair, fm.Q4Pair, fm.Q4Pair, false},
 	{"w4-fit16", fm.Q4Pair, fm.Q4Pair, fm.Q4Pair, false},
 	{"w4g32-fit", fm.Q4Pair32, fm.Q4Pair32, fm.Q4Pair32, false},
+	{"w6-16", fm.Q6Linear, fm.Q6Linear, fm.Q6Linear, false},
+	{"w6-fit16", fm.Q6Linear, fm.Q6Linear, fm.Q6Linear, false},
 }
 
 func init() { actions["quality"] = quality }
