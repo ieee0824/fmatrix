@@ -63,7 +63,7 @@ def check_case(series,tag):
              tag+" changed shape or payload "+name)
         us=int(r["device_us"])
         ordered=series.ordered and tag not in ("before","after")
-        limit=2.0 if name.startswith(("w4","w8")) else 2e-5
+        limit=2.0 if name.startswith(("w4","w6","w8")) else 2e-5
         need(us>0 and int(r["reps"])>=1 and isfinite(float(r["max_error"])) and
              0<=float(r["max_error"]) and (ordered or float(r["max_error"])<=limit),tag+" arithmetic or clock")
         if j==-1:
@@ -79,17 +79,18 @@ def check_case(series,tag):
     for name in methods:
         need(len(samples[name])==series.rounds and len({r["max_error"] for r in samples[name]})==1,tag+" repeats")
     # All v29 paths used here keep the same order of the K terms.
-    fp={checks[m]["sha256"] for m in methods if not m.startswith(("w4","w8","reduce","sum"))}
+    fp={checks[m]["sha256"] for m in methods if not m.startswith(("w4","w6","w8","reduce","sum"))}
     need(len(fp)<=1,tag+" FP32 representations disagree")
     for depth in ("sum64","sum80","sum96","sum128"):
         ordered={checks[m]["sha256"] for m in methods if m.split("-")[0]==depth}
         need(len(ordered)<=1,tag+" partial sums disagree")
     for name in methods:
-        if name.startswith(("w4","w8")):
+        if name.startswith(("w4","w6","w8")):
             need(checks[name].get("integer_exact")=="1",tag+" exact quantized result")
     for group in (("w4-scalar","w4-pair","w4-pld","w4-stream"),
                   ("w8-scalar","w8-dual","w8-pair","w8-pld","w8-stream"),
-                  ("w8-a16","w8-stream16","w8-wide16"),("w4-a16","w4-stream16")):
+                  ("w8-a16","w8-stream16","w8-wide16"),("w4-a16","w4-stream16"),
+                  ("w6-linear","w6-scalar","w6-direct","w6-pld","w6-twice")):
         need(len({checks[m]["sha256"] for m in group if m in checks})<=1,tag+" quantized layouts disagree")
     if tag in ("dx-head512","dx-head768") and (series.ordered or any(m.startswith("sum") for m in methods)):
         with Path(f"results/trace-{series.split}-{plan[methods[0]]['m']}.csv").open() as f:

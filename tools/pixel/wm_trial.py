@@ -14,6 +14,7 @@ from reference import ROOT, MODELS, META
 from trial import Series, REF
 
 V40 = "SD=1 slot=0 generation=5 app=99892 CRC=271b1b79 sd_error=00000000 USB=1"
+V41 = "SD=1 slot=0 generation=5 app=100596 CRC=4d3b33e1 sd_error=00000000 USB=1"
 V39 = "SD=1 slot=0 generation=5 app=94036 CRC=9712b4a1 sd_error=00000000 USB=1"
 V38="SD=1 slot=0 generation=5 app=90772 CRC=ded8ea63 sd_error=00000000 USB=1"
 V36="SD=1 slot=0 generation=5 app=88948 CRC=fe64eda2 sd_error=00000000 USB=1"
@@ -104,6 +105,8 @@ class WM:
         suffix = "" if self.steps == 64 else "-prefixes"
         oracle = {}
         sources = [""] + (["-fit"] if self.version>=38 else [])
+        if any(recipe(v).startswith("w6") for v in self.methods):
+            sources.append("-six")
         for extra in sources:
             with Path(f"results/pixel-{self.split}{extra}-strict{suffix}.csv").open() as f:
                 for row in csv.DictReader(f):
@@ -208,6 +211,7 @@ def stamp(row):
     return datetime.fromisoformat(row["utc"].replace("Z","+00:00"))
 
 
+SIX=("w8-16/decode","w8-16/wide","w4-16/stream","w6-16/linear","w6-16/decode","w6-16/twice","w6-fit16/decode","w6-fit16/shared")
 CACHE=tuple("w8-16/"+name for name in ("decode","front","route","half","routed","shared"))+("fp32/shared","w4-fit16/shared")
 STREAM=("w8/decode","w8/stream","w8-16/decode","w8-16/stream","w8-16/wide","w4/decode","w4/stream","w4-16/stream")
 FIT=tuple(x+"/decode" for x in ("fp32","w8","w8-16","w8-fit16","w4","w4-fit","w4-fit16","w4g32-fit"))
@@ -220,7 +224,8 @@ EXPERIMENTS={t.label:t for t in (WM("early",BASE,8,6,7101),WM("length",FULL,64,6
                                    WM("fit64",FIT,64,6,7403,version=38,status=V38),
                                    WM("stream",STREAM,64,6,9013,version=39,status=V39),
                                    WM("cache8",CACHE,8,6,9113,version=40,status=V40),
-                                   WM("cache64",CACHE,64,6,9121,version=40,status=V40))}
+                                   WM("cache64",CACHE,64,6,9121,version=40,status=V40),
+                                   WM("six",SIX,64,6,9199,version=41,status=V41))}
 
 
 if __name__=="__main__":
