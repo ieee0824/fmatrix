@@ -21,19 +21,25 @@ type ScaledLeft struct {
 // WithScales attaches row-major multipliers. The last group of each
 // row can be shorter. There must be m*ceil(k/group) multipliers.
 func (l *Left) WithScales(group int, scale []float32) (*ScaledLeft, error) {
-	return (&ScaledLeft{layout: *l}).configure(group, scale)
+	data := *l
+	data.sum = nil // Row sums are needed only for a packed right operand.
+	return (&ScaledLeft{layout: data}).configure(group, scale)
 }
 
 // WithScales retains the entropy-coded stream without expanding it.
 func (e *EntropyLeft) WithScales(group int, scale []float32) (*ScaledLeft, error) {
 	l := Left{m: e.m, k: e.k, width: e.width, pitch: e.pitch}
-	return (&ScaledLeft{layout: l, entropy: e}).configure(group, scale)
+	data := *e
+	data.sum = nil
+	return (&ScaledLeft{layout: l, entropy: &data}).configure(group, scale)
 }
 
 // WithScales accepts multipliers in the original row order, even when
 // the packed data use a different pairing.
 func (p *IndexedLeft) WithScales(group int, scale []float32) (*ScaledLeft, error) {
-	return (&ScaledLeft{layout: p.layout, index: p}).configure(group, scale)
+	data := *p
+	data.layout.sum = nil
+	return (&ScaledLeft{layout: data.layout, index: &data}).configure(group, scale)
 }
 
 func (s *ScaledLeft) configure(group int, scale []float32) (*ScaledLeft, error) {
@@ -134,7 +140,7 @@ func (s *ScaledLeft) MulVec(dst []float32, x []int8, work []int8, sums []int32) 
 		} else {
 			data = work[:size]
 			if s.entropy != nil {
-				a.decode(data, &s.entropy.table)
+				a.decode(data, s.entropy.table)
 			} else {
 				d.decode(data)
 			}

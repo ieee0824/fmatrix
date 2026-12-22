@@ -87,8 +87,8 @@ func checkStream(t *testing.T, l *Left, e *EntropyLeft) {
 		out := make([]int8, len(l.data))
 		other := make([]int8, len(out))
 		for i := 0; i < len(out); i += step {
-			d.decodeGo(out[i:i+step], &e.table)
-			fast.decode(other[i:i+step], &e.table)
+			d.decodeGo(out[i:i+step], e.table)
+			fast.decode(other[i:i+step], e.table)
 			if d.state != fast.state || len(d.words) != len(fast.words) {
 				t.Fatal("decoder state", i, step)
 			}

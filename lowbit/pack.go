@@ -1,6 +1,7 @@
 // Package lowbit multiplies packed signed integer matrices using
 // products of their high-order digits. Inputs and outputs are row-major.
-// Every accepted product is exact in int32. Packing never rounds a value.
+// Integer products are exact in int32. Packing never rounds a value.
+// Scaled products apply explicit FP32 factors to exact group dots.
 // Packed inputs are immutable and can be shared with disjoint outputs.
 package lowbit
 

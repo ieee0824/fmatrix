@@ -13,7 +13,7 @@ var ErrWorkspace = errors.New("lowbit: insufficient strip workspace")
 type EntropyLeft struct {
 	m, k, width, pitch int
 	sum                []int32
-	table              ansTable
+	table              *ansTable
 	state              []uint32
 	words              []uint16
 }
@@ -34,7 +34,7 @@ func (l *Left) compress(lanes int) (*EntropyLeft, error) {
 		count[uint8(v)]++
 	}
 	freq := normalize(&count, ansSlots)
-	e := &EntropyLeft{m: l.m, k: l.k, width: l.width, pitch: l.pitch, sum: make([]int32, l.m)}
+	e := &EntropyLeft{table: new(ansTable), m: l.m, k: l.k, width: l.width, pitch: l.pitch, sum: make([]int32, l.m)}
 	copy(e.sum, l.sum)
 	enc := e.table.build(&freq)
 	e.state = make([]uint32, lanes)
@@ -71,9 +71,9 @@ func (e *EntropyLeft) multiply(c []int32, b *Right, work []int8, scalar bool) er
 	d := e.cursor()
 	return l.panels(c, b, work, e.WorkBytes(), func(data []int8) {
 		if scalar {
-			d.decodeGo(data, &e.table)
+			d.decodeGo(data, e.table)
 		} else {
-			d.decode(data, &e.table)
+			d.decode(data, e.table)
 		}
 	})
 }

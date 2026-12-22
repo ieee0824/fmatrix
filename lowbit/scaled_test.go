@@ -84,7 +84,7 @@ func TestScaleChecks(t *testing.T) {
 	}
 	values[0] = 1
 	s, err := l.WithScales(32, values)
-	if err != nil || s.Bytes() != l.Bytes()+4*int64(len(values)) {
+	if err != nil || s.Bytes() != int64(len(l.data))+4*int64(len(values)) {
 		t.Fatal("bytes")
 	}
 	values[0] = 43
@@ -96,5 +96,25 @@ func TestScaleChecks(t *testing.T) {
 	x := make([]int8, 96)
 	if s.MulVec(c, x, nil, nil) != ErrWorkspace || s.MulVec(c[1:], x, nil, nil) != ErrShape || s.MulVec(c, x[1:], nil, nil) != ErrShape || c[0] != 47 {
 		t.Fatal("guard")
+	}
+}
+
+func TestScaledRetainsNoRowSums(t *testing.T) {
+	const m, k = 16, 64
+	l, _ := PackLeft(pairedFixture(m, k), m, k, 4)
+	e, _ := l.Compress()
+	p, _ := l.IndexRows()
+	for _, src := range []interface {
+		Bytes() int64
+		WithScales(int, []float32) (*ScaledLeft, error)
+	}{l, e, p} {
+		before := src.Bytes()
+		q, err := src.WithScales(32, make([]float32, 2*m))
+		if err != nil || q.Bytes() != before-4*m+4*2*m || src.Bytes() != before {
+			t.Fatal("incorrect retained size", err)
+		}
+		if q.layout.sum != nil || q.index != nil && q.index.layout.sum != nil || q.entropy != nil && (q.entropy.sum != nil || q.entropy.table != e.table) {
+			t.Fatal("retained unused sums or duplicated the decoder table")
+		}
 	}
 }
