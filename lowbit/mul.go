@@ -69,6 +69,8 @@ func (a *Left) portable(c []int32, b *Right, first int) {
 				var dot [8]int32
 				if a.width == 4 && shift == 0 {
 					dot = four(x, y)
+				} else if a.width == 8 && shift == 0 {
+					dot = eight(x, y)
 				} else {
 					dot = prefix(x, y, a.width, shift)
 				}
@@ -86,6 +88,27 @@ func (a *Left) portable(c []int32, b *Right, first int) {
 			}
 		}
 	}
+}
+
+// Use the same loop and eight independent accumulators for full
+// bytes as for four-bit prefixes in the pure Go implementation.
+func eight(x, y []int8) (out [8]int32) {
+	for block := 0; block < len(y); block += 16 {
+		a := x[:128]
+		for j, v := range y[block:min(block+16, len(y))] {
+			z := int32(v)
+			out[0] += int32(a[j]) * z
+			out[1] += int32(a[16+j]) * z
+			out[2] += int32(a[32+j]) * z
+			out[3] += int32(a[48+j]) * z
+			out[4] += int32(a[64+j]) * z
+			out[5] += int32(a[80+j]) * z
+			out[6] += int32(a[96+j]) * z
+			out[7] += int32(a[112+j]) * z
+		}
+		x = x[128:]
+	}
+	return
 }
 
 func prefix(x, y []int8, w int, shift uint) (out [8]int32) {

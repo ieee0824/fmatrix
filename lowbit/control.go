@@ -66,26 +66,60 @@ func (p *Extracted) ExpandMul(c []int32, b *Right, work []int8) error {
 func (p *Extracted) portable(c []int32, b *Right, scaled bool) {
 	for i := 0; i < p.m; i += 8 {
 		for j := range b.n {
+			x := p.data[i/8*p.pitch*4:]
+			y := b.data[j*b.pitch : j*b.pitch+p.k]
 			var a [8]int32
-			for t, v := range b.data[j*b.pitch : j*b.pitch+p.k] {
-				h := i/8*p.pitch*4 + t/16*64 + t%16
-				for r := range 4 {
-					word := p.data[h+16*r]
-					hi, lo := word&-16, word<<4
-					if !scaled {
-						hi >>= 4
-						lo >>= 4
-					}
-					a[r] += int32(hi) * int32(v)
-					a[r+4] += int32(lo) * int32(v)
-				}
+			if scaled {
+				a = scaledFour(x, y)
+			} else {
+				a = shiftFour(x, y)
 			}
 			for r, v := range a {
-				if scaled {
-					v >>= 4
-				}
 				c[(i+r)*b.n+j] = v
 			}
 		}
 	}
+}
+
+func scaledFour(x, y []int8) (out [8]int32) {
+	for block := 0; block < len(y); block += 16 {
+		a := x[:64]
+		for j, v := range y[block:min(block+16, len(y))] {
+			z := int32(v)
+			p, q, r, s := a[j], a[16+j], a[32+j], a[48+j]
+			out[0] += int32(p&-16) * z
+			out[1] += int32(q&-16) * z
+			out[2] += int32(r&-16) * z
+			out[3] += int32(s&-16) * z
+			out[4] += int32(p<<4) * z
+			out[5] += int32(q<<4) * z
+			out[6] += int32(r<<4) * z
+			out[7] += int32(s<<4) * z
+		}
+		x = x[64:]
+	}
+	for i := range out {
+		out[i] >>= 4
+	}
+	return
+}
+
+func shiftFour(x, y []int8) (out [8]int32) {
+	for block := 0; block < len(y); block += 16 {
+		a := x[:64]
+		for j, v := range y[block:min(block+16, len(y))] {
+			z := int32(v)
+			p, q, r, s := a[j], a[16+j], a[32+j], a[48+j]
+			out[0] += int32(p>>4) * z
+			out[1] += int32(q>>4) * z
+			out[2] += int32(r>>4) * z
+			out[3] += int32(s>>4) * z
+			out[4] += int32(p<<4>>4) * z
+			out[5] += int32(q<<4>>4) * z
+			out[6] += int32(r<<4>>4) * z
+			out[7] += int32(s<<4>>4) * z
+		}
+		x = x[64:]
+	}
+	return
 }
