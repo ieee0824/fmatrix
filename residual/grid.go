@@ -60,6 +60,22 @@ func (g *Grid) term(v float32) {
 	g.add(uint64(m>>zeros), max(1, e)-150+zeros)
 }
 
+// maximum records the largest absolute value on a common grid.
+func (g *Grid) maximum(v float32) {
+	if v == 0 {
+		return
+	}
+	var z Grid
+	z.term(v)
+	if g.Units == 0 {
+		*g = z
+		return
+	}
+	low := min(g.Exponent, z.Exponent)
+	g.Units = max(shift(g.Units, g.Exponent-low), shift(z.Units, z.Exponent-low))
+	g.Exponent = low
+}
+
 // ProductGrid computes a certificate for Mul, MulRuns, MulMerged and Rows in time
 // proportional to k plus the stored nonzeros. It uses O(k) scratch.
 // Each intermediate sum uses each pair (E_it,F_tj) at most once.

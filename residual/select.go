@@ -195,18 +195,9 @@ func (l Left) denseGrid(b []float32, n int) (Grid, bool) {
 			if u == 1<<31 || u&0x7fffffff >= 0x7f800000 {
 				return Grid{}, false
 			}
-			if v == 0 || x.Units == 0 {
-				continue
+			if x.Units != 0 {
+				y.maximum(v)
 			}
-			var z Grid
-			z.term(v)
-			if y.Units == 0 {
-				y = z
-				continue
-			}
-			low := min(y.Exponent, z.Exponent)
-			y.Units = max(shift(y.Units, y.Exponent-low), shift(z.Units, z.Exponent-low))
-			y.Exponent = low
 		}
 		total.add(x.Units*y.Units, x.Exponent+y.Exponent)
 		if !total.Exact() {
