@@ -74,6 +74,10 @@ func generate(spec string, seed uint64) problem {
 	}
 	p.a, p.b = make([]float32, m*k), make([]float32, k*n)
 	rng := rand.New(rand.NewPCG(seed, 0x72))
+	if suffix, ok := strings.CutPrefix(kind, "mix"); ok {
+		p.mixed(suffix, rng)
+		return p
+	}
 	for side, sz := range []int{m, n} {
 		set := func(i, t int, v float32) {
 			if side == 0 {

@@ -36,3 +36,23 @@ func TestLongUnstructuredPath(t *testing.T) {
 		t.Fatal("expected a counterexample to unrestricted path accuracy")
 	}
 }
+
+func TestMixedCost(t *testing.T) {
+	const m, d, n = 12, 4, 32
+	for _, x := range []struct {
+		kind string
+		r    int
+	}{{"mix1", 1}, {"mix4", 4}, {"mix8", 8}, {"mix15", 15}, {"mix16", 32}} {
+		p := generate(x.kind+":12x20x32", 17)
+		e := experiment{problem: p, ref: p.reference(), stats: map[string]info{}, names: []string{"storage", "weighted", "direct", "weighted-first", "storage-first", "storage-dense", "weighted-cert"}}
+		e.setup(1, 0)
+		if len(e.methods) != len(e.names) {
+			t.Fatal("incomplete hybrid comparison")
+		}
+		storage := d*(x.r+n) + (2*m-2)*n
+		weighted := d*(x.r+n) + m*n + (m/2-1)*(min(d*x.r, n)+n)
+		if e.stats["weighted"].products != int64(weighted) || e.stats["storage"].products != int64(storage) {
+			t.Fatal(e.stats, storage, weighted)
+		}
+	}
+}
