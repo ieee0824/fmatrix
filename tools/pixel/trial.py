@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+V38 = "SD=1 slot=0 generation=5 app=90772 CRC=ded8ea63 sd_error=00000000 USB=1"
 V37 = "SD=1 slot=0 generation=5 app=90004 CRC=7e83cc9f sd_error=00000000 USB=1"
 V35 = "SD=1 slot=0 generation=5 app=84064 CRC=51e4fccd sd_error=00000000 USB=1"
 V34 = "SD=1 slot=0 generation=5 app=80720 CRC=ce6cff2e sd_error=00000000 USB=1"
@@ -154,7 +155,14 @@ B96 = ("full4-p32","weight-d96-w32")+blocks(96,(32,64,96,128,192,"copy128"))
 B80 = ("slab-d80-w24","weight-d80-w24")+blocks(80,(32,64,96,128,192,"copy128"))
 BOTH = {**dict.fromkeys(("q384","up256","up384"),B96),**dict.fromkeys(("down256","dw-up384"),B80)}
 MORE = {k:(v[0],)+blocks(96 if v==B96 else 80,(96,128,192,256,384)) for k,v in BOTH.items()}
+ORDER_CASES=("dx-head512","dx-head768")
+SUM_DEPTH=("sum64","sum80","sum96","sum128")
+SUM_FORMAT=("sum80","sum80-weight","sum80-raw","sum96-weight")
+A16=("w8-pld","w8-a16","w4-pld","w4-a16","gemv8-pld")
 SERIES = {
+    "sum":Series("pixel-sum","build/fmctl-v38",38,V38,"dev",6,dict.fromkeys(ORDER_CASES,SUM_DEPTH),6000000,8823),
+    "sumform":Series("pixel-sumform","build/fmctl-v38",38,V38,"dev",6,dict.fromkeys(ORDER_CASES,SUM_FORMAT),6000000,8831),
+    "a16":Series("pixel-a16","build/fmctl-v38",38,V38,"dev",8,dict.fromkeys(DECODE,A16),10000000,8841),
     "block":Series("pixel-block","build/fmctl-v37",37,V37,"dev",6,BOTH,6000000,8701),
     "more":Series("pixel-more","build/fmctl-v37",37,V37,"dev",6,MORE,6000000,8721),
     "bhead":Series("pixel-bhead","build/fmctl-v37",37,V37,"dev",6,

@@ -5,6 +5,7 @@ from datetime import datetime
 from math import sqrt, isfinite
 import re
 from statistics import median
+from pathlib import Path
 import sys
 
 
@@ -78,13 +79,27 @@ def check_case(series,tag):
     for name in methods:
         need(len(samples[name])==series.rounds and len({r["max_error"] for r in samples[name]})==1,tag+" repeats")
     # All v29 paths used here keep the same order of the K terms.
-    fp={checks[m]["sha256"] for m in methods if not m.startswith(("w4","w8","reduce"))}
+    fp={checks[m]["sha256"] for m in methods if not m.startswith(("w4","w8","reduce","sum"))}
     need(len(fp)<=1,tag+" FP32 representations disagree")
+    for depth in ("sum64","sum80","sum96","sum128"):
+        ordered={checks[m]["sha256"] for m in methods if m.split("-")[0]==depth}
+        need(len(ordered)<=1,tag+" partial sums disagree")
     for name in methods:
         if name.startswith(("w4","w8")):
             need(checks[name].get("integer_exact")=="1",tag+" exact quantized result")
     for group in (("w4-scalar","w4-pair","w4-pld"),("w8-scalar","w8-dual","w8-pair","w8-pld")):
         need(len({checks[m]["sha256"] for m in group if m in checks})<=1,tag+" quantized layouts disagree")
+    if tag in ("dx-head512","dx-head768") and (series.ordered or any(m.startswith("sum") for m in methods)):
+        with Path(f"results/trace-{series.split}-{plan[methods[0]]['m']}.csv").open() as f:
+            dots={int(r["depth"]):r for r in csv.DictReader(f)}
+        for name in methods:
+            depth=int(name.split("-")[0][3:]) if name.startswith("sum") else 4352
+            ref=dots[depth]
+            need(all(ref[k]==plan[name][k] for k in "mkn") and
+                 ref["sha256"]==checks[name]["sha256"] and int(ref["range_violations"])==0 and
+                 float(ref["max_norm_error"])<=float(ref["gamma"]) and
+                 float(samples[name][0]["max_error"])==float("%.3g"%float(ref["max_norm_error"])) and
+                 int(ref["over_limit"])==int(checks[name].get("over_limit",0)), "blocked sum reference "+name)
     if series.ordered and tag not in ("before","after"):
         need(len({r["over_limit"] for r in checks.values()})==1, "threshold counts disagree")
         count = int(next(iter(checks.values()))["over_limit"])

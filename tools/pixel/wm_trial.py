@@ -13,6 +13,7 @@ from audit import need, comparison
 from reference import ROOT, MODELS, META
 from trial import Series, REF
 
+V38="SD=1 slot=0 generation=5 app=90772 CRC=ded8ea63 sd_error=00000000 USB=1"
 V36="SD=1 slot=0 generation=5 app=88948 CRC=fe64eda2 sd_error=00000000 USB=1"
 V33="SD=1 slot=0 generation=5 app=77576 CRC=8ad51f1e sd_error=00000000 USB=1"
 BASE=("scalar/original","fp32/original","fp32","w8-dual/original","w8/original","w8","w4","mixed")
@@ -99,13 +100,15 @@ class WM:
 
     def audit(self, minus_retry_pair=False):
         suffix = "" if self.steps == 64 else "-prefixes"
-        with Path(f"results/pixel-{self.split}-strict{suffix}.csv").open() as f:
-            oracle = {}
-            for row in csv.DictReader(f):
-                key = int(row["doc"]), row["recipe"]
-                if int(row["steps"]) == self.steps:
-                    need(row["split"] == self.split and key not in oracle, "duplicate oracle")
-                    oracle[key] = row
+        oracle = {}
+        sources = [""] + (["-fit"] if self.version>=38 else [])
+        for extra in sources:
+            with Path(f"results/pixel-{self.split}{extra}-strict{suffix}.csv").open() as f:
+                for row in csv.DictReader(f):
+                    key = int(row["doc"]), row["recipe"]
+                    if int(row["steps"]) == self.steps:
+                        need(row["split"] == self.split and key not in oracle, "duplicate oracle")
+                        oracle[key] = row
         ctrl=self.records("control-plan")
         need(len(ctrl)==1 and ctrl[0]["method"]=="packed" and ctrl[0]["crc"]=="9b8f9f91","control plan")
         start=finish=None
@@ -203,12 +206,14 @@ def stamp(row):
     return datetime.fromisoformat(row["utc"].replace("Z","+00:00"))
 
 
+FIT=tuple(x+"/decode" for x in ("fp32","w8","w8-16","w8-fit16","w4","w4-fit","w4-fit16","w4g32-fit"))
 TRACK=("w8","w8/table","w8/tiles","w8/both","w8/tail","w8/decode","fp32/decode","w4/decode")
 
 EXPERIMENTS={t.label:t for t in (WM("early",BASE,8,6,7101),WM("length",FULL,64,6,7103),
                                    WM("stages",STAGES,32,8,7109),
                                    WM("cost8",TRACK,8,6,7321,version=36,status=V36),
-                                   WM("cost64",TRACK,64,6,7327,version=36,status=V36))}
+                                   WM("cost64",TRACK,64,6,7327,version=36,status=V36),
+                                   WM("fit64",FIT,64,6,7403,version=38,status=V38))}
 
 
 if __name__=="__main__":
