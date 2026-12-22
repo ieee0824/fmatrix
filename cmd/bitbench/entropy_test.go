@@ -6,9 +6,9 @@ import (
 )
 
 func TestEntropyFixtures(t *testing.T) {
-	names := []string{"ans4", "ans8", "ans4all", "ans8all", "ans4strip", "ans8strip", "prefix", "bytes"}
+	names := []string{"ans4", "ans8", "ans4all", "ans8all", "ans4strip", "ans8strip", "prefix", "bytes", "idx", "idx4", "idx5", "idx6", "idx7", "idxall", "idxstrip"}
 	if goDecode != nil {
-		names = append(names, "ans4go", "ans8go", "ans4wide", "ans8wide", "ans4sixteen", "ans8sixteen")
+		names = append(names, "ans4go", "ans8go", "ans4wide", "ans8wide", "ans4sixteen", "ans8sixteen", "idxgo")
 	}
 	var right []int8
 	var same *trial

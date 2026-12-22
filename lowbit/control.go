@@ -4,6 +4,15 @@ package lowbit
 
 import "math"
 
+// MulGoIndex uses the same dictionary but decodes the indices in Go.
+func (p *IndexedLeft) MulGoIndex(c []int32, b *Right, work []int8) error {
+	if p.bits == 8 {
+		return p.layout.Mul(c, b)
+	}
+	d := p.cursor()
+	return p.layout.panels(c, b, work, p.WorkBytes(), d.decodeGo)
+}
+
 // CompressLanes varies the parallelism in the paired experiments.
 func (l *Left) CompressLanes(lanes int) (*EntropyLeft, error) {
 	if lanes != 4 && lanes != 8 && lanes != 16 {

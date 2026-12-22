@@ -19,6 +19,7 @@ import (
 type trial struct {
 	m, k, n, w, x, count int
 	states               int
+	index                map[string]indexSize
 	a, b                 []int8
 	c                    []int32
 	want                 []int32
@@ -185,6 +186,7 @@ var controls func(*trial, *lowbit.Left, []*lowbit.Right)
 func (p *trial) setup() {
 	l, r := p.pack(p.w, p.x)
 	p.entropy(l, r)
+	p.indexes(l, r)
 	p.integer("prefix", size{l.Bytes(), r[0].Bytes(), 0}, func(i int) error { return l.Mul(p.c, r[i]) })
 	if p.wantMethod("right8") {
 		plain := make([]*lowbit.Right, p.count)
@@ -233,9 +235,13 @@ func main() {
 	defer single.Start()()
 	columns := []string{"case", "seed", "order_seed", "input_bytes", "scratch_bytes", "retained_bytes", "left_bytes", "right_bytes", "macs", "max_abs", "max_scaled", "rights", "cycles", "left_width", "right_width", "dot_available"}
 	selected := strings.Split(*names, ",")
-	entropy := uses(selected, "ans")
+	index := uses(selected, "idx")
+	entropy := uses(selected, "ans") || index
 	if entropy {
 		columns = append(columns, "single_bits", "pair_bits", "mutual_bits", "ans_default")
+	}
+	if index {
+		columns = append(columns, "index_bits", "exceptions", "row_order")
 	}
 	out := single.NewOutput(os.Stdout, columns...)
 	for i, spec := range strings.Split(*cases, ",") {
@@ -258,6 +264,10 @@ func main() {
 			fields := []any{key, *seed, sch.Seed, u.left + u.right, u.scratch, u.left + u.right*int64(p.count), u.left, u.right, int64(p.m) * int64(p.k) * int64(p.n), 0, 0, p.count, cycles, p.w, p.x, lowbit.HasDot()}
 			if entropy {
 				fields = append(fields, prof.single, prof.pair, prof.mutual, p.states)
+			}
+			if index {
+				v := p.index[s.Method]
+				fields = append(fields, v.bits, v.exceptions, v.order)
 			}
 			out.Add(s, fields...)
 		})

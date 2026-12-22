@@ -6,7 +6,7 @@ from pathlib import Path
 import random
 import subprocess
 
-from entropy_report import check, REFS, FIELDS
+from entropy_report import check, REFS, FIELDS, INDEX_FIELDS
 from residual_report import audit, save
 from single import collect, ratio_stats
 
@@ -108,7 +108,7 @@ def summaries(folder, study):
                                    base_left_bytes=methods[ref]["left_bytes"],
                                    stored_bits=8*a/weights, working_bits=8*(a+work)/weights,
                                    ns_per_weight=z["time_ms"]*1e6/weights,
-                                   **{f: r[f] for f in FIELDS}))
+                                   **{f: r[f] for f in FIELDS+INDEX_FIELDS if f in r}))
     save(folder/"window-audit.csv", audits)
     save(folder/"windows.csv", grouped)
     save(folder/"audit.csv", combined)

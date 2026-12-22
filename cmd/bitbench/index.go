@@ -1,0 +1,61 @@
+package main
+
+import (
+	"fmatrix/lowbit"
+	"strconv"
+)
+
+type indexSize struct {
+	bits, exceptions int
+	order            string
+}
+
+var goIndex func(*lowbit.IndexedLeft, []int32, *lowbit.Right, []int8) error
+
+func (p *trial) indexes(l *lowbit.Left, r []*lowbit.Right) {
+	if !uses(p.names, "idx") {
+		return
+	}
+	if p.w != 4 || p.x != 8 || p.m%8 != 0 || p.k%16 != 0 {
+		panic("index trials need full four-bit by byte tiles")
+	}
+	p.index = make(map[string]indexSize)
+	for _, name := range p.names {
+		bits := 0
+		switch name {
+		case "idx", "idxgo", "idxall", "idxstrip":
+		case "idx1", "idx2", "idx3", "idx4", "idx5", "idx6", "idx7":
+			bits, _ = strconv.Atoi(name[3:])
+		default:
+			continue
+		}
+		if name == "idxgo" && goIndex == nil {
+			continue
+		}
+		e, err := l.Index(bits)
+		if err != nil {
+			panic(err)
+		}
+		bits, n := e.Encoding()
+		p.index[name] = indexSize{bits, n, "01234567"}
+		one := e.WorkBytes()
+		use := 0
+		if one != 0 {
+			full := p.m * p.k / 2
+			use = min(full, max(1, (32<<10)/one)*one)
+			if name == "idxall" {
+				use = full
+			}
+			if name == "idxstrip" {
+				use = one
+			}
+		}
+		work := make([]int8, use)
+		s := size{e.Bytes(), r[0].Bytes(), int64(use)}
+		if name == "idxgo" {
+			p.integer(name, s, func(i int) error { return goIndex(e, p.c, r[i], work) })
+		} else {
+			p.integer(name, s, func(i int) error { return e.Mul(p.c, r[i], work) })
+		}
+	}
+}

@@ -9,6 +9,12 @@ from residual_report import audit, save
 from single import collect, ratio_stats
 
 REFS = {
+    "idx": ("ans4sixteen", "ans8sixteen", "idxgo", "prefix", "bytes", "idxall", "idxstrip",
+            "idx4", "idx5", "idx6", "idx7"),
+    "idx4": ("ans4sixteen", "prefix"),
+    "idx5": ("ans4sixteen", "prefix"),
+    "idx6": ("ans4sixteen", "prefix"),
+    "idx7": ("ans4sixteen", "prefix"),
     "ans4sixteen": ("ans4wide","ans8sixteen","ans4","prefix"),
     "ans8sixteen": ("ans8wide","ans8"),
     "ans4wide": ("ans4","ans8wide","ans4go","prefix"),
@@ -21,6 +27,36 @@ REFS = {
     "prefix": ("bytes", "blas"),
 }
 FIELDS = ("single_bits", "pair_bits", "mutual_bits")
+INDEX_FIELDS = ("index_bits", "exceptions", "row_order")
+
+
+def indexed(name, r, m, k):
+    bits = int(r["index_bits"])
+    count = int(r["exceptions"])
+    total = m*k//2
+    if not (1 <= bits <= 8 and 0 <= count < total):
+        raise ValueError("bad table width or literal count")
+    if sorted(r["row_order"]) != list("01234567"):
+        raise ValueError("invalid row order")
+    if name != "idxrows" and r["row_order"] != "01234567":
+        raise ValueError("unexpected row permutation")
+    forced = re.fullmatch(r"idx([1-7])", name)
+    if forced and bits != int(forced[1]):
+        raise ValueError("wrong forced width")
+    if bits == 8:
+        if count:
+            raise ValueError("literals for raw data")
+        return total+4*m, 0
+    size = (total//8)*bits + (1 << bits) + (count+16 if count else 0)
+    if not forced and size >= total:
+        raise ValueError("automatic index expanded data")
+    one = min(total, math.lcm(4*k, 128))
+    scratch = min(total, max(1,32768//one)*one)
+    if name == "idxall":
+        scratch = total
+    if name == "idxstrip":
+        scratch = one
+    return size+4*m, scratch
 
 
 def check(key, group, simd=None):
@@ -75,11 +111,21 @@ def check(key, group, simd=None):
                 a = m*k+4*m
             elif name == "blas":
                 a, b = 4*m*k, 4*k*n
+            elif re.fullmatch(r"idx(?:[1-7]|go|strip|all|rows)?",name):
+                a, scratch = indexed(name, r, m, k)
+                info = tuple(r[k] for k in INDEX_FIELDS)
+                base = "idx" if name in ("idxgo", "idxstrip", "idxall") else name
+                if lengths.setdefault(base,info) != info:
+                    raise ValueError("table metadata changed")
             elif name != "prefix":
                 raise ValueError("unexpected method "+name)
             fields = ("left_bytes","right_bytes","scratch_bytes","input_bytes","retained_bytes")
             if tuple(int(r[f]) for f in fields) != (a,b,scratch,a+b,a+b*count):
                 raise ValueError("wrong byte accounting for "+name)
+    if "idx" in lengths:
+        chosen = lengths["idx"][0]
+        if "idx"+chosen in lengths and lengths["idx"+chosen] != lengths["idx"]:
+            raise ValueError("forced table does not match automatic choice")
     return m*k
 
 
@@ -107,7 +153,7 @@ def summarize(folder,suites,seed,pairs,simd):
                         base_left_bytes=methods[reference]["left_bytes"],
                         stored_bits=8*a/weights,working_bits=8*(a+work)/weights,
                         ns_per_weight=z["time_ms"]*1e6/weights,
-                        **{f:r[f] for f in FIELDS}))
+                        **{f:r[f] for f in FIELDS+INDEX_FIELDS if f in r}))
     save(folder/"paired.csv",ratios)
     save(folder/"audit.csv",health)
 
