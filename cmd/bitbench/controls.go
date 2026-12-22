@@ -4,7 +4,12 @@ package main
 
 import "fmatrix/lowbit"
 
-func init() { controls = extraction }
+func init() {
+	controls = extraction
+	goDecode = func(e *lowbit.EntropyLeft, c []int32, b *lowbit.Right, work []int8) error {
+		return e.MulGoDecode(c, b, work)
+	}
+}
 
 func extraction(p *trial, l *lowbit.Left, r []*lowbit.Right) {
 	if p.n == 1 {

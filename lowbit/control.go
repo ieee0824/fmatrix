@@ -4,6 +4,11 @@ package lowbit
 
 import "math"
 
+// MulGoDecode forces the original decoder and uses the same packed product.
+func (e *EntropyLeft) MulGoDecode(c []int32, b *Right, work []int8) error {
+	return e.multiply(c, b, work, true)
+}
+
 // Extracted uses a conventional two's complement nibble for both
 // rows. This control is built only for the paired experiments.
 // Dimensions are shared with the matched 8-bit control. Require

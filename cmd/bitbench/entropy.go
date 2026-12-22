@@ -109,6 +109,8 @@ func uses(names []string, prefix string) bool {
 	return false
 }
 
+var goDecode func(*lowbit.EntropyLeft, []int32, *lowbit.Right, []int8) error
+
 func (p *trial) entropy(l *lowbit.Left, r []*lowbit.Right) {
 	if !uses(p.names, "ans") {
 		return
@@ -152,5 +154,11 @@ func (p *trial) entropy(l *lowbit.Left, r []*lowbit.Right) {
 		add("", panel)
 		add("all", full)
 		add("strip", one)
+		if goDecode != nil && p.wantMethod(key+"go") {
+			work := make([]int8, panel)
+			p.integer(key+"go", size{e.Bytes(), r[0].Bytes(), int64(panel)}, func(i int) error {
+				return goDecode(e, p.c, r[i], work)
+			})
+		}
 	}
 }

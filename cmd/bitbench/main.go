@@ -218,7 +218,7 @@ func (p *trial) setup() {
 
 func main() {
 	cases := flag.String("cases", "384x1280x1,384x4096x3", "M x K x N list without spaces")
-	names := flag.String("methods", "prefix,bytes", "add right8 for unpacked right digits, fresh for one column, blas/sgemm with accelerate, tail/serial/shift/scaled/expand with benchcontrol")
+	names := flag.String("methods", "prefix,bytes", "also right8, fresh for one column, ans4/ans8 with optional strip/all, blas/sgemm with accelerate, tail/serial/shift/scaled/expand and ans4go/ans8go with benchcontrol")
 	wa := flag.Int("left", 4, "left signed width")
 	wb := flag.Int("right", 8, "right signed width")
 	count := flag.Int("rights", 1, "distinct right operands in a cycle")

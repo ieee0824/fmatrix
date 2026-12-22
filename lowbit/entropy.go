@@ -55,6 +55,10 @@ func (e *EntropyLeft) WorkBytes() int { return e.pitch * e.width }
 // fills as many whole strips as fit, calls the packed kernel, then
 // reuses the same work slice. An error leaves c unchanged.
 func (e *EntropyLeft) Mul(c []int32, b *Right, work []int8) error {
+	return e.multiply(c, b, work, false)
+}
+
+func (e *EntropyLeft) multiply(c []int32, b *Right, work []int8, scalar bool) error {
 	l := Left{m: e.m, k: e.k, width: e.width, pitch: e.pitch}
 	if err := l.validate(c, b); err != nil {
 		return err
@@ -69,7 +73,11 @@ func (e *EntropyLeft) Mul(c []int32, b *Right, work []int8) error {
 		l.m = min(e.m-i, strips*8)
 		l.sum = e.sum[i : i+l.m]
 		l.data = work[:((l.m+7)/8)*stride]
-		d.decodeGo(l.data, &e.table)
+		if scalar {
+			d.decodeGo(l.data, &e.table)
+		} else {
+			d.decode(l.data, &e.table)
+		}
 		if err := l.Mul(c[i*b.n:(i+l.m)*b.n], b); err != nil {
 			return err
 		}

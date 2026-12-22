@@ -1,0 +1,116 @@
+"""Validate lossless matrix coding experiments and compare paired times."""
+import argparse
+import csv
+import math
+from pathlib import Path
+import re
+
+from residual_report import audit, save
+from single import collect, ratio_stats
+
+REFS = {
+    "ans4": ("ans8", "ans4all", "ans4strip", "ans4go", "prefix", "bytes", "blas"),
+    "ans8": ("ans8all", "ans8strip", "ans8go", "prefix", "bytes"),
+    "ans4go": ("ans8go",),
+    "ans4all": ("ans8all",),
+    "ans4strip": ("ans8strip",),
+    "prefix": ("bytes", "blas"),
+}
+FIELDS = ("single_bits", "pair_bits", "mutual_bits")
+
+
+def check(key, group, simd=None):
+    pattern = r"(\d+)x(\d+)x(\d+)-w4a8@(\d+)(?:-(bell|narrow|coupled|adjacent))?"
+    match = re.fullmatch(pattern, key[0])
+    m, k, n, count = map(int, match.groups()[:4])
+    if m % 8 or k % 16 or k > 16384:
+        raise ValueError("need complete tiles and exact FP32 products")
+    lengths = {}
+    first = next(iter(group[0, 0].values()))
+    entropy = tuple(first[f] for f in FIELDS)
+    single, pair, mutual = map(float, entropy)
+    if not (0 <= single <= 4.0000001 and 0 <= pair <= 2*single+1e-8
+            and -1e-8 <= mutual <= 2*single-pair+1e-8):
+        raise ValueError("invalid empirical entropy")
+    for v in group.values():
+        for name, r in v.items():
+            if simd and r["dot_available"] != simd:
+                raise ValueError("unexpected processor features")
+            if tuple(r[f] for f in FIELDS) != entropy or r["dot_available"] != first["dot_available"]:
+                raise ValueError("problem changed between batches")
+            if (r["left_width"], r["right_width"]) != ("4", "8"):
+                raise ValueError("wrong input width")
+            if int(r["rights"]) != count or int(r["reps"]) != count * int(r["cycles"]):
+                raise ValueError("incomplete right cycle")
+            if int(r["macs"]) != m*k*n or float(r["max_abs"]) or float(r["max_scaled"]):
+                raise ValueError("incorrect result")
+            a, b, scratch = m*k//2+4*m, k*n+4*n, 0
+            ans = re.fullmatch(r"ans([48])(all|strip|go)?", name)
+            if ans:
+                w = int(ans[1])
+                one = w*k
+                total = m//8*one
+                scratch = min(total, max(1,32768//one)*one)
+                if ans[2] == "strip":
+                    scratch = one
+                if ans[2] == "all":
+                    scratch = total
+                a = lengths.setdefault(w,int(r["left_bytes"]))
+                size = a-16402-4*m
+                if size % 2 or not 0 <= size <= total*2:
+                    raise ValueError("impossible rANS stream")
+                # Cross entropy >= empirical entropy, independent of the
+                # integer model. The four terminal states hide <64 bits.
+                ideal = total*(pair if w==4 else single)
+                if size*8 < ideal-total*math.log2(17/16)-64-1e-6:
+                    raise ValueError("stream shorter than its coding lower bound")
+            elif name == "bytes":
+                a = m*k+4*m
+            elif name == "blas":
+                a, b = 4*m*k, 4*k*n
+            elif name != "prefix":
+                raise ValueError("unexpected method "+name)
+            fields = ("left_bytes","right_bytes","scratch_bytes","input_bytes","retained_bytes")
+            if tuple(int(r[f]) for f in fields) != (a,b,scratch,a+b,a+b*count):
+                raise ValueError("wrong byte accounting for "+name)
+    return m*k
+
+
+def summarize(folder,suites,seed,pairs,simd):
+    ratios, health = [], []
+    for suite in suites:
+        with (folder/(suite+".csv")).open(newline="",encoding="utf8") as f:
+            groups=collect(csv.DictReader(f))
+        for key,group in groups.items():
+            if key[1] != seed or len(group)!=2*pairs:
+                raise ValueError("unexpected seed or pair count")
+            weights=check(key,group,simd)
+            health.append(audit(suite,key,group))
+            methods=group[0,0]
+            for name,refs in REFS.items():
+                for reference in refs:
+                    if name not in methods or reference not in methods:
+                        continue
+                    z=ratio_stats(group,name,reference)
+                    r=methods[name]
+                    a=int(r["left_bytes"])
+                    work=int(r["scratch_bytes"])
+                    ratios.append(dict(suite=suite,case=key[0],**z,
+                        left_bytes=a,right_bytes=r["right_bytes"],
+                        base_left_bytes=methods[reference]["left_bytes"],
+                        stored_bits=8*a/weights,working_bits=8*(a+work)/weights,
+                        ns_per_weight=z["time_ms"]*1e6/weights,
+                        **{f:r[f] for f in FIELDS}))
+    save(folder/"paired.csv",ratios)
+    save(folder/"audit.csv",health)
+
+
+if __name__=="__main__":
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("directory",type=Path)
+    ap.add_argument("--suites",default="uniform,bell,narrow,coupled,adjacent")
+    ap.add_argument("--seed",required=True)
+    ap.add_argument("--pairs",type=int,required=True)
+    ap.add_argument("--native-dot",choices=("true","false"))
+    args=ap.parse_args()
+    summarize(args.directory,args.suites.split(","),args.seed,args.pairs,args.native_dot)

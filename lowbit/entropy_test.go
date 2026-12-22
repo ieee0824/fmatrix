@@ -83,11 +83,17 @@ func checkStream(t *testing.T, l *Left, e *EntropyLeft) {
 	}
 	for _, step := range []int{4, 16, e.WorkBytes(), len(l.data)} {
 		d := ansCursor{e.state, e.words}
+		fast := d
 		out := make([]int8, len(l.data))
+		other := make([]int8, len(out))
 		for i := 0; i < len(out); i += step {
 			d.decodeGo(out[i:i+step], &e.table)
+			fast.decode(other[i:i+step], &e.table)
+			if d.state != fast.state || len(d.words) != len(fast.words) {
+				t.Fatal("decoder state", i, step)
+			}
 		}
-		if !slices.Equal(l.data, out) {
+		if !slices.Equal(l.data, out) || !slices.Equal(l.data, other) {
 			t.Fatal("round trip", l.m, l.k, l.width, step)
 		}
 		if len(d.words) != 1 || d.words[0] != 0 || d.state != (ansState{ansBase, ansBase, ansBase, ansBase}) {
