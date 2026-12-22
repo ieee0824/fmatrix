@@ -93,7 +93,7 @@ for series in ref mv int depth hints lanes rows sides output slab1 slab2 wiring 
 done
 python3 tools/pixel/trial.py grad audit --minus-retry-pair >"$out/pixel-grad-clean.csv" 2>"$out/pixel-grad-clean-controls.txt"
 python3 tools/pixel/trial.py sum audit --minus-retry-pair >"$out/pixel-sum-clean.csv" 2>"$out/pixel-sum-clean-controls.txt"
-for series in early length stages cost8 cost64 fit64 stream; do
+for series in early length stages cost8 cost64 fit64 stream cache8 cache64; do
  python3 tools/pixel/wm_trial.py "$series" audit >"$out/wm-$series.csv" 2>"$out/wm-$series-controls.txt"
 done
 python3 tools/pixel/wm_trial.py stages audit --minus-retry-pair >"$out/wm-stages-clean.csv" 2>"$out/wm-stages-clean-controls.txt"
