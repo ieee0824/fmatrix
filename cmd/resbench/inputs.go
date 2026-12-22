@@ -162,16 +162,12 @@ func generate(spec string, seed uint64) problem {
 type reference struct{ sum, norm []float64 }
 
 func (p problem) reference() reference {
-	r := reference{make([]float64, len(p.c)), make([]float64, len(p.c))}
-	// Closed form only for validation of the full-rank square step.
+	// Use the closed form only for validation, without allocating
+	// another 16*m*n bytes at the largest step sizes.
 	if p.kind == "step" && p.m == p.k && p.k == p.n {
-		for j := range r.sum {
-			h, w := 1+j/p.n, 1+j%p.n
-			r.sum[j] = float64(p.k + 2*h + 2*w + 4*min(h, w))
-			r.norm[j] = r.sum[j]
-		}
-		return r
+		return reference{}
 	}
+	r := reference{make([]float64, len(p.c)), make([]float64, len(p.c))}
 	for i := 0; i < p.m; i++ {
 		sum, norm := r.sum[i*p.n:(i+1)*p.n], r.norm[i*p.n:(i+1)*p.n]
 		for t, v := range p.a[i*p.k : (i+1)*p.k] {
@@ -194,14 +190,21 @@ func (p problem) check(ref reference, name string, run func()) (abs, scaled floa
 	}
 	run()
 	for j, x := range p.c {
-		d := math.Abs(float64(x) - ref.sum[j])
-		norm := ref.norm[j]
+		var want, norm float64
+		if ref.sum == nil {
+			h, w := 1+j/p.n, 1+j%p.n
+			want = float64(p.k + 2*h + 2*w + 4*min(h, w))
+			norm = want
+		} else {
+			want, norm = ref.sum[j], ref.norm[j]
+		}
+		d := math.Abs(float64(x) - want)
 		if norm == 0 {
 			norm = 1
 		}
 		q := d / norm
 		if !(q <= 2e-5) || p.integer && d != 0 {
-			panic(fmt.Sprintf("%s/%s at %d: %g, want %g, scaled %.4g", p.kind, name, j, x, ref.sum[j], q))
+			panic(fmt.Sprintf("%s/%s at %d: %g, want %g, scaled %.4g", p.kind, name, j, x, want, q))
 		}
 		abs, scaled = max(abs, d), max(scaled, q)
 	}

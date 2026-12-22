@@ -125,8 +125,9 @@ func (e *experiment) exactPaths(dense info) {
 	} else {
 		e.add("select", useDense, s, 0)
 	}
-	limit := max(1, int((32<<20)/max(1, s.retained, s.bytes, int64(k)*32)))
-	e.add("setup", func() { q, _ := build(); runtime.KeepAlive(q) }, s, limit)
+	prepare := func() { q, _ := build(); runtime.KeepAlive(q) }
+	limit := batchCap(prepare)
+	e.add("setup", prepare, s, limit)
 	e.add("select-first", func() {
 		if q, use := build(); use {
 			q.Mul(c, make([]uint64, q.ScratchWords()))
@@ -137,7 +138,7 @@ func (e *experiment) exactPaths(dense info) {
 }
 
 func (e *experiment) leftOnly() {
-	if !e.want("left-scan", "left-first", "one") {
+	if !e.want("left-scan", "left-first", "one", "rle", "rle-first") {
 		return
 	}
 	a, b, c, m, k, n := e.a, e.b, e.c, e.m, e.k, e.n
@@ -154,4 +155,38 @@ func (e *experiment) leftOnly() {
 	e.add("one", func() { l.Mul(c, b, n) }, s, 0)
 	e.add("left-scan", func() { runtime.KeepAlive(build()) }, s, count)
 	e.add("left-first", func() { build().Mul(c, b, n) }, s, count)
+	if e.want("rle", "rle-first") {
+		encode := func() *residual.RLE {
+			q, err := residual.EncodeRuns(b, k, n)
+			if err != nil {
+				panic(err)
+			}
+			return q
+		}
+		r := encode()
+		s.bytes, s.retained = l.Bytes()+r.Bytes(), l.RetainedBytes()+r.Bytes()
+		s.products, _ = r.Counts(l)
+		s.right = r.Count()
+		s.route = "rle"
+		e.add("rle", func() { r.Mul(c, l) }, s, 0)
+		e.add("rle-first", func() { encode().Mul(c, build()) }, s, max(1, int((32<<20)/s.retained)))
+	}
+}
+
+// Some declined plans allocate nothing and complete in nanoseconds.
+// Cap those batches by elapsed time, not by the size of the input.
+// Do the allocation probes strictly outside the timed region.
+func batchCap(run func()) int {
+	var peak uint64
+	var before, after runtime.MemStats
+	for range 2 {
+		runtime.ReadMemStats(&before)
+		run()
+		runtime.ReadMemStats(&after)
+		peak = max(peak, after.TotalAlloc-before.TotalAlloc)
+	}
+	if peak == 0 {
+		return 0
+	}
+	return max(1, int((32<<20)/peak))
 }

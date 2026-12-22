@@ -101,14 +101,18 @@ def ratio_stats(group, name, ref):
             verdict = "mixed"
     if name == ref:
         verdict = "reference"
+    setup = name in ("prepare", "search", "scan", "sort", "left-scan", "setup")
+    if setup:
+        verdict = "preparation"
     r = group[0, 0][name]
     return {
         "method": name, "reference": ref, "pairs": pairs,
         "time_ms": median(times)/1e6, "base_ms": median(base_times)/1e6,
-        "speed": median(ratios), "min": min(ratios), "max": max(ratios),
+        "speed": "" if setup else median(ratios),
+        "min": "" if setup else min(ratios), "max": "" if setup else max(ratios),
         "cpu_flagged": cpus, "drift_flagged": jumps, "clean": len(clean),
-        "speed_clean": median(clean) if clean else "",
-        "stable": len(stable), "speed_stable": median(stable) if stable else "",
+        "speed_clean": median(clean) if clean and not setup else "",
+        "stable": len(stable), "speed_stable": median(stable) if stable and not setup else "",
         "thread_flagged": thread_flags if "thread_ns" in group[0, 0][name] else "",
         "probe_us": center/1000, "verdict": verdict,
         "ns_per_mac": median(times)/int(r["macs"]) if "macs" in r else "",
