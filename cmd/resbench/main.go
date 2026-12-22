@@ -22,6 +22,8 @@ type info struct {
 	abs, scaled                    float64
 	lower                          int64
 	certified                      bool
+	retained                       int64
+	route, grid                    string
 }
 
 type experiment struct {
@@ -45,8 +47,14 @@ func (e *experiment) add(name string, run func(), s info, cap int) {
 	if !e.want(name) {
 		return
 	}
-	if name != "prepare" && name != "search" && name != "scan" {
+	if name != "prepare" && name != "search" && name != "scan" && name != "sort" && name != "left-scan" && name != "setup" {
 		s.abs, s.scaled = e.check(e.ref, name, run)
+	}
+	if s.route == "" {
+		s.route = name
+	}
+	if s.retained == 0 {
+		s.retained = s.bytes
 	}
 	e.stats[name] = s
 	e.methods = append(e.methods, single.Method{Name: name, Run: run, Cap: cap})
@@ -54,7 +62,7 @@ func (e *experiment) add(name string, run func(), s info, cap int) {
 
 func planInfo(p *residual.Plan) info {
 	s := p.Stats()
-	return info{bytes: s.LeftBytes + s.RightBytes, scratch: s.ScratchBytes, products: s.Products, adds: s.RestoreAdds, left: s.LeftNNZ, right: s.RightNNZ}
+	return info{retained: p.RetainedBytes(), grid: fmt.Sprint(p.ProductGrid().Exact()), bytes: s.LeftBytes + s.RightBytes, scratch: s.ScratchBytes, products: s.Products, adds: s.RestoreAdds, left: s.LeftNNZ, right: s.RightNNZ}
 }
 
 func (e *experiment) verify(p *residual.Plan) {
@@ -69,13 +77,14 @@ func (e *experiment) setup(radius, span int) {
 	a, b, c, m, k, n := e.a, e.b, e.c, e.m, e.k, e.n
 	dense := info{bytes: 4 * int64(len(a)+len(b)), products: int64(m) * int64(k) * int64(n)}
 	e.tryPaths(dense)
+	e.ordered()
 	e.add("go", func() { fm.Mul(c, a, b, m, k, n) }, dense, 0)
 	e.add("blocked", func() { fm.Blocked(c, a, b, m, k, n) }, dense, 0)
 	e.add("gonum", func() { gonum.Implementation{}.Sgemm(blas.NoTrans, blas.NoTrans, m, n, k, 1, a, k, b, n, 0, c, n) }, dense, 0)
 	if single.SGEMM != nil {
-		e.add("blas", func() { single.SGEMM(c, a, b, m, k, n, k) }, dense, 0)
+		e.addBLAS("blas", dense, false)
 		if n == 1 {
-			e.add("gemv", func() { single.SGEMV(c, a, b, m, k, k) }, dense, 0)
+			e.addBLAS("gemv", dense, true)
 		}
 	}
 	if e.want("patch") {
@@ -125,7 +134,7 @@ func (e *experiment) setup(radius, span int) {
 		e.add("chain", func() { p.Mul(c) }, s, 0)
 		e.add("left", func() { p.MulLeft(c, b) }, leftInfo(p), 0)
 	}
-	if e.want("tree", "search", "tree-left") {
+	if e.want("tree", "search", "tree-left", "tree-sweep") {
 		build := func() (*residual.Plan, residual.Certificate) {
 			g := residual.Graph{Radius: radius, Span: span}
 			p, cert, err := residual.Optimize(a, b, m, k, n, residual.Search{Rows: g, Cols: g, Sweeps: 3})
@@ -140,6 +149,7 @@ func (e *experiment) setup(radius, span int) {
 		s := planInfo(q)
 		s.lower, s.certified = cert.LowerBound, cert.Optimal
 		e.add("tree", func() { q.MulRuns(c, mark) }, s, 0)
+		e.sweep("tree-sweep", q, s)
 		e.add("tree-left", func() { q.MulLeft(c, b) }, leftInfo(q), 0)
 		e.add("search", func() { p, _ := build(); runtime.KeepAlive(p) }, s, 1)
 	}
@@ -152,7 +162,7 @@ func leftInfo(p *residual.Plan) info {
 
 func main() {
 	cases := flag.String("cases", "step:256,cross:513x509x507,random:256", "comma separated kind:q or kind:mxkxn")
-	names := flag.String("methods", "go,gonum,patch,csr,left,chain,runs,prepare,first", "comma separated methods; use blas only with -tags accelerate")
+	names := flag.String("methods", "go,gonum,patch,csr,auto,auto-first", "comma separated methods; use blas only with -tags accelerate")
 	seed := flag.Uint64("seed", 17, "data seed")
 	order := flag.Uint64("order", 112, "timing order seed")
 	radius := flag.Int("radius", 4, "tree candidate radius; zero means full")
@@ -161,7 +171,7 @@ func main() {
 	target := flag.Duration("target", 10*time.Millisecond, "target batch length")
 	flag.Parse()
 	defer single.Start()()
-	out := single.NewOutput(os.Stdout, "case", "seed", "order_seed", "span", "radius", "input_bytes", "scratch_bytes", "products", "restore_adds", "left_nnz", "right_nnz", "max_abs", "max_scaled", "lower_bound", "certified")
+	out := single.NewOutput(os.Stdout, "case", "seed", "order_seed", "span", "radius", "input_bytes", "scratch_bytes", "products", "restore_adds", "left_nnz", "right_nnz", "max_abs", "max_scaled", "lower_bound", "certified", "retained_bytes", "route", "fp_exact")
 	for i, spec := range strings.Split(*cases, ",") {
 		p := generate(spec, *seed)
 		e := experiment{problem: p, ref: p.reference(), stats: make(map[string]info), names: strings.Split(*names, ",")}
@@ -176,7 +186,7 @@ func main() {
 		totals := map[string]float64{}
 		sched.Run(e.methods, func(v single.Sample) {
 			s := e.stats[v.Method]
-			out.Add(v, spec, *seed, sched.Seed, *span, *radius, s.bytes, s.scratch, s.products, s.adds, s.left, s.right, s.abs, s.scaled, s.lower, s.certified)
+			out.Add(v, spec, *seed, sched.Seed, *span, *radius, s.bytes, s.scratch, s.products, s.adds, s.left, s.right, s.abs, s.scaled, s.lower, s.certified, s.retained, s.route, s.grid)
 			totals[v.Method] += float64(v.Wall) / float64(v.Reps)
 		})
 		out.Flush()
