@@ -1,0 +1,4 @@
+suite,case,samples,elapsed_ms,process_med,thread_med,cpu_flags,thread_flags,drift_flags
+prepare,q11-384x1280@4,520,26964.1241,1.00035275,0.999949561,0,0,3
+prepare,down23-384x4480@4,520,85300.2536,1.00035105,0.999965613,0,0,0
+prepare,mnist-1024x784@4,520,27809.1359,1.00033294,0.999948096,0,0,2
