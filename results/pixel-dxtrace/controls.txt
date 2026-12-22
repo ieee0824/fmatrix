@@ -1,0 +1,6 @@
+dx-head512 ordered FP32 exact, FP64 gate failures=0, diagnostic only
+dx-head768 ordered FP32 exact, FP64 gate failures=2, diagnostic only
+device_us 8810.500 to 8833.500 (+0.2611%)
+cycles 6167815.500 to 6183887.000 (+0.2606%)
+l1d_miss 53159.000 to 53450.500 (+0.5484%)
+10 verified results, 60 timed products, 0 retries
