@@ -33,6 +33,7 @@ func (p problem) stream(names []string, count int) ([]streamMethod, int) {
 	// original product shortcuts cannot verify a replacement operand.
 	p.kind = "rhs-" + p.kind
 	p.windows = nil
+	p.bins = nil
 	domain := residual.Grid{Exponent: 0, Units: 127}
 	pool := make([]float32, k*n*count)
 	rng := rand.New(rand.NewPCG(p.seed, 0x5771))

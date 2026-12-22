@@ -2,6 +2,15 @@
 
 package residual
 
+// BenchmarkShift exposes exactly the same row addition kernel for a
+// sparse incidence baseline in the comparison binary.
+func BenchmarkShift(dst, base []float32, x float32) {
+	if len(dst) != len(base) {
+		panic(ErrShape)
+	}
+	addScalar(dst, base, x)
+}
+
 // MulGeneric keeps the original scalar or wide loop in a benchmark
 // binary for paired measurements of narrow right operands.
 func (l Left) MulGeneric(c, b []float32, n int) {

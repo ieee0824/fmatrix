@@ -15,6 +15,7 @@ type problem struct {
 	a, b, c []float32
 	seed    uint64
 	windows *fixture.Windows
+	bins    *fixture.Windows
 	// Small integer fixtures and their transformed terms stay exact.
 	integer bool
 }
@@ -46,6 +47,10 @@ func generate(spec string, seed uint64) problem {
 		panic("fixture too large")
 	}
 	p := problem{kind: kind, m: m, k: k, n: n, c: make([]float32, m*n), seed: seed, integer: true}
+	if suffix, ok := strings.CutPrefix(kind, "bins"); ok {
+		p.presence(suffix)
+		return p
+	}
 	if suffix, ok := strings.CutPrefix(kind, "college-"); ok {
 		cut, err := strconv.Atoi(suffix)
 		if err != nil || m*n > 1<<24 {
@@ -187,6 +192,9 @@ type reference struct {
 }
 
 func (p problem) reference() reference {
+	if p.bins != nil {
+		return p.binReference()
+	}
 	if strings.HasPrefix(p.kind, "pulse") {
 		return p.pulseReference()
 	}

@@ -85,6 +85,7 @@ func (e *experiment) setup(radius, span int) {
 	e.stateProducts()
 	e.twoStates()
 	e.directCenter()
+	e.compareSets()
 	e.ordered()
 	e.add("go", func() { fm.Mul(c, a, b, m, k, n) }, dense, 0)
 	e.add("blocked", func() { fm.Blocked(c, a, b, m, k, n) }, dense, 0)
