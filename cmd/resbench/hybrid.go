@@ -118,3 +118,51 @@ func (e *experiment) mixedProducts() {
 		}
 	}
 }
+
+func (e *experiment) stateProducts() {
+	if !e.want("state", "state-dense", "state-first", "state-cert") {
+		return
+	}
+	build := func() (*residual.Baseline, *residual.Hybrid) {
+		p, err := residual.EncodeBaseline(e.a, e.m, e.k)
+		if err != nil {
+			panic(err)
+		}
+		h, err := residual.EncodeHybrid(e.b, e.k, e.n)
+		if err != nil {
+			panic(err)
+		}
+		return p, h
+	}
+	p, h := build()
+	x, y := make([]float32, len(e.a)), make([]float32, len(e.b))
+	p.Unpack(x)
+	h.Unpack(y)
+	if !slices.Equal(x, e.a) || !slices.Equal(y, e.b) {
+		panic("state unpack mismatch")
+	}
+	w := make([]float32, e.n)
+	exact := p.ProductGrid(h).Exact()
+	s := info{bytes: p.Bytes() + h.Bytes(), scratch: int64(4 * e.n), products: p.Products(h), grid: fmt.Sprint(exact), left: p.Changes() + p.Corrections(), right: h.Values(),
+		changes: p.Changes(), corrections: p.Corrections(), fallbackCols: p.FallbackColumns()}
+	e.add("state", func() { p.MulHybrid(e.c, h, w) }, s, 0)
+	d := s
+	d.bytes = p.Bytes() + int64(4*len(e.b))
+	d.right = len(e.b)
+	d.products = int64(d.left) * int64(e.n)
+	e.add("state-dense", func() { p.Mul(e.c, e.b, w, e.n) }, d, 0)
+	first := func(check bool) {
+		q, r := build()
+		if check && !q.ProductGrid(r).Exact() {
+			panic("missing state certificate")
+		}
+		q.MulHybrid(e.c, r, make([]float32, e.n))
+	}
+	if e.want("state-first", "state-cert") {
+		limit := batchCap(func() { first(false) })
+		e.add("state-first", func() { first(false) }, s, limit)
+		if exact {
+			e.add("state-cert", func() { first(true) }, s, limit)
+		}
+	}
+}

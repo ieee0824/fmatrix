@@ -126,6 +126,10 @@ func (h *Hybrid) ProductGrid(l Left) Grid {
 	for i, t := range l.data.index {
 		mass[t].term(l.data.value[i])
 	}
+	return h.grid(mass)
+}
+
+func (h *Hybrid) grid(mass []Grid) Grid {
 	var total Grid
 	for t, r := range h.rows {
 		x := mass[t]

@@ -17,13 +17,14 @@ import (
 )
 
 type info struct {
-	bytes, scratch, products, adds int64
-	left, right                    int
-	abs, scaled                    float64
-	lower                          int64
-	certified                      bool
-	retained                       int64
-	route, grid                    string
+	bytes, scratch, products, adds     int64
+	left, right                        int
+	abs, scaled                        float64
+	lower                              int64
+	certified                          bool
+	retained                           int64
+	route, grid                        string
+	changes, corrections, fallbackCols int
 }
 
 type experiment struct {
@@ -81,6 +82,7 @@ func (e *experiment) setup(radius, span int) {
 	e.leftOnly()
 	e.events()
 	e.mixedProducts()
+	e.stateProducts()
 	e.ordered()
 	e.add("go", func() { fm.Mul(c, a, b, m, k, n) }, dense, 0)
 	e.add("blocked", func() { fm.Blocked(c, a, b, m, k, n) }, dense, 0)
@@ -181,7 +183,7 @@ func main() {
 	probe := flag.Duration("probe", time.Millisecond, "target time for each independent reference probe")
 	flag.Parse()
 	defer single.Start()()
-	out := single.NewOutput(os.Stdout, "case", "seed", "order_seed", "span", "radius", "input_bytes", "scratch_bytes", "products", "restore_adds", "left_nnz", "right_nnz", "max_abs", "max_scaled", "lower_bound", "certified", "retained_bytes", "route", "fp_exact")
+	out := single.NewOutput(os.Stdout, "case", "seed", "order_seed", "span", "radius", "input_bytes", "scratch_bytes", "products", "restore_adds", "left_nnz", "right_nnz", "max_abs", "max_scaled", "lower_bound", "certified", "retained_bytes", "route", "fp_exact", "state_changes", "corrections", "fallback_columns")
 	for i, spec := range strings.Split(*cases, ",") {
 		p := generate(spec, *seed)
 		e := experiment{problem: p, ref: p.reference(), stats: make(map[string]info), names: strings.Split(*names, ",")}
@@ -196,7 +198,7 @@ func main() {
 		totals := map[string]float64{}
 		sched.Run(e.methods, func(v single.Sample) {
 			s := e.stats[v.Method]
-			out.Add(v, spec, *seed, sched.Seed, *span, *radius, s.bytes, s.scratch, s.products, s.adds, s.left, s.right, s.abs, s.scaled, s.lower, s.certified, s.retained, s.route, s.grid)
+			out.Add(v, spec, *seed, sched.Seed, *span, *radius, s.bytes, s.scratch, s.products, s.adds, s.left, s.right, s.abs, s.scaled, s.lower, s.certified, s.retained, s.route, s.grid, s.changes, s.corrections, s.fallbackCols)
 			totals[v.Method] += float64(v.Wall) / float64(v.Reps)
 		})
 		out.Flush()
