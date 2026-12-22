@@ -1,6 +1,6 @@
 # 行の中で区切り、整数の積に倍率を掛ける
 
-[桁と内積](LOWBIT.md) · [表の番号と例外](INDEX.md) · [記号をまとめたrANS](ENTROPY.md) · [実装](../lowbit/scaled.go)
+[公開33条件の結果](SCALES_RESULTS.md) · [区間の幅の選択](BLOCKQUANT.md) · [桁と内積](LOWBIT.md) · [表の番号と例外](INDEX.md) · [記号をまとめたrANS](ENTROPY.md) · [実装](../lowbit/scaled.go)
 
 行番号を $i$、列の区間を $I_g$ とする。与えられた小整数の行列 $Q$、倍率 $s_{ig}$、符号付き8ビットの列 $x$ から、次の積を計算する。
 
