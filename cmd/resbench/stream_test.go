@@ -13,7 +13,7 @@ import (
 func TestStream(t *testing.T) {
 	for _, name := range []string{"step:8", "mix1:25x29x1", "walk:29x17x3", "diagonal:19x33x9"} {
 		p := generate(name, 481)
-		names := strings.Split("go,one,state,one-checked,state-checked,spmm,prepare-one,prepare-state", ",")
+		names := strings.Split("go,one,state,one-checked,state-checked,spmm,prepare-one,prepare-state,one-total,one-total-checked,state-total,state-total-checked", ",")
 		ms, n := p.stream(names, 5)
 		if len(ms) != len(names) || n != p.k*p.n*5*4 {
 			t.Fatal("wrong pool", name)

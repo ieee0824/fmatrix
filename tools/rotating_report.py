@@ -32,6 +32,10 @@ def report(suite, key, group):
         "state": (*refs, "state-wide", "one"),
         "one-checked": (*refs, "one"),
         "state-checked": (*refs, "state", "one-checked"),
+        "one-total": (*refs, "one"),
+        "state-total": (*refs, "state", "one-total"),
+        "one-total-checked": (*refs, "one-total"),
+        "state-total-checked": (*refs, "state-total", "one-total-checked"),
         "blas-call": ("blas",),
         "spmm": ("blas", "gemv", "spmm-wide"),
         "gemv": ("blas",),
@@ -45,7 +49,7 @@ def report(suite, key, group):
             stats = ratio_stats(group, name, base)
             prep = "prepare-" + name.split("-")[0]
             setup, typical, worst = "", "", ""
-            if prep in methods and base in ("blas", "gemv"):
+            if prep in methods and "-total" not in name and base in ("blas", "gemv"):
                 count = range(stats["pairs"])
                 init = [pair_time(group, i, prep) for i in count]
                 costs = [crossover(init[i], pair_time(group, i, name),

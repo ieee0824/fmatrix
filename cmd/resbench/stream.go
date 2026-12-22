@@ -113,6 +113,36 @@ func (p problem) stream(names []string, count int) ([]streamMethod, int) {
 		s.grid = "true"
 		methods = append(methods, streamMethod{single.Method{Name: name, Run: run, Cap: batchCap(run)}, s, peak, nil})
 	}
+	// Rebuild the factor from the dense left input exactly once per
+	// complete cycle. The timer covers certification, allocation and
+	// all count products. A separate verification visits every right
+	// operand, including those whose outputs the next call overwrites.
+	total := func(name string, build func() func([]float32), s info, peak residual.Grid) {
+		for _, scan := range []bool{false, true} {
+			label := name + "-total"
+			if scan {
+				label += "-checked"
+			}
+			if !slices.Contains(names, label) {
+				continue
+			}
+			factory := func() func([]float32) {
+				f := build()
+				if scan {
+					return checked(f)
+				}
+				return f
+			}
+			run := func() {
+				f := factory()
+				for q := range count {
+					f(pool[q*k*n : (q+1)*k*n])
+				}
+			}
+			s.route, s.grid = label, "true"
+			methods = append(methods, streamMethod{single.Method{Name: label, Run: run, Cap: batchCap(run)}, s, peak, factory()})
+		}
+	}
 	if single.BLASSequence != nil {
 		f := func(b []float32) { single.SGEMM(c, a, b, m, k, n, k) }
 		add("blas", f, dense, residual.Grid{}, false)
@@ -150,6 +180,13 @@ func (p problem) stream(names []string, count int) ([]streamMethod, int) {
 	}
 	l := makeLeft()
 	s, g := use(l, "one")
+	total("one", func() func([]float32) {
+		q := makeLeft()
+		if !q.PeakGrid().ExactWith(domain) {
+			panic("no path proof")
+		}
+		return func(x []float32) { q.Mul(c, x, n) }
+	}, s, g)
 	prep("prepare-one", func() {
 		q := makeLeft()
 		if !q.PeakGrid().ExactWith(domain) {
@@ -157,7 +194,7 @@ func (p problem) stream(names []string, count int) ([]streamMethod, int) {
 		}
 		runtime.KeepAlive(q)
 	}, s, g)
-	if slices.Contains(names, "state") || slices.Contains(names, "state-checked") || slices.Contains(names, "prepare-state") || slices.Contains(names, "state-wide") {
+	if slices.ContainsFunc(names, func(s string) bool { return strings.HasPrefix(s, "state") || s == "prepare-state" }) {
 		b := makeState(l)
 		x := make([]float32, len(a))
 		b.Unpack(x)
@@ -170,6 +207,14 @@ func (p problem) stream(names []string, count int) ([]streamMethod, int) {
 		work := make([]float32, n)
 		u := b.PeakGrid()
 		do := func(x []float32) { b.Mul(c, x, work, n) }
+		total("state", func() func([]float32) {
+			q := makeState(makeLeft())
+			if !q.PeakGrid().ExactWith(domain) {
+				panic("no state proof")
+			}
+			w := make([]float32, n)
+			return func(x []float32) { q.Mul(c, x, w, n) }
+		}, d, u)
 		add("state", do, d, u, true)
 		add("state-checked", checked(do), d, u, true)
 		if wide, ok := any(b).(interface {

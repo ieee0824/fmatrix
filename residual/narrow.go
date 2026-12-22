@@ -83,14 +83,32 @@ func (p *Baseline) narrow(c, b []float32, n int) {
 
 func (l Left) narrow(c, b []float32, n int) {
 	s := &l.data
+	var prev lanes
+	var last int32
 	for pos := range l.m {
 		i := s.vertex(pos)
+		first, end, link := s.offset[i], s.offset[i+1], s.parent[i]
+		out := c[i*n : (i+1)*n]
+		// A single change to the immediately preceding live result
+		// needs no reload and no addition of a zero partial sum.
+		if link == last && first+1 == end {
+			t := int(s.index[first]) * n
+			prev.add(s.value[first], b[t:t+n])
+			prev.store(out)
+			last = int32(i + 1)
+			continue
+		}
 		var v lanes
-		for h := s.offset[i]; h < s.offset[i+1]; h++ {
+		for h := first; h < end; h++ {
 			t := int(s.index[h]) * n
 			v.add(s.value[h], b[t:t+n])
 		}
-		if link := s.parent[i]; link != 0 {
+		if link == last {
+			v.a += prev.a
+			v.b += prev.b
+			v.c += prev.c
+			v.d += prev.d
+		} else if link != 0 {
 			sign := float32(1)
 			if link < 0 {
 				sign = -1
@@ -99,6 +117,7 @@ func (l Left) narrow(c, b []float32, n int) {
 			t := (int(link) - 1) * n
 			v.add(sign, c[t:t+n])
 		}
-		v.store(c[i*n : (i+1)*n])
+		v.store(out)
+		prev, last = v, int32(i+1)
 	}
 }
