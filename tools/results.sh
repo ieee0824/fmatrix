@@ -88,12 +88,12 @@ python3 tools/device_repeat.py >"$out/v28-device-repeat.csv"
 python3 tools/device_repeat.py --summary >"$out/v28-device-range.csv"
 python3 tools/ref_trial.py audit >"$out/v29-reference.csv" 2>"$out/v29-reference-controls.txt"
 python3 tools/kernel_trial.py audit >"$out/v29-left.csv" 2>"$out/v29-left-controls.txt"
-for series in ref mv int depth hints lanes rows sides output slab1 slab2 wiring short outpack grad dwhead dxtrace block more bhead a16 sum sumform stream4 stream8 six; do
+for series in ref mv int depth hints lanes rows sides output slab1 slab2 wiring short outpack grad dwhead dxtrace block more bhead a16 sum sumform stream4 stream8 six pair6; do
  python3 tools/pixel/trial.py "$series" audit >"$out/pixel-$series.csv" 2>"$out/pixel-$series-controls.txt"
 done
 python3 tools/pixel/trial.py grad audit --minus-retry-pair >"$out/pixel-grad-clean.csv" 2>"$out/pixel-grad-clean-controls.txt"
 python3 tools/pixel/trial.py sum audit --minus-retry-pair >"$out/pixel-sum-clean.csv" 2>"$out/pixel-sum-clean-controls.txt"
-for series in early length stages cost8 cost64 fit64 stream cache8 cache64 six32 six64 combine phases phase8; do
+for series in early length stages cost8 cost64 fit64 stream cache8 cache64 six32 six64 combine phases phase8 duo; do
  python3 tools/pixel/wm_trial.py "$series" audit >"$out/wm-$series.csv" 2>"$out/wm-$series-controls.txt"
 done
 python3 tools/pixel/stages.py phases --control combine >"$out/wm-phases-breakdown.csv"
