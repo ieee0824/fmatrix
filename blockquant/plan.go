@@ -1,6 +1,7 @@
 package blockquant
 
 import (
+	"errors"
 	"fmatrix/lowbit"
 	"math"
 	"math/bits"
@@ -117,38 +118,98 @@ func Partition(x []float32, m, k, minimum, budget int, fit Fit) (*Plan, error) {
 	return plans[0], nil
 }
 
-// Frontier evaluates the interval costs and builds the cost tables once
-// for a list of budgets. Each returned plan owns its digits and intervals.
-// Results have the same order as budgets.
-func Frontier(x []float32, m, k, minimum int, budgets []int, fit Fit) ([]*Plan, error) {
+// Analysis holds the cuts up to a total limit. It shares the input
+// during offline optimization. Do not modify x until the last query.
+// The resulting Plan and packed operator do not reference the analysis.
+type Analysis struct {
+	p     *problem
+	root  *node
+	limit int
+}
+
+// Analyze fits each interval once and builds the table shared by
+// both storage-constrained and error-constrained queries.
+func Analyze(x []float32, m, k, minimum, limit int, fit Fit) (*Analysis, error) {
 	p, err := prepare(x, m, k, minimum, fit)
 	if err != nil {
 		return nil, err
 	}
 	strips := (m-1)/8 + 1
+	if limit < strips {
+		return nil, lowbit.ErrShape
+	}
+	p.extra = min(limit, strips*((k-1)/minimum+1)) - strips
+	w := max(minimum, 1<<bits.Len(uint(k-1)))
+	root := p.forest(0, strips, w)
+	p.work = nil
+	return &Analysis{p, root, limit}, nil
+}
+
+func (a *Analysis) plan(i int) *Plan {
+	n := a.root.first + i
+	segments := a.root.appendTo(make([]lowbit.Segment, 0, n), n)
+	return a.p.encode(segments)
+}
+
+// AtMost minimizes squared error among all fitted cuts within budget.
+func (a *Analysis) AtMost(budget int) (*Plan, error) {
+	if budget < a.root.first || budget > a.limit {
+		return nil, lowbit.ErrShape
+	}
+	best := 0
+	for i, v := range a.root.err2[:min(len(a.root.err2), budget-a.root.first+1)] {
+		if v < a.root.err2[best] {
+			best = i
+		}
+	}
+	return a.plan(best), nil
+}
+
+var ErrUnattainable = errors.New("blockquant: no fitted cut meets the squared error target")
+
+// Within finds the smallest interval count meeting a bound on the
+// total squared error. The bound is checked on the actual encoded
+// digits with the same summation order as Plan.SquaredError.
+func (a *Analysis) Within(maxSquaredError float64) (*Plan, error) {
+	if !(maxSquaredError >= 0 && maxSquaredError <= math.MaxFloat64) {
+		return nil, ErrUnattainable
+	}
+	// Summing nonnegative squared residuals in two different trees
+	// has a small relative rounding envelope. Recheck near the edge.
+	rel := 8 * float64(len(a.p.x)) / (1 << 53)
+	for i, cost := range a.root.err2 {
+		if cost > maxSquaredError*(1+rel) {
+			continue
+		}
+		p := a.plan(i)
+		if p.SquaredError <= maxSquaredError {
+			return p, nil
+		}
+	}
+	return nil, ErrUnattainable
+}
+
+// Frontier evaluates the interval costs and builds the cost tables once
+// for a list of budgets. Each returned plan owns its digits and intervals.
+// Results have the same order as budgets.
+func Frontier(x []float32, m, k, minimum int, budgets []int, fit Fit) ([]*Plan, error) {
 	if len(budgets) == 0 {
 		return nil, lowbit.ErrShape
 	}
-	maximum := strips * ((k-1)/minimum + 1)
-	for _, budget := range budgets {
-		if budget < strips {
-			return nil, lowbit.ErrShape
-		}
-		p.extra = max(p.extra, min(budget, maximum)-strips)
+	limit := 0
+	for _, v := range budgets {
+		limit = max(limit, v)
 	}
-	w := max(minimum, 1<<bits.Len(uint(k-1)))
-	root := p.forest(0, strips, w)
+	a, err := Analyze(x, m, k, minimum, limit, fit)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]*Plan, len(budgets))
-	for j, budget := range budgets {
-		best := 0
-		for i, v := range root.err2[:min(len(root.err2), budget-strips+1)] {
-			if v < root.err2[best] {
-				best = i
-			}
+	for j, b := range budgets {
+		out[j], err = a.AtMost(b)
+		if err != nil {
+			return nil, err
 		}
-		count := root.first + best
-		segments := root.appendTo(make([]lowbit.Segment, 0, count), count)
-		out[j] = p.encode(segments)
 	}
 	return out, nil
 }

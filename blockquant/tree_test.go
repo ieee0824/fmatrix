@@ -198,3 +198,56 @@ func TestFrontier(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestWithinBound(t *testing.T) {
+	const m, k = 16, 128
+	x := make([]float32, m*k)
+	rng := rand.New(rand.NewPCG(987, 71))
+	for i := range x {
+		x[i] = float32(rng.NormFloat64())
+		if i%43 == 0 {
+			x[i] *= 10
+		}
+	}
+	for _, fit := range []Fit{LeastSquares, MaxAbs} {
+		c, err := Analyze(x, m, k, 16, 16, fit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		best := math.Inf(1)
+		for b := 2; b <= 16; b++ {
+			p, err := c.AtMost(b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if p.SquaredError >= best {
+				continue
+			}
+			best = p.SquaredError
+			match, err := c.Within(best)
+			if err != nil || len(match.Segments) != b || match.SquaredError > best {
+				t.Fatal(b, fit, err)
+			}
+			strict, err := c.Within(math.Nextafter(best, 0))
+			if err == nil && (len(strict.Segments) <= b || strict.SquaredError >= best) {
+				t.Fatal("accepted an excess")
+			}
+		}
+		for _, u := range []float64{-1, 0, math.NaN(), math.Inf(1)} {
+			if _, err := c.Within(u); err != ErrUnattainable {
+				t.Fatal("target", u, err)
+			}
+		}
+		for _, b := range []int{1, 17} {
+			if _, err := c.AtMost(b); err != lowbit.ErrShape {
+				t.Fatal("budget", b, err)
+			}
+		}
+	}
+	clear(x)
+	c, _ := Analyze(x, m, k, 16, 16, LeastSquares)
+	p, err := c.Within(0)
+	if err != nil || len(p.Segments) != 2 {
+		t.Fatal("exact zeros")
+	}
+}
