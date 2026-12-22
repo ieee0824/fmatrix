@@ -41,16 +41,17 @@ def schedule(study):
     cases = [(label, 1280) for label in ("q0", "q11", "q23", "head")]
     cases += [(label, k) for label in ("down0", "down11", "down23") for k in (4096, 4480)]
     cases.append(("mnist", 784))
-    if study != "allocation":
+    if study not in ("allocation","allocation-repeat"):
         raise ValueError("unknown study")
-    seed = 20270110
+    seed = 20270110 if study == "allocation" else 20270111
+    shuffle = 20272110 if study == "allocation" else 20274111
     for w in range(4):
         copy = list(cases)
-        random.Random(20272110+w).shuffle(copy)
+        random.Random(shuffle+w).shuffle(copy)
         for pos, (label, k) in enumerate(copy):
             m = 1024 if label == "mnist" else 384
             yield dict(window=w, position=pos, case=f"{label}-{m}x{k}@4",
-                       spec=f"{label}:{k}", seed=seed, order=20272110+(w+1)*100+pos,
+                       spec=f"{label}:{k}", seed=seed, order=shuffle+(w+1)*100+pos,
                        methods=METHODS)
 
 
