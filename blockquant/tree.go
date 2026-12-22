@@ -19,6 +19,10 @@ type node struct {
 
 func (p *problem) forest(first, n, w int) *node {
 	if n == 1 {
+		if p.ordered != nil {
+			v, _ := p.mergedTree(8*first, 0, w, p.extra)
+			return v
+		}
 		return p.tree(8*first, 0, w, p.extra)
 	}
 	a := p.forest(first, n/2, w)

@@ -28,6 +28,7 @@ type problem struct {
 	fit                  Fit
 	work                 []float32
 	sums                 []float64
+	ordered              []float32
 }
 
 func prepare(x []float32, m, k, minimum int, fit Fit) (*problem, error) {
@@ -134,6 +135,10 @@ type Analysis struct {
 // Analyze fits each interval once and builds the table shared by
 // both storage-constrained and error-constrained queries.
 func Analyze(x []float32, m, k, minimum, limit int, fit Fit) (*Analysis, error) {
+	return analyze(x, m, k, minimum, limit, fit, true)
+}
+
+func analyze(x []float32, m, k, minimum, limit int, fit Fit, merge bool) (*Analysis, error) {
 	p, err := prepare(x, m, k, minimum, fit)
 	if err != nil {
 		return nil, err
@@ -143,10 +148,14 @@ func Analyze(x []float32, m, k, minimum, limit int, fit Fit) (*Analysis, error) 
 		return nil, lowbit.ErrShape
 	}
 	p.extra = min(limit, strips*((k-1)/minimum+1)) - strips
+	if merge && fit == Chord && k > minimum && p.extra > 0 {
+		p.ordered = make([]float32, min(8, m)*k)
+	}
 	w := max(minimum, 1<<bits.Len(uint(k-1)))
 	root := p.forest(0, strips, w)
 	p.work = nil
 	p.sums = nil
+	p.ordered = nil
 	return &Analysis{p, root, limit}, nil
 }
 

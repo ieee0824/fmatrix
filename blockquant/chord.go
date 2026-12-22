@@ -1,6 +1,9 @@
 package blockquant
 
-import "math"
+import (
+	"math"
+	"math/bits"
+)
 
 // For a positive scale s, divide the reduction in squared error by s.
 // Every possible increment of one digit contributes the positive part
@@ -102,7 +105,9 @@ func chord(x []float32, sums []float64) float32 {
 		sums[i] = sums[i+1] + float64(x[i])
 	}
 	peak := float64(x[n-1])
-	c := search{x: x, sums: sums, left: max(32, n)}
+	// Cap evaluations at O(n/log(n+1)). Together with the linear
+	// fallback this bounds the work after sorting by O(n).
+	c := search{x: x, sums: sums, left: max(32, (4*n)/bits.Len(uint(n)))}
 	// Floating point comparisons near the bound should visit more
 	// nodes. The bound itself is a real-arithmetic identity.
 	c.slack = 256 * float64(n+1) / (1 << 53) * peak * sums[0]
