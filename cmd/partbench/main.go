@@ -14,8 +14,9 @@ import (
 )
 
 type metadata struct {
-	v     *candidate
-	bytes int64
+	v                 *candidate
+	bytes             int64
+	maxAbs, maxScaled float64
 }
 
 type trial struct {
@@ -47,7 +48,7 @@ func (p *trial) add(name string, v *candidate, bytes int64, run func([]float32, 
 			}
 		}
 	}})
-	p.info[name] = metadata{v, bytes}
+	p.info[name] = metadata{v: v, bytes: bytes}
 }
 
 var controls func(*trial, string) bool
@@ -62,6 +63,8 @@ func (p *problem) setup(names []string) *trial {
 			continue
 		}
 		switch name {
+		case "blas":
+			t.blas()
 		case "fixed32", "fixed512":
 			g := 512
 			if name == "fixed32" {
@@ -84,6 +87,15 @@ func (p *problem) setup(names []string) *trial {
 
 func (p *problem) quality(v *candidate) []any {
 	var widths [16]int
+	if v == nil {
+		zeros := 0
+		for _, x := range p.w {
+			if x == 0 {
+				zeros++
+			}
+		}
+		return []any{"blas", 0, 0, 0, 0, fmt.Sprint(widths[:]), 0, 0, 0, float64(zeros) / float64(len(p.w))}
+	}
 	start := 0
 	var shortest, longest int
 	shortest = p.k
@@ -99,7 +111,7 @@ func (p *problem) quality(v *candidate) []any {
 
 func main() {
 	cases := flag.String("cases", "q11:1280,down23:4480,mnist:784", "source:columns list")
-	methods := flag.String("methods", "fixed32,fixed512,peak512,peak,fit,half,double", "peak32,fit32,fit512 also available, or explicit/std32/std512 with benchcontrol")
+	methods := flag.String("methods", "fixed32,fixed512,peak512,peak,fit,half,double", "peak32,fit32,fit512,match32,match512,tight32,tight512 also available, or explicit/std32/std512/best32/best512 with benchcontrol, blas with accelerate")
 	count := flag.Int("rights", 4, "distinct vectors per cycle")
 	seed := flag.Uint64("seed", 541, "input seed")
 	order := flag.Uint64("order", 1421, "order seed")
@@ -108,6 +120,10 @@ func main() {
 	target := flag.Duration("target", 16*time.Millisecond, "target time per batch")
 	flag.Parse()
 	defer single.Start()()
+	if *prep != "" {
+		prepare(*cases, *count, *seed, single.Schedule{Pairs: *pairs, Seed: *order, Probe: *probe, Target: *target})
+		return
+	}
 	out := single.NewOutput(os.Stdout, "case", "seed", "order_seed", "input_bytes", "scratch_bytes", "retained_bytes", "left_bytes", "right_bytes", "macs", "max_abs", "max_scaled", "rights", "cycles", "dot_available", "plan", "budget", "segments", "shortest", "longest", "widths", "relative_w", "relative_y", "population_rms", "zero_fraction")
 	for j, spec := range strings.Split(*cases, ",") {
 		data := load(spec, *seed, *count)
@@ -125,7 +141,10 @@ func main() {
 			cycles := s.Reps
 			s.Reps *= p.count
 			b := int64(p.k)
-			fields := []any{p.name(), *seed, sch.Seed, r.bytes + b, 0, r.bytes + b*int64(p.count), r.bytes, b, p.m * p.k, 0, 0, p.count, cycles, lowbit.HasDot()}
+			if s.Method == "blas" {
+				b *= 4
+			}
+			fields := []any{p.name(), *seed, sch.Seed, r.bytes + b, 0, r.bytes + b*int64(p.count), r.bytes, b, p.m * p.k, r.maxAbs, r.maxScaled, p.count, cycles, lowbit.HasDot()}
 			out.Add(s, append(fields, quality[s.Method]...)...)
 		})
 		out.Flush()

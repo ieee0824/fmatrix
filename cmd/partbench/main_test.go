@@ -1,15 +1,20 @@
 package main
 
 import (
+	"fmatrix/internal/single"
 	"math"
 	"math/rand/v2"
 	"testing"
 )
 
 func TestOperators(t *testing.T) {
-	methods := []string{"fixed32", "fixed512", "peak32", "peak512", "fit32", "fit512", "peak", "fit", "half", "double"}
+	defer single.Start()()
+	methods := []string{"fixed32", "fixed512", "peak32", "peak512", "fit32", "fit512", "peak", "fit", "half", "double", "match32", "match512", "tight32", "tight512"}
 	if controls != nil {
-		methods = append(methods, "std32", "std512", "explicit")
+		methods = append(methods, "std32", "std512", "explicit", "best32", "best512")
+	}
+	if single.BLASBatch != nil {
+		methods = append(methods, "blas")
 	}
 	rng := rand.New(rand.NewPCG(711, 3456))
 	for _, k := range []int{16, 112, 784, 1280} {
@@ -24,7 +29,10 @@ func TestOperators(t *testing.T) {
 				t.Fatal("allocation", k, method.Name)
 			}
 			r := p.info[method.Name]
-			exp := m*k/2 + len(r.v.plan.Segments)*32
+			exp := 4 * m * k
+			if r.v != nil {
+				exp = m*k/2 + len(r.v.plan.Segments)*32
+			}
 			if method.Name == "explicit" {
 				exp += len(r.v.plan.Segments)
 			}
@@ -55,5 +63,27 @@ func TestPopulation(t *testing.T) {
 	}
 	if math.Abs(c.relRMS-math.Sqrt(delta/base)) > 1e-12 {
 		t.Fatal("non-zero input mean", c.relRMS)
+	}
+}
+
+func TestPreparation(t *testing.T) {
+	const m, k = 16, 112
+	rng := rand.New(rand.NewPCG(126, 824))
+	w := make([]float32, m*k)
+	for j := range w {
+		w[j] = float32(rng.NormFloat64())
+	}
+	p := newProblem("test", w, m, k, 122, 2)
+	v := p.candidates()
+	names := []string{"fit", "peak", "match32", "match512", "tight32", "tight512", "read-fit", "read-match32"}
+	if conventional != nil {
+		names = append(names, "std32", "std512", "best32", "best512")
+	}
+	for _, name := range names {
+		f := p.factory(name, v)
+		p.verify(&f)
+		if f.alloc == 0 {
+			t.Fatal(name)
+		}
 	}
 }

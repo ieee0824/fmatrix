@@ -170,9 +170,18 @@ func (p *problem) candidates() map[string]*candidate {
 	q := must(blockquant.Partition(p.w, p.m, p.k, 16, b, peak))
 	plans["peak"] = p.inspect("peak", b, q)
 	budgets := []int{max(strips, b/2), b, b * 2}
-	front := must(blockquant.Frontier(p.w, p.m, p.k, 16, budgets, fit))
+	limit := max(budgets[2], plans["peak32"].target)
+	analysis := must(blockquant.Analyze(p.w, p.m, p.k, 16, limit, fit))
 	for i, name := range []string{"half", "fit", "double"} {
-		plans[name] = p.inspect(name, budgets[i], front[i])
+		plans[name] = p.inspect(name, budgets[i], must(analysis.AtMost(budgets[i])))
+	}
+	for _, rule := range [][2]string{{"match32", "peak32"}, {"match512", "peak512"}, {"tight32", "fit32"}, {"tight512", "fit512"}} {
+		baseline := plans[rule[1]]
+		q := must(analysis.Within(baseline.plan.SquaredError))
+		if len(q.Segments) > baseline.target || q.SquaredError > baseline.plan.SquaredError {
+			panic("exceeded error or storage limit")
+		}
+		plans[rule[0]] = p.inspect(rule[0], baseline.target, q)
 	}
 	for _, names := range [][2]string{{"fit", "fit512"}, {"peak", "peak512"}, {"fit", "peak"}, {"fit32", "peak32"}, {"fit512", "peak512"}, {"double", "fit"}, {"fit", "half"}} {
 		if plans[names[0]].relW > plans[names[1]].relW*(1+1e-12) {
