@@ -199,7 +199,12 @@ func (s *side) bytes() int64 {
 }
 
 func encode(a, b []float32, m, k, n int, rows, cols forest) *Plan {
-	p := &Plan{m: m, k: k, n: n, left: compress(a, m, k, rows, false), right: compress(b, k, n, cols, true)}
+	return assemble(compress(a, m, k, rows, false), compress(b, k, n, cols, true), m, k, n)
+}
+
+func assemble(left, right side, m, k, n int) *Plan {
+	p := &Plan{m: m, k: k, n: n, left: left, right: right}
+	rows, cols := left.forest, right.forest
 	s := Stats{M: m, K: k, N: n, LeftNNZ: len(p.left.value), RightNNZ: len(p.right.value)}
 	for _, v := range rows.parent {
 		if v != 0 {

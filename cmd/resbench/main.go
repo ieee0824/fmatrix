@@ -45,7 +45,7 @@ func (e *experiment) add(name string, run func(), s info, cap int) {
 	if !e.want(name) {
 		return
 	}
-	if name != "prepare" && name != "search" {
+	if name != "prepare" && name != "search" && name != "scan" {
 		s.abs, s.scaled = e.check(e.ref, name, run)
 	}
 	e.stats[name] = s
@@ -68,6 +68,7 @@ func (e *experiment) verify(p *residual.Plan) {
 func (e *experiment) setup(radius, span int) {
 	a, b, c, m, k, n := e.a, e.b, e.c, e.m, e.k, e.n
 	dense := info{bytes: 4 * int64(len(a)+len(b)), products: int64(m) * int64(k) * int64(n)}
+	e.tryPaths(dense)
 	e.add("go", func() { fm.Mul(c, a, b, m, k, n) }, dense, 0)
 	e.add("blocked", func() { fm.Blocked(c, a, b, m, k, n) }, dense, 0)
 	e.add("gonum", func() { gonum.Implementation{}.Sgemm(blas.NoTrans, blas.NoTrans, m, n, k, 1, a, k, b, n, 0, c, n) }, dense, 0)
