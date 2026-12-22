@@ -1,0 +1,2 @@
+128 packed 8893.500 to 8900.500 us (+0.0787%), retries=0
+2228224 logits verified, 3072 timed steps

@@ -1,0 +1,9 @@
+SD=1 slot=0 generation=5 app=100244 CRC=29d39d72 sd_error=00000000 USB=1
+SD=1 slot=0 generation=5 app=100244 CRC=29d39d72 sd_error=00000000 USB=1
+SD=1 slot=0 generation=5 app=105108 CRC=e72a75f9 sd_error=00000000 USB=1
+SD=1 slot=0 generation=5 app=105108 CRC=e72a75f9 sd_error=00000000 USB=1
+SD=1 slot=0 generation=5 app=105108 CRC=e72a75f9 sd_error=00000000 USB=1
+mode=0 app=43 round trip 261.625µs device=8 us C= 7 10 15 22
+mode=1 app=43 round trip 240.75µs device=7 us C= 7 10 15 22
+mode=2 app=43 round trip 257.25µs device=16 us C= 7 10 15 22
+mode=3 app=43 round trip 295.5µs device=20 us C= 7 10 15 22
