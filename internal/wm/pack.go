@@ -26,7 +26,10 @@ const (
 	Half          = 128
 	Front         = 256
 	Route         = 512
-	Schedules     = Decode | Half | Front | Route
+	Quartic       = 1024
+	Reciprocal    = 2048
+	Shared        = Decode | Half | Front | Route
+	Schedules     = Shared | Quartic | Reciprocal
 )
 const (
 	Embedding = iota
@@ -52,7 +55,7 @@ func Select(name string) (Profile, error) {
 	method, schedule, _ := strings.Cut(name, "/")
 	base, kernel, combined := strings.Cut(schedule, "+")
 	if combined {
-		if base != "routed" && base != "shared" || kernel != "stream" && kernel != "wide" && !slices.Contains([]string{"twice", "linear", "literal", "duo", "literalduo", "line"}, kernel) {
+		if !slices.Contains([]string{"routed", "shared", "quartic", "reciprocal", "math", "mathfull"}, base) || kernel != "stream" && kernel != "wide" && !slices.Contains([]string{"twice", "linear", "literal", "duo", "literalduo", "line"}, kernel) {
 			return Profile{}, fmt.Errorf("unknown combined schedule %q", schedule)
 		}
 		schedule = base
@@ -79,7 +82,15 @@ func Select(name string) (Profile, error) {
 	case "routed":
 		p.Flags = Decode | Route | Front
 	case "shared":
-		p.Flags = Decode | Route | Front | Half
+		p.Flags = Shared
+	case "quartic":
+		p.Flags = Shared | Quartic
+	case "reciprocal":
+		p.Flags = Shared | Reciprocal
+	case "math":
+		p.Flags = Shared | Quartic | Reciprocal
+	case "mathfull":
+		p.Flags = Shared&^Half | Quartic | Reciprocal
 	case "original":
 		p.Flags = 0
 	case "trim":
@@ -151,6 +162,9 @@ func (p Profile) MinimumVersion() uint32 {
 	if p.Flags&^Decode != 0 {
 		v = 40
 	}
+	if p.Flags&^Shared != 0 {
+		v = 44
+	}
 	for _, id := range p.Kernel {
 		switch {
 		case id >= 116:
@@ -215,7 +229,7 @@ func addFloats(out []byte, w []float32) []byte {
 // Build stores only one representation for each tensor. The shared
 // embedding comes first; the firmware reads the exact same bytes both ways.
 func (p *Checkpoint) Build(profile Profile) (*Packed, error) {
-	if profile.Flags&^Schedules != 0 || (profile.Flags&Half != 0 && profile.Flags&Tiles == 0) {
+	if profile.Flags&^Schedules != 0 || (profile.Flags&(Half|Quartic|Reciprocal) != 0 && profile.Flags&Tiles == 0) {
 		return nil, fmt.Errorf("invalid schedule flags")
 	}
 	for _, id := range profile.Kernel {

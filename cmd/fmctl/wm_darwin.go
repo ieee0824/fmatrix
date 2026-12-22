@@ -21,7 +21,7 @@ import (
 var (
 	wmPhases     = flag.Bool("wm-phases", false, "include Zero stage timings on tiled W2 schedules (v42 or later)")
 	wmCheckpoint = flag.String("checkpoint", "", "Pixel A W2 second-qv checkpoint prefix (no suffix)")
-	wmProfile    = flag.String("profile", "fp32", "scalar, fp32, w8-dual, w8, w4, w4g32, w8g32 mixed, w4-l2, w4-fit, w8-fit, w4-16, w8-16, w4-fit16, w8-fit16 or w4g32-fit. Append /original for all visits or /decode for v36 tiled attention and short exp. Use /stream with row-scaled w4 and w8, or /wide with w8-16 on v39, or /shared for v40 compact W2 histories. v41 supports w6-16 or w6-fit16, v43 adds /shared+duo for W6A16 and /shared+line for W4A16")
+	wmProfile    = flag.String("profile", "fp32", "scalar, fp32, w8-dual, w8, w4, w4g32, w8g32 mixed, w4-l2, w4-fit, w8-fit, w4-16, w8-16, w4-fit16, w8-fit16 or w4g32-fit. Append /original for all visits or /decode for v36 tiled attention and short exp. Use /stream with row-scaled w4 and w8, or /wide with w8-16 on v39, or /shared for v40 compact W2 histories. v41 supports w6-16 or w6-fit16, v43 adds /shared+duo for W6A16 and /shared+line for W4A16. v44 /math combines a 256-entry exponential table with shared double reciprocals")
 	wmPrompt     = flag.String("prompt", "", "nonempty UTF-8 prefix for wm or wm-plan")
 	wmGenerate   = flag.Int("generate", 1, "greedy tokens to generate, within the 64-position context")
 	wmCorpus     = flag.String("wm-input", "", "one prefix per line for wm-bench, wm-bench-plan or wm-plan")

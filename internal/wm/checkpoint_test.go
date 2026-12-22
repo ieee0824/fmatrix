@@ -196,7 +196,7 @@ func TestCombinedSchedule(t *testing.T) {
 }
 
 func TestMinimumVersion(t *testing.T) {
-	cases := map[string]uint32{"fp32": 33, "w8/decode": 36, "w8-16": 38, "w8-16/wide": 39, "w8-16/shared+wide": 40, "w6-16/shared+twice": 41, "w6-fit16/routed+duo": 43, "w4-fit16/shared+line": 43, "w6-16/literalduo": 43}
+	cases := map[string]uint32{"fp32": 33, "w8/decode": 36, "w8-16": 38, "w8-16/wide": 39, "w8-16/shared+wide": 40, "w6-16/shared+twice": 41, "w6-fit16/routed+duo": 43, "w4-fit16/shared+line": 43, "w6-16/literalduo": 43, "fp32/math": 44, "w4-16/mathfull+line": 44, "w8-16/reciprocal+wide": 44, "w6-16/quartic+duo": 44}
 	for k, v := range cases {
 		p, e := Select(k)
 		if e != nil || p.MinimumVersion() != v {

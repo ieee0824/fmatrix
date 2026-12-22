@@ -23,6 +23,8 @@ enum {
   WM_HALF = 128,
   WM_FRONT = 256,
   WM_ROUTE = 512,
+  WM_QUARTIC = 1024,
+  WM_RECIP = 2048,
   WM_EMB = 0,
   WM_Q,
   WM_OUT,
@@ -77,7 +79,8 @@ static wm_matrix wm_take_projection(const byte **cursor, u32 op, u32 m, u32 k) {
   return w;
 }
 static int wm_open(wm_model *m, const u32 *x, u32 len) {
-  if (len < 64 || x[0] != WM_OP || !x[1] || x[1] > WM_LEN || x[2] > 1023 || ((x[2] & WM_HALF) && !(x[2] & WM_TILES)) || !x[3] || x[3] > x[1] ||
+  if (len < 64 || x[0] != WM_OP || !x[1] || x[1] > WM_LEN || x[2] > 4095 ||
+      ((x[2] & (WM_HALF|WM_QUARTIC|WM_RECIP)) && !(x[2] & WM_TILES)) || !x[3] || x[3] > x[1] ||
       !x[4] || x[4] > 8 || x[5] > 4 || (x[5] >= 3 && (!(x[2] & WM_TILES) || x[4] != 1)) || x[6] != WM_MAGIC || x[14] || x[15])
     return 0;
   const u32 *kind = x + 8;
@@ -234,8 +237,21 @@ static double wm_exp(float a) {
 }
 
 #include "wm_exp.h"
+#include "wm_quartic.h"
 static inline double wm_exp_eval(float a, u32 flags) {
+  if (flags & WM_QUARTIC)
+    return wm_exp_quartic(a);
   return flags & WM_TABLE ? wm_exp_short(a) : wm_exp(a);
+}
+static inline void wm_normalize(float *p, u32 n, float sum, u32 flags) {
+  if (flags & WM_RECIP) {
+    double inv = 1.0/(double)sum;
+    for (u32 i=0; i<n; i++)
+      p[i] = wm_ratio(p[i], sum, inv);
+  } else {
+    for (u32 i=0; i<n; i++)
+      p[i] /= sum;
+  }
 }
 #include "wm_tiles.h"
 #include "wm_parity.h"

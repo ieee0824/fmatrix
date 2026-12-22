@@ -49,8 +49,7 @@ static void wm_tiled_attention(float *out, const float *q, const wm_history *his
         sum += p;
         scores[i] = (float)p;
       }
-      for (u32 i = 0; i < n; i++)
-        scores[i] /= (float)sum;
+      wm_normalize(scores, n, (float)sum, flags);
       for (u32 i = n; i < padded; i++)
         scores[i] = 0;
     }
