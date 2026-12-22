@@ -23,7 +23,7 @@ func (p *trial) indexes(l *lowbit.Left, r []*lowbit.Right) {
 	for _, name := range p.names {
 		bits := 0
 		switch name {
-		case "idx", "idxgo", "idxall", "idxstrip":
+		case "idx", "idxgo", "idxall", "idxstrip", "idxrows":
 		case "idx1", "idx2", "idx3", "idx4", "idx5", "idx6", "idx7":
 			bits, _ = strconv.Atoi(name[3:])
 		default:
@@ -32,12 +32,22 @@ func (p *trial) indexes(l *lowbit.Left, r []*lowbit.Right) {
 		if name == "idxgo" && goIndex == nil {
 			continue
 		}
-		e, err := l.Index(bits)
+		var e *lowbit.IndexedLeft
+		var err error
+		if name == "idxrows" {
+			e, err = l.IndexRows()
+		} else {
+			e, err = l.Index(bits)
+		}
 		if err != nil {
 			panic(err)
 		}
 		bits, n := e.Encoding()
-		p.index[name] = indexSize{bits, n, "01234567"}
+		var order [8]byte
+		for j, v := range e.RowOrder() {
+			order[j] = '0' + v
+		}
+		p.index[name] = indexSize{bits, n, string(order[:])}
 		one := e.WorkBytes()
 		use := 0
 		if one != 0 {

@@ -17,6 +17,7 @@ type IndexedLeft struct {
 	table   []int8
 	code    []byte
 	literal []int8
+	order   []uint8
 }
 
 // The padding allows a 16-byte read even after the last exception.
@@ -26,7 +27,10 @@ const literalGuard = 16
 type byteCounts [256]int
 
 func (count *byteCounts) order() []int8 {
-	v := make([]int8, 0, len(count))
+	return count.ordered(make([]int8, 0, len(count)))
+}
+
+func (count *byteCounts) ordered(v []int8) []int8 {
 	for i, n := range count {
 		if n > 0 {
 			v = append(v, int8(i))
@@ -95,9 +99,13 @@ func (l *Left) Index(bits int) (*IndexedLeft, error) {
 	}
 	order := cnt.order()
 	plan := cnt.choose(len(l.data), order, bits)
+	return l.buildIndex(plan, order, nil), nil
+}
+
+func (l *Left) buildIndex(plan indexPlan, order []int8, perm []uint8) *IndexedLeft {
 	p := &IndexedLeft{layout: *l, bits: plan.bits}
 	if p.bits == 8 {
-		return p, nil
+		return p
 	}
 	p.layout.data = nil
 	p.table = make([]int8, 1<<p.bits)
@@ -107,24 +115,38 @@ func (l *Left) Index(bits int) (*IndexedLeft, error) {
 	if plan.literals > 0 {
 		p.literal = make([]int8, plan.literals+literalGuard)
 		start = 1
-		pos := 0
-		var covered [256]bool
-		for _, x := range order[:plan.direct] {
-			covered[uint8(x)] = true
-		}
-		for _, x := range l.data {
-			if !covered[uint8(x)] {
-				p.literal[pos] = x
-				pos++
-			}
-		}
 	}
 	for i, x := range order[:plan.direct] {
 		p.table[start+i] = x
 		inverse[uint8(x)] = byte(start + i)
 	}
-	packIndex(p.code, l.data, &inverse, p.bits)
-	return p, nil
+	pos := 0
+	encode := func(offset int, src []int8) {
+		if start != 0 {
+			for _, x := range src {
+				if inverse[uint8(x)] == 0 {
+					p.literal[pos] = x
+					pos++
+				}
+			}
+		}
+		packIndex(p.code[offset/8*p.bits:], src, &inverse, p.bits)
+	}
+	if perm == nil {
+		encode(0, l.data)
+	} else {
+		p.order = make([]uint8, 8)
+		copy(p.order, perm)
+		p.layout.sum = make([]int32, l.m)
+		copy(p.layout.sum, l.sum)
+		for i := 0; i+8 <= l.m; i += 8 {
+			for j, r := range perm {
+				p.layout.sum[i+j] = l.sum[i+int(r)]
+			}
+		}
+		l.permutePacked(perm, encode)
+	}
+	return p
 }
 
 // In a complete block, lane i stores the codes of bytes i, i+16,
@@ -157,7 +179,7 @@ func (p *IndexedLeft) Encoding() (int, int) { return p.bits, max(0, len(p.litera
 // Bytes counts all input buffers, including the translation table,
 // guard bytes, padded lanes and row sums. It excludes Go headers.
 func (p *IndexedLeft) Bytes() int64 {
-	return p.layout.Bytes() + int64(len(p.table)) + int64(len(p.code)) + int64(len(p.literal))
+	return p.layout.Bytes() + int64(len(p.table)) + int64(len(p.code)) + int64(len(p.literal)) + int64(len(p.order))
 }
 
 func (p *IndexedLeft) packedSize() int {

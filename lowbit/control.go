@@ -10,7 +10,11 @@ func (p *IndexedLeft) MulGoIndex(c []int32, b *Right, work []int8) error {
 		return p.layout.Mul(c, b)
 	}
 	d := p.cursor()
-	return p.layout.panels(c, b, work, p.WorkBytes(), d.decodeGo)
+	if err := p.layout.panels(c, b, work, p.WorkBytes(), d.decodeGo); err != nil {
+		return err
+	}
+	p.restore(c, b.n)
+	return nil
 }
 
 // CompressLanes varies the parallelism in the paired experiments.

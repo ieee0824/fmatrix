@@ -11,6 +11,7 @@ func TestEntropyFixtures(t *testing.T) {
 		names = append(names, "ans4go", "ans8go", "ans4wide", "ans8wide", "ans4sixteen", "ans8sixteen", "idxgo")
 	}
 	var right []int8
+	names = append(names, "idxrows")
 	var same *trial
 	for _, name := range []string{"uniform", "bell", "narrow", "coupled", "adjacent"} {
 		p := inputTrial("64x128x3", 4, 8, 2, names, 671, name)

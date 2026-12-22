@@ -9,8 +9,10 @@ from residual_report import audit, save
 from single import collect, ratio_stats
 
 REFS = {
+    "idxrows": ("idx", "ans4sixteen", "ans8sixteen", "prefix", "bytes"),
     "idx": ("ans4sixteen", "ans8sixteen", "idxgo", "prefix", "bytes", "idxall", "idxstrip",
-            "idx4", "idx5", "idx6", "idx7"),
+            "idx3", "idx4", "idx5", "idx6", "idx7"),
+    "idx3": ("ans4sixteen", "prefix"),
     "idx4": ("ans4sixteen", "prefix"),
     "idx5": ("ans4sixteen", "prefix"),
     "idx6": ("ans4sixteen", "prefix"),
@@ -48,6 +50,8 @@ def indexed(name, r, m, k):
             raise ValueError("literals for raw data")
         return total+4*m, 0
     size = (total//8)*bits + (1 << bits) + (count+16 if count else 0)
+    if r["row_order"] != "01234567":
+        size += 8
     if not forced and size >= total:
         raise ValueError("automatic index expanded data")
     one = min(total, math.lcm(4*k, 128))
@@ -123,6 +127,10 @@ def check(key, group, simd=None):
             if tuple(int(r[f]) for f in fields) != (a,b,scratch,a+b,a+b*count):
                 raise ValueError("wrong byte accounting for "+name)
     if "idx" in lengths:
+        first = group[0,0]
+        if ("idxrows" in first and "idx" in first
+                and int(first["idxrows"]["left_bytes"]) > int(first["idx"]["left_bytes"])):
+            raise ValueError("pairing grew data")
         chosen = lengths["idx"][0]
         if "idx"+chosen in lengths and lengths["idx"+chosen] != lengths["idx"]:
             raise ValueError("forced table does not match automatic choice")
