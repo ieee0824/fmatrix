@@ -70,7 +70,14 @@ func (q *StateProduct) accumulate(dst, base, temp []float32, marks []uint64, x [
 	}
 	start := 0
 	var v float32
-	if len(x) == 1 {
+	if q.uniform {
+		for _, e := range x {
+			h := q.offset[e.j]
+			if h < q.split[e.j] {
+				v += float32(e.x * q.entries[h].x)
+			}
+		}
+	} else if len(x) == 1 {
 		e := x[0]
 		for _, r := range q.entries[q.offset[e.j]:q.split[e.j]] {
 			j := int(r.j)

@@ -167,8 +167,8 @@ func (p *Baseline) Corrections() int { return len(p.entries) - p.changes }
 // after an inexact difference. Zero certifies the event-count minimum.
 func (p *Baseline) FallbackColumns() int { return p.fallback }
 
-// Unpack restores all m*k input values. Persistent changes never
-// coincide with a correction at the same position.
+// Unpack restores all m*k input values. A constant center can have
+// both an initial update and an exception at the same position.
 func (p *Baseline) Unpack(a []float32) {
 	if len(a) != p.m*p.k {
 		panic(ErrShape)

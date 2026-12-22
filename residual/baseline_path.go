@@ -8,6 +8,10 @@ package residual
 // time and space are O(m+k+z) for z changes in the original path.
 // Columns whose new representation would round retain the old changes.
 func FromPath(l Left) (*Baseline, error) {
+	return fromPath(l, nil)
+}
+
+func fromPath(l Left, policy *fitPolicy) (*Baseline, error) {
 	m, k := l.m, l.k
 	if !size(m, k) {
 		return nil, ErrShape
@@ -47,7 +51,7 @@ func FromPath(l Left) (*Baseline, error) {
 		}
 		var fallback bool
 		var err error
-		log, fallback, err = f.append(log, stream[start:end], uint32(t))
+		log, fallback, err = policy.fit(&f, log, stream[start:end], uint32(t))
 		if err != nil {
 			return nil, err
 		}

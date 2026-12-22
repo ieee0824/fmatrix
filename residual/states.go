@@ -13,6 +13,7 @@ type StateProduct struct {
 	updates, fallback int
 	products          int64
 	mixed, wide       bool
+	uniform           bool // all persistent right changes occur at column zero
 }
 
 // Separate converts a pair of complete, ordered predecessor paths
@@ -21,12 +22,16 @@ type StateProduct struct {
 // is not a valid input. Any coordinate whose new deltas would round
 // keeps its original deltas. See FallbackColumns.
 func (p *Plan) Separate() (*StateProduct, error) {
+	return p.separate(nil)
+}
+
+func (p *Plan) separate(policy *fitPolicy) (*StateProduct, error) {
 	for j, v := range p.right.parent {
 		if int(v) != j {
 			return nil, ErrOptions
 		}
 	}
-	l, err := FromPath(p.Left())
+	l, err := fromPath(p.Left(), policy)
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +56,7 @@ func (p *Plan) Separate() (*StateProduct, error) {
 		for h := beg; h < end; h++ {
 			buf[h-beg] = entry{r.index[h], r.value[h]}
 		}
-		events, fallback, err := f.append(trace[:0], buf[:end-beg], uint32(t))
+		events, fallback, err := policy.fit(&f, trace[:0], buf[:end-beg], uint32(t))
 		if err != nil {
 			return nil, err
 		}
@@ -77,10 +82,20 @@ func (p *Plan) Separate() (*StateProduct, error) {
 	} else {
 		q.entries = append(make([]entry, 0, len(log)), log...)
 	}
+	q.uniform = true
+	for t, mid := range q.split {
+		if mid > q.offset[t] && q.entries[mid-1].j != 0 {
+			q.uniform = false
+			break
+		}
+	}
 	for i, mid := range l.split {
 		a, b := mid-l.offset[i], l.offset[i+1]-mid
 		q.mixed = q.mixed || a != 0 && b != 0
 		q.wide = q.wide || max(a, b) > 1
+	}
+	if q.uniform {
+		q.wide = false
 	}
 	for _, e := range l.entries {
 		q.products += int64(q.offset[e.j+1] - q.offset[e.j])
@@ -91,13 +106,17 @@ func (p *Plan) Separate() (*StateProduct, error) {
 // Left provides the same persistent factor for a changing dense right operand.
 func (q *StateProduct) Left() *Baseline { return q.left }
 
-// FallbackColumns counts inner coordinates with unmodified representation
-// across both inputs. Zero certifies minimal product count on this fixed
-// pair of state paths; positive counts may still attain that minimum.
+// FallbackColumns counts coordinates requiring a fallback on either
+// input. Zero certifies a minimum for the chosen topology (state paths
+// or fixed centers); positive counts may still attain that minimum.
 func (q *StateProduct) FallbackColumns() int { return q.left.fallback + q.fallback }
 
 // Products returns the exact number of scalar residual products.
 func (q *StateProduct) Products() int64 { return q.products }
+
+// ConstantRight reports whether the persistent part of B is constant
+// across columns. The point corrections may still vary arbitrarily.
+func (q *StateProduct) ConstantRight() bool { return q.uniform }
 
 // Counts returns the numbers of persistent and transient events on A and B.
 func (q *StateProduct) Counts() (leftChanges, leftPoints, rightChanges, rightPoints int) {
