@@ -299,6 +299,12 @@ func (p *SegmentedLeft) Explicit() *ExplicitSegments {
 func (q *ExplicitSegments) Bytes() int64                         { return q.base.Bytes() + int64(len(q.codes)) }
 func (q *ExplicitSegments) MulVec(dst []float32, x []int8) error { return q.base.mul(dst, x, q.codes) }
 
+// MulFull uses the whole packed byte and the upper digit at all lengths.
+// This keeps the previous control available after changing MulVec.
+func (p *SegmentedLeft) MulFull(dst []float32, x []int8) error {
+	return p.mul(dst, x, nil)
+}
+
 // MulShort uses the alternative lower-digit identity on groups up to
 // limit elements. Scaled lower products fit through 131072 columns.
 func (p *SegmentedLeft) MulShort(dst []float32, x []int8, limit int) error {
@@ -308,10 +314,7 @@ func (p *SegmentedLeft) MulShort(dst []float32, x []int8, limit int) error {
 	if limit < 0 || limit > 1<<17 || limit%16 != 0 {
 		return ErrRange
 	}
-	if p.shortNative(dst, x, limit) {
-		return nil
-	}
-	return p.MulVec(dst, x)
+	return p.apply(dst, x, nil, limit)
 }
 
 // ReferenceIndex selects the original four-shift literal scan while

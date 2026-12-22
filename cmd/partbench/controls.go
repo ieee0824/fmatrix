@@ -9,7 +9,12 @@ import (
 	"strings"
 )
 
+type allFull struct{ *lowbit.SegmentedLeft }
+
+func (p allFull) MulVec(dst []float32, x []int8) error { return p.MulFull(dst, x) }
+
 func init() {
+	original = func(p *lowbit.SegmentedLeft) operator { return allFull{p} }
 	separateSort = blockquant.SeparateSort
 	conventional = func(p *problem, q *blockquant.Plan, g int) operator {
 		l := must(lowbit.PackLeft(q.Digits, p.m, p.k, 4))

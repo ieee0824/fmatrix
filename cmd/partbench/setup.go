@@ -33,6 +33,10 @@ type factory struct {
 // binary record, never from a pre-fitted scale or an old search table.
 var conventional func(*problem, *blockquant.Plan, int) operator
 
+// The benchmark build preserves the pre-switch kernel for the
+// unsuffixed controls, including readback and end-to-end preparation.
+var original = func(p *lowbit.SegmentedLeft) operator { return p }
+
 func (p *problem) factory(name string, plans map[string]*candidate) factory {
 	if base, ok := strings.CutPrefix(name, "read-"); ok {
 		v := plans[base]
@@ -42,7 +46,7 @@ func (p *problem) factory(name string, plans map[string]*candidate) factory {
 		var data bytes.Buffer
 		n := must(must(v.plan.Pack()).WriteTo(&data))
 		return factory{plan: v, input: n, build: func() operator {
-			return must(lowbit.ReadSegments(bytes.NewReader(data.Bytes()), n-20))
+			return original(must(lowbit.ReadSegments(bytes.NewReader(data.Bytes()), n-20)))
 		}}
 	}
 	g := 512
@@ -71,13 +75,13 @@ func (p *problem) factory(name string, plans map[string]*candidate) factory {
 		}
 		return factory{plan: plans[name], input: n, build: func() operator {
 			u := must(blockquant.Partition(p.w, p.m, p.k, 16, target, fit))
-			return must(u.Pack())
+			return original(must(u.Pack()))
 		}}
 	case "match32", "match512", "tight32", "tight512":
 		return factory{plan: plans[name], input: n, build: func() operator {
 			bound := must(blockquant.Uniform(p.w, p.m, p.k, g, fit)).SquaredError
 			c := must(blockquant.Analyze(p.w, p.m, p.k, 16, target, p.solver))
-			return must(must(c.Within(bound)).Pack())
+			return original(must(must(c.Within(bound)).Pack()))
 		}}
 	default:
 		panic("unknown preparation " + name)

@@ -64,6 +64,12 @@ func verifySegments(t *testing.T, m, k int, width func(int, int) int) {
 	buf := make([]float32, m+2)
 	buf[0], buf[m+1] = 123, -129
 	got := buf[1 : m+1]
+	if err := p.MulVec(got, x); err != nil || !slices.EqualFunc(got, want, func(a, b float32) bool { return math.Float32bits(a) == math.Float32bits(b) }) || buf[0] != 123 || buf[m+1] != -129 {
+		t.Fatal("default product", m, k, err)
+	}
+	if testing.AllocsPerRun(2, func() { p.MulVec(got, x) }) != 0 {
+		t.Fatal("default allocation")
+	}
 	for _, codes := range [][]uint8{nil, explicit} {
 		clear(got)
 		if err := p.mul(got, x, codes); err != nil || !slices.Equal(want, got) || buf[0] != 123 || buf[m+1] != -129 {
@@ -79,6 +85,14 @@ func verifySegments(t *testing.T, m, k int, width func(int, int) int) {
 }
 
 func TestSegments(t *testing.T) {
+	for _, k := range []int{16, 32, 48, 64, 80, 96, 112, 128, 144, 176} {
+		verifySegments(t, 16, k, func(i, start int) int {
+			if i == 0 && start == 0 {
+				return 64
+			}
+			return 1 << 19
+		})
+	}
 	rng := rand.New(rand.NewPCG(33, 740))
 	for _, d := range [][2]int{{1, 1}, {7, 19}, {9, 81}, {8, 64}, {32, 784}, {16, 1280}, {24, 4480}, {31, 4481}, {128, 4096}} {
 		verifySegments(t, d[0], d[1], func(i, start int) int { return 16 << rng.IntN(7) })

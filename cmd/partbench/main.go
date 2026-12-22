@@ -78,7 +78,7 @@ func (p *problem) setup(names []string) *trial {
 			if v == nil {
 				panic("unknown method " + name)
 			}
-			s := must(v.plan.Pack())
+			s := original(must(v.plan.Pack()))
 			t.add(name, v, s.Bytes(), s.MulVec)
 		}
 	}

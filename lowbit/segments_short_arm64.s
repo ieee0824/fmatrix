@@ -1,4 +1,4 @@
-//go:build benchcontrol && !purego
+//go:build !purego
 
 #include "textflag.h"
 #include "dot.h"

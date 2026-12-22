@@ -108,14 +108,24 @@ func (p *SegmentedLeft) Bytes() int64 { return int64(len(p.data)) + 4*int64(len(
 // The result uses separate FP32 multiplication and addition as in
 // ScaledLeft.MulVec. The caller must allow sufficient FP32 range.
 func (p *SegmentedLeft) MulVec(dst []float32, x []int8) error {
-	return p.mul(dst, x, nil)
+	// Dot-product CPUs shift the low digit before the dot only
+	// through 64 columns. Both paths use the same bytes and rounding.
+	return p.apply(dst, x, nil, 64)
 }
 
 func (p *SegmentedLeft) mul(dst []float32, x []int8, explicit []uint8) error {
-	if p.m == 0 || p.m != len(dst) || p.k != len(x) {
+	return p.apply(dst, x, explicit, -1)
+}
+
+func (p *SegmentedLeft) apply(dst []float32, x []int8, explicit []uint8, limit int) error {
+	if p == nil || p.m == 0 || p.m != len(dst) || p.k != len(x) {
 		return ErrShape
 	}
-	if p.nativeSegments(dst, x, explicit) {
+	if limit >= 0 {
+		if p.shortNative(dst, x, limit) {
+			return nil
+		}
+	} else if p.nativeSegments(dst, x, explicit) {
 		return nil
 	}
 	t := 0
