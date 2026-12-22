@@ -101,13 +101,22 @@ def load_jobs(folder, study):
 
 
 def summarize(folder, study):
-    summary, passes = [], []
+    summary, passes, widths = [], [], []
     for case, blocks in load_jobs(folder, study).items():
         for row, held in evaluate(case, blocks):
             summary.append(row)
             passes.extend(held)
+        # A separate descriptive comparison, against the integer byte
+        # methods chosen on the same training passes as the four-bit ones.
+        left = [choose(blocks, CHOICES["int4"], w) for w in range(4)]
+        right = [choose(blocks, CHOICES["int8"], w) for w in range(4)]
+        result = matched(blocks, left, right)
+        result.update(method="int4", reference="int8")
+        widths.append(dict(case=case, **result, choices=" ".join(left),
+                           controls=" ".join(right)))
     save(folder/"selected.csv", summary)
     save(folder/"held-out.csv", passes)
+    save(folder/"widths.csv", widths)
 
 
 if __name__ == "__main__":
