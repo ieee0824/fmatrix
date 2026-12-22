@@ -2,6 +2,8 @@
 
 package lowbit
 
+const defaultStates = 16
+
 //go:noescape
 func decodeWords(dst *int8, table *ansTable, state *ansState, words *uint16, groups int) int
 

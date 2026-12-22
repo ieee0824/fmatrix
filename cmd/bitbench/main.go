@@ -18,6 +18,7 @@ import (
 
 type trial struct {
 	m, k, n, w, x, count int
+	states               int
 	a, b                 []int8
 	c                    []int32
 	want                 []int32
@@ -234,7 +235,7 @@ func main() {
 	selected := strings.Split(*names, ",")
 	entropy := uses(selected, "ans")
 	if entropy {
-		columns = append(columns, "single_bits", "pair_bits", "mutual_bits")
+		columns = append(columns, "single_bits", "pair_bits", "mutual_bits", "ans_default")
 	}
 	out := single.NewOutput(os.Stdout, columns...)
 	for i, spec := range strings.Split(*cases, ",") {
@@ -256,7 +257,7 @@ func main() {
 			s.Reps *= p.count
 			fields := []any{key, *seed, sch.Seed, u.left + u.right, u.scratch, u.left + u.right*int64(p.count), u.left, u.right, int64(p.m) * int64(p.k) * int64(p.n), 0, 0, p.count, cycles, p.w, p.x, lowbit.HasDot()}
 			if entropy {
-				fields = append(fields, prof.single, prof.pair, prof.mutual)
+				fields = append(fields, prof.single, prof.pair, prof.mutual, p.states)
 			}
 			out.Add(s, fields...)
 		})

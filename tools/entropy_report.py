@@ -59,7 +59,9 @@ def check(key, group, simd=None):
                     scratch = one
                 if ans[2] == "all":
                     scratch = total
-                states = {"wide":8,"sixteen":16}.get(ans[2],4)
+                states = {"wide": 8, "sixteen": 16}.get(ans[2], int(r.get("ans_default", 4)))
+                if states not in (4, 8, 16):
+                    raise ValueError("invalid lane count")
                 a = lengths.setdefault((w,states),int(r["left_bytes"]))
                 size = a-16386-4*states-4*m
                 if size % 2 or not 0 <= size <= total*2:

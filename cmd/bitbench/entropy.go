@@ -135,10 +135,18 @@ func (p *trial) entropy(l *lowbit.Left, r []*lowbit.Right) {
 			}
 			base = x
 		}
-		e, err := base.Compress()
+		var e *lowbit.EntropyLeft
+		var err error
+		if withLanes != nil {
+			// Keep the four-state controls comparable with earlier logs.
+			e, err = withLanes(base, 4)
+		} else {
+			e, err = base.Compress()
+		}
 		if err != nil {
 			panic(err)
 		}
+		p.states = e.States()
 		one := e.WorkBytes()
 		full := p.m / 8 * one
 		panel := min(full, max(1, (32<<10)/one)*one)

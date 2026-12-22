@@ -22,7 +22,7 @@ type EntropyLeft struct {
 // including any padding. A high-entropy or short input can grow. Compare
 // Bytes with the original and allow an extra WorkBytes for each caller.
 func (l *Left) Compress() (*EntropyLeft, error) {
-	return l.compress(4)
+	return l.compress(defaultStates)
 }
 
 func (l *Left) compress(lanes int) (*EntropyLeft, error) {
@@ -46,6 +46,9 @@ func (l *Left) compress(lanes int) (*EntropyLeft, error) {
 
 // Dims returns the row count, column count and original digit width.
 func (e *EntropyLeft) Dims() (int, int, int) { return e.m, e.k, e.width }
+
+// States reports how many independent rANS states share the coded stream.
+func (e *EntropyLeft) States() int { return len(e.state) }
 
 // Bytes includes the full inverse table, lane states, streamed words,
 // a guard word and the row sums. As for Left, headers are excluded.
