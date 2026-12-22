@@ -263,3 +263,4 @@ Git導入前の経緯は測定CSV・シェルの出力・実機の応答から�
 - 00:41–00:44　[部分木1個の判定](RUNS.md)で、列番号の置換後も親と出力を連続アクセスにした。[探索再試行](../results/residual/order-vector-pilot.csv)の1024角で積は約0.154 ms。端数、途中で終わる部分木、列の順序、境界外の書き込みを検査した。
 - 00:44–00:48　`TryExact` に両側、左片側、拒否の選択と厳密性の検査を追加。1列には専用の短いループを使う。[判定の初版](../results/residual/choice-first.csv)は選択しない場合も圧縮費用が大きかった。[独立な変化率の標本](../results/residual/choice-independent.csv)で疎乱数とMNISTの拒否が早くなる一方、Chess 512行では1出力あたり乗算0.149の推定に対し実数は0.637。
 - 00:48–00:49　[同じ内積位置を対にした推定](../results/residual/choice-shared.csv)へ変更。左右で変化数の分布が同じで、重なりだけが違う例を検査した。初期の確保数を調整し、512角の段差で保持配列は41,032 Bから24,648 Bになった。
+- 00:52–00:58　[単一スレッドの確認](../results/residual/confirm/selection.csv)。55条件、6,944区間の[監査](../results/residual/confirm/audit.csv)でプロセスCPU比15区間、スレッドCPU比59区間、前後の基準値426区間に印。4,096角の段差の積は2回で55.52倍、54.89倍。初回18.52倍、18.63倍。基準内の組が少ない比較は[14往復で再試験](../results/residual/confirm/retest/selection.csv)し、元の記録を残した。
