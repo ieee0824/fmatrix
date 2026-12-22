@@ -1,6 +1,6 @@
 # 両辺で持続する変化と一時的な例外を分ける
 
-[片側での基準値の決め方](BASELINE.md) · [差分積と区間への復元](RUNS.md) · [変換](../residual/states.go) · [積](../residual/states_mul.go)
+[速度、反例、公開データの比較](STATES_RESULTS.md) · [片側での基準値の決め方](BASELINE.md) · [差分積と区間への復元](RUNS.md) · [変換](../residual/states.go) · [積](../residual/states_mul.go)
 
 ## 固定された2本の木の上での最適化
 
