@@ -83,7 +83,8 @@ def comparisons(suite, key, group):
     methods = group[0, 0]
     targets = [("select", ["one", "rle", "go", "gonum", "blocked", "csr", "patch",
                            "spmm", "signs", "pair8", "csr8", "chain", "gemv","runs"]),
-               ("select-first", ["left-first", "rle-first", "gemv"]),
+               ("select-first", ["left-first", "rle-first", "gemv","blas-call"]),
+               ("blas-call", ["blas"]),
                ("sum-sweep", ["sum", "sum-left", "blas"]),
                ("changes", ["events", "one"]),
                ("changes-first", ["events", "select-first"]),

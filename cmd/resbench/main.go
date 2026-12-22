@@ -86,6 +86,9 @@ func (e *experiment) setup(radius, span int) {
 	e.add("gonum", func() { gonum.Implementation{}.Sgemm(blas.NoTrans, blas.NoTrans, m, n, k, 1, a, k, b, n, 0, c, n) }, dense, 0)
 	if single.SGEMM != nil {
 		e.addBLAS("blas", dense, false)
+		// Matched control for a caller that must enter BLAS once per
+		// product, including on rejection by TryExact.
+		e.add("blas-call", func() { single.SGEMM(c, a, b, m, k, n, k) }, dense, 0)
 		if n == 1 {
 			e.addBLAS("gemv", dense, true)
 		}
