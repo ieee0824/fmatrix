@@ -30,17 +30,7 @@ func load(spec string, seed uint64, count int) *input {
 	if e != nil || e2 != nil || k <= 0 || group <= 0 || group > k {
 		panic("invalid group or dimensions")
 	}
-	m := 384
-	var a []float32
-	if name == "mnist" {
-		m = 1024
-		a, _, e = fixture.MNISTCross(m, k, 1)
-		for i := range a {
-			a[i] -= 128
-		}
-	} else {
-		a, e = fixture.WeightSample(name, k)
-	}
+	a, m, e := fixture.ScaleMatrix(name, k)
 	if e != nil {
 		panic(e)
 	}
