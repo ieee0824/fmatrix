@@ -55,7 +55,7 @@ func (p *IndexedLeft) Mul(c []int32, b *Right, work []int8) error {
 		return p.layout.Mul(c, b)
 	}
 	d := p.cursor()
-	return p.layout.panels(c, b, work, p.WorkBytes(), d.decodeGo)
+	return p.layout.panels(c, b, work, p.WorkBytes(), d.decode)
 }
 
 // MulVec accepts an unpadded signed byte vector. The work slice must

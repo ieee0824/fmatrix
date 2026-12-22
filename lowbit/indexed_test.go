@@ -33,10 +33,16 @@ func checkIndex(t *testing.T, l *Left, p *IndexedLeft) {
 	}
 	for _, block := range []int{p.WorkBytes(), len(l.data)} {
 		d := p.cursor()
+		fast := p.cursor()
 		out := make([]int8, len(l.data))
+		got := make([]int8, len(out))
 		for i := 0; i < len(out); i += block {
 			end := min(i+block, len(out))
 			d.decodeGo(out[i:end])
+			fast.decode(got[i:end])
+			if !slices.Equal(out[i:end], got[i:end]) || len(fast.literal) != len(d.literal) || len(fast.code) != len(d.code) {
+				t.Fatal("decoded data", bits, esc, block, i)
+			}
 		}
 		if !slices.Equal(out, l.data) || len(d.code) != 0 || len(d.literal) != len(p.literal)-esc {
 			t.Fatal("stream", bits, esc)
@@ -157,5 +163,44 @@ func TestIndexErrors(t *testing.T) {
 	}
 	if testing.AllocsPerRun(8, func() { p.Mul(c, r, work); p.MulVec(c, x, work) }) != 0 {
 		t.Fatal("allocation")
+	}
+}
+
+// Enumerate all 65,536 positions of the literal markers in each vector.
+// The final mask is empty to exercise a read at the guard boundary.
+func TestEveryLiteralMask(t *testing.T) {
+	const size = 16 * (1 << 16)
+	for b := 1; b <= 7; b++ {
+		table := make([]int8, 1<<b)
+		for i := 1; i < len(table); i++ {
+			table[i] = int8(i * 29)
+		}
+		src, want := make([]int8, size), make([]int8, size)
+		var inverse [256]byte
+		for i := range inverse {
+			inverse[i] = byte(i)
+		}
+		lit := make([]int8, size/2+literalGuard)
+		count := 0
+		for i := range size {
+			mask := 65535 - i/16
+			if mask&(1<<(i%16)) != 0 {
+				want[i] = int8(i*35 + 79)
+				lit[count] = want[i]
+				count++
+			} else {
+				src[i] = int8(i%(len(table)-1) + 1)
+				want[i] = table[src[i]]
+			}
+		}
+		stream := make([]byte, size/8*b)
+		packIndex(stream, src, &inverse, b)
+		got := make([]int8, size+2)
+		got[0], got[size+1] = 29, 57
+		d := indexCursor{bits: b, table: table, code: stream, literal: lit}
+		d.decode(got[1 : size+1])
+		if !slices.Equal(want, got[1:size+1]) || got[0] != 29 || got[size+1] != 57 || len(d.literal) != literalGuard || len(d.code) != 0 {
+			t.Fatal("literal positions", b)
+		}
 	}
 }

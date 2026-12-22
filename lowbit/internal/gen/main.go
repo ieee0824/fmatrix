@@ -212,4 +212,5 @@ func emit(prefix, tags string, modes ...string) {
 func main() {
 	emit("multi", "!purego", "Byte", "Prefix", "Both")
 	emit("control_multi", "benchcontrol && !purego", "Shift", "Scaled")
+	generateIndex()
 }
