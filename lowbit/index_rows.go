@@ -175,13 +175,17 @@ func (l *Left) permutePacked(order []uint8, consume func(int, []int8)) {
 // Every column in a complete strip can be permuted in place with
 // eight temporary scalars.
 func (p *IndexedLeft) restore(c []int32, n int) {
-	if p.order == nil {
+	restoreOrder(c, p.order, n)
+}
+
+func restoreOrder[T int32 | float32](c []T, order []uint8, n int) {
+	if order == nil {
 		return
 	}
-	for i := 0; i+8 <= p.layout.m; i += 8 {
+	for i := 0; i+8 <= len(c)/n; i += 8 {
 		for j := range n {
-			var work [8]int32
-			for r, orig := range p.order {
+			var work [8]T
+			for r, orig := range order {
 				work[orig] = c[(i+r)*n+j]
 			}
 			for r, x := range work {
