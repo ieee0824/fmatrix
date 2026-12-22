@@ -37,6 +37,9 @@ func TryLeft(a []float32, m, k int, limit int64) (Left, bool) {
 // Bytes returns the encoded payload length, excluding capacity slack.
 func (l Left) Bytes() int64 { return l.data.bytes() }
 
+// RetainedBytes includes unused array capacities.
+func (l Left) RetainedBytes() int64 { return l.data.retainedBytes() }
+
 // Nonzeros returns the number of scalar residuals.
 func (l Left) Nonzeros() int { return len(l.data.value) }
 
@@ -48,6 +51,22 @@ func (l Left) Mul(c, b []float32, n int) {
 		panic(ErrShape)
 	}
 	s := &l.data
+	if n == 1 {
+		for pos := 0; pos < l.m; pos++ {
+			i := s.vertex(pos)
+			var v float32
+			for j := s.offset[i]; j < s.offset[i+1]; j++ {
+				v += float32(s.value[j] * b[s.index[j]])
+			}
+			if link := s.parent[i]; link > 0 {
+				v += c[link-1]
+			} else if link < 0 {
+				v -= c[-link-1]
+			}
+			c[i] = v
+		}
+		return
+	}
 	for pos := 0; pos < l.m; pos++ {
 		i := s.vertex(pos)
 		row := c[i*n : (i+1)*n]

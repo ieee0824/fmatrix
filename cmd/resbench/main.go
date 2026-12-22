@@ -77,6 +77,8 @@ func (e *experiment) setup(radius, span int) {
 	a, b, c, m, k, n := e.a, e.b, e.c, e.m, e.k, e.n
 	dense := info{bytes: 4 * int64(len(a)+len(b)), products: int64(m) * int64(k) * int64(n)}
 	e.tryPaths(dense)
+	e.exactPaths(dense)
+	e.leftOnly()
 	e.ordered()
 	e.add("go", func() { fm.Mul(c, a, b, m, k, n) }, dense, 0)
 	e.add("blocked", func() { fm.Blocked(c, a, b, m, k, n) }, dense, 0)
@@ -162,7 +164,7 @@ func leftInfo(p *residual.Plan) info {
 
 func main() {
 	cases := flag.String("cases", "step:256,cross:513x509x507,random:256", "comma separated kind:q or kind:mxkxn")
-	names := flag.String("methods", "go,gonum,patch,csr,auto,auto-first", "comma separated methods; use blas only with -tags accelerate")
+	names := flag.String("methods", "go,gonum,patch,csr,select,select-first", "comma separated methods; use blas only with -tags accelerate")
 	seed := flag.Uint64("seed", 17, "data seed")
 	order := flag.Uint64("order", 112, "timing order seed")
 	radius := flag.Int("radius", 4, "tree candidate radius; zero means full")

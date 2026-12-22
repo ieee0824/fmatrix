@@ -92,3 +92,66 @@ func (e *experiment) ordered() {
 	e.add("sum-left", func() { left.Mul(e.c, e.b, e.n) }, leftInfo(p), 0)
 	e.add("sort", func() { runtime.KeepAlive(build()) }, s, 1)
 }
+
+func (e *experiment) exactPaths(dense info) {
+	if !e.want("select", "setup", "select-first") {
+		return
+	}
+	a, b, c, m, k, n := e.a, e.b, e.c, e.m, e.k, e.n
+	build := func() (*residual.Product, bool) { return residual.TryExact(a, b, m, k, n) }
+	useDense := func() {
+		if single.SGEMM != nil {
+			single.SGEMM(c, a, b, m, k, n, k)
+		} else {
+			fm.Mul(c, a, b, m, k, n)
+		}
+	}
+	p, ok := build()
+	s := dense
+	s.route = "go"
+	if single.SGEMM != nil {
+		s.route = "blas"
+	}
+	if ok {
+		z := p.Stats()
+		mark := make([]uint64, p.ScratchWords())
+		s = info{bytes: z.LeftBytes + z.RightBytes, scratch: z.ScratchBytes, products: z.Products, adds: z.RestoreAdds, left: z.LeftNNZ, right: z.RightNNZ, retained: p.RetainedBytes(), route: "left", grid: "true"}
+		if p.Both() {
+			s.route = "both"
+		}
+		e.add("select", func() { p.Mul(c, mark) }, s, 0)
+	} else if single.SGEMM != nil {
+		e.addBLAS("select", s, false)
+	} else {
+		e.add("select", useDense, s, 0)
+	}
+	limit := max(1, int((32<<20)/max(1, s.retained, s.bytes, int64(k)*32)))
+	e.add("setup", func() { q, _ := build(); runtime.KeepAlive(q) }, s, limit)
+	e.add("select-first", func() {
+		if q, use := build(); use {
+			q.Mul(c, make([]uint64, q.ScratchWords()))
+		} else {
+			useDense()
+		}
+	}, s, limit)
+}
+
+func (e *experiment) leftOnly() {
+	if !e.want("left-scan", "left-first", "one") {
+		return
+	}
+	a, b, c, m, k, n := e.a, e.b, e.c, e.m, e.k, e.n
+	build := func() residual.Left {
+		l, ok := residual.TryLeft(a, m, k, 0)
+		if !ok {
+			panic("left compression rejected")
+		}
+		return l
+	}
+	l := build()
+	s := info{bytes: l.Bytes() + 4*int64(len(b)), retained: l.RetainedBytes() + 4*int64(len(b)), products: int64(l.Nonzeros()) * int64(n), adds: int64(m-1) * int64(n), left: l.Nonzeros(), right: len(b), route: "left"}
+	count := max(1, int((32<<20)/max(1, l.RetainedBytes())))
+	e.add("one", func() { l.Mul(c, b, n) }, s, 0)
+	e.add("left-scan", func() { runtime.KeepAlive(build()) }, s, count)
+	e.add("left-first", func() { build().Mul(c, b, n) }, s, count)
+}

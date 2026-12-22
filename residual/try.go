@@ -85,11 +85,11 @@ func denseSample(x []float32, h, w int, cols bool) bool {
 // RetainedBytes counts backing array capacities, including unused space
 // from appends, unlike the encoded lengths reported in Stats.
 func (p *Plan) RetainedBytes() int64 {
-	b := 8 * int64(cap(p.reset))
-	for _, s := range []*side{&p.left, &p.right} {
-		b += 4 * (int64(cap(s.parent)) + int64(cap(s.order)) + int64(cap(s.offset)) + int64(cap(s.value)) + int64(cap(s.index)))
-	}
-	return b
+	return 8*int64(cap(p.reset)) + p.left.retainedBytes() + p.right.retainedBytes()
+}
+
+func (s *side) retainedBytes() int64 {
+	return 4 * (int64(cap(s.parent)) + int64(cap(s.order)) + int64(cap(s.offset)) + int64(cap(s.value)) + int64(cap(s.index)))
 }
 
 func scan(x []float32, h, w int, cols bool, limit int64) (side, bool) {
@@ -103,7 +103,7 @@ func scan(x []float32, h, w int, cols bool, limit int64) (side, bool) {
 		s.parent[i] = int32(i)
 	}
 	s.offset = make([]uint32, h+1)
-	guess := int(min(limit, int64(len(x)), 2*(int64(h)+int64(w))))
+	guess := int(min(limit, int64(len(x)), int64(h)+int64(w)))
 	s.value = make([]float32, 0, guess)
 	s.index = make([]uint32, 0, guess)
 	for i := range h {
