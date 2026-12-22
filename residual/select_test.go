@@ -84,3 +84,32 @@ func TestMixedDenseGrid(t *testing.T) {
 		}
 	}
 }
+
+func TestCoordinateProbe(t *testing.T) {
+	// Both marginals are identical. Shifting which inner coordinates are
+	// dense makes the potential products disappear.
+	const m, k, n = 256, 64, 256
+	a, b := make([]float32, m*k), make([]float32, k*n)
+	for i := range m {
+		for j := 0; j < 5; j++ {
+			a[i*k+j] = float32(i % 2)
+		}
+	}
+	for j := 0; j < 5; j++ {
+		for h := range n {
+			b[j*n+h] = float32(h % 2)
+		}
+	}
+	if promising(a, b, m, k, n) {
+		t.Fatal("missed overlapping changes")
+	}
+	copy(b[(k-5)*n:], b[:5*n])
+	clear(b[:5*n])
+	if !promising(a, b, m, k, n) {
+		t.Fatal("missed disjoint support")
+	}
+	p, ok := TryExact(a, b, m, k, n)
+	if !ok || p.Stats().Products != 0 {
+		t.Fatal("disjoint support was rejected", ok)
+	}
+}

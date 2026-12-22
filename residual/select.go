@@ -25,10 +25,10 @@ func TryExact(a, b []float32, m, k, n int) (*Product, bool) {
 	if !size(m, k) || !size(k, n) || !size(m, n) || len(a) != m*k || len(b) != k*n {
 		panic(ErrShape)
 	}
-	if !promising(a, b, m, k, n) {
+	if denseSample(a, m, k, false) || !promising(a, b, m, k, n) {
 		return nil, false
 	}
-	l, ok := TryLeft(a, m, k, 0)
+	l, ok := TryLeft(a, m, k, int64(len(a))/8)
 	if !ok {
 		return nil, false
 	}
@@ -56,41 +56,58 @@ func TryExact(a, b []float32, m, k, n int) (*Product, bool) {
 	return &Product{left: l, n: n, b: b, grid: g}, true
 }
 
-// Estimate the density of adjacent changes in up to 32 strips of 16
-// elements. The product of the two fractions estimates K/(m*k*n)
-// under independence. The actual dot product of counts can be quite
-// different. Use the estimate only for an early decline.
+// Probe matching inner coordinates. The target K/(m*n) is a sum
+// of per-coordinate products of change rates, not a product of their
+// marginal averages. Use separate row and column grids for Gram inputs.
+// The deterministic grid can miss localized structure. It is only a
+// shortcut for declining a plan; every accepted plan is checked in full.
 func promising(a, b []float32, m, k, n int) bool {
 	if m < 9 || k < 16 {
 		return true
 	}
-	rate := func(x []float32, rows, width, stride, step, first int) float64 {
-		groups := min(32, rows)
-		changed := 0
-		for g := range groups {
-			r := int(int64(g) * int64(rows-1) / int64(groups-1))
-			j := int(int64((g*13)%32) * int64(width-16) / 31)
-			origin := first + r*stride + j
-			for i := range 16 {
-				if x[origin+i] != x[origin+i-step] {
-					changed++
-				}
-			}
-			if changed > groups*2 {
-				return 1
+	const samples = 16
+	axes := min(32, k)
+	var rows [samples]int
+	var cols [samples]int
+	for r := range samples {
+		rows[r] = (1 + int(int64(r)*int64(m-2)/(samples-1))) * k
+		cols[r] = 1 + int(int64(2*r+1)*int64(n-1)/(2*samples))
+	}
+	var left, perOutput float64
+	for h := range axes {
+		t := int(int64(h) * int64(k-1) / int64(axes-1))
+		u := 0
+		for _, row := range rows {
+			if a[row+t] != a[row-k+t] {
+				u++
 			}
 		}
-		return float64(changed) / float64(16*groups)
+		ex := float64(u) * float64(m-1) / samples
+		if a[t] != 0 {
+			ex++
+		}
+		left += ex
+		if left > float64(axes)*float64(m)/8 {
+			return false
+		}
+		if n > 1 && ex > 0 {
+			v := 0
+			for _, j := range cols {
+				if b[t*n+j] != b[t*n+j-1] {
+					v++
+				}
+			}
+			fx := float64(v) * float64(n-1) / samples
+			if b[t*n] != 0 {
+				fx++
+			}
+			perOutput += ex * fx
+		}
 	}
-	alpha := rate(a, m-1, k, k, k, k)
-	if alpha > 0.125 {
-		return false
-	}
-	if alpha <= 1.0/64 || n <= 16 {
+	if left*64 <= float64(axes)*float64(m) {
 		return true
 	}
-	beta := rate(b, k, n-1, n, 1, 1)
-	return alpha*beta*float64(k) <= 0.25
+	return n > 1 && 4*perOutput*float64(k) <= float64(axes)*float64(m)*float64(n)
 }
 
 // Both reports whether both inputs were compressed.
