@@ -9,6 +9,7 @@ from residual_report import audit, save
 from single import collect, ratio_stats
 
 REFS = {
+    "idxshared": ("idxlocal", "idx", "idxword", "ans4sixteen", "prefix", "bytes", "idxsharedgo"),
     "idxlocal": ("idx", "idxearly", "idxword", "ans4sixteen", "prefix", "bytes", "idxlocalgo", "idxlocal4", "idxlocal5", "idxlocal6", "idxlocal7"),
     "idxword": ("idx", "idxearly", "ans4sixteen", "prefix", "bytes"),
     "idxearly": ("idx", "ans4sixteen", "prefix", "bytes"),
@@ -39,21 +40,28 @@ def indexed(name, r, m, k):
     bits = int(r["index_bits"])
     count = int(r["exceptions"])
     total = m*k//2
-    local = name.startswith("idxlocal")
+    shared = name.startswith("idxshared")
+    local = name.startswith("idxlocal") or shared
+    slots = int(r.get("local_slots", 16 if local and count else 0))
+    if shared and count:
+        if not (4 <= bits <= 7 and 1 <= slots <= 16 and count <= slots*(total//16)):
+            raise ValueError("invalid local suffix")
+    elif slots != (16 if local and count else 0):
+        raise ValueError("unexpected local table")
     if not (1 <= bits <= 8 and 0 <= count <= total and (local or count < total)):
         raise ValueError("bad table width or literal count")
     if sorted(r["row_order"]) != list("01234567"):
         raise ValueError("invalid row order")
     if name != "idxrows" and r["row_order"] != "01234567":
         raise ValueError("unexpected row permutation")
-    forced = re.fullmatch(r"idx(?:local)?([1-7])", name)
+    forced = re.fullmatch(r"idx(?:local|shared)?([1-7])", name)
     if forced and bits != int(forced[1]):
         raise ValueError("wrong forced width")
     if bits == 8:
         if count:
             raise ValueError("literals for raw data")
         return total+4*m, 0
-    size = (total//8)*bits + (1 << bits) + (count+(0 if local else 16) if count else 0)
+    size = (total//8)*bits + (1 << bits) + (count+16-slots if count else 0)
     if r["row_order"] != "01234567":
         size += 8
     if not forced and size >= total:
@@ -119,10 +127,12 @@ def check(key, group, simd=None):
                 a = m*k+4*m
             elif name == "blas":
                 a, b = 4*m*k, 4*k*n
-            elif re.fullmatch(r"idx(?:[1-7]|go|strip|all|rows|early|word|local(?:go|[4-7])?)?",name):
+            elif re.fullmatch(r"idx(?:[1-7]|go|strip|all|rows|early|word|(?:local|shared)(?:go|[4-7])?)?",name):
                 a, scratch = indexed(name, r, m, k)
-                info = tuple(r[k] for k in INDEX_FIELDS)
+                info = tuple(r[k] for k in INDEX_FIELDS) + (r.get("local_slots", ""),)
                 base = "idx" if name in ("idxgo", "idxstrip", "idxall", "idxword", "idxearly") else name
+                if name == "idxsharedgo":
+                    base = "idxshared"
                 if name == "idxlocalgo":
                     base = "idxlocal"
                 if lengths.setdefault(base,info) != info:
@@ -137,6 +147,9 @@ def check(key, group, simd=None):
         if ("idxrows" in first and "idx" in first
                 and int(first["idxrows"]["left_bytes"]) > int(first["idx"]["left_bytes"])):
             raise ValueError("pairing grew data")
+        if ("idxshared" in first and "idxlocal" in first
+                and int(first["idxshared"]["left_bytes"]) > int(first["idxlocal"]["left_bytes"])):
+            raise ValueError("shared suffix grew data")
         chosen = lengths["idx"][0]
         if "idx"+chosen in lengths and lengths["idx"+chosen] != lengths["idx"]:
             raise ValueError("forced table does not match automatic choice")

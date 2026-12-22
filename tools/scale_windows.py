@@ -17,6 +17,8 @@ REFS = {
     "scvt": ("scaled", "qscaled", "bytes", "blas"),
     "qscaled": ("scaled", "bytes", "blas"),
     "bidx": ("bans4", "ans8", "balanced", "blas"),
+    "bidxlocal": ("bidx","bidxrows","bans4","balanced","bquad","blas"),
+    "bidxshared": ("bidxlocal","bidx","bidxrows","bans4","balanced","bquad","blas"),
     "bidxrows": ("bidx", "bans4", "balanced", "blas"),
     "bans4": ("ans8", "balanced", "blas"),
     "bytes": ("blas",),
@@ -31,10 +33,15 @@ def schedule(study):
     cases += [(name, k) for name in ("down0", "down11", "down23") for k in (4096, 4480)]
     cases.append(("mnist", 784))
     cases = [(name, k, g) for name, k in cases for g in (32, 512, k)]
-    if study not in ("scales", "scales-repeat"):
+    if study not in ("scales", "scales-repeat","tables","tables-repeat"):
         raise ValueError("unknown study")
     seed = 20270108 if study == "scales" else 20270109
     shuffle = seed if study == "scales" else seed + 1000
+    methods = METHODS
+    if study.startswith("tables"):
+        seed = 20270122 if study == "tables" else 20270123
+        shuffle = seed + 14000
+        methods = "balanced,bidx,bidxrows,bidxlocal,bidxshared,bans4,bquad,qscaled,bytes,blas"
     for w in range(4):
         copy = list(cases)
         random.Random(shuffle+w).shuffle(copy)
@@ -42,7 +49,7 @@ def schedule(study):
             m = 1024 if label == "mnist" else 384
             yield dict(window=w, position=pos, case=f"{label}-{m}x{k}-g{g}@4",
                        spec=f"{label}:{k}:{g}", seed=seed, order=shuffle+(w+1)*100+pos,
-                       methods=METHODS)
+                       methods=methods)
 
 
 def base_storage(name, r, m, k, ng):
@@ -57,7 +64,7 @@ def base_storage(name, r, m, k, ng):
         left, right, sc = 4*units, 4*k, 0
     elif name == "bytes":
         left = units
-    elif name in ("bidx", "bidxrows"):
+    elif name in ("bidx", "bidxrows","bidxlocal","bidxshared"):
         left, work = indexed(name[1:], r, m, k)
         left -= 4*m  # Scaled operators release the unneeded left row sums.
     elif name in ("bans4", "ans8"):
@@ -74,7 +81,7 @@ def base_storage(name, r, m, k, ng):
         raise ValueError("unknown method "+name)
     if name not in ("bans4", "ans8") and states:
         raise ValueError("unexpected entropy coding")
-    if name not in ("bidx", "bidxrows") and (bits or r["row_order"] or int(r["exceptions"])):
+    if name not in ("bidx", "bidxrows","bidxlocal","bidxshared") and (bits or r["row_order"] or int(r["exceptions"])):
         raise ValueError("unexpected table or row permutation")
     return left+sc, right, work, sums, sc
 
@@ -103,6 +110,8 @@ def check(key, group):
                     raise ValueError("invalid mismatch count")
             elif int(r["mismatches"]) or any(r[f] != first[f] for f in ("max_abs", "max_scaled")):
                 raise ValueError("packed outputs disagree")
+            if r.get("local_slots") != expected[name].get("local_slots"):
+                raise ValueError("changed local table")
             if any(r[f] != expected[name][f] for f in LAYOUT+("max_abs", "max_scaled", "left_bytes")):
                 raise ValueError("changed encoding or numerical result")
             a, b, packed, sums, scales = base_storage(name, r, m, k, ng)
@@ -112,6 +121,8 @@ def check(key, group):
                 raise ValueError("wrong size for "+name)
     if int(expected["bidxrows"]["left_bytes"]) > int(expected["bidx"]["left_bytes"]):
         raise ValueError("larger after row search")
+    if "bidxshared" in expected and int(expected["bidxshared"]["left_bytes"]) > int(expected["bidxlocal"]["left_bytes"]):
+        raise ValueError("larger after sharing slots")
     return m*k
 
 
@@ -124,4 +135,4 @@ if __name__ == "__main__":
     if args.run:
         paired_windows.run(args.directory, args.run, schedule(args.study),
                            lambda j: ["-cases", j["spec"]], rights=4)
-    paired_windows.summaries(args.directory, args.study, schedule, check, REFS, PROBLEM+LAYOUT)
+    paired_windows.summaries(args.directory, args.study, schedule, check, REFS, PROBLEM+LAYOUT+("local_slots",))

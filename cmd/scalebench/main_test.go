@@ -10,7 +10,7 @@ import (
 
 func TestTrial(t *testing.T) {
 	defer single.Start()()
-	names := []string{"prefix", "idx", "idxrows", "bytes", "ans4", "ans8", "balanced", "bidx", "bidxrows", "bans4", "quad", "bquad"}
+	names := []string{"prefix", "idx", "idxrows", "bytes", "ans4", "ans8", "balanced", "bidx", "bidxrows", "idxlocal", "bidxlocal", "idxshared", "bidxshared", "bans4", "quad", "bquad"}
 	if controls != nil {
 		names = append(names, "scaled", "qscaled", "split", "bquad2", "bquad1", "scvt")
 	}

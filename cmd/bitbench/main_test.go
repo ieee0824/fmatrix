@@ -84,3 +84,35 @@ func TestBothSides(t *testing.T) {
 		}
 	}
 }
+
+func TestTransposedPanels(t *testing.T) {
+	const m, k, count = 589, 119, 2
+	x := make([]float32, m*k*count)
+	for j := range x {
+		x[j] = float32(7 - j)
+	}
+	for _, panel := range []int{1, 3, 32, 64, 123, 256, 512, 1024} {
+		y := transposeInputs(x, m, k, panel)
+		for q := range count {
+			pos := q * m * k
+			for start := 0; start < m; start += panel {
+				for h := range k {
+					for i := start; i < min(m, start+panel); i++ {
+						if y[pos] != x[(q*m+i)*k+h] {
+							t.Fatal(panel, start, h, i)
+						}
+						pos++
+					}
+				}
+			}
+			if pos != (q+1)*m*k {
+				t.Fatal("length")
+			}
+		}
+	}
+	if single.BLASBatch != nil {
+		defer single.Start()()
+		p := makeTrial("589x119x7", 4, 8, count, []string{"gemm-64", "gemm-256", "gemm-512"}, 790)
+		p.setup()
+	}
+}

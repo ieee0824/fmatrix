@@ -37,7 +37,7 @@ def check(key, group, simd):
             a = (m+7)//8*padded*left + 4*m
             b = (n*right+7)//8*padded + 4*n
             scratch = 0
-            if name in ("blas", "sgemm", "gemm-at", "gemm-bt", "gemm-tt",
+            if name in ("blas", "sgemm", "gemm-at", "gemm-bt", "gemm-tt", "gemm-64", "gemm-256", "gemm-512",
                         "gemv-cols", "gemv-bt", "gemv-pack", "gemv-tpack"):
                 a, b = 4*m*k, 4*k*n
                 if name in ("gemv-pack", "gemv-tpack"):

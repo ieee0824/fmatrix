@@ -132,24 +132,31 @@ func floats(x []int8) []float32 {
 	return y
 }
 
-var alternateBLAS func(c, a, b, tmp []float32, m, k, n, count, flags int) func(int)
+var alternateBLAS func(c, a, b, tmp []float32, m, k, n, count, flags, panelRows int) func(int)
 
 var layouts = []struct {
-	name  string
-	flags int
+	name         string
+	flags, panel int
 }{
-	{"gemm-at", 1}, {"gemm-bt", 2}, {"gemm-tt", 3},
-	{"gemv-cols", 4}, {"gemv-bt", 6}, {"gemv-pack", 14}, {"gemv-tpack", 15},
+	{"gemm-at", 1, 0}, {"gemm-bt", 2, 0}, {"gemm-tt", 3, 0},
+	{"gemv-cols", 4, 0}, {"gemv-bt", 6, 0}, {"gemv-pack", 14, 0}, {"gemv-tpack", 15, 0},
+	{"gemm-64", 1, 64}, {"gemm-256", 1, 256}, {"gemm-512", 1, 512},
 }
 
-func transposeInputs(x []float32, m, n int) []float32 {
+func transposeInputs(x []float32, m, n, panel int) []float32 {
+	if panel == 0 {
+		panel = m
+	}
 	y := make([]float32, len(x))
 	for off := 0; off < len(x); off += m * n {
-		for a := 0; a < m; a += 32 {
-			for b := 0; b < n; b += 32 {
-				for i := a; i < min(a+32, m); i++ {
-					for j := b; j < min(b+32, n); j++ {
-						y[off+j*m+i] = x[off+i*n+j]
+		for start := 0; start < m; start += panel {
+			h := min(panel, m-start)
+			for a := 0; a < h; a += 32 {
+				for b := 0; b < n; b += 32 {
+					for i := a; i < min(a+32, h); i++ {
+						for j := b; j < min(b+32, n); j++ {
+							y[off+start*n+j*h+i] = x[off+(start+i)*n+j]
+						}
 					}
 				}
 			}
@@ -165,20 +172,22 @@ func (p *trial) blas() {
 	m, k, n := p.m, p.k, p.n
 	a, b, c := floats(p.a), floats(p.b), make([]float32, len(p.c))
 	var at, bt, tmp []float32
-	add := func(name string, vector bool, flags int) {
+	add := func(name string, vector bool, flags, panel int) {
 		if !p.wantMethod(name) {
 			return
 		}
 		left, right := a, b
-		if flags&1 != 0 {
+		if panel > 0 {
+			left = transposeInputs(a, m, k, panel)
+		} else if flags&1 != 0 {
 			if at == nil {
-				at = transposeInputs(a, m, k)
+				at = transposeInputs(a, m, k, 0)
 			}
 			left = at
 		}
 		if flags&2 != 0 {
 			if bt == nil {
-				bt = transposeInputs(b, k, n)
+				bt = transposeInputs(b, k, n, 0)
 			}
 			right = bt
 		}
@@ -194,7 +203,7 @@ func (p *trial) blas() {
 			if flags == 0 {
 				return single.BLASSequence(c, left, x, m, k, n, k, vector, count)
 			}
-			return alternateBLAS(c, left, x, scratch, m, k, n, count, flags)
+			return alternateBLAS(c, left, x, scratch, m, k, n, count, flags, panel)
 		}
 		check := func(i int) {
 			for j, v := range p.result(i) {
@@ -216,11 +225,11 @@ func (p *trial) blas() {
 		p.methods = append(p.methods, single.Method{Name: name, Run: func() { timed(1) }, Batch: timed})
 		p.info[name] = size{4 * int64(m*k), 4 * int64(k*n), 4 * int64(len(scratch))}
 	}
-	add("blas", n == 1, 0)
-	add("sgemm", false, 0)
+	add("blas", n == 1, 0, 0)
+	add("sgemm", false, 0, 0)
 	if alternateBLAS != nil {
 		for _, layout := range layouts {
-			add(layout.name, false, layout.flags)
+			add(layout.name, false, layout.flags, layout.panel)
 		}
 	}
 }
@@ -305,7 +314,7 @@ func main() {
 		columns = append(columns, "single_bits", "pair_bits", "mutual_bits", "ans_default")
 	}
 	if index {
-		columns = append(columns, "index_bits", "exceptions", "row_order")
+		columns = append(columns, "index_bits", "exceptions", "row_order", "local_slots")
 	}
 	out := single.NewOutput(os.Stdout, columns...)
 	for i, spec := range strings.Split(*cases, ",") {
@@ -334,7 +343,7 @@ func main() {
 			}
 			if index {
 				v := p.index[s.Method]
-				fields = append(fields, v.bits, v.exceptions, v.order)
+				fields = append(fields, v.bits, v.exceptions, v.order, v.slots)
 			}
 			out.Add(s, fields...)
 		})

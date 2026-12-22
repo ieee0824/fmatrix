@@ -16,9 +16,9 @@ import (
 )
 
 type storage struct {
-	left, right                          int64
-	work, sums, states, bits, exceptions int
-	order                                string
+	left, right                                 int64
+	work, sums, states, bits, exceptions, slots int
+	order                                       string
 }
 
 type deviation struct {
@@ -178,12 +178,16 @@ func (data *input) setup(names []string) *trial {
 			}
 		}
 	}
-	for _, name := range []string{"idx", "idxrows"} {
+	for _, name := range []string{"idx", "idxrows", "idxlocal", "idxshared"} {
 		if !p.wants(name) && !p.wants("b"+name) {
 			continue
 		}
 		var idx *lowbit.IndexedLeft
-		if name == "idxrows" {
+		if name == "idxlocal" {
+			idx = must(l.BlockIndex(0))
+		} else if name == "idxshared" {
+			idx = must(l.SharedIndex(0))
+		} else if name == "idxrows" {
 			idx = must(l.IndexRows())
 		} else {
 			idx = must(l.Index(0))
@@ -193,7 +197,7 @@ func (data *input) setup(names []string) *trial {
 			order[j] = '0' + b
 		}
 		bits, n := idx.Encoding()
-		p.pair(name, must(idx.WithScales(p.g, p.scales)), storage{bits: bits, exceptions: n, order: string(order[:])})
+		p.pair(name, must(idx.WithScales(p.g, p.scales)), storage{bits: bits, exceptions: n, slots: idx.LocalTable(), order: string(order[:])})
 	}
 	if controls != nil {
 		controls(p, l, fixed)
@@ -223,7 +227,7 @@ func main() {
 	target := flag.Duration("target", 16*time.Millisecond, "target time per batch")
 	flag.Parse()
 	defer single.Start()()
-	out := single.NewOutput(os.Stdout, "case", "seed", "order_seed", "input_bytes", "scratch_bytes", "retained_bytes", "left_bytes", "right_bytes", "macs", "max_abs", "max_scaled", "rights", "cycles", "scale_bytes", "packed_work", "sum_work", "states", "index_bits", "exceptions", "row_order", "relative_w", "relative_y", "zero_fraction", "mismatches", "dot_available")
+	out := single.NewOutput(os.Stdout, "case", "seed", "order_seed", "input_bytes", "scratch_bytes", "retained_bytes", "left_bytes", "right_bytes", "macs", "max_abs", "max_scaled", "rights", "cycles", "scale_bytes", "packed_work", "sum_work", "states", "index_bits", "exceptions", "row_order", "relative_w", "relative_y", "zero_fraction", "mismatches", "dot_available", "local_slots")
 	for j, spec := range strings.Split(*cases, ",") {
 		p := load(spec, *seed, *count).setup(strings.Split(*methods, ","))
 		sch := single.Schedule{Pairs: *pairs, Seed: *order + uint64(j), Probe: *probe, Target: *target}
@@ -236,7 +240,7 @@ func main() {
 			if s.Method == "blas" {
 				scales = 0
 			}
-			out.Add(s, p.name, *seed, sch.Seed, r.left+r.right, r.work+4*r.sums, r.left+r.right*int64(p.count), r.left, r.right, p.m*p.k, r.abs, r.scaled, p.count, cycles, scales, r.work, 4*r.sums, r.states, r.bits, r.exceptions, r.order, p.relativeW, p.relativeY, p.zeros, r.mismatches, lowbit.HasDot())
+			out.Add(s, p.name, *seed, sch.Seed, r.left+r.right, r.work+4*r.sums, r.left+r.right*int64(p.count), r.left, r.right, p.m*p.k, r.abs, r.scaled, p.count, cycles, scales, r.work, 4*r.sums, r.states, r.bits, r.exceptions, r.order, p.relativeW, p.relativeY, p.zeros, r.mismatches, lowbit.HasDot(), r.slots)
 		})
 		out.Flush()
 		runtime.GC()

@@ -11,7 +11,7 @@ def experiment(study):
     if study in ("rank", "rank-repeat"):
         seed = 20270118 if study == "rank" else 20270119
         _, cases, _ = experiment("index")
-        return seed, cases, "idx,idxearly,idxword,idxlocal,idxlocal5,idxlocal6,idxlocal7,ans4sixteen,prefix,bytes"
+        return seed, cases, "idx,idxearly,idxword,idxshared,idxlocal,idxlocal5,idxlocal6,idxlocal7,ans4sixteen,prefix,bytes"
     if study in ("lanes", "index", "index-check"):
         cases = [(d, s) for d in ("uniform", "bell", "narrow", "coupled", "adjacent")
                  for s in ("384x1280x1", "384x4096x1")]
@@ -51,7 +51,7 @@ def run(folder, program, study):
 
 
 def summaries(folder, study):
-    paired_windows.summaries(folder, study, schedule, check, REFS, FIELDS+INDEX_FIELDS)
+    paired_windows.summaries(folder, study, schedule, check, REFS, FIELDS+INDEX_FIELDS+("local_slots",))
 
 
 if __name__ == "__main__":

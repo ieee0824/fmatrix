@@ -8,10 +8,10 @@ import (
 func TestEntropyFixtures(t *testing.T) {
 	names := []string{"ans4", "ans8", "ans4all", "ans8all", "ans4strip", "ans8strip", "prefix", "bytes", "idx", "idx4", "idx5", "idx6", "idx7", "idxall", "idxstrip"}
 	if goDecode != nil {
-		names = append(names, "ans4go", "ans8go", "ans4wide", "ans8wide", "ans4sixteen", "ans8sixteen", "idxgo", "idxword", "idxearly", "idxlocalgo")
+		names = append(names, "ans4go", "ans8go", "ans4wide", "ans8wide", "ans4sixteen", "ans8sixteen", "idxgo", "idxword", "idxearly", "idxlocalgo", "idxsharedgo")
 	}
 	var right []int8
-	names = append(names, "idxrows", "idxlocal", "idxlocal4", "idxlocal5", "idxlocal6", "idxlocal7")
+	names = append(names, "idxrows", "idxlocal", "idxlocal4", "idxlocal5", "idxlocal6", "idxlocal7", "idxshared", "idxshared4", "idxshared5", "idxshared6", "idxshared7")
 	var same *trial
 	for _, name := range []string{"uniform", "bell", "narrow", "coupled", "adjacent"} {
 		p := inputTrial("64x128x3", 4, 8, 2, names, 671, name)

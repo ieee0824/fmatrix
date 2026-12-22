@@ -8,7 +8,8 @@ from tile_windows import FIELDS, check
 
 
 DENSE = ("blas", "gemm-at", "gemm-bt", "gemm-tt",
-         "gemv-cols", "gemv-bt", "gemv-pack", "gemv-tpack")
+         "gemv-cols", "gemv-bt", "gemv-pack", "gemv-tpack",
+         "gemm-64", "gemm-256", "gemm-512")
 TEST = ("prefix", "bytes", "tile", "tilebytes", "tilescaled")
 REFS = {name: DENSE for name in TEST}
 REFS.update({name: ("blas",) for name in DENSE[1:]})

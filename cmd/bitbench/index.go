@@ -7,8 +7,8 @@ import (
 )
 
 type indexSize struct {
-	bits, exceptions int
-	order            string
+	bits, exceptions, slots int
+	order                   string
 }
 
 var rankIndex func(*lowbit.IndexedLeft, []int32, *lowbit.Right, []int8, bool) error
@@ -25,7 +25,9 @@ func (p *trial) indexes(l *lowbit.Left, r []*lowbit.Right) {
 	for _, name := range p.names {
 		bits := 0
 		switch name {
-		case "idxlocal", "idxlocalgo", "idx", "idxearly", "idxword", "idxgo", "idxall", "idxstrip", "idxrows":
+		case "idxshared", "idxsharedgo", "idxlocal", "idxlocalgo", "idx", "idxearly", "idxword", "idxgo", "idxall", "idxstrip", "idxrows":
+		case "idxshared4", "idxshared5", "idxshared6", "idxshared7":
+			bits, _ = strconv.Atoi(name[len("idxshared"):])
 		case "idxlocal4", "idxlocal5", "idxlocal6", "idxlocal7":
 			bits, _ = strconv.Atoi(name[len("idxlocal"):])
 		case "idx1", "idx2", "idx3", "idx4", "idx5", "idx6", "idx7":
@@ -34,13 +36,15 @@ func (p *trial) indexes(l *lowbit.Left, r []*lowbit.Right) {
 			continue
 		}
 		isRank := name == "idxearly" || name == "idxword"
-		useGo := name == "idxgo" || name == "idxlocalgo"
+		useGo := name == "idxgo" || name == "idxlocalgo" || name == "idxsharedgo"
 		if isRank && rankIndex == nil || useGo && goIndex == nil {
 			continue
 		}
 		var e *lowbit.IndexedLeft
 		var err error
-		if strings.HasPrefix(name, "idxlocal") {
+		if strings.HasPrefix(name, "idxshared") {
+			e, err = l.SharedIndex(bits)
+		} else if strings.HasPrefix(name, "idxlocal") {
 			e, err = l.BlockIndex(bits)
 		} else if name == "idxrows" {
 			e, err = l.IndexRows()
@@ -55,7 +59,7 @@ func (p *trial) indexes(l *lowbit.Left, r []*lowbit.Right) {
 		for j, v := range e.RowOrder() {
 			order[j] = '0' + v
 		}
-		p.index[name] = indexSize{bits, n, string(order[:])}
+		p.index[name] = indexSize{bits, n, e.LocalTable(), string(order[:])}
 		one := e.WorkBytes()
 		use := 0
 		if one != 0 {
