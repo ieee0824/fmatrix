@@ -87,6 +87,9 @@ def comparisons(suite, key, group):
                ("sum-sweep", ["sum", "sum-left", "blas"]),
                ("changes", ["events", "one"]),
                ("changes-first", ["events", "select-first"]),
+               ("merge", ["runs", "rle", "one", "blas"]),
+               ("merged-changes", ["changes", "rle", "one", "events", "blas"]),
+               ("merged-changes-first", ["events", "changes-first"]),
                ("one", ["runs", "blas"])]
     for name, bases in targets:
         if name not in methods:
@@ -128,7 +131,8 @@ def main():
                 choices.append(select_row(s, key, group))
             ratios.extend(comparisons(s, key, group))
             health.append(audit(s,key,group))
-    save(directory/"selection.csv", choices)
+    if choices:
+        save(directory/"selection.csv", choices)
     save(directory/"paired.csv", ratios)
     save(directory/"audit.csv", health)
 

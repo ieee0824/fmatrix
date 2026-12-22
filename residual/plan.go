@@ -53,6 +53,7 @@ type Plan struct {
 	// When the right forest consists of paths in storage order, reset
 	// contains one bit per column, set at the start of every path.
 	reset []uint64
+	wide  bool // at least one left residual row has more than two terms
 	stats Stats
 }
 
@@ -206,7 +207,10 @@ func assemble(left, right side, m, k, n int) *Plan {
 	p := &Plan{m: m, k: k, n: n, left: left, right: right}
 	rows, cols := left.forest, right.forest
 	s := Stats{M: m, K: k, N: n, LeftNNZ: len(p.left.value), RightNNZ: len(p.right.value)}
-	for _, v := range rows.parent {
+	for i, v := range rows.parent {
+		if left.offset[i+1]-left.offset[i] > 2 {
+			p.wide = true
+		}
 		if v != 0 {
 			s.RowLinks++
 		}

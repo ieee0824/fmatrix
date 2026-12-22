@@ -43,5 +43,14 @@ func (e *experiment) events() {
 		}
 		q.MulRuns(e.c, make([]uint64, q.ScratchWords()))
 	}, s, max(1, int((32<<20)/(s.retained+int64(e.m+e.n)*24+int64(e.k)*32))))
+	s.scratch = int64(p.MergeWords()) * 8
+	e.add("merged-changes", func() { p.MulMerged(e.c, marks[:p.MergeWords()]) }, s, 0)
+	e.add("merged-changes-first", func() {
+		q := build()
+		if !q.ProductGrid().Exact() {
+			panic("stream certificate failed")
+		}
+		q.MulMerged(e.c, make([]uint64, q.MergeWords()))
+	}, s, max(1, int((32<<20)/(s.retained+int64(e.m+e.n)*24+int64(e.k)*32))))
 	e.add("events", func() { w.Count(e.c) }, info{bytes: int64(e.n+e.m) * (strconv.IntSize / 8), route: "events"}, 0)
 }

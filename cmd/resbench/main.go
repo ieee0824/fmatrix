@@ -123,7 +123,7 @@ func (e *experiment) setup(radius, span int) {
 		e.add("csr", func() { roots.Mul(c) }, planInfo(roots), 0)
 		e.add("spmm", func() { roots.MulLeft(c, b) }, leftInfo(roots), 0)
 	}
-	if e.want("chain", "runs", "left", "prepare", "first") {
+	if e.want("chain", "runs", "left", "prepare", "first", "merge") {
 		opt := residual.Options{RowSpan: span, ColSpan: span}
 		p := path(opt)
 		e.verify(p)
@@ -135,6 +135,8 @@ func (e *experiment) setup(radius, span int) {
 		e.add("first", func() { q := path(opt); q.MulRuns(c, make([]uint64, q.ScratchWords())) }, s, limit)
 		s.scratch = 0
 		e.add("chain", func() { p.Mul(c) }, s, 0)
+		s.scratch = int64(p.MergeWords()) * 8
+		e.add("merge", func() { p.MulMerged(c, mark[:p.MergeWords()]) }, s, 0)
 		e.add("left", func() { p.MulLeft(c, b) }, leftInfo(p), 0)
 	}
 	if e.want("tree", "search", "tree-left", "tree-sweep") {

@@ -113,56 +113,74 @@ func addScalar(dst, src []float32, v float32) {
 // right forest it delegates to Mul. Supply at least ScratchWords words.
 // The scratch contents need not be zero. c must have exactly m*n elements.
 func (p *Plan) MulRuns(c []float32, scratch []uint64) {
+	p.product(c, scratch, false)
+}
+
+func (p *Plan) product(c []float32, scratch []uint64, merge bool) {
 	if len(p.reset) == 0 {
 		p.Mul(c)
 		return
 	}
-	if len(c) != p.m*p.n || len(scratch) < len(p.reset) {
+	merge = merge && p.stats.ColLinks == p.n-1
+	words := len(p.reset)
+	if merge && !p.wide {
+		words = 0
+	}
+	if len(c) != p.m*p.n || len(scratch) < words {
 		panic(ErrShape)
 	}
-	mark := scratch[:len(p.reset)]
-	l, r, n := &p.left, &p.right, p.n
+	mark := scratch[:words]
+	l, n := &p.left, p.n
 	for pos := 0; pos < p.m; pos++ {
 		i := l.vertex(pos)
 		d := c[i*n : (i+1)*n]
-		clear(mark)
-		// d only holds defined values at marked columns. On the first
-		// contribution no previous value of d is read.
-		for a := l.offset[i]; a < l.offset[i+1]; a++ {
-			t, x := l.index[a], l.value[a]
-			for b := r.offset[t]; b < r.offset[t+1]; b++ {
-				j := r.index[b]
-				mask := uint64(1) << (j & 63)
-				w := j >> 6
-				if mark[w]&mask == 0 {
-					d[j] = x * r.value[b]
-					mark[w] |= mask
-				} else {
-					d[j] += x * r.value[b]
-				}
-			}
-		}
 		link := l.parent[i]
 		base := parentRow(c, n, link)
-		start := 0
-		var v float32
-		for w, active := range mark {
-			resets := p.reset[w]
-			for u := active | resets; u != 0; u &= u - 1 {
-				j := w*64 + bits.TrailingZeros64(u)
-				if start < j {
-					fill(d, base, start, j, v, link < 0)
-				}
-				first := u & -u
-				if resets&first != 0 {
-					v = 0
-				}
-				if active&first != 0 {
-					v += d[j]
-				}
-				start = j
+		if merge && l.offset[i+1]-l.offset[i] <= 2 {
+			p.mergeRow(d, base, i, link < 0)
+		} else {
+			p.markRow(d, base, i, link < 0, mark)
+		}
+	}
+}
+
+func (p *Plan) markRow(d, base []float32, i int, neg bool, mark []uint64) {
+	l, r := &p.left, &p.right
+	clear(mark)
+	// d only holds defined values at marked columns. On the first
+	// contribution no previous value of d is read.
+	for a := l.offset[i]; a < l.offset[i+1]; a++ {
+		t, x := l.index[a], l.value[a]
+		for b := r.offset[t]; b < r.offset[t+1]; b++ {
+			j := r.index[b]
+			mask := uint64(1) << (j & 63)
+			w := j >> 6
+			if mark[w]&mask == 0 {
+				d[j] = x * r.value[b]
+				mark[w] |= mask
+			} else {
+				d[j] += x * r.value[b]
 			}
 		}
-		fill(d, base, start, n, v, link < 0)
 	}
+	start := 0
+	var v float32
+	for w, active := range mark {
+		resets := p.reset[w]
+		for u := active | resets; u != 0; u &= u - 1 {
+			j := w*64 + bits.TrailingZeros64(u)
+			if start < j {
+				fill(d, base, start, j, v, neg)
+			}
+			first := u & -u
+			if resets&first != 0 {
+				v = 0
+			}
+			if active&first != 0 {
+				v += d[j]
+			}
+			start = j
+		}
+	}
+	fill(d, base, start, len(d), v, neg)
 }

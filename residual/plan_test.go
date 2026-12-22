@@ -38,7 +38,14 @@ func checkPlan(t *testing.T, p *Plan, a, b []float32, integers bool) {
 	}
 	sweep := p.Intervals()
 	work := sweep.NewWork()
-	for i, f := range []func(){func() { p.Mul(c) }, func() { p.MulRuns(c, mark) }, func() { sweep.Mul(c, work) }, func() { p.MulLeft(c, b) }, func() { runs.Mul(c, p.Left()) }} {
+	for i, f := range []func(){
+		func() { p.Mul(c) },
+		func() { p.MulRuns(c, mark) },
+		func() { sweep.Mul(c, work) },
+		func() { p.MulMerged(c, mark[:p.MergeWords()]) },
+		func() { p.MulLeft(c, b) },
+		func() { runs.Mul(c, p.Left()) },
+	} {
 		for j := range c {
 			c[j] = float32(math.NaN())
 		}
@@ -46,7 +53,7 @@ func checkPlan(t *testing.T, p *Plan, a, b []float32, integers bool) {
 		if i == 0 {
 			copy(first, c)
 		}
-		if (i == 1 || i == 2) && !slices.Equal(first, c) {
+		if i >= 1 && i <= 3 && !slices.Equal(first, c) {
 			t.Fatalf("run restoration differs: %v vs %v", c, first)
 		}
 		if mark[len(mark)-1] != ^uint64(0) {
