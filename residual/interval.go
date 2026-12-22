@@ -148,6 +148,9 @@ func (q *Intervals) Mul(c []float32, w *Work) {
 		}
 		link := l.parent[i]
 		base := parentRow(c, n, link)
+		if link > 0 && !q.linear && q.positive && q.oneSubtree(d, base, marks) {
+			continue
+		}
 		top := 0
 		var begin uint32
 		var v float32
@@ -180,4 +183,47 @@ func (q *Intervals) Mul(c []float32, w *Work) {
 		}
 		q.emit(d, base, link < 0, begin, uint32(n), v)
 	}
+}
+
+// A uniform contribution plus one subtree needs only two levels.
+// Scanning inverse ranks in storage order avoids a scattered write to
+// every column. A third event returns to the general subtree sweep.
+func (q *Intervals) oneSubtree(d, base []float32, marks []uint64) bool {
+	var points [2]uint32
+	count := 0
+	for w, u := range marks {
+		for ; u != 0; u &= u - 1 {
+			if count == 2 {
+				return false
+			}
+			points[count] = uint32(w*64 + bits.TrailingZeros64(u))
+			count++
+		}
+	}
+	if count == 0 {
+		copy(d, base)
+		return true
+	}
+	var outside float32
+	if count == 2 {
+		if points[0] != 0 || int(q.end[0]) != len(d) {
+			return false
+		}
+		outside = d[q.at[0]-1]
+	}
+	lo := points[count-1]
+	width := q.end[lo] - lo
+	inside := outside + d[q.at[lo]-1]
+	if int(width) == len(d) {
+		addScalar(d, base, inside)
+		return true
+	}
+	for j := vectorInterval(d, base, q.rank, lo, width, inside, outside); j < len(d); j++ {
+		v := outside
+		if q.rank[j]-lo < width {
+			v = inside
+		}
+		d[j] = base[j] + v
+	}
+	return true
 }

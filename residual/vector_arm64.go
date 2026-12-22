@@ -23,3 +23,14 @@ func vectorUpdate(dst, base, src []float32, x float32) int {
 	}
 	return n
 }
+
+//go:noescape
+func interval16(dst, base *float32, rank *uint32, n int, lo, width uint32, inside, outside float32)
+
+func vectorInterval(dst, base []float32, rank []uint32, lo, width uint32, inside, outside float32) int {
+	n := len(rank) &^ 15
+	if n > 0 {
+		interval16(&dst[0], &base[0], &rank[0], n, lo, width, inside, outside)
+	}
+	return n
+}

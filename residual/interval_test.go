@@ -112,3 +112,64 @@ func TestDeep(t *testing.T) {
 		}
 	}
 }
+
+func TestScatteredThreshold(t *testing.T) {
+	rng := rand.New(rand.NewPCG(3, 179))
+	for _, n := range []int{3, 15, 16, 17, 64, 65, 257} {
+		rank := make([]uint32, n)
+		for i, v := range rng.Perm(n) {
+			rank[i] = uint32(v)
+		}
+		for _, lo := range []int{0, 1, n / 2, n - 1} {
+			for _, end := range []int{lo + 1, n} {
+				a, base := make([]float32, n+2), make([]float32, n)
+				for i := range base {
+					base[i] = float32(i % 11)
+				}
+				a[0] = 77
+				a[n+1] = 88
+				d := a[1 : n+1]
+				for j := vectorInterval(d, base, rank, uint32(lo), uint32(end-lo), -11, 23); j < n; j++ {
+					d[j] = base[j] + 23
+					if rank[j]-uint32(lo) < uint32(end-lo) {
+						d[j] = base[j] - 11
+					}
+				}
+				if a[0] != 77 || a[n+1] != 88 {
+					t.Fatal("write beyond interval")
+				}
+				for j, v := range d {
+					ref := base[j] + 23
+					if int(rank[j]) >= lo && int(rank[j]) < end {
+						ref = base[j] - 11
+					}
+					if ref != v {
+						t.Fatal(lo, end, j, v, ref)
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestSingleSubtreeWithSiblings(t *testing.T) {
+	// Root and a non-terminal subtree in a scrambled layout.
+	const n = 87
+	f := forest{parent: make([]int32, n)}
+	for i := 1; i < n; i++ {
+		f.parent[i] = int32((i-1)/2 + 1)
+	}
+	a := []float32{1, 0, 1, 1}
+	b := make([]float32, n*2)
+	for j := range n {
+		b[j] = 5
+		b[n+j] = 1
+		for v := j; v > 0; v = (v - 1) / 2 {
+			if v == 2 {
+				b[n+j] = 6
+			}
+		}
+	}
+	p := encode(a, b, 2, 2, n, forest{parent: []int32{0, 1}}, f)
+	checkPlan(t, p, a, b, true)
+}
