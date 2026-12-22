@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+V43 = "SD=1 slot=0 generation=5 app=105108 CRC=e72a75f9 sd_error=00000000 USB=1"
 V41 = "SD=1 slot=0 generation=5 app=100596 CRC=4d3b33e1 sd_error=00000000 USB=1"
 V39 = "SD=1 slot=0 generation=5 app=94036 CRC=9712b4a1 sd_error=00000000 USB=1"
 V38 = "SD=1 slot=0 generation=5 app=90772 CRC=ded8ea63 sd_error=00000000 USB=1"
@@ -163,8 +164,10 @@ SUM_FORMAT=("sum80","sum80-weight","sum80-raw","sum96-weight")
 A16=("w8-pld","w8-a16","w4-pld","w4-a16","gemv8-pld")
 STREAM8=("w8-pld","w8-stream","w8-a16","w8-stream16","w8-wide16")
 STREAM4=("w4-pld","w4-stream","w4-a16","w4-stream16","w8-stream16")
+SIXPAIR=("w6-twice","w6-literal","w6-paired","w6-literal-pair","w8-wide16","w4-stream16","w4-line16")
 SIX=("w6-linear","w6-scalar","w6-direct","w6-pld","w6-twice","w8-wide16","w4-stream16")
 SERIES = {
+    "pair6":Series("pixel-pair6","build/fmctl-v43",43,V43,"dev",8,dict.fromkeys(DECODE,SIXPAIR),10000000,9361),
     "six":Series("pixel-six","build/fmctl-v41",41,V41,"dev",8,dict.fromkeys(DECODE,SIX),10000000,9191),
     "stream8":Series("pixel-stream8","build/fmctl-v39",39,V39,"dev",8,dict.fromkeys(DECODE,STREAM8),10000000,9011),
     "stream4":Series("pixel-stream4","build/fmctl-v39",39,V39,"dev",8,dict.fromkeys(DECODE,STREAM4),10000000,9023),

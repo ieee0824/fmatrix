@@ -2,7 +2,7 @@
 typedef unsigned char byte;
 typedef unsigned u32;
 #define NOW (*(volatile u32 *)0x20003004)
-enum { MR = 16, KR = 64, NR = 8, APP_VERSION = 42 };
+enum { MR = 16, KR = 64, NR = 8, APP_VERSION = 43 };
 static void clear(float *p, u32 count) {
   for (u32 i = 0; i < count; i++)
     p[i] = 0;

@@ -15,6 +15,7 @@ from trial import Series, REF
 
 V40 = "SD=1 slot=0 generation=5 app=99892 CRC=271b1b79 sd_error=00000000 USB=1"
 V42 = "SD=1 slot=0 generation=5 app=100244 CRC=29d39d72 sd_error=00000000 USB=1"
+V43 = "SD=1 slot=0 generation=5 app=105108 CRC=e72a75f9 sd_error=00000000 USB=1"
 V41 = "SD=1 slot=0 generation=5 app=100596 CRC=4d3b33e1 sd_error=00000000 USB=1"
 V39 = "SD=1 slot=0 generation=5 app=94036 CRC=9712b4a1 sd_error=00000000 USB=1"
 V38="SD=1 slot=0 generation=5 app=90772 CRC=ded8ea63 sd_error=00000000 USB=1"
@@ -244,6 +245,7 @@ def stamp(row):
 
 
 PHASE_FIELDS="other pool query qk softmax pv att_output norm up_gate silu down head choose".split()
+DUO=("w6-16/shared+twice","w6-16/shared+literal","w6-16/shared+duo","w6-16/shared+literalduo","w4-16/shared+stream","w4-16/shared+line","w8-16/shared+wide","w6-fit16/shared+duo")
 COMBINE=("w8-16/decode","w8-16/wide","w8-16/routed+wide","w8-16/shared+wide","w4-16/shared+stream","w6-16/shared","w6-16/shared+twice","fp32/shared")
 SIX=("w8-16/decode","w8-16/wide","w4-16/stream","w6-16/linear","w6-16/decode","w6-16/twice","w6-fit16/decode","w6-fit16/shared")
 CACHE=tuple("w8-16/"+name for name in ("decode","front","route","half","routed","shared"))+("fp32/shared","w4-fit16/shared")
@@ -262,6 +264,7 @@ EXPERIMENTS={t.label:t for t in (WM("early",BASE,8,6,7101),WM("length",FULL,64,6
                                    WM("six",SIX,64,6,9199,version=41,status=V41),
                                    WM("six32",SIX,32,6,9221,version=41,status=V41),
                                    WM("six64",SIX[:3]+SIX[4:],64,6,9227,version=41,status=V41),
+                                   WM("duo",DUO,64,6,9367,version=43,status=V43),
                                    WM("combine",COMBINE,64,6,9253,version=42,status=V42),
                                    WM("phases",COMBINE,64,6,9253,version=42,status=V42,phases=True),
                                    WM("phase8",COMBINE,8,6,9251,version=42,status=V42,phases=True))}

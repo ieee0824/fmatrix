@@ -1,4 +1,4 @@
-// ABI 1 modes 90..109, 111..115. Matrix data, FP32 scales (if any), FP32 x.
+// ABI 1 modes 90..109, 111..119. Matrix data, FP32 scales (if any), FP32 x.
 // Weight packing is offline. All x processing is inside the device timer.
 enum {
   MV8 = 90,
@@ -26,7 +26,11 @@ enum {
   W6_DIRECT,
   W6_PLD,
   W6_TWICE,
-  MV_LAST = W6_TWICE
+  W6_LITERAL,
+  W6_PAIRED,
+  W6_LITERAL_PAIR,
+  W4_LINE16,
+  MV_LAST = W4_LINE16
 };
 typedef unsigned long long dot_pair;
 typedef void (*fp_projection)(float *, const float *, const float *, u32, u32);
@@ -40,12 +44,12 @@ extern dot_pair dot8_hint(const byte *, const u32 *, u32);
 extern dot_pair dot4_pair(const byte *, const u32 *, u32, int);
 extern dot_pair dot4_hint(const byte *, const u32 *, u32, int);
 
-static int mv_four(u32 mode) { return (mode >= W4_SCALAR && mode <= W4_G32) || mode == W4_A16 || mode == W4_STREAM16 || mode == W4_STREAM; }
+static int mv_four(u32 mode) { return (mode >= W4_SCALAR && mode <= W4_G32) || mode == W4_A16 || mode == W4_STREAM16 || mode == W4_STREAM || mode == W4_LINE16; }
 static int mv_groups(u32 mode) { return mode == W4_G32 || mode == W8_G32; }
 static u32 mv_weight_bytes(u32 mode, u32 m, u32 k) {
   if (mode < W8_SCALAR)
     return m * k * 4;
-  if (mode >= W6_LINEAR)
+  if (mode >= W6_LINEAR && mode <= W6_LITERAL_PAIR)
     return m * (k * 3 / 4 + 4);
   return (mv_four(mode) ? m * k / 2 : m * k) + 4 * (mv_groups(mode) ? m * (k / 32) : m);
 }
@@ -53,7 +57,7 @@ static int mv_shape(u32 mode, u32 m, u32 k, u32 n, u32 bytes) {
   if (n != 1 || (mode >= W8_A16 && k > 512) || k > 4096 || (k & 15) || (mv_groups(mode) && (k & 31)))
     return 0;
   u32 lanes =
-      mode == MV16 ? 16 : (mode < W8_SCALAR ? 8 : (mode >= W6_LINEAR || mode == W4_SCALAR || mode == W8_SCALAR ? 1 : 2));
+      mode == MV16 ? 16 : (mode < W8_SCALAR ? 8 : ((mode >= W6_LINEAR && mode <= W6_LITERAL) || mode == W4_SCALAR || mode == W8_SCALAR ? 1 : 2));
   return !(m & (lanes - 1)) && bytes == mv_weight_bytes(mode, m, k) + 4 * k;
 }
 
@@ -160,7 +164,7 @@ static __attribute__((noinline)) int mv_quant(float *out, const byte *w, const f
 #include "six.h"
 
 static int mv_product(float *out, const byte *w, const float *x, u32 m, u32 k, u32 mode) {
-  if (mode >= W6_LINEAR)
+  if (mode >= W6_LINEAR && mode <= W6_LITERAL_PAIR)
     return mv_six(out, w, x, m, k, mode);
   if (mode >= W8_A16)
     return mv_quant16(out, w, x, m, k, mode);

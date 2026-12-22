@@ -193,6 +193,9 @@ func plan() error {
 	return nil
 }
 func minimumVersion(choice string) uint32 {
+	if id := modes[choice]; projectionMode(id) && id >= 116 {
+		return 43
+	}
 	if id := modes[choice]; projectionMode(id) && id >= 111 {
 		return 41
 	}

@@ -25,7 +25,7 @@ const (
 type Projection struct {
 	m, k, bits, group, lanes int
 	data                     []byte
-	rotate                   bool
+	sixLayout                ProjectionLayout
 }
 
 func (p *Projection) Bytes() int { return len(p.data) }
@@ -52,8 +52,11 @@ func projectionSpec(m, k int, layout ProjectionLayout) (Projection, bool) {
 		if layout != Q8Row {
 			p.lanes = 2
 		}
-	case Q6Linear, Q6Rotate:
-		p.bits, p.rotate = 6, layout == Q6Rotate
+	case Q6Linear, Q6Rotate, Q6Literal, Q6RotatePair, Q6LiteralPair:
+		p.bits, p.sixLayout = 6, layout
+		if layout == Q6RotatePair || layout == Q6LiteralPair {
+			p.lanes = 2
+		}
 	case Q4Row, Q4Pair, Q4Pair32:
 		p.bits = 4
 		if layout != Q4Row {

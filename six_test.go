@@ -118,3 +118,56 @@ func TestSixFormats(t *testing.T) {
 		}
 	}
 }
+
+func TestSixPairLayouts(t *testing.T) {
+	const rows = 10
+	rng := rand.New(rand.NewPCG(323, 9412))
+	for _, depth := range []int{16, 48, 96, 320, 512} {
+		w, x := make([]float32, rows*depth), make([]float32, depth)
+		for i := range w {
+			w[i] = rng.Float32() - .49
+		}
+		clear(w[:depth])
+		for j := range x {
+			x[j] = rng.Float32() - .7
+		}
+		for _, layout := range []ProjectionLayout{Q6Rotate, Q6Literal, Q6RotatePair, Q6LiteralPair} {
+			for _, fit := range []bool{false, true} {
+				pack := func(l ProjectionLayout) *Projection {
+					if fit {
+						p, ok := PackProjectionL2(w, rows, depth, l, true)
+						if !ok {
+							t.Fatal(l)
+						}
+						return p
+					}
+					p, ok := PackProjection(w, rows, depth, l)
+					if !ok {
+						t.Fatal(l)
+					}
+					return p
+				}
+				a, b := pack(Q6Linear), pack(layout)
+				if a.Bytes() != b.Bytes() {
+					t.Fatal(layout, depth)
+				}
+				for i := range rows {
+					for j := range depth {
+						if a.q(i, j) != b.q(i, j) {
+							t.Fatal(layout, depth, i, j, a.q(i, j), b.q(i, j))
+						}
+					}
+				}
+				u, v, q := make([]float32, rows), make([]float32, rows), make([]int16, depth)
+				if !a.MulVec16(u, x, q) || !b.MulVec16(v, x, q) || !slices.Equal(u, v) {
+					t.Fatal(layout, depth)
+				}
+			}
+		}
+		for _, l := range []ProjectionLayout{Q6RotatePair, Q6LiteralPair} {
+			if _, ok := PackProjection(w[:depth], 1, depth, l); ok {
+				t.Fatal(l)
+			}
+		}
+	}
+}

@@ -36,7 +36,7 @@ def verify_batch(call, p, version):
             call(p,2,bad,4)
         if wide:
             call(p,2,words(mode,4,4,4,1,0)+bytes(4*4*8),4)
-    for mode in (84,86,117,119,148,0xffffffff):
+    for mode in (84,86,87,88,148,0xffffffff):
         call(p,2,words(mode,4,4,4,1,0)+bytes(4*4*8),4)
     req = words(0,1,2,1,1,0)+floats([2.,3.,4.,5.])
     assert call(p,2,req)[16:] == floats([23.])

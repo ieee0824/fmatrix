@@ -170,11 +170,12 @@ static void wm_lookup(float *x, const wm_matrix *w, u32 id) {
       x[j] = a[j * lanes];
     return;
   }
-  if (op >= W6_LINEAR) {
+  if (op >= W6_LINEAR && op <= W6_LITERAL_PAIR) {
     const float *scale = (const float *)(w->data + six_size(WM_VOCAB, WM_WIDTH));
-    const byte *row = w->data + six_size(id, WM_WIDTH);
+    const byte *row = w->data + (op >= W6_PAIRED ? six_size(id & ~1u, WM_WIDTH) + 4*(id&1)
+                                                  : six_size(id, WM_WIDTH));
     for (u32 j = 0; j < WM_WIDTH; j++)
-      x[j] = (float)six_read(row, j, op == W6_LINEAR) * scale[id];
+      x[j] = (float)six_read(row, j, op) * scale[id];
     return;
   }
   int four = mv_four(op);

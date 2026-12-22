@@ -79,14 +79,30 @@ stream_setup stream8_wide
  bne 2b
 stream_end stream8_wide
 
-stream_setup stream4
+.macro stream4_entry name,line
+stream_setup \name
  ldr r4,[sp,#64]
  mov ip,#15
  orr ip,ip,ip,lsl #16
  mov r5,r4
 2:
  pld [r0,#96]
- .rept 2
+ .if \line
+  .rept 4
+   stream4_group
+  .endr
+  subs r2,r2,#32
+ .else
+  .rept 2
+   stream4_group
+  .endr
+  subs r2,r2,#16
+ .endif
+ bne 2b
+stream_end \name
+.endm
+
+.macro stream4_group
   ldmia r0!,{r6,r7}
   ldmia r1!,{r8-r11}
   and r3,ip,r6
@@ -105,7 +121,6 @@ stream_setup stream4
   and lr,ip,r7,lsr #12
   smlad r4,r3,r11,r4
   smlad r5,lr,r11,r5
- .endr
- subs r2,r2,#16
- bne 2b
-stream_end stream4
+.endm
+stream4_entry stream4,0
+stream4_entry stream4_line,1

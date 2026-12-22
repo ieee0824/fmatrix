@@ -21,6 +21,7 @@ var projections = []struct {
 	{"w8-stream16", fm.Q8Pair}, {"w4-stream16", fm.Q4Pair}, {"w8-wide16", fm.Q8Pair},
 	{"w8-stream", fm.Q8Pair}, {"w4-stream", fm.Q4Pair},
 	{"w6-linear", fm.Q6Linear}, {"w6-scalar", fm.Q6Rotate}, {"w6-direct", fm.Q6Rotate}, {"w6-pld", fm.Q6Rotate}, {"w6-twice", fm.Q6Rotate},
+	{"w6-literal", fm.Q6Literal}, {"w6-paired", fm.Q6RotatePair}, {"w6-literal-pair", fm.Q6LiteralPair}, {"w4-line16", fm.Q4Pair},
 }
 
 // Operation 110 is the independent W2 request, never a projection.
@@ -46,7 +47,7 @@ func init() {
 func projectionMode(id uint32) bool {
 	return id >= mvStart && id != 110 && projectionIndex(id) < len(projections)
 }
-func projectionA16(id uint32) bool { return id >= 103 && id <= 107 || id >= 111 && id <= 115 }
+func projectionA16(id uint32) bool { return id >= 103 && id <= 107 || id >= 111 && id <= 119 }
 func quantizedMode(id uint32) bool { return projectionMode(id) && id >= 94 }
 
 func (x problem) encodeProjection(req []byte, id uint32) ([]byte, int, bool) {
@@ -87,10 +88,10 @@ func verifyProjection(r []byte, x problem, mode uint32) (comparison, error) {
 		return v, fmt.Errorf("invalid block size")
 	}
 	limit := float32(127)
-	if mode >= 111 {
+	if mode >= 111 && mode <= 118 {
 		limit = 31
 	}
-	if mode >= 98 && mode <= 101 || mode == 104 || mode == 106 || mode == 109 {
+	if mode >= 98 && mode <= 101 || mode == 104 || mode == 106 || mode == 109 || mode == 119 {
 		limit = 7
 	}
 	var peak float32

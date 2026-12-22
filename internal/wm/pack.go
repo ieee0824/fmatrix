@@ -52,7 +52,7 @@ func Select(name string) (Profile, error) {
 	method, schedule, _ := strings.Cut(name, "/")
 	base, kernel, combined := strings.Cut(schedule, "+")
 	if combined {
-		if base != "routed" && base != "shared" || kernel != "stream" && kernel != "wide" && kernel != "twice" && kernel != "linear" {
+		if base != "routed" && base != "shared" || kernel != "stream" && kernel != "wide" && !slices.Contains([]string{"twice", "linear", "literal", "duo", "literalduo", "line"}, kernel) {
 			return Profile{}, fmt.Errorf("unknown combined schedule %q", schedule)
 		}
 		schedule = base
@@ -68,7 +68,7 @@ func Select(name string) (Profile, error) {
 		p.Flags |= Table | Tiles
 	case "tail":
 		p.Flags |= Tail
-	case "decode", "stream", "wide", "linear", "twice":
+	case "decode", "stream", "wide", "linear", "twice", "literal", "duo", "literalduo", "line":
 		p.Flags = Decode
 	case "route":
 		p.Flags = Decode | Route
@@ -111,15 +111,16 @@ func Select(name string) (Profile, error) {
 	if !ok {
 		return Profile{}, fmt.Errorf("unknown profile %q", method)
 	}
-	if schedule == "linear" || schedule == "twice" {
+	if code, ok := map[string]uint32{"linear": 111, "twice": 115, "literal": 116, "duo": 117, "literalduo": 118}[schedule]; ok {
 		if id != 114 {
-			return Profile{}, fmt.Errorf("linear and twice require W6A16")
+			return Profile{}, fmt.Errorf("kernel %s requires W6A16", schedule)
 		}
-		if schedule == "linear" {
-			id = 111
-		} else {
-			id = 115
+		id = code
+	} else if schedule == "line" {
+		if id != 104 {
+			return Profile{}, fmt.Errorf("line requires W4A16")
 		}
+		id = 119
 	} else if schedule == "stream" {
 		x, ok := map[uint32]uint32{97: 108, 100: 109, 103: 105, 104: 106}[id]
 		if !ok || method == "mixed" {
@@ -141,6 +142,30 @@ func Select(name string) (Profile, error) {
 	return p, nil
 }
 
+// MinimumVersion covers all matrices, including mixed precision.
+func (p Profile) MinimumVersion() uint32 {
+	v := uint32(33)
+	if p.Flags&^Optimized != 0 {
+		v = 36
+	}
+	if p.Flags&^Decode != 0 {
+		v = 40
+	}
+	for _, id := range p.Kernel {
+		switch {
+		case id >= 116:
+			v = max(v, 43)
+		case id >= 111:
+			v = max(v, 41)
+		case id >= 105:
+			v = max(v, 39)
+		case id >= 103:
+			v = max(v, 38)
+		}
+	}
+	return v
+}
+
 func layout(id uint32) fm.ProjectionLayout {
 	switch id {
 	case 90, 91, 93:
@@ -153,12 +178,18 @@ func layout(id uint32) fm.ProjectionLayout {
 		return fm.Q8Pair
 	case 98:
 		return fm.Q4Row
-	case 99, 100, 104, 106, 109:
+	case 99, 100, 104, 106, 109, 119:
 		return fm.Q4Pair
 	case 101:
 		return fm.Q4Pair32
 	case 102:
 		return fm.Q8Pair32
+	case 116:
+		return fm.Q6Literal
+	case 117:
+		return fm.Q6RotatePair
+	case 118:
+		return fm.Q6LiteralPair
 	case 111:
 		return fm.Q6Linear
 	case 112, 113, 114, 115:

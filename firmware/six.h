@@ -1,30 +1,47 @@
 // Row-wise INT6 weights and dynamic signed 16-bit inputs.
 // Bounds include the compensation for the unsigned packing. At K <= 512,
 // 512 * (32+63) * 32767 = 1,593,786,880 or less (fits signed 32-bit).
-extern stream_pair six_direct, six_hint, six_twice;
+extern stream_pair six_direct, six_hint, six_twice, six_literal, six_paired, six_literal_pair;
 static inline u32 six_size(u32 rows, u32 depth) { return rows * (3 * depth / 4); }
 
-static int six_read(const byte *row, u32 j, int linear) {
-  if (linear) {
+static int six_read(const byte *row, u32 j, u32 mode) {
+  if (mode == W6_LINEAR) {
     const byte *d = row + 3 * (j / 4);
     u32 z = (u32)d[0] | ((u32)d[1] << 8) | ((u32)d[2] << 16);
     return (int)((z >> (6 * (j & 3))) & 63) - 32;
   }
-  const u32 *q = (const u32 *)row + 3 * (j / 16);
   u32 s = j & 7;
-  u32 z;
-  if (s < 6)
-    z = q[s / 2] >> (4 + 6 * (s & 1));
-  else {
-    u32 shift = s == 6 ? 4 : 2;
-    z = q[s - 6] ^ ((q[2] << shift) | (q[2] >> (32 - shift)));
+  const u32 *q = (const u32 *)row;
+  u32 a, b, c;
+  if (mode == W6_PAIRED || mode == W6_LITERAL_PAIR) {
+    static const byte permutation[8] = {0, 1, 6, 4, 2, 3, 7, 5};
+    s = permutation[s];
+    q += 6 * (j / 16);
+    a = q[0];
+    b = q[4];
+    c = q[2];
+  } else {
+    q += 3 * (j / 16);
+    a = q[0];
+    b = q[1];
+    c = q[2];
   }
-  return (int)((z >> ((j & 8) * 2)) & 63) - 32;
+  u32 shift = (j & 8) * 2;
+  if (s < 6) {
+    u32 w = s < 2 ? a : s < 4 ? b : c;
+    return (int)((w >> (shift + 4 + 6 * (s & 1))) & 63) - 32;
+  }
+  u32 w = s == 6 ? a : b;
+  if (mode == W6_LITERAL || mode == W6_LITERAL_PAIR)
+    return (int)(((w >> shift) & 15) | (((c >> (shift + (s - 6) * 2)) & 3) << 4)) - 32;
+  u32 rot = s == 6 ? 4 : 2;
+  u32 z = w ^ ((c << rot) | (c >> (32 - rot)));
+  return (int)((z >> shift) & 63) - 32;
 }
 
 static __attribute__((noinline)) int mv_six(float *dst, const byte *weights, const float *x, u32 rows,
                                             u32 depth, u32 mode) {
-  if (!depth || depth > 512 || (depth & 15))
+  if (!depth || depth > 512 || (depth & 15) || (mode >= W6_PAIRED && (rows & 1)))
     return 0;
   u32 peak = 0;
   for (u32 i = 0; i < depth; i++) {
@@ -50,7 +67,7 @@ static __attribute__((noinline)) int mv_six(float *dst, const byte *weights, con
       int sum = 0;
       const byte *d = weights + six_size(i, depth);
       for (u32 j = 0; j < depth; j++)
-        sum += six_read(d, j, mode == W6_LINEAR) * q[j];
+        sum += six_read(d, j, mode) * q[j];
       dst[i] = 0.f + (float)sum * scale * steps[i];
     }
     return 1;
@@ -64,6 +81,12 @@ static __attribute__((noinline)) int mv_six(float *dst, const byte *weights, con
       sum += lo + high;
     }
   stream_pair *fn = mode == W6_DIRECT ? six_direct : mode == W6_PLD ? six_hint : six_twice;
+  if (mode == W6_LITERAL)
+    fn = six_literal;
+  if (mode == W6_PAIRED)
+    fn = six_paired;
+  if (mode == W6_LITERAL_PAIR)
+    fn = six_literal_pair;
   fn(weights, lanes, depth, rows, dst, steps, -32 * sum, scale);
   return 1;
 }
