@@ -8,6 +8,7 @@ func init() {
 	conventionalTiles = (*lowbit.TileLeft).ConventionalTile
 	controls = extraction
 	withLanes = (*lowbit.Left).CompressLanes
+	rankIndex = (*lowbit.IndexedLeft).MulRankIndex
 	goIndex = (*lowbit.IndexedLeft).MulGoIndex
 	goDecode = func(e *lowbit.EntropyLeft, c []int32, b *lowbit.Right, work []int8) error {
 		return e.MulGoDecode(c, b, work)

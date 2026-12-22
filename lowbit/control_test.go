@@ -202,3 +202,49 @@ func TestMixedSegmentDots(t *testing.T) {
 		}
 	}
 }
+
+func TestLiteralRanks(t *testing.T) {
+	for _, word := range []bool{false, true} {
+		everyLiteralMask(t, func(d *indexCursor, out []int8) { d.decodeRanks(out, word) })
+	}
+}
+
+func TestWordScanRanks(t *testing.T) {
+	const factor uint32 = 0xfbfcfdff
+	for mask := range 1 << 16 {
+		var z, r [16]byte
+		for i := range z {
+			if mask&(1<<i) != 0 {
+				z[i] = 255
+			}
+		}
+		for i := 0; i < 16; i += 4 {
+			u := uint32(z[i]) | uint32(z[i+1])<<8 | uint32(z[i+2])<<16 | uint32(z[i+3])<<24
+			v := factor * u
+			for j := range 4 {
+				r[i+j] = byte(v >> (8 * j))
+			}
+		}
+		for _, width := range []int{4, 8} {
+			prev := r
+			for i := width; i < 16; i++ {
+				r[i] += prev[4*(i/4)-width+3]
+			}
+		}
+		var seen byte
+		for i, v := range z {
+			index := (128 | v) + r[i]
+			if v == 255 {
+				if index != seen {
+					t.Fatalf("mask %x lane %d rank %d, want %d", mask, i, index, seen)
+				}
+				seen++
+			} else if index < 16 {
+				t.Fatal("direct code was overwritten")
+			}
+			if r[i] != seen {
+				t.Fatal("wrong prefix")
+			}
+		}
+	}
+}

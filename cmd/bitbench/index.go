@@ -3,6 +3,7 @@ package main
 import (
 	"fmatrix/lowbit"
 	"strconv"
+	"strings"
 )
 
 type indexSize struct {
@@ -10,6 +11,7 @@ type indexSize struct {
 	order            string
 }
 
+var rankIndex func(*lowbit.IndexedLeft, []int32, *lowbit.Right, []int8, bool) error
 var goIndex func(*lowbit.IndexedLeft, []int32, *lowbit.Right, []int8) error
 
 func (p *trial) indexes(l *lowbit.Left, r []*lowbit.Right) {
@@ -23,18 +25,24 @@ func (p *trial) indexes(l *lowbit.Left, r []*lowbit.Right) {
 	for _, name := range p.names {
 		bits := 0
 		switch name {
-		case "idx", "idxgo", "idxall", "idxstrip", "idxrows":
+		case "idxlocal", "idxlocalgo", "idx", "idxearly", "idxword", "idxgo", "idxall", "idxstrip", "idxrows":
+		case "idxlocal4", "idxlocal5", "idxlocal6", "idxlocal7":
+			bits, _ = strconv.Atoi(name[len("idxlocal"):])
 		case "idx1", "idx2", "idx3", "idx4", "idx5", "idx6", "idx7":
 			bits, _ = strconv.Atoi(name[3:])
 		default:
 			continue
 		}
-		if name == "idxgo" && goIndex == nil {
+		isRank := name == "idxearly" || name == "idxword"
+		useGo := name == "idxgo" || name == "idxlocalgo"
+		if isRank && rankIndex == nil || useGo && goIndex == nil {
 			continue
 		}
 		var e *lowbit.IndexedLeft
 		var err error
-		if name == "idxrows" {
+		if strings.HasPrefix(name, "idxlocal") {
+			e, err = l.BlockIndex(bits)
+		} else if name == "idxrows" {
 			e, err = l.IndexRows()
 		} else {
 			e, err = l.Index(bits)
@@ -62,7 +70,9 @@ func (p *trial) indexes(l *lowbit.Left, r []*lowbit.Right) {
 		}
 		work := make([]int8, use)
 		s := size{e.Bytes(), r[0].Bytes(), int64(use)}
-		if name == "idxgo" {
+		if isRank {
+			p.integer(name, s, func(i int) error { return rankIndex(e, p.c, r[i], work, name == "idxword") })
+		} else if useGo {
 			p.integer(name, s, func(i int) error { return goIndex(e, p.c, r[i], work) })
 		} else {
 			p.integer(name, s, func(i int) error { return e.Mul(p.c, r[i], work) })

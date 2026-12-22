@@ -9,6 +9,9 @@ from residual_report import audit, save
 from single import collect, ratio_stats
 
 REFS = {
+    "idxlocal": ("idx", "idxearly", "idxword", "ans4sixteen", "prefix", "bytes", "idxlocalgo", "idxlocal4", "idxlocal5", "idxlocal6", "idxlocal7"),
+    "idxword": ("idx", "idxearly", "ans4sixteen", "prefix", "bytes"),
+    "idxearly": ("idx", "ans4sixteen", "prefix", "bytes"),
     "idxrows": ("idx", "ans4sixteen", "ans8sixteen", "prefix", "bytes"),
     "idx": ("ans4sixteen", "ans8sixteen", "idxgo", "prefix", "bytes", "idxall", "idxstrip",
             "idx3", "idx4", "idx5", "idx6", "idx7"),
@@ -36,20 +39,21 @@ def indexed(name, r, m, k):
     bits = int(r["index_bits"])
     count = int(r["exceptions"])
     total = m*k//2
-    if not (1 <= bits <= 8 and 0 <= count < total):
+    local = name.startswith("idxlocal")
+    if not (1 <= bits <= 8 and 0 <= count <= total and (local or count < total)):
         raise ValueError("bad table width or literal count")
     if sorted(r["row_order"]) != list("01234567"):
         raise ValueError("invalid row order")
     if name != "idxrows" and r["row_order"] != "01234567":
         raise ValueError("unexpected row permutation")
-    forced = re.fullmatch(r"idx([1-7])", name)
+    forced = re.fullmatch(r"idx(?:local)?([1-7])", name)
     if forced and bits != int(forced[1]):
         raise ValueError("wrong forced width")
     if bits == 8:
         if count:
             raise ValueError("literals for raw data")
         return total+4*m, 0
-    size = (total//8)*bits + (1 << bits) + (count+16 if count else 0)
+    size = (total//8)*bits + (1 << bits) + (count+(0 if local else 16) if count else 0)
     if r["row_order"] != "01234567":
         size += 8
     if not forced and size >= total:
@@ -115,10 +119,12 @@ def check(key, group, simd=None):
                 a = m*k+4*m
             elif name == "blas":
                 a, b = 4*m*k, 4*k*n
-            elif re.fullmatch(r"idx(?:[1-7]|go|strip|all|rows)?",name):
+            elif re.fullmatch(r"idx(?:[1-7]|go|strip|all|rows|early|word|local(?:go|[4-7])?)?",name):
                 a, scratch = indexed(name, r, m, k)
                 info = tuple(r[k] for k in INDEX_FIELDS)
-                base = "idx" if name in ("idxgo", "idxstrip", "idxall") else name
+                base = "idx" if name in ("idxgo", "idxstrip", "idxall", "idxword", "idxearly") else name
+                if name == "idxlocalgo":
+                    base = "idxlocal"
                 if lengths.setdefault(base,info) != info:
                     raise ValueError("table metadata changed")
             elif name != "prefix":

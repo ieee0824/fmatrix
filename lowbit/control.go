@@ -313,3 +313,19 @@ func (p *SegmentedLeft) MulShort(dst []float32, x []int8, limit int) error {
 	}
 	return p.MulVec(dst, x)
 }
+
+// MulRankIndex changes only the scan on vectors carrying literals.
+// It leaves dictionary choice, panel layout and the product unchanged.
+func (p *IndexedLeft) MulRankIndex(c []int32, b *Right, work []int8, word bool) error {
+	if p.bits == 8 {
+		return p.layout.Mul(c, b)
+	}
+	d := p.cursor()
+	if err := p.layout.panels(c, b, work, p.WorkBytes(), func(out []int8) {
+		d.decodeRanks(out, word)
+	}); err != nil {
+		return err
+	}
+	p.restore(c, b.n)
+	return nil
+}
