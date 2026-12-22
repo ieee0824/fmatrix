@@ -61,7 +61,7 @@ func Select(name string) (Profile, error) {
 		p.Flags |= Table | Tiles
 	case "tail":
 		p.Flags |= Tail
-	case "decode", "stream", "wide":
+	case "decode", "stream", "wide", "linear", "twice":
 		p.Flags = Decode
 	case "route":
 		p.Flags = Decode | Route
@@ -91,17 +91,26 @@ func Select(name string) (Profile, error) {
 	case "w8-fit", "w4-fit", "w4g32-fit":
 		p.Fit, p.BothSigns = true, true
 		method = strings.TrimSuffix(method, "-fit")
-	case "w4-fit16", "w8-fit16":
+	case "w4-fit16", "w8-fit16", "w6-fit16":
 		p.Fit, p.BothSigns = true, true
 		method = strings.TrimSuffix(method, "-fit16") + "-16"
 	}
 	id, ok := map[string]uint32{"scalar": 0, "fp32": 91, "fp32-nohint": 90,
 		"w8-dual": 95, "w8-pair": 96, "w8": 97, "w4-pair": 99, "w4": 100,
-		"w4g32": 101, "w8g32": 102, "mixed": 97, "w8-16": 103, "w4-16": 104}[method]
+		"w4g32": 101, "w8g32": 102, "mixed": 97, "w8-16": 103, "w4-16": 104, "w6-16": 114}[method]
 	if !ok {
 		return Profile{}, fmt.Errorf("unknown profile %q", method)
 	}
-	if schedule == "stream" {
+	if schedule == "linear" || schedule == "twice" {
+		if id != 114 {
+			return Profile{}, fmt.Errorf("linear and twice require W6A16")
+		}
+		if schedule == "linear" {
+			id = 111
+		} else {
+			id = 115
+		}
+	} else if schedule == "stream" {
 		x, ok := map[uint32]uint32{97: 108, 100: 109, 103: 105, 104: 106}[id]
 		if !ok || method == "mixed" {
 			return Profile{}, fmt.Errorf("stream requires row-scaled w8 or w4")
@@ -140,6 +149,10 @@ func layout(id uint32) fm.ProjectionLayout {
 		return fm.Q4Pair32
 	case 102:
 		return fm.Q8Pair32
+	case 111:
+		return fm.Q6Linear
+	case 112, 113, 114, 115:
+		return fm.Q6Rotate
 	}
 	return 0
 }

@@ -1,0 +1,10 @@
+verified app=41 steps=64 profile=w4-fit16-shared logits_sha256=610d624e92e5b05c7217b4023cce9025c752a2b23d65e975751efa9510dfb987
+verified app=41 steps=64 profile=w6-16-decode logits_sha256=7331fce17603dcdd8822bc76cd2b7c17e86ca7ba03db96281df02d46596bceeb
+verified app=41 steps=64 profile=w6-16-linear logits_sha256=7331fce17603dcdd8822bc76cd2b7c17e86ca7ba03db96281df02d46596bceeb
+verified app=41 steps=64 profile=w6-16-shared logits_sha256=7331fce17603dcdd8822bc76cd2b7c17e86ca7ba03db96281df02d46596bceeb
+verified app=41 steps=64 profile=w6-16-twice logits_sha256=7331fce17603dcdd8822bc76cd2b7c17e86ca7ba03db96281df02d46596bceeb
+verified app=41 steps=64 profile=w6-fit16-linear logits_sha256=6f2baf649a9bf3c1a774d5e98334a09153133c5fc015767c5c4183e37f1af0b7
+verified app=41 steps=64 profile=w6-fit16-shared logits_sha256=6f2baf649a9bf3c1a774d5e98334a09153133c5fc015767c5c4183e37f1af0b7
+verified app=41 steps=64 profile=w8-16-shared logits_sha256=0982bda31df9450630d5a0ea17ab5cd0b93c51ca078014aa85a5d481bdbac23e
+PASS finite full outputs, argmax, repeated checksums and invalid frames
+PASS compared 8 x 64 x 4352 FP32 scores with strict Go reference, dev doc 0

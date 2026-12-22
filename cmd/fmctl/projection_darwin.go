@@ -20,23 +20,40 @@ var projections = []struct {
 	{"w8-a16", fm.Q8Pair}, {"w4-a16", fm.Q4Pair},
 	{"w8-stream16", fm.Q8Pair}, {"w4-stream16", fm.Q4Pair}, {"w8-wide16", fm.Q8Pair},
 	{"w8-stream", fm.Q8Pair}, {"w4-stream", fm.Q4Pair},
+	{"w6-linear", fm.Q6Linear}, {"w6-scalar", fm.Q6Rotate}, {"w6-direct", fm.Q6Rotate}, {"w6-pld", fm.Q6Rotate}, {"w6-twice", fm.Q6Rotate},
 }
 
+// Operation 110 is the independent W2 request, never a projection.
+func projectionCode(index int) uint32 {
+	id := uint32(mvStart + index)
+	if id >= 110 {
+		id++
+	}
+	return id
+}
+func projectionIndex(id uint32) int {
+	if id > 110 {
+		id--
+	}
+	return int(id) - mvStart
+}
 func init() {
 	for j, desc := range projections {
-		modes[desc.name] = uint32(mvStart + j)
+		modes[desc.name] = projectionCode(j)
 		benchNames = append(benchNames, desc.name)
 	}
 }
-func projectionMode(id uint32) bool { return id >= mvStart && id < mvStart+uint32(len(projections)) }
-func projectionA16(id uint32) bool  { return id >= 103 && id <= 107 }
-func quantizedMode(id uint32) bool  { return projectionMode(id) && id >= 94 }
+func projectionMode(id uint32) bool {
+	return id >= mvStart && id != 110 && projectionIndex(id) < len(projections)
+}
+func projectionA16(id uint32) bool { return id >= 103 && id <= 107 || id >= 111 && id <= 115 }
+func quantizedMode(id uint32) bool { return projectionMode(id) && id >= 94 }
 
 func (x problem) encodeProjection(req []byte, id uint32) ([]byte, int, bool) {
 	if (id >= 103 && x.k > 512) || x.n != 1 || len(x.b) != x.k || !projectionMode(id) || (id == 95 && x.m%2 != 0) {
 		return nil, 0, false
 	}
-	p, ok := fm.PackProjection(x.a, x.m, x.k, projections[id-mvStart].layout)
+	p, ok := fm.PackProjection(x.a, x.m, x.k, projections[projectionIndex(id)].layout)
 	if !ok {
 		return nil, 0, false
 	}
@@ -70,6 +87,9 @@ func verifyProjection(r []byte, x problem, mode uint32) (comparison, error) {
 		return v, fmt.Errorf("invalid block size")
 	}
 	limit := float32(127)
+	if mode >= 111 {
+		limit = 31
+	}
 	if mode >= 98 && mode <= 101 || mode == 104 || mode == 106 || mode == 109 {
 		limit = 7
 	}

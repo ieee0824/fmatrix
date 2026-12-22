@@ -19,9 +19,11 @@ func TestProjectionClient(t *testing.T) {
 		x.b[i] = (rng.Float32() - .5) * 13
 	}
 	for i, desc := range projections {
-		id := uint32(i + mvStart)
+		id := projectionCode(i)
 		version := uint32(32)
-		if id >= 105 {
+		if id >= 111 {
+			version = 41
+		} else if id >= 105 {
 			version = 39
 		} else if id >= 103 {
 			version = 38

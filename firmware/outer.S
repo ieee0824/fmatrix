@@ -233,3 +233,4 @@ gather16:
 #include "batch.S"
 #include "stream_dot.S"
 #include "wm_parity.S"
+#include "six.S"

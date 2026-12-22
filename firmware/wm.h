@@ -80,7 +80,7 @@ static int wm_open(wm_model *m, const u32 *x, u32 len) {
     return 0;
   const u32 *kind = x + 8;
   for (u32 i = 0; i < 6; i++)
-    if (kind[i] && (kind[i] < MV8 || kind[i] > MV_LAST))
+    if (kind[i] && (kind[i] < MV8 || kind[i] == WM_OP || kind[i] > MV_LAST))
       return 0;
   u32 bytes = 4 * WM_FIXED + mv_weight_bytes(kind[WM_EMB], WM_VOCAB, WM_WIDTH) +
               WM_BLOCKS * (mv_weight_bytes(kind[WM_Q], WM_WIDTH, WM_WIDTH) +
@@ -166,6 +166,13 @@ static void wm_lookup(float *x, const wm_matrix *w, u32 id) {
     const float *a = (const float *)w->data + (id - id % lanes) * WM_WIDTH + id % lanes;
     for (u32 j = 0; j < WM_WIDTH; j++)
       x[j] = a[j * lanes];
+    return;
+  }
+  if (op >= W6_LINEAR) {
+    const float *scale = (const float *)(w->data + six_size(WM_VOCAB, WM_WIDTH));
+    const byte *row = w->data + six_size(id, WM_WIDTH);
+    for (u32 j = 0; j < WM_WIDTH; j++)
+      x[j] = (float)six_read(row, j, op == W6_LINEAR) * scale[id];
     return;
   }
   int four = mv_four(op);
