@@ -69,3 +69,53 @@ func TestExtractedControls(t *testing.T) {
 		t.Fatal("overflow guard")
 	}
 }
+
+func TestScaledConventional(t *testing.T) {
+	rng := rand.New(rand.NewPCG(630, 782))
+	const m = 24
+	for _, k := range []int{16, 32, 48, 128, 1280, 4096, 4480, 8192} {
+		a, x := make([]int8, m*k), make([]int8, k)
+		for i := range a {
+			a[i] = int8(rng.IntN(16) - 8)
+		}
+		for i := range x {
+			x[i] = int8(rng.Uint32())
+		}
+		l, _ := PackLeft(a, m, k, 4)
+		e, err := l.Conventional()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, g := range []int{16, 32, 64, 128, 512, k} {
+			if g > k {
+				continue
+			}
+			groups := 1 + (k-1)/g
+			alpha := make([]float32, m*groups)
+			for i := range alpha {
+				alpha[i] = rng.Float32()
+			}
+			s, _ := l.WithScales(g, alpha)
+			control, err := e.WithScales(g, alpha)
+			if err != nil || control.Bytes() != e.Bytes()+int64(len(alpha)*4) {
+				t.Fatal("control", err)
+			}
+			got := make([]float32, m)
+			want := make([]float32, m)
+			sums := make([]int32, groups)
+			if err := s.MulVecSplit(want, x, sums); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.MulVec(got, x, nil, sums); err != nil || !slices.Equal(want, got) {
+				t.Fatal("different group order", k, g, err)
+			}
+			clear(got)
+			if err := control.MulVec(got, x); err != nil || !slices.Equal(want, got) {
+				t.Fatal("control", k, g, err, want, got)
+			}
+			if testing.AllocsPerRun(2, func() { control.MulVec(got, x); s.MulVecSplit(got, x, sums) }) != 0 {
+				t.Fatal("allocation")
+			}
+		}
+	}
+}

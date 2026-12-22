@@ -2,6 +2,25 @@
 
 package lowbit
 
+//go:noescape
+func group4(dst *float32, data, x *int8, sums *int32, scales *float32, strips, groups, blocks, last int)
+
+//go:noescape
+func group8(dst *float32, data, x *int8, sums *int32, scales *float32, strips, groups, blocks, last int)
+
 func (s *ScaledLeft) nativeScaled(dst []float32, data, x []int8, sums []int32, scales []float32) int {
-	return 0
+	if !HasDot() || len(dst) < 8 || len(x)%16 != 0 || s.group%16 != 0 {
+		return 0
+	}
+	rows := len(dst) &^ 7
+	last := (len(x) - (s.groups-1)*s.group) / 16
+	switch s.layout.width {
+	case 4:
+		group4(&dst[0], &data[0], &x[0], &sums[0], &scales[0], rows/8, s.groups, s.group/16, last)
+	case 8:
+		group8(&dst[0], &data[0], &x[0], nil, &scales[0], rows/8, s.groups, s.group/16, last)
+	default:
+		return 0
+	}
+	return rows
 }

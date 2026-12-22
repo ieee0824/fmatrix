@@ -149,9 +149,15 @@ func (s *ScaledLeft) MulVec(dst []float32, x []int8, work []int8, sums []int32) 
 }
 
 func (s *ScaledLeft) panel(dst []float32, data, x []int8, sums []int32, scales []float32) {
+	first := s.nativeScaled(dst, data, x, sums, scales)
+	if first < len(dst) {
+		s.separate(dst, data, x, sums, scales, first)
+	}
+}
+
+func (s *ScaledLeft) separate(dst []float32, data, x []int8, sums []int32, scales []float32, first int) {
 	w := s.layout.width
 	stride := s.layout.pitch * w
-	first := s.nativeScaled(dst, data, x, sums, scales)
 	for i := first; i < len(dst); i += 8 {
 		rows := min(8, len(dst)-i)
 		strip := data[i/8*stride : (i/8+1)*stride]

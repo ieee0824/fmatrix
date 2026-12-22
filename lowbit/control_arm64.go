@@ -113,3 +113,16 @@ func (a *Left) partialVec(c []int32, b *Right, rows int) {
 		}
 	}
 }
+
+//go:noescape
+func groupConventional(dst *float32, data, x *int8, sums *int32, scales *float32, strips, groups, blocks, last int)
+
+func (p *ScaledControl) native(dst []float32, x []int8) bool {
+	if !HasDot() {
+		return false
+	}
+	s := p.base
+	last := (len(x) - (s.groups-1)*s.group) / 16
+	groupConventional(&dst[0], &s.layout.data[0], &x[0], nil, &s.scales[0], len(dst)/8, s.groups, s.group/16, last)
+	return true
+}

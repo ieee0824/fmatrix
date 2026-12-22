@@ -149,3 +149,63 @@ func shiftFour(x, y []int8) (out [8]int32) {
 	}
 	return
 }
+
+// ScaledControl is a matched 16x control for full strip inputs.
+type ScaledControl struct{ base *ScaledLeft }
+
+func (e *Extracted) WithScales(group int, scales []float32) (*ScaledControl, error) {
+	if group%16 != 0 || e.k%16 != 0 {
+		return nil, ErrShape
+	}
+	l := Left{m: e.m, k: e.k, pitch: e.pitch, width: 4, data: e.data}
+	s, err := l.WithScales(group, scales)
+	if err != nil {
+		return nil, err
+	}
+	return &ScaledControl{base: s}, nil
+}
+
+func (p *ScaledControl) Bytes() int64 { return p.base.Bytes() }
+
+func (p *ScaledControl) MulVec(dst []float32, x []int8) error {
+	s := p.base
+	l := s.layout
+	if l.m != len(dst) || l.k != len(x) {
+		return ErrShape
+	}
+	if p.native(dst, x) {
+		return nil
+	}
+	for i := 0; i < l.m; i += 8 {
+		var y [8]float32
+		for g := range s.groups {
+			start := g * s.group
+			n := min(s.group, l.k-start)
+			data := l.data[(i/8*l.pitch+start)*4:]
+			dot := scaledFour(data, x[start:start+n])
+			for r, v := range dot {
+				y[r] += float32(float32(v) * s.scales[i*s.groups+g*8+r])
+			}
+		}
+		copy(dst[i:i+8], y[:])
+	}
+	return nil
+}
+
+// MulVecSplit keeps one call per strip and group, with exactly the
+// same dot kernel, scaling order and conversions as the fused loop.
+func (s *ScaledLeft) MulVecSplit(dst []float32, x []int8, sums []int32) error {
+	if s.index != nil || s.entropy != nil || len(dst) != s.layout.m || len(x) != s.layout.k {
+		return ErrShape
+	}
+	_, count := s.Workspace()
+	if len(sums) < count {
+		return ErrWorkspace
+	}
+	for g := range count {
+		start := g * s.group
+		sums[g] = vectorSum(x[start : start+min(s.group, len(x)-start)])
+	}
+	s.separate(dst, s.layout.data, x, sums, s.scales, 0)
+	return nil
+}
