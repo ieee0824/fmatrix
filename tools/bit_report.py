@@ -37,8 +37,11 @@ def check(key, group, simd):
             a = (m+7)//8*padded*left + 4*m
             b = (n*right+7)//8*padded + 4*n
             scratch = 0
-            if name in ("blas", "sgemm"):
+            if name in ("blas", "sgemm", "gemm-at", "gemm-bt", "gemm-tt",
+                        "gemv-cols", "gemv-bt", "gemv-pack", "gemv-tpack"):
                 a, b = 4*m*k, 4*k*n
+                if name in ("gemv-pack", "gemv-tpack"):
+                    scratch = 4*m
             elif name == "bytes":
                 a, b = (m+7)//8*padded*8+4*m, padded*n+4*n
             elif name in ("fresh", "tail"):

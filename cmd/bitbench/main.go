@@ -132,15 +132,69 @@ func floats(x []int8) []float32 {
 	return y
 }
 
+var alternateBLAS func(c, a, b, tmp []float32, m, k, n, count, flags int) func(int)
+
+var layouts = []struct {
+	name  string
+	flags int
+}{
+	{"gemm-at", 1}, {"gemm-bt", 2}, {"gemm-tt", 3},
+	{"gemv-cols", 4}, {"gemv-bt", 6}, {"gemv-pack", 14}, {"gemv-tpack", 15},
+}
+
+func transposeInputs(x []float32, m, n int) []float32 {
+	y := make([]float32, len(x))
+	for off := 0; off < len(x); off += m * n {
+		for a := 0; a < m; a += 32 {
+			for b := 0; b < n; b += 32 {
+				for i := a; i < min(a+32, m); i++ {
+					for j := b; j < min(b+32, n); j++ {
+						y[off+j*m+i] = x[off+i*n+j]
+					}
+				}
+			}
+		}
+	}
+	return y
+}
+
 func (p *trial) blas() {
 	if single.BLASBatch == nil {
 		return
 	}
 	m, k, n := p.m, p.k, p.n
 	a, b, c := floats(p.a), floats(p.b), make([]float32, len(p.c))
-	add := func(name string, vector bool) {
+	var at, bt, tmp []float32
+	add := func(name string, vector bool, flags int) {
 		if !p.wantMethod(name) {
 			return
+		}
+		left, right := a, b
+		if flags&1 != 0 {
+			if at == nil {
+				at = transposeInputs(a, m, k)
+			}
+			left = at
+		}
+		if flags&2 != 0 {
+			if bt == nil {
+				bt = transposeInputs(b, k, n)
+			}
+			right = bt
+		}
+		var scratch []float32
+		if flags&8 != 0 {
+			if tmp == nil {
+				tmp = make([]float32, m)
+			}
+			scratch = tmp
+		}
+		batch := func(start, count int) func(int) {
+			x := right[start*k*n : (start+count)*k*n]
+			if flags == 0 {
+				return single.BLASSequence(c, left, x, m, k, n, k, vector, count)
+			}
+			return alternateBLAS(c, left, x, scratch, m, k, n, count, flags)
 		}
 		check := func(i int) {
 			for j, v := range p.result(i) {
@@ -153,17 +207,22 @@ func (p *trial) blas() {
 			for j := range c {
 				c[j] = float32(math.NaN())
 			}
-			single.BLASBatch(c, a, b[i*k*n:(i+1)*k*n], m, k, n, k, vector)(1)
+			batch(i, 1)(1)
 			check(i)
 		}
-		timed := single.BLASSequence(c, a, b, m, k, n, k, vector, p.count)
+		timed := batch(0, p.count)
 		timed(2)
 		check(p.count - 1)
 		p.methods = append(p.methods, single.Method{Name: name, Run: func() { timed(1) }, Batch: timed})
-		p.info[name] = size{4 * int64(m*k), 4 * int64(k*n), 0}
+		p.info[name] = size{4 * int64(m*k), 4 * int64(k*n), 4 * int64(len(scratch))}
 	}
-	add("blas", n == 1)
-	add("sgemm", false)
+	add("blas", n == 1, 0)
+	add("sgemm", false, 0)
+	if alternateBLAS != nil {
+		for _, layout := range layouts {
+			add(layout.name, false, layout.flags)
+		}
+	}
 }
 
 func (p *trial) pack(w, x int) (*lowbit.Left, []*lowbit.Right) {
@@ -210,7 +269,7 @@ func (p *trial) setup() {
 	if controls != nil {
 		controls(p, l, r)
 	}
-	if p.wantMethod("blas") || p.wantMethod("sgemm") {
+	if p.wantMethod("blas") || p.wantMethod("sgemm") || uses(p.names, "gemv-") || uses(p.names, "gemm-") {
 		p.blas()
 	}
 	for _, name := range p.names {

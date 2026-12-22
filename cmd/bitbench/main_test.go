@@ -25,6 +25,9 @@ func TestAllRights(t *testing.T) {
 			}
 			if single.BLASBatch != nil {
 				names = append(names, "blas", "sgemm")
+				for _, layout := range layouts {
+					names = append(names, layout.name)
+				}
 			}
 			p := makeTrial(spec, width, 8, 3, names, 7)
 			p.setup()
