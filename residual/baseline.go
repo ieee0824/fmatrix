@@ -72,6 +72,12 @@ func EncodeBaseline(a []float32, m, k int) (*Baseline, error) {
 			}
 		}
 	}
+	p.pack(log)
+	return p, nil
+}
+
+func (p *Baseline) pack(log []event) {
+	m := p.m
 	for _, e := range log {
 		if e.row < 0 {
 			p.offset[-e.row]++
@@ -98,7 +104,6 @@ func EncodeBaseline(a []float32, m, k int) (*Baseline, error) {
 			back[e.row]++
 		}
 	}
-	return p, nil
 }
 
 // Fitch recurrence specialized to a path with one leaf attached at
@@ -158,8 +163,8 @@ func (p *Baseline) Changes() int { return p.changes }
 // Corrections counts the single-row exceptions.
 func (p *Baseline) Corrections() int { return len(p.entries) - p.changes }
 
-// FallbackColumns counts inner coordinates stored directly after an
-// inexact difference. Zero certifies the stated event-count minimum.
+// FallbackColumns counts coordinates retained in the original encoding
+// after an inexact difference. Zero certifies the event-count minimum.
 func (p *Baseline) FallbackColumns() int { return p.fallback }
 
 // Unpack restores all m*k input values. Persistent changes never

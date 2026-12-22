@@ -120,7 +120,7 @@ func (e *experiment) mixedProducts() {
 }
 
 func (e *experiment) stateProducts() {
-	if !e.want("state", "state-dense", "state-first", "state-cert") {
+	if !e.want("state", "state-dense", "state-first", "state-cert", "path-first", "path-hybrid-first") {
 		return
 	}
 	build := func() (*residual.Baseline, *residual.Hybrid) {
@@ -151,6 +151,39 @@ func (e *experiment) stateProducts() {
 	d.right = len(e.b)
 	d.products = int64(d.left) * int64(e.n)
 	e.add("state-dense", func() { p.Mul(e.c, e.b, w, e.n) }, d, 0)
+	if e.want("path-first", "path-hybrid-first") {
+		fromPath := func() *residual.Baseline {
+			l, ok := residual.TryLeft(e.a, e.m, e.k, 0)
+			if !ok {
+				panic("input does not fit predecessor path budget")
+			}
+			q, err := residual.FromPath(l)
+			if err != nil {
+				panic(err)
+			}
+			return q
+		}
+		q := fromPath()
+		q.Unpack(x)
+		if !slices.Equal(e.a, x) || q.FallbackColumns() != 0 || q.Changes() != p.Changes() || q.Corrections() != p.Corrections() || q.Products(h) != p.Products(h) {
+			panic("inconsistent state representations")
+		}
+		run := func() { fromPath().Mul(e.c, e.b, make([]float32, e.n), e.n) }
+		mixed := func() {
+			left := fromPath()
+			right, err := residual.EncodeHybrid(e.b, e.k, e.n)
+			if err != nil {
+				panic(err)
+			}
+			left.MulHybrid(e.c, right, make([]float32, e.n))
+		}
+		if e.want("path-first") {
+			e.add("path-first", run, d, batchCap(run))
+		}
+		if e.want("path-hybrid-first") {
+			e.add("path-hybrid-first", mixed, s, batchCap(mixed))
+		}
+	}
 	first := func(check bool) {
 		q, r := build()
 		if check && !q.ProductGrid(r).Exact() {

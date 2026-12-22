@@ -91,6 +91,8 @@ def comparisons(suite, key, group):
                ("state", ["storage", "direct", "weighted", "state-dense", "select", "blas", "rle", "one", "patch", "pair8", "signs"]),
                ("state-first", ["storage-first", "weighted-first", "blas", "select-first"]),
                ("state-cert", ["blas", "state-first"]),
+               ("path-first", ["blas", "weighted-first", "storage-first", "select-first", "left-first", "state-first", "path-hybrid-first"]),
+               ("path-hybrid-first", ["blas", "state-first"]),
                ("sum-sweep", ["sum", "sum-left", "blas"]),
                ("changes", ["events", "one"]),
                ("changes-first", ["events", "select-first"]),
