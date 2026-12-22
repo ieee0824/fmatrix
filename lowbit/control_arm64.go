@@ -64,3 +64,52 @@ func (p *Extracted) expand(x []int8) bool {
 	expand4(&x[0], &p.data[0], len(p.data)/64)
 	return true
 }
+
+// MulScalarTail preserves the first vector kernel for paired comparisons.
+func (a *Left) MulScalarTail(c []int32, x []int8) error {
+	if !HasDot() || a.m < 8 || a.k%16 == 0 || (a.width != 4 && a.width != 8) || len(x) != a.k || len(c) != a.m {
+		return a.MulVec(c, x)
+	}
+	var s [1]int32
+	if a.width != 8 {
+		s[0] = vectorSum(x)
+	}
+	b := Right{k: a.k, n: 1, width: 8, pitch: a.k, data: x, sum: s[:]}
+	if err := a.validate(c, &b); err != nil {
+		return err
+	}
+	rows := 0
+	if a.k >= 16 {
+		rows = a.m &^ 7
+		a.partialVec(c, &b, rows)
+	}
+	if rows < a.m {
+		a.portable(c, &b, rows)
+	}
+	return nil
+}
+
+func (a *Left) partialVec(c []int32, b *Right, rows int) {
+	blocks := a.k / 16
+	last := b.data[blocks*16:]
+	correction := (b.sum[0] - scalarSum(last)) << 3
+	for i := 0; i < rows; i += 8 {
+		start := i / 8 * a.width * a.pitch
+		if a.width == 4 {
+			dot4(&c[i], &a.data[start], &b.data[0], 1, blocks, 4, correction)
+		} else {
+			dot8(&c[i], &a.data[start], &b.data[0], 1, blocks, 4)
+		}
+		offset := start + blocks*a.width*16
+		tail := a.data[offset : offset+a.width*16]
+		for g := range 8 {
+			idx := (g % a.width) * 16
+			x := tail[idx : idx+len(last)]
+			var sum int32
+			for h, v := range last {
+				sum += int32(v) * int32(digit(x[h], a.width, g/a.width))
+			}
+			c[i+g] += sum
+		}
+	}
+}

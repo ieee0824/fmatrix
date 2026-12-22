@@ -14,7 +14,7 @@ func TestDotBounds(t *testing.T) {
 	}
 	rng := rand.New(rand.NewPCG(12722, 1818))
 	for _, w := range []int{4, 8} {
-		for _, k := range []int{1, 16, 17, 31, 32, 47, 63, 65, 137, 1023, 1024, 12289} {
+		for _, k := range []int{1, 5, 15, 16, 17, 31, 32, 47, 63, 65, 137, 1023, 1024, 12289} {
 			for _, n := range []int{1, 2, 3, 4, 7, 8, 9, 13} {
 				m := 16 + rng.IntN(16)
 				a, b := make([]int8, m*k), make([]int8, k*n)

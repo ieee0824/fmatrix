@@ -16,6 +16,12 @@ func dot4(dst *int32, data, x *int8, strips, blocks, step int, correction int32)
 //go:noescape
 func dot8(dst *int32, data, x *int8, strips, blocks, step int)
 
+//go:noescape
+func dot4tail(dst *int32, data, x *int8, strips, blocks int, tail *int8, correction int32)
+
+//go:noescape
+func dot8tail(dst *int32, data, x *int8, strips, blocks int, tail *int8)
+
 func vectorSum(x []int8) int32 {
 	full := len(x) &^ 15
 	if !HasDot() || full == 0 {
@@ -64,12 +70,15 @@ func (a *Left) nativeGroup(c []int32, b *Right, limit int) int {
 	}
 	rows := a.m &^ 7
 	if b.pitch < a.pitch {
-		// A fresh vector can end without padding. Consume all complete
-		// blocks of each strip, then add at most 15 terms in Go.
-		if a.k < 16 {
-			return 0
+		// A short final x block is shared across all strips.
+		blocks := a.k / 16
+		var tail [16]int8
+		copy(tail[:], b.data[blocks*16:])
+		if a.width == 4 {
+			dot4tail(&c[0], &a.data[0], &b.data[0], rows/8, blocks, &tail[0], b.sum[0]<<3)
+		} else {
+			dot8tail(&c[0], &a.data[0], &b.data[0], rows/8, blocks, &tail[0])
 		}
-		a.partialVec(c, b, rows)
 		return rows
 	}
 	panel := panelRows(rows, b.n, a.width, a.pitch)
@@ -103,31 +112,6 @@ func (a *Left) nativeGroup(c []int32, b *Right, limit int) int {
 		}
 	}
 	return rows
-}
-
-func (a *Left) partialVec(c []int32, b *Right, rows int) {
-	blocks := a.k / 16
-	last := b.data[blocks*16:]
-	correction := (b.sum[0] - scalarSum(last)) << 3
-	for i := 0; i < rows; i += 8 {
-		start := i / 8 * a.width * a.pitch
-		if a.width == 4 {
-			dot4(&c[i], &a.data[start], &b.data[0], 1, blocks, 4, correction)
-		} else {
-			dot8(&c[i], &a.data[start], &b.data[0], 1, blocks, 4)
-		}
-		offset := start + blocks*a.width*16
-		tail := a.data[offset : offset+a.width*16]
-		for g := range 8 {
-			idx := (g % a.width) * 16
-			x := tail[idx : idx+len(last)]
-			var sum int32
-			for h, v := range last {
-				sum += int32(v) * int32(digit(x[h], a.width, g/a.width))
-			}
-			c[i+g] += sum
-		}
-	}
 }
 
 // A single vector consumes a sequential stream. With several columns,

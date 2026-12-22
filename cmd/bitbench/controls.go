@@ -7,6 +7,9 @@ import "fmatrix/lowbit"
 func init() { controls = extraction }
 
 func extraction(p *trial, l *lowbit.Left, r []*lowbit.Right) {
+	if p.n == 1 {
+		p.integer("tail", size{l.Bytes(), int64(p.k), 0}, func(i int) error { return l.MulScalarTail(p.c, p.rhs(i)) })
+	}
 	p.integer("serial", size{l.Bytes(), r[0].Bytes(), 0}, func(i int) error { return l.MulSerial(p.c, r[i]) })
 	if !p.wantMethod("scaled") && !p.wantMethod("shift") && !p.wantMethod("expand") {
 		return

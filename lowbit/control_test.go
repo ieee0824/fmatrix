@@ -43,6 +43,11 @@ func TestExtractedControls(t *testing.T) {
 					want[i] += int32(a[i/n*k+t]) * int32(b[t*n+i%n])
 				}
 			}
+			if n == 1 {
+				if err := l.MulScalarTail(got, b); err != nil || !slices.Equal(got, want) {
+					t.Fatal("scalar tail", k, err)
+				}
+			}
 			work := make([]int8, p.WorkBytes()+2)
 			work[0], work[len(work)-1] = 57, -39
 			for mode, run := range []func() error{

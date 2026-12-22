@@ -10,7 +10,7 @@ from single import collect, ratio_stats
 SUITES = "vector,large,short,columns,edges,portable"
 REFS = {
     "prefix": ("scaled", "shift", "expand", "bytes", "blas", "sgemm", "serial", "right8"),
-    "fresh": ("scaled", "shift", "expand", "bytes", "blas", "sgemm", "prefix"),
+    "fresh": ("scaled", "shift", "expand", "bytes", "blas", "sgemm", "prefix", "tail"),
     "scaled": ("bytes", "shift", "expand"),
     "bytes": ("blas",),
     "right8": ("bytes", "blas"),
@@ -41,7 +41,7 @@ def check(key, group, simd):
                 a, b = 4*m*k, 4*k*n
             elif name == "bytes":
                 a, b = (m+7)//8*padded*8+4*m, padded*n+4*n
-            elif name == "fresh":
+            elif name in ("fresh", "tail"):
                 if n != 1:
                     raise ValueError("fresh vector with multiple columns")
                 b = k
