@@ -74,6 +74,10 @@ func generate(spec string, seed uint64) problem {
 	}
 	p.a, p.b = make([]float32, m*k), make([]float32, k*n)
 	rng := rand.New(rand.NewPCG(seed, 0x72))
+	if suffix, ok := strings.CutPrefix(kind, "pulse"); ok {
+		p.pulse(suffix, rng)
+		return p
+	}
 	if suffix, ok := strings.CutPrefix(kind, "mix"); ok {
 		p.mixed(suffix, rng)
 		return p
@@ -183,6 +187,9 @@ type reference struct {
 }
 
 func (p problem) reference() reference {
+	if strings.HasPrefix(p.kind, "pulse") {
+		return p.pulseReference()
+	}
 	if p.windows != nil {
 		v := make([]float32, len(p.c))
 		p.windows.Count(v)
