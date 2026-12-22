@@ -44,21 +44,33 @@ func (p *Plan) Mul(c []float32) {
 	if len(c) != p.m*p.n {
 		panic(ErrShape)
 	}
-	l, r, n := &p.left, &p.right, p.n
+	l, n := &p.left, p.n
 	for pos := 0; pos < p.m; pos++ {
 		i := l.vertex(pos)
 		row := c[i*n : (i+1)*n]
-		clear(row)
-		for a := l.offset[i]; a < l.offset[i+1]; a++ {
-			t, x := l.index[a], l.value[a]
-			for b := r.offset[t]; b < r.offset[t+1]; b++ {
-				row[r.index[b]] += x * r.value[b]
-			}
+		link := l.parent[i]
+		p.denseRow(row, parentRow(c, n, link), i, link < 0)
+	}
+}
+
+func (p *Plan) denseRow(row, base []float32, i int, neg bool) {
+	l, r := &p.left, &p.right
+	clear(row)
+	for a := l.offset[i]; a < l.offset[i+1]; a++ {
+		t, x := l.index[a], l.value[a]
+		for b := r.offset[t]; b < r.offset[t+1]; b++ {
+			row[r.index[b]] += x * r.value[b]
 		}
-		if p.stats.ColLinks != 0 {
-			r.forest.restore(row)
+	}
+	if p.stats.ColLinks != 0 {
+		r.forest.restore(row)
+	}
+	if base != nil {
+		if neg {
+			update(row, row, base, -1)
+		} else {
+			update(row, row, base, 1)
 		}
-		restoreRow(c, i, n, l.parent[i])
 	}
 }
 
