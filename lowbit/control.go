@@ -4,8 +4,13 @@ package lowbit
 
 import "math"
 
-// CompressEight uses two groups of four independently updated states.
-func (l *Left) CompressEight() (*EntropyLeft, error) { return l.compress(8) }
+// CompressLanes varies the parallelism in the paired experiments.
+func (l *Left) CompressLanes(lanes int) (*EntropyLeft, error) {
+	if lanes != 4 && lanes != 8 && lanes != 16 {
+		return nil, ErrShape
+	}
+	return l.compress(lanes)
+}
 
 // MulGoDecode forces the original decoder and uses the same packed product.
 func (e *EntropyLeft) MulGoDecode(c []int32, b *Right, work []int8) error {

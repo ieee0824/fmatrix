@@ -110,7 +110,7 @@ func uses(names []string, prefix string) bool {
 }
 
 var goDecode func(*lowbit.EntropyLeft, []int32, *lowbit.Right, []int8) error
-var eightLane func(*lowbit.Left) (*lowbit.EntropyLeft, error)
+var withLanes func(*lowbit.Left, int) (*lowbit.EntropyLeft, error)
 
 func (p *trial) entropy(l *lowbit.Left, r []*lowbit.Right) {
 	if !uses(p.names, "ans") {
@@ -155,13 +155,16 @@ func (p *trial) entropy(l *lowbit.Left, r []*lowbit.Right) {
 		add("", panel)
 		add("all", full)
 		add("strip", one)
-		if eightLane != nil && p.wantMethod(key+"wide") {
-			wide, err := eightLane(base)
+		for j, suffix := range []string{"wide", "sixteen"} {
+			if withLanes == nil || !p.wantMethod(key+suffix) {
+				continue
+			}
+			wide, err := withLanes(base, 8<<j)
 			if err != nil {
 				panic(err)
 			}
 			work := make([]int8, panel)
-			p.integer(key+"wide", size{wide.Bytes(), r[0].Bytes(), int64(panel)}, func(i int) error {
+			p.integer(key+suffix, size{wide.Bytes(), r[0].Bytes(), int64(panel)}, func(i int) error {
 				return wide.Mul(p.c, r[i], work)
 			})
 		}

@@ -15,12 +15,12 @@ func (e *EntropyLeft) cursor() ansCursor {
 }
 
 // Decode a whole number of strips. Each strip size is a multiple of
-// eight, so lane zero always starts the next call. Look up all four
+// sixteen, so lane zero always starts the next call. Look up all four
 // slots before consuming any refill words.
 func (d *ansCursor) decodeGo(out []int8, t *ansTable) {
-	if d.lanes == 8 {
-		for i := 0; i < len(out); i += 8 {
-			for lane := range 8 {
+	if d.lanes > 4 {
+		for i := 0; i < len(out); i += d.lanes {
+			for lane := range d.lanes {
 				x := d.state[lane]
 				a := t[x&ansMask]
 				out[i+lane] = int8(a >> 24)

@@ -85,3 +85,38 @@ loop:
  STPW (R21,R22),24(R2)
  MOVD R9,ret+40(FP)
  RET
+
+// Two of the four banks stay in integer registers. Alternate the
+// other two in slots 0..3 and 8..11 of the private cursor.
+TEXT ·decodeWords16(SB), NOSPLIT, $0-48
+ MOVD dst+0(FP),R0
+ MOVD table+8(FP),R1
+ MOVD state+16(FP),R2
+ MOVD words+24(FP),R3
+ MOVD groups+32(FP),R4
+ LDPW 16(R2),(R19,R20)
+ LDPW 24(R2),(R21,R22)
+ LDPW 48(R2),(R23,R24)
+ LDPW 56(R2),(R25,R26)
+ MOVD ZR,R9
+loop:
+ LDPW (R2),(R5,R6)
+ LDPW 8(R2),(R7,R8)
+ STEP4(R5,R6,R7,R8)
+ STPW (R5,R6),(R2)
+ STPW (R7,R8),8(R2)
+ STEP4(R19,R20,R21,R22)
+ LDPW 32(R2),(R5,R6)
+ LDPW 40(R2),(R7,R8)
+ STEP4(R5,R6,R7,R8)
+ STPW (R5,R6),32(R2)
+ STPW (R7,R8),40(R2)
+ STEP4(R23,R24,R25,R26)
+ SUBS $1,R4
+ BNE loop
+ STPW (R19,R20),16(R2)
+ STPW (R21,R22),24(R2)
+ STPW (R23,R24),48(R2)
+ STPW (R25,R26),56(R2)
+ MOVD R9,ret+40(FP)
+ RET

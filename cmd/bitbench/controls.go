@@ -6,7 +6,7 @@ import "fmatrix/lowbit"
 
 func init() {
 	controls = extraction
-	eightLane = (*lowbit.Left).CompressEight
+	withLanes = (*lowbit.Left).CompressLanes
 	goDecode = func(e *lowbit.EntropyLeft, c []int32, b *lowbit.Right, work []int8) error {
 		return e.MulGoDecode(c, b, work)
 	}

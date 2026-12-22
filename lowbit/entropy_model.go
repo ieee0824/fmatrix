@@ -10,7 +10,7 @@ const (
 	ansSlots    = 1 << ansBits
 	ansMask     = ansSlots - 1
 	ansBase     = 1 << 16
-	ansMaxLanes = 8
+	ansMaxLanes = 16
 )
 
 type frequencies [256]uint32

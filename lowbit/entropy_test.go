@@ -137,11 +137,13 @@ func TestEntropyExtremes(t *testing.T) {
 			t.Fatal(err)
 		}
 		checkStream(t, l, e)
-		more, err := l.compress(8)
-		if err != nil {
-			t.Fatal(err)
+		for _, lanes := range []int{4, 8, 16} {
+			more, err := l.compress(lanes)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkStream(t, l, more)
 		}
-		checkStream(t, l, more)
 		if mode <= 1 && len(e.words) != 1 {
 			t.Fatal("constant stream")
 		}
