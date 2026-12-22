@@ -1,0 +1,25 @@
+//go:build benchcontrol
+
+package main
+
+import "fmatrix/lowbit"
+
+func init() { controls = extraction }
+
+func extraction(p *trial, l *lowbit.Left, r []*lowbit.Right) {
+	if !p.wantMethod("scaled") && !p.wantMethod("shift") && !p.wantMethod("expand") {
+		return
+	}
+	x, err := l.Conventional()
+	if err != nil {
+		panic(err)
+	}
+	s := size{x.Bytes(), r[0].Bytes(), 0}
+	p.integer("shift", s, func(i int) error { return x.Mul(p.c, r[i], false) })
+	p.integer("scaled", s, func(i int) error { return x.Mul(p.c, r[i], true) })
+	if p.wantMethod("expand") {
+		work := make([]int8, x.WorkBytes())
+		s.scratch = int64(len(work))
+		p.integer("expand", s, func(i int) error { return x.ExpandMul(p.c, r[i], work) })
+	}
+}
