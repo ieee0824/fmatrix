@@ -157,6 +157,8 @@ SERIES = {
     "bhead":Series("pixel-bhead","build/fmctl-v37",37,V37,"dev",6,
                    {"head512":B96,"head768":B96[:2]+blocks(96,(64,128,192,256,384,"copy128"))},6000000,8751),
     "grad":Series("pixel-grad","build/fmctl-v35",35,V35,"dev",6,GRADS,6000000,8509),
+    "dwhead":Series("pixel-dwhead","build/fmctl-v35",35,V35,"dev",6,
+                    {k:v for k,v in BIGGRADS.items() if k.startswith("dw-")},6000000,8541),
     "outgrad":Series("pixel-outgrad","build/fmctl-v35",35,V35,"dev",6,BIGGRADS,6000000,8539),
     **{label:Series("pixel-"+label,"build/fmctl-v35",35,V35,"dev",6,
                     dict.fromkeys(cases,methods),6000000,8300+i*20)
