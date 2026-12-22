@@ -23,7 +23,7 @@ func (d *ansCursor) decodeGo(out []int8, t *ansTable) {
 			for lane := range d.lanes {
 				x := d.state[lane]
 				a := t[x&ansMask]
-				out[i+lane] = int8(a >> 24)
+				out[i+lane] = int8(a)
 				x = ansInverse(x, a)
 				if x < ansBase {
 					x = x<<16 | uint32(d.words[0])
@@ -38,7 +38,7 @@ func (d *ansCursor) decodeGo(out []int8, t *ansTable) {
 	next := 0
 	for len(out) >= 4 {
 		a, b, c, e := t[x&ansMask], t[y&ansMask], t[z&ansMask], t[w&ansMask]
-		out[0], out[1], out[2], out[3] = int8(a>>24), int8(b>>24), int8(c>>24), int8(e>>24)
+		out[0], out[1], out[2], out[3] = int8(a), int8(b), int8(c), int8(e)
 		x = ansInverse(x, a)
 		y = ansInverse(y, b)
 		z = ansInverse(z, c)
@@ -66,6 +66,6 @@ func (d *ansCursor) decodeGo(out []int8, t *ansTable) {
 }
 
 func ansInverse(x, entry uint32) uint32 {
-	f := (entry>>ansBits)&ansMask + 1
-	return (x>>ansBits)*f + entry&ansMask
+	f := (entry>>8)&ansMask + 1
+	return (x>>ansBits)*f + entry>>20
 }

@@ -7,8 +7,8 @@
 // In particular there is one readable guard word after the payload.
 #define INVERSE(s,t) \
  LSRW $12,s,s; \
- UBFXW $12,t,$12,R14; \
- ANDW $4095,t,R15; \
+ UBFXW $8,t,$12,R14; \
+ LSRW $20,t,R15; \
  ADDW $1,R14; \
  MADDW R14,R15,s,s
 
@@ -32,13 +32,9 @@
  INVERSE(b,R11); \
  INVERSE(c,R12); \
  INVERSE(d,R13); \
- LSRW $24,R10,R10; \
- LSRW $24,R11,R11; \
- LSRW $24,R12,R12; \
- ORRW R11<<8,R10,R10; \
- ORRW R12<<16,R10,R10; \
- ANDW $0xff000000,R13,R13; \
- ORRW R13,R10,R10; \
+ BFIW $8,R11,$8,R10; \
+ BFIW $16,R12,$8,R10; \
+ BFIW $24,R13,$8,R10; \
  MOVW.P R10,4(R0); \
  REFILL(a); \
  REFILL(b); \

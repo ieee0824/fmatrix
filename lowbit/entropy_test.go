@@ -59,12 +59,12 @@ func checkStream(t *testing.T, l *Left, e *EntropyLeft) {
 	}
 	var slots, count frequencies
 	for _, v := range e.table {
-		slots[v>>24]++
+		slots[uint8(v)]++
 	}
 	for _, v := range l.data {
 		count[uint8(v)]++
 	}
-	// Include the remaining information held by all four lane states.
+	// Include the remaining information held by all lane states.
 	actual := 16 * float64(len(e.words)-1)
 	for _, x := range e.state {
 		if x < ansBase {

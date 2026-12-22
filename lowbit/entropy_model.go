@@ -74,7 +74,7 @@ func (table *ansTable) build(freq *frequencies) (enc ansEncoder) {
 		enc[i] = ansRange{start, n}
 		// The degenerate distribution n=4096 also fits in 12 bits as n-1.
 		for j := uint32(0); j < n; j++ {
-			table[start+j] = uint32(i)<<24 | (n-1)<<12 | j
+			table[start+j] = uint32(i) | (n-1)<<8 | j<<20
 		}
 		start += n
 	}
