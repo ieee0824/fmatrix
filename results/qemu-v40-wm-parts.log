@@ -1,0 +1,10 @@
+verified app=40 steps=1 profile=w8-16-1 logits_sha256=fbdf80c193084ae98e70f3ebb233ed187a040f862c788ab2b3e2047a8c46fd26
+verified app=40 steps=17 profile=w8-16-17 logits_sha256=aaf66036c2cdc4ccae65a85ae298d883fb85087808aeaec01cbdf37a7f7384e6
+verified app=40 steps=2 profile=w8-16-2 logits_sha256=4bf04ef14fa7d07aa8c410e935c7829273f3393dd93a56ab99eb7bdb3c74aaca
+verified app=40 steps=3 profile=w8-16-3 logits_sha256=13c40022a6e832267fe604fd0a9b451a3f2269a2a3fd943c5e975d5259d46aa1
+verified app=40 steps=31 profile=w8-16-31 logits_sha256=a672f63f2fb6a6e32e895c9809fc8885fe6e382600b87d6410bf5c126f71ecf4
+verified app=40 steps=63 profile=w8-16-63 logits_sha256=6cb2acffc3b2ed3fd738082ee515141e6c87355c87e7771cf89b58504b7d0a7c
+verified app=40 steps=7 profile=w8-16-7 logits_sha256=a1f0ced43f778e3d04900d7fe6291180b8fdeb174636a050ef5005ff02b2e72e
+verified app=40 steps=9 profile=w8-16-9 logits_sha256=b57e8e667595a109fa9b8c3251f04e2698d453d4488309c7c7bd9246370bd32b
+PASS finite full outputs, argmax, repeated checksums and invalid frames
+PASS exact prefix lengths 1 2 3 7 9 17 31 63 against Go, dev doc 3

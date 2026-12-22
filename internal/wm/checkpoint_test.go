@@ -153,3 +153,30 @@ func TestStreamSchedule(t *testing.T) {
 		}
 	}
 }
+
+func TestHistorySchedules(t *testing.T) {
+	a, b := sample(t)
+	p, e := parse(a, b)
+	if e != nil {
+		t.Fatal(e)
+	}
+	for name, extra := range map[string]uint32{"half": Half, "front": Front, "route": Route, "routed": Front | Route, "shared": Half | Front | Route} {
+		v, e := Select("w8-16/" + name)
+		if e != nil || v.Flags != Decode|extra {
+			t.Fatal(name, v, e)
+		}
+		z, e := p.Build(v)
+		if e != nil || z.Bytes() != 1067152 {
+			t.Fatal(name, e)
+		}
+		req, e := z.Request([]uint32{42}, 1)
+		if e != nil || binary.LittleEndian.Uint32(req[8:]) != v.Flags {
+			t.Fatal(name, e)
+		}
+	}
+	for _, flags := range []uint32{Half, Optimized | Half, Schedules + 1} {
+		if _, err := p.Build(Profile{Flags: flags}); err == nil {
+			t.Fatal("invalid schedule", flags)
+		}
+	}
+}

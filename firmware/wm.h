@@ -19,6 +19,9 @@ enum {
   WM_TABLE = 16,
   WM_TILES = 32,
   WM_TAIL = 64,
+  WM_HALF = 128,
+  WM_FRONT = 256,
+  WM_ROUTE = 512,
   WM_EMB = 0,
   WM_Q,
   WM_OUT,
@@ -72,7 +75,7 @@ static wm_matrix wm_take_projection(const byte **cursor, u32 op, u32 m, u32 k) {
   return w;
 }
 static int wm_open(wm_model *m, const u32 *x, u32 len) {
-  if (len < 64 || x[0] != WM_OP || !x[1] || x[1] > WM_LEN || x[2] > 127 || !x[3] || x[3] > x[1] ||
+  if (len < 64 || x[0] != WM_OP || !x[1] || x[1] > WM_LEN || x[2] > 1023 || ((x[2] & WM_HALF) && !(x[2] & WM_TILES)) || !x[3] || x[3] > x[1] ||
       !x[4] || x[4] > 8 || x[5] > 2 || x[6] != WM_MAGIC || x[14] || x[15])
     return 0;
   const u32 *kind = x + 8;
@@ -225,6 +228,7 @@ static inline double wm_exp_eval(float a, u32 flags) {
   return flags & WM_TABLE ? wm_exp_short(a) : wm_exp(a);
 }
 #include "wm_tiles.h"
+#include "wm_parity.h"
 
 static void wm_delta(float *dst, const float *a, const float *b, const float *x, u32 rank, u32 width) {
   float u[6];
@@ -245,7 +249,11 @@ static int wm_pool(wm_kv *pair, const wm_model *m, const float *const states[5],
     }
     for (u32 i = 0; i < 3; i++)
       wm_copy(flat + i * WM_WIDTH, z[2 * i], WM_WIDTH);
-    wm_linear(scores, w->route, flat, 10, 3 * WM_WIDTH);
+    if (m->flags & WM_ROUTE) {
+      gemv8_hint(scores, w->route, flat, 8, 3 * WM_WIDTH);
+      wm_linear(scores + 8, w->route + 8 * 3 * WM_WIDTH, flat, 2, 3 * WM_WIDTH);
+    } else
+      wm_linear(scores, w->route, flat, 10, 3 * WM_WIDTH);
     for (u32 j = 0; j < 10; j++)
       scores[j] += w->bias[j];
     for (u32 c = 0; c < 2; c++) {
@@ -294,20 +302,22 @@ static void wm_attention(float *out, const float *q, const wm_kv *hist, u32 n, u
     }
   }
 }
-static int wm_pass(float *x, const wm_model *m, wm_cache *history, u32 pass, u32 pos, u32 steps) {
+static int wm_pass(float *x, const wm_model *m, void *history, u32 pass, u32 pos, u32 steps) {
   const float *angle = m->angles + pos * WM_HEAD;
   float y[WM_WIDTH], h[WM_WIDTH], q[WM_WIDTH], first[WM_WIDTH], proj[WM_WIDTH], ff[2 * WM_INNER];
   float saved[5][WM_WIDTH];
   const float *states[5] = {x, x, x, x, x};
   wm_kv pair;
+  // At position 0 all queries see only the boundary. Hence B=C
+  // there, so position 1 also sees identical histories on both visits.
+  int same = (m->flags & WM_FRONT) && pos < 2;
   int store = !(m->flags & WM_TAIL) || pos + 1 < steps;
   if (store && !wm_pool(&pair, m, states, angle, pass, 1))
     return 0;
   for (u32 turn = 0; turn < 4; turn++) {
-    wm_history *hist = &history->at[pass][turn];
     if (store)
-      wm_insert(hist, &pair, pos+1, m->flags);
-    if ((turn ^ pos) & 1)
+      wm_record(history, pass, turn, &pair, pos+1, m->flags);
+    if (((turn ^ pos) & 1) || (same && turn >= 2))
       continue;
     wm_copy(h, x, WM_WIDTH);
     for (u32 i = 0; i < WM_BLOCKS; i++) {
@@ -318,7 +328,7 @@ static int wm_pass(float *x, const wm_model *m, wm_cache *history, u32 pass, u32
         wm_copy(saved[i], h, WM_WIDTH);
         states[i] = saved[i];
       }
-      if ((m->flags & WM_TRIM) && turn < 2 && i == 4)
+      if (!same && (m->flags & WM_TRIM) && turn < 2 && i == 4)
         break;
       if ((m->flags & WM_REUSE_Q) && turn >= 2 && i == 0)
         wm_copy(q, first, WM_WIDTH);
@@ -332,10 +342,15 @@ static int wm_pass(float *x, const wm_model *m, wm_cache *history, u32 pass, u32
         if ((m->flags & WM_REUSE_Q) && i == 0)
           wm_copy(first, q, WM_WIDTH);
       }
-      if (m->flags & WM_TILES)
-        wm_tiled_attention(y, q, hist, pos + 1, i % 2, m->flags);
-      else
-        wm_attention(y, q, hist->seq, pos + 1, i % 2, m->flags);
+      if (m->flags & WM_HALF)
+        wm_half_attention(y, q, history, pass, turn, pos + 1, i % 2, m->flags);
+      else {
+        wm_history *hist = &((wm_cache *)history)->at[pass][turn];
+        if (m->flags & WM_TILES)
+          wm_tiled_attention(y, q, hist, pos + 1, i % 2, m->flags);
+        else
+          wm_attention(y, q, hist->seq, pos + 1, i % 2, m->flags);
+      }
       if (!wm_project(proj, &b->out, y))
         return 0;
       for (u32 j = 0; j < WM_WIDTH; j++)
@@ -358,15 +373,16 @@ static int wm_pass(float *x, const wm_model *m, wm_cache *history, u32 pass, u32
     if (store && turn < 3 && !wm_pool(&pair, m, states, angle, pass, 0))
       return 0;
     // Keep the original input until its second visit.
-    if (turn >= 2)
+    if (same || turn >= 2)
       wm_copy(x, h, WM_WIDTH);
   }
   return 1;
 }
 
-static __attribute__((noinline)) int wm_decode(float *logits, u32 *top, const wm_model *m, u32 steps,
-                                               u32 known) {
-  wm_cache history __attribute__((aligned(32)));
+static __attribute__((noinline)) int wm_run(float *logits, u32 *top, const wm_model *m, u32 steps,
+                                            u32 known, void *history) {
+  if (m->flags & WM_HALF)
+    wm_half_init(history, steps);
   wm_kv first;
   for (u32 c = 0; c < 2; c++) {
     wm_copy(first.k[c], m->boundary + c * WM_KV, WM_KV);
@@ -374,9 +390,9 @@ static __attribute__((noinline)) int wm_decode(float *logits, u32 *top, const wm
   }
   for (u32 pass = 0; pass < 2; pass++)
     for (u32 t = 0; t < 4; t++) {
-      wm_history *hist = &history.at[pass][t];
       // Padded K and V values must be valid even for a short prefix.
-      if (m->flags & WM_TILES) {
+      if ((m->flags & (WM_TILES | WM_HALF)) == WM_TILES) {
+        wm_history *hist = &((wm_cache *)history)->at[pass][t];
         for (u32 c = 0; c < 2; c++)
           for (u32 g = 0; g < WM_KV / WM_HEAD; g++) {
             u32 count = ((steps+7) & ~7u) * WM_HEAD;
@@ -384,13 +400,13 @@ static __attribute__((noinline)) int wm_decode(float *logits, u32 *top, const wm
             clear(hist->tiles[c][g].value, count);
           }
       }
-      wm_insert(hist, &first, 0, m->flags);
+      wm_record(history, pass, t, &first, 0, m->flags);
     }
   float x[WM_WIDTH];
   for (u32 pos = 0; pos < steps; pos++) {
     u32 id = pos < known ? m->ids[pos] : top[pos - 1];
     wm_lookup(x, &m->embedding, id);
-    if (!wm_pass(x, m, &history, 0, pos, steps) || !wm_pass(x, m, &history, 1, pos, steps))
+    if (!wm_pass(x, m, history, 0, pos, steps) || !wm_pass(x, m, history, 1, pos, steps))
       return 0;
     wm_norm(x, x, m->final, WM_WIDTH);
     if (!wm_project(logits, &m->embedding, x))
@@ -403,6 +419,18 @@ static __attribute__((noinline)) int wm_decode(float *logits, u32 *top, const wm
     logits += WM_VOCAB;
   }
   return 1;
+}
+// Separate non-inlined frames keep the compact path from reserving the
+// larger historical layout on the stack.
+static __attribute__((noinline)) int wm_full_run(float *logits, u32 *top, const wm_model *m, u32 steps,
+                                                 u32 known) {
+  wm_cache history __attribute__((aligned(32)));
+  return wm_run(logits, top, m, steps, known, &history);
+}
+static __attribute__((noinline)) int wm_half_run(float *logits, u32 *top, const wm_model *m, u32 steps,
+                                                 u32 known) {
+  wm_halves history __attribute__((aligned(32)));
+  return wm_run(logits, top, m, steps, known, &history);
 }
 static __attribute__((noinline)) u32 wm_compute(const u32 *x, u32 len, u32 *res, u32 cap) {
   wm_model model;
@@ -417,7 +445,8 @@ static __attribute__((noinline)) u32 wm_compute(const u32 *x, u32 len, u32 *res,
     return 0;
   u32 start = NOW;
   for (u32 rep = 0; rep < reps; rep++) {
-    if (!wm_decode((float *)(res + 4), res + 4 + steps * WM_VOCAB, &model, steps, known)) {
+    if (!(model.flags & WM_HALF ? wm_half_run : wm_full_run)(
+            (float *)(res + 4), res + 4 + steps * WM_VOCAB, &model, steps, known)) {
       if (measure)
         profile_stop(&perf);
       return 0;

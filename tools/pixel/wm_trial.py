@@ -13,6 +13,7 @@ from audit import need, comparison
 from reference import ROOT, MODELS, META
 from trial import Series, REF
 
+V40 = "SD=1 slot=0 generation=5 app=99892 CRC=271b1b79 sd_error=00000000 USB=1"
 V39 = "SD=1 slot=0 generation=5 app=94036 CRC=9712b4a1 sd_error=00000000 USB=1"
 V38="SD=1 slot=0 generation=5 app=90772 CRC=ded8ea63 sd_error=00000000 USB=1"
 V36="SD=1 slot=0 generation=5 app=88948 CRC=fe64eda2 sd_error=00000000 USB=1"
@@ -207,6 +208,7 @@ def stamp(row):
     return datetime.fromisoformat(row["utc"].replace("Z","+00:00"))
 
 
+CACHE=tuple("w8-16/"+name for name in ("decode","front","route","half","routed","shared"))+("fp32/shared","w4-fit16/shared")
 STREAM=("w8/decode","w8/stream","w8-16/decode","w8-16/stream","w8-16/wide","w4/decode","w4/stream","w4-16/stream")
 FIT=tuple(x+"/decode" for x in ("fp32","w8","w8-16","w8-fit16","w4","w4-fit","w4-fit16","w4g32-fit"))
 TRACK=("w8","w8/table","w8/tiles","w8/both","w8/tail","w8/decode","fp32/decode","w4/decode")
@@ -216,7 +218,9 @@ EXPERIMENTS={t.label:t for t in (WM("early",BASE,8,6,7101),WM("length",FULL,64,6
                                    WM("cost8",TRACK,8,6,7321,version=36,status=V36),
                                    WM("cost64",TRACK,64,6,7327,version=36,status=V36),
                                    WM("fit64",FIT,64,6,7403,version=38,status=V38),
-                                   WM("stream",STREAM,64,6,9013,version=39,status=V39))}
+                                   WM("stream",STREAM,64,6,9013,version=39,status=V39),
+                                   WM("cache8",CACHE,8,6,9113,version=40,status=V40),
+                                   WM("cache64",CACHE,64,6,9121,version=40,status=V40))}
 
 
 if __name__=="__main__":

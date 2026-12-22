@@ -20,7 +20,7 @@ import (
 
 var (
 	wmCheckpoint = flag.String("checkpoint", "", "Pixel A W2 second-qv checkpoint prefix (no suffix)")
-	wmProfile    = flag.String("profile", "fp32", "scalar, fp32, w8-dual, w8, w4, w4g32, w8g32 mixed, w4-l2, w4-fit, w8-fit, w4-16, w8-16, w4-fit16, w8-fit16 or w4g32-fit. Append /original for all visits or /decode for v36 tiled attention and short exp. Use /stream with row-scaled w4 and w8, or /wide with w8-16 on v39")
+	wmProfile    = flag.String("profile", "fp32", "scalar, fp32, w8-dual, w8, w4, w4g32, w8g32 mixed, w4-l2, w4-fit, w8-fit, w4-16, w8-16, w4-fit16, w8-fit16 or w4g32-fit. Append /original for all visits or /decode for v36 tiled attention and short exp. Use /stream with row-scaled w4 and w8, or /wide with w8-16 on v39, or /shared for v40 compact W2 histories")
 	wmPrompt     = flag.String("prompt", "", "nonempty UTF-8 prefix for wm or wm-plan")
 	wmGenerate   = flag.Int("generate", 1, "greedy tokens to generate, within the 64-position context")
 	wmCorpus     = flag.String("wm-input", "", "one prefix per line for wm-bench, wm-bench-plan or wm-plan")
@@ -53,6 +53,9 @@ func wmProbe(p io.ReadWriter, names string) error {
 		return err
 	}
 	for _, name := range strings.Split(names, ",") {
+		if spec, e := wm.Select(name); e == nil && spec.Flags&^wm.Decode != 0 && version < 40 {
+			return fmt.Errorf("profile %s needs application v40, current v%d", name, version)
+		}
 		if spec, e := wm.Select(name); e == nil && spec.Kernel[wm.Embedding] >= 105 && version < 39 {
 			return fmt.Errorf("profile %s needs application v39, current v%d", name, version)
 		}

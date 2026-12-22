@@ -23,6 +23,10 @@ const (
 	Tiles         = 32
 	Tail          = 64
 	Decode        = Optimized | Table | Tiles | Tail
+	Half          = 128
+	Front         = 256
+	Route         = 512
+	Schedules     = Decode | Half | Front | Route
 )
 const (
 	Embedding = iota
@@ -59,6 +63,16 @@ func Select(name string) (Profile, error) {
 		p.Flags |= Tail
 	case "decode", "stream", "wide":
 		p.Flags = Decode
+	case "route":
+		p.Flags = Decode | Route
+	case "front":
+		p.Flags = Decode | Front
+	case "half":
+		p.Flags = Decode | Half
+	case "routed":
+		p.Flags = Decode | Route | Front
+	case "shared":
+		p.Flags = Decode | Route | Front | Half
 	case "original":
 		p.Flags = 0
 	case "trim":
@@ -147,7 +161,7 @@ func addFloats(out []byte, w []float32) []byte {
 // Build stores only one representation for each tensor. The shared
 // embedding comes first; the firmware reads the exact same bytes both ways.
 func (p *Checkpoint) Build(profile Profile) (*Packed, error) {
-	if profile.Flags&^Decode != 0 {
+	if profile.Flags&^Schedules != 0 || (profile.Flags&Half != 0 && profile.Flags&Tiles == 0) {
 		return nil, fmt.Errorf("invalid schedule flags")
 	}
 	for _, id := range profile.Kernel {
@@ -212,7 +226,24 @@ func (p *Checkpoint) Build(profile Profile) (*Packed, error) {
 		emit(Contract, Inner, key("down"))
 	}
 	for _, prefix := range []string{"kmix.", "vmix."} {
-		raw(prefix+"pre.weight", prefix+"post.weight", prefix+"router.weight", prefix+"router.bias")
+		raw(prefix+"pre.weight", prefix+"post.weight")
+		if profile.Flags&Route == 0 {
+			raw(prefix + "router.weight")
+		} else {
+			// Eight output lanes, then two ordinary router rows.
+			const cols = 3 * Width
+			v := p.data[prefix+"router.weight"]
+			if len(v) != 10*cols {
+				return nil, fmt.Errorf("bad %srouter dimensions", prefix)
+			}
+			proj, ok := fm.PackProjection(v[:8*cols], 8, cols, fm.FP32x8)
+			if !ok {
+				return nil, fmt.Errorf("router layout")
+			}
+			data = addFloats(proj.AppendTo(data), v[8*cols:])
+			count += len(v)
+		}
+		raw(prefix + "router.bias")
 		for i := range 2 {
 			stem := fmt.Sprintf("%sproj.%d.", prefix, i)
 			emit(Memory, Width, stem+"weight")

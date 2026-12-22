@@ -232,3 +232,4 @@ gather16:
 #include "projection.S"
 #include "batch.S"
 #include "stream_dot.S"
+#include "wm_parity.S"
