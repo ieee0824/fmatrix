@@ -5,10 +5,11 @@ type indexCursor struct {
 	table   []int8
 	code    []byte
 	literal []int8
+	local   bool
 }
 
 func (p *IndexedLeft) cursor() indexCursor {
-	return indexCursor{p.bits, p.table, p.code, p.literal}
+	return indexCursor{p.bits, p.table, p.code, p.literal, p.local}
 }
 
 // Full blocks consist of eight code vectors, each containing sixteen
@@ -29,7 +30,9 @@ func (d *indexCursor) decodeGo(out []int8) {
 				v >>= uint(b)
 			}
 		}
-		if d.literal != nil {
+		if d.local {
+			d.lookupBlocks(block)
+		} else if d.literal != nil {
 			for i, c := range block {
 				if c == 0 {
 					block[i] = d.literal[0]

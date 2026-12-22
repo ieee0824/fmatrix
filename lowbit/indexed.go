@@ -18,6 +18,7 @@ type IndexedLeft struct {
 	code    []byte
 	literal []int8
 	order   []uint8
+	local   bool
 }
 
 // The padding allows a 16-byte read even after the last exception.
@@ -173,7 +174,8 @@ func packIndex(code []byte, src []int8, inverse *[256]byte, bits int) {
 func (p *IndexedLeft) Dims() (int, int, int) { return p.layout.Dims() }
 
 // Encoding returns the number of bits per index and the total number
-// of verbatim exceptions. A width of eight means direct packed bytes.
+// of verbatim entries, counting a reused local entry only once.
+// A width of eight means direct packed bytes.
 func (p *IndexedLeft) Encoding() (int, int) { return p.bits, max(0, len(p.literal)-literalGuard) }
 
 // Bytes counts all input buffers, including the translation table,

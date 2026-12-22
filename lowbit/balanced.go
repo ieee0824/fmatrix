@@ -40,7 +40,10 @@ func (s *ScaledLeft) Balance() (*ScaledLeft, error) {
 			first, tail := 0, 0
 			if len(p.literal) > 0 {
 				// Escapes must still yield zero from the direct table.
-				first, tail = 1, literalGuard
+				tail = literalGuard
+				if !p.local {
+					first = 1
+				}
 			}
 			p.table = balanceBytes(p.table, first, 0)
 			if p.table == nil {

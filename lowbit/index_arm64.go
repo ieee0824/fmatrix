@@ -3,6 +3,10 @@
 package lowbit
 
 func (d *indexCursor) decode(out []int8) {
+	if d.local {
+		d.decodeLocal(out)
+		return
+	}
 	blocks := len(out) / 128
 	if blocks > 0 {
 		var data *int8

@@ -214,4 +214,5 @@ func main() {
 	emit("control_multi", "benchcontrol && !purego", "Shift", "Scaled")
 	generateIndex()
 	generateTile()
+	generateLocal()
 }

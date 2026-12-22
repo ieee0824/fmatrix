@@ -23,7 +23,7 @@ func checkIndex(t *testing.T, l *Left, p *IndexedLeft) {
 	}
 	size := len(l.data)/8*bits + (1 << bits) + 4*l.m
 	if esc > 0 {
-		size += esc + literalGuard
+		size += esc + literalGuard - p.LocalTable()
 	}
 	if p.Bytes() != int64(size) {
 		t.Fatal("size", p.Bytes(), size)
@@ -169,6 +169,11 @@ func TestIndexErrors(t *testing.T) {
 // Enumerate all 65,536 positions of the literal markers in each vector.
 // The final mask is empty to exercise a read at the guard boundary.
 func TestEveryLiteralMask(t *testing.T) {
+	everyLiteralMask(t, (*indexCursor).decode)
+}
+
+func everyLiteralMask(t *testing.T, decode func(*indexCursor, []int8)) {
+	t.Helper()
 	const size = 16 * (1 << 16)
 	for b := 1; b <= 7; b++ {
 		table := make([]int8, 1<<b)
@@ -198,7 +203,7 @@ func TestEveryLiteralMask(t *testing.T) {
 		got := make([]int8, size+2)
 		got[0], got[size+1] = 29, 57
 		d := indexCursor{bits: b, table: table, code: stream, literal: lit}
-		d.decode(got[1 : size+1])
+		decode(&d, got[1:size+1])
 		if !slices.Equal(want, got[1:size+1]) || got[0] != 29 || got[size+1] != 57 || len(d.literal) != literalGuard || len(d.code) != 0 {
 			t.Fatal("literal positions", b)
 		}
