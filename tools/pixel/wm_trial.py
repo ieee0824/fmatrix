@@ -241,6 +241,8 @@ EXPERIMENTS={t.label:t for t in (WM("early",BASE,8,6,7101),WM("length",FULL,64,6
                                    WM("cache8",CACHE,8,6,9113,version=40,status=V40),
                                    WM("cache64",CACHE,64,6,9121,version=40,status=V40),
                                    WM("six",SIX,64,6,9199,version=41,status=V41),
+                                   WM("six32",SIX,32,6,9221,version=41,status=V41),
+                                   WM("six64",SIX[:3]+SIX[4:],64,6,9227,version=41,status=V41),
                                    WM("combine",COMBINE,64,6,9253,version=42,status=V42),
                                    WM("phases",COMBINE,64,6,9253,version=42,status=V42,phases=True),
                                    WM("phase8",COMBINE,8,6,9251,version=42,status=V42,phases=True))}
