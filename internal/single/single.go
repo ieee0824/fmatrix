@@ -27,6 +27,8 @@ func Start() func() {
 type Method struct {
 	Name string
 	Run  func()
+	// Batch, if provided, performs exactly the given number of calls.
+	Batch func(int)
 	// Setup may change the layout of a shared operand between batches.
 	// It runs outside the timer and before the first reference probe.
 	Setup func()
@@ -45,7 +47,7 @@ type Sample struct {
 	Method               string
 	Reps                 int
 	Start                time.Time
-	Wall, CPU            time.Duration
+	Wall, CPU, Thread    time.Duration
 	ProbeReps            int
 	Before, After        time.Duration
 }
@@ -57,11 +59,15 @@ func cpu() time.Duration {
 	}
 	return time.Duration(u.Utime.Nano() + u.Stime.Nano())
 }
-func measure(run func(), reps int) (time.Time, time.Duration, time.Duration) {
+func measure(f Method, reps int) (time.Time, time.Duration, time.Duration) {
 	before := cpu()
 	start := time.Now()
-	for range reps {
-		run()
+	if f.Batch != nil {
+		f.Batch(reps)
+	} else {
+		for range reps {
+			f.Run()
+		}
 	}
 	dur := time.Since(start)
 	return start, dur, cpu() - before
@@ -77,7 +83,7 @@ func calibrate(f Method, target time.Duration) int {
 	f.Run()
 	reps := 1
 	for {
-		_, d, _ := measure(f.Run, reps)
+		_, d, _ := measure(f, reps)
 		if reps >= cap {
 			return cap
 		}
@@ -115,8 +121,8 @@ func (s Schedule) Run(methods []Method, emit func(Sample)) {
 		seen[f.Name] = true
 	}
 	checkBLAS()
-	ref := probe()
-	count := calibrate(Method{Name: "probe", Run: ref}, time.Millisecond)
+	ref := Method{Name: "probe", Run: probe()}
+	count := calibrate(ref, time.Millisecond)
 	for range 10 {
 		measure(ref, count)
 	}
@@ -153,9 +159,11 @@ func (s Schedule) Run(methods []Method, emit func(Sample)) {
 					f.Setup()
 				}
 				_, pre, _ := measure(ref, count)
-				t, wall, used := measure(f.Run, reps[i])
+				startCPU := threadCPU()
+				t, wall, used := measure(f, reps[i])
+				thread := threadCPU() - startCPU
 				_, post, _ := measure(ref, count)
-				data = append(data, Sample{pair, pass, j, f.Name, reps[i], t, wall, used, count, pre, post})
+				data = append(data, Sample{pair, pass, j, f.Name, reps[i], t, wall, used, thread, count, pre, post})
 			}
 		}
 	}

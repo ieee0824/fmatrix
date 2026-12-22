@@ -14,8 +14,8 @@ func TestSameValuesAndAddress(t *testing.T) {
 			if uintptr(unsafe.Pointer(&x[0]))%16384 != uintptr(offset) || uintptr(unsafe.Pointer(&y[0]))%16384 != uintptr(offset) {
 				t.Fatal(offset)
 			}
-			a, _ := build[int8](p, "i8", offset, []int{0, 4, 32, 128}, "1x1,7x16,64x32", false)
-			b, _ := build[float32](p, "f32", offset, []int{0, 4, 32, 128}, "1x1,7x16,64x32", false)
+			a, _ := build[int8](p, "i8", offset, []int{0, 4, 32, 128}, "1x1,7x16,64x32", false, false)
+			b, _ := build[float32](p, "f32", offset, []int{0, 4, 32, 128}, "1x1,7x16,64x32", false, false)
 			for _, f := range append(a, b...) {
 				p.check(f)
 			}

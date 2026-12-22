@@ -32,7 +32,21 @@ func TestOrderAndOutput(t *testing.T) {
 		}
 	}
 	rows, err := csv.NewReader(&out).ReadAll()
-	if err != nil || len(rows) != 31 || rows[3][11] != "my,data" || k < 30 {
+	if err != nil || len(rows) != 31 || rows[3][12] != "my,data" || k < 30 {
 		t.Fatal("CSV", err, k)
+	}
+}
+
+func TestBatchCountsAndThread(t *testing.T) {
+	defer Start()()
+	calls, singles := 0, 0
+	f := Method{Name: "batch", Run: func() { singles++ }, Batch: func(n int) { calls += n }, Cap: 1}
+	Schedule{2, time.Millisecond, 100}.Run([]Method{f}, func(x Sample) {
+		if x.Thread < 0 || x.Reps != 1 {
+			t.Fatal(x)
+		}
+	})
+	if calls != 5 || singles != 1 {
+		t.Fatal(calls, singles)
 	}
 }

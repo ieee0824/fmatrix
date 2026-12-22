@@ -69,7 +69,7 @@ def ratio_stats(group, name, ref):
     probes_all = [x for v in group.values() for r in v.values() for x in probes(r)]
     center = median(probes_all)
     ratios, times, base_times, clean, stable = [], [], [], [], []
-    cpus, jumps = 0, 0
+    cpus, jumps, thread_flags = 0, 0, 0
     for i in range(pairs):
         t = pair_time(group, i, name)
         b = pair_time(group, i, ref)
@@ -79,11 +79,15 @@ def ratio_stats(group, name, ref):
         records = [group[i, d][k] for d in (0, 1) for k in {name, ref}]
         bad_cpu = any(flags(r)[0] for r in records)
         bad_jump = any(flags(r)[1] for r in records)
+        bad_thread = any(int(r.get("thread_ns", 0)) > 0 and
+                         not 0.90 <= int(r["thread_ns"])/int(r["wall_ns"]) <= 1.10
+                         for r in records)
+        thread_flags += int(bad_thread)
         cpus += int(bad_cpu)
         jumps += int(bad_jump)
         if not (bad_cpu or bad_jump):
             clean.append(b/t)
-            if all(center/1.10 <= v <= center*1.10 for r in records for v in probes(r)):
+            if not bad_thread and all(center/1.10 <= v <= center*1.10 for r in records for v in probes(r)):
                 stable.append(b/t)
     # The stricter check against the case-wide reference median is an
     # additional sensitivity analysis, beyond the pre/post criterion.
@@ -105,6 +109,7 @@ def ratio_stats(group, name, ref):
         "cpu_flagged": cpus, "drift_flagged": jumps, "clean": len(clean),
         "speed_clean": median(clean) if clean else "",
         "stable": len(stable), "speed_stable": median(stable) if stable else "",
+        "thread_flagged": thread_flags if "thread_ns" in group[0, 0][name] else "",
         "probe_us": center/1000, "verdict": verdict,
         "ns_per_mac": median(times)/int(r["macs"]) if "macs" in r else "",
         **{k: r.get(k, "") for k in ("input_bytes", "scratch_bytes", "products",

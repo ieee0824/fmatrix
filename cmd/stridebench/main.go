@@ -117,7 +117,11 @@ func (p matrix) check(f single.Method) {
 	for i := range p.dst {
 		p.dst[i] = float32(math.NaN())
 	}
-	f.Run()
+	if f.Batch != nil {
+		f.Batch(2)
+	} else {
+		f.Run()
+	}
 	for i, v := range p.dst {
 		if v != p.ref[i] {
 			panic(fmt.Sprintf("%s at %d got %g want %g", f.Name, i, v, p.ref[i]))
@@ -125,7 +129,7 @@ func (p matrix) check(f single.Method) {
 	}
 }
 
-func build[T scalar](p matrix, kind string, offset int, pads []int, streams string, blas bool) ([]single.Method, map[string]layout) {
+func build[T scalar](p matrix, kind string, offset int, pads []int, streams string, blas, batch bool) ([]single.Method, map[string]layout) {
 	var methods []single.Method
 	attrs := map[string]layout{}
 	size := int(unsafe.Sizeof(*new(T)))
@@ -160,8 +164,14 @@ func build[T scalar](p matrix, kind string, offset int, pads []int, streams stri
 				panic("build with -tags accelerate to enable BLAS")
 			}
 			add("blas", 0, 0, func() { single.SGEMM(p.dst, x, p.b, p.m, p.k, p.n, step) })
+			if batch {
+				methods[len(methods)-1].Batch = single.BLASBatch(p.dst, x, p.b, p.m, p.k, p.n, step, false)
+			}
 			if p.n == 1 {
 				add("gemv", 0, 0, func() { single.SGEMV(p.dst, x, p.x, p.m, p.k, step) })
+				if batch {
+					methods[len(methods)-1].Batch = single.BLASBatch(p.dst, x, p.x, p.m, p.k, 1, step, true)
+				}
 			}
 		}
 	}
@@ -188,6 +198,7 @@ func main() {
 	offsets := flag.String("offsets", "0,68", "start bytes from a 16 KiB boundary")
 	streams := flag.String("streams", "16x4,16x32", "rows x elements processed before changing row")
 	types := flag.String("types", "i8,f32", "i8, f32 or both")
+	batch := flag.Bool("cbatch", false, "repeat the same BLAS calls within C instead of across cgo")
 	blas := flag.Bool("blas", false, "include Accelerate for FP32")
 	pairs := flag.Int("pairs", 6, "number of permutation and reverse pairs")
 	target := flag.Duration("target", 8*time.Millisecond, "batch target")
@@ -195,7 +206,7 @@ func main() {
 	order := flag.Uint64("order", 274, "order seed")
 	flag.Parse()
 	defer single.Start()()
-	out := single.NewOutput(os.Stdout, "case", "seed", "order_seed", "type", "rows", "chunk", "padding_bytes", "stride_bytes", "offset_bytes", "macs")
+	out := single.NewOutput(os.Stdout, "case", "seed", "order_seed", "type", "rows", "chunk", "padding_bytes", "stride_bytes", "offset_bytes", "macs", "cbatch")
 	group := *order
 	for _, k := range list(*ks) {
 		for _, n := range list(*ns) {
@@ -206,9 +217,9 @@ func main() {
 					var attrs map[string]layout
 					switch kind {
 					case "i8":
-						methods, attrs = build[int8](p, kind, off, list(*pads), *streams, false)
+						methods, attrs = build[int8](p, kind, off, list(*pads), *streams, false, false)
 					case "f32":
-						methods, attrs = build[float32](p, kind, off, list(*pads), *streams, *blas)
+						methods, attrs = build[float32](p, kind, off, list(*pads), *streams, *blas, *batch)
 					default:
 						panic("unknown type")
 					}
@@ -220,7 +231,7 @@ func main() {
 					s := single.Schedule{Pairs: *pairs, Target: *target, Seed: group}
 					s.Run(methods, func(v single.Sample) {
 						l := attrs[v.Method]
-						out.Add(v, key, *seed, group, l.kind, l.rows, l.chunk, l.pad, l.step, l.offset, int64(p.m)*int64(k)*int64(n))
+						out.Add(v, key, *seed, group, l.kind, l.rows, l.chunk, l.pad, l.step, l.offset, int64(p.m)*int64(k)*int64(n), *batch && l.rows == 0)
 					})
 					out.Flush()
 					group++
