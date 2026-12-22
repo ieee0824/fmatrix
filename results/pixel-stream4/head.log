@@ -1,0 +1,7 @@
+SD=1 slot=0 generation=5 app=94036 CRC=9712b4a1 sd_error=00000000 USB=1
+SD=1 slot=0 generation=5 app=94036 CRC=9712b4a1 sd_error=00000000 USB=1
+verified kind=files shape=4352x96x1 seed=9026 method=w4-pld count=4352 different=4352 checksum=8ee1d0e1 sha256=faec64189d706b47c441a0670e3311db7063549c209135905b204c922ff0be58 integer_exact=1
+verified kind=files shape=4352x96x1 seed=9026 method=w4-a16 count=4352 different=4352 checksum=4443e0b8 sha256=f0ea93c7b108c488fe4a82fec2de7dbe0d06025fd8dd8f1bbf59cd5bdf1f9406 integer_exact=1
+verified kind=files shape=4352x96x1 seed=9026 method=w8-stream16 count=4352 different=4352 checksum=39df0854 sha256=ba5ba5ac99d5bef915769bd8da7de3a969e109301a55f90f64dfe8d9415deb14 integer_exact=1
+verified kind=files shape=4352x96x1 seed=9026 method=w4-stream16 count=4352 different=4352 checksum=4443e0b8 sha256=f0ea93c7b108c488fe4a82fec2de7dbe0d06025fd8dd8f1bbf59cd5bdf1f9406 integer_exact=1
+verified kind=files shape=4352x96x1 seed=9026 method=w4-stream count=4352 different=4352 checksum=8ee1d0e1 sha256=faec64189d706b47c441a0670e3311db7063549c209135905b204c922ff0be58 integer_exact=1

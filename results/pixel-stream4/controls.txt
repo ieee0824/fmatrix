@@ -1,0 +1,4 @@
+device_us 8872.000 to 8899.500 (+0.3100%)
+cycles 6210749.500 to 6229895.000 (+0.3083%)
+l1d_miss 53267.500 to 53274.500 (+0.0131%)
+42 verified results, 336 timed products, 0 retries
