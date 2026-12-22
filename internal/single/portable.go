@@ -1,0 +1,9 @@
+//go:build !darwin || !cgo || !accelerate
+
+package single
+
+func initBLAS()  {}
+func checkBLAS() {}
+
+var SGEMM func(c, a, b []float32, m, k, n, lda int)
+var SGEMV func(y, a, x []float32, m, k, lda int)

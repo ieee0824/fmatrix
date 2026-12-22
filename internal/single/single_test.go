@@ -1,0 +1,38 @@
+package single
+
+import (
+	"bytes"
+	"encoding/csv"
+	"runtime"
+	"testing"
+	"time"
+)
+
+func TestOrderAndOutput(t *testing.T) {
+	old := runtime.GOMAXPROCS(0)
+	done := Start()
+	var methods []Method
+	k := 0
+	for _, s := range []string{"a", "b", "c", "d", "e"} {
+		methods = append(methods, Method{Name: s, Run: func() { k++ }, Cap: 1})
+	}
+	var samples []Sample
+	var out bytes.Buffer
+	w := NewOutput(&out, "extra")
+	Schedule{3, 20 * time.Microsecond, 17}.Run(methods, func(x Sample) { samples = append(samples, x); w.Add(x, "my,data") })
+	w.Flush()
+	done()
+	if runtime.GOMAXPROCS(0) != old || len(samples) != 30 {
+		t.Fatal("incomplete experiment")
+	}
+	for i, v := range samples {
+		pair := i / 10
+		if v.Pair != pair || v.Pass != i/5%2 || v.Position != i%5 || v.Method != samples[pair*10+9-i%10].Method || v.Reps != 1 || v.Before <= 0 || v.After <= 0 {
+			t.Fatal(i, v)
+		}
+	}
+	rows, err := csv.NewReader(&out).ReadAll()
+	if err != nil || len(rows) != 31 || rows[3][11] != "my,data" || k < 30 {
+		t.Fatal("CSV", err, k)
+	}
+}
