@@ -6,7 +6,22 @@ import "fmatrix/lowbit"
 
 func init() {
 	controls = func(p *trial, l *lowbit.Left, s *lowbit.ScaledLeft) {
-		for _, name := range []string{"scaled", "qscaled"} {
+		for _, method := range []struct {
+			name string
+			mode int
+		}{{"bquad2", 2}, {"bquad4", 4}, {"balanced32", 32}} {
+			if !p.wants(method.name) {
+				continue
+			}
+			b := must(s.Balance())
+			if method.mode != 32 {
+				b = must(b.Quad())
+			}
+			p.add(method.name, storage{left: b.Bytes(), right: int64(p.k)}, func(i int) error {
+				return b.MulVariant(p.dst, p.vec(i), method.mode)
+			}, nil)
+		}
+		for _, name := range []string{"scaled", "qscaled", "scaled32"} {
 			if !p.wants(name) {
 				continue
 			}
@@ -14,6 +29,10 @@ func init() {
 			c := must(a.WithScales(p.g, p.scales))
 			if name == "qscaled" {
 				c = must(c.Quad())
+			}
+			if name == "scaled32" {
+				p.add(name, storage{left: c.Bytes(), right: int64(p.k)}, func(i int) error { return c.Mul32(p.dst, p.vec(i)) }, nil)
+				continue
 			}
 			p.add(name, storage{left: c.Bytes(), right: int64(p.k)}, func(i int) error {
 				return c.MulVec(p.dst, p.vec(i))

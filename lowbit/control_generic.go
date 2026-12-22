@@ -10,3 +10,5 @@ func (p *Extracted) expand(x []int8) bool                         { return false
 func (a *Left) MulScalarTail(c []int32, x []int8) error { return a.MulVec(c, x) }
 
 func (p *ScaledControl) native(dst []float32, x []int8) bool { return false }
+
+func (s *ScaledLeft) variant(dst []float32, x []int8, mode int) bool { return false }

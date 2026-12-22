@@ -12,7 +12,7 @@ func TestTrial(t *testing.T) {
 	defer single.Start()()
 	names := []string{"prefix", "idx", "idxrows", "bytes", "ans4", "ans8", "balanced", "bidx", "bidxrows", "bans4", "quad", "bquad"}
 	if controls != nil {
-		names = append(names, "scaled", "qscaled", "split")
+		names = append(names, "scaled", "qscaled", "split", "bquad2", "bquad4")
 	}
 	if single.BLASBatch != nil {
 		names = append(names, "blas")
@@ -27,8 +27,12 @@ func TestTrial(t *testing.T) {
 				w[i] = w[i-k]
 			}
 		}
-		p := makeInput("test", w, m, k, g, 23, 3).setup(names)
-		if slices.Equal(p.vec(0), p.vec(1)) || p.relativeW <= 0 || p.relativeY <= 0 || p.zeros <= 0 || p.zeros >= 1 || len(p.methods) != len(names) {
+		selected := names
+		if controls != nil && g == 32 {
+			selected = append(slices.Clone(names), "balanced32", "scaled32")
+		}
+		p := makeInput("test", w, m, k, g, 23, 3).setup(selected)
+		if slices.Equal(p.vec(0), p.vec(1)) || p.relativeW <= 0 || p.relativeY <= 0 || p.zeros <= 0 || p.zeros >= 1 || len(p.methods) != len(selected) {
 			t.Fatal("fixture")
 		}
 		for _, f := range p.methods {

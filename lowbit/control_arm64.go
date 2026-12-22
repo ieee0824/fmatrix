@@ -133,3 +133,33 @@ func (p *ScaledControl) native(dst []float32, x []int8) bool {
 	groupConventional(&dst[0], &s.layout.data[0], &x[0], nil, &s.scales[0], len(dst)/8, s.groups, s.group/16, last)
 	return true
 }
+
+//go:noescape
+func quadTwo(dst *float32, data, x *int8, sums *int32, scales *float32, strips, groups, blocks, last int)
+
+//go:noescape
+func quadFour(dst *float32, data, x *int8, sums *int32, scales *float32, strips, groups, blocks, last int)
+
+//go:noescape
+func balanced32(dst *float32, data, x *int8, sums *int32, scales *float32, strips, groups, blocks, last int)
+
+//go:noescape
+func conventional32(dst *float32, data, x *int8, sums *int32, scales *float32, strips, groups, blocks, last int)
+
+func (s *ScaledLeft) variant(dst []float32, x []int8, mode int) bool {
+	if !HasDot() {
+		return false
+	}
+	last := (len(x) - (s.groups-1)*s.group) / 16
+	switch mode {
+	case 2:
+		quadTwo(&dst[0], &s.layout.data[0], &x[0], nil, &s.scales[0], len(dst)/8, s.groups, s.group/16, last)
+	case 4:
+		quadFour(&dst[0], &s.layout.data[0], &x[0], nil, &s.scales[0], len(dst)/8, s.groups, s.group/16, last)
+	case 32:
+		balanced32(&dst[0], &s.layout.data[0], &x[0], nil, &s.scales[0], len(dst)/8, s.groups, 2, last)
+	case -32:
+		conventional32(&dst[0], &s.layout.data[0], &x[0], nil, &s.scales[0], len(dst)/8, s.groups, 2, last)
+	}
+	return true
+}

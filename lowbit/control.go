@@ -228,3 +228,29 @@ func (s *ScaledLeft) MulVecSplit(dst []float32, x []int8, sums []int32) error {
 	s.separate(dst, s.layout.data, x, sums, s.scales, 0)
 	return nil
 }
+
+// MulVariant varies only the inner product dependency chains or the
+// number of groups unrolled. The fixed-width layout is mandatory.
+func (s *ScaledLeft) MulVariant(dst []float32, x []int8, mode int) error {
+	if !s.balanced || s.entropy != nil || s.index != nil || s.layout.m != len(dst) || s.layout.k != len(x) || len(dst)%8 != 0 || len(x)%16 != 0 || s.group%16 != 0 {
+		return ErrShape
+	}
+	if s.quad && mode != 2 && mode != 4 || !s.quad && (mode != 32 || s.group != 32) {
+		return ErrShape
+	}
+	if s.variant(dst, x, mode) {
+		return nil
+	}
+	return s.MulVec(dst, x, nil, nil)
+}
+
+func (p *ScaledControl) Mul32(dst []float32, x []int8) error {
+	s := p.base
+	if s.group != 32 || s.quad || len(dst) != s.layout.m || len(x) != s.layout.k {
+		return ErrShape
+	}
+	if s.variant(dst, x, -32) {
+		return nil
+	}
+	return p.MulVec(dst, x)
+}
