@@ -1,0 +1,5 @@
+dx-head512 excluded rounds [4, 5]
+device_us 8868.500 to 8892.000 (+0.2650%)
+cycles 6208437.000 to 6225037.000 (+0.2674%)
+l1d_miss 53213.000 to 53154.000 (-0.1109%)
+10 verified results, 52 timed products, 1 retries

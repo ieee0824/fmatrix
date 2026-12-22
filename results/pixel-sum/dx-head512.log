@@ -1,0 +1,7 @@
+SD=1 slot=0 generation=5 app=90772 CRC=ded8ea63 sd_error=00000000 USB=1
+SD=1 slot=0 generation=5 app=90772 CRC=ded8ea63 sd_error=00000000 USB=1
+verified kind=files shape=512x4352x96 seed=8823 method=sum80 count=49152 different=43027 checksum=6f7e5e51 sha256=e80804c5d9ffbaba18c0944536a1ef0dc547f153c4139ca59c828b08ed2a024b
+verified kind=files shape=512x4352x96 seed=8823 method=sum64 count=49152 different=43402 checksum=edd7178e sha256=3130d6ea7a8e09fdf9a1d69ba91695fc31e6eee16240b7e2c2ed03ab10b2a144
+verified kind=files shape=512x4352x96 seed=8823 method=sum96 count=49152 different=42476 checksum=e5f0a25e sha256=afbe694345046fa93a6be88870388c17c1c58fd80d436b395e45844e207d0055
+verified kind=files shape=512x4352x96 seed=8823 method=sum128 count=49152 different=43521 checksum=c373c123 sha256=52731bd63ce30ac10d4f55d69b6d0181eef480a1870f9f8e54a4403c354ceab2
+2026-12-22 00:28:32.751777 +0000 UTC retry after serial timeout, op 17 index 9
