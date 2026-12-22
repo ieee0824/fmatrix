@@ -22,19 +22,23 @@ func College(m, k, n, cut int) (Windows, error) {
 	if k != 1899 || m < 1 || n < 1 || m > cut || cut > 59835-n {
 		return Windows{}, fmt.Errorf("invalid CollegeMsg windows")
 	}
-	raw, err := os.ReadFile("build/CollegeMsg.txt.gz")
-	if err != nil {
-		return Windows{}, fmt.Errorf("run sh tools/college.sh: %w", err)
-	}
-	if fmt.Sprintf("%x", sha256.Sum256(raw)) != "50ae2d98ed3bad9ddb18dbd495a89e5e10cfb8f7e86932827db29fc41b41f9fa" {
-		return Windows{}, fmt.Errorf("unexpected CollegeMsg checksum")
-	}
-	z, err := gzip.NewReader(bytes.NewReader(raw))
+	z, err := openCollege()
 	if err != nil {
 		return Windows{}, err
 	}
 	defer z.Close()
 	return parseWindows(z, m, k, n, cut, 59835)
+}
+
+func openCollege() (*gzip.Reader, error) {
+	raw, err := os.ReadFile("build/CollegeMsg.txt.gz")
+	if err != nil {
+		return nil, fmt.Errorf("run sh tools/college.sh: %w", err)
+	}
+	if fmt.Sprintf("%x", sha256.Sum256(raw)) != "50ae2d98ed3bad9ddb18dbd495a89e5e10cfb8f7e86932827db29fc41b41f9fa" {
+		return nil, fmt.Errorf("unexpected CollegeMsg checksum")
+	}
+	return gzip.NewReader(bytes.NewReader(raw))
 }
 
 func parseWindows(src io.Reader, m, k, n, cut, total int) (Windows, error) {
