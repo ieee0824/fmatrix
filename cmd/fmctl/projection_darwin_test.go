@@ -20,13 +20,17 @@ func TestProjectionClient(t *testing.T) {
 	}
 	for i, desc := range projections {
 		id := uint32(i + mvStart)
-		if modes[desc.name] != id || minimumVersion(desc.name) != 32 {
+		version := uint32(32)
+		if id >= 103 {
+			version = 38
+		}
+		if modes[desc.name] != id || minimumVersion(desc.name) != version {
 			t.Fatal(desc)
 		}
-		if _, _, ok := x.chooseFor(desc.name, 31); ok {
+		if _, _, ok := x.chooseFor(desc.name, version-1); ok {
 			t.Fatal("old client accepted", desc)
 		}
-		req, name, ok := x.chooseFor(desc.name, 32)
+		req, name, ok := x.chooseFor(desc.name, version)
 		if !ok || name != desc.name || word(req, 0) != id {
 			t.Fatal(desc)
 		}
@@ -35,7 +39,11 @@ func TestProjectionClient(t *testing.T) {
 			t.Fatal(desc)
 		}
 		y := make([]float32, m)
-		if !p.MulVec(y, x.b, make([]int8, k)) {
+		if id >= 103 {
+			if !p.MulVec16(y, x.b, make([]int16, k)) {
+				t.Fatal(desc)
+			}
+		} else if !p.MulVec(y, x.b, make([]int8, k)) {
 			t.Fatal(desc)
 		}
 		r := floats(words(0, 1, 0, 32), y)

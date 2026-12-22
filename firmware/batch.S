@@ -43,7 +43,7 @@
  mov r9,r6
 2:
  mov r8,r1
- .if \accumulate
+ .if \accumulate == 1
   add r2,r0,r5
   vldmia r0,{s16-s19}
   vldmia r2,{s20-s23}
@@ -148,6 +148,21 @@
   batch4_step 0
   bne 3b
  .endif
+ .if \accumulate == 2
+  @ Keep the K-slab partial dot independent until this last vector add.
+  @ Avoid a separate temporary matrix and an extra traversal of the tile.
+  vldmia r0,{s8-s11}
+  add r8,r0,r5
+  vldmia r8,{s12-s15}
+  add r8,r8,r5
+  vadd.f32 s16,s16,s8
+  vadd.f32 s20,s20,s12
+  vldmia r8,{s8-s11}
+  add r8,r8,r5
+  vldmia r8,{s12-s15}
+  vadd.f32 s24,s24,s8
+  vadd.f32 s28,s28,s12
+ .endif
  add r8,r0,r5
  .if \kind == 1
   vstmia r0!,{s16-s23}
@@ -192,3 +207,4 @@ batch_kernel batch4_rows_w,2,2
 batch_kernel batch4_long,3,0
 batch_kernel batch4_long_both,3,3
 batch_kernel batch4_acc,0,3,1
+batch_kernel batch4_merge,0,3,2

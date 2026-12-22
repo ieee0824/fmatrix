@@ -47,3 +47,23 @@ func blockDepth(id uint32) int {
 	}
 	return 96
 }
+
+const sumStart = 200
+
+var sumModes = [...]struct {
+	name   string
+	depth  int
+	layout fm.SlabLayout
+}{
+	{"sum80", 80, fm.SlabPanels}, {"sum64", 64, fm.SlabPanels}, {"sum96", 96, fm.SlabPanels}, {"sum128", 128, fm.SlabPanels},
+	{"sum80-weight", 80, fm.SlabWeights}, {"sum96-weight", 96, fm.SlabWeights},
+	{"sum80-raw", 80, fm.SlabRows}, {"sum96-raw", 96, fm.SlabRows},
+}
+
+func init() {
+	for i, s := range sumModes {
+		modes[s.name] = sumStart + uint32(i)
+		benchNames = append(benchNames, s.name)
+	}
+}
+func sumMode(id uint32) bool { return id >= sumStart && id < sumStart+uint32(len(sumModes)) }

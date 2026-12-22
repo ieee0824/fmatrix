@@ -36,8 +36,10 @@ const (
 const Raw = -1
 
 type Profile struct {
-	Kernel [Kinds]uint32
-	Flags  uint32
+	Kernel    [Kinds]uint32
+	Flags     uint32
+	Fit       bool
+	BothSigns bool
 }
 
 // A suffix names an evaluation schedule. Layout and arithmetic precision
@@ -68,9 +70,20 @@ func Select(name string) (Profile, error) {
 	default:
 		return Profile{}, fmt.Errorf("unknown schedule %q", schedule)
 	}
+	switch method {
+	case "w4-l2":
+		p.Fit = true
+		method = "w4"
+	case "w8-fit", "w4-fit", "w4g32-fit":
+		p.Fit, p.BothSigns = true, true
+		method = strings.TrimSuffix(method, "-fit")
+	case "w4-fit16", "w8-fit16":
+		p.Fit, p.BothSigns = true, true
+		method = strings.TrimSuffix(method, "-fit16") + "-16"
+	}
 	id, ok := map[string]uint32{"scalar": 0, "fp32": 91, "fp32-nohint": 90,
 		"w8-dual": 95, "w8-pair": 96, "w8": 97, "w4-pair": 99, "w4": 100,
-		"w4g32": 101, "w8g32": 102, "mixed": 97}[method]
+		"w4g32": 101, "w8g32": 102, "mixed": 97, "w8-16": 103, "w4-16": 104}[method]
 	if !ok {
 		return Profile{}, fmt.Errorf("unknown profile %q", method)
 	}
@@ -91,11 +104,11 @@ func layout(id uint32) fm.ProjectionLayout {
 		return fm.FP32x16
 	case 94, 95:
 		return fm.Q8Row
-	case 96, 97:
+	case 96, 97, 103:
 		return fm.Q8Pair
 	case 98:
 		return fm.Q4Row
-	case 99, 100:
+	case 99, 100, 104:
 		return fm.Q4Pair
 	case 101:
 		return fm.Q4Pair32
@@ -152,7 +165,13 @@ func (p *Checkpoint) Build(profile Profile) (*Packed, error) {
 			data = addFloats(data, vals)
 			return
 		}
-		q, ok := fm.PackProjection(vals, len(vals)/k, k, layout(profile.Kernel[kind]))
+		var q *fm.Projection
+		var ok bool
+		if profile.Fit {
+			q, ok = fm.PackProjectionL2(vals, len(vals)/k, k, layout(profile.Kernel[kind]), profile.BothSigns)
+		} else {
+			q, ok = fm.PackProjection(vals, len(vals)/k, k, layout(profile.Kernel[kind]))
+		}
 		if !ok {
 			err = fmt.Errorf("cannot encode %s", names[0])
 			return

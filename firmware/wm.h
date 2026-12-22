@@ -168,7 +168,7 @@ static void wm_lookup(float *x, const wm_matrix *w, u32 id) {
   int four = mv_four(op);
   u32 groups = mv_groups(op) ? 3 : 1;
   const float *scale = (const float *)(w->data + (four ? WM_VOCAB * WM_WIDTH / 2 : WM_VOCAB * WM_WIDTH));
-  int paired = (op == W8_PAIR || op == W8_PLD || op == W4_PAIR || op == W4_PLD || mv_groups(op));
+  int paired = (op == W8_PAIR || op == W8_PLD || op == W4_PAIR || op == W4_PLD || op == W4_A16 || op == W8_A16 || mv_groups(op));
   u32 batch = four ? 8 : 4;
   for (u32 j = 0; j < WM_WIDTH; j++) {
     u32 pos = id * WM_WIDTH + j;

@@ -15,11 +15,13 @@ def floats(xs):
 def fixture(mode,k=32,zero=False):
     m=16
     group=32 if mode in (101,102) else k
-    block=mode in (96,97,99,100,101,102)
-    four=98<=mode<=101
+    block=mode in (96,97,99,100,101,102,103,104)
+    four=98<=mode<=101 or mode==104
     lim=7 if four else 127
     w=[[((i*19+11*j+3*i*j)%(2*lim+1)-lim) for j in range(k)] for i in range(m)]
     x=[0.0]*k if zero else [127.0,-125.,.5,1.5,-2.5,-3.5,4.5,-5.5]+[float((j*31)%249-124) for j in range(k-8)]
+    if mode in (103,104) and not zero:
+        x[0],x[1]=32767.0,-32765.0
     raw=bytearray()
     expected=[]
     if mode<94:
@@ -55,7 +57,7 @@ def fixture(mode,k=32,zero=False):
 
 def verify_projection(call,p,version):
     count=0
-    for mode in range(90,103):
+    for mode in range(90,105 if version>=38 else 103):
         for k in (16,32,96,320):
             if mode in (101,102) and k%32:
                 continue
@@ -71,12 +73,16 @@ def verify_projection(call,p,version):
         for bad in (request[:-1],request+b"x",request[:12]+words(2)+request[16:],
                     request[:8]+words(15)+request[12:]):
             call(p,2,bad,4)
+    if version >= 38:
+        for mode in (103,104):
+            request,_=fixture(mode,528)
+            call(p,2,request,4)
     for mode in (83,89,0xffffffff):
         call(p,2,words(mode,1,1,1,1,0,0,0),4)
     # The vector length must be scalar again after the short-vector kernel.
     request=words(0,1,2,1,1,0)+floats([2.,3.,4.,5.])
     assert call(p,2,request)[16:]==floats([23.])
-    print(f"PASS {count} projections in 13 modes, tie rounding, zeros, malformed frames, FPSCR",flush=True)
+    print(f"PASS {count} projections in {15 if version>=38 else 13} modes, tie rounding, zeros, malformed frames, FPSCR",flush=True)
 
 
 if __name__=="__main__":

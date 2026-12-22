@@ -17,6 +17,7 @@ var projections = []struct {
 	{"gemv8", fm.FP32x8}, {"gemv8-pld", fm.FP32x8}, {"gemv16", fm.FP32x16}, {"gemv8-scalar", fm.FP32x8},
 	{"w8-scalar", fm.Q8Row}, {"w8-dual", fm.Q8Row}, {"w8-pair", fm.Q8Pair}, {"w8-pld", fm.Q8Pair},
 	{"w4-scalar", fm.Q4Row}, {"w4-pair", fm.Q4Pair}, {"w4-pld", fm.Q4Pair}, {"w4g32", fm.Q4Pair32}, {"w8g32", fm.Q8Pair32},
+	{"w8-a16", fm.Q8Pair}, {"w4-a16", fm.Q4Pair},
 }
 
 func init() {
@@ -29,7 +30,7 @@ func projectionMode(id uint32) bool { return id >= mvStart && id < mvStart+uint3
 func quantizedMode(id uint32) bool  { return projectionMode(id) && id >= 94 }
 
 func (x problem) encodeProjection(req []byte, id uint32) ([]byte, int, bool) {
-	if x.n != 1 || len(x.b) != x.k || !projectionMode(id) || (id == 95 && x.m%2 != 0) {
+	if (id >= 103 && x.k > 512) || x.n != 1 || len(x.b) != x.k || !projectionMode(id) || (id == 95 && x.m%2 != 0) {
 		return nil, 0, false
 	}
 	p, ok := fm.PackProjection(x.a, x.m, x.k, projections[id-mvStart].layout)
@@ -37,7 +38,11 @@ func (x problem) encodeProjection(req []byte, id uint32) ([]byte, int, bool) {
 		return nil, 0, false
 	}
 	if p.Bits() < 32 {
-		if _, ok := fm.QuantizeActivation(make([]int8, x.k), x.b); !ok {
+		if id >= 103 {
+			if _, ok := fm.QuantizeActivation16(make([]int16, x.k), x.b); !ok {
+				return nil, 0, false
+			}
+		} else if _, ok := fm.QuantizeActivation(make([]int8, x.k), x.b); !ok {
 			return nil, 0, false
 		}
 	}
@@ -62,17 +67,21 @@ func verifyProjection(r []byte, x problem, mode uint32) (comparison, error) {
 		return v, fmt.Errorf("invalid block size")
 	}
 	limit := float32(127)
-	if mode >= 98 && mode <= 101 {
+	if mode >= 98 && mode <= 101 || mode == 104 {
 		limit = 7
 	}
 	var peak float32
 	for _, z := range x.b {
 		peak = max(peak, z, -z)
 	}
-	sx := peak / 127
+	activation := float32(127)
+	if mode == 103 || mode == 104 {
+		activation = 32767
+	}
+	sx := peak / activation
 	q := make([]int64, x.k)
 	if peak > 0 {
-		mul := 127 / peak
+		mul := activation / peak
 		for i, z := range x.b {
 			q[i] = int64(math.RoundToEven(float64(float32(z * mul))))
 		}

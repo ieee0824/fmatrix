@@ -1,4 +1,4 @@
-// ABI 1 modes 90..102. Matrix data, FP32 scales (if any), FP32 x.
+// ABI 1 modes 90..104. Matrix data, FP32 scales (if any), FP32 x.
 // Weight packing is offline. All x processing is inside the device timer.
 enum {
   MV8 = 90,
@@ -14,7 +14,9 @@ enum {
   W4_PLD,
   W4_G32,
   W8_G32,
-  MV_LAST = W8_G32
+  W8_A16,
+  W4_A16,
+  MV_LAST = W4_A16
 };
 typedef unsigned long long dot_pair;
 typedef void (*fp_projection)(float *, const float *, const float *, u32, u32);
@@ -28,7 +30,7 @@ extern dot_pair dot8_hint(const byte *, const u32 *, u32);
 extern dot_pair dot4_pair(const byte *, const u32 *, u32, int);
 extern dot_pair dot4_hint(const byte *, const u32 *, u32, int);
 
-static int mv_four(u32 mode) { return mode >= W4_SCALAR && mode <= W4_G32; }
+static int mv_four(u32 mode) { return (mode >= W4_SCALAR && mode <= W4_G32) || mode == W4_A16; }
 static int mv_groups(u32 mode) { return mode == W4_G32 || mode == W8_G32; }
 static u32 mv_weight_bytes(u32 mode, u32 m, u32 k) {
   if (mode < W8_SCALAR)
@@ -36,7 +38,7 @@ static u32 mv_weight_bytes(u32 mode, u32 m, u32 k) {
   return (mv_four(mode) ? m * k / 2 : m * k) + 4 * (mv_groups(mode) ? m * (k / 32) : m);
 }
 static int mv_shape(u32 mode, u32 m, u32 k, u32 n, u32 bytes) {
-  if (n != 1 || k > 4096 || (k & 15) || (mv_groups(mode) && (k & 31)))
+  if (n != 1 || (mode >= W8_A16 && k > 512) || k > 4096 || (k & 15) || (mv_groups(mode) && (k & 31)))
     return 0;
   u32 lanes =
       mode == MV16 ? 16 : (mode < W8_SCALAR ? 8 : (mode == W4_SCALAR || mode == W8_SCALAR ? 1 : 2));
@@ -142,7 +144,11 @@ static __attribute__((noinline)) int mv_quant(float *out, const byte *w, const f
   return 1;
 }
 
+#include "wide_activation.h"
+
 static int mv_product(float *out, const byte *w, const float *x, u32 m, u32 k, u32 mode) {
+  if (mode == W8_A16 || mode == W4_A16)
+    return mv_quant16(out, w, x, m, k, mode == W4_A16);
   if (mode >= W8_SCALAR)
     return mv_quant(out, w, x, m, k, mode);
   fp_projection fn = mode == MV8       ? gemv8

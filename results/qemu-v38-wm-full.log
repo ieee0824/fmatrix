@@ -1,0 +1,9 @@
+verified app=38 steps=64 profile=w4-16-decode logits_sha256=233fcb04d6a5400008116dafa693190f7f9e3f96566f7d4622d2272ad3e764a6
+verified app=38 steps=64 profile=w4-fit-decode logits_sha256=e6bacfdb72773f92322ef5b29a66620ad7c58beedc961615fc2cbec4847e39cd
+verified app=38 steps=64 profile=w4-fit16-decode logits_sha256=610d624e92e5b05c7217b4023cce9025c752a2b23d65e975751efa9510dfb987
+verified app=38 steps=64 profile=w4-l2-decode logits_sha256=5bd7240883e245cb94d2d9718c794619f04adc8cec171477b2f3630b21f22405
+verified app=38 steps=64 profile=w4g32-fit-decode logits_sha256=e1c22655d9f6ebfcf858a921eb32a5b5c656eaf386a6c3935531005a313eabb1
+verified app=38 steps=64 profile=w8-16-decode logits_sha256=0982bda31df9450630d5a0ea17ab5cd0b93c51ca078014aa85a5d481bdbac23e
+verified app=38 steps=64 profile=w8-fit-decode logits_sha256=a69f1380c4ea05b30f72f5db5f9465d297a932964b32999fa4bc4cc50f71e70e
+verified app=38 steps=64 profile=w8-fit16-decode logits_sha256=5509befea630bc274819e17b753d4d16a52fbb1e0f4f35cb5e66cef178be99f9
+PASS finite full outputs, argmax, repeated checksums and invalid frames
