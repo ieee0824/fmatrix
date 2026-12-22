@@ -38,7 +38,11 @@ func TryExact(a, b []float32, m, k, n int) (*Product, bool) {
 		if r, ok := scan(b, k, n, true, limit); ok {
 			q := assemble(l.data, r, m, k, n)
 			if q.RetainedBytes() < denseBytes && q.Stats().Products <= max(int64(m)*int64(n)/4, int64(m)+int64(k)+int64(n)) {
-				if g := q.ProductGrid(); g.Exact() {
+				g := q.ProductGrid()
+				if !g.Exact() {
+					g = q.PeakGrid()
+				}
+				if g.Exact() {
 					return &Product{pair: q, n: n, grid: g}, true
 				}
 			}

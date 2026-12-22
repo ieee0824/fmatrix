@@ -84,10 +84,18 @@ func (v *coefficients) toUnits(x float32) (int32, bool) {
 // number or width of changing dense right operands. O(m+k+nnz) time,
 // O(m+k) workspace. Units saturates at 2^24+1.
 func (l Left) PeakGrid() Grid {
+	g, _ := l.rowBounds(false)
+	return g
+}
+
+// In both-norm mode, a large L1 norm need not invalidate the
+// L-infinity bound. Stop only if an individual coefficient is too large.
+func (l Left) rowBounds(both bool) (Grid, uint64) {
 	s := &l.data
 	var g Grid
+	var high int64
 	if len(s.value) == 0 {
-		return g
+		return g, 0
 	}
 	for h, x := range s.value {
 		g.step(x, h == 0)
@@ -111,13 +119,19 @@ func (l Left) PeakGrid() Grid {
 		for h := s.offset[i]; h < s.offset[id]; h++ {
 			x, ok := v.toUnits(s.value[h])
 			if !ok {
-				return Grid{g.Exponent, over}
+				return Grid{g.Exponent, over}, over
 			}
 			residual += abs32(x)
 			v.change(s.index[h], sign*x)
+			if both {
+				high = max(high, abs32(x), abs32(v.v[s.index[h]]))
+				if high >= over {
+					return Grid{g.Exponent, over}, over
+				}
+			}
 		}
-		if !g.include(max(residual, v.norm)) {
-			return g
+		if !g.include(max(residual, v.norm)) && !both {
+			return g, 0
 		}
 		if first[id] != 0 {
 			id = first[id]
@@ -140,7 +154,7 @@ func (l Left) PeakGrid() Grid {
 			id = max(p, -p)
 		}
 	}
-	return g
+	return g, uint64(high)
 }
 
 // PeakGrid bounds the individual products, persistent state and
