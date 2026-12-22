@@ -7,12 +7,15 @@ package single
 #define ACCELERATE_NEW_LAPACK
 #include <Accelerate/Accelerate.h>
 static void repeat_blas(int reps, int vector, float *c, float *a, float *b,
-                        int m, int k, int n, int lda) {
+                        int m, int k, int n, int lda, int count) {
     for (int r=0; r<reps; ++r) {
-        if (vector) {
-            cblas_sgemv(CblasRowMajor,CblasNoTrans,m,k,1,a,lda,b,1,0,c,1);
-        } else {
-            cblas_sgemm(CblasRowMajor,CblasNoTrans,CblasNoTrans,m,n,k,1,a,lda,b,n,0,c,n);
+        for (int j=0; j<count; ++j) {
+            float *x=b+(size_t)j*k*n;
+            if (vector) {
+                cblas_sgemv(CblasRowMajor,CblasNoTrans,m,k,1,a,lda,x,1,0,c,1);
+            } else {
+                cblas_sgemm(CblasRowMajor,CblasNoTrans,CblasNoTrans,m,n,k,1,a,lda,x,n,0,c,n);
+            }
         }
     }
 }
@@ -45,11 +48,20 @@ var SGEMV = func(y, a, x []float32, m, k, lda int) {
 // BLASBatch moves the timer loop across the cgo boundary without
 // combining the calls or changing the matrices.
 var BLASBatch = func(c, a, b []float32, m, k, n, lda int, vector bool) func(int) {
+	return BLASSequence(c, a, b, m, k, n, lda, vector, 1)
+}
+
+// BLASSequence cycles through count different k by n matrices per
+// iteration. No queries are combined into one wider GEMM.
+var BLASSequence = func(c, a, b []float32, m, k, n, lda int, vector bool, count int) func(int) {
+	if count <= 0 || n <= 0 || k <= 0 || k > len(b)/n/count || vector && n != 1 {
+		panic("invalid BLAS sequence")
+	}
 	var v C.int
 	if vector {
 		v = 1
 	}
 	return func(reps int) {
-		C.repeat_blas(C.int(reps), v, (*C.float)(unsafe.Pointer(&c[0])), (*C.float)(unsafe.Pointer(&a[0])), (*C.float)(unsafe.Pointer(&b[0])), C.int(m), C.int(k), C.int(n), C.int(lda))
+		C.repeat_blas(C.int(reps), v, (*C.float)(unsafe.Pointer(&c[0])), (*C.float)(unsafe.Pointer(&a[0])), (*C.float)(unsafe.Pointer(&b[0])), C.int(m), C.int(k), C.int(n), C.int(lda), C.int(count))
 	}
 }

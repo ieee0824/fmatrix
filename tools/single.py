@@ -101,7 +101,7 @@ def ratio_stats(group, name, ref):
             verdict = "mixed"
     if name == ref:
         verdict = "reference"
-    setup = name in ("prepare", "search", "scan", "sort", "left-scan", "setup")
+    setup = name in ("prepare", "search", "scan", "sort", "left-scan", "setup", "prepare-one", "prepare-state")
     if setup:
         verdict = "preparation"
     r = group[0, 0][name]

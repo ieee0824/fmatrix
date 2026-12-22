@@ -181,8 +181,13 @@ func main() {
 	pairs := flag.Int("pairs", 6, "number of randomized orders, each followed by its reverse")
 	target := flag.Duration("target", 10*time.Millisecond, "target batch length")
 	probe := flag.Duration("probe", time.Millisecond, "target time for each independent reference probe")
+	rights := flag.Int("rights", 0, "positive number of rotating dense right operands per cycle, for one-sided methods")
 	flag.Parse()
 	defer single.Start()()
+	if *rights != 0 {
+		streamTrials(os.Stdout, *cases, *names, *seed, *rights, single.Schedule{Pairs: *pairs, Target: *target, Seed: *order, Probe: *probe})
+		return
+	}
 	out := single.NewOutput(os.Stdout, "case", "seed", "order_seed", "span", "radius", "input_bytes", "scratch_bytes", "products", "restore_adds", "left_nnz", "right_nnz", "max_abs", "max_scaled", "lower_bound", "certified", "retained_bytes", "route", "fp_exact", "state_changes", "corrections", "fallback_columns")
 	for i, spec := range strings.Split(*cases, ",") {
 		p := generate(spec, *seed)
