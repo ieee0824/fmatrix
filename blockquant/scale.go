@@ -18,6 +18,9 @@ const (
 	// LeastSquares searches the assignments of the symmetric codebook
 	// {-7,...,7} using FP64 sufficient statistics and FP32 scales.
 	LeastSquares
+	// Chord bounds whole intervals of scales by linear interpolation
+	// of gain/scale. Its objective is the same as LeastSquares.
+	Chord
 )
 
 func digit(v, scale float32, fit Fit) int8 {
@@ -41,6 +44,10 @@ func cost(x []float32, s float32, fit Fit) float64 {
 }
 
 func fitScale(x []float32, fit Fit, work []float32) (float32, float64) {
+	return fitWithSums(x, fit, work, nil)
+}
+
+func fitWithSums(x []float32, fit Fit, work []float32, sums []float64) (float32, float64) {
 	peak := float32(0)
 	for _, v := range x {
 		peak = max(peak, v, -v)
@@ -60,7 +67,15 @@ func fitScale(x []float32, fit Fit, work []float32) (float32, float64) {
 		}
 	}
 	slices.Sort(a)
-	candidate := sweep(a)
+	var candidate float32
+	if fit == Chord {
+		if len(sums) < len(a)+1 {
+			sums = make([]float64, len(a)+1)
+		}
+		candidate = chord(a, sums)
+	} else {
+		candidate = sweep(a)
+	}
 	// Compare residuals directly at the winner and the ordinary peak
 	// scale. A nearly exact fit can lose precision when ranked by gain.
 	if e := cost(x, candidate, fit); e < best {

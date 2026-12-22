@@ -56,7 +56,7 @@ func TestAllCuts(t *testing.T) {
 		if k == 128 && len(all) != 26 {
 			t.Fatal(len(all))
 		}
-		for _, fit := range []Fit{MaxAbs, LeastSquares} {
+		for _, fit := range []Fit{MaxAbs, LeastSquares, Chord} {
 			costs := make([][2]float64, len(all))
 			for i, w := range all {
 				costs[i][0] = scoreCut(x, 8, k, w, fit)
@@ -113,7 +113,7 @@ func TestUniformBoundAndPacking(t *testing.T) {
 		for i := range x {
 			x[i] = int8(rng.Uint32())
 		}
-		for _, fit := range []Fit{MaxAbs, LeastSquares} {
+		for _, fit := range []Fit{MaxAbs, LeastSquares, Chord} {
 			u, err := Uniform(w, m, k, 512, fit)
 			if err != nil {
 				t.Fatal(err)
@@ -209,7 +209,7 @@ func TestWithinBound(t *testing.T) {
 			x[i] *= 10
 		}
 	}
-	for _, fit := range []Fit{LeastSquares, MaxAbs} {
+	for _, fit := range []Fit{LeastSquares, MaxAbs, Chord} {
 		c, err := Analyze(x, m, k, 16, 16, fit)
 		if err != nil {
 			t.Fatal(err)

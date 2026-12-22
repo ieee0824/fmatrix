@@ -27,13 +27,14 @@ type problem struct {
 	m, k, minimum, extra int
 	fit                  Fit
 	work                 []float32
+	sums                 []float64
 }
 
 func prepare(x []float32, m, k, minimum int, fit Fit) (*problem, error) {
 	if m < 1 || k < 1 || k > 1<<19 || m > math.MaxInt32/k || len(x) != m*k || minimum < 16 || minimum > 1<<19 || minimum&(minimum-1) != 0 {
 		return nil, lowbit.ErrShape
 	}
-	if fit != MaxAbs && fit != LeastSquares {
+	if fit != MaxAbs && fit != LeastSquares && fit != Chord {
 		return nil, lowbit.ErrScale
 	}
 	for _, v := range x {
@@ -42,8 +43,11 @@ func prepare(x []float32, m, k, minimum int, fit Fit) (*problem, error) {
 		}
 	}
 	p := &problem{x: x, m: m, k: k, minimum: minimum, fit: fit}
-	if fit == LeastSquares {
+	if fit != MaxAbs {
 		p.work = make([]float32, k)
+	}
+	if fit == Chord {
+		p.sums = make([]float64, k+1)
 	}
 	return p, nil
 }
@@ -54,7 +58,7 @@ func (p *problem) interval(row, start, w int) (lowbit.Segment, float64) {
 	n := min(p.k-start, w)
 	for r := range min(8, p.m-row) {
 		off := (row+r)*p.k + start
-		s, e := fitScale(p.x[off:off+n], p.fit, p.work)
+		s, e := fitWithSums(p.x[off:off+n], p.fit, p.work, p.sums)
 		out.Scale[r] = s
 		err2 += e
 	}
@@ -142,6 +146,7 @@ func Analyze(x []float32, m, k, minimum, limit int, fit Fit) (*Analysis, error) 
 	w := max(minimum, 1<<bits.Len(uint(k-1)))
 	root := p.forest(0, strips, w)
 	p.work = nil
+	p.sums = nil
 	return &Analysis{p, root, limit}, nil
 }
 

@@ -47,9 +47,11 @@ func TestSweepAllDigits(t *testing.T) {
 	}
 	for _, x := range cases {
 		want := bruteScale(x)
-		s, got := fitScale(x, LeastSquares, make([]float32, len(x)))
-		if math.Abs(got-want) > 1e-12*want || math.IsNaN(got) {
-			t.Fatal("nearest FP32 scale", x, s, got, want)
+		for _, fit := range []Fit{LeastSquares, Chord} {
+			s, got := fitScale(x, fit, make([]float32, len(x)))
+			if math.Abs(got-want) > 1e-12*want || math.IsNaN(got) {
+				t.Fatal("nearest FP32 scale", fit, x, s, got, want)
+			}
 		}
 	}
 }
