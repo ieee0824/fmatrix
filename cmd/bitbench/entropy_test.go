@@ -8,7 +8,7 @@ import (
 func TestEntropyFixtures(t *testing.T) {
 	names := []string{"ans4", "ans8", "ans4all", "ans8all", "ans4strip", "ans8strip", "prefix", "bytes"}
 	if goDecode != nil {
-		names = append(names, "ans4go", "ans8go")
+		names = append(names, "ans4go", "ans8go", "ans4wide", "ans8wide")
 	}
 	var right []int8
 	var same *trial

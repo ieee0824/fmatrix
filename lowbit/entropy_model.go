@@ -6,16 +6,16 @@ import (
 )
 
 const (
-	ansBits  = 12
-	ansSlots = 1 << ansBits
-	ansMask  = ansSlots - 1
-	ansBase  = 1 << 16
-	ansLanes = 4
+	ansBits     = 12
+	ansSlots    = 1 << ansBits
+	ansMask     = ansSlots - 1
+	ansBase     = 1 << 16
+	ansMaxLanes = 8
 )
 
 type frequencies [256]uint32
 type ansTable [ansSlots]uint32
-type ansState [ansLanes]uint32
+type ansState [ansMaxLanes]uint32
 
 // Adding the next slot to symbol i reduces the ideal bit cost by
 // count[i]*log2(1+1/freq[i]). Each symbol offers decreasing gains.
@@ -84,12 +84,15 @@ func (table *ansTable) build(freq *frequencies) (enc ansEncoder) {
 // Symbols and emitted words are both reversed. Starting the decoder
 // does not require any stream directory or per-strip state snapshots.
 // With out==nil this pass only counts the words for an exact allocation.
-func (enc *ansEncoder) encode(src []int8, out []uint16) (ansState, int) {
-	state := ansState{ansBase, ansBase, ansBase, ansBase}
+func (enc *ansEncoder) encode(src []int8, out []uint16, state []uint32) int {
+	for i := range state {
+		state[i] = ansBase
+	}
 	count := 0
 	for i := len(src) - 1; i >= 0; i-- {
 		c := enc[uint8(src[i])]
-		x := state[i%ansLanes]
+		lane := i & (len(state) - 1)
+		x := state[lane]
 		// Compare before multiplying. The top threshold would be 2^32.
 		if x>>(32-ansBits) >= c.freq {
 			count++
@@ -98,7 +101,7 @@ func (enc *ansEncoder) encode(src []int8, out []uint16) (ansState, int) {
 			}
 			x >>= 16
 		}
-		state[i%ansLanes] = (x/c.freq)<<ansBits + x%c.freq + c.start
+		state[lane] = (x/c.freq)<<ansBits + x%c.freq + c.start
 	}
-	return state, count
+	return count
 }

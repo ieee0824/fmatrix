@@ -4,6 +4,9 @@ package lowbit
 
 import "math"
 
+// CompressEight uses two groups of four independently updated states.
+func (l *Left) CompressEight() (*EntropyLeft, error) { return l.compress(8) }
+
 // MulGoDecode forces the original decoder and uses the same packed product.
 func (e *EntropyLeft) MulGoDecode(c []int32, b *Right, work []int8) error {
 	return e.multiply(c, b, work, true)

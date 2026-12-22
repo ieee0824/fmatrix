@@ -54,7 +54,7 @@ func checkStream(t *testing.T, l *Left, e *EntropyLeft) {
 	if !slices.Equal(l.sum, e.sum) || &l.sum[0] == &e.sum[0] {
 		t.Fatal("row sums")
 	}
-	if e.Bytes() != int64(4*(4096+4+l.m)+2*cap(e.words)) || e.WorkBytes() != l.width*l.pitch {
+	if e.Bytes() != int64(4*(4096+len(e.state)+l.m)+2*cap(e.words)) || e.WorkBytes() != l.width*l.pitch {
 		t.Fatal("byte count")
 	}
 	var slots, count frequencies
@@ -81,8 +81,8 @@ func checkStream(t *testing.T, l *Left, e *EntropyLeft) {
 	if math.Abs(ideal-actual) >= float64(len(l.data))*math.Log2(17.0/16) {
 		t.Fatal("coding bound", actual, ideal)
 	}
-	for _, step := range []int{4, 16, e.WorkBytes(), len(l.data)} {
-		d := ansCursor{e.state, e.words}
+	for _, step := range []int{len(e.state), 16, e.WorkBytes(), len(l.data)} {
+		d := e.cursor()
 		fast := d
 		out := make([]int8, len(l.data))
 		other := make([]int8, len(out))
@@ -96,7 +96,11 @@ func checkStream(t *testing.T, l *Left, e *EntropyLeft) {
 		if !slices.Equal(l.data, out) || !slices.Equal(l.data, other) {
 			t.Fatal("round trip", l.m, l.k, l.width, step)
 		}
-		if len(d.words) != 1 || d.words[0] != 0 || d.state != (ansState{ansBase, ansBase, ansBase, ansBase}) {
+		var empty ansState
+		for j := range e.state {
+			empty[j] = ansBase
+		}
+		if len(d.words) != 1 || d.words[0] != 0 || d.state != empty {
 			t.Fatal("terminal state", d.state, len(d.words))
 		}
 	}
@@ -133,6 +137,11 @@ func TestEntropyExtremes(t *testing.T) {
 			t.Fatal(err)
 		}
 		checkStream(t, l, e)
+		more, err := l.compress(8)
+		if err != nil {
+			t.Fatal(err)
+		}
+		checkStream(t, l, more)
 		if mode <= 1 && len(e.words) != 1 {
 			t.Fatal("constant stream")
 		}

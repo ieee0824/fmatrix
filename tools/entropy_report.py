@@ -9,6 +9,8 @@ from residual_report import audit, save
 from single import collect, ratio_stats
 
 REFS = {
+    "ans4wide": ("ans4","ans8wide","ans4go","prefix"),
+    "ans8wide": ("ans8","ans8go"),
     "ans4": ("ans8", "ans4all", "ans4strip", "ans4go", "prefix", "bytes", "blas"),
     "ans8": ("ans8all", "ans8strip", "ans8go", "prefix", "bytes"),
     "ans4go": ("ans8go",),
@@ -45,7 +47,7 @@ def check(key, group, simd=None):
             if int(r["macs"]) != m*k*n or float(r["max_abs"]) or float(r["max_scaled"]):
                 raise ValueError("incorrect result")
             a, b, scratch = m*k//2+4*m, k*n+4*n, 0
-            ans = re.fullmatch(r"ans([48])(all|strip|go)?", name)
+            ans = re.fullmatch(r"ans([48])(all|strip|go|wide)?", name)
             if ans:
                 w = int(ans[1])
                 one = w*k
@@ -55,14 +57,15 @@ def check(key, group, simd=None):
                     scratch = one
                 if ans[2] == "all":
                     scratch = total
-                a = lengths.setdefault(w,int(r["left_bytes"]))
-                size = a-16402-4*m
+                states = 8 if ans[2] == "wide" else 4
+                a = lengths.setdefault((w,states),int(r["left_bytes"]))
+                size = a-16386-4*states-4*m
                 if size % 2 or not 0 <= size <= total*2:
                     raise ValueError("impossible rANS stream")
                 # Cross entropy >= empirical entropy, independent of the
-                # integer model. The four terminal states hide <64 bits.
+                # integer model. Each terminal state hides <16 bits.
                 ideal = total*(pair if w==4 else single)
-                if size*8 < ideal-total*math.log2(17/16)-64-1e-6:
+                if size*8 < ideal-total*math.log2(17/16)-16*states-1e-6:
                     raise ValueError("stream shorter than its coding lower bound")
             elif name == "bytes":
                 a = m*k+4*m

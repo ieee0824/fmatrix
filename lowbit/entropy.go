@@ -14,7 +14,7 @@ type EntropyLeft struct {
 	m, k, width, pitch int
 	sum                []int32
 	table              ansTable
-	state              ansState
+	state              []uint32
 	words              []uint16
 }
 
@@ -22,6 +22,10 @@ type EntropyLeft struct {
 // including any padding. A high-entropy or short input can grow. Compare
 // Bytes with the original and allow an extra WorkBytes for each caller.
 func (l *Left) Compress() (*EntropyLeft, error) {
+	return l.compress(4)
+}
+
+func (l *Left) compress(lanes int) (*EntropyLeft, error) {
 	if l.m == 0 {
 		return nil, ErrShape
 	}
@@ -33,9 +37,10 @@ func (l *Left) Compress() (*EntropyLeft, error) {
 	e := &EntropyLeft{m: l.m, k: l.k, width: l.width, pitch: l.pitch, sum: make([]int32, l.m)}
 	copy(e.sum, l.sum)
 	enc := e.table.build(&freq)
-	_, n := enc.encode(l.data, nil)
+	e.state = make([]uint32, lanes)
+	n := enc.encode(l.data, nil, e.state)
 	e.words = make([]uint16, n+1)
-	e.state, _ = enc.encode(l.data, e.words[:n])
+	enc.encode(l.data, e.words[:n], e.state)
 	return e, nil
 }
 
@@ -45,7 +50,7 @@ func (e *EntropyLeft) Dims() (int, int, int) { return e.m, e.k, e.width }
 // Bytes includes the full inverse table, lane states, streamed words,
 // a guard word and the row sums. As for Left, headers are excluded.
 func (e *EntropyLeft) Bytes() int64 {
-	return 4*(ansSlots+ansLanes) + 2*int64(len(e.words)) + 4*int64(len(e.sum))
+	return 4*int64(ansSlots+len(e.state)) + 2*int64(len(e.words)) + 4*int64(len(e.sum))
 }
 
 // WorkBytes returns the minimum scratch space in bytes for Mul or MulVec.
@@ -68,7 +73,7 @@ func (e *EntropyLeft) multiply(c []int32, b *Right, work []int8, scalar bool) er
 	if strips == 0 {
 		return ErrWorkspace
 	}
-	d := ansCursor{e.state, e.words}
+	d := e.cursor()
 	for i := 0; i < e.m; i += l.m {
 		l.m = min(e.m-i, strips*8)
 		l.sum = e.sum[i : i+l.m]

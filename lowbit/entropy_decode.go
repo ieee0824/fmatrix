@@ -5,12 +5,35 @@ package lowbit
 type ansCursor struct {
 	state ansState
 	words []uint16
+	lanes int
+}
+
+func (e *EntropyLeft) cursor() ansCursor {
+	d := ansCursor{words: e.words, lanes: len(e.state)}
+	copy(d.state[:], e.state)
+	return d
 }
 
 // Decode a whole number of strips. Each strip size is a multiple of
-// four, so lane zero always starts the next call. Look up all four
+// eight, so lane zero always starts the next call. Look up all four
 // slots before consuming any refill words.
 func (d *ansCursor) decodeGo(out []int8, t *ansTable) {
+	if d.lanes == 8 {
+		for i := 0; i < len(out); i += 8 {
+			for lane := range 8 {
+				x := d.state[lane]
+				a := t[x&ansMask]
+				out[i+lane] = int8(a >> 24)
+				x = ansInverse(x, a)
+				if x < ansBase {
+					x = x<<16 | uint32(d.words[0])
+					d.words = d.words[1:]
+				}
+				d.state[lane] = x
+			}
+		}
+		return
+	}
 	x, y, z, w := d.state[0], d.state[1], d.state[2], d.state[3]
 	next := 0
 	for len(out) >= 4 {
