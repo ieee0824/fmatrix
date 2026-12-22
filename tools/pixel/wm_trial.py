@@ -189,15 +189,14 @@ class WM:
             for j in range(0,self.rounds,2):
                 need(order[doc,j]==order[doc,j+1][::-1],"unbalanced order")
         if minus_retry_pair:
-            # Rounds 2 and 3 form the full pair containing the serial retry.
-            need(self.label=="stages" and retries==1 and self.docs==1, "unexpected retry")
-            attempt = datetime.fromisoformat("2026-12-21T23:33:31.920427+00:00")
-            follow = next(r for r in rows if stamp(r)>attempt)
-            need(follow["profile"]=="w8/trim" and follow["round"]=="3" and
-                 "23:33:31.920427 +0000 UTC retry after serial timeout, op 17 index 1"
-                 in (self.directory/"samples.log").read_text(), "retry timestamp")
-            for k,v in all_times.items():
-                all_times[k]=v[:2]+v[4:]
+            excluded=self.retry_pairs(rows)
+            for (doc,name),v in all_times.items():
+                retained=[r for r in v if int(r["round"]) not in excluded[doc]]
+                need(len(retained)>=2,"insufficient clean pairs")
+                all_times[doc,name]=retained
+            for doc,rounds in sorted(excluded.items()):
+                if rounds:
+                    print(f"doc {doc} excluded rounds {sorted(rounds)}",file=sys.stderr)
         out=csv.writer(sys.stdout,lineterminator="\n")
         out.writerow("doc steps profile bytes base rounds device_ms ms_step min_ms_step max_ms_step steps_per_s paired balanced min_pair max_pair cycles_step l1d_step miss_step mhz logits_sha256".split())
         for key in expected:
@@ -211,7 +210,27 @@ class WM:
                    *(median([int(r[k]) for r in records])/self.steps for k in ("cycles","l1d_access","l1d_miss")),
                    median([int(r["cycles"])/int(r["device_us"]) for r in records]))
             out.writerow([d,self.steps,name,bykey[key]["weight_bytes"],base,len(t),*("%.6f"%v for v in stats),hashes[d,recipe(name)]])
-        print(f"{len(plan)*self.steps*4352} logits verified, {len(plan)*self.steps*len(t)} timed steps",file=sys.stderr)
+        print(f"{len(plan)*self.steps*4352} logits verified, {sum(len(v) for v in all_times.values())*self.steps} timed steps",file=sys.stderr)
+
+    def retry_pairs(self,rows):
+        # Resolve the timestamp to the completed request and require the
+        # expected resident slot. A warm-up or upload has no timed pair.
+        excluded={d:set() for d in range(self.start,self.start+self.docs)}
+        for line in (self.directory/"samples.log").read_text().splitlines():
+            if "retry after serial timeout" not in line:
+                continue
+            when,op=line.split(" +0000 UTC retry after serial timeout, op ")
+            request,slot=map(int,op.split(" index "))
+            need(request in (16,17) and 0<=slot<len(self.methods),"unknown WM retry")
+            if request==16:
+                continue
+            t=datetime.fromisoformat(when+"+00:00")
+            r=next((row for row in rows if stamp(row)>t),None)
+            need(r is not None and self.methods[slot]==r["profile"], "unmatched W2 retry")
+            rnd=int(r["round"])
+            if rnd>=0:
+                excluded[int(r["doc"])].update((rnd&~1,rnd|1))
+        return excluded
 
     @staticmethod
     def pmu(r):

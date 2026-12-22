@@ -1,0 +1,3 @@
+128 packed 8873.000 to 8899.500 us (+0.2987%), retries=1
+doc 0 excluded rounds [2, 3]
+1114112 logits verified, 1024 timed steps

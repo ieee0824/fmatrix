@@ -93,11 +93,12 @@ for series in ref mv int depth hints lanes rows sides output slab1 slab2 wiring 
 done
 python3 tools/pixel/trial.py grad audit --minus-retry-pair >"$out/pixel-grad-clean.csv" 2>"$out/pixel-grad-clean-controls.txt"
 python3 tools/pixel/trial.py sum audit --minus-retry-pair >"$out/pixel-sum-clean.csv" 2>"$out/pixel-sum-clean-controls.txt"
-for series in early length stages cost8 cost64 fit64 stream cache8 cache64; do
+for series in early length stages cost8 cost64 fit64 stream cache8 cache64 six32 six64; do
  python3 tools/pixel/wm_trial.py "$series" audit >"$out/wm-$series.csv" 2>"$out/wm-$series-controls.txt"
 done
 python3 tools/pixel/rejected.py >"$out/wm-six-rejection.txt"
 python3 tools/pixel/wm_trial.py stages audit --minus-retry-pair >"$out/wm-stages-clean.csv" 2>"$out/wm-stages-clean-controls.txt"
+python3 tools/pixel/wm_trial.py six32 audit --minus-retry-pair >"$out/wm-six32-clean.csv" 2>"$out/wm-six32-clean-controls.txt"
 set --
 for series in size xl fusion paired paired-xl v14-size v14-narrow v14-wide v14-xl v24-check-pmu v25-check-pmu v25-size25 v25-xl25; do
  set -- "$@" "results/pi-$series.csv"
