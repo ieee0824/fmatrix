@@ -1,6 +1,6 @@
 # 右辺が数列あるとき、8行で左辺の読み出しを共有する
 
-[桁全体の積から各行を戻す式](LOWBIT.md) · [1〜3列ずつの実測](LOWBIT_RESULTS.md) · [Goの実装](../lowbit/tile.go) · [検査](../lowbit/tile_test.go)
+[桁全体の積から各行を戻す式](LOWBIT.md) · [1〜3列ずつの実測](LOWBIT_RESULTS.md) · [33条件の比較](TILE_RESULTS.md) · [Goの実装](../lowbit/tile.go) · [検査](../lowbit/tile_test.go)
 
 $m\times k$ の左辺 $A$ は符号付き4ビットまたは8ビット、$k\times n$ の右辺 $B$ は符号付き8ビット、出力は符号付き32ビット。全て行優先で渡す。$n$ 列を一度に求めることができる場合を考える。1つずつ届く右辺をまとめられない場合は[ベクトル用](LOWBIT.md)の比較も見る必要がある。
 
