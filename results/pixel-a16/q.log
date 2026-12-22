@@ -1,0 +1,7 @@
+SD=1 slot=0 generation=5 app=90772 CRC=ded8ea63 sd_error=00000000 USB=1
+SD=1 slot=0 generation=5 app=90772 CRC=ded8ea63 sd_error=00000000 USB=1
+verified kind=files shape=96x96x1 seed=8841 method=gemv8-pld count=96 different=78 checksum=cfa2cbc4 sha256=cf37f71ec89bd400ffcabc05f46fdab6db2781dc14cf3f55421be6cb79c867f2
+verified kind=files shape=96x96x1 seed=8841 method=w8-pld count=96 different=96 checksum=a8668d3b sha256=d7fe169eb23cf45759a8de4219902d4b0eb4817d39046b9fafb7ffadeba808ce integer_exact=1
+verified kind=files shape=96x96x1 seed=8841 method=w4-pld count=96 different=96 checksum=c8e6f082 sha256=c8d1eecee47ae68fccb656ef3c5a12c675f3dfcdf1ecbb6448409bfacba1d028 integer_exact=1
+verified kind=files shape=96x96x1 seed=8841 method=w8-a16 count=96 different=96 checksum=e203e033 sha256=0c9d648c093106f1cf805301e767c9ef234fe39b644caa48b80ff39d1d4f1876 integer_exact=1
+verified kind=files shape=96x96x1 seed=8841 method=w4-a16 count=96 different=96 checksum=add3a88a sha256=5e2a046737b123530cacbfcc63ceeb05fc52487988e3b558b847e4b7089cf460 integer_exact=1
