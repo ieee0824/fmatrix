@@ -29,3 +29,21 @@ func init() {
 	}
 }
 func slabMode(id uint32) bool { return id >= slabStart && id < slabStart+uint32(len(slabs)) }
+
+func init() {
+	for i := range 16 {
+		id := uint32(180 + i)
+		h := [8]string{"32", "64", "96", "128", "192", "256", "384", "copy128"}[i%8]
+		name := fmt.Sprintf("block-d%d-h%s", blockDepth(id), h)
+		modes[name] = id
+		benchNames = append(benchNames, name)
+	}
+}
+
+func blockMode(id uint32) bool { return id >= 180 && id <= 195 }
+func blockDepth(id uint32) int {
+	if id >= 188 {
+		return 80
+	}
+	return 96
+}

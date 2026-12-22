@@ -2,7 +2,7 @@
 typedef unsigned char byte;
 typedef unsigned u32;
 #define NOW (*(volatile u32 *)0x20003004)
-enum { MR = 16, KR = 64, NR = 8, APP_VERSION = 36 };
+enum { MR = 16, KR = 64, NR = 8, APP_VERSION = 37 };
 static void clear(float *p, u32 count) {
   for (u32 i = 0; i < count; i++)
     p[i] = 0;
@@ -217,6 +217,7 @@ static int dictionary(float *c, const u32 *src, const u32 *end, const float *b, 
 #include "panel4.h"
 #include "batch.h"
 #include "slab.h"
+#include "blocked.h"
 
 // Large trials use all of the preceding kernels.
 #include "large.h"
@@ -251,7 +252,8 @@ static u32 compute(const byte *input, u32 len, byte *output, u32 cap, int stream
   if (!m || !k || !n || m > 8192 || k > 8192 || n > 8192 || !reps || reps > 10000 || mode == 8 ||
       (mode > 15 && (mode < 21 || mode == 28 || (mode > PATCH_LAST && mode < MV8) ||
                      (mode > MV_LAST && mode < BATCH_FIRST) ||
-                     (mode >= BATCH_END && mode < SLAB_FIRST) || mode >= SLAB_END)))
+                     (mode >= BATCH_END && mode < SLAB_FIRST) ||
+                     (mode >= SLAB_END && mode < BLOCK_FIRST) || mode >= BLOCK_END)))
     return 0;
   if (mode >= SLAB_FIRST && !slab_shape(m, k, n, len - 24))
     return 0;
@@ -282,7 +284,9 @@ static u32 compute(const byte *input, u32 len, byte *output, u32 cap, int stream
     return 0;
   u32 t = NOW;
   for (u32 i = 0; i < reps; i++) {
-    if (mode >= SLAB_FIRST)
+    if (mode >= BLOCK_FIRST)
+      block_product(c, a, m, k, n, mode);
+    if (mode >= SLAB_FIRST && mode < SLAB_END)
       slab_product(c, a, m, k, n, mode);
     if (mode >= BATCH_FIRST && mode < BATCH_END)
       batch_product(c, a, m, k, n, mode);
