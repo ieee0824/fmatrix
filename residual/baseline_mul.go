@@ -33,7 +33,7 @@ func (p *Baseline) Mul(c, b, work []float32, n int) {
 	if !size(p.k, n) || len(b) != p.k*n {
 		panic(ErrShape)
 	}
-	p.apply(c, b, work, nil, n)
+	p.apply(c, b, work, nil, n, true)
 }
 
 // MulHybrid applies the same baseline to an encoded right operand.
@@ -42,12 +42,20 @@ func (p *Baseline) MulHybrid(c []float32, h *Hybrid, work []float32) {
 	if h.k != p.k {
 		panic(ErrShape)
 	}
-	p.apply(c, nil, work, h, h.n)
+	p.apply(c, nil, work, h, h.n, false)
 }
 
-func (p *Baseline) apply(c, b, work []float32, h *Hybrid, n int) {
+func (p *Baseline) apply(c, b, work []float32, h *Hybrid, n int, small bool) {
 	if !size(p.m, n) || len(c) != p.m*n || len(work) < n {
 		panic(ErrShape)
+	}
+	if small && n <= 4 {
+		if n == 1 {
+			p.scalar(c, b)
+		} else {
+			p.narrow(c, b, n)
+		}
+		return
 	}
 	y := work[:n]
 	clear(y)

@@ -47,10 +47,18 @@ func (l Left) Nonzeros() int { return len(l.data.value) }
 // disjoint caller-owned storage. No allocation or dense copy of A is
 // required. Single-change rows combine scaling and restoration.
 func (l Left) Mul(c, b []float32, n int) {
+	l.multiply(c, b, n, true)
+}
+
+func (l Left) multiply(c, b []float32, n int, small bool) {
 	if !size(l.m, n) || !size(l.k, n) || len(c) != l.m*n || len(b) != l.k*n {
 		panic(ErrShape)
 	}
 	s := &l.data
+	if n == 1 && small && s.order == nil {
+		l.scalar(c, b)
+		return
+	}
 	if n == 1 {
 		for pos := 0; pos < l.m; pos++ {
 			i := s.vertex(pos)
@@ -65,6 +73,10 @@ func (l Left) Mul(c, b []float32, n int) {
 			}
 			c[i] = v
 		}
+		return
+	}
+	if n <= 4 && small {
+		l.narrow(c, b, n)
 		return
 	}
 	for pos := 0; pos < l.m; pos++ {

@@ -134,9 +134,14 @@ func (p problem) stream(names []string, count int) ([]streamMethod, int) {
 		do := func(b []float32) { l.Mul(c, b, n) }
 		add(name, do, s, g, true)
 		add(name+"-checked", checked(do), s, g, true)
+		if wide, ok := any(l).(interface {
+			MulGeneric([]float32, []float32, int)
+		}); ok {
+			add(name+"-wide", func(x []float32) { wide.MulGeneric(c, x, n) }, s, g, true)
+		}
 		return s, g
 	}
-	if slices.Contains(names, "spmm") || slices.Contains(names, "spmm-checked") {
+	if slices.Contains(names, "spmm") || slices.Contains(names, "spmm-checked") || slices.Contains(names, "spmm-wide") {
 		d, err := residual.WeightedLeft(a, m, k, nil, math.MaxUint32)
 		if err != nil {
 			panic(err)
@@ -152,7 +157,7 @@ func (p problem) stream(names []string, count int) ([]streamMethod, int) {
 		}
 		runtime.KeepAlive(q)
 	}, s, g)
-	if slices.Contains(names, "state") || slices.Contains(names, "state-checked") || slices.Contains(names, "prepare-state") {
+	if slices.Contains(names, "state") || slices.Contains(names, "state-checked") || slices.Contains(names, "prepare-state") || slices.Contains(names, "state-wide") {
 		b := makeState(l)
 		x := make([]float32, len(a))
 		b.Unpack(x)
@@ -167,6 +172,11 @@ func (p problem) stream(names []string, count int) ([]streamMethod, int) {
 		do := func(x []float32) { b.Mul(c, x, work, n) }
 		add("state", do, d, u, true)
 		add("state-checked", checked(do), d, u, true)
+		if wide, ok := any(b).(interface {
+			MulGeneric([]float32, []float32, []float32, int)
+		}); ok {
+			add("state-wide", func(x []float32) { wide.MulGeneric(c, x, work, n) }, d, u, true)
+		}
 		prep("prepare-state", func() {
 			q := makeState(makeLeft())
 			if !q.PeakGrid().ExactWith(domain) {
