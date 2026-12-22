@@ -16,6 +16,7 @@ type ScaledLeft struct {
 	index         *IndexedLeft
 	group, groups int
 	scales        []float32
+	balanced      bool
 }
 
 // WithScales attaches row-major multipliers. The last group of each
@@ -95,7 +96,7 @@ func (s *ScaledLeft) Workspace() (packed, sums int) {
 	if s.index != nil {
 		packed = s.index.WorkBytes()
 	}
-	if s.layout.width != 8 {
+	if s.layout.width != 8 && !s.balanced {
 		sums = s.groups
 	}
 	return
@@ -172,7 +173,9 @@ func (s *ScaledLeft) separate(dst []float32, data, x []int8, sums []int32, scale
 			start := g * s.group
 			n := min(s.group, len(x)-start)
 			var dot [8]int32
-			if start%16 == 0 {
+			if s.balanced {
+				dot = balancedDot(strip, x[start:start+n], start)
+			} else if start%16 == 0 {
 				width := (n + 15) &^ 15
 				l := Left{m: rows, k: n, width: w, pitch: width, data: strip[w*start : w*(start+width)]}
 				b := Right{k: n, n: 1, pitch: n, width: 8, data: x[start : start+n]}

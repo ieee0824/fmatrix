@@ -6,6 +6,9 @@ package lowbit
 func group4(dst *float32, data, x *int8, sums *int32, scales *float32, strips, groups, blocks, last int)
 
 //go:noescape
+func groupBalanced(dst *float32, data, x *int8, sums *int32, scales *float32, strips, groups, blocks, last int)
+
+//go:noescape
 func group8(dst *float32, data, x *int8, sums *int32, scales *float32, strips, groups, blocks, last int)
 
 func (s *ScaledLeft) nativeScaled(dst []float32, data, x []int8, sums []int32, scales []float32) int {
@@ -16,6 +19,10 @@ func (s *ScaledLeft) nativeScaled(dst []float32, data, x []int8, sums []int32, s
 	last := (len(x) - (s.groups-1)*s.group) / 16
 	switch s.layout.width {
 	case 4:
+		if s.balanced {
+			groupBalanced(&dst[0], &data[0], &x[0], nil, &scales[0], rows/8, s.groups, s.group/16, last)
+			return rows
+		}
 		group4(&dst[0], &data[0], &x[0], &sums[0], &scales[0], rows/8, s.groups, s.group/16, last)
 	case 8:
 		group8(&dst[0], &data[0], &x[0], nil, &scales[0], rows/8, s.groups, s.group/16, last)

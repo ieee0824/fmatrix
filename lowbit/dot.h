@@ -70,3 +70,23 @@ next: \
  VSHL $4,V0.S4,V2.S4 ; \
  VSUB V17.S4,V1.S4,V1.S4 ; \
  VSUB V2.S4,V1.S4,V1.S4
+
+// Rounding gives (p+8)>>4 with no byte overflow, for p=16*h+l.
+#define BALANCED4 \
+ VSRSHR $4,V8.B16,V12.B16 ; \
+ VSRSHR $4,V9.B16,V13.B16 ; \
+ VSRSHR $4,V10.B16,V14.B16 ; \
+ VSRSHR $4,V11.B16,V15.B16 ; \
+ DOT(4,8,16) ; \
+ DOT(5,9,16) ; \
+ DOT(6,10,16) ; \
+ DOT(7,11,16) ; \
+ DOT(0,12,16) ; \
+ DOT(1,13,16) ; \
+ DOT(2,14,16) ; \
+ DOT(3,15,16)
+
+#define BALANCED_END \
+ REDUCE ; \
+ VSHL $4,V0.S4,V2.S4 ; \
+ VSUB V2.S4,V1.S4,V1.S4

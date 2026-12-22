@@ -117,6 +117,19 @@ func (p *trial) attach(name string, s *lowbit.ScaledLeft, width int, meta storag
 	}, nil)
 }
 
+func (p *trial) pair(name string, s *lowbit.ScaledLeft, meta storage) {
+	if p.wants(name) {
+		p.attach(name, s, 4, meta)
+	}
+	variant := "b" + name
+	if name == "prefix" {
+		variant = "balanced"
+	}
+	if p.wants(variant) {
+		p.attach(variant, must(s.Balance()), 4, meta)
+	}
+}
+
 func (p *trial) blas() {
 	if single.BLASBatch == nil {
 		panic("blas requires -tags accelerate on macOS")
@@ -138,9 +151,7 @@ func (data *input) setup(names []string) *trial {
 	p := &trial{input: data, names: names, dst: make([]float32, data.m), info: make(map[string]result)}
 	l := must(lowbit.PackLeft(p.a, p.m, p.k, 4))
 	fixed := must(l.WithScales(p.g, p.scales))
-	if p.wants("prefix") {
-		p.attach("prefix", fixed, 4, storage{})
-	}
+	p.pair("prefix", fixed, storage{})
 	for _, w := range []int{4, 8} {
 		a := l
 		if w == 8 {
@@ -153,13 +164,19 @@ func (data *input) setup(names []string) *trial {
 			}
 		}
 		name := fmt.Sprintf("ans%d", w)
-		if p.wants(name) {
+		if p.wants(name) || w == 4 && p.wants("bans4") {
 			e := must(a.Compress())
-			p.attach(name, must(e.WithScales(p.g, p.scales)), w, storage{states: e.States()})
+			s := must(e.WithScales(p.g, p.scales))
+			meta := storage{states: e.States()}
+			if w == 4 {
+				p.pair(name, s, meta)
+			} else {
+				p.attach(name, s, w, meta)
+			}
 		}
 	}
 	for _, name := range []string{"idx", "idxrows"} {
-		if !p.wants(name) {
+		if !p.wants(name) && !p.wants("b"+name) {
 			continue
 		}
 		var idx *lowbit.IndexedLeft
@@ -173,7 +190,7 @@ func (data *input) setup(names []string) *trial {
 			order[j] = '0' + b
 		}
 		bits, n := idx.Encoding()
-		p.attach(name, must(idx.WithScales(p.g, p.scales)), 4, storage{bits: bits, exceptions: n, order: string(order[:])})
+		p.pair(name, must(idx.WithScales(p.g, p.scales)), storage{bits: bits, exceptions: n, order: string(order[:])})
 	}
 	if controls != nil {
 		controls(p, l, fixed)
@@ -194,7 +211,7 @@ func (data *input) setup(names []string) *trial {
 
 func main() {
 	cases := flag.String("cases", "head:1280:32,q11:1280:512,down23:4480:4480", "source:columns:group list")
-	methods := flag.String("methods", "prefix,bytes,idx,idxrows,ans4,ans8", "also scaled/split with benchcontrol, blas with accelerate")
+	methods := flag.String("methods", "balanced,prefix,bytes,bidx,bidxrows,bans4,ans8", "also idx/idxrows/ans4, scaled/split with benchcontrol, blas with accelerate")
 	count := flag.Int("rights", 2, "distinct vectors per cycle")
 	seed := flag.Uint64("seed", 511, "input seed")
 	order := flag.Uint64("order", 939, "order seed")
