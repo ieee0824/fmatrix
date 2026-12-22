@@ -168,3 +168,47 @@ func TestTileRangeAndShape(t *testing.T) {
 		t.Fatal("allocating")
 	}
 }
+
+func TestTileRightTranspose(t *testing.T) {
+	rng := rand.New(rand.NewPCG(5555, 815))
+	for _, n := range []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 14, 16, 20, 24, 32, 49} {
+		for _, k := range []int{1, 7, 8, 9, 15, 16, 19, 31, 32, 61, 63, 64, 65, 4096} {
+			b := make([]int8, k*n)
+			for i := range b {
+				b[i] = int8(rng.Uint32())
+			}
+			p, err := PackTileRight(b, k, n)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, needSum := range []bool{true, false, true} {
+				p.fill(b, needSum)
+				for j := range (n + 1) &^ 1 {
+					base := j &^ 7
+					cols := (min(8, n-base) + 1) &^ 1
+					var s int32
+					for i := range p.pitch {
+						var v int8
+						if j < n && i < k {
+							v = b[i*n+j]
+						}
+						x := p.data[base*p.pitch+(i&^7)*cols+(j-base)*8+i%8]
+						if x != v {
+							t.Fatalf("%dx%d [%d,%d] got %d want %d", k, n, i, j, x, v)
+						}
+						s += int32(v)
+					}
+					if !needSum {
+						s = 0
+					}
+					if p.sum[j] != s {
+						t.Fatalf("%dx%d [%d] sum got %d want %d", k, n, j, p.sum[j], s)
+					}
+				}
+				for i := range b {
+					b[i] = -b[i]
+				}
+			}
+		}
+	}
+}

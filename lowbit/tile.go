@@ -133,7 +133,8 @@ func (r *TileRight) fill(b []int8, needSum bool) {
 		cols := (n + 1) &^ 1
 		var sums [8]int32
 		data := r.data[base*r.pitch:][:cols*r.pitch]
-		for t := 0; t < r.k; t += 8 {
+		first := packNative(data, b[base:], &sums, n, r.n, r.k, needSum)
+		for t := first; t < r.k; t += 8 {
 			chunk := data[t*cols:][:cols*8]
 			for i := range min(8, r.k-t) {
 				p := (t+i)*r.n + base

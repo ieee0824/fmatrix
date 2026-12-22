@@ -92,3 +92,58 @@ func (l *TileLeft) nativeTile(c []int32, a, b []int8, sums []int32, strips, stri
 	}
 	return true
 }
+
+//go:noescape
+func tileRight1(dst, src *int8, sums *int32, stride, blocks int)
+
+//go:noescape
+func tileRight2(dst, src *int8, sums *int32, stride, blocks int)
+
+//go:noescape
+func tileRight3(dst, src *int8, sums *int32, stride, blocks int)
+
+//go:noescape
+func tileRight4(dst, src *int8, sums *int32, stride, blocks int)
+
+//go:noescape
+func tileRight5(dst, src *int8, sums *int32, stride, blocks int)
+
+//go:noescape
+func tileRight6(dst, src *int8, sums *int32, stride, blocks int)
+
+//go:noescape
+func tileRight7(dst, src *int8, sums *int32, stride, blocks int)
+
+//go:noescape
+func tileRight8(dst, src *int8, sums *int32, stride, blocks int)
+
+// packNative writes all full blocks it can transpose safely, including
+// the column sums if requested, returning the number of consumed rows.
+func packNative(dst, src []int8, sums *[8]int32, n, stride, k int, needSum bool) int {
+	if !HasDot() || k < 8 || n < 8 && n != stride {
+		return 0
+	}
+	var p *int32
+	if needSum {
+		p = &sums[0]
+	}
+	switch n {
+	case 1:
+		tileRight1(&dst[0], &src[0], p, stride, k/8)
+	case 2:
+		tileRight2(&dst[0], &src[0], p, stride, k/8)
+	case 3:
+		tileRight3(&dst[0], &src[0], p, stride, k/8)
+	case 4:
+		tileRight4(&dst[0], &src[0], p, stride, k/8)
+	case 5:
+		tileRight5(&dst[0], &src[0], p, stride, k/8)
+	case 6:
+		tileRight6(&dst[0], &src[0], p, stride, k/8)
+	case 7:
+		tileRight7(&dst[0], &src[0], p, stride, k/8)
+	case 8:
+		tileRight8(&dst[0], &src[0], p, stride, k/8)
+	}
+	return k &^ 7
+}

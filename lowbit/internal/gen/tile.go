@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"go/format"
+	"math/bits"
 	"strings"
 )
 
@@ -49,6 +50,31 @@ func mmStore(pairs int) {
 	}
 }
 
+// Twelve or sixteen independent accumulator registers allow the
+// following block to start without waiting on every SMMLA result.
+func mmAccumulate(mode string, pairs, offset int) {
+	if mode == "Byte" {
+		mmLoad(1, 20, 4)
+	} else {
+		mmLoad(1, 22, 2)
+	}
+	mmLoad(7, 24, pairs)
+	for i := range 2 {
+		switch mode {
+		case "Prefix":
+			op("VSSHR $4,V%d.B16,V%d.B16", 22+i, 20+i)
+		case "Scaled":
+			op("VAND V31.B16,V%d.B16,V%d.B16", 22+i, 20+i)
+			op("VSHL $4,V%d.B16,V%d.B16", 22+i, 22+i)
+		}
+	}
+	for _, r := range []int{2, 3, 0, 1} {
+		for j := range pairs {
+			op("MM(%d,%d,%d)", offset+r*pairs+j, 20+r, 24+j)
+		}
+	}
+}
+
 func mmKernel(mode string, pairs int) {
 	name := fmt.Sprintf("tile%s%d", mode, 2*pairs)
 	fmt.Fprintf(&decl, "\n//go:noescape\nfunc %s(dst *int32,data,x *int8,sums *int32,strips,blocks,step int)\n", name)
@@ -71,36 +97,40 @@ func mmKernel(mode string, pairs int) {
 	label("row")
 	op("MOVD R2,R7")
 	op("MOVD R5,R8")
-	for i := range 4 * pairs {
-		if mode == "Prefix" && i >= 2*pairs {
+	acc := 4 * pairs
+	streams := 16 / acc
+	for i := range acc * streams {
+		if mode == "Prefix" && i >= 2*pairs && i < acc {
 			op("VMOV V%d.B16,V%d.B16", 28+i%pairs, i)
 		} else {
 			op("VEOR V%d.B16,V%d.B16,V%d.B16", i, i, i)
 		}
 	}
+	if streams > 1 {
+		op("ANDS $%d,R8,R11", streams-1)
+		op("BEQ grouped")
+		label("remainder")
+		mmAccumulate(mode, pairs, 0)
+		op("SUBS $1,R11")
+		op("BNE remainder")
+		label("grouped")
+		op("LSR $%d,R8,R8", bits.TrailingZeros(uint(streams)))
+		op("CBZ R8,reduce")
+	}
 	label("block")
-	if mode == "Byte" {
-		mmLoad(1, 20, 4)
-	} else {
-		mmLoad(1, 22, 2)
-	}
-	mmLoad(7, 24, pairs)
-	for i := range 2 {
-		switch mode {
-		case "Prefix":
-			op("VSSHR $4,V%d.B16,V%d.B16", 22+i, 20+i)
-		case "Scaled":
-			op("VAND V31.B16,V%d.B16,V%d.B16", 22+i, 20+i)
-			op("VSHL $4,V%d.B16,V%d.B16", 22+i, 22+i)
-		}
-	}
-	for _, r := range []int{2, 3, 0, 1} {
-		for j := range pairs {
-			op("MM(%d,%d,%d)", r*pairs+j, 20+r, 24+j)
-		}
+	for u := range streams {
+		mmAccumulate(mode, pairs, u*acc)
 	}
 	op("SUBS $1,R8")
 	op("BNE block")
+	if streams > 1 {
+		label("reduce")
+		for d := streams / 2; d > 0; d /= 2 {
+			for i := range d * acc {
+				op("VADD V%d.S4,V%d.S4,V%d.S4", i+d*acc, i, i)
+			}
+		}
+	}
 	switch mode {
 	case "Prefix":
 		for i := range 2 * pairs {
@@ -142,6 +172,7 @@ func generateTile() {
 		decl.WriteString("default:return false\n}\n")
 	}
 	decl.WriteString("default:return false\n}\nreturn true\n}\n")
+	generatePacks()
 	body, err := format.Source(decl.Bytes())
 	if err != nil {
 		panic(err)
