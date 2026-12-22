@@ -31,6 +31,10 @@ type size struct {
 }
 
 func makeTrial(spec string, w, x, count int, names []string, seed uint64) *trial {
+	return inputTrial(spec, w, x, count, names, seed, "uniform")
+}
+
+func inputTrial(spec string, w, x, count int, names []string, seed uint64, distribution string) *trial {
 	fields := strings.Split(spec, "x")
 	if len(fields) != 3 || count < 1 || count > 256 || !slices.Contains([]int{1, 2, 4, 8}, w) || !slices.Contains([]int{1, 2, 4, 8}, x) {
 		panic("need MxKxN, valid widths and 1..256 right operands")
@@ -62,6 +66,7 @@ func makeTrial(spec string, w, x, count int, names []string, seed uint64) *trial
 			panic("duplicate right input")
 		}
 	}
+	p.distribute(distribution, seed)
 	p.reference()
 	return p
 }
@@ -178,6 +183,7 @@ var controls func(*trial, *lowbit.Left, []*lowbit.Right)
 
 func (p *trial) setup() {
 	l, r := p.pack(p.w, p.x)
+	p.entropy(l, r)
 	p.integer("prefix", size{l.Bytes(), r[0].Bytes(), 0}, func(i int) error { return l.Mul(p.c, r[i]) })
 	if p.wantMethod("right8") {
 		plain := make([]*lowbit.Right, p.count)
@@ -216,6 +222,7 @@ func main() {
 	wa := flag.Int("left", 4, "left signed width")
 	wb := flag.Int("right", 8, "right signed width")
 	count := flag.Int("rights", 1, "distinct right operands in a cycle")
+	dist := flag.String("dist", "uniform", "left distribution: uniform, bell, narrow, coupled, adjacent")
 	seed := flag.Uint64("seed", 45, "input seed")
 	order := flag.Uint64("order", 921, "order seed")
 	pairs := flag.Int("pairs", 8, "forward/reverse pairs")
@@ -223,18 +230,35 @@ func main() {
 	target := flag.Duration("target", 15*time.Millisecond, "target time per batch")
 	flag.Parse()
 	defer single.Start()()
-	out := single.NewOutput(os.Stdout, "case", "seed", "order_seed", "input_bytes", "scratch_bytes", "retained_bytes", "left_bytes", "right_bytes", "macs", "max_abs", "max_scaled", "rights", "cycles", "left_width", "right_width", "dot_available")
+	columns := []string{"case", "seed", "order_seed", "input_bytes", "scratch_bytes", "retained_bytes", "left_bytes", "right_bytes", "macs", "max_abs", "max_scaled", "rights", "cycles", "left_width", "right_width", "dot_available"}
+	selected := strings.Split(*names, ",")
+	entropy := uses(selected, "ans")
+	if entropy {
+		columns = append(columns, "single_bits", "pair_bits", "mutual_bits")
+	}
+	out := single.NewOutput(os.Stdout, columns...)
 	for i, spec := range strings.Split(*cases, ",") {
-		p := makeTrial(spec, *wa, *wb, *count, strings.Split(*names, ","), *seed)
+		p := inputTrial(spec, *wa, *wb, *count, selected, *seed, *dist)
 		p.setup()
+		var prof profile
+		if entropy {
+			prof = p.profile()
+		}
 		sch := single.Schedule{Pairs: *pairs, Seed: *order + uint64(i), Probe: *probe, Target: *target}
 		key := fmt.Sprintf("%s-w%da%d@%d", spec, p.w, p.x, p.count)
+		if *dist != "uniform" {
+			key += "-" + *dist
+		}
 		fmt.Fprintln(os.Stderr, key, len(p.methods), "verified")
 		sch.Run(p.methods, func(s single.Sample) {
 			u := p.info[s.Method]
 			cycles := s.Reps
 			s.Reps *= p.count
-			out.Add(s, key, *seed, sch.Seed, u.left+u.right, u.scratch, u.left+u.right*int64(p.count), u.left, u.right, int64(p.m)*int64(p.k)*int64(p.n), 0, 0, p.count, cycles, p.w, p.x, lowbit.HasDot())
+			fields := []any{key, *seed, sch.Seed, u.left + u.right, u.scratch, u.left + u.right*int64(p.count), u.left, u.right, int64(p.m) * int64(p.k) * int64(p.n), 0, 0, p.count, cycles, p.w, p.x, lowbit.HasDot()}
+			if entropy {
+				fields = append(fields, prof.single, prof.pair, prof.mutual)
+			}
+			out.Add(s, fields...)
 		})
 		out.Flush()
 		runtime.GC()

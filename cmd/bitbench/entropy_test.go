@@ -1,0 +1,53 @@
+package main
+
+import (
+	"slices"
+	"testing"
+)
+
+func TestEntropyFixtures(t *testing.T) {
+	names := []string{"ans4", "ans8", "ans4all", "ans8all", "ans4strip", "ans8strip", "prefix", "bytes"}
+	var right []int8
+	var same *trial
+	for _, name := range []string{"uniform", "bell", "narrow", "coupled", "adjacent"} {
+		p := inputTrial("64x128x3", 4, 8, 2, names, 671, name)
+		if right != nil && !slices.Equal(p.b, right) {
+			t.Fatal("different right inputs")
+		}
+		right = p.b
+		h := p.profile()
+		if h.single <= 0 || h.single > 4 || h.mutual < -1e-12 || h.pair > 2*h.single+1e-12 {
+			t.Fatal(h)
+		}
+		if name == "coupled" {
+			if h.mutual < 1.5 {
+				t.Fatal("too little correlation")
+			}
+			same = p
+		}
+		if name == "adjacent" {
+			if h.mutual > 0.1 || same.profile().single != h.single {
+				t.Fatal("pair permutation")
+			}
+			for i := 0; i < p.m; i += 8 {
+				for j := range 8 {
+					original := i + (j%2)*4 + j/2
+					for k := range p.k {
+						if p.a[(i+j)*p.k+k] != same.a[original*p.k+k] {
+							t.Fatal("incorrect permutation")
+						}
+					}
+				}
+			}
+		}
+		p.setup()
+		for _, m := range p.methods {
+			if testing.AllocsPerRun(2, m.Run) != 0 {
+				t.Fatal("allocation", name, m.Name)
+			}
+			if !slices.Equal(p.c, p.result(1)) {
+				t.Fatal(name, m.Name)
+			}
+		}
+	}
+}
