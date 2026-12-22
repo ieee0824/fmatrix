@@ -79,6 +79,7 @@ func (e *experiment) setup(radius, span int) {
 	e.tryPaths(dense)
 	e.exactPaths(dense)
 	e.leftOnly()
+	e.events()
 	e.ordered()
 	e.add("go", func() { fm.Mul(c, a, b, m, k, n) }, dense, 0)
 	e.add("blocked", func() { fm.Blocked(c, a, b, m, k, n) }, dense, 0)

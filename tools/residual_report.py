@@ -85,6 +85,8 @@ def comparisons(suite, key, group):
                            "spmm", "signs", "pair8", "csr8", "chain", "gemv"]),
                ("select-first", ["left-first", "rle-first", "gemv"]),
                ("sum-sweep", ["sum", "sum-left", "blas"]),
+               ("changes", ["events", "one"]),
+               ("changes-first", ["events", "select-first"]),
                ("one", ["runs", "blas"])]
     for name, bases in targets:
         if name not in methods:

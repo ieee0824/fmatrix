@@ -14,12 +14,13 @@ type problem struct {
 	m, k, n int
 	a, b, c []float32
 	seed    uint64
+	windows *fixture.Windows
 	// Small integer fixtures and their transformed terms stay exact.
 	integer bool
 }
 
-// A and B are generated independently except for the two specified
-// Gram controls. No method sees the seed, generating rule or permutation.
+// Matrix methods receive only matrices. The separate event controls
+// for CollegeMsg start from streams and are identified as such.
 func generate(spec string, seed uint64) problem {
 	kind, shape, ok := strings.Cut(spec, ":")
 	if !ok {
@@ -45,6 +46,19 @@ func generate(spec string, seed uint64) problem {
 		panic("fixture too large")
 	}
 	p := problem{kind: kind, m: m, k: k, n: n, c: make([]float32, m*n), seed: seed, integer: true}
+	if suffix, ok := strings.CutPrefix(kind, "college-"); ok {
+		cut, err := strconv.Atoi(suffix)
+		if err != nil || m*n > 1<<24 {
+			panic("bad event cut or nonexact count bound")
+		}
+		w, err := fixture.College(m, k, n, cut)
+		if err != nil {
+			panic(err)
+		}
+		p.windows = &w
+		p.a, p.b = w.Matrices()
+		return p
+	}
 	if kind == "chess" || kind == "mnist" {
 		load := fixture.Chess
 		if kind == "mnist" {
@@ -159,15 +173,23 @@ func generate(spec string, seed uint64) problem {
 	return p
 }
 
-type reference struct{ sum, norm []float64 }
+type reference struct {
+	sum, norm []float64
+	events    []float32
+}
 
 func (p problem) reference() reference {
+	if p.windows != nil {
+		v := make([]float32, len(p.c))
+		p.windows.Count(v)
+		return reference{events: v}
+	}
 	// Use the closed form only for validation, without allocating
 	// another 16*m*n bytes at the largest step sizes.
 	if p.kind == "step" && p.m == p.k && p.k == p.n {
 		return reference{}
 	}
-	r := reference{make([]float64, len(p.c)), make([]float64, len(p.c))}
+	r := reference{sum: make([]float64, len(p.c)), norm: make([]float64, len(p.c))}
 	for i := 0; i < p.m; i++ {
 		sum, norm := r.sum[i*p.n:(i+1)*p.n], r.norm[i*p.n:(i+1)*p.n]
 		for t, v := range p.a[i*p.k : (i+1)*p.k] {
@@ -191,7 +213,10 @@ func (p problem) check(ref reference, name string, run func()) (abs, scaled floa
 	run()
 	for j, x := range p.c {
 		var want, norm float64
-		if ref.sum == nil {
+		if ref.events != nil {
+			want = float64(ref.events[j])
+			norm = want
+		} else if ref.sum == nil {
 			h, w := 1+j/p.n, 1+j%p.n
 			want = float64(p.k + 2*h + 2*w + 4*min(h, w))
 			norm = want
