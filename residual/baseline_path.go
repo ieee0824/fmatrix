@@ -39,57 +39,79 @@ func FromPath(l Left) (*Baseline, error) {
 	}
 	p := &Baseline{m: m, k: k, offset: make([]uint32, m+1), split: make([]uint32, m)}
 	log := make([]event, 0, total)
-	width := min(uint32(m), 2*maxRun)
-	values := make([]float32, 0, width)
-	indices := make([]int32, 0, width)
-	trace := make([]int, 0, maxRun)
+	f := newPathFitter(m, maxRun)
 	var start uint32
 	for t, end := range ends {
 		if start == end {
 			continue
 		}
-		list := stream[start:end]
-		start = end
-		// Omit leading zeros, which leave the initial anchor unchanged.
-		var x float32
-		values, indices = values[:0], indices[:0]
-		for j, e := range list {
-			if !exact(x, -e.x) {
-				return nil, ErrChanges
-			}
-			x += e.x
-			stop := uint32(m)
-			if j+1 < len(list) {
-				stop = list[j+1].j
-			}
-			values = append(values, x)
-			indices = append(indices, int32(e.j))
-			if stop > e.j+1 {
-				values = append(values, x)
-				indices = append(indices, int32(e.j+1))
-			}
+		var fallback bool
+		var err error
+		log, fallback, err = f.append(log, stream[start:end], uint32(t))
+		if err != nil {
+			return nil, err
 		}
-		steps := switches(values, make(map[uint32]int), trace[:0])
-		beg := len(log)
-		var ok bool
-		log, ok = emitColumn(log, uint32(t), values, steps)
-		if ok {
-			for j := beg; j < len(log); j++ {
-				r := log[j].row
-				if r < 0 {
-					log[j].row = -indices[-r-1] - 1
-				} else {
-					log[j].row = indices[r]
-				}
-			}
-		} else {
+		if fallback {
 			p.fallback++
-			log = log[:beg]
-			for _, e := range list {
-				log = append(log, event{-int32(e.j) - 1, entry{uint32(t), e.x}})
-			}
 		}
+		start = end
 	}
 	p.pack(log)
 	return p, nil
+}
+
+// Work in the compact coordinate system of the first two observations
+// of each run. Append events in the original vertex numbering. A single
+// fitter is reused across all nonempty coordinates of one factor.
+type pathFitter struct {
+	m       uint32
+	values  []float32
+	indices []int32
+	trace   []int
+}
+
+func newPathFitter(m int, maxRun uint32) pathFitter {
+	width := min(uint32(m), 2*maxRun)
+	return pathFitter{uint32(m), make([]float32, 0, width), make([]int32, 0, width), make([]int, 0, maxRun)}
+}
+
+func (f *pathFitter) append(log []event, list []entry, t uint32) ([]event, bool, error) {
+	// Omit leading zeros, which leave the initial anchor unchanged.
+	var x float32
+	values, indices := f.values[:0], f.indices[:0]
+	for j, e := range list {
+		if !exact(x, -e.x) {
+			return nil, false, ErrChanges
+		}
+		x += e.x
+		stop := f.m
+		if j+1 < len(list) {
+			stop = list[j+1].j
+		}
+		values = append(values, x)
+		indices = append(indices, int32(e.j))
+		if stop > e.j+1 {
+			values = append(values, x)
+			indices = append(indices, int32(e.j+1))
+		}
+	}
+	steps := switches(values, make(map[uint32]int), f.trace[:0])
+	beg := len(log)
+	log, ok := emitColumn(log, t, values, steps)
+	if !ok {
+		log = log[:beg]
+		for _, e := range list {
+			log = append(log, event{-int32(e.j) - 1, entry{t, e.x}})
+		}
+		return log, true, nil
+	}
+	for j := beg; j < len(log); j++ {
+		r := log[j].row
+		if r < 0 {
+			log[j].row = -indices[-r-1] - 1
+		} else {
+			log[j].row = indices[r]
+		}
+	}
+	return log, false, nil
 }
