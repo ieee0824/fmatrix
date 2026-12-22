@@ -1,0 +1,6 @@
+SD=1 slot=0 generation=5 app=84064 CRC=51e4fccd sd_error=00000000 USB=1
+SD=1 slot=0 generation=5 app=84064 CRC=51e4fccd sd_error=00000000 USB=1
+verified kind=files shape=4352x768x96 seed=8542 method=vector4-w32h128 count=417792 different=385031 checksum=640ea293 sha256=07cb0c87773136ea28e7a498beeddfccb19a5004e843c415601a36787d5ce34d
+verified kind=files shape=4352x768x96 seed=8542 method=panel4 count=417792 different=385031 checksum=640ea293 sha256=07cb0c87773136ea28e7a498beeddfccb19a5004e843c415601a36787d5ce34d
+verified kind=files shape=4352x768x96 seed=8542 method=slab-d80-w24 count=417792 different=385031 checksum=640ea293 sha256=07cb0c87773136ea28e7a498beeddfccb19a5004e843c415601a36787d5ce34d
+verified kind=files shape=4352x768x96 seed=8542 method=unpacked-d80-w24 count=417792 different=385031 checksum=640ea293 sha256=07cb0c87773136ea28e7a498beeddfccb19a5004e843c415601a36787d5ce34d
