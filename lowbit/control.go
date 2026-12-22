@@ -265,3 +265,20 @@ func (p *ScaledControl) Mul32(dst []float32, x []int8) error {
 	}
 	return p.MulVec(dst, x)
 }
+
+// ExplicitSegments is the same operator with an additional width
+// code per interval. Only the source of the loop bound changes.
+type ExplicitSegments struct {
+	base  *SegmentedLeft
+	codes []uint8
+}
+
+func (p *SegmentedLeft) Explicit() *ExplicitSegments {
+	q := &ExplicitSegments{p, make([]uint8, len(p.scale)/8)}
+	for i := range q.codes {
+		q.codes[i] = signCode(p.scale[8*i:])
+	}
+	return q
+}
+func (q *ExplicitSegments) Bytes() int64                         { return q.base.Bytes() + int64(len(q.codes)) }
+func (q *ExplicitSegments) MulVec(dst []float32, x []int8) error { return q.base.mul(dst, x, q.codes) }
