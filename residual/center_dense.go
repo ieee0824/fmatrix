@@ -48,6 +48,9 @@ func TryCentered(a, b []float32, m, k, n int, budget Budget) (*StateProduct, boo
 		}
 		l.offset[i+1] = uint32(len(s.data))
 		width = max(width, l.offset[i+1]-l.split[i])
+		if i+1 == m/32 {
+			s.reserve(l.changes, i+1, m, false)
+		}
 	}
 	// Count the actual exceptions after the scan. The initial zero
 	// votes once in the fixed-center problem.
@@ -77,6 +80,9 @@ func TryCentered(a, b []float32, m, k, n int, budget Budget) (*StateProduct, boo
 			return nil, false
 		}
 		q.offset[t+1] = uint32(len(s.data))
+		if t+1 == k/32 {
+			s.reserve(0, t+1, k, true)
+		}
 		width := int64(freq[t])
 		if centers[t] != 0 {
 			width++
@@ -168,8 +174,26 @@ type centerScan struct {
 }
 
 func newCenterScan(h, w int, limit int64) centerScan {
-	guess := min(limit, int64(h)*int64(w), 4*(int64(h)+int64(w)), 1<<16)
+	limit = min(limit, int64(h)*int64(w))
+	guess := min(limit, 2*(int64(h)+int64(w)), 1<<16)
 	return centerScan{make([]entry, 0, guess), limit}
+}
+
+// Estimate the eventual size after a small prefix. On the left,
+// exceptions from many columns arrive in an uneven order. Allow
+// some headroom there. Limit the speculative allocation to 8 MiB.
+// The estimate never affects acceptance or retained bytes.
+func (s *centerScan) reserve(start, rows, total int, right bool) {
+	count := int64(len(s.data)-start) * int64(total) / int64(rows)
+	if !right {
+		count += count / 8
+	}
+	capacity := min(s.limit, 1<<20, int64(start)+count)
+	if capacity > int64(cap(s.data)) {
+		p := make([]entry, len(s.data), capacity)
+		copy(p, s.data)
+		s.data = p
+	}
 }
 
 func (s *centerScan) finish() []entry {
@@ -190,10 +214,11 @@ func (s *centerScan) initial(i int, x float32) bool {
 
 func (s *centerScan) change(i int, x, c float32) bool {
 	u := math.Float32bits(x)
-	if int64(len(s.data)) >= s.limit || u == 1<<31 || u&0x7fffffff >= 0x7f800000 || !exact(x, c) {
+	d := float32(x - c)
+	if int64(len(s.data)) >= s.limit || u == 1<<31 || u&0x7fffffff >= 0x7f800000 || float32(x-d) != c || float32(c+d) != x {
 		return false
 	}
-	s.data = append(s.data, entry{uint32(i), x - c})
+	s.data = append(s.data, entry{uint32(i), d})
 	return true
 }
 
