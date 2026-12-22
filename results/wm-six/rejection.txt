@@ -1,0 +1,2 @@
+REJECTED wm-six: all six w6-16/linear intervals exceed one 32-bit cycle count.
+No ratios. Replacements are wm-six32 (all profiles) and wm-six64 (direct only).
