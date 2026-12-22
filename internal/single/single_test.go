@@ -19,7 +19,7 @@ func TestOrderAndOutput(t *testing.T) {
 	var samples []Sample
 	var out bytes.Buffer
 	w := NewOutput(&out, "extra")
-	Schedule{3, 20 * time.Microsecond, 17}.Run(methods, func(x Sample) { samples = append(samples, x); w.Add(x, "my,data") })
+	Schedule{Pairs: 3, Target: 20 * time.Microsecond, Seed: 17, Probe: 200 * time.Microsecond}.Run(methods, func(x Sample) { samples = append(samples, x); w.Add(x, "my,data") })
 	w.Flush()
 	done()
 	if runtime.GOMAXPROCS(0) != old || len(samples) != 30 {
@@ -41,7 +41,7 @@ func TestBatchCountsAndThread(t *testing.T) {
 	defer Start()()
 	calls, singles := 0, 0
 	f := Method{Name: "batch", Run: func() { singles++ }, Batch: func(n int) { calls += n }, Cap: 1}
-	Schedule{2, time.Millisecond, 100}.Run([]Method{f}, func(x Sample) {
+	Schedule{Pairs: 2, Target: time.Millisecond, Seed: 100}.Run([]Method{f}, func(x Sample) {
 		if x.Thread < 0 || x.Reps != 1 {
 			t.Fatal(x)
 		}

@@ -174,6 +174,7 @@ func main() {
 	span := flag.Int("span", 0, "path and forest stripe width; zero means full")
 	pairs := flag.Int("pairs", 6, "number of randomized orders, each followed by its reverse")
 	target := flag.Duration("target", 10*time.Millisecond, "target batch length")
+	probe := flag.Duration("probe", time.Millisecond, "target time for each independent reference probe")
 	flag.Parse()
 	defer single.Start()()
 	out := single.NewOutput(os.Stdout, "case", "seed", "order_seed", "span", "radius", "input_bytes", "scratch_bytes", "products", "restore_adds", "left_nnz", "right_nnz", "max_abs", "max_scaled", "lower_bound", "certified", "retained_bytes", "route", "fp_exact")
@@ -187,7 +188,7 @@ func main() {
 			}
 		}
 		fmt.Fprintln(os.Stderr, spec, len(e.methods), "methods")
-		sched := single.Schedule{Pairs: *pairs, Target: *target, Seed: *order + uint64(i)}
+		sched := single.Schedule{Pairs: *pairs, Target: *target, Seed: *order + uint64(i), Probe: *probe}
 		totals := map[string]float64{}
 		sched.Run(e.methods, func(v single.Sample) {
 			s := e.stats[v.Method]

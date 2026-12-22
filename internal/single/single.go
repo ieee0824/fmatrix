@@ -40,6 +40,7 @@ type Schedule struct {
 	Pairs  int
 	Target time.Duration
 	Seed   uint64
+	Probe  time.Duration // zero uses a one millisecond reference probe
 }
 
 type Sample struct {
@@ -110,7 +111,7 @@ func probe() func() {
 // The GC is outside the measurement. Use a repetition cap when preparing
 // data. Setup costs belong in a separately named method.
 func (s Schedule) Run(methods []Method, emit func(Sample)) {
-	if s.Pairs <= 0 || s.Target <= 0 || len(methods) == 0 || runtime.GOMAXPROCS(0) != 1 {
+	if s.Pairs <= 0 || s.Target <= 0 || s.Probe < 0 || len(methods) == 0 || runtime.GOMAXPROCS(0) != 1 {
 		panic("invalid single-thread schedule")
 	}
 	seen := make(map[string]bool)
@@ -122,7 +123,10 @@ func (s Schedule) Run(methods []Method, emit func(Sample)) {
 	}
 	checkBLAS()
 	ref := Method{Name: "probe", Run: probe()}
-	count := calibrate(ref, time.Millisecond)
+	if s.Probe == 0 {
+		s.Probe = time.Millisecond
+	}
+	count := calibrate(ref, s.Probe)
 	for range 10 {
 		measure(ref, count)
 	}

@@ -20,4 +20,11 @@ for cut in 16384 40000; do
  measure "temporal-$cut" "$cases" blas,one,rle,changes,changes-first,merged-changes,merged-changes-first,events "$cut"
 done
 measure types step:128,step:256,step:512,step:1024,step:2048,step:4096,cross:521x877x1151,diagonal:256,diagonal:512,diagonal:1024,walk:512,walk:1024 blas,one,rle,runs,merge 93680
-python3 tools/residual_report.py "$out" --suites temporal-16384,temporal-40000,types
+for test in retest extended; do
+ probe=1ms
+ order=230490
+ if [ "$test" = extended ]; then probe=6ms; order=230491; fi
+ "$out/resbench" -cases step:4096 -methods blas,one,rle,runs,merge -order "$order" -pairs 16 -seed 20261223 -target 18ms -probe "$probe" >"$out/$test.csv"
+ python3 tools/single.py "$out/$test.csv" >"$out/$test-summary.csv"
+done
+python3 tools/residual_report.py "$out" --suites temporal-16384,temporal-40000,types,retest,extended
