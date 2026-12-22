@@ -88,6 +88,7 @@ loop:
 // All comparisons are on bits. n is positive and a multiple of 16.
 // When y=x-1, constant runs require reading only x and the initial
 // predecessor. On a changed block, compare the real adjacent pairs.
+// Mode 2 keeps the original scalar at y for the whole range.
 TEXT ·changed16(SB), NOSPLIT, $0-48
  MOVD x+0(FP), R0
  MOVD y+8(FP), R1
@@ -114,6 +115,8 @@ constant:
  BNE constant
  B allEqual
 adjacentBlock:
+ CMP $2,R3
+ BEQ mask
  SUB $68,R0,R1
  VLD1 (R1),[V4.S4,V5.S4,V6.S4,V7.S4]
  VCMEQ V0.S4,V4.S4,V8.S4

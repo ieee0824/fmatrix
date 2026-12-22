@@ -13,10 +13,9 @@ type Baseline struct {
 	changes, fallback int
 }
 
-// Each input column emits at most one event per position. On a change
-// of persistent state the new baseline equals the input at that position,
-// so the correction is zero. Encode permanent changes with negative row
-// codes -(row+1) in the transient construction log.
+// The minimum-change path emits at most one event per position.
+// Fixed centers may also emit an exception at the first position.
+// Permanent changes have negative row codes -(row+1) in this log.
 type event struct {
 	row int32
 	entry

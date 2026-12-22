@@ -14,7 +14,7 @@ func TestChangeMask(t *testing.T) {
 	// to the initial value on any later lane. Use signed zeros so a
 	// floating-point comparison would fail to detect the changes.
 	x, y := make([]float32, 50), make([]float32, 50)
-	for adjacent := range 2 {
+	for adjacent := range 3 {
 		for pattern := 0; pattern < 1<<16; pattern++ {
 			clear(x)
 			b := uint32(0)

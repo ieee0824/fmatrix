@@ -61,3 +61,33 @@ func vectorInterval(dst, base []float32, rank []uint32, lo, width uint32, inside
 	}
 	return n
 }
+
+func (s *centerScan) blocks(x, ref []float32, c float32) (int, bool) {
+	n := len(x) &^ 15
+	j := 0
+	for j < n {
+		y, mode := &c, 2
+		if ref != nil {
+			y, mode = &ref[j], 0
+		}
+		skip, mask := changed16(&x[j], y, n-j, mode)
+		j += skip
+		if mask == 0 {
+			break
+		}
+		for mask != 0 {
+			pos := bits.TrailingZeros64(mask)
+			index := j + (pos >> 2)
+			v := c
+			if ref != nil {
+				v = ref[index]
+			}
+			if !s.change(index, x[index], v) {
+				return j, false
+			}
+			mask &^= uint64(15) << pos
+		}
+		j += 16
+	}
+	return j, true
+}

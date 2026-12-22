@@ -113,3 +113,32 @@ func (e *experiment) twoStates() {
 		}
 	}
 }
+
+// A direct dense scan. This forced version allows generous count
+// budgets but still requires a majority and a certificate on both sides.
+func (e *experiment) directCenter() {
+	if !e.want("modal", "modal-first") {
+		return
+	}
+	build := func() *residual.StateProduct {
+		p, ok := residual.TryCentered(e.a, e.b, e.m, e.k, e.n, residual.Budget{MaxValues: math.MaxInt64, MaxProducts: math.MaxInt64})
+		if !ok {
+			panic("direct center rejected")
+		}
+		return p
+	}
+	p := build()
+	a, b := make([]float32, len(e.a)), make([]float32, len(e.b))
+	p.Unpack(a, b)
+	if !slices.Equal(a, e.a) || !slices.Equal(b, e.b) {
+		panic("direct center round trip")
+	}
+	lc, lp, rc, rp := p.Counts()
+	s := info{bytes: p.Bytes(), scratch: 4 * int64(p.WorkFloats()), products: p.Products(), adds: -1, grid: "true", left: lc + lp, right: rc + rp, changes: lc + rc, corrections: lp + rp}
+	work := make([]float32, p.WorkFloats())
+	e.add("modal", func() { p.Mul(e.c, work, nil) }, s, 0)
+	if e.want("modal-first") {
+		timed := func() { q := build(); q.Mul(e.c, make([]float32, q.WorkFloats()), nil) }
+		e.add("modal-first", timed, s, batchCap(timed))
+	}
+}
