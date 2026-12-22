@@ -35,10 +35,7 @@ next: \
  VEOR V6.B16,V6.B16,V6.B16; \
  VEOR V7.B16,V7.B16,V7.B16
 
-#define GROUP_END \
- VLD1.P 32(R4),[V20.S4,V21.S4]; \
- VSCVTF V0.S4,V0.S4; \
- VSCVTF V1.S4,V1.S4; \
+#define APPLY_SCALES \
  VFMUL V20.S4,V0.S4,V0.S4; \
  VFMUL V21.S4,V1.S4,V1.S4; \
  VFADD V0.S4,V18.S4,V18.S4; \
@@ -49,3 +46,17 @@ next: \
  SUBS $1,R5; \
  BNE strip; \
  RET
+
+// The scale conversion can divide by 16 on exactly shifted dots.
+// 0x4f3ce400 encodes SCVTF V0.4S,V0.4S,#4.
+#define GROUP_FIXED_END \
+ VLD1.P 32(R4),[V20.S4,V21.S4]; \
+ WORD $0x4f3ce400; \
+ WORD $0x4f3ce421; \
+ APPLY_SCALES
+
+#define GROUP_END \
+ VLD1.P 32(R4),[V20.S4,V21.S4]; \
+ VSCVTF V0.S4,V0.S4; \
+ VSCVTF V1.S4,V1.S4; \
+ APPLY_SCALES

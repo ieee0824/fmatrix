@@ -113,6 +113,9 @@ func TestScaledConventional(t *testing.T) {
 			if err := control.MulVec(got, x); err != nil || !slices.Equal(want, got) {
 				t.Fatal("control", k, g, err, want, got)
 			}
+			if control.FixedConversion(got, x) != nil || !slices.Equal(want, got) {
+				t.Fatal("fixed point conversion", k, g)
+			}
 			quad, err := control.Quad()
 			if err != nil || quad.MulVec(got, x) != nil || !slices.Equal(got, want) {
 				t.Fatal("quad control", k, g, err)

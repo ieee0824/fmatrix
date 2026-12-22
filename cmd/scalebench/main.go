@@ -214,7 +214,7 @@ func (data *input) setup(names []string) *trial {
 
 func main() {
 	cases := flag.String("cases", "head:1280:32,q11:1280:512,down23:4480:4480", "source:columns:group list")
-	methods := flag.String("methods", "balanced,prefix,bytes,bidx,bidxrows,bans4,ans8", "also quad/bquad, idx/idxrows/ans4, scaled/qscaled/split with benchcontrol, blas with accelerate")
+	methods := flag.String("methods", "balanced,prefix,bytes,bidx,bidxrows,bans4,ans8", "also quad/bquad, idx/idxrows/ans4, scaled/scvt/qscaled/split and bquad1/bquad2/balanced32/scaled32 with benchcontrol, blas with accelerate")
 	count := flag.Int("rights", 2, "distinct vectors per cycle")
 	seed := flag.Uint64("seed", 511, "input seed")
 	order := flag.Uint64("order", 939, "order seed")

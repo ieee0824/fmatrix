@@ -25,3 +25,24 @@
 #define FINISH_QUAD \
  VSHL $4,V0.S4,V2.S4; \
  VSUB V2.S4,V1.S4,V1.S4
+
+#define QUAD_ACC4(a,b,c,d,e,f,g,h) \
+ DOTLANE(1,a,16,0); \
+ DOTLANE(3,b,16,1); \
+ DOTLANE(5,c,16,2); \
+ DOTLANE(7,d,16,3); \
+ DOTLANE(0,e,16,0); \
+ DOTLANE(2,f,16,1); \
+ DOTLANE(4,g,16,2); \
+ DOTLANE(6,h,16,3)
+
+#define SUM_TWO \
+ VADD V2.S4,V0.S4,V0.S4; \
+ VADD V3.S4,V1.S4,V1.S4
+
+#define SUM_FOUR \
+ VADD V4.S4,V0.S4,V0.S4; \
+ VADD V5.S4,V1.S4,V1.S4; \
+ VADD V6.S4,V2.S4,V2.S4; \
+ VADD V7.S4,V3.S4,V3.S4; \
+ SUM_TWO

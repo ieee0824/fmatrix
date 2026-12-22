@@ -12,7 +12,7 @@ func TestTrial(t *testing.T) {
 	defer single.Start()()
 	names := []string{"prefix", "idx", "idxrows", "bytes", "ans4", "ans8", "balanced", "bidx", "bidxrows", "bans4", "quad", "bquad"}
 	if controls != nil {
-		names = append(names, "scaled", "qscaled", "split", "bquad2", "bquad4")
+		names = append(names, "scaled", "qscaled", "split", "bquad2", "bquad1", "scvt")
 	}
 	if single.BLASBatch != nil {
 		names = append(names, "blas")

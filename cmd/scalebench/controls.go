@@ -9,7 +9,7 @@ func init() {
 		for _, method := range []struct {
 			name string
 			mode int
-		}{{"bquad2", 2}, {"bquad4", 4}, {"balanced32", 32}} {
+		}{{"bquad2", 2}, {"bquad1", 1}, {"balanced32", 32}} {
 			if !p.wants(method.name) {
 				continue
 			}
@@ -21,7 +21,7 @@ func init() {
 				return b.MulVariant(p.dst, p.vec(i), method.mode)
 			}, nil)
 		}
-		for _, name := range []string{"scaled", "qscaled", "scaled32"} {
+		for _, name := range []string{"scaled", "qscaled", "scaled32", "scvt"} {
 			if !p.wants(name) {
 				continue
 			}
@@ -29,6 +29,10 @@ func init() {
 			c := must(a.WithScales(p.g, p.scales))
 			if name == "qscaled" {
 				c = must(c.Quad())
+			}
+			if name == "scvt" {
+				p.add(name, storage{left: c.Bytes(), right: int64(p.k)}, func(i int) error { return c.FixedConversion(p.dst, p.vec(i)) }, nil)
+				continue
 			}
 			if name == "scaled32" {
 				p.add(name, storage{left: c.Bytes(), right: int64(p.k)}, func(i int) error { return c.Mul32(p.dst, p.vec(i)) }, nil)
