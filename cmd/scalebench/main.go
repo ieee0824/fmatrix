@@ -178,7 +178,7 @@ func (data *input) setup(names []string) *trial {
 			}
 		}
 	}
-	for _, name := range []string{"idx", "idxrows", "idxlocal", "idxshared"} {
+	for _, name := range []string{"idx", "idxrows", "idxword", "idxlocal", "idxshared"} {
 		if !p.wants(name) && !p.wants("b"+name) {
 			continue
 		}
@@ -191,6 +191,9 @@ func (data *input) setup(names []string) *trial {
 			idx = must(l.IndexRows())
 		} else {
 			idx = must(l.Index(0))
+		}
+		if name != "idxword" && referenceIndex != nil {
+			idx = referenceIndex(idx)
 		}
 		var order [8]byte
 		for j, b := range idx.RowOrder() {
@@ -215,6 +218,8 @@ func (data *input) setup(names []string) *trial {
 	}
 	return p
 }
+
+var referenceIndex func(*lowbit.IndexedLeft) *lowbit.IndexedLeft
 
 func main() {
 	cases := flag.String("cases", "head:1280:32,q11:1280:512,down23:4480:4480", "source:columns:group list")

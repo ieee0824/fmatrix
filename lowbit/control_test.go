@@ -204,6 +204,7 @@ func TestMixedSegmentDots(t *testing.T) {
 }
 
 func TestLiteralRanks(t *testing.T) {
+	everyLiteralMask(t, func(d *indexCursor, out []int8) { d.decodeControl(out, true) })
 	for _, word := range []bool{false, true} {
 		everyLiteralMask(t, func(d *indexCursor, out []int8) { d.decodeRanks(out, word) })
 	}

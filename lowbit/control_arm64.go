@@ -179,3 +179,19 @@ func (p *SegmentedLeft) shortNative(dst []float32, x []int8, limit int) bool {
 	segmentShort(&dst[0], &p.data[0], &x[0], limit/16, &p.scale[0], p.m/8, p.k/16)
 	return true
 }
+
+func (d *indexCursor) decodeRanks(out []int8, word bool) {
+	if word || d.local || d.literal == nil {
+		d.decode(out)
+		return
+	}
+	d.decodeControl(out, false)
+}
+
+func (d *indexCursor) referenceRank(out []int8) bool {
+	if !d.originalScan {
+		return false
+	}
+	d.decodeControl(out, true)
+	return true
+}

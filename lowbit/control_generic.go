@@ -15,4 +15,5 @@ func (s *ScaledLeft) variant(dst []float32, x []int8, mode int) bool { return fa
 
 func (p *SegmentedLeft) shortNative(dst []float32, x []int8, limit int) bool { return false }
 
-func (d *indexCursor) decodeRanks(out []int8, word bool) { d.decodeGo(out) }
+func (d *indexCursor) decodeRanks(out []int8, word bool)       { d.decodeGo(out) }
+func (d *indexCursor) decodeControl(out []int8, original bool) { d.decodeGo(out) }

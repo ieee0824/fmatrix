@@ -7,6 +7,9 @@ func (d *indexCursor) decode(out []int8) {
 		d.decodeLocal(out)
 		return
 	}
+	if d.referenceRank(out) {
+		return
+	}
 	blocks := len(out) / 128
 	if blocks > 0 {
 		var data *int8

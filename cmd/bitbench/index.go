@@ -12,6 +12,7 @@ type indexSize struct {
 }
 
 var rankIndex func(*lowbit.IndexedLeft, []int32, *lowbit.Right, []int8, bool) error
+var referenceIndex func(*lowbit.IndexedLeft) *lowbit.IndexedLeft
 var goIndex func(*lowbit.IndexedLeft, []int32, *lowbit.Right, []int8) error
 
 func (p *trial) indexes(l *lowbit.Left, r []*lowbit.Right) {
@@ -53,6 +54,9 @@ func (p *trial) indexes(l *lowbit.Left, r []*lowbit.Right) {
 		}
 		if err != nil {
 			panic(err)
+		}
+		if !isRank && !useGo && referenceIndex != nil {
+			e = referenceIndex(e)
 		}
 		bits, n := e.Encoding()
 		var order [8]byte

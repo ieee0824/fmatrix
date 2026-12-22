@@ -19,6 +19,8 @@ type IndexedLeft struct {
 	literal []int8
 	order   []uint8
 	local   bool
+	// Only benchmark controls request the earlier literal scan.
+	originalScan bool
 }
 
 // The padding allows a 16-byte read even after the last exception.

@@ -25,70 +25,70 @@ func decodeIndexEarly6(dst, table *int8, code *byte, literal *int8, blocks int) 
 func decodeIndexEarly7(dst, table *int8, code *byte, literal *int8, blocks int) int
 
 //go:noescape
-func decodeIndexWord1(dst, table *int8, code *byte, literal *int8, blocks int) int
+func decodeIndexOriginal1(dst, table *int8, code *byte, literal *int8, blocks int) int
 
 //go:noescape
-func decodeIndexWord2(dst, table *int8, code *byte, literal *int8, blocks int) int
+func decodeIndexOriginal2(dst, table *int8, code *byte, literal *int8, blocks int) int
 
 //go:noescape
-func decodeIndexWord3(dst, table *int8, code *byte, literal *int8, blocks int) int
+func decodeIndexOriginal3(dst, table *int8, code *byte, literal *int8, blocks int) int
 
 //go:noescape
-func decodeIndexWord4(dst, table *int8, code *byte, literal *int8, blocks int) int
+func decodeIndexOriginal4(dst, table *int8, code *byte, literal *int8, blocks int) int
 
 //go:noescape
-func decodeIndexWord5(dst, table *int8, code *byte, literal *int8, blocks int) int
+func decodeIndexOriginal5(dst, table *int8, code *byte, literal *int8, blocks int) int
 
 //go:noescape
-func decodeIndexWord6(dst, table *int8, code *byte, literal *int8, blocks int) int
+func decodeIndexOriginal6(dst, table *int8, code *byte, literal *int8, blocks int) int
 
 //go:noescape
-func decodeIndexWord7(dst, table *int8, code *byte, literal *int8, blocks int) int
+func decodeIndexOriginal7(dst, table *int8, code *byte, literal *int8, blocks int) int
 
-func (d *indexCursor) decodeRanks(out []int8, word bool) {
+func (d *indexCursor) decodeControl(out []int8, original bool) {
 	blocks := len(out) / 128
 	if blocks > 0 && d.literal != nil && !d.local {
 		var n int
 		switch d.bits {
 		case 1:
-			if word {
-				n = decodeIndexWord1(&out[0], &d.table[0], &d.code[0], &d.literal[0], blocks)
+			if original {
+				n = decodeIndexOriginal1(&out[0], &d.table[0], &d.code[0], &d.literal[0], blocks)
 			} else {
 				n = decodeIndexEarly1(&out[0], &d.table[0], &d.code[0], &d.literal[0], blocks)
 			}
 		case 2:
-			if word {
-				n = decodeIndexWord2(&out[0], &d.table[0], &d.code[0], &d.literal[0], blocks)
+			if original {
+				n = decodeIndexOriginal2(&out[0], &d.table[0], &d.code[0], &d.literal[0], blocks)
 			} else {
 				n = decodeIndexEarly2(&out[0], &d.table[0], &d.code[0], &d.literal[0], blocks)
 			}
 		case 3:
-			if word {
-				n = decodeIndexWord3(&out[0], &d.table[0], &d.code[0], &d.literal[0], blocks)
+			if original {
+				n = decodeIndexOriginal3(&out[0], &d.table[0], &d.code[0], &d.literal[0], blocks)
 			} else {
 				n = decodeIndexEarly3(&out[0], &d.table[0], &d.code[0], &d.literal[0], blocks)
 			}
 		case 4:
-			if word {
-				n = decodeIndexWord4(&out[0], &d.table[0], &d.code[0], &d.literal[0], blocks)
+			if original {
+				n = decodeIndexOriginal4(&out[0], &d.table[0], &d.code[0], &d.literal[0], blocks)
 			} else {
 				n = decodeIndexEarly4(&out[0], &d.table[0], &d.code[0], &d.literal[0], blocks)
 			}
 		case 5:
-			if word {
-				n = decodeIndexWord5(&out[0], &d.table[0], &d.code[0], &d.literal[0], blocks)
+			if original {
+				n = decodeIndexOriginal5(&out[0], &d.table[0], &d.code[0], &d.literal[0], blocks)
 			} else {
 				n = decodeIndexEarly5(&out[0], &d.table[0], &d.code[0], &d.literal[0], blocks)
 			}
 		case 6:
-			if word {
-				n = decodeIndexWord6(&out[0], &d.table[0], &d.code[0], &d.literal[0], blocks)
+			if original {
+				n = decodeIndexOriginal6(&out[0], &d.table[0], &d.code[0], &d.literal[0], blocks)
 			} else {
 				n = decodeIndexEarly6(&out[0], &d.table[0], &d.code[0], &d.literal[0], blocks)
 			}
 		case 7:
-			if word {
-				n = decodeIndexWord7(&out[0], &d.table[0], &d.code[0], &d.literal[0], blocks)
+			if original {
+				n = decodeIndexOriginal7(&out[0], &d.table[0], &d.code[0], &d.literal[0], blocks)
 			} else {
 				n = decodeIndexEarly7(&out[0], &d.table[0], &d.code[0], &d.literal[0], blocks)
 			}
@@ -99,6 +99,6 @@ func (d *indexCursor) decodeRanks(out []int8, word bool) {
 		out = out[blocks*128:]
 	}
 	if len(out) > 0 {
-		d.decode(out)
+		d.decodeGo(out)
 	}
 }

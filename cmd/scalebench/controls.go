@@ -5,6 +5,7 @@ package main
 import "fmatrix/lowbit"
 
 func init() {
+	referenceIndex = (*lowbit.IndexedLeft).ReferenceIndex
 	controls = func(p *trial, l *lowbit.Left, s *lowbit.ScaledLeft) {
 		for _, method := range []struct {
 			name string

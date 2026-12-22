@@ -17,6 +17,7 @@ REFS = {
     "scvt": ("scaled", "qscaled", "bytes", "blas"),
     "qscaled": ("scaled", "bytes", "blas"),
     "bidx": ("bans4", "ans8", "balanced", "blas"),
+    "bidxword": ("bidx", "bidxrows", "bidxlocal", "bidxshared", "balanced", "bquad"),
     "bidxlocal": ("bidx","bidxrows","bans4","balanced","bquad","blas"),
     "bidxshared": ("bidxlocal","bidx","bidxrows","bans4","balanced","bquad","blas"),
     "bidxrows": ("bidx", "bans4", "balanced", "blas"),
@@ -33,7 +34,7 @@ def schedule(study):
     cases += [(name, k) for name in ("down0", "down11", "down23") for k in (4096, 4480)]
     cases.append(("mnist", 784))
     cases = [(name, k, g) for name, k in cases for g in (32, 512, k)]
-    if study not in ("scales", "scales-repeat","tables","tables-repeat"):
+    if study not in ("scales", "scales-repeat", "tables", "tables-repeat", "word", "word-repeat"):
         raise ValueError("unknown study")
     seed = 20270108 if study == "scales" else 20270109
     shuffle = seed if study == "scales" else seed + 1000
@@ -42,6 +43,10 @@ def schedule(study):
         seed = 20270122 if study == "tables" else 20270123
         shuffle = seed + 14000
         methods = "balanced,bidx,bidxrows,bidxlocal,bidxshared,bans4,bquad,qscaled,bytes,blas"
+    elif study.startswith("word"):
+        seed = 20270128 if study == "word" else 20270129
+        shuffle = seed + 19000
+        methods = "balanced,bidx,bidxword,bidxrows,bidxlocal,bidxshared,bquad"
     for w in range(4):
         copy = list(cases)
         random.Random(shuffle+w).shuffle(copy)
@@ -64,7 +69,7 @@ def base_storage(name, r, m, k, ng):
         left, right, sc = 4*units, 4*k, 0
     elif name == "bytes":
         left = units
-    elif name in ("bidx", "bidxrows","bidxlocal","bidxshared"):
+    elif name in ("bidx", "bidxword", "bidxrows", "bidxlocal", "bidxshared"):
         left, work = indexed(name[1:], r, m, k)
         left -= 4*m  # Scaled operators release the unneeded left row sums.
     elif name in ("bans4", "ans8"):
@@ -81,7 +86,7 @@ def base_storage(name, r, m, k, ng):
         raise ValueError("unknown method "+name)
     if name not in ("bans4", "ans8") and states:
         raise ValueError("unexpected entropy coding")
-    if name not in ("bidx", "bidxrows","bidxlocal","bidxshared") and (bits or r["row_order"] or int(r["exceptions"])):
+    if name not in ("bidx", "bidxword", "bidxrows", "bidxlocal", "bidxshared") and (bits or r["row_order"] or int(r["exceptions"])):
         raise ValueError("unexpected table or row permutation")
     return left+sc, right, work, sums, sc
 
@@ -123,6 +128,9 @@ def check(key, group):
         raise ValueError("larger after row search")
     if "bidxshared" in expected and int(expected["bidxshared"]["left_bytes"]) > int(expected["bidxlocal"]["left_bytes"]):
         raise ValueError("larger after sharing slots")
+    if "bidxword" in expected and any(expected["bidxword"][f]!=expected["bidx"][f]
+                                     for f in LAYOUT+("left_bytes","local_slots","scratch_bytes")):
+        raise ValueError("different layout for the rank algorithm")
     return m*k
 
 

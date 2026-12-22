@@ -314,6 +314,17 @@ func (p *SegmentedLeft) MulShort(dst []float32, x []int8, limit int) error {
 	return p.MulVec(dst, x)
 }
 
+// ReferenceIndex selects the original four-shift literal scan while
+// retaining exactly the same code, dictionary and row permutation.
+func (p *IndexedLeft) ReferenceIndex() *IndexedLeft {
+	if p.local || p.literal == nil {
+		return p
+	}
+	q := *p
+	q.originalScan = true
+	return &q
+}
+
 // MulRankIndex changes only the scan on vectors carrying literals.
 // It leaves dictionary choice, panel layout and the product unchanged.
 func (p *IndexedLeft) MulRankIndex(c []int32, b *Right, work []int8, word bool) error {

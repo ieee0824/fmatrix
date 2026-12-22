@@ -1,15 +1,16 @@
 package lowbit
 
 type indexCursor struct {
-	bits    int
-	table   []int8
-	code    []byte
-	literal []int8
-	local   bool
+	bits         int
+	table        []int8
+	code         []byte
+	literal      []int8
+	local        bool
+	originalScan bool
 }
 
 func (p *IndexedLeft) cursor() indexCursor {
-	return indexCursor{p.bits, p.table, p.code, p.literal, p.local}
+	return indexCursor{p.bits, p.table, p.code, p.literal, p.local, p.originalScan}
 }
 
 // Full blocks consist of eight code vectors, each containing sixteen
