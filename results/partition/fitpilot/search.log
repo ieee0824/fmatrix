@@ -1,0 +1,22 @@
+goos: darwin
+goarch: arm64
+pkg: fmatrix/blockquant
+cpu: Apple M2
+BenchmarkScaleSearch/16/sweep         	   28010	      3807 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScaleSearch/16/chord         	   72229	      1372 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScaleSearch/32/sweep         	   14062	      7668 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScaleSearch/32/chord         	   57121	      1884 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScaleSearch/64/sweep         	    7113	     14772 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScaleSearch/64/chord         	   38896	      2726 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScaleSearch/128/sweep        	    3584	     29050 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScaleSearch/128/chord        	   26618	      3986 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScaleSearch/256/sweep        	    1790	     58176 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScaleSearch/256/chord        	   18834	      5727 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScaleSearch/512/sweep        	     892	    118066 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScaleSearch/512/chord        	   13162	      8171 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScaleSearch/1280/sweep       	     368	    290170 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScaleSearch/1280/chord       	    7807	     13431 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScaleSearch/4096/sweep       	     100	    933650 ns/op	       0 B/op	       0 allocs/op
+BenchmarkScaleSearch/4096/chord       	    3556	     28627 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	fmatrix/blockquant	2.063s

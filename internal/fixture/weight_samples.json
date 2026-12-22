@@ -1,0 +1,51 @@
+{
+  "head": {
+    "tensor": "lm_head.weight",
+    "columns": 1280,
+    "offset": 25152,
+    "bytes": 983040,
+    "sha256": "214e6ce73ddbf27ccd001ed89fabdc6b0d862b9dacf22942131f3a72547d9f24"
+  },
+  "q0": {
+    "tensor": "model.layers.0.self_attn.q_proj.weight",
+    "columns": 1280,
+    "offset": 563639872,
+    "bytes": 983040,
+    "sha256": "226f83a32bf92716596ef513ac1b86bd3a7fb392ea360be981b3360cc2a4824a"
+  },
+  "down0": {
+    "tensor": "model.layers.0.mlp.down_proj.weight",
+    "columns": 4480,
+    "offset": 524315712,
+    "bytes": 3440640,
+    "sha256": "acadcdee58234d941924e813b0af1d94497d4b3965d5c36046fc55178fb64088"
+  },
+  "q11": {
+    "tensor": "model.layers.11.self_attn.q_proj.weight",
+    "columns": 1280,
+    "offset": 696365632,
+    "bytes": 983040,
+    "sha256": "389705505d027a983892b3b2cddd5d7dc524f04efa2ac5e95ffab8b0216aaeb2"
+  },
+  "down11": {
+    "tensor": "model.layers.11.mlp.down_proj.weight",
+    "columns": 4480,
+    "offset": 657041472,
+    "bytes": 3440640,
+    "sha256": "d3b9d65810afed92e1d5792f3e21d0578a1d2260a397ee4ac4ed8f88004aa325"
+  },
+  "q23": {
+    "tensor": "model.layers.23.self_attn.q_proj.weight",
+    "columns": 1280,
+    "offset": 1271510592,
+    "bytes": 983040,
+    "sha256": "727bad0393b4ade78d5a33d33751f27c6779f6edadb4573295e46bd3f426aec3"
+  },
+  "down23": {
+    "tensor": "model.layers.23.mlp.down_proj.weight",
+    "columns": 4480,
+    "offset": 1232186432,
+    "bytes": 3440640,
+    "sha256": "c9b91a44db709393036518a86c3c33b991f65c60805756fe83d5aa58b3242539"
+  }
+}

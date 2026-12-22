@@ -1,0 +1,4 @@
+case,seed,order_seed,span,radius,method,reference,pairs,time_ms,base_ms,speed,min,max,cpu_flagged,drift_flagged,clean,speed_clean,stable,speed_stable,thread_flagged,probe_us,verdict,ns_per_mac,input_bytes,scratch_bytes,products,restore_adds,max_abs,max_scaled,retained_bytes,route,fp_exact
+chess:1024x36x1024,20261223,18901,0,4,blas,blas,14,0.163176008,0.163176008,1,1,1,0,2,12,1,12,1,0,19.9734886,reference,,294912,0,37748736,0,0,0,294912,blas,
+chess:1024x36x1024,20261223,18901,0,4,select,blas,14,0.163122566,0.163176008,1.00081593,0.897771687,1.03140212,0,5,9,1.00070359,9,1.00070359,0,19.9734886,mixed,,294912,0,37748736,0,0,0,294912,blas,
+chess:1024x36x1024,20261223,18901,0,4,select-first,blas,14,0.166392031,0.163176008,0.980650152,0.877325776,0.98625885,2,4,9,0.980673448,9,0.980673448,0,19.9734886,mixed,,294912,0,37748736,0,0,0,294912,blas,

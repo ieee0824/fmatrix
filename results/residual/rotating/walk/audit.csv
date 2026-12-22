@@ -1,0 +1,2 @@
+suite,case,samples,elapsed_ms,process_med,thread_med,cpu_flags,thread_flags,drift_flags
+vector,walk:1024x1024x1@8,480,10913.7197,1.0000786,0.999416924,1,1,8

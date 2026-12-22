@@ -146,3 +146,42 @@ func TestSignTileEdges(t *testing.T) {
 		}
 	}
 }
+
+func TestBinaryWordStrips(t *testing.T) {
+	const m = 5
+	for _, k := range []int{96, 97, 127, 128, 129, 225, 256, 513, 1024, 1899, 1920, 3937, 3968, 3969, 4096} {
+		for _, n := range []int{3, 4, 5, 8, 11} {
+			a, b, c := make([]float32, m*k), make([]float32, k*n), make([]float32, m*n)
+			for i := range m {
+				for t := range k {
+					a[i*k+t] = 1
+					if i > 0 && (i*37+t*13)%31 < 9 {
+						a[i*k+t] = -1
+					}
+				}
+			}
+			for t := range k {
+				for j := range n {
+					b[t*n+j] = -1
+					if j > 0 && (t*3+j*7)%17 < 11 {
+						b[t*n+j] = 1
+					}
+				}
+			}
+			s, ok := PackSigns(a, b, m, k, n)
+			if !ok || s.Mixed() != 0 {
+				t.Fatal(k, n)
+			}
+			s.Mul(c)
+			for i, v := range c {
+				var want float32
+				for l := range k {
+					want += a[i/n*k+l] * b[l*n+i%n]
+				}
+				if v != want {
+					t.Fatal(k, n, i, v, want)
+				}
+			}
+		}
+	}
+}

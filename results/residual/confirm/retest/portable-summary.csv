@@ -1,0 +1,5 @@
+case,seed,order_seed,span,radius,method,reference,pairs,time_ms,base_ms,speed,min,max,cpu_flagged,drift_flagged,clean,speed_clean,stable,speed_stable,thread_flagged,probe_us,verdict,ns_per_mac,input_bytes,scratch_bytes,products,restore_adds,max_abs,max_scaled,retained_bytes,route,fp_exact
+step:512,20261223,19201,0,4,blas,blas,14,0.261102475,0.261102475,1,1,1,0,2,12,1,12,1,0,307.611,reference,,2097152,0,134217728,0,0,0,2097152,blas,
+step:512,20261223,19201,0,4,one,blas,14,0.196875153,0.261102475,1.33102978,0.980889401,1.42246284,0,7,7,1.33374746,7,1.33374746,0,307.611,mixed,,1060860,0,523776,261632,0,0,1060868,left,
+step:512,20261223,19201,0,4,select,blas,14,0.115605015,0.261102475,2.25999085,1.78455663,2.50484206,0,2,12,2.25999085,12,2.25999085,0,307.611,faster,,24632,64,2045,523264,0,0,24648,both,true
+step:512,20261223,19201,0,4,select-first,blas,14,0.285117118,0.261102475,0.916687123,0.651940283,0.961614545,0,6,8,0.91645764,8,0.91645764,0,307.611,slower,,24632,64,2045,523264,0,0,24648,both,true

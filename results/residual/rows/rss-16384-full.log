@@ -1,0 +1,20 @@
+norm2 step:16384 sinks 1.906571853824e+13 1.71533477707776e+14
+edges step:16384 sinks 65550 196614
+        1.91 real         1.82 user         0.09 sys
+          1082900480  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               66268  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                  65  signals received
+                   0  voluntary context switches
+                 667  involuntary context switches
+         26964546793  instructions retired
+          6019902310  cycles elapsed
+          1081689336  peak memory footprint
