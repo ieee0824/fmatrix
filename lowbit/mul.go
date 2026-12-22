@@ -9,9 +9,35 @@ func (a *Left) Mul(c []int32, b *Right) error {
 	if err := a.validate(c, b); err != nil {
 		return err
 	}
+	a.multiply(c, b)
+	return nil
+}
+
+func (a *Left) multiply(c []int32, b *Right) {
 	first := a.native(c, b)
 	if first < a.m {
 		a.portable(c, b, first)
+	}
+}
+
+// One scan for every right column, even if a complete decoded matrix
+// would not fit. The final panel alone can end inside a coding block.
+func (l Left) panels(c []int32, b *Right, work []int8, unit int, decode func([]int8)) error {
+	if err := l.validate(c, b); err != nil {
+		return err
+	}
+	if len(work) < unit {
+		return ErrWorkspace
+	}
+	stride := l.pitch * l.width
+	m, sums := l.m, l.sum
+	strips := min((m+7)/8, len(work)/unit*unit/stride)
+	for i := 0; i < m; i += l.m {
+		l.m = min(m-i, strips*8)
+		l.sum = sums[i : i+l.m]
+		l.data = work[:((l.m+7)/8)*stride]
+		decode(l.data)
+		l.multiply(c[i*b.n:(i+l.m)*b.n], b)
 	}
 	return nil
 }

@@ -2,8 +2,8 @@ package lowbit
 
 import "errors"
 
-// ErrWorkspace indicates that even one complete strip of eight rows
-// cannot be decoded into the supplied temporary slice.
+// ErrWorkspace indicates that the smallest panel cannot be decoded
+// into the supplied temporary slice.
 var ErrWorkspace = errors.New("lowbit: insufficient strip workspace")
 
 // EntropyLeft applies lossless rANS coding to packed bytes. It retains
@@ -64,30 +64,15 @@ func (e *EntropyLeft) Mul(c []int32, b *Right, work []int8) error {
 }
 
 func (e *EntropyLeft) multiply(c []int32, b *Right, work []int8, scalar bool) error {
-	l := Left{m: e.m, k: e.k, width: e.width, pitch: e.pitch}
-	if err := l.validate(c, b); err != nil {
-		return err
-	}
-	stride := e.WorkBytes()
-	strips := min((e.m+7)/8, len(work)/stride)
-	if strips == 0 {
-		return ErrWorkspace
-	}
+	l := Left{m: e.m, k: e.k, width: e.width, pitch: e.pitch, sum: e.sum}
 	d := e.cursor()
-	for i := 0; i < e.m; i += l.m {
-		l.m = min(e.m-i, strips*8)
-		l.sum = e.sum[i : i+l.m]
-		l.data = work[:((l.m+7)/8)*stride]
+	return l.panels(c, b, work, e.WorkBytes(), func(data []int8) {
 		if scalar {
-			d.decodeGo(l.data, &e.table)
+			d.decodeGo(data, &e.table)
 		} else {
-			d.decode(l.data, &e.table)
+			d.decode(data, &e.table)
 		}
-		if err := l.Mul(c[i*b.n:(i+l.m)*b.n], b); err != nil {
-			return err
-		}
-	}
-	return nil
+	})
 }
 
 // MulVec accepts a new signed byte vector without padding or a stored
