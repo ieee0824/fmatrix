@@ -9,7 +9,8 @@ arm="--target=arm-none-eabi -mcpu=arm1176jzf-s -mfpu=vfp -mfloat-abi=hard"
 case ${1:-residual} in
  residual) gen=gen; guest=check ;;
  segments) gen=segments; guest=segments ;;
- *) echo 'usage: run.sh [residual|segments]' >&2; exit 2 ;;
+ corners) gen=corners; guest=corners ;;
+ *) echo 'usage: run.sh [residual|segments|corners]' >&2; exit 2 ;;
 esac
 go run -buildvcs=false "./tools/armcheck/$gen" >"$out/data.bin"
 clang $arm -c tools/armcheck/start.S -o "$out/start.o"

@@ -14,7 +14,8 @@ def main():
     raw = (out / "data.bin").read_bytes()
     magic, size, count = struct.unpack_from("<3I", raw)
     segmented = magic == 0x31534d51
-    if not (segmented or magic == 0x31524d51) or size != len(raw):
+    corners = magic == 0x31434d51
+    if not (corners or segmented or magic == 0x31524d51) or size != len(raw):
         raise ValueError("bad fixture file")
     args = ["qemu-system-arm", "-M", "raspi0", "-accel", "tcg,thread=single",
             "-icount", "shift=3,align=off,sleep=off", "-display", "none",
@@ -45,6 +46,20 @@ def main():
             pos = 12
             for i in range(count):
                 length, output = struct.unpack_from("<2I", raw, pos)
+                if corners:
+                    record = raw[pos+8:pos+8+length]
+                    signature,m,k,n,za,zb = struct.unpack_from("<6I", record)
+                    crc, = struct.unpack_from("<I", record, length-4)
+                    if (signature != 0x31434d46 or crc != zlib.crc32(record[:-4])
+                            or length != 28+16*(za+zb) or output != m*n*8):
+                        raise ValueError(f"invalid corner case {i+1}")
+                    result = words(7)
+                    if result != (i+1,m,k,n,za,zb,0):
+                        raise AssertionError(f"case {i+1} failed: {result}")
+                    rows.append((i+1,m,k,n,za,zb,length,16*n,m*n))
+                    elements += m*n
+                    pos += 8+length+output
+                    continue
                 if segmented:
                     record = raw[pos+8:pos+8+length]
                     signature,m,k,b = struct.unpack_from("<4I", record)
@@ -80,6 +95,12 @@ def main():
                 proc.kill()
                 proc.wait()
     outcsv = csv.writer(sys.stdout, lineterminator="\n")
+    if corners:
+        print(f"{count} corner products verified, {elements} outputs", file=sys.stderr)
+        outcsv.writerow(("case","m","k","n","left_count","right_count",
+                         "file_bytes","work_bytes","checked"))
+        outcsv.writerows(rows)
+        return
     if segmented:
         print(f"{count} FMS1 matrices verified, {elements} outputs", file=sys.stderr)
         outcsv.writerow(("case","m","k","segments","vectors","file_bytes","checked"))
