@@ -17,6 +17,7 @@ type ScaledLeft struct {
 	group, groups int
 	scales        []float32
 	balanced      bool
+	quad          bool
 }
 
 // WithScales attaches row-major multipliers. The last group of each
@@ -173,7 +174,13 @@ func (s *ScaledLeft) separate(dst []float32, data, x []int8, sums []int32, scale
 			start := g * s.group
 			n := min(s.group, len(x)-start)
 			var dot [8]int32
-			if s.balanced {
+			if s.quad {
+				var correction int32
+				if !s.balanced {
+					correction = sums[g] << 3
+				}
+				dot = quadDot(strip, x[start:start+n], start, s.balanced, correction)
+			} else if s.balanced {
 				dot = balancedDot(strip, x[start:start+n], start)
 			} else if start%16 == 0 {
 				width := (n + 15) &^ 15

@@ -165,6 +165,14 @@ func (e *Extracted) WithScales(group int, scales []float32) (*ScaledControl, err
 	return &ScaledControl{base: s}, nil
 }
 
+func (p *ScaledControl) Quad() (*ScaledControl, error) {
+	s, err := p.base.Quad()
+	if err != nil {
+		return nil, err
+	}
+	return &ScaledControl{s}, nil
+}
+
 func (p *ScaledControl) Bytes() int64 { return p.base.Bytes() }
 
 func (p *ScaledControl) MulVec(dst []float32, x []int8) error {
@@ -182,7 +190,18 @@ func (p *ScaledControl) MulVec(dst []float32, x []int8) error {
 			start := g * s.group
 			n := min(s.group, l.k-start)
 			data := l.data[(i/8*l.pitch+start)*4:]
-			dot := scaledFour(data, x[start:start+n])
+			var dot [8]int32
+			if s.quad {
+				for j, v := range x[start : start+n] {
+					for r := range 4 {
+						b := data[j/4*16+4*r+j%4]
+						dot[r] += int32(b>>4) * int32(v)
+						dot[r+4] += int32((b<<4)>>4) * int32(v)
+					}
+				}
+			} else {
+				dot = scaledFour(data, x[start:start+n])
+			}
 			for r, v := range dot {
 				y[r] += float32(float32(v) * s.scales[i*s.groups+g*8+r])
 			}

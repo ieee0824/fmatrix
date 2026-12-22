@@ -6,10 +6,16 @@ import "fmatrix/lowbit"
 
 func init() {
 	controls = func(p *trial, l *lowbit.Left, s *lowbit.ScaledLeft) {
-		if p.wants("scaled") {
+		for _, name := range []string{"scaled", "qscaled"} {
+			if !p.wants(name) {
+				continue
+			}
 			a := must(l.Conventional())
 			c := must(a.WithScales(p.g, p.scales))
-			p.add("scaled", storage{left: c.Bytes(), right: int64(p.k)}, func(i int) error {
+			if name == "qscaled" {
+				c = must(c.Quad())
+			}
+			p.add(name, storage{left: c.Bytes(), right: int64(p.k)}, func(i int) error {
 				return c.MulVec(p.dst, p.vec(i))
 			}, nil)
 		}

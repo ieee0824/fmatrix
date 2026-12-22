@@ -13,7 +13,7 @@
  MOVD blocks+56(FP),R7; \
  MOVD last+64(FP),R8
 
-#define GROUP_BEGIN \
+#define GROUP_PAIR \
 strip: \
  MOVD R6,R9; \
  MOVD R2,R10; \
@@ -24,7 +24,10 @@ next: \
  CMP $1,R9; \
  CSEL EQ,R8,R7,R12; \
  VEOR V0.B16,V0.B16,V0.B16; \
- VEOR V1.B16,V1.B16,V1.B16; \
+ VEOR V1.B16,V1.B16,V1.B16
+
+#define GROUP_BEGIN \
+ GROUP_PAIR; \
  VEOR V2.B16,V2.B16,V2.B16; \
  VEOR V3.B16,V3.B16,V3.B16; \
  VEOR V4.B16,V4.B16,V4.B16; \

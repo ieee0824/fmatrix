@@ -152,6 +152,9 @@ func (data *input) setup(names []string) *trial {
 	l := must(lowbit.PackLeft(p.a, p.m, p.k, 4))
 	fixed := must(l.WithScales(p.g, p.scales))
 	p.pair("prefix", fixed, storage{})
+	if p.wants("quad") || p.wants("bquad") {
+		p.pair("quad", must(fixed.Quad()), storage{})
+	}
 	for _, w := range []int{4, 8} {
 		a := l
 		if w == 8 {
@@ -211,7 +214,7 @@ func (data *input) setup(names []string) *trial {
 
 func main() {
 	cases := flag.String("cases", "head:1280:32,q11:1280:512,down23:4480:4480", "source:columns:group list")
-	methods := flag.String("methods", "balanced,prefix,bytes,bidx,bidxrows,bans4,ans8", "also idx/idxrows/ans4, scaled/split with benchcontrol, blas with accelerate")
+	methods := flag.String("methods", "balanced,prefix,bytes,bidx,bidxrows,bans4,ans8", "also quad/bquad, idx/idxrows/ans4, scaled/qscaled/split with benchcontrol, blas with accelerate")
 	count := flag.Int("rights", 2, "distinct vectors per cycle")
 	seed := flag.Uint64("seed", 511, "input seed")
 	order := flag.Uint64("order", 939, "order seed")
