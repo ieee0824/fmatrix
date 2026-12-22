@@ -6,7 +6,7 @@
 |---|---|---|
 | FP32で縦・横に同じ値が続く | [残差の外積](docs/GENERAL.md)・[Goの例](residual/example_test.go) | [値を正確に戻せる条件](docs/RUNS.md)・[実測](docs/SINGLE.md) |
 | 基準値の周囲に例外がある | [状態と補正](docs/STATES.md) | [例外の数と速度の関係](docs/STATES_RESULTS.md) |
-| 縦の差をさらに横に引くと多くが0になる | [混合差分](docs/CORNER.md)・[Goの例](corner/example_test.go) | [位置が固まっている場合](docs/SPANS.md) |
+| 縦の差をさらに横に引くと多くが0になる | [混合差分](docs/CORNER.md)・[Goの例](corner/example_test.go) | [位置が固まっている場合](docs/SPANS.md)・[規模と前処理の実測](docs/CORNER_RESULTS.md) |
 | 1、2、4、8ビットの整数で保存し、1〜数列を掛ける | [桁をまとめた積](docs/LOWBIT.md)・[タイル](docs/TILES.md) | [毎回新しい右辺](docs/LOWBIT_RESULTS.md)・[BLASの配置を選んだ比較](docs/TILE_RESULTS.md) |
 | 格納済みの整数をさらに小さくする | [辞書](docs/INDEX.md)・[順位](docs/RANK.md)・[rANS](docs/ENTROPY.md) | [局所表と作業メモリ](docs/SHARED.md) |
 | 実数の重みを4ビットに近似してよい | [倍率](docs/SCALES.md)・[可変幅の分割](docs/BLOCKQUANT.md) | [行列誤差と保存量](docs/BLOCKQUANT_RESULTS.md)・[準備](docs/CHORD.md)・[積](docs/SHORT.md) |
@@ -19,6 +19,7 @@
 
 - [Apple M2の単一スレッド測定](docs/SINGLE.md)では、密でフルランクの段差4,096角について、2入力を128 MiBから約192.5 KiBに縮めました。出力の64 MiBは別です。Accelerate SGEMM比で準備後の積が49.72〜58.51倍、圧縮から初回の積までが21.75〜25.97倍でした。サイズ順を逆にした2回の中央値です。
 - 独立乱数、UCI Chess、MNISTでは同じ自動選択が圧縮を見送りました。密な計算に戻る費用や小行列で遅くなった場合も記録しています。**形状だけでは速度向上を予測できません。**
+- [縦と横で差を取る整数積](docs/CORNER_RESULTS.md)では、隣の値同士が常に異なる4,096角の合成行列で、準備後10.92倍、圧縮込み6.07倍でした。比較先は同じ整数の答えを返す倍精度BLASです。512角では準備後1.23倍、圧縮込み0.63倍でした。独立乱数では時間と保存量の両方が増えます。
 - [出力を行ごとに処理](docs/ROWS.md)できる場合、16,384角の段差を変化点から直接作り、全行の二乗和を求める試験で最大常駐量が1,032.73 MiBから7.67 MiBになりました。全出力を再度使う処理にはこの削減は適用できません。
 - [桁を詰めた整数の比較](docs/TILE_RESULTS.md)では、4,096角に2列を掛けると、BLASの11通りの呼び方から別の3巡で選んだ方式に対して5.20倍、同じ整数を8ビットで持つ方式に対して1.15倍でした。1,024角同士の積ではBLASの方が速く、4ビット側は0.28倍です。
 - [記事の行間隔の検証](docs/STRIDE.md)と[OSなしのQEMUでの検算](docs/ARM_CHECK.md)は別の試験です。今回はPCで計算時間を測りました。

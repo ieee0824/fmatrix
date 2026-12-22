@@ -1,6 +1,6 @@
 # 最初と最後の変化の間だけを個別に計算する
 
-[縦横の差分による積](CORNER.md) · [Goの実装](../corner/spans.go) · [検算](../corner/spans_test.go)
+[縦横の差分による積](CORNER.md) · [位置と速度の実測](CORNER_RESULTS.md) · [Goの実装](../corner/spans.go) · [検算](../corner/spans_test.go)
 
 これまでの式 $C=L_m(EHF)L_n^\top$ のまま、**各行の変化が内積方向の狭い範囲に集まる**場合に必要な計算を減らす。ここでは0始まりとし、$H_{uv}=k-\max(u,v)$。$E$ と $F$ はそれぞれ左右の混合差分である。重み付けのない通常の積を考える。
 
