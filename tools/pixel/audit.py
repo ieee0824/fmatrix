@@ -38,6 +38,9 @@ def check_case(series,tag):
              row["shape"]=="x".join(spec[x] for x in "mkn") and int(row["count"])==count and
              0<=int(row["different"])<=count and re.fullmatch("[0-9a-f]{8}",row["checksum"]) and
              re.fullmatch("[0-9a-f]{64}",row["sha256"]), tag+" verify "+name)
+        if series.ordered and tag not in ("before","after"):
+            need(row.get("ordered_fp32")=="1" and 0<=int(row["over_limit"])<=count,
+                 tag+" missing exact FP32 diagnostic")
         checks[name]=row
     need(set(checks)==set(plan),tag+" verification")
     with ap.open() as f:
@@ -58,8 +61,10 @@ def check_case(series,tag):
         need(all(r[k]==spec[k] for k in ("kind","m","k","n","version","reps","request_bytes","left_bytes","crc")),
              tag+" changed shape or payload "+name)
         us=int(r["device_us"])
+        ordered=series.ordered and tag not in ("before","after")
+        limit=2.0 if name.startswith(("w4","w8")) else 2e-5
         need(us>0 and int(r["reps"])>=1 and isfinite(float(r["max_error"])) and
-             0<=float(r["max_error"])<=(2.0 if name.startswith(("w4","w8")) else 2e-5),tag+" arithmetic or clock")
+             0<=float(r["max_error"]) and (ordered or float(r["max_error"])<=limit),tag+" arithmetic or clock")
         if j==-1:
             need(not any(r[k] for k in ["cycles","l1d_miss","overflow","midr"]),tag+" warm-up")
             continue
@@ -80,6 +85,10 @@ def check_case(series,tag):
             need(checks[name].get("integer_exact")=="1",tag+" exact quantized result")
     for group in (("w4-scalar","w4-pair","w4-pld"),("w8-scalar","w8-dual","w8-pair","w8-pld")):
         need(len({checks[m]["sha256"] for m in group if m in checks})<=1,tag+" quantized layouts disagree")
+    if series.ordered and tag not in ("before","after"):
+        need(len({r["over_limit"] for r in checks.values()})==1, "threshold counts disagree")
+        count = int(next(iter(checks.values()))["over_limit"])
+        print(f"{tag} ordered FP32 exact, FP64 gate failures={count}, diagnostic only",file=sys.stderr)
     return samples,checks,retries
 
 

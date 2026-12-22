@@ -169,6 +169,9 @@ func bench(p io.ReadWriter) error {
 		return err
 	}
 	capacity, slots, firstSlot := 0x7ffff8, 8, 0
+	if *verifyOrder && !*verifyLog {
+		return fmt.Errorf("-verify-ordered is diagnostic only and requires -verify-log")
+	}
 	if *pairedSlots {
 		if !*resident || *placement {
 			return fmt.Errorf("-resident16 requires resident mode without placement")
@@ -367,8 +370,11 @@ func bench(p io.ReadWriter) error {
 						}
 					}
 					var check comparison
+					var overLimit int
 					var err error
-					if quantizedMode(word(f.payload, 0)) {
+					if *verifyOrder {
+						check, overLimit, err = verifySequential(r, a, b, m, k, n)
+					} else if quantizedMode(word(f.payload, 0)) {
 						check, err = verifyProjection(r, problem{a, b, m, k, n, *span, *width}, word(f.payload, 0))
 					} else {
 						check, err = verifyAll(r, a, b, m, k, n)
@@ -385,7 +391,9 @@ func bench(p io.ReadWriter) error {
 						// Log SHA-256 and rolling sum in the same row-major order
 						// for all layouts. Timed replies still return the wire sum.
 						sum, suffix := f.sum, ""
-						if quantizedMode(word(f.payload, 0)) {
+						if *verifyOrder {
+							suffix = fmt.Sprintf(" ordered_fp32=1 over_limit=%d", overLimit)
+						} else if quantizedMode(word(f.payload, 0)) {
 							suffix = " integer_exact=1"
 						}
 						if panelResult(word(f.payload, 0)) {

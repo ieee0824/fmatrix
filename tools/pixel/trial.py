@@ -38,6 +38,7 @@ class Series:
     cases: dict
     target: int = 4000000
     seed: int = 4270
+    ordered: bool = False
 
     def paths(self, tag):
         base = Path("results") / self.name
@@ -64,6 +65,8 @@ class Series:
         if tag in ("before","after"):
             cmd += ["-kind","random","-seed","2111","-shapes","128"]
         else:
+            if self.ordered:
+                cmd.append("-verify-ordered")
             row = self.inputs()[tag]
             s = [int(row[k]) for k in "mkn"]
             count = s[0]*s[1]*s[2]
@@ -159,6 +162,8 @@ SERIES = {
     "grad":Series("pixel-grad","build/fmctl-v35",35,V35,"dev",6,GRADS,6000000,8509),
     "dwhead":Series("pixel-dwhead","build/fmctl-v35",35,V35,"dev",6,
                     {k:v for k,v in BIGGRADS.items() if k.startswith("dw-")},6000000,8541),
+    "dxtrace":Series("pixel-dxtrace","build/fmctl-order",35,V35,"dev",6,
+                     {k:v for k,v in BIGGRADS.items() if k.startswith("dx-")},6000000,8539,ordered=True),
     "outgrad":Series("pixel-outgrad","build/fmctl-v35",35,V35,"dev",6,BIGGRADS,6000000,8539),
     **{label:Series("pixel-"+label,"build/fmctl-v35",35,V35,"dev",6,
                     dict.fromkeys(cases,methods),6000000,8300+i*20)
