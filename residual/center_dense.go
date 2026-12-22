@@ -1,6 +1,9 @@
 package residual
 
-import "math"
+import (
+	"math"
+	"math/bits"
+)
 
 // TryCentered looks for a common row of A and column of B directly
 // in dense data. It verifies an optimal constant center at every inner
@@ -37,12 +40,14 @@ func TryCentered(a, b []float32, m, k, n int, budget Budget) (*StateProduct, boo
 		centers[t] = c
 	}
 	l.changes = len(s.data)
+	var width uint32
 	for i := range m {
 		l.split[i] = uint32(len(s.data))
 		if !s.row(a[i*k:(i+1)*k], centers, 0) {
 			return nil, false
 		}
 		l.offset[i+1] = uint32(len(s.data))
+		width = max(width, l.offset[i+1]-l.split[i])
 	}
 	// Count the actual exceptions after the scan. The initial zero
 	// votes once in the fixed-center problem.
@@ -82,10 +87,51 @@ func TryCentered(a, b []float32, m, k, n int, budget Budget) (*StateProduct, boo
 		}
 	}
 	q.entries = s.finish()
-	if !q.ProductGrid().Exact() && !q.PeakGrid().Exact() {
+	if !q.fixedGrid(width).Exact() && !q.ProductGrid().Exact() && !q.PeakGrid().Exact() {
 		return nil, false
 	}
 	return q, true
+}
+
+// Each intermediate uses at most one row of point corrections and
+// one persistent row. Each term meets at most one right center and
+// one right point at any particular column. Used only on fixed centers.
+func (q *StateProduct) fixedGrid(width uint32) Grid {
+	l := q.left
+	if q.products == 0 {
+		return Grid{}
+	}
+	ex, ey := 128, 128
+	c := largest(l.entries[:l.changes], &ex)
+	r := largest(l.entries[l.changes:], &ex)
+	b := largest(q.entries, &ey)
+	factor := 1
+	if q.updates > 0 && q.updates < len(q.entries) {
+		factor = 2
+	}
+	// Scaling binary32 by powers of two is exact in binary64 for
+	// this range. Before multiplication each coefficient is bounded
+	// by 2^24+1. Saturation cannot change a positive proof.
+	units := func(v float32, e int) uint64 {
+		return uint64(min(float64(over), math.Ldexp(float64(v), -e)))
+	}
+	a := uint64(l.changes)*units(c, ex) + uint64(width)*units(r, ex)
+	u := min(uint64(over), a) * units(b, ey) * uint64(factor)
+	return Grid{ex + ey, min(u, uint64(over))}
+}
+
+// Nonzero finite terms only. The implicit bit cannot affect the
+// trailing-zero count of a subnormal with nonzero mantissa.
+func largest(entries []entry, exponent *int) float32 {
+	low, high := *exponent, uint32(0)
+	for _, e := range entries {
+		u := math.Float32bits(e.x) & 0x7fffffff
+		z := bits.TrailingZeros32(u | 1<<23)
+		low = min(low, max(1, int(u>>23))-150+z)
+		high = max(high, u)
+	}
+	*exponent = low
+	return math.Float32frombits(high)
 }
 
 // Adjacent equal observations give a cheap candidate. With isolated

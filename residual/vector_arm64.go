@@ -62,32 +62,33 @@ func vectorInterval(dst, base []float32, rank []uint32, lo, width uint32, inside
 	return n
 }
 
+//go:noescape
+func rowMasks(dst *uint64, x, y *float32, n, repeat int)
+
 func (s *centerScan) blocks(x, ref []float32, c float32) (int, bool) {
-	n := len(x) &^ 15
+	n := len(x) &^ 63
 	j := 0
+	var buf [32]uint64
 	for j < n {
-		y, mode := &c, 2
+		y, repeat := &c, 1
 		if ref != nil {
-			y, mode = &ref[j], 0
+			y, repeat = &ref[j], 0
 		}
-		skip, mask := changed16(&x[j], y, n-j, mode)
-		j += skip
-		if mask == 0 {
-			break
-		}
-		for mask != 0 {
-			pos := bits.TrailingZeros64(mask)
-			index := j + (pos >> 2)
-			v := c
-			if ref != nil {
-				v = ref[index]
+		width := min(len(buf)*64, n-j)
+		rowMasks(&buf[0], &x[j], y, width, repeat)
+		for _, word := range buf[:width/64] {
+			for mask := ^word; mask != 0; mask &= mask - 1 {
+				index := j + bits.TrailingZeros64(mask)
+				v := c
+				if ref != nil {
+					v = ref[index]
+				}
+				if !s.change(index, x[index], v) {
+					return j, false
+				}
 			}
-			if !s.change(index, x[index], v) {
-				return j, false
-			}
-			mask &^= uint64(15) << pos
+			j += 64
 		}
-		j += 16
 	}
 	return j, true
 }

@@ -88,7 +88,6 @@ loop:
 // All comparisons are on bits. n is positive and a multiple of 16.
 // When y=x-1, constant runs require reading only x and the initial
 // predecessor. On a changed block, compare the real adjacent pairs.
-// Mode 2 keeps the original scalar at y for the whole range.
 TEXT ·changed16(SB), NOSPLIT, $0-48
  MOVD x+0(FP), R0
  MOVD y+8(FP), R1
@@ -115,8 +114,6 @@ constant:
  BNE constant
  B allEqual
 adjacentBlock:
- CMP $2,R3
- BEQ mask
  SUB $68,R0,R1
  VLD1 (R1),[V4.S4,V5.S4,V6.S4,V7.S4]
  VCMEQ V0.S4,V4.S4,V8.S4
@@ -156,3 +153,61 @@ mask:
  MOVD R4,skip+32(FP)
  MOVD R5,mask+40(FP)
  RET
+
+// Each bit records whether a word is identical in the two input
+// streams. Pairwise additions pack the comparison bytes in groups of
+// eight. No branch depends on the distribution of differences.
+#define MATCH16(V) \
+ VLD1.P 64(R1),[V0.S4,V1.S4,V2.S4,V3.S4]; \
+ VCMEQ V0.S4,V4.S4,V8.S4; \
+ VCMEQ V1.S4,V5.S4,V9.S4; \
+ VCMEQ V2.S4,V6.S4,V10.S4; \
+ VCMEQ V3.S4,V7.S4,V11.S4; \
+ VUZP1 V9.H8,V8.H8,V8.H8; \
+ VUZP1 V11.H8,V10.H8,V10.H8; \
+ VUZP1 V10.B16,V8.B16,V8.B16; \
+ VAND V8.B16,V12.B16,V.B16
+
+// n is positive and divisible by 64. When repeat != 0 only the
+// scalar pointed to by y is used.
+TEXT ·rowMasks(SB), NOSPLIT, $0-40
+ MOVD dst+0(FP), R0
+ MOVD x+8(FP), R1
+ MOVD y+16(FP), R2
+ MOVD n+24(FP), R3
+ MOVD repeat+32(FP), R4
+ MOVD $0x8040201008040201,R5
+ VMOV R5,V12.D2
+ CBZ R4,maskRefs
+ VLD1R (R2),[V4.S4]
+ VMOV V4.B16,V5.B16
+ VMOV V4.B16,V6.B16
+ VMOV V4.B16,V7.B16
+maskSingle:
+ MATCH16(V16)
+ MATCH16(V17)
+ MATCH16(V18)
+ MATCH16(V19)
+ B compact
+maskRefs:
+ VLD1.P 64(R2),[V4.S4,V5.S4,V6.S4,V7.S4]
+ MATCH16(V16)
+ VLD1.P 64(R2),[V4.S4,V5.S4,V6.S4,V7.S4]
+ MATCH16(V17)
+ VLD1.P 64(R2),[V4.S4,V5.S4,V6.S4,V7.S4]
+ MATCH16(V18)
+ VLD1.P 64(R2),[V4.S4,V5.S4,V6.S4,V7.S4]
+ MATCH16(V19)
+compact:
+ VADDP V17.B16,V16.B16,V16.B16
+ VADDP V19.B16,V18.B16,V18.B16
+ VADDP V18.B16,V16.B16,V16.B16
+ VADDP V16.B16,V16.B16,V16.B16
+ VST1.P [V16.B8],8(R0)
+ SUBS $64,R3
+ BEQ masksDone
+ CBZ R4,maskRefs
+ B maskSingle
+masksDone:
+ RET
+#undef MATCH16

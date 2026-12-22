@@ -2,6 +2,7 @@ package residual
 
 import (
 	"math"
+	"math/big"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -132,4 +133,63 @@ func TestCenterDeclines(t *testing.T) {
 	if _, ok := TryCentered(a, b, m, k, n, all); ok {
 		t.Fatal("uncertified product accepted")
 	}
+}
+
+func TestCenterRationals(t *testing.T) {
+	rng := rand.New(rand.NewPCG(6512, 87125))
+	exps := []int{-149, -147, -128, -60, -19, -4, 0, 2, 25, 63, 91, 121}
+	var accepted, easy int
+	for trial := range 1200 {
+		m, k, n := 5+rng.IntN(4), 1+rng.IntN(5), 5+rng.IntN(5)
+		a, b, c := make([]float32, m*k), make([]float32, k*n), make([]float32, m*n)
+		for side, x := range [][]float32{a, b} {
+			e := exps[rng.IntN(len(exps))]
+			for t := range k {
+				h, stride, start := m, k, t
+				if side == 1 {
+					h, stride, start = n, 1, t*n
+				}
+				if rng.IntN(7) == 0 {
+					e = exps[rng.IntN(len(exps))]
+				}
+				v := float32(math.Ldexp(float64(rng.IntN(23)-11), e))
+				for i := range h {
+					x[start+i*stride] = v
+				}
+				if rng.IntN(7) != 0 {
+					x[start+rng.IntN(h)*stride] = float32(math.Ldexp(float64(rng.IntN(23)-11), e))
+				}
+			}
+		}
+		q, ok := TryCentered(a, b, m, k, n, Budget{math.MaxInt64, math.MaxInt64})
+		if !ok {
+			continue
+		}
+		accepted++
+		var width uint32
+		for i, mid := range q.left.split {
+			width = max(width, q.left.offset[i+1]-mid)
+		}
+		if q.fixedGrid(width).Exact() {
+			easy++
+		}
+		q.Mul(c, make([]float32, q.WorkFloats()), nil)
+		for i, v := range c {
+			var sum big.Rat
+			for h := range k {
+				var x, y big.Rat
+				x.SetFloat64(float64(a[i/n*k+h]))
+				y.SetFloat64(float64(b[h*n+i%n]))
+				sum.Add(&sum, x.Mul(&x, &y))
+			}
+			got := new(big.Rat).SetFloat64(float64(v))
+			if got == nil || sum.Cmp(got) != 0 {
+				t.Fatal(trial, i, v, sum.String())
+			}
+		}
+	}
+	if easy < 200 {
+		t.Fatal("insufficient coverage", easy)
+	}
+	t.Log("exact", accepted, "fixed bound", easy)
 }
