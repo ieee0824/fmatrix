@@ -1,0 +1,5 @@
+go version go1.27.5 darwin/arm64
+darwin
+arm64
+25.5.0
+61469ff4a0d533fae14b8a2aa7c3b2a783bbff90

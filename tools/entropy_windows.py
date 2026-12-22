@@ -12,13 +12,19 @@ from single import collect, ratio_stats
 
 
 def experiment(study):
-    if study in ("lanes", "index"):
+    if study in ("lanes", "index", "index-check"):
         cases = [(d, s) for d in ("uniform", "bell", "narrow", "coupled", "adjacent")
                  for s in ("384x1280x1", "384x4096x1")]
         cases += [("bell", s) for s in ("64x256x1", "1024x1024x3",
                                         "1024x1024x16", "4096x4096x1")]
-        if study == "index":
+        if study in ("index", "index-check"):
             methods = "idx,idxrows,idx3,idx4,idx5,idx6,idx7,idxgo,ans4sixteen,ans8sixteen,prefix,bytes"
+            if study == "index-check":
+                cases = [("uniform", "384x1280x1"), ("bell", "384x1280x1"),
+                         ("narrow", "384x4096x1"), ("bell", "4096x4096x1"),
+                         ("bell", "64x256x1"), ("adjacent", "384x4096x1"),
+                         ("bell", "384x4096x1"), ("bell", "1024x1024x16")]
+                return 20270107, cases, methods
             return 20270106, cases, methods
         methods = "ans4,ans8,ans4wide,ans8wide,ans4sixteen,ans8sixteen,prefix,bytes"
         return 20270105, cases, methods
