@@ -13,6 +13,7 @@ import (
 	"strings"
 )
 
+var useChord = flag.Bool("chord", false, "use the bounded scale search in the product and preparation experiments")
 var prep = flag.String("prepare", "", "measure a comma-separated list of preparation methods instead of products")
 var apply = flag.Bool("apply", false, "also interleave multiplication timing with the specified preparations")
 
@@ -51,7 +52,7 @@ func (p *problem) factory(name string, plans map[string]*candidate) factory {
 	target := p.m / 8 * ((p.k + g - 1) / g)
 	fit := blockquant.MaxAbs
 	if strings.HasPrefix(name, "best") || strings.HasPrefix(name, "tight") {
-		fit = blockquant.LeastSquares
+		fit = p.solver
 	}
 	n := int64(4 * p.m * p.k)
 	switch name {
@@ -66,7 +67,7 @@ func (p *problem) factory(name string, plans map[string]*candidate) factory {
 		}}
 	case "fit", "peak":
 		if name == "fit" {
-			fit = blockquant.LeastSquares
+			fit = p.solver
 		}
 		return factory{plan: plans[name], input: n, build: func() operator {
 			u := must(blockquant.Partition(p.w, p.m, p.k, 16, target, fit))
@@ -75,7 +76,7 @@ func (p *problem) factory(name string, plans map[string]*candidate) factory {
 	case "match32", "match512", "tight32", "tight512":
 		return factory{plan: plans[name], input: n, build: func() operator {
 			bound := must(blockquant.Uniform(p.w, p.m, p.k, g, fit)).SquaredError
-			c := must(blockquant.Analyze(p.w, p.m, p.k, 16, target, blockquant.LeastSquares))
+			c := must(blockquant.Analyze(p.w, p.m, p.k, 16, target, p.solver))
 			return must(must(c.Within(bound)).Pack())
 		}}
 	default:

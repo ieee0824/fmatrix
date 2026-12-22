@@ -75,16 +75,19 @@ func TestPreparation(t *testing.T) {
 		w[j] = float32(rng.NormFloat64())
 	}
 	p := newProblem("test", w, m, k, 122, 2)
-	v := p.candidates()
 	names := []string{"fit", "peak", "match32", "match512", "tight32", "tight512", "read-fit", "read-match32"}
 	if conventional != nil {
 		names = append(names, "std32", "std512", "best32", "best512")
 	}
-	for _, name := range names {
-		f := p.factory(name, v)
-		p.verify(&f)
-		if f.alloc == 0 {
-			t.Fatal(name)
+	for _, solver := range []blockquant.Fit{blockquant.LeastSquares, blockquant.Chord} {
+		p.solver = solver
+		v := p.candidates()
+		for _, name := range names {
+			f := p.factory(name, v)
+			p.verify(&f)
+			if f.alloc == 0 {
+				t.Fatal(name)
+			}
 		}
 	}
 }

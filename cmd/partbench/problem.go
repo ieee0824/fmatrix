@@ -16,6 +16,7 @@ import (
 
 type problem struct {
 	label             string
+	solver            blockquant.Fit
 	m, k, count       int
 	w                 []float32
 	x                 []int8
@@ -33,7 +34,11 @@ func load(spec string, seed uint64, rights int) *problem {
 	if err != nil {
 		panic(err)
 	}
-	return newProblem(label, w, m, k, seed, rights)
+	p := newProblem(label, w, m, k, seed, rights)
+	if *useChord {
+		p.solver = blockquant.Chord
+	}
+	return p
 }
 
 func newProblem(label string, w []float32, m, k int, seed uint64, count int) *problem {
@@ -41,7 +46,7 @@ func newProblem(label string, w []float32, m, k int, seed uint64, count int) *pr
 		panic("bad dimensions")
 	}
 	r := rand.New(rand.NewPCG(seed, 0x98110))
-	p := &problem{label: label, m: m, k: k, count: count, w: w, x: make([]int8, k*count), raw: make([]float64, m*count)}
+	p := &problem{solver: blockquant.LeastSquares, label: label, m: m, k: k, count: count, w: w, x: make([]int8, k*count), raw: make([]float64, m*count)}
 	for i := range p.x {
 		p.x[i] = int8(r.Uint32())
 	}
@@ -150,7 +155,7 @@ func must[T any](v T, e error) T {
 
 func (p *problem) candidates() map[string]*candidate {
 	const peak = blockquant.MaxAbs
-	const fit = blockquant.LeastSquares
+	fit := p.solver
 	strips := p.m / 8
 	b := strips * ((p.k + 511) / 512)
 	plans := make(map[string]*candidate)
