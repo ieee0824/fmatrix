@@ -15,7 +15,7 @@ func TestAllRights(t *testing.T) {
 				names = append(names, "fresh")
 			}
 			if controls != nil && width == 4 {
-				names = append(names, "shift", "scaled", "expand")
+				names = append(names, "serial", "shift", "scaled", "expand")
 			}
 			if single.BLASBatch != nil {
 				names = append(names, "blas", "sgemm")

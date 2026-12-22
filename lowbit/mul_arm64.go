@@ -25,6 +25,17 @@ func vectorSum(x []int8) int32 {
 }
 
 func (a *Left) native(c []int32, b *Right) int {
+	return a.nativeGroup(c, b, 3)
+}
+
+func groupSize(remaining, limit int) int {
+	if limit > 1 && remaining == 4 {
+		return 2
+	}
+	return min(limit, remaining)
+}
+
+func (a *Left) nativeGroup(c []int32, b *Right, limit int) int {
 	if !HasDot() || a.m < 8 || b.width != 8 || (a.width != 4 && a.width != 8) {
 		return 0
 	}
@@ -42,13 +53,30 @@ func (a *Left) native(c []int32, b *Right) int {
 	for i := 0; i < rows; i += panel {
 		data := &a.data[(i/8)*a.width*a.pitch]
 		strips := min(rows-i, panel) / 8
-		for j := range b.n {
+		for j := 0; j < b.n; {
+			cols := groupSize(b.n-j, limit)
 			dst, x := &c[i*b.n+j], &b.data[j*b.pitch]
+			blocks, step := a.pitch/16, 4*b.n
 			if a.width == 4 {
-				dot4(dst, data, x, strips, a.pitch/16, 4*b.n, b.sum[j]<<3)
+				switch cols {
+				case 3:
+					stripPrefix3(dst, data, x, strips, blocks, step, &b.sum[j])
+				case 2:
+					stripPrefix2(dst, data, x, strips, blocks, step, &b.sum[j])
+				default:
+					dot4(dst, data, x, strips, blocks, step, b.sum[j]<<3)
+				}
 			} else {
-				dot8(dst, data, x, strips, a.pitch/16, 4*b.n)
+				switch cols {
+				case 3:
+					stripByte3(dst, data, x, strips, blocks, step)
+				case 2:
+					stripByte2(dst, data, x, strips, blocks, step)
+				default:
+					dot8(dst, data, x, strips, blocks, step)
+				}
 			}
+			j += cols
 		}
 	}
 	return rows

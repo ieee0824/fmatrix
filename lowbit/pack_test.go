@@ -137,6 +137,11 @@ func TestRangeGuard(t *testing.T) {
 }
 
 func TestReject(t *testing.T) {
+	var zero Left
+	var right Right
+	if zero.Mul(nil, &right) != ErrShape || zero.MulVec(nil, nil) != ErrShape || zero.Unpack(nil) != ErrShape || right.Unpack(nil) != ErrShape {
+		t.Fatal("zero value")
+	}
 	one := []int8{1}
 	for _, w := range []int{-8, 0, 3, 5, 6, 7, 9, 64} {
 		if _, err := PackLeft(one, 1, 1, w); err != ErrWidth {

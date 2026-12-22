@@ -6,11 +6,8 @@ import "math"
 // touching c. It checks k against the largest possible absolute
 // product given the two signed widths. No workspace is required.
 func (a *Left) Mul(c []int32, b *Right) error {
-	if a.k != b.k || a.m > math.MaxInt32/b.n || len(c) != a.m*b.n {
-		return ErrShape
-	}
-	if a.k > math.MaxInt32>>uint(a.width+b.width-2) {
-		return ErrRange
+	if err := a.validate(c, b); err != nil {
+		return err
 	}
 	first := a.native(c, b)
 	if first < a.m {
@@ -19,10 +16,20 @@ func (a *Left) Mul(c []int32, b *Right) error {
 	return nil
 }
 
+func (a *Left) validate(c []int32, b *Right) error {
+	if a.m == 0 || b.n == 0 || a.k != b.k || a.m > math.MaxInt32/b.n || len(c) != a.m*b.n {
+		return ErrShape
+	}
+	if a.k > math.MaxInt32>>uint(a.width+b.width-2) {
+		return ErrRange
+	}
+	return nil
+}
+
 // MulVec handles a fresh, unpacked signed byte vector x of length k.
 // The vector and its sum are never retained. No padding is required.
 func (a *Left) MulVec(c []int32, x []int8) error {
-	if len(x) != a.k || len(c) != a.m {
+	if a.m == 0 || len(x) != a.k || len(c) != a.m {
 		return ErrShape
 	}
 	if a.k > math.MaxInt32>>uint(a.width+6) {

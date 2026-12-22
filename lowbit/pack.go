@@ -4,6 +4,8 @@
 // Packed inputs are immutable and can be shared with disjoint outputs.
 package lowbit
 
+//go:generate go run ./internal/gen
+
 import (
 	"errors"
 	"math"
@@ -141,7 +143,7 @@ func digit(v int8, w, i int) int8 {
 
 // Unpack restores the original rows into a.
 func (l *Left) Unpack(a []int8) error {
-	if len(a) != l.m*l.k {
+	if l.m == 0 || len(a) != l.m*l.k {
 		return ErrShape
 	}
 	for i := range l.m {
@@ -156,7 +158,7 @@ func (l *Left) Unpack(a []int8) error {
 
 // Unpack restores the row-major right operand into b.
 func (r *Right) Unpack(b []int8) error {
-	if len(b) != r.k*r.n {
+	if r.n == 0 || len(b) != r.k*r.n {
 		return ErrShape
 	}
 	d := 8 / r.width
