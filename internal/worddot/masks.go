@@ -44,7 +44,17 @@ func PackMasks(a []int8, m, k, w, group int, minimize bool) (*Masks, error) {
 	if minimize && w == 4 && group > 1 {
 		t = newCatalog()
 	}
-	total, parts, err := s.scan(a, t, minimize, false)
+	var codes [256]uint32
+	if group == 4 && w < 4 {
+		codes = shortCodes(w, minimize)
+	}
+	scan := func(fill bool) (int, int, error) {
+		if group == 4 && w < 4 {
+			return s.scanShort(a, &codes, fill)
+		}
+		return s.scan(a, t, minimize, fill)
+	}
+	total, parts, err := scan(false)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +64,7 @@ func PackMasks(a []int8, m, k, w, group int, minimize bool) (*Masks, error) {
 	s.ends = make([]int32, m*panels)
 	s.cuts = make([]uint32, parts)
 	s.items = make([]uint16, total)
-	_, _, err = s.scan(a, t, minimize, true)
+	_, _, err = scan(true)
 	if err != nil {
 		return nil, err
 	}
