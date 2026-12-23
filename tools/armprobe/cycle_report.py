@@ -38,13 +38,13 @@ def read(stream):
     return cases
 
 
-def product_rows(suite, c, raw, detectors=False):
+def product_rows(suite, c, raw, detectors=False, shared=False):
     m, k, n = c.m, c.k, c.n
     oracle = ("floors" if c.flags == inputs.DESCRIPTORS else
               "scalar" if m*k*n <= 2**21 else "mask")
     base = dict(suite=suite, case=c.name, m=m, k=k, n=n, flags=c.flags, oracle=oracle)
     require(all(all(v == r[t] for t, v in base.items()) for r in raw.values()), "identity")
-    methods = [cycles.METHODS[i] for i in cycles.methods(c.flags, detectors)]
+    methods = [cycles.METHODS[i] for i in cycles.methods(c.flags, detectors, shared)]
     expected = {(s, "mul") for s in methods} | {(s, "prepare") for s in methods if s != "dense"}
     require(raw.keys() == expected, "unexpected phases")
     rows = []
@@ -57,7 +57,7 @@ def product_rows(suite, c, raw, detectors=False):
         allocated = prep["arena_B"] if prep else 0
         retained = mul["retained_B"]
         require(not mul["arena_B"] and retained <= allocated, "arena")
-        fallback = int(method in ("auto", "bitmap") and c.flags == inputs.DENSE)
+        fallback = int(method in ("auto", "bitmap", "fast") and c.flags == inputs.DENSE)
         require(mul["fallback"] == fallback, "wrong fallback")
         if prep:
             require(prep["fallback"] == fallback and retained == prep["retained_B"] and
@@ -67,13 +67,13 @@ def product_rows(suite, c, raw, detectors=False):
                     mul["dst_read_B"] >= out*k, "missing dense work")
         else:
             require(mul["dst_write_B"] == out and mul["dst_read_B"] == 0, "output")
-            if method == "bits" or fallback:
+            if method in {"bits", "words", "csa"} or fallback:
                 require(retained == bits, "mask size")
             elif method == "runs":
                 require(24*size <= retained <= (24+4*k)*size and retained % 8 == 0, "run size")
             else:
                 require(retained == 32*size, "pulse size")
-        if method == "bitmap":
+        if method in {"bitmap", "fast"}:
             require(allocated >= retained+4*((k+31)//32+1), "missing scratch")
         stage = "descriptor" if method in ("pulse", "floors") else "dense"
         before = prep["insns"] if prep else 0
@@ -88,16 +88,16 @@ def product_rows(suite, c, raw, detectors=False):
         yield r
 
 
-def render(path, suites=SUITES, detectors=False):
+def render(path, suites=SUITES, detectors=False, shared=False):
     with path.open(newline="") as f:
         raw = read(f)
-    expected = {(s, c.name): c for s in suites if not detectors or s != "cycle-virtual" for c in inputs.cases(s)}
+    expected = {(s, c.name): c for s in suites if not (detectors or shared) or s != "cycle-virtual" for c in inputs.cases(s)}
     require(raw.keys() == expected.keys(), "missing or unknown cases")
     out = io.StringIO()
     writer = None
     for key, c in expected.items():
         try:
-            for r in product_rows(key[0], c, raw[key], detectors):
+            for r in product_rows(key[0], c, raw[key], detectors, shared):
                 if writer is None:
                     writer = csv.DictWriter(out, list(r), lineterminator="\n")
                     writer.writeheader()
@@ -111,9 +111,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--dir", type=Path, default=DEFAULT)
-    parser.add_argument("--detectors", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--detectors", action="store_true")
+    mode.add_argument("--shared", action="store_true")
     args = parser.parse_args()
-    result = render(args.dir / "unified.csv", detectors=args.detectors)
+    result = render(args.dir / "unified.csv", detectors=args.detectors, shared=args.shared)
     if args.check:
         require(result.encode() == (args.dir / "summary.csv").read_bytes(), "stale cycle summary")
     else:
