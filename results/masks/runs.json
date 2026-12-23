@@ -1,0 +1,27 @@
+{
+  "initial.csv": {
+    "source": "8269b52",
+    "methods": "",
+    "products": {
+      "mask-public": 222,
+      "mask-edges": 210,
+      "mask-fill": 1008
+    },
+    "use": [
+      "mask-public",
+      "mask-edges",
+      "mask-fill"
+    ],
+    "complete": true
+  },
+  "quad.csv": {
+    "source": "239581b",
+    "methods": "sparse-pairs,basis4,distinct4,basis8,distinct8,unrolled-pairs",
+    "products": {
+      "mask-public": 108,
+      "mask-edges": 108
+    },
+    "use": [],
+    "complete": false
+  }
+}
