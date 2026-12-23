@@ -85,25 +85,30 @@ func TestSignedHalf(t *testing.T) {
 		if trial%100 == 1 {
 			ev[0].moment = math.MaxInt64
 		}
-		found := false
-		var first int64
-		for l := int64(c); l <= int64(k); l += 1 << d {
-			ok := true
-			for _, e := range ev {
-				y := (e.moment - l*e.value) >> d
-				if e.value != int64(int16(e.value)) || y != int64(int16(y)) {
-					ok = false
+		for _, split := range []bool{false, true} {
+			found := false
+			var first int64
+			for l := int64(c); l <= int64(k); l += 1 << d {
+				ok := true
+				for _, e := range ev {
+					if split && e.value == 0 {
+						continue
+					}
+					y := (e.moment - l*e.value) >> d
+					if e.value != int64(int16(e.value)) || y != int64(int16(y)) {
+						ok = false
+						break
+					}
+				}
+				if ok {
+					found = true
+					first = l
 					break
 				}
 			}
-			if ok {
-				found = true
-				first = l
-				break
+			if l, ok := signedHalf(ev, k, c, d, split); ok != found || ok && l != first {
+				t.Fatal(trial, ev, k, c, d, l, ok, first, found, split)
 			}
-		}
-		if l, ok := signedHalf(ev, k, c, d); ok != found || ok && l != first {
-			t.Fatal(trial, ev, k, c, d, l, ok, first, found)
 		}
 	}
 }

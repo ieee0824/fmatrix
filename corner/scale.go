@@ -69,10 +69,11 @@ func commonShear(events []change) (residue uint32, d uint8) {
 }
 
 // signedHalf returns a common lambda in [0,k] of the required residue
-// class making both v and (h-lambda*v)/2^d fit signed 16-bit words.
+// class making v and (h-lambda*v)/2^d fit signed 16-bit words.
+// When split is true, states with v=0 can use all 32 bits for h.
 // Only the folded states have to fit. The bound on h is checked before
 // adding a rounding term or negating h, including for negative levels.
-func signedHalf(events []change, k int, residue uint32, d uint8) (int64, bool) {
+func signedHalf(events []change, k int, residue uint32, d uint8, split bool) (int64, bool) {
 	lo, hi := int64(0), int64(k)
 	minH, maxH := int64(-32768)<<d, int64(32767)<<d
 	for i := range events {
@@ -82,7 +83,7 @@ func signedHalf(events []change, k int, residue uint32, d uint8) (int64, bool) {
 			return 0, false
 		}
 		if v == 0 {
-			if h < minH || h > maxH {
+			if !split && (h < minH || h > maxH) {
 				return 0, false
 			}
 			continue
