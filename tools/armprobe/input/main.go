@@ -229,6 +229,8 @@ func pilot() []pair {
 
 func cases(name string) []pair {
 	switch name {
+	case "controls":
+		return controls()
 	case "pilot":
 		return pilot()
 	case "limits":
