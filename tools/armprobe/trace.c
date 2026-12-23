@@ -13,9 +13,10 @@
 
 QEMU_PLUGIN_EXPORT int qemu_plugin_version = QEMU_PLUGIN_VERSION;
 static qemu_plugin_u64 instructions;
-static uint64_t begin_pc, end_pc;
+static uint64_t begin_pc, end_pc, pause_pc, resume_pc;
 static FILE *output;
-static bool active;
+static bool active, suspended;
+static uint64_t saved;
 
 // A cold, fully specified 4-way LRU data-cache model, 32 B lines,
 // write back, write allocate. The front of each set is most recent.
@@ -79,6 +80,7 @@ static void memory(unsigned cpu, qemu_plugin_meminfo_t info, uint64_t addr, void
 }
 
 static void marker(unsigned cpu, void *begin) {
+    if (suspended) abort();
     if (begin) {
         if (active) abort();
         memset(cache, 0, sizeof cache);
@@ -103,6 +105,22 @@ static void marker(unsigned cpu, void *begin) {
     }
 }
 
+// Verification may consume a transient output before the next slice
+// overwrites it. Keep the model cache and the memory counters intact.
+static void exclude(unsigned cpu, void *pause) {
+    if (pause) {
+        if (!active || suspended) abort();
+        saved = qemu_plugin_u64_get(instructions, cpu);
+        active = false;
+        suspended = true;
+    } else {
+        if (active || !suspended) abort();
+        qemu_plugin_u64_set(instructions, cpu, saved);
+        suspended = false;
+        active = true;
+    }
+}
+
 static void translate(struct qemu_plugin_tb *tb, void *data) {
     (void)data;
     size_t n = qemu_plugin_tb_n_insns(tb);
@@ -112,6 +130,9 @@ static void translate(struct qemu_plugin_tb *tb, void *data) {
         if (pc == begin_pc || pc == end_pc) {
             qemu_plugin_register_vcpu_insn_exec_cb(insn, marker, QEMU_PLUGIN_CB_NO_REGS,
                                                    pc == begin_pc ? &begin_pc : NULL);
+        } else if (pause_pc && (pc == pause_pc || pc == resume_pc)) {
+            qemu_plugin_register_vcpu_insn_exec_cb(insn, exclude, QEMU_PLUGIN_CB_NO_REGS,
+                                                   pc == pause_pc ? &pause_pc : NULL);
         } else {
             qemu_plugin_register_vcpu_insn_exec_inline_per_vcpu(
                 insn, QEMU_PLUGIN_INLINE_ADD_U64, instructions, 1);
@@ -124,13 +145,21 @@ static void translate(struct qemu_plugin_tb *tb, void *data) {
 QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id,
                                             const qemu_info_t *info,
                                             int argc, char **argv) {
-    if (argc != 3 || !info->system_emulation || info->system.smp_vcpus != 1 ||
+    if ((argc != 3 && argc != 5) || !info->system_emulation || info->system.smp_vcpus != 1 ||
         strcmp(info->target_name, "arm") != 0) return -1;
     if (strncmp(argv[0], "start=", 6) || strncmp(argv[1], "end=", 4) ||
         strncmp(argv[2], "out=", 4)) return -1;
     begin_pc = strtoull(argv[0] + 6, NULL, 16);
     end_pc = strtoull(argv[1] + 4, NULL, 16);
     if (!begin_pc || !end_pc || begin_pc == end_pc) return -1;
+    if (argc == 5) {
+        if (strncmp(argv[3], "pause=", 6) || strncmp(argv[4], "resume=", 7)) return -1;
+        pause_pc = strtoull(argv[3] + 6, NULL, 16);
+        resume_pc = strtoull(argv[4] + 7, NULL, 16);
+        if (!pause_pc || !resume_pc || pause_pc == resume_pc ||
+            pause_pc == begin_pc || pause_pc == end_pc ||
+            resume_pc == begin_pc || resume_pc == end_pc) return -1;
+    }
     output = fopen(argv[2] + 4, "wx");
     if (!output) return -1;
     fputs("insns,loads,stores,read_B,write_B,stack_read_B,stack_write_B,"

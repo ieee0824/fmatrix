@@ -62,10 +62,14 @@ def compile_guest(out, columns=False):
                     "-overlay", overlay, "-o", elf, "./tools/armprobe/guest"],
                    env=env, check=True, cwd=ROOT)
     syms = {f[2]: int(f[0], 16) for line in command("go", "tool", "nm", elf).splitlines()
-            if len(f := line.split()) == 3 and f[2] in ("main.start", "main.end", "runtime.end")}
+            if len(f := line.split()) == 3 and f[2] in ("main.start", "main.end", "runtime.end",
+                                                       "main.pause", "main.resume")}
     if syms["runtime.end"] >= 0x00800000:
         raise ValueError("guest overlaps stack")
-    return syms["main.start"], syms["main.end"]
+    markers = syms["main.start"], syms["main.end"]
+    if "main.pause" in syms or "main.resume" in syms:
+        markers += (syms["main.pause"], syms["main.resume"])
+    return markers
 
 
 def compile_plugin(out):
@@ -101,13 +105,15 @@ def validate(rows):
 
 
 def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3):
-    start, end = markers
+    start, end = markers[:2]
     stats = out / (name + ".csv")
     args = ["qemu-system-arm", "-M", "raspi0", "-accel", "tcg,thread=single",
             "-icount", f"shift={shift},align=off,sleep=off",
             "-display", "none", "-serial", "stdio", "-monitor", "none", "-nic", "none",
             "-device", f"loader,file={out/'bench.elf'},cpu-num=0",
             "-plugin", f"{out/'trace.so'},start={start:x},end={end:x},out={stats}"]
+    if len(markers) == 4:
+        args[-1] += f",pause={markers[2]:x},resume={markers[3]:x}"
     if payload is not None:
         args += ["-device", f"loader,file={payload},addr=0x06000000,force-raw=on"]
     with (out / (name+".log")).open("wb") as log, subprocess.Popen(
@@ -146,10 +152,18 @@ def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3):
     return rows
 
 
+def validate_exclusion(row):
+    if list(row.values()) != [4, 2, 0, 8, 0, 0, 0, 0, 0, 1, 0, 0, 0]:
+        raise AssertionError(f"verifier exclusion failed: {row}")
+
+
 if __name__ == "__main__":
     directory, pcs = build()
-    first = boot(directory, pcs, "a")
-    second = boot(directory, pcs, "b", shift=7)
-    if first != second or len(first) != 3:
+    payload = directory / "exclusion.bin"
+    payload.write_bytes(struct.pack("<4I", 0x31545041, 16, 0, 8))
+    first = boot(directory, pcs, "a", payload)
+    second = boot(directory, pcs, "b", payload, shift=7)
+    if first != second or len(first) != 4:
         raise AssertionError("calibration changed between boots")
+    validate_exclusion(first[3])
     print((directory / "a.csv").read_text(), end="")

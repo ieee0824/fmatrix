@@ -386,8 +386,11 @@ func cases() bool {
 	if header[0] == 0 {
 		return true
 	} // calibration only
-	if header[0] != wire.Magic || header[1] > wire.MaxInput || header[3] > 7 {
+	if header[0] != wire.Magic || header[1] > wire.MaxInput || header[3] > 8 {
 		return false
+	}
+	if header[3] == 8 {
+		return calibratedExclusion()
 	}
 	if header[3] >= 6 {
 		return repeat(header)
