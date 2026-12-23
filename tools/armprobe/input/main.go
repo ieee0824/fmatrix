@@ -29,14 +29,15 @@ type pair struct {
 }
 
 type info struct {
-	Name            string
-	M, K, N, ZA, ZB int
-	Source, Oracle  string
-	S, R, V         uint64
-	D               int
-	P, Rank         uint64
-	Changes         int
-	Methods         []int
+	Name                                 string
+	M, K, N, ZA, ZB                      int
+	Source, Oracle                       string
+	S, R, V                              uint64
+	D                                    int
+	P, Rank                              uint64
+	Changes                              int
+	Factor, Shear, Bits, Packed, Updates int
+	Methods                              []int
 }
 
 func must[T any](v T, err error) T {
@@ -124,6 +125,16 @@ func encode(buf *bytes.Buffer, p pair, include ...int) info {
 	if word, err := corner.PrepareWordSwitches(a, b); err == nil {
 		meta.Changes = word.Changes()
 		methods = append(methods, wire.Word, wire.WordAdd, wire.WordRun)
+	} else if err != corner.ErrWordRange {
+		panic(err)
+	}
+	if scaled, err := corner.PrepareScaledSwitches(a, b); err == nil {
+		scale := scaled.Info()
+		meta.Factor, meta.Shear, meta.Bits, meta.Updates = int(scale.TimeShift), int(scale.Shear), scale.ResidueBits, scale.Changes
+		if scale.Packed {
+			meta.Packed = 1
+		}
+		methods = append(methods, wire.Scaled, wire.ScaledGo, wire.Unpacked)
 	} else if err != corner.ErrWordRange {
 		panic(err)
 	}

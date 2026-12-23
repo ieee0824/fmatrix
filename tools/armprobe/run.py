@@ -50,6 +50,11 @@ def run_once(directory, markers, suite, manifest, order, timeout):
                     lo, hi = words(2)
                     if (hi << 32 | lo) != case["Rank"]:
                         raise AssertionError(f"{name}: wrong star count in {case['Name']}")
+                if label in ("scaled", "scaled-go", "unpacked"):
+                    expect = (case["Factor"], case["Shear"], case["Bits"],
+                              0 if label == "unpacked" else case["Packed"], case["Updates"])
+                    if words(5) != expect:
+                        raise AssertionError(f"{name}: representation mismatch in {case['Name']}")
                 add(label, "prepare", retained, work, arena)
                 add(label, "mul", retained, work, 0)
 

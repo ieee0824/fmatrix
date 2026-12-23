@@ -33,6 +33,9 @@ const (
 	Unit
 	WordAdd
 	WordRun
+	Scaled
+	ScaledGo
+	Unpacked
 	Methods
 )
 
@@ -41,4 +44,4 @@ const (
 	ReadB = 0xff02
 )
 
-var Names = [Methods]string{"degree", "span", "switch", "point", "position", "dense", "one-right", "one-left", "gaps", "rows", "stars", "overlap", "word", "gap-rows", "unit", "word-add", "word-run"}
+var Names = [Methods]string{"degree", "span", "switch", "point", "position", "dense", "one-right", "one-left", "gaps", "rows", "stars", "overlap", "word", "gap-rows", "unit", "word-add", "word-run", "scaled", "scaled-go", "unpacked"}

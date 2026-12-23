@@ -15,7 +15,7 @@ ROW = """method phase retained_B work_B arena_B insns loads stores read_B write_
          l1_dirty_evictions l1_dirty_end""".split()
 TEXT = {"suite", "case", "source", "oracle", "method", "phase"}
 RAW_GAPS = {"gaps", "gap-rows", "unit"}
-METHODS = set("""degree rows span switch point position stars overlap word word-run word-add
+METHODS = set("""degree rows span switch point position stars overlap word word-run word-add scaled scaled-go unpacked
                  dense one-left one-right""".split()) | RAW_GAPS
 
 
@@ -43,7 +43,8 @@ def counts(row):
 
 def group(stream):
     reader = csv.DictReader(stream)
-    headers = [KEYS + extra + ROW for extra in ([], ["p", "rank"], ["p", "rank", "changes"])]
+    headers = [KEYS + extra + ROW for extra in ([], ["p", "rank"], ["p", "rank", "changes"],
+                "p rank changes factor shear bits packed updates".split())]
     require(reader.fieldnames in headers, "wrong raw columns")
     cases = collections.defaultdict(dict)
     for line, r in enumerate(reader, 2):
@@ -73,6 +74,14 @@ def structural(row):
                 v <= min(3*row["p"], 4*row["rank"]), "intersection bound")
     if "changes" in row:
         require(row["changes"] <= a+b+m+n, "uncollapsed changes")
+    if "updates" in row:
+        require(row["factor"] <= 30 and 1 << row["factor"] <= k and row["shear"] <= k,
+                "invalid common scale")
+        require(row["bits"] in (0, 16, 32) and row["packed"] in (0, 1) and
+                (row["bits"] == 0) == (row["updates"] == 0) and
+                (row["bits"] != 16 or row["packed"] == 1) and
+                (row["bits"] != 0 or row["packed"] == 0) and row["updates"] <= a+b+m+n,
+                "invalid determinant encoding")
     require((row["source"], row["oracle"]) in {
         ("dense", "ikj"), ("dense", "suffix"), ("marks", "closed"), ("marks", "pairs")
     }, "source or oracle")
@@ -101,6 +110,14 @@ def product_rows(case):
             require(mul["work_B"] == 8*metadata["d"] and not mul["dst_read_B"], "position workspace")
         if method in {"word", "word-run", "word-add"} and "changes" in metadata:
             require(mul["retained_B"] == 12*metadata["changes"], "word storage")
+        if method in {"scaled", "scaled-go", "unpacked"}:
+            require("updates" in metadata, "missing scaled controls")
+            updates = metadata["updates"]
+            packed = method != "unpacked" and metadata["packed"]
+            terms = (8 if packed else 12) * updates
+            require(bool(updates) == bool(metadata["za"] and metadata["zb"]) and
+                    mul["work_B"] == (24*(m+n+4) if updates else 0) and
+                    mul["retained_B"]-terms in (0, m+n+2 if updates else 0), "scaled storage")
         if method in RAW_GAPS:
             require(metadata["suite"] == "gaps" and mul["retained_B"] == 4*(m+n), "raw gaps")
         if method in RAW_GAPS | {"dense", "one-left", "one-right"}:

@@ -85,6 +85,7 @@ func load(base uintptr, h []uint32, dense bool) (job, bool) {
 type metrics struct {
 	retained, work, arena uint32
 	rank                  uint64
+	scale                 corner.ScaleInfo
 }
 
 // All methods start at the same arena address for given A and B.
@@ -101,6 +102,7 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 	var stars *corner.StarPlan
 	var overlap *corner.OverlapPlan
 	var word *corner.WordSwitchPlan
+	var scaled *corner.ScaledSwitchPlan
 	var entries []corner.Entry
 	var bt []int32
 	var err error
@@ -146,6 +148,14 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 	case wire.Word, wire.WordAdd, wire.WordRun:
 		start()
 		word, err = corner.PrepareWordSwitches(a, b)
+		end()
+	case wire.Scaled, wire.ScaledGo:
+		start()
+		scaled, err = corner.PrepareScaledSwitches(a, b)
+		end()
+	case wire.Unpacked:
+		start()
+		scaled, err = corner.PrepareUnpackedSwitches(a, b)
 		end()
 	case wire.Right:
 		if j.x == nil || k > wire.MaxWork/8 {
@@ -194,6 +204,9 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		mem.retained = uint32(overlap.Bytes())
 	case wire.Word, wire.WordAdd, wire.WordRun:
 		mem.retained, mem.work = uint32(word.Bytes()), uint32(word.WorkBytes())
+	case wire.Scaled, wire.ScaledGo, wire.Unpacked:
+		mem.retained, mem.work = uint32(scaled.Bytes()), uint32(scaled.WorkBytes())
+		mem.scale = scaled.Info()
 	case wire.Dense:
 		mem.retained = uint32(4 * (len(j.x) + len(j.y)))
 	case wire.Right:
@@ -257,6 +270,17 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		case wire.WordRun:
 			start()
 			err = word.Mul(dst, slots)
+			end()
+		}
+	case wire.Scaled, wire.ScaledGo, wire.Unpacked:
+		slots := region[corner.ScaledSlot](workAddr, scaled.WorkLen())
+		if which == wire.ScaledGo {
+			start()
+			err = scaled.MulGo(dst, slots)
+			end()
+		} else {
+			start()
+			err = scaled.Mul(dst, slots)
 			end()
 		}
 	case wire.Dense:
@@ -350,6 +374,17 @@ func cases() bool {
 			if which == wire.Stars {
 				put(uint32(mem.rank))
 				put(uint32(mem.rank >> 32))
+			}
+			if which == wire.Scaled || which == wire.ScaledGo || which == wire.Unpacked {
+				put(uint32(mem.scale.TimeShift))
+				put(uint32(mem.scale.Shear))
+				put(uint32(mem.scale.ResidueBits))
+				if mem.scale.Packed {
+					put(1)
+				} else {
+					put(0)
+				}
+				put(uint32(mem.scale.Changes))
 			}
 			if bad != 0 {
 				return false
