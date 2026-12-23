@@ -16,22 +16,25 @@ var ErrSample = errors.New("corner: invalid rank sample or population")
 // Steps counts chain traversal only, saturating at MaxUint64.
 type RankSample struct {
 	Incidence
-	Draws, Optional, OddHeads int
-	Steps                     uint64
-	Census                    bool // StratifiedRank visited all centers exactly once
+	Draws, Optional int
+	OddHeads        int // odd runs charged to their first center
+	OddFollowers    int // BalancedRank charges the following center instead
+	Steps           uint64
+	Census          bool // StratifiedRank visited all centers exactly once
 }
 
 // Estimate is unbiased before floating-point rounding for independent
 // uniform draws in either design. RankBounds remains deterministic.
 func (s RankSample) Estimate() float64 {
+	penalty := uint64(s.Optional) + uint64(s.OddHeads) + uint64(s.OddFollowers)
 	if s.Census {
-		return float64(s.Left + s.Right - (uint64(s.Optional)+uint64(s.OddHeads))/2)
+		return float64(s.Left + s.Right - penalty/2)
 	}
 	if s.Draws == 0 {
 		return 0
 	}
 	h := float64(s.Left + s.Right)
-	return h * (1 - 0.5*(float64(s.Optional)+float64(s.OddHeads))/float64(s.Draws))
+	return h * (1 - 0.5*float64(penalty)/float64(s.Draws))
 }
 
 // Count just the latest opening in each opposite owner. Intervals
@@ -120,10 +123,19 @@ func (s *RankSample) record(c chainScore) {
 // changes and s samples the expected cost is O((z+s)log(z+s)+m+n)
 // with O(z+s+m+n) words. This is a diagnostic, never an approximate Mul.
 func SampleRank(a, b *Matrix, samples int, draw func(uint64) uint64) (RankSample, error) {
-	return sampleRank(a, b, samples, draw, false)
+	return sampleRank(a, b, samples, draw, uniformDesign)
 }
 
-func sampleRank(a, b *Matrix, samples int, draw func(uint64) uint64, stratify bool) (RankSample, error) {
+type rankDesign uint8
+
+const (
+	uniformDesign rankDesign = iota
+	stratifiedDesign
+	balancedDesign
+)
+
+func sampleRank(a, b *Matrix, samples int, draw func(uint64) uint64, design rankDesign) (RankSample, error) {
+	stratify := design != uniformDesign
 	var s RankSample
 	if err := compatible(a, b); err != nil {
 		return s, err
@@ -153,11 +165,20 @@ func sampleRank(a, b *Matrix, samples int, draw func(uint64) uint64, stratify bo
 	}
 	s.Census = stratify && tickets.count == h
 	l, r := linkIntervals(x, last), linkIntervals(y, last)
-	if tickets.current < s.Left {
-		selectCenters(x, xe, y, true, last, latestTree(tree[:len(y)]), &tickets, 0, func(i, j int) { s.record(scoreCenter(l, r, i, j, true)) })
-	}
-	if tickets.done < tickets.count {
-		selectCenters(y, ye, x, false, last, latestTree(tree[:len(x)]), &tickets, s.Left, func(i, j int) { s.record(scoreCenter(r, l, i, j, false)) })
+	if design == balancedDesign {
+		if tickets.current < s.Left {
+			selectFirst(x, xe, y, true, last, latestTree(tree[:len(x)]), &tickets, 0, func(i, j int) { s.recordBack(backwardScore(l, r, i, j, true)) })
+		}
+		if tickets.done < tickets.count {
+			selectFirst(y, ye, x, false, last, latestTree(tree[:len(y)]), &tickets, s.Left, func(i, j int) { s.recordBack(backwardScore(r, l, i, j, false)) })
+		}
+	} else {
+		if tickets.current < s.Left {
+			selectCenters(x, xe, y, true, last, latestTree(tree[:len(y)]), &tickets, 0, func(i, j int) { s.record(scoreCenter(l, r, i, j, true)) })
+		}
+		if tickets.done < tickets.count {
+			selectCenters(y, ye, x, false, last, latestTree(tree[:len(x)]), &tickets, s.Left, func(i, j int) { s.record(scoreCenter(r, l, i, j, false)) })
+		}
 	}
 	if tickets.bad || uint64(s.Draws) != tickets.count {
 		return RankSample{}, ErrSample

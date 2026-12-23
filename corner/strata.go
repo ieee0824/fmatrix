@@ -78,5 +78,5 @@ func makeTickets(h uint64, n int, draw func(uint64) uint64, stratify bool) (tick
 // Otherwise use independent uniform integer draws in [0,h), where h
 // is the center count supplied to draw. Additional space O(z+m+n).
 func StratifiedRank(a, b *Matrix, budget int, draw func(uint64) uint64) (RankSample, error) {
-	return sampleRank(a, b, budget, draw, true)
+	return sampleRank(a, b, budget, draw, stratifiedDesign)
 }
