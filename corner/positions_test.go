@@ -84,3 +84,20 @@ func TestPositionBounds(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestUnitPositionStorage(t *testing.T) {
+	const m, k, n = 7, 23, 5
+	x := []Entry{{0, 2, 1}, {3, 0, 1}, {6, 22, 1}}
+	y := []Entry{{0, 4, 1}, {4, 2, 1}, {4, 1, 1}}
+	a := mustPoint(t, m, k, x)
+	b := mustPoint(t, k, n, y)
+	verifyPositions(t, a, b, m, k, n, direct(dense(m, k, x), dense(k, n, y), m, k, n))
+	p, err := PreparePositions(a, b)
+	if err != nil || p.Bytes() != 8*m+4*n+4*2 || p.WorkLen() != 2 {
+		t.Fatal(err, p)
+	}
+	// Detect an extra unit in one row so that it is not overwritten.
+	x = append(x, Entry{0, 11, 1})
+	a = mustPoint(t, m, k, x)
+	verifyPositions(t, a, b, m, k, n, direct(dense(m, k, x), dense(k, n, y), m, k, n))
+}

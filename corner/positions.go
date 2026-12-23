@@ -14,6 +14,19 @@ type PositionPlan struct {
 	times   []int32
 	terms   []positionTerm
 	ends    []int // nil if each column has at most one term
+	units   []unitResponse
+	ranks   []int32 // one-based, zero denotes no mark
+}
+
+type unitResponse struct{ length, split int32 }
+
+func singleUnitRows(data []Entry) bool {
+	for i := range data {
+		if data[i].Value != 1 || i > 0 && data[i].Row == data[i-1].Row {
+			return false
+		}
+	}
+	return true
 }
 
 type positionRow struct {
@@ -47,6 +60,21 @@ func PreparePositions(a, b *Matrix) (*PositionPlan, error) {
 	}
 	p.times = make([]int32, 0, size)
 	one := slices.Max(ends) == 1
+	if one && unitEntries(b.data) && singleUnitRows(a.data) {
+		p.ranks = make([]int32, p.n)
+		for _, f := range b.data {
+			if len(p.times) == 0 || f.Row != p.times[len(p.times)-1] {
+				p.times = append(p.times, f.Row)
+			}
+			p.ranks[f.Col] = int32(len(p.times))
+		}
+		p.units = make([]unitResponse, p.m)
+		for _, e := range a.data {
+			at, _ := slices.BinarySearch(p.times, e.Col)
+			p.units[e.Row] = unitResponse{int32(p.k) - e.Col, int32(at)}
+		}
+		return p, nil
+	}
 	if one {
 		p.terms = make([]positionTerm, p.n)
 	} else {
@@ -98,7 +126,26 @@ func (p *PositionPlan) WorkLen() int { return len(p.times) }
 func (p *PositionPlan) Bytes() int64 {
 	return 16*int64(cap(p.left)) + int64(cap(p.rows))*int64(unsafe.Sizeof(positionRow{})) +
 		4*int64(cap(p.times)) + int64(cap(p.terms))*int64(unsafe.Sizeof(positionTerm{})) +
-		int64(cap(p.ends))*int64(unsafe.Sizeof(int(0)))
+		int64(cap(p.ends))*int64(unsafe.Sizeof(int(0))) +
+		8*int64(cap(p.units)) + 4*int64(cap(p.ranks))
+}
+
+func (p *PositionPlan) unitRow(x unitResponse, row, w []int64) {
+	if x.length > 0 {
+		for i := range w[:x.split] {
+			w[i] += int64(x.length)
+		}
+		for i, v := range p.times[x.split:] {
+			w[int(x.split)+i] += int64(int32(p.k) - v)
+		}
+	}
+	var acc int64
+	for j, id := range p.ranks {
+		if id != 0 {
+			acc += w[id-1]
+		}
+		row[j] = acc
+	}
 }
 
 func (p *PositionPlan) update(w []int64, r positionRow) {
@@ -171,12 +218,16 @@ func (p *PositionPlan) run(dst, w []int64, fn func(int, []int64) error) error {
 	clear(w)
 	rows := p.rows
 	for i := range p.m {
-		if len(rows) > 0 && int(p.left[rows[0].lo].Row) == i {
-			p.update(w, rows[0])
-			rows = rows[1:]
-		}
 		row := dst[:p.n:p.n]
-		p.emit(row, w)
+		if p.units != nil {
+			p.unitRow(p.units[i], row, w)
+		} else {
+			if len(rows) > 0 && int(p.left[rows[0].lo].Row) == i {
+				p.update(w, rows[0])
+				rows = rows[1:]
+			}
+			p.emit(row, w)
+		}
 		if fn == nil {
 			dst = dst[p.n:]
 		} else if err := fn(i, row); err != nil {
