@@ -17,9 +17,11 @@ METHODS = dict(B="bytes", P="byte-pairs", U="unrolled", Q="unrolled-pairs", L="l
                a="lut4", b="lut4-pairs", c="lut8", d="lut8-pairs",
                e="q32", f="q64", g="q96", i="band32", j="band64", k="band96", l="band-full",
                R="root", A="anchor", S="signed", D="dyadic", G="greedy",
-               F="first", M="median", H="budget", K="levels")
+               F="first", M="median", H="budget", K="levels",
+               C="csr", E="median4", I="budget4", J="levels4")
 LIMITS = dict(e=32, f=64, g=96, i=32, j=64, k=96)
 TREES = frozenset("RASDGFMHK")
+FOUR = frozenset("EIJ")
 
 
 def boundary(kind, m, k, rng):
@@ -74,6 +76,21 @@ class Case:
         rng = random.Random(91731 + (m << 22) + k*8 + w)
         if self.kind in ("at", "over", "levels", "outlier"):
             return boundary(self.kind, m, k, rng)
+        if self.kind in ("light", "wider"):
+            q = 512 >> w
+            pos, neg = {1: (0, 18), 2: (14, 14), 4: (7, 7)}[w]
+            if k % q:
+                raise ValueError("light panel")
+            a = []
+            for _ in range(m*(k//q)):
+                row = [1]*pos + [-1]*neg + [0]*(q-pos-neg)
+                if pos:
+                    row[0], row[pos] = limit-1, -limit
+                rng.shuffle(row)
+                a.extend(row)
+            r = 3 if self.kind == "light" else 13
+            x = [rng.randrange(-r, r+1)+11*(j % 7)-50 for _ in range(k) for j in range(n)]
+            return a, x
         a = [rng.randrange(-limit, limit) for _ in range(m*k)]
         rng = random.Random(5476 + k*29 + n)
         if self.kind == "edges":
@@ -112,7 +129,7 @@ class Case:
     def methods(self, selected):
         ids = [key for key, name in METHODS.items() if (not selected or name in selected)
                and (key != "V" or self.n == 1) and LIMITS.get(key, 0) < (512 >> self.w)
-               and (key not in TREES or self.n >= 3)]
+               and (key not in TREES or self.n >= 3) and (key not in FOUR or self.n >= 4)]
         if not ids:
             raise ValueError(f"no applicable methods in {self.name}")
         return ids
@@ -165,6 +182,9 @@ def suites(name):
     if name == "bounds":
         return [Case(4, m, k, 4, kind) for m in (32, 512, 2048) for k in (8, 256)
                 for kind in ("at", "over", "levels", "outlier")]
+    if name == "mass":
+        return [Case(w, m, 256, n, kind) for w in (1, 2, 4)
+                for m in (32, 512, 2048) for n in (4, 9) for kind in ("light", "wider")]
     raise ValueError(name)
 
 
@@ -186,7 +206,7 @@ def once(directory, pcs, suite, jobs, reverse, timeout):
                 retained, work, prepare, fresh, bad, together, split, tables = words(8)
                 if bad or (key != "L" and fresh):
                     raise AssertionError(f"{case.name} {key}, mismatch {bad}, arena {fresh}")
-                if (key in TREES) != bool(tables and together+split):
+                if (key in TREES | FOUR) != bool(tables and together+split):
                     raise AssertionError(f"{case.name} {key}, missing tree stats")
                 for phase, arena in (("left", prepare), ("fresh", fresh)):
                     rows.append(dict(suite=suite, case=case.name, kind=case.kind,

@@ -48,6 +48,7 @@ func (j *byteJob) execute(which uint32) bool {
 	m, k, n, w := j.m, j.k, j.n, j.w
 	var l *worddot.Planes
 	var a *lowbit.Left
+	var sparse *worddot.Sparse
 	var err error
 	var retained, size, group, lanes int
 	var stats worddot.TreeStats
@@ -75,7 +76,12 @@ func (j *byteJob) execute(which uint32) bool {
 			return false
 		}
 		retained = int(a.Bytes())
-	case 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l', 'R', 'A', 'S', 'D', 'G', 'F', 'M', 'H', 'K':
+	case 'C':
+		start()
+		sparse = worddot.SparseRows(j.a, m, k)
+		end()
+		retained = sparse.Bytes()
+	case 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l', 'R', 'A', 'S', 'D', 'G', 'F', 'M', 'H', 'K', 'I', 'J', 'E':
 		group, lanes = 4, 1
 		if which == 'c' || which == 'd' {
 			group = 8
@@ -95,9 +101,9 @@ func (j *byteJob) execute(which uint32) bool {
 				mode = worddot.Dyadic
 			case 'F':
 				mode = worddot.First
-			case 'M':
+			case 'M', 'E':
 				mode = worddot.Median
-			case 'H', 'K':
+			case 'H', 'K', 'I', 'J':
 				mode = worddot.Budget
 			}
 		}
@@ -112,11 +118,11 @@ func (j *byteJob) execute(which uint32) bool {
 				q = 96
 			}
 		}
-		if which == 'H' {
+		if which == 'H' || which == 'I' {
 			start()
 			l, err = worddot.PackBudget(j.a, m, k, w, q)
 			end()
-		} else if which == 'K' {
+		} else if which == 'K' || which == 'J' {
 			start()
 			l, err = worddot.PackLevels(j.a, m, k, w, q)
 			end()
@@ -175,6 +181,14 @@ func (j *byteJob) execute(which uint32) bool {
 	case 'V':
 		start()
 		err = a.MulVec(dst, j.x)
+		end()
+	case 'C':
+		start()
+		err = sparse.Mul(dst, j.x, n)
+		end()
+	case 'I', 'J', 'E':
+		start()
+		stats, err = l.MulFour(dst, j.x, n, mode, work)
 		end()
 	case 'R', 'A', 'S', 'D', 'G', 'F', 'M', 'H', 'K':
 		start()
