@@ -23,13 +23,29 @@ TEXT ·liftRow(SB),NOSPLIT|NOFRAME,$0-20
 	MOVW cut+16(FP), R4
 	MOVW $0,R7
 	MOVW $0,R8
+
+#define LIFT_WORD(label) \
+	MOVW.P 4(R2),R9; \
+	CMP R9,R4; \
+	SBC R11,R11,R11; \
+	ADD.S R9,R7; \
+	ADC R11,R8; \
+	ROW_END(label)
 wordlift:
-	MOVW.P 4(R2),R9
-	CMP R9,R4
-	SBC R11,R11,R11
-	ADD.S R9,R7
-	ADC R11,R8
-	ROW_END(wordlift)
+	LIFT_WORD(wordlift)
+
+// The incoming horizontal prefix is independent of the vertical
+// boundary. prev may be dst: ROW_END reads the old cell before writing.
+TEXT ·liftPart(SB),NOSPLIT|NOFRAME,$0-28
+	MOVW dst+0(FP), R0
+	MOVW prev+4(FP), R1
+	MOVW z+8(FP), R2
+	MOVW n+12(FP), R3
+	MOVW cut+16(FP), R4
+	MOVW initial_lo+20(FP), R7
+	MOVW initial_hi+24(FP), R8
+partlift:
+	LIFT_WORD(partlift)
 
 // For width 16 use UXTH R9,R9 after adding the bias.
 // For width 32, the preparation certificate admits ordinary signed

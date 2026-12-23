@@ -42,6 +42,10 @@ func (p PanelPlan) Visit(work []WordSlot, z []uint32, sums []int64, emit func(ro
 }
 
 func restoreSegment(row, prev []int64, z []uint32, bias uint32, initial int64) {
+	if nativeVisits && prev != nil {
+		liftPart(&row[0], &prev[0], &z[0], len(z), ^bias, initial)
+		return
+	}
 	for j, x := range z {
 		initial += int64(x+bias) - int64(bias)
 		v := initial

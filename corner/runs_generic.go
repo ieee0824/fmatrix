@@ -18,3 +18,7 @@ func scaleRun(dst *uint32, slots *ScaledSlot, first, at int, v, neg uint32) {
 
 func liftRuns(dst []int64, z []uint32, n int, bias uint32)   { panic("unreachable") }
 func (p *ScaledSwitchPlan) liftRuns(dst []int64, z []uint32) { panic("unreachable") }
+
+func liftPart(dst, prev *int64, z *uint32, n int, cut uint32, initial int64) {
+	panic("unreachable")
+}

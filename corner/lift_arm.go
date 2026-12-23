@@ -9,6 +9,9 @@ package corner
 func liftRow(dst, prev *int64, z *uint32, n int, cut uint32)
 
 //go:noescape
+func liftPart(dst, prev *int64, z *uint32, n int, cut uint32, initial int64)
+
+//go:noescape
 func liftSignedRow(dst, prev *int64, z *uint32, n int, bias, factor uint32, cols *uint8, bits int)
 
 func liftRuns(dst []int64, z []uint32, n int, bias uint32) {
