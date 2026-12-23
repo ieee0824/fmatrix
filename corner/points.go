@@ -2,6 +2,7 @@ package corner
 
 import (
 	"errors"
+	"math"
 	"unsafe"
 )
 
@@ -163,4 +164,43 @@ func (p *PointPlan) Visit(work []int64, fn func(int, []int64) error) error {
 		prev = row
 	}
 	return nil
+}
+
+// PrepareUnitSteps takes step positions directly. For 0 <= t < k,
+// A[i,t] counts u[0:i+1] <= t and B[t,j] counts v[0:j+1] <= t.
+// Each position must lie in [0,k]. A position at k adds no step.
+// Inputs may be discarded on return. Neither dense arrays nor
+// intermediate Entry slices are constructed.
+func PrepareUnitSteps(u, v []int32, k int) (*PointPlan, error) {
+	m, n := len(u), len(v)
+	if !valid(m, k) || !valid(k, n) {
+		return nil, ErrShape
+	}
+	x, a, err := unitLengths(u, int32(k))
+	if err != nil {
+		return nil, err
+	}
+	y, b, err := unitLengths(v, int32(k))
+	if err != nil {
+		return nil, err
+	}
+	if a > 0 && b > math.MaxInt64/a/int64(k) {
+		return nil, ErrRange
+	}
+	return &PointPlan{m: m, k: k, n: n, leftUnit: x, rightUnit: y}, nil
+}
+
+func unitLengths(src []int32, k int32) ([]int32, int64, error) {
+	lengths := make([]int32, len(src))
+	var count int64
+	for i, v := range src {
+		if v < 0 || v > k {
+			return nil, 0, ErrEntry
+		}
+		lengths[i] = k - v
+		if v < k {
+			count++
+		}
+	}
+	return lengths, count, nil
 }

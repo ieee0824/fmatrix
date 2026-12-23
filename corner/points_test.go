@@ -132,3 +132,45 @@ func mustPoint(t *testing.T, m, n int, list []Entry) *Matrix {
 	}
 	return a
 }
+
+func TestUnitSteps(t *testing.T) {
+	const k = 11
+	u := []int32{k, 1, 0, 4, k, 2}
+	v := []int32{2, k, 7, 0}
+	p, err := PrepareUnitSteps(u, v, k)
+	if err != nil || p.Bytes() != 4*int64(len(u)+len(v)) {
+		t.Fatal(p, err)
+	}
+	x := []Entry{{1, 1, 1}, {2, 0, 1}, {3, 4, 1}, {5, 2, 1}}
+	y := []Entry{{2, 0, 1}, {7, 2, 1}, {0, 3, 1}}
+	m, n := len(u), len(v)
+	want := direct(dense(m, k, x), dense(k, n, y), m, k, n)
+	clear(u)
+	clear(v)
+	got := make([]int64, len(want))
+	if p.Mul(got) != nil || !slices.Equal(want, got) {
+		t.Fatal(got, want)
+	}
+	if _, err := PrepareUnitSteps(nil, v, k); err != ErrShape {
+		t.Fatal(err)
+	}
+	if _, err := PrepareUnitSteps(u, v, 0); err != ErrShape {
+		t.Fatal(err)
+	}
+	if _, err := PrepareUnitSteps([]int32{-1}, v, k); err != ErrEntry {
+		t.Fatal(err)
+	}
+	if _, err := PrepareUnitSteps(u, []int32{k + 1}, k); err != ErrEntry {
+		t.Fatal(err)
+	}
+	big := make([]int32, 65537)
+	if _, err := PrepareUnitSteps(big, big, math.MaxInt32); err != ErrRange {
+		t.Fatal(err)
+	}
+	for i := range big {
+		big[i] = math.MaxInt32
+	}
+	if _, err := PrepareUnitSteps(big, big, math.MaxInt32); err != nil {
+		t.Fatal(err)
+	}
+}
