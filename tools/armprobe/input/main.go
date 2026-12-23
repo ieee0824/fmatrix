@@ -211,6 +211,10 @@ func cases(name string) []pair {
 	switch name {
 	case "pilot":
 		return pilot()
+	case "structure":
+		return structures(2, 3, 4)
+	case "large":
+		return structures(5)
 	}
 	panic("unknown suite " + name)
 }
