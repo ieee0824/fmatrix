@@ -146,6 +146,10 @@ $C_{ij}$ に現れる単項式で、左の行番号は $i$ 以下、右の列番
 
 単項式の組合せに制限を置く行列積の古典的な例に [Jerrum・Snir, §4.1](https://snir.cs.illinois.edu/listed/J7.pdf#page=12) がある。本稿の結論は上で定めた二つのモデルに限る。両辺の全ての高さを先読みし、不要な単項式が途中に現れても後で相殺できる一般の行列積について、同じ下界を示したわけではない。整数の桁詰めや特定の入力のみに起きる相殺も、この実数変数に関する議論の外である。
 
+### 制約を外したときの反例
+
+行列 $X,Y$ を両方とも2行2列とし、左の各行と右の各列に、長さ1の非ゼロ区間を2本ずつ置く。高さはそれぞれ独立とする。どの組でも $W_{ij}$ は2次の単位行列なので $\sum_{ij}\rho_{ij}=8$ である。ところが、全ての高さを初めから利用でき、途中で余分な項を作って後で消してよければ、[Strassen の Fact 1](https://deltadbu.github.io/UCAS_algorithm_course/Lectures/Lec5-Matrix-Multiplication-Strassen1969.pdf#page=2) により $Z=XY$ を7回の積で求められる。$C=L_m ZL_n^\top$ への復元は加算だけである。従って単に「最後に行順で書き出す」だけでは、入力到着の制約の代わりにならない。
+
 ## 先行研究から取り入れた点と調査の限界
 
 - **圧縮列の内積。** Abboud・Backurs・Bringmann・Künnemann の [Impossibility Results for Grammar-Compressed Linear Algebra, p.2](https://arxiv.org/pdf/2010.14181#page=2) は、ランレングス符号化（RLE）した2ベクトルの内積をその符号長の和に比例する1走査で計算できると説明する。本稿の問いは全行・全列の組を処理する際、毎回の走査を繰り返さずに済むかである。
