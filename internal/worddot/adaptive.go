@@ -11,11 +11,11 @@ type TreeStats struct {
 // group boundary. The last group of the whole product may be short.
 // Failure means even the first group cannot fit (or the fixed panel
 // does not fit). In that case the caller uses pairs for the full panel.
-func choose(x []int8, n, j, h, w, base, end int, mode Mode, adaptive bool) (tree, int, bool) {
+func choose(x []int8, n, j, h, w, base, end int, mode Mode, adaptive bool, caps budget) (tree, int, bool) {
 	var g graph
 	if !adaptive {
 		if mode >= First {
-			g.centered(x, n, j, h, base, end, mode)
+			g.centered(x, n, j, h, base, end, mode, w, caps)
 		} else {
 			g.extend(x, n, j, h, base, end, mode)
 		}
@@ -46,8 +46,8 @@ func (l *Planes) MulTree(dst []int32, x []int8, n, columns int, mode Mode, adapt
 	if l == nil || !valid(len(dst), l.m, n) || !valid(len(x), l.k, n) {
 		return stats, ErrShape
 	}
-	if l.banded || columns < 3 || columns > 4 || mode > Median || len(work) < l.WorkLen(8) ||
-		(mode >= First && (adaptive || l.sums == nil)) {
+	if l.banded || columns < 3 || columns > 4 || mode > Budget || len(work) < l.WorkLen(8) ||
+		(mode >= First && (adaptive || l.sums == nil)) || (mode == Budget && l.limits == nil) {
 		return stats, ErrLayout
 	}
 	for j := 0; j < n; j += columns {
@@ -55,7 +55,11 @@ func (l *Planes) MulTree(dst []int32, x []int8, n, columns int, mode Mode, adapt
 		for base := 0; base < l.k; {
 			end := min(base+l.panel, l.k)
 			if h > 2 {
-				tr, stop, ok := choose(x, n, j, h, l.w, base, end, mode, adaptive)
+				var caps budget
+				if mode == Budget {
+					caps = l.limits[base/l.panel]
+				}
+				tr, stop, ok := choose(x, n, j, h, l.w, base, end, mode, adaptive, caps)
 				if ok {
 					l.applyTree(dst, x, n, j, base, stop, &tr, work)
 					stats.Together++

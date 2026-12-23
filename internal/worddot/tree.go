@@ -7,6 +7,7 @@ import "math/bits"
 // the first column. Signed considers every parent and both signs.
 // Dyadic also takes out the largest common power of two per edge.
 // First and Median center residuals before Dyadic and use fixed row sums.
+// Budget also uses the two sign-specific mass bounds of the left panel.
 type Mode uint8
 
 const (
@@ -16,6 +17,7 @@ const (
 	Dyadic
 	First
 	Median
+	Budget
 )
 
 // One graph covers at most four columns and a virtual zero column.
@@ -100,6 +102,9 @@ func (g *graph) candidate(i, parent, w int, mode Mode) choice {
 	}
 	b := int32(1 << (w - 1))
 	low := -b*int32(s.pos>>factor) - (b-1)*int32(s.neg>>factor)
+	if mode == Budget {
+		low = -int32(s.neg >> factor)
+	}
 	return choice{cost, edge{child: i, parent: parent, sign: sign, factor: factor, low: low, center: s.center}}
 }
 
@@ -138,6 +143,9 @@ func (g *graph) selectTree(h, w int, mode Mode) tree {
 		}
 		c := offer[best]
 		width := bits.Len32(c.cost * ((1 << w) - 1))
+		if mode == Budget {
+			width = bits.Len32(c.cost)
+		}
 		e := c.edge
 		e.shift = uint(out.width)
 		e.mask = uint32(1)<<width - 1

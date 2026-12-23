@@ -22,7 +22,7 @@ func TestCenteredMinimax(t *testing.T) {
 				x[i] = int8(v%5 - 2)
 				v /= 5
 			}
-			s := centeredEdge(x, 1, 0, 0, k, 0, -1, 1, Median)
+			s := centeredEdge(x, 1, 0, 0, k, 0, -1, 1, Median, w, budget{})
 			cost, _ := s.width(Dyadic)
 			// Every integral offset in the data range and power of two.
 			best := math.MaxInt

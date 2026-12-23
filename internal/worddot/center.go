@@ -3,7 +3,15 @@ package worddot
 // PackCentered retains one row sum per fixed panel, in addition to the
 // bit planes. q*2^(w-1) <= 256, so the sum fits in a signed halfword.
 func PackCentered(a []int8, m, k, w, q int) (*Planes, error) {
-	if _, err := packedStride(len(a), m, k, w, q, true, 0); err != nil {
+	return packCentered(a, m, k, w, q, false)
+}
+
+func packCentered(a []int8, m, k, w, q int, limited bool) (*Planes, error) {
+	extra := 0
+	if limited {
+		extra = 4
+	}
+	if _, err := packedStride(len(a), m, k, w, q, true, extra); err != nil {
 		return nil, err
 	}
 	l, err := PackPanel(a, m, k, w, q, false)
@@ -12,11 +20,29 @@ func PackCentered(a []int8, m, k, w, q int) (*Planes, error) {
 	}
 	panels := (k + q - 1) / q
 	l.sums = make([]int16, m*panels)
+	if limited {
+		l.limits = make([]budget, panels)
+	}
 	for i := range m {
 		for p := range panels {
 			var sum int16
-			for _, x := range a[i*k+p*q : i*k+min((p+1)*q, k)] {
-				sum += int16(x)
+			row := a[i*k+p*q : i*k+min((p+1)*q, k)]
+			if limited {
+				var pos, neg uint16
+				for _, v := range row {
+					if v > 0 {
+						pos += uint16(v)
+					} else {
+						neg += uint16(-int16(v))
+					}
+				}
+				l.limits[p].pos = max(l.limits[p].pos, pos)
+				l.limits[p].neg = max(l.limits[p].neg, neg)
+				sum = int16(pos) - int16(neg)
+			} else {
+				for _, x := range row {
+					sum += int16(x)
+				}
 			}
 			l.sums[p*m+i] = sum
 		}
@@ -36,7 +62,7 @@ func edgeValue(x []int8, base, c, parent int, sign int32) int32 {
 
 // Only low bits of used matter. Subtracting any observed value gives
 // the same common power of two as subtracting the first observation.
-func centeredEdge(x []int8, n, j, lo, hi, c, parent int, sign int32, mode Mode) magnitude {
+func centeredEdge(x []int8, n, j, lo, hi, c, parent int, sign int32, mode Mode, w int, caps budget) magnitude {
 	first := edgeValue(x, lo*n+j, c, parent, sign)
 	if mode == First {
 		s := magnitude{center: first}
@@ -48,10 +74,11 @@ func centeredEdge(x []int8, n, j, lo, hi, c, parent int, sign int32, mode Mode) 
 	var hist [512]uint16
 	var total int32
 	var used uint32
-	low := first
+	low, high := first, first
 	for t := lo; t < hi; t++ {
 		r := edgeValue(x, t*n+j, c, parent, sign)
 		low = min(low, r)
+		high = max(high, r)
 		hist[r+256]++
 		total += r
 		used |= uint32(r - first)
@@ -61,6 +88,10 @@ func centeredEdge(x []int8, n, j, lo, hi, c, parent int, sign int32, mode Mode) 
 	for v := low; v < 256; v++ {
 		f := int32(hist[v+256])
 		if 2*(count+f) >= size {
+			if mode == Budget {
+				pos, neg := caps.bounds(&hist, low, v, high, w)
+				return magnitude{pos: pos, neg: neg, used: used, center: v}
+			}
 			below := count*v - sum
 			above := total - size*v + below
 			return magnitude{pos: uint32(above), neg: uint32(below), used: used, center: v}
@@ -71,13 +102,13 @@ func centeredEdge(x []int8, n, j, lo, hi, c, parent int, sign int32, mode Mode) 
 	panic("empty panel")
 }
 
-func (g *graph) centered(x []int8, n, j, h, lo, hi int, mode Mode) {
+func (g *graph) centered(x []int8, n, j, h, lo, hi int, mode Mode, w int, caps budget) {
 	for c := range h {
 		for p := -1; p < c; p++ {
 			d := &g[c+1][p+1]
-			d.minus = centeredEdge(x, n, j, lo, hi, c, p, 1, mode)
+			d.minus = centeredEdge(x, n, j, lo, hi, c, p, 1, mode, w, caps)
 			if p >= 0 {
-				d.plus = centeredEdge(x, n, j, lo, hi, c, p, -1, mode)
+				d.plus = centeredEdge(x, n, j, lo, hi, c, p, -1, mode, w, caps)
 			}
 		}
 	}
