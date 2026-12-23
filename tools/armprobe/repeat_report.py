@@ -16,6 +16,14 @@ RAW_LEFT = {"dense", "one-right", "table"}
 RAW_RIGHT = {"dense", "one-left"}
 HELD = {"one-left", "table", "position", "overlap", "stream"}
 BOTH = {"position", "overlap", "word-lift", "stream", "scaled"}
+PANELS = {"panel24": 24, "panel48": 48, "panel96": 96, "panel192": 192, "visit48": 48}
+
+
+def panel_size(count, owners, width):
+    if owners <= width:
+        return 16*(count + min(owners, count)), 16*(count + min(owners, count))
+    offsets = 4*((owners+width-1)//width)
+    return 16*count+offsets, 16*(count+min(owners, count))+offsets
 
 
 def read(stream):
@@ -53,7 +61,9 @@ def price(suite, inputs):
     require(0 < m < 2**31 and 0 < k < 2**31 and 0 < za <= m*k and
             source in ("marks", "dense"), "invalid left shape")
     methods = BOTH | (RAW_LEFT | RAW_RIGHT if source == "dense" else set())
-    expected = {("left", "input")} | {(x, "prepare-left") for x in methods & HELD}
+    panels = set(PANELS) if any(x in PANELS for x, _ in shared) else set()
+    methods |= panels
+    expected = {("left", "input")} | {(x, "prepare-left") for x in methods & (HELD | panels)}
     require(shared.keys() == expected, "fixed phases")
     fixed_keys = ("m", "k", "za", "source")
     for name, case in inputs.items():
@@ -66,8 +76,13 @@ def price(suite, inputs):
                     "left stream size")
             if source == "dense":
                 require(case["table", "prepare-left"]["retained_B"] == 8*m*k, "table size")
+            for method in panels:
+                lo, hi = panel_size(za, m, PANELS[method])
+                size = case[method, "prepare-left"]["retained_B"]
+                require(lo <= size <= hi and (size-lo) % 16 == 0, "left panel size")
             continue
         expected = {("right", "input"), ("stream", "prepare-right")}
+        expected.update((x, "prepare-right") for x in panels)
         expected.update((x, y) for x in methods for y in ("prepare", "mul"))
         require(case.keys() == expected, f"fresh phases {name}: {case.keys() ^ expected}")
         rhs = case["right", "input"]
@@ -83,10 +98,21 @@ def price(suite, inputs):
         for method in methods:
             p, q = (case[method, phase] for phase in ("prepare", "mul"))
             require(all(p[f] == q[f] for f in ("retained_B", "work_B")), "plan storage")
+            if method in panels:
+                width = PANELS[method]
+                lo, hi = panel_size(zb, n, width)
+                size = case[method, "prepare-right"]["retained_B"]
+                rows, cols = min(m, width), min(n, width)
+                work = 32*(rows+cols+2)+4*rows*cols
+                if method == "visit48":
+                    work += 8*(n+rows)
+                require(lo <= size <= hi and (size-lo) % 16 == 0 and not p["arena_B"] and
+                        p["retained_B"] == shared[method, "prepare-left"]["retained_B"] + size
+                        and p["work_B"] == work, "panel join")
     for method in sorted(methods):
         base = 0 if method in RAW_LEFT else lhs["insns"]
         left_bytes = 4*m*k if method in RAW_LEFT else lhs["retained_B"]
-        if method in HELD:
+        if method in HELD | panels:
             build = shared[method, "prepare-left"]
             base += build["insns"]
             left_bytes = build["retained_B"]
@@ -96,7 +122,7 @@ def price(suite, inputs):
             rhs = case["right", "input"]
             pre, mul = case[method, "prepare"], case[method, "mul"]
             prepare = pre["insns"]
-            if method == "stream":
+            if method == "stream" or method in panels:
                 prepare += case["stream", "prepare-right"]["insns"]
             read_b = 0 if method in RAW_RIGHT else rhs["insns"]
             fresh = read_b + prepare + mul["insns"]
