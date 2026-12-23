@@ -237,8 +237,20 @@ func wordMove(w []WordSlot, t, head, lists int, e *wordChange) {
 	x.value, x.moment, x.at = e.value, e.moment, t
 }
 
+type wordKernel int
+
+const (
+	wordSubtract wordKernel = iota
+	wordAccumulate
+	wordNative
+)
+
 // Mul writes the exact signed 64-bit product. Scratch can be reused.
 func (p *WordSwitchPlan) Mul(dst []int64, work []WordSlot) error {
+	return p.multiply(dst, work, wordNative)
+}
+
+func (p *WordSwitchPlan) multiply(dst []int64, work []WordSlot, kernel wordKernel) error {
 	if p == nil || !fits(len(dst), p.m, p.n) || len(work) < p.WorkLen() {
 		return ErrShape
 	}
@@ -270,9 +282,24 @@ func (p *WordSwitchPlan) Mul(dst []int64, work []WordSlot) error {
 				list = live
 			}
 			base, v, h, at := x.offset, x.value, x.moment, x.at
-			for j := w[head^1].next[list]; w[j].at > at; j = w[j].next[list] {
-				y := &w[j]
-				z[base+y.offset] += v*y.moment - h*y.value
+			j := w[head^1].next[list]
+			switch {
+			case nativeVisits && kernel == wordNative:
+				if w[j].at > at {
+					wordRun(&z[base], &w[0], j, list, at, v, -h)
+				}
+			case kernel == wordSubtract:
+				for ; w[j].at > at; j = w[j].next[list] {
+					y := &w[j]
+					z[base+y.offset] += v*y.moment - h*y.value
+				}
+			default:
+				neg := -h
+				for ; w[j].at > at; j = w[j].next[list] {
+					y := &w[j]
+					pos := base + y.offset
+					z[pos] = z[pos] + v*y.moment + neg*y.value
+				}
 			}
 		}
 		wordMove(w, i+1, head, p.lists, e)

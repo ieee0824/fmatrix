@@ -35,6 +35,11 @@ func verifyWord(t *testing.T, a, b *Matrix, want []int64) {
 			t.Fatal("bad word product", out, want)
 		}
 	}
+	for _, kernel := range []wordKernel{wordSubtract, wordAccumulate} {
+		if err := p.multiply(out, work, kernel); err != nil || !slices.Equal(out, want) {
+			t.Fatal("word loop", kernel, err, out, want)
+		}
+	}
 	if p.Mul(nil, work) != ErrShape || !empty && p.Mul(out, work[:p.WorkLen()-1]) != ErrShape {
 		t.Fatal("word shape check")
 	}
