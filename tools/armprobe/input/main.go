@@ -217,6 +217,12 @@ func cases(name string) []pair {
 		return []pair{waves(1024, 32, false), waves(1024, 32, true)}
 	case "big-tree":
 		return []pair{changeTree(5, false), changeTree(5, true)}
+	case "points":
+		return positions(64)
+	case "more-points":
+		return positions(512)
+	case "gaps":
+		return []pair{gaps(512, 300, 512, 8192), gaps(1024, 3600, 1024, 29917), gaps(1537, 3600, 773, 29917)}
 	}
 	panic("unknown suite " + name)
 }
