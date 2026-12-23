@@ -239,6 +239,9 @@ func pilot() []pair {
 }
 
 func cases(name string) []pair {
+	if strings.HasPrefix(name, "series-") {
+		return series(name)
+	}
 	switch name {
 	case "grid":
 		return grids()
