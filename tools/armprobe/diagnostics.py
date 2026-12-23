@@ -16,6 +16,7 @@ FIELDS = {
     "visits": ["method", "phase", "arena_B"] + IDENTITY + "h1 h2 u v vw".split(),
     "rank": IDENTITY + "phase arena_B h1 h2 draws optional odd steps".split(),
 }
+FIELDS["strata"] = FIELDS["rank"]
 TEXT = {"suite", "case", "phase", "method"}
 
 
@@ -81,9 +82,12 @@ def visits(rows):
     yield out
 
 
-def samples(rows):
+def samples(rows, paired=False):
     meta = identity(rows, [])
-    require(set(rows) == {"left", "right", "incidence", "sample256", "sample4096"}, "rank phases")
+    phases = {"left", "right", "incidence", "sample256", "sample4096"}
+    if paired:
+        phases.update(("strat256", "strat4096"))
+    require(set(rows) == phases, "rank phases")
     fields = ("draws", "optional", "odd", "steps")
     for side in ("left", "right", "incidence"):
         require(all(rows[side][k] == 0 for k in fields), "unexpected sample")
@@ -91,25 +95,31 @@ def samples(rows):
         require(not rows[side]["h1"] and not rows[side]["h2"], "early counts")
     check_bounds(rows["incidence"])
     prev = rows["incidence"]
-    for size in (256, 4096):
-        row = rows[f"sample{size}"]
-        require(all(row[k] == prev[k] for k in ("h1", "h2")), "changed center count")
-        require(all(row[k] >= prev[k] for k in fields), "changed sample prefix")
-        prev = row
-        n, a, b, w = [row[k] for k in fields]
-        require(n == (size if meta["p"] else 0) and 0 <= b <= a <= n and w >= b,
-                "invalid sample")
-        require(w <= n*2*meta["k"], "oversize walk")
-        h = row["h1"] + row["h2"]
-        estimate = Fraction(h*(2*n-a-b), 2*n) if n else Fraction(0)
-        rank = meta["rank"]
-        err = (estimate-rank)/rank if rank else Fraction(0)
-        yield dict(meta, h1=row["h1"], h2=row["h2"], requested=size, draws=n,
-                   optional=a, odd=b, steps=w, estimate_num=estimate.numerator,
-                   estimate_den=estimate.denominator, relative_error=f"{float(err):.9f}",
-                   incidence_insns=rows["incidence"]["insns"], sample_insns=row["insns"],
-                   sample_B=row["arena_B"], input_and_sample_B=sum(
-                       rows[k]["arena_B"] for k in ("left", "right"))+row["arena_B"])
+    for name in (("sample", "strat") if paired else ("sample",)):
+        for size in (256, 4096):
+            row = rows[f"{name}{size}"]
+            require(all(row[k] == prev[k] for k in ("h1", "h2")), "changed center count")
+            if name == "sample":
+                require(all(row[k] >= prev[k] for k in fields), "changed sample prefix")
+            prev = row
+            n, a, b, w = [row[k] for k in fields]
+            h = row["h1"] + row["h2"]
+            wanted = min(size, h) if name == "strat" else size if h else 0
+            require(n == wanted and 0 <= b <= a <= n and w >= b,
+                    "invalid sample")
+            require(w <= n*2*meta["k"], "oversize walk")
+            estimate = Fraction(h*(2*n-a-b), 2*n) if n else Fraction(0)
+            rank = meta["rank"]
+            if name == "strat" and h <= size:
+                require(estimate == rank and w == a, "invalid census")
+            err = (estimate-rank)/rank if rank else Fraction(0)
+            extra = dict(design=name) if paired else {}
+            yield dict(meta, **extra, h1=row["h1"], h2=row["h2"], requested=size, draws=n,
+                       optional=a, odd=b, steps=w, estimate_num=estimate.numerator,
+                       estimate_den=estimate.denominator, relative_error=f"{float(err):.9f}",
+                       incidence_insns=rows["incidence"]["insns"], sample_insns=row["insns"],
+                       sample_B=row["arena_B"], input_and_sample_B=sum(
+                           rows[k]["arena_B"] for k in ("left", "right"))+row["arena_B"])
 
 
 def render(path, kind):
@@ -117,7 +127,7 @@ def render(path, kind):
         cases = read(f, kind)
     out = io.StringIO()
     writer = None
-    fn = samples if kind == "rank" else visits
+    fn = visits if kind == "visits" else lambda rows: samples(rows, kind == "strata")
     for key, rows in sorted(cases.items()):
         try:
             for row in fn(rows):
