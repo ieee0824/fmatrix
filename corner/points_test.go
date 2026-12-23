@@ -93,3 +93,42 @@ func TestPointBounds(t *testing.T) {
 		t.Fatal("point errors")
 	}
 }
+
+func TestUnitPoints(t *testing.T) {
+	const m, k, n = 5, 8, 7
+	e := []Entry{{0, 3, 1}, {2, 0, 1}, {4, 7, 1}}
+	f := []Entry{{0, 1, 1}, {1, 0, 1}, {7, 5, 1}, {1, 6, 1}}
+	a, b := mustPoint(t, m, k, e), mustPoint(t, k, n, f)
+	want := direct(dense(m, k, e), dense(k, n, f), m, k, n)
+	p, err := PreparePoints(a, b)
+	if err != nil || p.Bytes() != 4*(m+n) {
+		t.Fatal(err, p)
+	}
+	got := make([]int64, m*n)
+	if p.Mul(got) != nil || !slices.Equal(got, want) {
+		t.Fatal(got, want)
+	}
+	if err := p.Visit(got[:n], func(i int, row []int64) error {
+		if !slices.Equal(row, want[i*n:i*n+n]) {
+			t.Fatal(i)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := PreparePoints(mustPoint(t, m, k, append(e, Entry{0, 0, 1})), b); err != ErrMultiple {
+		t.Fatal(err)
+	}
+	if _, err := PreparePoints(a, mustPoint(t, k, n, append(f, Entry{7, 1, 1}))); err != ErrMultiple {
+		t.Fatal(err)
+	}
+}
+
+func mustPoint(t *testing.T, m, n int, list []Entry) *Matrix {
+	t.Helper()
+	a, err := New(m, n, list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}

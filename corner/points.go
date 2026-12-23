@@ -17,8 +17,18 @@ type point struct {
 // PointPlan evaluates one signed step per row and column in output
 // order. A zero length represents an empty row or column.
 type PointPlan struct {
-	m, k, n     int
-	left, right []point
+	m, k, n             int
+	left, right         []point
+	leftUnit, rightUnit []int32
+}
+
+func unitEntries(data []Entry) bool {
+	for i := range data {
+		if data[i].Value != 1 {
+			return false
+		}
+	}
+	return true
 }
 
 // PreparePoints accepts at most one mark in each row of the left
@@ -32,6 +42,22 @@ func PreparePoints(a, b *Matrix) (*PointPlan, error) {
 		return nil, ErrMultiple
 	}
 	p := &PointPlan{m: a.m, k: a.n, n: b.n}
+	if unitEntries(a.data) && unitEntries(b.data) {
+		p.leftUnit, p.rightUnit = make([]int32, p.m), make([]int32, p.n)
+		for _, x := range a.data {
+			if p.leftUnit[x.Row] != 0 {
+				return nil, ErrMultiple
+			}
+			p.leftUnit[x.Row] = int32(p.k) - x.Col
+		}
+		for _, y := range b.data {
+			if p.rightUnit[y.Col] != 0 {
+				return nil, ErrMultiple
+			}
+			p.rightUnit[y.Col] = int32(p.k) - y.Row
+		}
+		return p, nil
+	}
 	p.left, p.right = make([]point, p.m), make([]point, p.n)
 	for _, v := range a.data {
 		if p.left[v.Row].length != 0 {
@@ -55,7 +81,8 @@ func (p *PointPlan) Dims() (m, k, n int) { return p.m, p.k, p.n }
 
 // Bytes counts the retained backing arrays, excluding output and work.
 func (p *PointPlan) Bytes() int64 {
-	return int64(cap(p.left)+cap(p.right)) * int64(unsafe.Sizeof(point{}))
+	return (int64(cap(p.left))+int64(cap(p.right)))*int64(unsafe.Sizeof(point{})) +
+		4*(int64(cap(p.leftUnit))+int64(cap(p.rightUnit)))
 }
 
 // Mul overwrites dst in one pass. The previous output row supplies
@@ -65,16 +92,34 @@ func (p *PointPlan) Mul(dst []int64) error {
 		return ErrShape
 	}
 	var prev []int64
-	for _, x := range p.left {
+	for i := range p.m {
 		row := dst[:p.n:p.n]
-		if prev == nil {
-			p.first(row, x)
-		} else {
-			p.row(row, prev, x)
-		}
+		p.emit(i, row, prev)
 		prev, dst = row, dst[p.n:]
 	}
 	return nil
+}
+
+func (p *PointPlan) emit(i int, dst, prev []int64) {
+	if p.leftUnit != nil {
+		x := p.leftUnit[i]
+		var acc int64
+		if prev == nil {
+			for j, y := range p.rightUnit {
+				acc += int64(min(x, y))
+				dst[j] = acc
+			}
+		} else {
+			for j, y := range p.rightUnit {
+				acc += int64(min(x, y))
+				dst[j] = prev[j] + acc
+			}
+		}
+	} else if prev == nil {
+		p.first(dst, p.left[i])
+	} else {
+		p.row(dst, prev, p.left[i])
+	}
 }
 
 // Take addresses here. Copying two five-word marks per column can
@@ -109,15 +154,13 @@ func (p *PointPlan) Visit(work []int64, fn func(int, []int64) error) error {
 		return ErrShape
 	}
 	row := work[:p.n:p.n]
-	for i, x := range p.left {
-		if i == 0 {
-			p.first(row, x)
-		} else {
-			p.row(row, row, x)
-		}
+	var prev []int64
+	for i := range p.m {
+		p.emit(i, row, prev)
 		if err := fn(i, row); err != nil {
 			return err
 		}
+		prev = row
 	}
 	return nil
 }
