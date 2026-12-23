@@ -49,11 +49,22 @@ func (p StreamPlan) Mul(dst []int64, work []WordSlot) error {
 		return nil
 	}
 	m, n := p.left.owners, p.right.owners
-	w := work[:p.WorkLen()]
-	initWords(w, m, n)
 	z := upperWords(dst)
+	mergeStreams(z, work[:p.WorkLen()], p.left.events, p.right.events, m, n, p.lists)
+	if nativeVisits {
+		liftRuns(dst, z, n, p.bias)
+	} else {
+		lift(dst, z, n, p.bias)
+	}
+	return nil
+}
+
+func mergeStreams(z []uint32, w []WordSlot, a, b []streamEvent, m, n, lists int) {
 	clear(z)
-	a, b := p.left.events, p.right.events
+	if len(a) == 0 || len(b) == 0 {
+		return
+	}
+	initWords(w, m, n)
 	for epoch := 1; len(a)|len(b) != 0; epoch++ {
 		if len(b) == 0 || len(a) != 0 && leftFirst(a[0], b[0]) {
 			stop := len(a)
@@ -63,7 +74,7 @@ func (p StreamPlan) Mul(dst []int64, work []WordSlot) error {
 					stop++
 				}
 			}
-			wordBlock(z, w, a[:stop], epoch, 0, 2, p.lists)
+			wordBlock(z, w, a[:stop], epoch, 0, 2, lists)
 			a = a[stop:]
 		} else {
 			stop := len(b)
@@ -73,14 +84,8 @@ func (p StreamPlan) Mul(dst []int64, work []WordSlot) error {
 					stop++
 				}
 			}
-			wordBlock(z, w, b[:stop], epoch, 1, 2+m, p.lists)
+			wordBlock(z, w, b[:stop], epoch, 1, 2+m, lists)
 			b = b[stop:]
 		}
 	}
-	if nativeVisits {
-		liftRuns(dst, z, n, p.bias)
-	} else {
-		lift(dst, z, n, p.bias)
-	}
-	return nil
 }
