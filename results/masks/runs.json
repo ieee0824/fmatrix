@@ -23,5 +23,15 @@
     },
     "use": [],
     "complete": false
+  },
+  "short.csv": {
+    "source": "898fdb2",
+    "methods": "sparse-pairs,basis4,distinct4,basis8,distinct8,unrolled-pairs",
+    "products": {
+      "mask-public": 108,
+      "mask-edges": 108
+    },
+    "use": [],
+    "complete": false
   }
 }
