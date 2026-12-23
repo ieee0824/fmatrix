@@ -1,0 +1,303 @@
+//go:build arm && armprobe
+
+package main
+
+import (
+	"unsafe"
+
+	"fmatrix/corner"
+	"fmatrix/internal/intproduct"
+	"fmatrix/tools/armprobe/wire"
+)
+
+const (
+	inputAddr  = 0x06000000
+	outputAddr = 0x0c000000
+	workAddr   = 0x0e000000
+)
+
+func region[T any](base uintptr, count int) []T {
+	return unsafe.Slice((*T)(unsafe.Pointer(base)), count)
+}
+
+type job struct {
+	m, k, n             int
+	a, b                *corner.Matrix
+	x, y, before, after []int32
+	want                []int64
+}
+
+func load(base uintptr, h []uint32, dense bool) (job, bool) {
+	m, k, n := int(h[1]), int(h[2]), int(h[3])
+	za, zb := int(h[4]), int(h[5])
+	j := job{m: m, k: k, n: n}
+	if m <= 0 || n <= 0 || k <= 0 || za < 0 || zb < 0 || m > (wire.MaxOutput/8-1)/n {
+		return j, false
+	}
+	pos := base + 32
+	for side := 0; side < 2; side++ {
+		r, c, z := m, k, za
+		if side != 0 {
+			r, c, z = k, n, zb
+		}
+		var a *corner.Matrix
+		var err error
+		before := allocated()
+		if dense {
+			if r > wire.MaxInput/4/c {
+				return j, false
+			}
+			src := region[int32](pos, r*c)
+			if side == 0 {
+				j.x = src
+			} else {
+				j.y = src
+			}
+			start()
+			a, err = corner.Pack(src, r, c)
+			end()
+			pos += uintptr(4 * r * c)
+		} else {
+			if z > wire.MaxInput/16 {
+				return j, false
+			}
+			src := region[corner.Entry](pos, z)
+			start()
+			a, err = corner.New(r, c, src)
+			end()
+			pos += uintptr(16 * z)
+		}
+		if err != nil || a.Count() != z {
+			return j, false
+		}
+		if side == 0 {
+			j.a = a
+		} else {
+			j.b = a
+		}
+		put(uint32(wire.ReadA + side))
+		put(uint32(a.Bytes()))
+		put(allocated() - before)
+	}
+	if h[7]&wire.TimeGaps != 0 {
+		j.before = region[int32](pos, m)
+		pos += uintptr(4 * m)
+		j.after = region[int32](pos, n)
+		pos += uintptr(4 * n)
+	}
+	if pos+uintptr(8*m*n) != base+uintptr(h[0]) {
+		return j, false
+	}
+	j.want = region[int64](pos, m*n)
+	return j, true
+}
+
+type metrics struct{ retained, work, arena uint32 }
+
+// All methods start at the same arena address for given A and B.
+// Output, work, packet processing and validation are outside allocation
+// and instruction counting. The reads/writes inside Mul are counted.
+func (j *job) execute(which int, dst []int64) (metrics, bool) {
+	m, k, n := j.m, j.k, j.n
+	a, b := j.a, j.b
+	var degree *corner.Plan
+	var span *corner.SpanPlan
+	var sw *corner.SwitchPlan
+	var point *corner.PointPlan
+	var pos *corner.PositionPlan
+	var entries []corner.Entry
+	var bt []int32
+	var err error
+	var mem metrics
+	lo := allocated()
+	switch which {
+	case wire.Degree:
+		start()
+		degree, err = corner.Prepare(a, b)
+		end()
+	case wire.Rows:
+		start()
+		degree, err = corner.PrepareRows(a, b)
+		end()
+	case wire.Span:
+		start()
+		span, err = corner.PrepareSpans(a, b)
+		end()
+	case wire.Switch:
+		start()
+		sw, err = corner.PrepareSwitches(a, b)
+		end()
+	case wire.Point:
+		start()
+		point, err = corner.PreparePoints(a, b)
+		end()
+	case wire.Position:
+		start()
+		pos, err = corner.PreparePositions(a, b)
+		end()
+	case wire.Right:
+		if j.x == nil || k > wire.MaxWork/8 {
+			return mem, false
+		}
+		start()
+		entries = b.Entries(nil)
+		end()
+	case wire.Left:
+		if j.y == nil || k > wire.MaxWork/8-m {
+			return mem, false
+		}
+		start()
+		entries = a.Entries(nil)
+		bt = make([]int32, len(j.y))
+		for t := range k {
+			for v := range n {
+				bt[v*k+t] = j.y[t*n+v]
+			}
+		}
+		end()
+	case wire.Dense, wire.Gap:
+		start()
+		end()
+	default:
+		return mem, false
+	}
+	if err != nil {
+		return mem, false
+	}
+	mem.arena = allocated() - lo
+	switch which {
+	case wire.Degree, wire.Rows:
+		mem.retained = uint32(degree.Bytes())
+	case wire.Span:
+		mem.retained, mem.work = uint32(span.Bytes()), uint32(span.WorkLen()*8)
+	case wire.Switch:
+		mem.retained, mem.work = uint32(sw.Bytes()), uint32(sw.WorkBytes())
+	case wire.Point:
+		mem.retained = uint32(point.Bytes())
+	case wire.Position:
+		mem.retained, mem.work = uint32(pos.Bytes()), uint32(pos.WorkLen()*8)
+	case wire.Dense:
+		mem.retained = uint32(4 * (len(j.x) + len(j.y)))
+	case wire.Right:
+		mem.retained, mem.work = uint32(4*len(j.x)+16*cap(entries)), uint32(8*k)
+	case wire.Left:
+		mem.retained, mem.work = uint32(4*cap(bt)+16*cap(entries)), uint32(8*(k+m))
+	case wire.Gap:
+		mem.retained = uint32(4 * (m + n))
+	}
+	if mem.work > wire.MaxWork {
+		return mem, false
+	}
+	buf := region[uint32](workAddr, int(mem.work/4)+1)
+	for i := range buf {
+		buf[i] = 0xa5a5a5a5
+	}
+	work := region[int64](workAddr, int(mem.work/8))
+	before := allocated()
+	switch which {
+	case wire.Degree, wire.Rows:
+		start()
+		err = degree.Mul(dst)
+		end()
+	case wire.Span:
+		start()
+		err = span.Mul(dst, work)
+		end()
+	case wire.Switch:
+		slots := region[corner.SwitchSlot](workAddr, sw.WorkLen())
+		start()
+		err = sw.Mul(dst, slots)
+		end()
+	case wire.Point:
+		start()
+		err = point.Mul(dst)
+		end()
+	case wire.Position:
+		start()
+		err = pos.Mul(dst, work)
+		end()
+	case wire.Dense:
+		start()
+		intproduct.Triple(dst, j.x, j.y, m, k, n)
+		end()
+	case wire.Right:
+		start()
+		intproduct.OneRight(dst, j.x, entries, work, k, n)
+		end()
+	case wire.Left:
+		start()
+		intproduct.OneLeft(dst, entries, bt, work, m, k, n)
+		end()
+	case wire.Gap:
+		start()
+		intproduct.Gaps(dst, j.before, j.after, k)
+		end()
+	}
+	return mem, err == nil && allocated() == before && buf[len(buf)-1] == 0xa5a5a5a5
+}
+
+func cases() bool {
+	header := region[uint32](inputAddr, 4)
+	if header[0] == 0 {
+		return true
+	} // calibration only
+	if header[0] != wire.Magic || header[1] > wire.MaxInput || header[3] > 1 {
+		return false
+	}
+	pos := uintptr(inputAddr + 16)
+	limit := uintptr(inputAddr + header[1])
+	for id := uint32(0); id < header[2]; id++ {
+		if pos+32 > limit {
+			return false
+		}
+		h := region[uint32](pos, 8)
+		if h[0] < 32 || h[0] > wire.MaxInput || pos+uintptr(h[0]) > limit || h[6] == 0 || h[6]>>wire.Methods != 0 {
+			return false
+		}
+		reset()
+		put(id + 1)
+		j, ok := load(pos, h, h[7]&wire.DenseInput != 0)
+		if !ok {
+			return false
+		}
+		dst := region[int64](outputAddr, len(j.want)+1)
+		last := len(j.want)
+		top := allocated()
+		for ix := range wire.Methods {
+			which := ix
+			if header[3] != 0 {
+				which = wire.Methods - ix - 1
+			}
+			if h[6]&(1<<which) == 0 {
+				continue
+			}
+			*(*uint32)(unsafe.Pointer(uintptr(cursor))) = arena + top
+			for i := range dst {
+				dst[i] = 0x051a051a051a051a
+			}
+			put(uint32(which + 1))
+			mem, ok := j.execute(which, dst[:last:last])
+			bad := uint32(0)
+			if !ok || dst[last] != 0x051a051a051a051a {
+				bad = 0xffffffff
+			}
+			for i, x := range j.want {
+				if dst[i] != x {
+					if bad == 0 {
+						bad = uint32(i + 1)
+					}
+					break
+				}
+			}
+			put(mem.retained)
+			put(mem.work)
+			put(mem.arena)
+			put(bad)
+			if bad != 0 {
+				return false
+			}
+		}
+		pos += uintptr(h[0])
+	}
+	return pos == limit
+}

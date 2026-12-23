@@ -4,8 +4,9 @@
 package main
 
 import (
-	"fmatrix/corner"
 	"unsafe"
+
+	"fmatrix/corner"
 )
 
 func put(x uint32)
@@ -30,7 +31,7 @@ func run() {
 	start()
 	end()
 	calibrate()
-	if !smoke() {
+	if !smoke() || !cases() {
 		put(0)
 		return
 	}
