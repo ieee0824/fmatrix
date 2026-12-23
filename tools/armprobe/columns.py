@@ -2,6 +2,10 @@
 import argparse
 import csv
 from dataclasses import dataclass
+import functools
+import gzip
+import hashlib
+from pathlib import Path
 import random
 import struct
 import sys
@@ -22,6 +26,46 @@ METHODS = dict(B="bytes", P="byte-pairs", U="unrolled", Q="unrolled-pairs", L="l
 LIMITS = dict(e=32, f=64, g=96, i=32, j=64, k=96)
 TREES = frozenset("RASDGFMHK")
 FOUR = frozenset("EIJX")
+
+
+@functools.lru_cache(maxsize=2)
+def public_rows(kind):
+    root = Path(__file__).resolve().parents[2] / "build"
+    if kind == "mnist":
+        data = (root / "t10k-images-idx3-ubyte.gz").read_bytes()
+        if hashlib.sha256(data).hexdigest() != "8d422c7b0a1c1c79245a5bcf07fe86e33eeafee792b84584aec276f5a2dbc4e6":
+            raise ValueError("unexpected MNIST test image checksum")
+        raw = gzip.decompress(data)
+        if len(raw) != 16+10000*784 or struct.unpack_from(">4I", raw) != (2051, 10000, 28, 28):
+            raise ValueError("invalid MNIST test images")
+        return tuple(raw[i:i+784] for i in range(16, len(raw), 784))
+    if kind != "chess":
+        raise ValueError(kind)
+    data = (root / "kr-vs-kp.data").read_bytes()
+    if hashlib.sha256(data).hexdigest() != "70a5540902b4063d3977d3e820ac5b9fe5624eb5d93709eee5d50d7a94fca205":
+        raise ValueError("unexpected chess checksum")
+    domains = ["ft"] * 36
+    domains[12], domains[14], domains[35] = "gl", "bnw", "nt"
+    rows = []
+    for row in csv.reader(data.decode("ascii").rstrip().splitlines()):
+        if len(row) != 37 or any(len(x) != 1 for x in row[:36]):
+            raise ValueError("invalid chess row")
+        rows.append(tuple(2*d.index(v)//(len(d)-1)-1 for d, v in zip(domains, row)))
+    if len(rows) != 3196:
+        raise ValueError("incomplete chess data")
+    return tuple(rows)
+
+
+def public_pair(rows, kind, w, m, k, n):
+    if min(m, k, n) < 1 or m+n > len(rows) or k != len(rows[0]):
+        raise ValueError("public rows must be disjoint and use all features")
+    a = [v for row in rows[:m] for v in row]
+    x = [v for group in zip(*rows[-n:]) for v in group]
+    if kind == "chess" and w == 2:
+        return a, x
+    if kind != "mnist" or w not in (1, 2, 4):
+        raise ValueError("unsupported source or width")
+    return [-((v*(1 << (w-1))+127)//255) for v in a], [v-128 for v in x]
 
 
 def boundary(kind, m, k, rng):
@@ -75,6 +119,8 @@ class Case:
         m, k, n, w = self.m, self.k, self.n, self.w
         limit = 1 << (w-1)
         rng = random.Random(91731 + (m << 22) + k*8 + w)
+        if self.kind in ("chess", "mnist"):
+            return public_pair(public_rows(self.kind), self.kind, w, m, k, n)
         if self.kind in ("at", "over", "levels", "outlier", "tied"):
             return boundary(self.kind, m, k, rng)
         if self.kind in ("light", "wider"):
@@ -157,6 +203,10 @@ class Case:
 
 
 def suites(name):
+    if name == "public":
+        return ([Case(2, m, 36, n, "chess") for m in (64, 2048) for n in (1, 4, 8)] +
+                [Case(w, m, 784, n, "mnist") for w in (1, 2, 4)
+                 for m in (128, 1024) for n in (1, 4)])
     if name == "edges":
         return [Case(w, 7, (512 >> w)+d, n, "edges")
                 for w in (1, 2, 4) for d, n in ((-1, 1), (0, 2), (1, 3))]
