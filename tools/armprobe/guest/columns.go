@@ -73,7 +73,7 @@ func (j *byteJob) execute(which uint32) bool {
 			return false
 		}
 		retained = int(a.Bytes())
-	case 'a', 'b', 'c', 'd':
+	case 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l':
 		group, lanes = 4, 1
 		if which == 'c' || which == 'd' {
 			group = 8
@@ -81,8 +81,20 @@ func (j *byteJob) execute(which uint32) bool {
 		if which == 'b' || which == 'd' {
 			lanes = 2
 		}
+		q := worddot.PanelLen(w)
+		if which >= 'e' {
+			group, lanes = 8, 2
+			switch which {
+			case 'e', 'i':
+				q = 32
+			case 'f', 'j':
+				q = 64
+			case 'g', 'k':
+				q = 96
+			}
+		}
 		start()
-		l, err = worddot.Pack(j.a, m, k, w)
+		l, err = worddot.PackPanel(j.a, m, k, w, q, which >= 'i')
 		end()
 		if err != nil {
 			return false

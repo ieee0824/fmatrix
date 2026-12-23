@@ -14,7 +14,9 @@ else:
 
 
 METHODS = dict(B="bytes", P="byte-pairs", U="unrolled", Q="unrolled-pairs", L="lowbit", V="vector",
-               a="lut4", b="lut4-pairs", c="lut8", d="lut8-pairs")
+               a="lut4", b="lut4-pairs", c="lut8", d="lut8-pairs",
+               e="q32", f="q64", g="q96", i="band32", j="band64", k="band96", l="band-full")
+LIMITS = dict(e=32, f=64, g=96, i=32, j=64, k=96)
 
 
 @dataclass(frozen=True)
@@ -54,7 +56,7 @@ class Case:
 
     def methods(self, selected):
         ids = [key for key, name in METHODS.items() if (not selected or name in selected)
-               and (key != "V" or self.n == 1)]
+               and (key != "V" or self.n == 1) and LIMITS.get(key, 0) < (512 >> self.w)]
         if not ids:
             raise ValueError(f"no applicable methods in {self.name}")
         return ids
@@ -91,6 +93,9 @@ def suites(name):
         return [Case(w, 257, 521, n) for w in (1, 2, 4) for n in (3, 8, 17)]
     if name == "long":
         return [Case(w, 1024, 4096, n) for w in (1, 2, 4) for n in (1, 2)]
+    if name == "layout":
+        return [Case(w, m, k, n) for w in (1, 2, 4)
+                for m, k, n in ((257, 521, 7), (128, 4096, 2), (1024, 4096, 2))]
     if name == "related":
         return [Case(w, m, 256, n, kind) for w in (1, 2, 4)
                 for m in (32, 512) for n in (3, 4) for kind in ("full", "small", "near")]
