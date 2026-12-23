@@ -27,6 +27,7 @@ const (
 	Rows
 	Stars
 	Overlap
+	Word
 	Methods
 )
 
@@ -35,4 +36,4 @@ const (
 	ReadB = 0xff02
 )
 
-var Names = [Methods]string{"degree", "span", "switch", "point", "position", "dense", "one-right", "one-left", "gaps", "rows", "stars", "overlap"}
+var Names = [Methods]string{"degree", "span", "switch", "point", "position", "dense", "one-right", "one-left", "gaps", "rows", "stars", "overlap", "word"}

@@ -119,6 +119,11 @@ func encode(buf *bytes.Buffer, p pair) info {
 	meta.D = position.WorkLen()
 	meta.P, meta.Rank = rankCounts(a, b)
 	methods := []int{wire.Degree, wire.Span, wire.Switch, wire.Position, wire.Stars, wire.Overlap}
+	if _, err := corner.PrepareWordSwitches(a, b); err == nil {
+		methods = append(methods, wire.Word)
+	} else if err != corner.ErrWordRange {
+		panic(err)
+	}
 	if _, err := corner.PreparePoints(a, b); err == nil {
 		methods = append(methods, wire.Point)
 	} else if err != corner.ErrMultiple {

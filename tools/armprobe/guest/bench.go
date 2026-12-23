@@ -110,6 +110,7 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 	var pos *corner.PositionPlan
 	var stars *corner.StarPlan
 	var overlap *corner.OverlapPlan
+	var word *corner.WordSwitchPlan
 	var entries []corner.Entry
 	var bt []int32
 	var err error
@@ -147,6 +148,10 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 	case wire.Overlap:
 		start()
 		overlap, err = corner.PrepareOverlaps(a, b)
+		end()
+	case wire.Word:
+		start()
+		word, err = corner.PrepareWordSwitches(a, b)
 		end()
 	case wire.Right:
 		if j.x == nil || k > wire.MaxWork/8 {
@@ -193,6 +198,8 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		mem.retained, mem.work = uint32(stars.Bytes()), uint32(stars.WorkBytes())
 	case wire.Overlap:
 		mem.retained = uint32(overlap.Bytes())
+	case wire.Word:
+		mem.retained, mem.work = uint32(word.Bytes()), uint32(word.WorkBytes())
 	case wire.Dense:
 		mem.retained = uint32(4 * (len(j.x) + len(j.y)))
 	case wire.Right:
@@ -241,6 +248,11 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 	case wire.Overlap:
 		start()
 		err = overlap.Mul(dst)
+		end()
+	case wire.Word:
+		slots := region[corner.WordSlot](workAddr, word.WorkLen())
+		start()
+		err = word.Mul(dst, slots)
 		end()
 	case wire.Dense:
 		start()
