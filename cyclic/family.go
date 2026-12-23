@@ -15,30 +15,52 @@ type Family struct {
 }
 
 // NewLeft takes one pulse per row of an m by k matrix.
-func NewLeft(k int, rows []Pulse) (*Family, error) { return makeFamily(k, len(rows), true, rows, nil) }
+func NewLeft(k int, rows []Pulse) (*Family, error) {
+	return makeFamily(k, len(rows), true, rows, nil, nil)
+}
 
 // NewRight takes one pulse per column of a k by n matrix.
 func NewRight(k int, cols []Pulse) (*Family, error) {
-	return makeFamily(k, len(cols), false, cols, nil)
+	return makeFamily(k, len(cols), false, cols, nil, nil)
 }
 
 // PackLeft detects the exact pulse of each row in row-major A.
 func PackLeft(src []int32, m, k int) (*Family, error) {
-	if !dimension(k) || !dimension(m) || len(src)/k != m || len(src)%k != 0 {
-		return nil, ErrShape
-	}
-	return makeFamily(k, m, true, nil, src)
+	return pack(src, m, k, true, nil)
 }
 
 // PackRight detects the exact pulse of each column in row-major B.
 func PackRight(src []int32, k, n int) (*Family, error) {
-	if !dimension(k) || !dimension(n) || len(src)/k != n || len(src)%k != 0 {
-		return nil, ErrShape
-	}
-	return makeFamily(k, n, false, nil, src)
+	return pack(src, n, k, false, nil)
 }
 
-func makeFamily(k, count int, left bool, pulses []Pulse, src []int32) (*Family, error) {
+// PackLeftWithBitmap is PackLeft with a single pass over the dense
+// input. At least BitmapLen(k) uint32 scratch words are required.
+// Scratch need not start clear and is not retained.
+func PackLeftWithBitmap(src []int32, m, k int, work []uint32) (*Family, error) {
+	if len(work) < BitmapLen(k) {
+		return nil, ErrShape
+	}
+	return pack(src, m, k, true, work)
+}
+
+// PackRightWithBitmap is PackRight with one temporary bitmap reused
+// across all columns. The scratch requirements match PackLeftWithBitmap.
+func PackRightWithBitmap(src []int32, k, n int, work []uint32) (*Family, error) {
+	if len(work) < BitmapLen(k) {
+		return nil, ErrShape
+	}
+	return pack(src, n, k, false, work)
+}
+
+func pack(src []int32, count, k int, left bool, work []uint32) (*Family, error) {
+	if !dimension(k) || !dimension(count) || len(src)/k != count || len(src)%k != 0 {
+		return nil, ErrShape
+	}
+	return makeFamily(k, count, left, nil, src, work)
+}
+
+func makeFamily(k, count int, left bool, pulses []Pulse, src []int32, work []uint32) (*Family, error) {
 	if !dimension(k) || !dimension(count) {
 		return nil, ErrShape
 	}
@@ -53,7 +75,11 @@ func makeFamily(k, count int, left bool, pulses []Pulse, src []int32) (*Family, 
 				start, stride = i*k, 1
 			}
 			var ok bool
-			x, ok = detect(src[start:], k, stride)
+			if work != nil {
+				x, ok = detectBits(src[start:], k, stride, work)
+			} else {
+				x, ok = detect(src[start:], k, stride)
+			}
 			if !ok {
 				return nil, ErrPulse
 			}

@@ -81,3 +81,65 @@ func TestBitmapStrided(t *testing.T) {
 		t.Fatal("buffer size")
 	}
 }
+
+func TestBitmapPacking(t *testing.T) {
+	const m, k, n = 13, 4096, 17
+	work := make([]uint32, BitmapLen(k)+1)
+	src := make([]int32, m*k)
+	right := make([]int32, k*n)
+	for i := range m {
+		x := Pulse{int32(78 * i), int32(-941 * i), int32(169 * i), int32(71 * i), -7}
+		for j := range k {
+			src[i*k+j] = value(x, j, k)
+		}
+	}
+	for j := range n {
+		x := Pulse{int32(187 * j), int32(771 * j), int32(7 + 3*j), int32(105 * j), 40}
+		for h := range k {
+			right[h*n+j] = value(x, h, k)
+		}
+	}
+	work[len(work)-1] = math.MaxUint32
+	left, err := PackLeftWithBitmap(src, m, k, work)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := PackRightWithBitmap(right, k, n, work)
+	if err != nil || work[len(work)-1] != math.MaxUint32 {
+		t.Fatal(err)
+	}
+	clear(work)
+	p, err := Prepare(left, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := make([]int64, m*n)
+	if err = p.Mul(out); err != nil {
+		t.Fatal(err)
+	}
+	for i := range m {
+		for j := range n {
+			var want int64
+			for h := range k {
+				want += int64(src[i*k+h]) * int64(right[h*n+j])
+			}
+			if out[i*n+j] != want {
+				t.Fatal(i, j, out[i*n+j], want)
+			}
+		}
+	}
+	short := work[:BitmapLen(k)-1]
+	if _, err := PackLeftWithBitmap(src, m, k, short); err != ErrShape {
+		t.Fatal(err)
+	}
+	if _, err := PackRightWithBitmap(right, k, n, short); err != ErrShape {
+		t.Fatal(err)
+	}
+	if _, err := PackRightWithBitmap(nil, 0, n, nil); err != ErrShape {
+		t.Fatal(err)
+	}
+	src[0], src[1] = 1, 2
+	if _, err := PackLeftWithBitmap(src, m, k, work); err != ErrPulse {
+		t.Fatal(err)
+	}
+}
