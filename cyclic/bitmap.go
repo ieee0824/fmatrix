@@ -1,6 +1,10 @@
 package cyclic
 
-import "math/bits"
+import (
+	"math/bits"
+
+	"fmatrix/internal/levelmask"
+)
 
 // BitmapLen reports the number of uint32 scratch words for fast
 // detection, including one sentinel word. Invalid lengths give zero.
@@ -15,48 +19,9 @@ func BitmapLen(k int) int {
 // bits. In addition to its size u return the number of one-runs on
 // the circle. It needs only a single pass over the source.
 func bitmap(src []int32, k, stride int, work []uint32) (x Pulse, runs int, ok bool) {
-	first := src[0]
-	i := 1
-	var other int32
-	for i < k {
-		other = src[i*stride]
-		if other != first {
-			break
-		}
-		i++
-	}
-	if i == k {
-		return Pulse{Inside: first, Outside: first}, 0, true
-	}
-	seed := uint32(1) << uint(i&31)
-	clear(work[:i/32])
-	var bad, carry uint32
-	u := 0
-	for i < k {
-		at := i / 32
-		rem := min(k-i, 32-i%32)
-		mask := seed
-		stop := i + rem
-		if seed != 0 {
-			i++
-			seed = 0
-		}
-		for ; i < stop; i++ {
-			v := src[i*stride]
-			if v != first {
-				mask |= 1 << uint(i&31)
-				bad |= uint32(v ^ other)
-			}
-		}
-		if bad != 0 {
-			return Pulse{}, 0, false
-		}
-		work[at] = mask
-		u += bits.OnesCount32(mask)
-		// The first bit is zero, so a circular transition into
-		// the first element cannot add a run of ones.
-		runs += bits.OnesCount32(mask &^ (mask<<1 | carry))
-		carry = mask >> 31
+	first, other, u, runs, ok := levelmask.Pack(src, k, stride, work, true)
+	if !ok {
+		return Pulse{}, 0, false
 	}
 	last := (k - 1) / 32
 	work[last+1] = 0
