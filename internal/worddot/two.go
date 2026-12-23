@@ -80,6 +80,9 @@ func fillPairs(work []uint32, x []int8, n, j, start, end, g int) {
 }
 
 func maskTwo(items []uint16, work []uint32, w int) (uint32, uint32) {
+	// Read the higher index of each pair first. With a nonnegative
+	// 12-bit address the Go ARM compiler can prove the lower one fits.
+	// Unrolling the coefficient multiplies instead costs more here.
 	var p, q uint32
 	if w == 1 {
 		for len(items) >= 4 {
@@ -87,30 +90,22 @@ func maskTwo(items []uint16, work []uint32, w int) (uint32, uint32) {
 			b := int(items[1]&4095) * 2
 			c := int(items[2]&4095) * 2
 			d := int(items[3]&4095) * 2
-			p += work[a] + work[b] + work[c] + work[d]
 			q += work[a+1] + work[b+1] + work[c+1] + work[d+1]
+			p += work[a] + work[b] + work[c] + work[d]
 			items = items[4:]
 		}
 		for _, v := range items {
 			i := int(v&4095) * 2
-			p += work[i]
 			q += work[i+1]
+			p += work[i]
 		}
 		return -p, -q
-	}
-	for len(items) >= 2 {
-		a, b := items[0], items[1]
-		i, j := int(a&4095)*2, int(b&4095)*2
-		u, v := uint32(int16(a)>>12), uint32(int16(b)>>12)
-		p += u*work[i] + v*work[j]
-		q += u*work[i+1] + v*work[j+1]
-		items = items[2:]
 	}
 	for _, v := range items {
 		i := int(v&4095) * 2
 		f := uint32(int16(v) >> 12)
-		p += f * work[i]
 		q += f * work[i+1]
+		p += f * work[i]
 	}
 	return p, q
 }
