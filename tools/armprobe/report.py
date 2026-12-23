@@ -15,7 +15,7 @@ ROW = """method phase retained_B work_B arena_B insns loads stores read_B write_
          l1_dirty_evictions l1_dirty_end""".split()
 TEXT = {"suite", "case", "source", "oracle", "method", "phase"}
 RAW_GAPS = {"gaps", "gap-rows", "unit"}
-METHODS = set("""degree rows span switch point position stars overlap word
+METHODS = set("""degree rows span switch point position stars overlap word word-run word-add
                  dense one-left one-right""".split()) | RAW_GAPS
 
 
@@ -99,7 +99,7 @@ def product_rows(case):
         require(all(pre[x] == mul[x] for x in ("retained_B", "work_B")), "memory mismatch")
         if method == "position":
             require(mul["work_B"] == 8*metadata["d"] and not mul["dst_read_B"], "position workspace")
-        if method == "word" and "changes" in metadata:
+        if method in {"word", "word-run", "word-add"} and "changes" in metadata:
             require(mul["retained_B"] == 12*metadata["changes"], "word storage")
         if method in RAW_GAPS:
             require(metadata["suite"] == "gaps" and mul["retained_B"] == 4*(m+n), "raw gaps")

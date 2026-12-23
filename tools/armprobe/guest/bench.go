@@ -143,7 +143,7 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		start()
 		overlap, err = corner.PrepareOverlaps(a, b)
 		end()
-	case wire.Word:
+	case wire.Word, wire.WordAdd, wire.WordRun:
 		start()
 		word, err = corner.PrepareWordSwitches(a, b)
 		end()
@@ -192,7 +192,7 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		mem.retained, mem.work = uint32(stars.Bytes()), uint32(stars.WorkBytes())
 	case wire.Overlap:
 		mem.retained = uint32(overlap.Bytes())
-	case wire.Word:
+	case wire.Word, wire.WordAdd, wire.WordRun:
 		mem.retained, mem.work = uint32(word.Bytes()), uint32(word.WorkBytes())
 	case wire.Dense:
 		mem.retained = uint32(4 * (len(j.x) + len(j.y)))
@@ -243,11 +243,22 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		start()
 		err = overlap.Mul(dst)
 		end()
-	case wire.Word:
+	case wire.Word, wire.WordAdd, wire.WordRun:
 		slots := region[corner.WordSlot](workAddr, word.WorkLen())
-		start()
-		err = word.Mul(dst, slots)
-		end()
+		switch which {
+		case wire.Word:
+			start()
+			err = word.MulSubtract(dst, slots)
+			end()
+		case wire.WordAdd:
+			start()
+			err = word.MulAccumulate(dst, slots)
+			end()
+		case wire.WordRun:
+			start()
+			err = word.Mul(dst, slots)
+			end()
+		}
 	case wire.Dense:
 		start()
 		intproduct.Triple(dst, j.x, j.y, m, k, n)

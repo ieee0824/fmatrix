@@ -31,6 +31,8 @@ const (
 	Word
 	GapRows
 	Unit
+	WordAdd
+	WordRun
 	Methods
 )
 
@@ -39,4 +41,4 @@ const (
 	ReadB = 0xff02
 )
 
-var Names = [Methods]string{"degree", "span", "switch", "point", "position", "dense", "one-right", "one-left", "gaps", "rows", "stars", "overlap", "word", "gap-rows", "unit"}
+var Names = [Methods]string{"degree", "span", "switch", "point", "position", "dense", "one-right", "one-left", "gaps", "rows", "stars", "overlap", "word", "gap-rows", "unit", "word-add", "word-run"}
