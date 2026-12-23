@@ -240,6 +240,10 @@ func pilot() []pair {
 
 func cases(name string) []pair {
 	switch name {
+	case "grid":
+		return grids()
+	case "scale-edges":
+		return scaleEdges()
 	case "controls":
 		return controls()
 	case "pilot":
