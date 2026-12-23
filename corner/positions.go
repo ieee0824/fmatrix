@@ -43,6 +43,10 @@ type positionTerm struct {
 // inner coordinate with its rank among the d coordinates used by F.
 // The product requires d words, independently of k and of output size.
 func PreparePositions(a, b *Matrix) (*PositionPlan, error) {
+	return preparePositions(a, b, nil)
+}
+
+func preparePositions(a, b *Matrix, cache *PositionLeft) (*PositionPlan, error) {
 	if err := compatible(a, b); err != nil {
 		return nil, err
 	}
@@ -97,23 +101,46 @@ func PreparePositions(a, b *Matrix) (*PositionPlan, error) {
 		p.terms[at] = positionTerm{len(p.times) - 1, f.Value}
 	}
 	p.left = a.data
-	p.rows = make([]positionRow, 0, min(p.m, len(p.left)))
-	for lo := 0; lo < len(p.left); {
+	if cache == nil {
+		p.rows, _ = positionRows(a, p.times)
+		return p, nil
+	}
+	p.rows = cache.rows
+	if !cache.single {
+		return p, nil
+	}
+	p.rows = slices.Clone(p.rows)
+	for i := range p.rows {
+		r := &p.rows[i]
+		if r.hi == r.lo+1 {
+			r.split, _ = slices.BinarySearch(p.times, p.left[r.lo].Col)
+		}
+	}
+	return p, nil
+}
+
+func positionRows(a *Matrix, times []int32) ([]positionRow, bool) {
+	var single bool
+	rows := make([]positionRow, 0, min(a.m, len(a.data)))
+	for lo := 0; lo < len(a.data); {
 		hi := lo
 		var h int64
-		for hi < len(p.left) && p.left[hi].Row == p.left[lo].Row {
-			x := p.left[hi]
-			h += x.Value * int64(p.k-int(x.Col))
+		for hi < len(a.data) && a.data[hi].Row == a.data[lo].Row {
+			x := a.data[hi]
+			h += x.Value * int64(a.n-int(x.Col))
 			hi++
 		}
 		split := 0
 		if hi == lo+1 {
-			split, _ = slices.BinarySearch(p.times, p.left[lo].Col)
+			single = true
+			if times != nil {
+				split, _ = slices.BinarySearch(times, a.data[lo].Col)
+			}
 		}
-		p.rows = append(p.rows, positionRow{lo, hi, split, h})
+		rows = append(rows, positionRow{lo, hi, split, h})
 		lo = hi
 	}
-	return p, nil
+	return rows, single
 }
 
 // Dims reports the logical dimensions of A and B.
