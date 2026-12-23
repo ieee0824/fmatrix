@@ -75,6 +75,7 @@ func TestSwitchBounds(t *testing.T) {
 		}
 	}
 	verifySwitches(t, a, b, 4, k, 2, want)
+	verifyStars(t, a, b, 4, k, 2, want)
 	p, _ := PrepareSwitches(a, b)
 	work := make([]SwitchSlot, p.WorkLen())
 	out := make([]int64, 8)

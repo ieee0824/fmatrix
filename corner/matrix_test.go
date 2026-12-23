@@ -69,6 +69,7 @@ func verify(t *testing.T, m, k, n int, e, f []Entry) {
 	verifySpans(t, a, b, m, k, n, want)
 	verifySwitches(t, a, b, m, k, n, want)
 	verifyPositions(t, a, b, m, k, n, want)
+	verifyStars(t, a, b, m, k, n, want)
 	da, db := make([]int, m), make([]int, n)
 	for _, v := range e {
 		da[v.Row]++
