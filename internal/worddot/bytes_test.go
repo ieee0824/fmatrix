@@ -40,3 +40,30 @@ func TestBytes(t *testing.T) {
 		}
 	}
 }
+
+func TestSparse(t *testing.T) {
+	for _, k := range []int{1, 33, 257, 65539} {
+		for _, n := range []int{1, 3, 4, 5, 9} {
+			const m = 6
+			a, x := sample(4, m, k, n)
+			clear(a[:k])
+			nnz := 0
+			for i := range a {
+				if i%3 != 0 {
+					a[i] = 0
+				}
+				if a[i] != 0 {
+					nnz++
+				}
+			}
+			s := SparseRows(a, m, k)
+			dst := make([]int32, m*n)
+			for i := range dst {
+				dst[i] = 107
+			}
+			if s.Mul(dst, x, n) != nil || s.Bytes() != 4*(nnz+m) || !slices.Equal(dst, dense(a, x, m, k, n)) {
+				t.Fatal(k, n, s.Bytes(), nnz)
+			}
+		}
+	}
+}
