@@ -11,7 +11,7 @@ type TreeStats struct {
 // group boundary. The last group of the whole product may be short.
 // Failure means even the first group cannot fit (or the fixed panel
 // does not fit). In that case the caller uses pairs for the full panel.
-func choose(x []int8, n, j, h, w, base, end int, mode Mode, adaptive bool, caps budget) (tree, int, bool) {
+func choose(x []int8, n, j, h, w, base, end int, mode Mode, adaptive bool, caps allowance) (tree, int, bool) {
 	var g graph
 	if !adaptive {
 		if mode >= First {
@@ -55,9 +55,9 @@ func (l *Planes) MulTree(dst []int32, x []int8, n, columns int, mode Mode, adapt
 		for base := 0; base < l.k; {
 			end := min(base+l.panel, l.k)
 			if h > 2 {
-				var caps budget
+				var caps allowance
 				if mode == Budget {
-					caps = l.limits[base/l.panel]
+					caps = l.rule(base / l.panel)
 				}
 				tr, stop, ok := choose(x, n, j, h, l.w, base, end, mode, adaptive, caps)
 				if ok {

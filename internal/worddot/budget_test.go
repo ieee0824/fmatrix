@@ -17,7 +17,7 @@ func TestBudgetEndpoints(t *testing.T) {
 				x[i] = int8(v%5 - 2)
 				v /= 5
 			}
-			mid := centeredEdge(x, 1, 0, 0, k, 0, -1, 1, Median, 2, budget{}).center
+			mid := centeredEdge(x, 1, 0, 0, k, 0, -1, 1, Median, 2, allowance{}).center
 			var high, low [5][9]int32
 			for code := range 1 << (2 * k) {
 				rem, pos, neg := code, 0, 0
@@ -38,7 +38,7 @@ func TestBudgetEndpoints(t *testing.T) {
 			}
 			for p := 0; p <= k; p++ {
 				for n := 0; n <= 2*k; n++ {
-					s := centeredEdge(x, 1, 0, 0, k, 0, -1, 1, Budget, 2, budget{uint16(p), uint16(n)})
+					s := centeredEdge(x, 1, 0, 0, k, 0, -1, 1, Budget, 2, allowance{budget: budget{uint16(p), uint16(n)}})
 					if s.center != mid || int32(s.pos) != high[p][n] || -int32(s.neg) != low[p][n] {
 						t.Fatal(k, x, p, n, s, low[p][n], high[p][n])
 					}
@@ -78,7 +78,7 @@ func TestFourColumnBoundary(t *testing.T) {
 			t.Fatal(caps)
 		}
 		for _, mode := range []Mode{Median, Budget} {
-			tr, _, fits := choose(x, 4, 0, 4, 4, 0, 8, mode, false, caps)
+			tr, _, fits := choose(x, 4, 0, 4, 4, 0, 8, mode, false, allowance{budget: caps})
 			hit := i == 0 && mode == Budget
 			if fits != hit || (hit && tr.width != 32) || (!hit && tr.width != 36) {
 				t.Fatal(i, mode, tr.width)

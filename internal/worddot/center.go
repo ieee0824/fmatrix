@@ -3,13 +3,19 @@ package worddot
 // PackCentered retains one row sum per fixed panel, in addition to the
 // bit planes. q*2^(w-1) <= 256, so the sum fits in a signed halfword.
 func PackCentered(a []int8, m, k, w, q int) (*Planes, error) {
-	return packCentered(a, m, k, w, q, false)
+	return packCentered(a, m, k, w, q, false, false)
 }
 
-func packCentered(a []int8, m, k, w, q int, limited bool) (*Planes, error) {
+func packCentered(a []int8, m, k, w, q int, limited, ranked bool) (*Planes, error) {
 	extra := 0
 	if limited {
 		extra = 4
+	}
+	if ranked {
+		if PanelLen(w) == 0 {
+			return nil, ErrWidth
+		}
+		extra += (1 << w) - 1
 	}
 	if _, err := packedStride(len(a), m, k, w, q, true, extra); err != nil {
 		return nil, err
@@ -23,10 +29,16 @@ func packCentered(a []int8, m, k, w, q int, limited bool) (*Planes, error) {
 	if limited {
 		l.limits = make([]budget, panels)
 	}
+	if ranked {
+		l.levels = make([]byte, panels*(extra-4))
+	}
 	for i := range m {
 		for p := range panels {
 			var sum int16
 			row := a[i*k+p*q : i*k+min((p+1)*q, k)]
+			if ranked {
+				recordLevels(l.levels[p*(extra-4):(p+1)*(extra-4)], row, w)
+			}
 			if limited {
 				var pos, neg uint16
 				for _, v := range row {
@@ -62,7 +74,7 @@ func edgeValue(x []int8, base, c, parent int, sign int32) int32 {
 
 // Only low bits of used matter. Subtracting any observed value gives
 // the same common power of two as subtracting the first observation.
-func centeredEdge(x []int8, n, j, lo, hi, c, parent int, sign int32, mode Mode, w int, caps budget) magnitude {
+func centeredEdge(x []int8, n, j, lo, hi, c, parent int, sign int32, mode Mode, w int, caps allowance) magnitude {
 	first := edgeValue(x, lo*n+j, c, parent, sign)
 	if mode == First {
 		s := magnitude{center: first}
@@ -102,7 +114,7 @@ func centeredEdge(x []int8, n, j, lo, hi, c, parent int, sign int32, mode Mode, 
 	panic("empty panel")
 }
 
-func (g *graph) centered(x []int8, n, j, h, lo, hi int, mode Mode, w int, caps budget) {
+func (g *graph) centered(x []int8, n, j, h, lo, hi int, mode Mode, w int, caps allowance) {
 	for c := range h {
 		for p := -1; p < c; p++ {
 			d := &g[c+1][p+1]

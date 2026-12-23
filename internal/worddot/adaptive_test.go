@@ -88,7 +88,7 @@ func TestFewestPanels(t *testing.T) {
 			}
 			num := 0
 			for start := 0; start < k; {
-				_, end, ok := choose(x, h, 0, h, w, start, min(k, start+q), mode, true, budget{})
+				_, end, ok := choose(x, h, 0, h, w, start, min(k, start+q), mode, true, allowance{})
 				if !ok || end <= start {
 					t.Fatal("uncovered", iter)
 				}
