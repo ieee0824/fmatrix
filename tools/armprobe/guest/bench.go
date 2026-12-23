@@ -1,4 +1,4 @@
-//go:build arm && armprobe
+//go:build arm && armprobe && !columns
 
 package main
 
@@ -9,16 +9,6 @@ import (
 	"fmatrix/internal/intproduct"
 	"fmatrix/tools/armprobe/wire"
 )
-
-const (
-	inputAddr  = 0x06000000
-	outputAddr = 0x0c000000
-	workAddr   = 0x0e000000
-)
-
-func region[T any](base uintptr, count int) []T {
-	return unsafe.Slice((*T)(unsafe.Pointer(base)), count)
-}
 
 type job struct {
 	m, k, n             int

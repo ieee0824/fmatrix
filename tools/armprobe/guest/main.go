@@ -18,9 +18,16 @@ func calibrate()
 func main() { boot() }
 
 const (
-	cursor = 0x01000000
-	arena  = 0x02000000
+	cursor     = 0x01000000
+	arena      = 0x02000000
+	inputAddr  = 0x06000000
+	outputAddr = 0x0c000000
+	workAddr   = 0x0e000000
 )
+
+func region[T any](base uintptr, count int) []T {
+	return unsafe.Slice((*T)(unsafe.Pointer(base)), count)
+}
 
 func reset()            { *(*uintptr)(unsafe.Pointer(uintptr(cursor))) = arena }
 func allocated() uint32 { return uint32(*(*uintptr)(unsafe.Pointer(uintptr(cursor))) - arena) }

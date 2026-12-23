@@ -1,0 +1,181 @@
+//go:build arm && armprobe && columns
+
+package main
+
+import (
+	"fmatrix/internal/worddot"
+	"fmatrix/lowbit"
+	"fmatrix/tools/armprobe/wire"
+)
+
+// Internal COL1 stream. Each case has a length in bytes, m,k,n,w and
+// method count (uint32), ASCII method codes (uint32), row-major left
+// and right bytes, padding to a multiple of four and int32 answers.
+const columnMagic = 0x314c4f43
+
+type byteJob struct {
+	m, k, n, w int
+	a, x       []int8
+	want       []int32
+}
+
+func loadBytes(pos uintptr, h []uint32) (byteJob, []uint32, bool) {
+	m, k, n, w, count := int(h[1]), int(h[2]), int(h[3]), int(h[4]), int(h[5])
+	j := byteJob{m: m, k: k, n: n, w: w}
+	if m <= 0 || k <= 0 || n <= 0 || worddot.PanelLen(w) == 0 || count <= 0 || count > 32 ||
+		m > (wire.MaxOutput/4-1)/n || m > wire.MaxInput/k || n > wire.MaxInput/k || k > 0x7fffffff>>(w+6) {
+		return j, nil, false
+	}
+	start := 24 + 4*count
+	bottom := (start + m*k + k*n + 3) &^ 3
+	if bottom+4*m*n != int(h[0]) {
+		return j, nil, false
+	}
+	ids := region[uint32](pos+24, count)
+	j.a = region[int8](pos+uintptr(start), m*k)
+	j.x = region[int8](pos+uintptr(start+m*k), k*n)
+	j.want = region[int32](pos+uintptr(bottom), m*n)
+	limit := 1 << (w - 1)
+	for _, v := range j.a {
+		if int(v) < -limit || int(v) >= limit {
+			return j, nil, false
+		}
+	}
+	return j, ids, true
+}
+
+func (j *byteJob) execute(which uint32) bool {
+	m, k, n, w := j.m, j.k, j.n, j.w
+	var l *worddot.Planes
+	var a *lowbit.Left
+	var err error
+	var retained, size, group, lanes int
+	reset()
+	switch which {
+	case 'B', 'P':
+		start()
+		end()
+		retained = len(j.a)
+		if which == 'P' {
+			size = min(k, worddot.PanelLen(w))
+		}
+	case 'L', 'V':
+		if which == 'V' && n != 1 {
+			return false
+		}
+		start()
+		a, err = lowbit.PackLeft(j.a, m, k, w)
+		end()
+		if err != nil {
+			return false
+		}
+		retained = int(a.Bytes())
+	case 'a', 'b', 'c', 'd':
+		group, lanes = 4, 1
+		if which == 'c' || which == 'd' {
+			group = 8
+		}
+		if which == 'b' || which == 'd' {
+			lanes = 2
+		}
+		start()
+		l, err = worddot.Pack(j.a, m, k, w)
+		end()
+		if err != nil {
+			return false
+		}
+		retained = l.Bytes()
+		size = l.WorkLen(group)
+	default:
+		return false
+	}
+	if size < 0 || size > wire.MaxWork/4 {
+		return false
+	}
+	top := allocated()
+	buf := region[uint32](workAddr, size+1)
+	out := region[int32](outputAddr, m*n+1)
+	for i := range buf {
+		buf[i] = 0xbcbcbcbc
+	}
+	for i := range out {
+		out[i] = 0x41414141
+	}
+	dst, work := out[:m*n:m*n], buf[:size:size]
+	switch which {
+	case 'B':
+		start()
+		worddot.Bytes(dst, j.a, j.x, m, k, n)
+		end()
+	case 'P':
+		start()
+		worddot.BytePairs(dst, j.a, j.x, m, k, n, w, work)
+		end()
+	case 'L':
+		var b *lowbit.Right
+		start()
+		b, err = lowbit.PackRight(j.x, k, n, 8)
+		if err == nil {
+			err = a.Mul(dst, b)
+		}
+		end()
+	case 'V':
+		start()
+		err = a.MulVec(dst, j.x)
+		end()
+	default:
+		start()
+		err = l.Mul(dst, j.x, n, group, lanes, work)
+		end()
+	}
+	delta := allocated() - top
+	if err != nil || (which != 'L' && delta != 0) || out[m*n] != 0x41414141 || buf[size] != 0xbcbcbcbc {
+		return false
+	}
+	var bad uint32
+	for i, x := range j.want {
+		if out[i] != x {
+			bad = uint32(i + 1)
+			break
+		}
+	}
+	put(which)
+	put(uint32(retained))
+	put(uint32(size * 4))
+	put(top)
+	put(delta)
+	put(bad)
+	return bad == 0
+}
+
+func cases() bool {
+	h := region[uint32](inputAddr, 4)
+	if h[0] != columnMagic || h[1] > wire.MaxInput || h[2] == 0 || h[3] > 1 {
+		return false
+	}
+	pos, limit := uintptr(inputAddr+16), uintptr(inputAddr+h[1])
+	for id := range h[2] {
+		if pos+24 > limit {
+			return false
+		}
+		info := region[uint32](pos, 6)
+		if info[0] < 24 || info[0] > wire.MaxInput || pos+uintptr(info[0]) > limit {
+			return false
+		}
+		j, ids, ok := loadBytes(pos, info)
+		if !ok {
+			return false
+		}
+		put(id + 1)
+		for i := range ids {
+			if h[3] != 0 {
+				i = len(ids) - 1 - i
+			}
+			if !j.execute(ids[i]) {
+				return false
+			}
+		}
+		pos += uintptr(info[0])
+	}
+	return pos == limit
+}

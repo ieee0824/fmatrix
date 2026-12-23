@@ -40,7 +40,7 @@ def command(*args):
     return subprocess.check_output(args, text=True, cwd=ROOT).strip()
 
 
-def compile_guest(out):
+def compile_guest(out, columns=False):
     version = command("go", "env", "GOVERSION")
     if version != "go1.27.5":
         raise ValueError(f"this experimental arena requires Go 1.27.5, found {version}")
@@ -57,7 +57,8 @@ def compile_guest(out):
                GOEXPERIMENT="noruntimefreegc,nosizespecializedmalloc")
     # GOOS selects an ELF toolchain, not an OS. Leave 4 KiB for the ELF header.
     subprocess.run(["go", "build", "-p=2", "-trimpath", "-buildvcs=false",
-                    "-tags=armprobe", "-ldflags=-E main.boot -T 0x101000",
+                    "-tags=armprobe,columns" if columns else "-tags=armprobe",
+                    "-ldflags=-E main.boot -T 0x101000",
                     "-overlay", overlay, "-o", elf, "./tools/armprobe/guest"],
                    env=env, check=True, cwd=ROOT)
     syms = {f[2]: int(f[0], 16) for line in command("go", "tool", "nm", elf).splitlines()
@@ -77,14 +78,14 @@ def compile_plugin(out):
                     HERE / "trace.c", "-o", out / "trace.so"], check=True)
 
 
-def build():
+def build(columns=False):
     (ROOT / "build").mkdir(exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix="armprobe.", dir=ROOT / "build"))
     if "," in str(out):
         raise ValueError("QEMU options require a working path without commas")
     print(f"armprobe files in {out}", file=sys.stderr)
     compile_plugin(out)
-    return out, compile_guest(out)
+    return out, compile_guest(out, columns)
 
 
 def validate(rows):
