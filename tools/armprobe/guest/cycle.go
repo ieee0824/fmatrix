@@ -16,6 +16,7 @@ const (
 	cycleAuto
 	cyclePulse
 	cycleFloors
+	cycleBitmap
 	cycleMethods
 	cycleMagic = 0x31545943 // CYT1
 )
@@ -78,6 +79,15 @@ func (c *cycleJob) run(which int, dst []int64) bool {
 			if err == nil {
 				b, err = cyclic.NewRight(c.k, c.right)
 			}
+		case cycleBitmap:
+			work := make([]uint32, cyclic.BitmapLen(c.k))
+			a, err = cyclic.PackLeftWithBitmap(c.a, c.m, c.k, work)
+			if err == nil {
+				b, err = cyclic.PackRightWithBitmap(c.b, c.k, c.n, work)
+			}
+			if err == cyclic.ErrPulse {
+				binary = true
+			}
 		case cycleAuto:
 			a, err = cyclic.PackLeft(c.a, c.m, c.k)
 			if err == nil {
@@ -108,7 +118,7 @@ func (c *cycleJob) run(which int, dst []int64) bool {
 	}
 	put(uint32(size))
 	put(allocated() - lo)
-	if which == cycleAuto && binary {
+	if (which == cycleAuto || which == cycleBitmap) && binary {
 		put(1)
 	} else {
 		put(0)
@@ -144,7 +154,7 @@ func (c *cycleJob) run(which int, dst []int64) bool {
 }
 
 func cycleCases(header []uint32) bool {
-	if header[1] > wire.MaxInput || header[3] > 1 {
+	if header[1] > wire.MaxInput || header[3] > 3 {
 		return false
 	}
 	ptr, stop := uintptr(inputAddr+16), uintptr(inputAddr+header[1])
@@ -165,10 +175,14 @@ func cycleCases(header []uint32) bool {
 		last := len(out) - 1
 		for ix := range cycleMethods {
 			which := ix
-			if header[3] != 0 {
+			if header[3]&1 != 0 {
 				which = cycleMethods - 1 - ix
 			}
-			if which < cyclePulse && c.a == nil || which >= cyclePulse && c.left == nil {
+			if header[3]&2 != 0 {
+				if c.a == nil || which != cycleBits && which != cycleAuto && which != cycleBitmap {
+					continue
+				}
+			} else if which == cycleBitmap || which < cyclePulse && c.a == nil || which >= cyclePulse && c.left == nil {
 				continue
 			}
 			reset()
