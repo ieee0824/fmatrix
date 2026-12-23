@@ -15,6 +15,7 @@ import (
 // the host. Only the first A is read on the guest. All later allocations
 // are reset to the exact same location before processing a different B.
 type fixedLeft struct {
+	panels    [wire.Visit48 - wire.Panel24 + 1]*corner.Panels
 	stream    *corner.Stream
 	pos       *corner.PositionLeft
 	intervals *corner.OverlapLeft
@@ -55,6 +56,19 @@ func (h *fixedLeft) compile(a *corner.Matrix, x []int32, k int, mask uint32) boo
 		var size int64
 		var err error
 		switch method {
+		case wire.Panel24, wire.Panel48, wire.Panel96, wire.Panel192, wire.Visit48:
+			slot := method - wire.Panel24
+			limit := panelWidth(method)
+			start()
+			s, e := corner.PrepareLeftStream(a)
+			if e == nil {
+				h.panels[slot], e = s.Split(limit)
+			}
+			end()
+			if e != nil {
+				return false
+			}
+			size = h.panels[slot].Bytes()
 		case wire.Stream:
 			start()
 			h.stream, err = corner.PrepareLeftStream(a)
@@ -206,7 +220,7 @@ func repeat(header []uint32) bool {
 			put(mem.retained)
 			put(mem.work)
 			put(mem.arena)
-			if which == wire.Stream {
+			if which == wire.Stream || which >= wire.Panel24 && which <= wire.Visit48 {
 				put(mem.side[1])
 				put(mem.space[1])
 			}

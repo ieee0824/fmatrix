@@ -11,9 +11,10 @@ import probe
 SERIES = ["series-" + s for s in ("rect", "noise", "burst", "tall", "wide")]
 METHODS = "stream,word-lift,scaled,position,overlap,dense,one-left,one-right"
 HELD = {"stream", "position", "overlap", "one-left", "table"}
+PANELS = {"panel24", "panel48", "panel96", "panel192", "visit48"}
 
 
-def validate_and_select(buf, manifest):
+def validate_and_select(buf, manifest, panels=False):
     names, cases = manifest["Names"], manifest["Cases"]
     methods = set(cases[0]["Methods"])
     at = 16
@@ -38,25 +39,24 @@ def validate_and_select(buf, manifest):
         if b in seen:
             raise ValueError("right reused")
         seen.add(b)
-        if dense:
-            mask |= 1 << names.index("table")
-            struct.pack_into("<I", buf, at+24, mask)
+        extra = ({"table"} if dense else set()) | (PANELS if panels else set())
+        mask |= sum(1 << names.index(x) for x in extra)
+        struct.pack_into("<I", buf, at+24, mask)
         at += size
     if at != len(buf):
         raise ValueError("packet suffix")
-    if first[2]:
-        methods.add(names.index("table"))
+    methods.update(names.index(label) for label in extra)
     return sorted(methods)
 
 
-def measure(out, markers, suite, reverse, timeout):
+def measure(out, markers, suite, reverse, timeout, panels):
     subprocess.run([out / "input", "-suite", suite, "-out", out, "-methods", METHODS],
                    check=True, cwd=probe.ROOT)
     manifest = json.loads((out / f"{suite}.json").read_text())
     cases, names = manifest["Cases"], manifest["Names"]
     path = out / f"{suite}.bin"
     buf = bytearray(path.read_bytes())
-    methods = validate_and_select(buf, manifest)
+    methods = validate_and_select(buf, manifest, panels)
     struct.pack_into("<I", buf, 12, 6+int(reverse))
     path.write_bytes(buf)
     rows = []
@@ -78,7 +78,7 @@ def measure(out, markers, suite, reverse, timeout):
         expect(0xff01)
         add(-1, "left", "input", *words(2))
         for method in methods:
-            if names[method] in HELD:
+            if names[method] in HELD | PANELS:
                 expect(method+1)
                 add(-1, names[method], "prepare-left", *words(2))
         for i in sorted(range(len(cases)), reverse=reverse):
@@ -89,7 +89,7 @@ def measure(out, markers, suite, reverse, timeout):
                 expect(method+1)
                 retained, work, arena = words(3)
                 label = names[method]
-                if label == "stream":
+                if label in {"stream"} | PANELS:
                     add(i, label, "prepare-right", *words(2))
                 add(i, label, "prepare", retained, arena, work)
                 add(i, label, "mul", retained, 0, work)
@@ -110,13 +110,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("suites", nargs="*", default=SERIES)
     parser.add_argument("--timeout", type=float, default=600)
+    parser.add_argument("--panels", action="store_true", help="add four panel sizes and a collecting callback")
     args = parser.parse_args()
     out, markers = probe.build()
     subprocess.run(["go", "build", "-buildvcs=false", "-o", out / "input",
                     "./tools/armprobe/input"], check=True, cwd=probe.ROOT)
     writer = None
     for suite in args.suites:
-        a, b = (measure(out, markers, suite, reverse, args.timeout) for reverse in (False, True))
+        a, b = (measure(out, markers, suite, reverse, args.timeout, args.panels) for reverse in (False, True))
         if a != b:
             for x, y in zip(a, b):
                 if x != y:

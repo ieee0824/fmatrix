@@ -115,6 +115,8 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 	var mem metrics
 	lo := allocated()
 	switch which {
+	case wire.Panel24, wire.Panel48, wire.Panel96, wire.Panel192, wire.Visit48:
+		return j.panel(which, dst)
 	case wire.Degree:
 		start()
 		degree, err = corner.Prepare(a, b)

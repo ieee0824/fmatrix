@@ -43,6 +43,11 @@ const (
 	ScaledRuns
 	Stream
 	Table // fixed-left series only
+	Panel24
+	Panel48
+	Panel96
+	Panel192
+	Visit48
 	Methods
 )
 
@@ -51,4 +56,9 @@ const (
 	ReadB = 0xff02
 )
 
-var Names = [Methods]string{"degree", "span", "switch", "point", "position", "dense", "one-right", "one-left", "gaps", "rows", "stars", "overlap", "word", "gap-rows", "unit", "word-add", "word-run", "scaled", "scaled-go", "unpacked", "word-lift", "scaled-runs", "stream", "table"}
+var Names = [Methods]string{
+	"degree", "span", "switch", "point", "position", "dense", "one-right", "one-left",
+	"gaps", "rows", "stars", "overlap", "word", "gap-rows", "unit", "word-add",
+	"word-run", "scaled", "scaled-go", "unpacked", "word-lift", "scaled-runs", "stream", "table",
+	"panel24", "panel48", "panel96", "panel192", "visit48",
+}
