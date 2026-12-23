@@ -111,6 +111,12 @@ func (s *Masks) scan(a []int8, t catalog, minimize, fill bool) (int, int, error)
 		return s.scanDirect(a, fill)
 	}
 	k, m, g := s.k, s.m, s.group
+	// A four-position block advances by 16 slots, an eight-position
+	// block by 256. Avoid the ARM software division in every block.
+	spacing := uint16(4)
+	if g == 8 {
+		spacing = 32
+	}
 	limit := int8(1 << (s.w - 1))
 	invalid := uint32(256-(1<<s.w)) * 0x01010101
 	var at, parts, index int
@@ -166,12 +172,12 @@ func (s *Masks) scan(a []int8, t catalog, minimize, fill bool) (int, int, error)
 					code := t.recipe(set)
 					count = termCount(code)
 					if fill {
-						emitBasis(s.items[at:at+count], block, uint16(pos/g)<<g, code)
+						emitBasis(s.items[at:at+count], block, uint16(pos)*spacing, code)
 					}
 				} else {
 					count = bits.OnesCount16(set)
 					if fill {
-						emitDistinct(s.items[at:at+count], block, uint16(pos/g)<<g, set)
+						emitDistinct(s.items[at:at+count], block, uint16(pos)*spacing, set)
 					}
 				}
 				at += count
