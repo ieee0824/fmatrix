@@ -151,7 +151,7 @@ func encode(buf *bytes.Buffer, p pair, include ...int) info {
 		meta.Oracle = "pairs"
 	}
 	if p.before != nil {
-		methods = append(methods, wire.Gap)
+		methods = append(methods, wire.Gap, wire.GapRows)
 		check := make([]int64, m*n)
 		intproduct.Gaps(check, p.before, p.after, k)
 		if !slices.Equal(check, want) {

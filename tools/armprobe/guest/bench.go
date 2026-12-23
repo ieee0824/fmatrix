@@ -173,7 +173,7 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 			}
 		}
 		end()
-	case wire.Dense, wire.Gap:
+	case wire.Dense, wire.Gap, wire.GapRows:
 		start()
 		end()
 	default:
@@ -206,7 +206,7 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		mem.retained, mem.work = uint32(4*len(j.x)+16*cap(entries)), uint32(8*k)
 	case wire.Left:
 		mem.retained, mem.work = uint32(4*cap(bt)+16*cap(entries)), uint32(8*(k+m))
-	case wire.Gap:
+	case wire.Gap, wire.GapRows:
 		mem.retained = uint32(4 * (m + n))
 	}
 	if mem.work > wire.MaxWork {
@@ -269,6 +269,10 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 	case wire.Gap:
 		start()
 		intproduct.Gaps(dst, j.before, j.after, k)
+		end()
+	case wire.GapRows:
+		start()
+		intproduct.GapRows(dst, j.before, j.after, k)
 		end()
 	}
 	return mem, err == nil && allocated() == before && buf[len(buf)-1] == 0xa5a5a5a5

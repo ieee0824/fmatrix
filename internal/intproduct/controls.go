@@ -80,3 +80,30 @@ func Gaps(c []int64, before, after []int32, k int) {
 		}
 	}
 }
+
+// GapRows uses pre-existing intervals directly and moves the previous
+// row test outside the inner loop. Intervals have already been clipped
+// to [0,k]. This is the same recurrence as Gaps with no transform.
+func GapRows(c []int64, before, after []int32, k int) {
+	n := len(after)
+	if len(c) != len(before)*n || k < 0 || int32(k) < 0 || int(int32(k)) != k {
+		panic("invalid gap shape")
+	}
+	var prev []int64
+	for _, x := range before {
+		var acc int64
+		row := c[:n:n]
+		if prev == nil {
+			for j, y := range after {
+				acc += int64(int32(k) - max(x, y))
+				row[j] = acc
+			}
+		} else {
+			for j, y := range after {
+				acc += int64(int32(k) - max(x, y))
+				row[j] = prev[j] + acc
+			}
+		}
+		prev, c = row, c[n:]
+	}
+}
