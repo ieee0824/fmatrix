@@ -243,11 +243,12 @@ const (
 	wordSubtract wordKernel = iota
 	wordAccumulate
 	wordNative
+	wordComplete
 )
 
 // Mul writes the exact signed 64-bit product. Scratch can be reused.
 func (p *WordSwitchPlan) Mul(dst []int64, work []WordSlot) error {
-	return p.multiply(dst, work, wordNative)
+	return p.multiply(dst, work, wordComplete)
 }
 
 func (p *WordSwitchPlan) multiply(dst []int64, work []WordSlot, kernel wordKernel) error {
@@ -284,7 +285,7 @@ func (p *WordSwitchPlan) multiply(dst []int64, work []WordSlot, kernel wordKerne
 			base, v, h, at := x.offset, x.value, x.moment, x.at
 			j := w[head^1].next[list]
 			switch {
-			case nativeVisits && kernel == wordNative:
+			case nativeVisits && kernel >= wordNative:
 				if w[j].at > at {
 					wordRun(&z[base], &w[0], j, list, at, v, -h)
 				}
@@ -304,6 +305,10 @@ func (p *WordSwitchPlan) multiply(dst []int64, work []WordSlot, kernel wordKerne
 		}
 		wordMove(w, i+1, head, p.lists, e)
 	}
-	lift(dst, z, p.n, p.bias)
+	if nativeVisits && kernel == wordComplete {
+		liftRuns(dst, z, p.n, p.bias)
+	} else {
+		lift(dst, z, p.n, p.bias)
+	}
 	return nil
 }

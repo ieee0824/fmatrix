@@ -60,10 +60,10 @@ func (p *ScaledSwitchPlan) hit(z []uint32, w []ScaledSlot, x *ScaledSlot, other 
 // Mul writes the exact signed product into row-major dst using work.
 // It retains neither argument and performs no heap allocation.
 func (p *ScaledSwitchPlan) Mul(dst []int64, work []ScaledSlot) error {
-	return p.multiply(dst, work, true)
+	return p.multiply(dst, work, true, true)
 }
 
-func (p *ScaledSwitchPlan) multiply(dst []int64, work []ScaledSlot, native bool) error {
+func (p *ScaledSwitchPlan) multiply(dst []int64, work []ScaledSlot, native, restoreNative bool) error {
 	if p == nil || !fits(len(dst), p.m, p.n) || len(work) < p.WorkLen() {
 		return ErrShape
 	}
@@ -111,6 +111,13 @@ func (p *ScaledSwitchPlan) multiply(dst []int64, work []ScaledSlot, native bool)
 			w[head].next, w[next].prev = id, id
 		}
 	}
-	p.restore(dst, z)
+	switch {
+	case nativeVisits && restoreNative && p.signedLift:
+		p.liftRuns(dst, z)
+	case nativeVisits && restoreNative && p.shifts == nil && p.info.TimeShift == 0 && p.mask == ^uint32(0):
+		liftRuns(dst, z, p.n, p.bias)
+	default:
+		p.restore(dst, z)
+	}
 	return nil
 }

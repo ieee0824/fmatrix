@@ -25,6 +25,7 @@ type ScaledSwitchPlan struct {
 	m, k, n    int
 	bias, mask uint32
 	info       ScaleInfo
+	signedLift bool
 	shifts     []uint8
 	events     []scaledEvent
 	extra      []uint32
@@ -63,6 +64,7 @@ func prepareScaled(a, b *Matrix, allowPacked bool) (*ScaledSwitchPlan, error) {
 	if lo+hi >= wordLimit {
 		return nil, ErrWordRange
 	}
+	p.signedLift = canLiftSigned(lo, hi, d, p.shifts, p.m)
 	events, _ := foldChanges(wide.events, p.m, p.n)
 	info := ScaleInfo{TimeShift: d, Shear: int64(residue), ResidueBits: 32, Changes: len(events)}
 	p.mask, p.bias = ^uint32(0), uint32(lo)
@@ -148,4 +150,22 @@ func (p *ScaledSwitchPlan) restore(dst []int64, z []uint32) {
 			dst[base+j] = val
 		}
 	}
+}
+
+// SMLAL interprets both inputs as signed 32-bit quantities. Allow its
+// use only if the restored coefficient and every positive power-of-two
+// multiplier fit. The generic path accepts the full one-word width.
+func canLiftSigned(lo, hi uint64, d uint8, shifts []uint8, m int) bool {
+	if lo > 1<<31 || hi >= 1<<31 {
+		return false
+	}
+	left, right := uint8(0), uint8(0)
+	for i, s := range shifts {
+		if i < 2+m {
+			left = max(left, s)
+		} else {
+			right = max(right, s)
+		}
+	}
+	return left+right+d <= 30
 }

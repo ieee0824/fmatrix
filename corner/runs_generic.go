@@ -15,3 +15,6 @@ func halfRun(dst *uint32, slots *ScaledSlot, first, at int, pair uint32) {
 func scaleRun(dst *uint32, slots *ScaledSlot, first, at int, v, neg uint32) {
 	panic("unreachable")
 }
+
+func liftRuns(dst []int64, z []uint32, n int, bias uint32)   { panic("unreachable") }
+func (p *ScaledSwitchPlan) liftRuns(dst []int64, z []uint32) { panic("unreachable") }

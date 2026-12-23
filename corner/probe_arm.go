@@ -17,5 +17,13 @@ func PrepareUnpackedSwitches(a, b *Matrix) (*ScaledSwitchPlan, error) {
 }
 
 func (p *ScaledSwitchPlan) MulGo(dst []int64, work []ScaledSlot) error {
-	return p.multiply(dst, work, false)
+	return p.multiply(dst, work, false, false)
+}
+
+func (p *ScaledSwitchPlan) MulRuns(dst []int64, work []ScaledSlot) error {
+	return p.multiply(dst, work, true, false)
+}
+
+func (p *WordSwitchPlan) MulRuns(dst []int64, work []WordSlot) error {
+	return p.multiply(dst, work, wordNative)
 }

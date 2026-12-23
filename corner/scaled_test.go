@@ -33,7 +33,7 @@ func verifyScaled(t *testing.T, a, b *Matrix, want []int64) *ScaledSwitchPlan {
 		}
 		out := dst[1 : 1+len(want)]
 		for _, native := range []bool{false, true} {
-			err := plan.multiply(out, work[1:1+plan.WorkLen()], native)
+			err := plan.multiply(out, work[1:1+plan.WorkLen()], native, native)
 			if err != nil || !slices.Equal(out, want) || work[0] != dirty || work[len(work)-1] != dirty || dst[0] != -99 || dst[len(dst)-1] != -99 {
 				t.Fatalf("scaled %v %v %v have %v want %v", plan.info, err, native, out[:min(12, len(out))], want[:min(12, len(want))])
 			}
@@ -157,6 +157,26 @@ func TestScaledMixed(t *testing.T) {
 	for _, n := range count {
 		if n == 0 {
 			t.Fatal(count)
+		}
+	}
+}
+
+func TestSignedLiftLimits(t *testing.T) {
+	for _, tc := range []struct {
+		lo, hi         uint64
+		d, left, right uint8
+		want           bool
+	}{
+		{1 << 31, 1<<31 - 1, 0, 0, 0, true},
+		{1<<31 + 1, 0, 0, 0, 0, false},
+		{0, 1 << 31, 0, 0, 0, false},
+		{1, 1, 9, 12, 9, true},
+		{1, 1, 9, 12, 10, false},
+		{1, 1, 0, 31, 0, false},
+		{1, 1, 30, 0, 0, true},
+	} {
+		if got := canLiftSigned(tc.lo, tc.hi, tc.d, []uint8{0, 0, 0, tc.left, tc.right, 0}, 2); got != tc.want {
+			t.Fatal(tc, got)
 		}
 	}
 }
