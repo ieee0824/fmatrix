@@ -113,3 +113,41 @@ func TestLiftOverlappingViews(t *testing.T) {
 		}
 	}
 }
+
+func TestSparseWordCertificate(t *testing.T) {
+	// The first moment is around 2^48. Only four samples are
+	// nonzero, so the mixed product is tiny for either orientation.
+	const k = math.MaxInt32
+	for _, sign := range []int64{1, -1} {
+		a, _ := New(1, k, []Entry{{0, 2, sign * 131071}, {0, 6, -sign * 131071}})
+		b, _ := New(k, 1, []Entry{{0, 0, 7}, {4, 0, -16}})
+		want := []int64{sign * 131071 * (2*7 - 2*9)}
+		verifyWord(t, a, b, want)
+		a, _ = New(1, k, []Entry{{0, 0, 7}, {0, 4, -16}})
+		b, _ = New(k, 1, []Entry{{2, 0, sign * 131071}, {6, 0, -sign * 131071}})
+		verifyWord(t, a, b, want)
+	}
+}
+
+func TestSignedWordBounds(t *testing.T) {
+	// Large sparse changes with both signs and cancellation. If the
+	// sufficient bound passes, compare all cells to the ordinary dot.
+	var accepted, rejected int
+	for _, size := range []int64{2345, 17017, 35000, 53333, 65536} {
+		for _, duration := range []int32{1, 2, 3, 7, 19} {
+			e := []Entry{{0, 0, size}, {0, duration, -size}, {1, 1, -size}, {1, 2, size}}
+			f := []Entry{{0, 0, size}, {0, 1, -size}, {1, 1, size}, {duration, 0, -size}}
+			a, _ := New(2, 32, e)
+			b, _ := New(32, 2, f)
+			if _, err := PrepareWordSwitches(a, b); err == ErrWordRange {
+				rejected++
+				continue
+			}
+			accepted++
+			verifyWord(t, a, b, direct(dense(2, 32, e), dense(32, 2, f), 2, 32, 2))
+		}
+	}
+	if accepted == 0 || rejected == 0 {
+		t.Fatal("weak coverage")
+	}
+}

@@ -35,10 +35,53 @@ func capped(x, y uint64) uint64 {
 // The vertical differences of A have levels in [-x.negative,x.positive],
 // and analogously for the horizontal differences of B. A single bound
 // for their dot products also covers cells with no support.
-func wordInterval(x, y peak, k int) (uint32, bool) {
+func wordInterval(x, y peak, k int) (uint64, uint64) {
 	lo := max(capped(x.negative, y.positive), capped(x.positive, y.negative))
 	hi := max(capped(x.positive, y.positive), capped(x.negative, y.negative))
-	lo, hi = capped(lo, uint64(k)), capped(hi, uint64(k))
+	return capped(lo, uint64(k)), capped(hi, uint64(k))
+}
+
+// Per sign, bound the total area of any one signal, not the area
+// under the envelope of all signals. The latter can be much larger.
+func areas(entries []Entry, k int) peak {
+	var bound peak
+	for len(entries) > 0 {
+		var value int64
+		var mass peak
+		owner := entries[0].Row
+		for len(entries) > 0 && entries[0].Row == owner {
+			e := entries[0]
+			entries = entries[1:]
+			end := int32(k)
+			if len(entries) > 0 && entries[0].Row == owner {
+				end = entries[0].Col
+			}
+			value += e.Value
+			d := uint64(end - e.Col)
+			if value > 0 {
+				mass.positive = min(wordLimit, mass.positive+capped(uint64(value), d))
+			} else {
+				mass.negative = min(wordLimit, mass.negative+capped(uint64(-value), d))
+			}
+		}
+		bound.positive = max(bound.positive, mass.positive)
+		bound.negative = max(bound.negative, mass.negative)
+	}
+	return bound
+}
+
+// Use the tighter bound in each direction. The peak-only test costs
+// no additional sort. Sparse signals can pass even when their large
+// early moments wrap many times modulo 2^32.
+func checkedBias(a, b *Matrix, x, y peak) (uint32, bool) {
+	lo, hi := wordInterval(x, y, a.n)
+	if lo+hi >= wordLimit {
+		u, v := areas(a.data, a.n), areas(timeOrder(b.data, b.n), a.n)
+		lo = min(lo, capped(u.negative, y.positive)+capped(u.positive, y.negative),
+			capped(v.negative, x.positive)+capped(v.positive, x.negative))
+		hi = min(hi, capped(u.positive, y.positive)+capped(u.negative, y.negative),
+			capped(v.positive, x.positive)+capped(v.negative, x.negative))
+	}
 	return uint32(lo), lo+hi < wordLimit
 }
 
@@ -80,7 +123,7 @@ func PrepareWordSwitches(a, b *Matrix) (*WordSwitchPlan, error) {
 			y.add(s.value)
 		}
 	}
-	bias, ok := wordInterval(x, y, p.k)
+	bias, ok := checkedBias(a, b, x, y)
 	if !ok {
 		return nil, ErrWordRange
 	}
