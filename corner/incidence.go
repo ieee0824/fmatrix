@@ -81,9 +81,13 @@ func CountIncidence(a, b *Matrix) (Incidence, error) {
 	y, ye := levels(b.data, b.n, a.n)
 	last := make([]int, max(a.m, b.n))
 	tree := make(suffixes, max(len(x), len(y)))
+	return incidence(x, xe, y, ye, last, tree), nil
+}
+
+func incidence(x []level, xe []int, y []level, ye []int, last []int, tree suffixes) (s Incidence) {
 	s.Left = startsInside(x, xe, y, true, last, tree[:len(x)], &s.Overlaps)
 	clear(last)
 	clear(tree)
 	s.Right = startsInside(y, ye, x, false, last, tree[:len(y)], &s.Overlaps)
-	return s, nil
+	return s
 }
