@@ -1,0 +1,24 @@
+{
+  "unified.csv": {
+    "source": "1af0e00",
+    "methods": "scaled,scaled-go,unpacked,word-run,word,position,overlap,switch,dense",
+    "products": {
+      "scale-edges": 41,
+      "grid": 106,
+      "pilot": 34,
+      "controls": 81,
+      "limits": 30,
+      "structure": 104,
+      "islands": 50
+    },
+    "use": [
+      "scale-edges",
+      "grid",
+      "pilot",
+      "controls",
+      "limits",
+      "structure",
+      "islands"
+    ]
+  }
+}
