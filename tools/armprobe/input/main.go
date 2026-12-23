@@ -38,6 +38,7 @@ type info struct {
 	Changes                              int
 	Factor, Shear, Bits, Packed, Updates int
 	Methods                              []int
+	Windows                              *directWindows `json:",omitempty"`
 }
 
 func must[T any](v T, err error) T {
@@ -90,6 +91,10 @@ func quadratic(dst []int64, p pair) {
 }
 
 func encode(buf *bytes.Buffer, p pair, include ...int) info {
+	return encodeInput(buf, p, false, include...)
+}
+
+func encodeInput(buf *bytes.Buffer, p pair, windows bool, include ...int) info {
 	m, k, n := p.m, p.k, p.n
 	if m <= 0 || n <= 0 || k <= 0 || m*n*8 >= wire.MaxOutput {
 		panic("output size")
@@ -121,6 +126,9 @@ func encode(buf *bytes.Buffer, p pair, include ...int) info {
 	meta.R, meta.V = span.Counts().Visits, sw.Visits()
 	meta.D = position.WorkLen()
 	meta.P, meta.Rank = rankCounts(a, b)
+	if windows {
+		meta.Windows = windowOracle(a, b)
+	}
 	methods := []int{wire.Degree, wire.Span, wire.Switch, wire.Position, wire.Stars, wire.Overlap}
 	if word, err := corner.PrepareWordSwitches(a, b); err == nil {
 		meta.Changes = word.Changes()
@@ -281,6 +289,7 @@ func main() {
 	suite := flag.String("suite", "pilot", "case family")
 	out := flag.String("out", "", "private working directory")
 	only := flag.String("methods", "", "optional comma-separated list of algorithms")
+	windows := flag.Bool("windows", false, "also enumerate parent paths by cell for window validation")
 	flag.Parse()
 	if *out == "" {
 		panic("missing output directory")
@@ -299,7 +308,7 @@ func main() {
 	var manifest []info
 	write(&buf, [4]uint32{wire.Magic})
 	for _, p := range cases(*suite) {
-		manifest = append(manifest, encode(&buf, p, selected...))
+		manifest = append(manifest, encodeInput(&buf, p, *windows, selected...))
 	}
 	if buf.Len() > wire.MaxInput {
 		panic(fmt.Sprintf("suite exceeds guest input region: %d", buf.Len()))
