@@ -3,10 +3,21 @@ package worddot
 // PackCentered retains one row sum per fixed panel, in addition to the
 // bit planes. q*2^(w-1) <= 256, so the sum fits in a signed halfword.
 func PackCentered(a []int8, m, k, w, q int) (*Planes, error) {
-	return packCentered(a, m, k, w, q, false, false)
+	return packCentered(a, m, k, w, q, rowSums)
 }
 
-func packCentered(a []int8, m, k, w, q int, limited, ranked bool) (*Planes, error) {
+type summary uint8
+
+const (
+	rowSums summary = iota
+	signedSums
+	thresholds
+	oneException
+)
+
+func packCentered(a []int8, m, k, w, q int, how summary) (*Planes, error) {
+	limited, ranked := how >= signedSums, how >= thresholds
+	width := 0
 	extra := 0
 	if limited {
 		extra = 4
@@ -15,7 +26,11 @@ func packCentered(a []int8, m, k, w, q int, limited, ranked bool) (*Planes, erro
 		if PanelLen(w) == 0 {
 			return nil, ErrWidth
 		}
-		extra += (1 << w) - 1
+		width = (1 << w) - 1
+		extra += width
+		if how == oneException {
+			extra += 6 * (width + 2)
+		}
 	}
 	if _, err := packedStride(len(a), m, k, w, q, true, extra); err != nil {
 		return nil, err
@@ -30,14 +45,29 @@ func packCentered(a []int8, m, k, w, q int, limited, ranked bool) (*Planes, erro
 		l.limits = make([]budget, panels)
 	}
 	if ranked {
-		l.levels = make([]byte, panels*(extra-4))
+		l.levels = make([]byte, panels*width)
+		if how == oneException {
+			l.winner = make([]int32, panels*(width+2))
+			l.next = make([]uint16, panels*(width+2))
+		}
 	}
 	for i := range m {
 		for p := range panels {
 			var sum int16
 			row := a[i*k+p*q : i*k+min((p+1)*q, k)]
 			if ranked {
-				recordLevels(l.levels[p*(extra-4):(p+1)*(extra-4)], row, w)
+				levels := l.levels[p*width : (p+1)*width]
+				if how == oneException {
+					var counts [15]byte
+					recordLevels(counts[:width], row, w)
+					for u, old := range levels {
+						val := counts[u]
+						l.promote(p*(width+2)+u+2, i, uint16(old), uint16(val))
+						levels[u] = max(old, val)
+					}
+				} else {
+					recordLevels(levels, row, w)
+				}
 			}
 			if limited {
 				var pos, neg uint16
@@ -47,6 +77,10 @@ func packCentered(a []int8, m, k, w, q int, limited, ranked bool) (*Planes, erro
 					} else {
 						neg += uint16(-int16(v))
 					}
+				}
+				if how == oneException {
+					l.promote(p*(width+2), i, l.limits[p].pos, pos)
+					l.promote(p*(width+2)+1, i, l.limits[p].neg, neg)
 				}
 				l.limits[p].pos = max(l.limits[p].pos, pos)
 				l.limits[p].neg = max(l.limits[p].neg, neg)

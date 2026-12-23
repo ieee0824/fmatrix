@@ -7,7 +7,7 @@ type budget struct{ pos, neg uint16 }
 
 // PackBudget adds four bytes per panel to the centered representation.
 func PackBudget(a []int8, m, k, w, q int) (*Planes, error) {
-	return packCentered(a, m, k, w, q, true, false)
+	return packCentered(a, m, k, w, q, signedSums)
 }
 
 // tail takes a single pass from either extreme of the residual histogram

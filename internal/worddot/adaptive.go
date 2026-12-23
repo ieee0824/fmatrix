@@ -5,6 +5,7 @@ package worddot
 // rebuilt for the fresh right matrix.
 type TreeStats struct {
 	Together, Split, Tables int
+	Exceptions              int // included in Together, at most one row per panel
 }
 
 // Select a fixed panel or the longest prefix ending on an eight-byte

@@ -6,6 +6,7 @@ package worddot
 type four struct {
 	center, low [4]int32
 	base, slope uint32
+	except      int // one-based index, zero certifies all rows
 }
 
 func (l *Planes) fourBounds(x []int8, n, j, start, end int, mode Mode) (four, bool) {
@@ -13,6 +14,14 @@ func (l *Planes) fourBounds(x []int8, n, j, start, end int, mode Mode) (four, bo
 	if mode == Budget {
 		a = l.rule(start / l.panel)
 	}
+	f, ok := l.checkFour(x, n, j, start, end, mode, a)
+	if !ok && mode == Budget && l.winner != nil && l.m > 1 {
+		return l.tryExcept(x, n, j, start, end, a)
+	}
+	return f, ok
+}
+
+func (l *Planes) checkFour(x []int8, n, j, start, end int, mode Mode, a allowance) (four, bool) {
 	var f four
 	for c := range 4 {
 		s := centeredEdge(x, n, j, start, end, c, -1, 1, mode, l.w, a)
@@ -51,6 +60,9 @@ func (l *Planes) MulFour(dst []int32, x []int8, n int, mode Mode, work []uint32)
 			if h == 4 {
 				if f, ok := l.fourBounds(x, n, j, start, end, mode); ok {
 					l.applyFour(dst, x, n, j, start, end, &f, work)
+					if f.except != 0 {
+						stats.Exceptions++
+					}
 					stats.Together++
 					stats.Tables += (end - start + 7) / 8
 					continue
@@ -82,6 +94,11 @@ func (l *Planes) applyFour(dst []int32, x []int8, n, j, start, end int, f *four,
 	offset := start / 8 * l.w
 	sums := l.sums[(start/l.panel)*l.m:][:l.m]
 	for i, v := range sums {
+		if i+1 == f.except {
+			l.directRow(dst[i*n+j:i*n+j+4], x, n, j, start, end, offset)
+			offset += l.stride
+			continue
+		}
 		p := lookup8(l.data[offset:offset+count], work, l.w)
 		s := int32(v)
 		p += f.base + uint32(s)*f.slope

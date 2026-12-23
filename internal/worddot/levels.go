@@ -4,7 +4,7 @@ package worddot
 // threshold h and sign the byte records the largest number of entries
 // of that sign and magnitude >= h in any one row, capped at floor(q/2).
 func PackLevels(a []int8, m, k, w, q int) (*Planes, error) {
-	return packCentered(a, m, k, w, q, true, true)
+	return packCentered(a, m, k, w, q, thresholds)
 }
 
 // allowance lives only while planning. The retained arrays store the

@@ -25,6 +25,8 @@ type Planes struct {
 	sums            []int16
 	limits          []budget
 	levels          []byte
+	winner          []int32
+	next            []uint16
 }
 
 func valid(size, r, c int) bool { return r > 0 && c > 0 && r <= math.MaxInt32/c && size == r*c }
@@ -101,7 +103,9 @@ func PackPanel(a []int8, m, k, w, q int, banded bool) (*Planes, error) {
 	return l, nil
 }
 
-func (l *Planes) Bytes() int { return len(l.data) + 2*len(l.sums) + 4*len(l.limits) + len(l.levels) }
+func (l *Planes) Bytes() int {
+	return len(l.data) + 2*len(l.sums) + 4*len(l.limits) + len(l.levels) + 4*len(l.winner) + 2*len(l.next)
+}
 
 // PanelLen is the proven length for a pair of full-range byte columns.
 // The last panel is allowed to be shorter.
