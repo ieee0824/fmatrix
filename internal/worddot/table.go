@@ -50,20 +50,7 @@ func nibble(t []uint32, mask byte) uint32 {
 func lookup(row []byte, table []uint32, w, group int) uint32 {
 	var sum uint32
 	if group == 8 {
-		for len(row) > 0 {
-			t := table[:256]
-			switch w {
-			case 4:
-				sum += t[row[0]] + t[row[1]]<<1 + t[row[2]]<<2 - t[row[3]]<<3
-			case 2:
-				sum += t[row[0]] - t[row[1]]<<1
-			case 1:
-				sum -= t[row[0]]
-			}
-			table = table[256:]
-			row = row[w:]
-		}
-		return sum
+		return lookup8(row, table, w)
 	}
 	for len(row) > 0 {
 		t := table[:32]
