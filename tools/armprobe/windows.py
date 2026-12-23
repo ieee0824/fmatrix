@@ -6,8 +6,11 @@ import struct
 import subprocess
 import sys
 
-import probe
-import window_cases
+if __package__:
+    from . import probe, window_cases
+else:
+    import probe
+    import window_cases
 
 
 METHODS = ("incidence", "optional", "window0", "window1", "window2", "window3",
@@ -88,7 +91,7 @@ def main():
                     "./tools/armprobe/input"], check=True, cwd=probe.ROOT)
     writer = None
     for suite in args.suites:
-        if suite in {"implicit","adversarial"}:
+        if suite in {"implicit", "adversarial"}:
             cases = window_cases.build(directory / f"{suite}.bin", suite)
         else:
             subprocess.run([directory / "input", "-windows", "-out", directory, "-suite", suite],

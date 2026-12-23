@@ -1,7 +1,10 @@
 """Independent time-cell oracle for large implicit and adversarial inputs."""
 import struct
 
-import implicit
+if __package__:
+    from . import implicit
+else:
+    import implicit
 
 
 def path_counts(x, y):

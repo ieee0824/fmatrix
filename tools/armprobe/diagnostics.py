@@ -16,6 +16,8 @@ FIELDS = {
     "visits": ["method", "phase", "arena_B"] + IDENTITY + "h1 h2 u v vw".split(),
     "rank": IDENTITY + "phase arena_B h1 h2 draws optional odd steps".split(),
 }
+FIELDS["windows"] = ("suite case m k n za zb rank phase arena_B p h1 h2 lower upper "
+                     "t1l t1r t2l t2r t3l t3r draws optional odd").split()
 FIELDS["strata"] = FIELDS["rank"]
 FIELDS["balanced"] = FIELDS["rank"]
 TEXT = {"suite", "case", "phase", "method"}
@@ -137,6 +139,12 @@ def render(path, kind):
     writer = None
     fn = visits if kind == "visits" else lambda rows: samples(
         rows, kind in ("strata", "balanced"), kind == "balanced")
+    if kind == "windows":
+        if __package__:
+            from .window_report import summarize
+        else:
+            from window_report import summarize
+        fn = summarize
     for key, rows in sorted(cases.items()):
         try:
             for row in fn(rows):
