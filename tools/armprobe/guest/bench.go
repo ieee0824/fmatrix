@@ -277,7 +277,7 @@ func cases() bool {
 	if header[0] == 0 {
 		return true
 	} // calibration only
-	if header[0] != wire.Magic || header[1] > wire.MaxInput || header[3] > 1 {
+	if header[0] != wire.Magic || header[1] > wire.MaxInput || header[3] > 3 {
 		return false
 	}
 	pos := uintptr(inputAddr + 16)
@@ -295,6 +295,13 @@ func cases() bool {
 		j, ok := load(pos, h, h[7]&wire.DenseInput != 0)
 		if !ok {
 			return false
+		}
+		if header[3]&2 != 0 {
+			if !j.inspect(h[6], header[3]&1 != 0) {
+				return false
+			}
+			pos += uintptr(h[0])
+			continue
 		}
 		dst := region[int64](outputAddr, len(j.want)+1)
 		last := len(j.want)
