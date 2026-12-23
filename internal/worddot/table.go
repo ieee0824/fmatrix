@@ -107,34 +107,38 @@ func (l *Planes) Mul(dst []int32, x []int8, n, group, lanes int, work []uint32) 
 		columns := min(n-j, lanes)
 		for base := 0; base < l.k; base += limit {
 			end := min(base+limit, l.k)
-			makeTables(work[:need], x, n, j, base, end, columns, group)
-			count := (end - base + 7) / 8 * l.w
-			at := base / 8 * l.w
-			step := l.stride
-			if l.banded {
-				at *= l.m
-				step = count
-			}
-			for i := range l.m {
-				p := lookup(l.data[at:at+count], work[:need], l.w, group)
-				at += step
-				d := i*n + j
-				if columns == 2 {
-					a, b := split(p)
-					if base > 0 {
-						a += dst[d]
-						b += dst[d+1]
-					}
-					dst[d], dst[d+1] = a, b
-				} else {
-					a := int32(p)
-					if base > 0 {
-						a += dst[d]
-					}
-					dst[d] = a
-				}
-			}
+			l.applyPair(dst, x, n, j, base, end, columns, group, work[:need])
 		}
 	}
 	return nil
+}
+
+func (l *Planes) applyPair(dst []int32, x []int8, n, j, base, end, columns, group int, work []uint32) {
+	makeTables(work, x, n, j, base, end, columns, group)
+	count := (end - base + 7) / 8 * l.w
+	at := base / 8 * l.w
+	step := l.stride
+	if l.banded {
+		at *= l.m
+		step = count
+	}
+	for i := range l.m {
+		p := lookup(l.data[at:at+count], work, l.w, group)
+		at += step
+		d := i*n + j
+		if columns == 2 {
+			a, b := split(p)
+			if base > 0 {
+				a += dst[d]
+				b += dst[d+1]
+			}
+			dst[d], dst[d+1] = a, b
+		} else {
+			a := int32(p)
+			if base > 0 {
+				a += dst[d]
+			}
+			dst[d] = a
+		}
+	}
 }
