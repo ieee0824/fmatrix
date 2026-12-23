@@ -90,6 +90,19 @@ func (j *byteJob) execute(which uint32) bool {
 			return false
 		}
 		retained, size = masks.Bytes(), masks.WorkLen()
+	case 't', 'u', 'v', 'w':
+		g := mapGroup(which)
+		capacity := 4096
+		if which == 'w' {
+			capacity = 2048
+		}
+		start()
+		masks, err = worddot.PackMasksLimit(j.a, m, k, w, g, true, capacity)
+		end()
+		if err != nil {
+			return false
+		}
+		retained, size = masks.Bytes(), 2*masks.WorkLen()
 	case 'C':
 		start()
 		sparse = worddot.SparseRows(j.a, m, k)
@@ -212,6 +225,10 @@ func (j *byteJob) execute(which uint32) bool {
 		start()
 		err = masks.Mul(dst, j.x, n, work)
 		end()
+	case 't', 'u', 'v', 'w':
+		start()
+		err = masks.MulTwoPairs(dst, j.x, n, work)
+		end()
 	case 'I', 'J', 'E', 'X', 'Z':
 		start()
 		stats, err = l.MulFour(dst, j.x, n, mode, work)
@@ -252,6 +269,16 @@ func (j *byteJob) execute(which uint32) bool {
 		put(uint32(cuts))
 	}
 	return bad == 0
+}
+
+func mapGroup(which uint32) int {
+	if which == 't' {
+		return 1
+	}
+	if which == 'v' {
+		return 8
+	}
+	return 4
 }
 
 func cases() bool {

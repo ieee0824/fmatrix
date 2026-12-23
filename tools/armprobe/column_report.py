@@ -62,11 +62,14 @@ def check_storage(c, row):
     work = 0
     if code in columns.MASK_GROUPS:
         g = columns.MASK_GROUPS[code]
-        span = 4096 if g == 1 else g*(4096 >> g)
+        entries = 2048 if code == "w" else 4096
+        span = entries if g == 1 else g*(entries >> g)
         terms, cuts = row["terms"], row["cuts"]
         require(cuts <= terms <= min(m*k, 257*cuts), "terms per chunk")
         size = 2*terms+4*cuts+4*m*((k+span-1)//span)
         work = 4*min(k, span) if g == 1 else 4*((min(k, span)+g-1)//g)*(1 << g)
+        if code in columns.DUAL:
+            work *= 2
     elif name in RAW:
         size = m*k
         if name.endswith("-pairs"):
@@ -120,7 +123,8 @@ def product_rows(case, complete):
     extra = SPARSE_STATS if suite.startswith("mask-") else []
     require(methods and methods <= allowed, "missing or inapplicable methods")
     if complete:
-        require(methods == allowed, f"incomplete methods {methods ^ allowed}")
+        expected = allowed if complete is True else allowed.intersection(complete)
+        require(methods == expected, f"incomplete methods {methods ^ expected}")
     require({(m, p) for m in methods for p in ("left", "fresh")} == case.keys(), "phase mismatch")
     for method in sorted(methods):
         left, fresh = (case[method, phase] for phase in ("left", "fresh"))
@@ -166,6 +170,10 @@ def summarize(stream, complete=False):
                     if opt and equal:
                         require(opt["cuts"] == equal["cuts"] and
                                 opt["terms"] <= equal["terms"] <= nnz, "mask optimum")
+                for a, b in [("dual-direct", "sparse-pairs"), ("dual4", "basis4"), ("dual8", "basis8")]:
+                    if a in by_name and b in by_name:
+                        require(all(by_name[a][k] == by_name[b][k] for k in ("terms","cuts","retained_B")),
+                                "changed input in two-pair control")
         except ValueError as e:
             raise ValueError(f"{key} {e}") from e
         baseline = min(raw, key=lambda r: r["fresh_insns"])
@@ -187,7 +195,7 @@ def render(directory):
         try:
             require(set(job["use"]) <= job["products"].keys(), "nonexistent suite")
             with (directory / filename).open(newline="") as stream:
-                data = list(summarize(stream, complete=bool(job.get("complete"))))
+                data = list(summarize(stream, complete=job.get("complete", False)))
             require(collections.Counter(r["suite"] for r in data) == job["products"],
                     "wrong product counts")
             if job["methods"]:
