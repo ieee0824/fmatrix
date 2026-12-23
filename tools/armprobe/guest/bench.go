@@ -145,11 +145,11 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		start()
 		overlap, err = corner.PrepareOverlaps(a, b)
 		end()
-	case wire.Word, wire.WordAdd, wire.WordRun:
+	case wire.Word, wire.WordAdd, wire.WordRun, wire.WordLift:
 		start()
 		word, err = corner.PrepareWordSwitches(a, b)
 		end()
-	case wire.Scaled, wire.ScaledGo:
+	case wire.Scaled, wire.ScaledGo, wire.ScaledRuns:
 		start()
 		scaled, err = corner.PrepareScaledSwitches(a, b)
 		end()
@@ -202,9 +202,9 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		mem.retained, mem.work = uint32(stars.Bytes()), uint32(stars.WorkBytes())
 	case wire.Overlap:
 		mem.retained = uint32(overlap.Bytes())
-	case wire.Word, wire.WordAdd, wire.WordRun:
+	case wire.Word, wire.WordAdd, wire.WordRun, wire.WordLift:
 		mem.retained, mem.work = uint32(word.Bytes()), uint32(word.WorkBytes())
-	case wire.Scaled, wire.ScaledGo, wire.Unpacked:
+	case wire.Scaled, wire.ScaledGo, wire.Unpacked, wire.ScaledRuns:
 		mem.retained, mem.work = uint32(scaled.Bytes()), uint32(scaled.WorkBytes())
 		mem.scale = scaled.Info()
 	case wire.Dense:
@@ -256,7 +256,7 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		start()
 		err = overlap.Mul(dst)
 		end()
-	case wire.Word, wire.WordAdd, wire.WordRun:
+	case wire.Word, wire.WordAdd, wire.WordRun, wire.WordLift:
 		slots := region[corner.WordSlot](workAddr, word.WorkLen())
 		switch which {
 		case wire.Word:
@@ -269,14 +269,22 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 			end()
 		case wire.WordRun:
 			start()
+			err = word.MulRuns(dst, slots)
+			end()
+		case wire.WordLift:
+			start()
 			err = word.Mul(dst, slots)
 			end()
 		}
-	case wire.Scaled, wire.ScaledGo, wire.Unpacked:
+	case wire.Scaled, wire.ScaledGo, wire.Unpacked, wire.ScaledRuns:
 		slots := region[corner.ScaledSlot](workAddr, scaled.WorkLen())
 		if which == wire.ScaledGo {
 			start()
 			err = scaled.MulGo(dst, slots)
+			end()
+		} else if which == wire.ScaledRuns {
+			start()
+			err = scaled.MulRuns(dst, slots)
 			end()
 		} else {
 			start()
@@ -375,7 +383,7 @@ func cases() bool {
 				put(uint32(mem.rank))
 				put(uint32(mem.rank >> 32))
 			}
-			if which == wire.Scaled || which == wire.ScaledGo || which == wire.Unpacked {
+			if which == wire.Scaled || which == wire.ScaledGo || which == wire.Unpacked || which == wire.ScaledRuns {
 				put(uint32(mem.scale.TimeShift))
 				put(uint32(mem.scale.Shear))
 				put(uint32(mem.scale.ResidueBits))
