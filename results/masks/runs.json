@@ -58,5 +58,15 @@
     },
     "use": [],
     "complete": false
+  },
+  "unrolled.csv": {
+    "source": "b255630",
+    "methods": "unrolled-pairs,dual-direct,dual4,dual8,dual4-half,sparse-pairs,basis4,basis8,csr",
+    "products": {
+      "mask-edges": 126,
+      "mask-public": 130
+    },
+    "use": [],
+    "complete": false
   }
 }
