@@ -33,6 +33,26 @@ class PublicCases(unittest.TestCase):
             self.assertLessEqual(len(c.methods(None)), 32)
             self.assertEqual("V" in c.methods(None), c.n == 1)
 
+    def test_fixed_sparsity(self):
+        for w in (1, 2, 4):
+            for div in (2, 8, 32):
+                a, x = columns.Case(w, 5, 1024, 4, f"scatter{div}").operands()
+                b, y = columns.Case(w, 5, 1024, 4, f"cluster{div}").operands()
+                self.assertEqual(x, y)
+                for h in range(0, len(a), 1024):
+                    self.assertEqual(sorted(a[h:h+1024]), sorted(b[h:h+1024]))
+                    self.assertEqual(sum(v != 0 for v in b[h:h+1024]), 1024//div)
+                for i in range(0, len(b), 8):
+                    self.assertIn(b[i:i+8].count(0), (0, 8))
+
+    def test_full_summary(self):
+        text = column_report.render(column_report.DEFAULT)
+        self.assertEqual(text, (column_report.DEFAULT / "summary.csv").read_text())
+        rows = list(csv.DictReader(io.StringIO(text)))
+        self.assertEqual(len(rows), 7303)
+        self.assertEqual(len({r["case"] for r in rows}), 279)
+        self.assertEqual(sum(int(r["m"])*int(r["n"]) for r in rows), 18746529)
+
 
 class ColumnReport(unittest.TestCase):
     def setUp(self):

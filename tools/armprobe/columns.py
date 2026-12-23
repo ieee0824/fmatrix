@@ -26,6 +26,14 @@ METHODS = dict(B="bytes", P="byte-pairs", U="unrolled", Q="unrolled-pairs", L="l
 LIMITS = dict(e=32, f=64, g=96, i=32, j=64, k=96)
 TREES = frozenset("RASDGFMHK")
 FOUR = frozenset("ZEIJX")
+MASK_GROUPS = {"1": 1, "4": 4, "5": 4, "8": 8, "9": 8}
+MASK_METHODS = {code: METHODS[code] for code in "UQLVCbdZ"}
+MASK_METHODS.update({"1": "sparse-pairs", "4": "distinct4", "5": "basis4",
+                     "8": "distinct8", "9": "basis8", "Y": "lowbit2"})
+
+
+def available(suite):
+    return MASK_METHODS if suite.startswith("mask-") else METHODS
 
 
 @functools.lru_cache(maxsize=2)
@@ -121,6 +129,22 @@ class Case:
         rng = random.Random(91731 + (m << 22) + k*8 + w)
         if self.kind in ("chess", "mnist"):
             return public_pair(public_rows(self.kind), self.kind, w, m, k, n)
+        if self.kind.startswith(("scatter", "cluster")):
+            take = k // int(self.kind[7:])
+            if take % 8 or k % 8:
+                raise ValueError("incomplete sparse block")
+            digits = list(range(-limit, 0)) + list(range(1, limit))
+            pos = random.Random(3815+w*15+take)
+            a = [0]*(m*k)
+            for i in range(m):
+                if self.kind.startswith("cluster"):
+                    sites = [g*8+h for g in pos.sample(range(k//8), take//8) for h in range(8)]
+                else:
+                    sites = pos.sample(range(k), take)
+                for t in sites:
+                    a[i*k+t] = rng.choice(digits)
+            right = random.Random(43671+k*31+n)
+            return a, [right.randrange(-128, 128) for _ in range(k*n)]
         if self.kind in ("at", "over", "levels", "outlier", "tied"):
             return boundary(self.kind, m, k, rng)
         if self.kind in ("light", "wider"):
@@ -173,8 +197,9 @@ class Case:
             raise ValueError(self.kind)
         return a, x
 
-    def methods(self, selected):
-        ids = [key for key, name in METHODS.items() if (not selected or name in selected)
+    def methods(self, selected, suite=""):
+        ids = [key for key, name in available(suite).items() if (not selected or name in selected)
+               and (key != "Y" or self.kind == "chess")
                and (key != "V" or self.n == 1) and LIMITS.get(key, 0) < (512 >> self.w)
                and (key not in TREES or self.n >= 3) and (key not in FOUR or self.n >= 4)]
         if not ids:
@@ -203,6 +228,15 @@ class Case:
 
 
 def suites(name):
+    if name == "mask-public":
+        return suites("public")
+    if name == "mask-fill":
+        return [Case(w, m, 1024, n, f"{kind}{div}") for w in (1, 2, 4)
+                for m in (64, 1024) for n in (1, 4) for div in (32, 8, 2, 1)
+                for kind in ("scatter", "cluster") if div != 1 or kind == "scatter"]
+    if name == "mask-edges":
+        return [Case(w, 7, k, n, "edges") for w in (1, 2, 4)
+                for k, n in ((1, 4), (129, 1), (257, 2), (258, 3), (1025, 5), (4097, 7))]
     if name == "public":
         return ([Case(2, m, 36, n, "chess") for m in (64, 2048) for n in (1, 4, 8)] +
                 [Case(w, m, 784, n, "mnist") for w in (1, 2, 4)
@@ -255,7 +289,8 @@ def once(directory, pcs, suite, jobs, reverse, timeout):
                 if words(1) != (ord(key),):
                     raise AssertionError(f"guest failed in {case.name} {key}")
                 retained, work, prepare, fresh, bad, together, split, tables, exceptions = words(9)
-                if bad or (key != "L" and fresh):
+                terms, cuts = words(2) if key in MASK_GROUPS else (0, 0)
+                if bad or (key not in ("L", "Y") and fresh):
                     raise AssertionError(f"{case.name} {key}, mismatch {bad}, arena {fresh}")
                 if (key in TREES | FOUR) != bool(tables and together+split):
                     raise AssertionError(f"{case.name} {key}, missing tree stats")
@@ -264,9 +299,11 @@ def once(directory, pcs, suite, jobs, reverse, timeout):
                 for phase, arena in (("left", prepare), ("fresh", fresh)):
                     rows.append(dict(suite=suite, case=case.name, kind=case.kind,
                                      m=case.m, k=case.k, n=case.n, w=case.w,
-                                     method=METHODS[key], phase=phase,
+                                     method=available(suite)[key], phase=phase,
                                      retained_B=retained, work_B=work, arena_B=arena,
                                      together=together, split=split, tables=tables, exceptions=exceptions))
+                    if suite.startswith("mask-"):
+                        rows[-1].update(terms=terms, cuts=cuts)
 
     counters = probe.boot(directory, pcs, name, payload, receive, timeout, shift=7 if reverse else 3)[3:]
     if len(counters) != len(rows):
@@ -280,7 +317,7 @@ def once(directory, pcs, suite, jobs, reverse, timeout):
 
 
 def measure(directory, pcs, suite, selected, timeout):
-    jobs = [(case, case.methods(selected)) for case in suites(suite)]
+    jobs = [(case, case.methods(selected, suite)) for case in suites(suite)]
     if len({case.name for case, _ in jobs}) != len(jobs):
         raise ValueError("duplicate case")
     data = bytearray(struct.pack("<4I", 0x314c4f43, 0, len(jobs), 0))
@@ -307,8 +344,11 @@ def main():
     parser.add_argument("--timeout", type=float, default=900)
     args = parser.parse_args()
     selected = set(args.methods.split(",")) if args.methods else set()
-    if not selected <= set(METHODS.values()):
-        parser.error(f"choose from {list(METHODS.values())}")
+    if len({s.startswith("mask-") for s in args.suites}) != 1:
+        parser.error("run mask suites separately (extra counters)")
+    methods = available(args.suites[0])
+    if not selected <= set(methods.values()):
+        parser.error(f"choose from {list(methods.values())}")
     directory, pcs = probe.build(columns=True)
     writer = None
     for name in args.suites:

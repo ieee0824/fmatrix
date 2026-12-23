@@ -49,6 +49,7 @@ func (j *byteJob) execute(which uint32) bool {
 	var l *worddot.Planes
 	var a *lowbit.Left
 	var sparse *worddot.Sparse
+	var masks *worddot.Masks
 	var err error
 	var retained, size, group, lanes int
 	var stats worddot.TreeStats
@@ -65,7 +66,7 @@ func (j *byteJob) execute(which uint32) bool {
 		if which == 'U' && n > 2 {
 			size = (2*k + 3) / 4
 		}
-	case 'L', 'V':
+	case 'L', 'V', 'Y':
 		if which == 'V' && n != 1 {
 			return false
 		}
@@ -76,6 +77,19 @@ func (j *byteJob) execute(which uint32) bool {
 			return false
 		}
 		retained = int(a.Bytes())
+	case '1', '4', '5', '8', '9':
+		g := int(which - '0')
+		minimize := g == 5 || g == 9
+		if minimize {
+			g--
+		}
+		start()
+		masks, err = worddot.PackMasks(j.a, m, k, w, g, minimize)
+		end()
+		if err != nil {
+			return false
+		}
+		retained, size = masks.Bytes(), masks.WorkLen()
 	case 'C':
 		start()
 		sparse = worddot.SparseRows(j.a, m, k)
@@ -174,10 +188,14 @@ func (j *byteJob) execute(which uint32) bool {
 		start()
 		worddot.BytePairs(dst, j.a, j.x, m, k, n, w, work, which == 'Q')
 		end()
-	case 'L':
+	case 'L', 'Y':
 		var b *lowbit.Right
+		width := 8
+		if which == 'Y' {
+			width = 2
+		}
 		start()
-		b, err = lowbit.PackRight(j.x, k, n, 8)
+		b, err = lowbit.PackRight(j.x, k, n, width)
 		if err == nil {
 			err = a.Mul(dst, b)
 		}
@@ -189,6 +207,10 @@ func (j *byteJob) execute(which uint32) bool {
 	case 'C':
 		start()
 		err = sparse.Mul(dst, j.x, n)
+		end()
+	case '1', '4', '5', '8', '9':
+		start()
+		err = masks.Mul(dst, j.x, n, work)
 		end()
 	case 'I', 'J', 'E', 'X', 'Z':
 		start()
@@ -204,7 +226,7 @@ func (j *byteJob) execute(which uint32) bool {
 		end()
 	}
 	delta := allocated() - top
-	if err != nil || (which != 'L' && delta != 0) || out[m*n] != 0x41414141 || buf[size] != 0xbcbcbcbc {
+	if err != nil || (which != 'L' && which != 'Y' && delta != 0) || out[m*n] != 0x41414141 || buf[size] != 0xbcbcbcbc {
 		return false
 	}
 	var bad uint32
@@ -224,6 +246,11 @@ func (j *byteJob) execute(which uint32) bool {
 	put(uint32(stats.Split))
 	put(uint32(stats.Tables))
 	put(uint32(stats.Exceptions))
+	if masks != nil {
+		terms, cuts := masks.Counts()
+		put(uint32(terms))
+		put(uint32(cuts))
+	}
 	return bad == 0
 }
 
