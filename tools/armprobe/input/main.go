@@ -24,6 +24,7 @@ type pair struct {
 	m, k, n             int
 	x, y, before, after []int32
 	e, f                []corner.Entry
+	closed              func([]int64)
 }
 
 type info struct {
@@ -134,6 +135,9 @@ func encode(buf *bytes.Buffer, p pair) info {
 			intproduct.OneRight(want, p.x, b.Entries(nil), make([]int64, k), k, n)
 			meta.Oracle = "suffix"
 		}
+	} else if p.closed != nil {
+		p.closed(want)
+		meta.Oracle = "closed"
 	} else {
 		quadratic(want, p)
 		meta.Oracle = "pairs"
@@ -225,6 +229,12 @@ func cases(name string) []pair {
 		return positions(512)
 	case "gaps":
 		return []pair{gaps(512, 300, 512, 8192), gaps(1024, 3600, 1024, 29917), gaps(1537, 3600, 773, 29917)}
+	case "islands":
+		return []pair{islands(16, 4, false, true), islands(16, 4, true, true),
+			islands(64, 8, false, true), islands(64, 8, true, true),
+			islands(256, 16, false, false), islands(256, 16, true, false)}
+	case "big-islands":
+		return []pair{islands(1024, 32, false, false), islands(1024, 32, true, false)}
 	}
 	panic("unknown suite " + name)
 }
