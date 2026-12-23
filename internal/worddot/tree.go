@@ -6,6 +6,7 @@ import "math/bits"
 // Direct uses only the zero parent. Anchor also allows subtracting
 // the first column. Signed considers every parent and both signs.
 // Dyadic also takes out the largest common power of two per edge.
+// First and Median center residuals before Dyadic and use fixed row sums.
 type Mode uint8
 
 const (
@@ -18,8 +19,8 @@ const (
 )
 
 // One graph covers at most four columns and a virtual zero column.
-// Scanning a panel of <= 256 signed bytes gives residuals in [-256,255]
-// except that a difference can reach +255. int32 easily covers the sums.
+// An uncentered sum or difference lies in [-256,255]. Subtracting
+// an observed value gives magnitude <= 510 within a panel of <= 256 terms.
 type magnitude struct {
 	pos, neg, used uint32
 	center         int32
