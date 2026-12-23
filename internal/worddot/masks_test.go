@@ -96,3 +96,21 @@ func TestMaskErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestQuadStats(t *testing.T) {
+	for code := range 65536 {
+		var row [4]int8
+		var mass, pos int
+		var set uint16
+		for j := range row {
+			v := signedNibble(uint16(code) >> (4 * j))
+			row[j] = v
+			mass += max(int(v), -int(v))
+			pos += max(0, int(v))
+			set |= digitMask(v)
+		}
+		if m, p, s := quadStats(quad(row[:])); m != mass || p != pos || s != set {
+			t.Fatal(code, m, p, s, mass, pos, set)
+		}
+	}
+}

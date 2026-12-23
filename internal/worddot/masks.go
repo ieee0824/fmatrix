@@ -90,8 +90,12 @@ func (s *Masks) closeChunk(c chunk, p int, fill bool) int {
 }
 
 func (s *Masks) scan(a []int8, t catalog, minimize, fill bool) (int, int, error) {
+	if s.group == 1 {
+		return s.scanDirect(a, fill)
+	}
 	k, m, g := s.k, s.m, s.group
 	limit := int8(1 << (s.w - 1))
+	invalid := uint32(256-(1<<s.w)) * 0x01010101
 	var at, parts, index int
 	for start := 0; start < k; start += s.span {
 		end := min(start+s.span, k)
@@ -102,18 +106,33 @@ func (s *Masks) scan(a []int8, t catalog, minimize, fill bool) (int, int, error)
 				block := row[pos:min(pos+g, len(row))]
 				var mass, positive int
 				var set uint16
-				for _, v := range block {
-					if !fill && (v < -limit || v >= limit) {
+				if len(block) == g {
+					z := quad(block)
+					var y uint32
+					if g == 8 {
+						y = quad(block[4:])
+					}
+					if z|y == 0 {
+						continue
+					}
+					if !fill && ((z^z<<1)|(y^y<<1))&invalid != 0 {
 						return 0, 0, ErrValue
 					}
-					if v != 0 {
-						set |= digitMask(v)
-						if v > 0 {
-							positive += int(v)
-							mass += int(v)
-						} else {
-							mass -= int(v)
+					mass, positive, set = quadStats(z)
+					if y != 0 {
+						h, p, u := quadStats(y)
+						mass += h
+						positive += p
+						set |= u
+					}
+				} else {
+					for _, v := range block {
+						if !fill && (v < -limit || v >= limit) {
+							return 0, 0, ErrValue
 						}
+						set |= digitMask(v)
+						positive += max(0, int(v))
+						mass += max(-int(v), int(v))
 					}
 				}
 				if mass == 0 {
@@ -126,12 +145,7 @@ func (s *Masks) scan(a []int8, t catalog, minimize, fill bool) (int, int, error)
 				cut.mass += mass
 				cut.bias += 127*mass + positive
 				var count int
-				if g == 1 {
-					count = 1
-					if fill {
-						s.items[at] = uint16(block[0])<<12 | uint16(pos)
-					}
-				} else if minimize {
+				if minimize {
 					code := t.recipe(set)
 					count = termCount(code)
 					if fill {
@@ -145,6 +159,57 @@ func (s *Masks) scan(a []int8, t catalog, minimize, fill bool) (int, int, error)
 				}
 				at += count
 				cut.count += count
+			}
+			parts = s.closeChunk(cut, parts, fill)
+			if fill {
+				s.ends[index] = int32(parts)
+			}
+			index++
+		}
+	}
+	return at, parts, nil
+}
+
+// No carry can cross a byte boundary while taking each magnitude.
+// The four magnitudes sum to at most 32, so multiplication by a
+// repeated 1 sums them in the most significant byte.
+func quadStats(z uint32) (mass, positive int, set uint16) {
+	const ones = 0x01010101
+	sign := (z >> 7) & ones
+	neg := sign * 255
+	abs := (z ^ neg) + sign
+	mass = int((abs * ones) >> 24)
+	positive = int(((z &^ neg) * ones) >> 24)
+	u := uint32(1)<<(z&15) | uint32(1)<<(z>>8&15) | uint32(1)<<(z>>16&15) | uint32(1)<<(z>>24&15)
+	return mass, positive, uint16(u >> 1)
+}
+
+func (s *Masks) scanDirect(a []int8, fill bool) (int, int, error) {
+	limit := int8(1 << (s.w - 1))
+	var at, parts, index int
+	for start := 0; start < s.k; start += s.span {
+		end := min(start+s.span, s.k)
+		for i := range s.m {
+			var cut chunk
+			for pos, v := range a[i*s.k+start : i*s.k+end] {
+				if v == 0 {
+					continue
+				}
+				if !fill && (v < -limit || v >= limit) {
+					return 0, 0, ErrValue
+				}
+				weight := max(int(v), -int(v))
+				if cut.mass+weight > 257 {
+					parts = s.closeChunk(cut, parts, fill)
+					cut = chunk{}
+				}
+				if fill {
+					s.items[at] = uint16(v)<<12 | uint16(pos)
+				}
+				at++
+				cut.count++
+				cut.mass += weight
+				cut.bias += 127*weight + max(int(v), 0)
 			}
 			parts = s.closeChunk(cut, parts, fill)
 			if fill {
