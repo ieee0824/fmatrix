@@ -13,7 +13,7 @@ else:
     import report
 
 
-METHODS = dict(B="bytes", P="byte-pairs", L="lowbit", V="vector",
+METHODS = dict(B="bytes", P="byte-pairs", U="unrolled", Q="unrolled-pairs", L="lowbit", V="vector",
                a="lut4", b="lut4-pairs", c="lut8", d="lut8-pairs")
 
 

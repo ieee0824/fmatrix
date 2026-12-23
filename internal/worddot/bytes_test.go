@@ -18,12 +18,23 @@ func TestBytes(t *testing.T) {
 				if !slices.Equal(want, got) {
 					t.Fatal("bytes", w, k, n)
 				}
-				for i := range got {
-					got[i] = 123456
+				clear(got)
+				var scratch []int8
+				if n > 2 {
+					scratch = make([]int8, 2*k)
 				}
-				BytePairs(got, a, x, m, k, n, w, work)
+				Unrolled(got, a, x, m, k, n, scratch)
 				if !slices.Equal(want, got) {
-					t.Fatal("byte pairs", w, k, n)
+					t.Fatal("unrolled", w, k, n)
+				}
+				for _, unroll := range []bool{false, true} {
+					for i := range got {
+						got[i] = 123456
+					}
+					BytePairs(got, a, x, m, k, n, w, work, unroll)
+					if !slices.Equal(want, got) {
+						t.Fatal("byte pairs", w, k, n, unroll)
+					}
 				}
 			}
 		}

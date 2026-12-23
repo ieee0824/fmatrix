@@ -52,12 +52,15 @@ func (j *byteJob) execute(which uint32) bool {
 	var retained, size, group, lanes int
 	reset()
 	switch which {
-	case 'B', 'P':
+	case 'B', 'P', 'U', 'Q':
 		start()
 		end()
 		retained = len(j.a)
-		if which == 'P' {
+		if which == 'P' || which == 'Q' {
 			size = min(k, worddot.PanelLen(w))
+		}
+		if which == 'U' && n > 2 {
+			size = (2*k + 3) / 4
 		}
 	case 'L', 'V':
 		if which == 'V' && n != 1 {
@@ -107,9 +110,14 @@ func (j *byteJob) execute(which uint32) bool {
 		start()
 		worddot.Bytes(dst, j.a, j.x, m, k, n)
 		end()
-	case 'P':
+	case 'U':
+		b := region[int8](workAddr, size*4)
 		start()
-		worddot.BytePairs(dst, j.a, j.x, m, k, n, w, work)
+		worddot.Unrolled(dst, j.a, j.x, m, k, n, b)
+		end()
+	case 'P', 'Q':
+		start()
+		worddot.BytePairs(dst, j.a, j.x, m, k, n, w, work, which == 'Q')
 		end()
 	case 'L':
 		var b *lowbit.Right

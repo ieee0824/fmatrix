@@ -42,7 +42,7 @@ func Bytes(dst []int32, a, x []int8, m, k, n int) {
 // BytePairs isolates the effect of packing right column pairs without
 // bit planes. The fixture must satisfy Pack's signed-width and shape
 // checks. Need min(k,PanelLen(w)) workspace words.
-func BytePairs(dst []int32, a, x []int8, m, k, n, w int, work []uint32) {
+func BytePairs(dst []int32, a, x []int8, m, k, n, w int, work []uint32, unroll bool) {
 	q := PanelLen(w)
 	if q == 0 {
 		panic(ErrWidth)
@@ -64,8 +64,12 @@ func BytePairs(dst []int32, a, x []int8, m, k, n, w int, work []uint32) {
 			for i := range m {
 				row := a[i*k+b : i*k+b+size]
 				var p uint32
-				for t, v := range row {
-					p += uint32(v) * z[t]
+				if unroll {
+					p = wordDot(row, z)
+				} else {
+					for t, v := range row {
+						p += uint32(v) * z[t]
+					}
 				}
 				at := i*n + j
 				if j+1 < n {
