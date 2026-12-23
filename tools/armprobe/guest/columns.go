@@ -81,7 +81,7 @@ func (j *byteJob) execute(which uint32) bool {
 		sparse = worddot.SparseRows(j.a, m, k)
 		end()
 		retained = sparse.Bytes()
-	case 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l', 'R', 'A', 'S', 'D', 'G', 'F', 'M', 'H', 'K', 'I', 'J', 'E', 'X':
+	case 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l', 'R', 'A', 'S', 'D', 'G', 'F', 'M', 'H', 'K', 'I', 'J', 'E', 'X', 'Z':
 		group, lanes = 4, 1
 		if which == 'c' || which == 'd' {
 			group = 8
@@ -190,7 +190,7 @@ func (j *byteJob) execute(which uint32) bool {
 		start()
 		err = sparse.Mul(dst, j.x, n)
 		end()
-	case 'I', 'J', 'E', 'X':
+	case 'I', 'J', 'E', 'X', 'Z':
 		start()
 		stats, err = l.MulFour(dst, j.x, n, mode, work)
 		end()

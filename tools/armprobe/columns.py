@@ -22,10 +22,10 @@ METHODS = dict(B="bytes", P="byte-pairs", U="unrolled", Q="unrolled-pairs", L="l
                e="q32", f="q64", g="q96", i="band32", j="band64", k="band96", l="band-full",
                R="root", A="anchor", S="signed", D="dyadic", G="greedy",
                F="first", M="median", H="budget", K="levels",
-               C="csr", E="median4", I="budget4", J="levels4", X="except4")
+               C="csr", Z="direct4", E="median4", I="budget4", J="levels4", X="except4")
 LIMITS = dict(e=32, f=64, g=96, i=32, j=64, k=96)
 TREES = frozenset("RASDGFMHK")
-FOUR = frozenset("EIJX")
+FOUR = frozenset("ZEIJX")
 
 
 @functools.lru_cache(maxsize=2)
@@ -232,7 +232,7 @@ def suites(name):
                 for kind in ("full", "offset", "jitter", "impulse")]
     if name == "bounds":
         return [Case(4, m, k, 4, kind) for m in (32, 512, 2048) for k in (8, 256)
-                for kind in ("at", "over", "levels", "outlier","tied")]
+                for kind in ("at", "over", "levels", "outlier", "tied")]
     if name == "mass":
         return [Case(w, m, 256, n, kind) for w in (1, 2, 4)
                 for m in (32, 512, 2048) for n in (4, 9) for kind in ("light", "wider")]
