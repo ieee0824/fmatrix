@@ -1,7 +1,10 @@
+import csv
+import io
+import json
 import struct
 import unittest
 
-from armprobe import columns
+from armprobe import columns, column_report
 
 
 class PublicCases(unittest.TestCase):
@@ -29,6 +32,56 @@ class PublicCases(unittest.TestCase):
         for c in cases:
             self.assertLessEqual(len(c.methods(None)), 32)
             self.assertEqual("V" in c.methods(None), c.n == 1)
+
+
+class ColumnReport(unittest.TestCase):
+    def setUp(self):
+        with (column_report.DEFAULT / "counts.csv").open() as f:
+            self.raw = [r for r in csv.DictReader(f) if r["case"] == "outlier-w4-2048x256x4"]
+
+    def data(self, rows):
+        f = io.StringIO()
+        writer = csv.DictWriter(f, list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+        f.seek(0)
+        return {r["method"]: r for r in column_report.summarize(f)}
+
+    def test_phases(self):
+        results = self.data(self.raw)
+        r = results["except4"]
+        self.assertEqual(r["exceptions"], 8)
+        self.assertEqual(r["first_insns"], r["left_insns"]+r["fresh_insns"])
+        self.assertEqual(r["reuse_vs_byte"], 7)
+        self.assertEqual(r["min_fresh"], 1)
+        self.assertEqual(results["unrolled-pairs"]["min_first"], 1)
+
+    def test_strict_threshold(self):
+        control = dict(left_insns=10, fresh_insns=5)
+        for left, fresh, count in [(16, 3, 4), (15, 3, 3), (9, 5, 1), (10, 5, 0), (1, 6, 0)]:
+            self.assertEqual(column_report.strict_reuse(dict(left_insns=left, fresh_insns=fresh),
+                                                        control), count)
+
+    def test_reject_broken_counts(self):
+        for key in ("together", "exceptions", "split", "tables", "insns", "work_B", "retained_B",
+                    "arena_B", "dst_write_B", "n", "method", "phase"):
+            with self.subTest(key=key):
+                rows = [dict(r) for r in self.raw]
+                for r in rows:
+                    if r["method"] == "except4" and (r["phase"] == "fresh" or
+                                                     key in ("work_B", "retained_B", *column_report.STATS)):
+                        r[key] = "0" if key in ("insns", "dst_write_B") else "999"
+                with self.assertRaises(ValueError):
+                    self.data(rows)
+        for rows in (self.raw[:-1], self.raw+self.raw[:1]):
+            with self.assertRaises(ValueError):
+                self.data(rows)
+
+    def test_historical_shapes(self):
+        for name, job in json.loads((column_report.DEFAULT / "runs.json").read_text()).items():
+            if not job["use"]:
+                with (column_report.DEFAULT / name).open() as f:
+                    self.assertEqual(len(list(column_report.summarize(f))), sum(job["products"].values()))
 
 
 if __name__ == "__main__":

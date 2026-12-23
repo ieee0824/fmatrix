@@ -1,0 +1,111 @@
+{
+  "initial.csv": {
+    "source": "f3c600d",
+    "methods": "",
+    "products": {
+      "edges": 66,
+      "rows": 225,
+      "widths": 63
+    },
+    "use": []
+  },
+  "unrolled.csv": {
+    "source": "3f5e44f",
+    "methods": "",
+    "products": {
+      "edges": 84,
+      "rows": 285,
+      "widths": 81,
+      "long": 57
+    },
+    "use": []
+  },
+  "layout-initial.csv": {
+    "source": "d473e84",
+    "methods": "lut8-pairs,lut4-pairs,q32,q64,q96,band32,band64,band96,band-full,unrolled-pairs",
+    "products": {
+      "layout": 72
+    },
+    "use": []
+  },
+  "layout.csv": {
+    "source": "30931bf",
+    "methods": "lut8-pairs,lut4-pairs,q32,q64,q96,band32,band64,band96,band-full,unrolled-pairs",
+    "products": {
+      "layout": 72
+    },
+    "use": []
+  },
+  "related.csv": {
+    "source": "6e3167f",
+    "methods": "root,anchor,signed,dyadic,greedy,lut8-pairs,unrolled-pairs,unrolled,lowbit",
+    "products": {
+      "related": 540,
+      "tree-tails": 135
+    },
+    "use": []
+  },
+  "blocks.csv": {
+    "source": "6e3167f",
+    "methods": "bytes,byte-pairs,unrolled,unrolled-pairs,lowbit,vector,lut4,lut4-pairs,lut8,lut8-pairs,band64,band96,band-full",
+    "products": {
+      "edges": 105,
+      "rows": 355,
+      "widths": 102,
+      "long": 71
+    },
+    "use": []
+  },
+  "centered.csv": {
+    "source": "fdeb1ac",
+    "methods": "root,anchor,signed,dyadic,greedy,first,median,lut8-pairs,unrolled-pairs,unrolled",
+    "products": {
+      "offsets": 720,
+      "related": 600,
+      "tree-tails": 150
+    },
+    "use": []
+  },
+  "bounds-initial.csv": {
+    "source": "7f58cff",
+    "methods": "dyadic,first,median,budget,levels,lut8-pairs,unrolled-pairs,unrolled,lowbit",
+    "products": {
+      "bounds": 216
+    },
+    "use": []
+  },
+  "caps.csv": {
+    "source": "862c9b1",
+    "methods": "dyadic,first,median,budget,levels,median4,budget4,levels4,lut8-pairs,unrolled-pairs,unrolled,csr,lowbit",
+    "products": {
+      "bounds": 312,
+      "mass": 468
+    },
+    "use": []
+  },
+  "exceptions.csv": {
+    "source": "fb282a4",
+    "methods": "dyadic,first,median,budget,levels,median4,budget4,levels4,except4,lut8-pairs,unrolled-pairs,unrolled,csr,lowbit",
+    "products": {
+      "bounds": 420,
+      "mass": 504
+    },
+    "use": []
+  },
+  "pack.csv": {
+    "source": "137441f",
+    "methods": "lut8-pairs,levels4,except4,lowbit,unrolled-pairs",
+    "products": {
+      "bounds": 150
+    },
+    "use": []
+  },
+  "counts.csv": {
+    "source": "ca488bf",
+    "methods": "lut8-pairs,levels4,except4,lowbit,unrolled-pairs",
+    "products": {
+      "bounds": 150
+    },
+    "use": []
+  }
+}
