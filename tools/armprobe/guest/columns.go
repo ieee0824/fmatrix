@@ -81,7 +81,7 @@ func (j *byteJob) execute(which uint32) bool {
 		sparse = worddot.SparseRows(j.a, m, k)
 		end()
 		retained = sparse.Bytes()
-	case 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l', 'R', 'A', 'S', 'D', 'G', 'F', 'M', 'H', 'K', 'I', 'J', 'E':
+	case 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l', 'R', 'A', 'S', 'D', 'G', 'F', 'M', 'H', 'K', 'I', 'J', 'E', 'X':
 		group, lanes = 4, 1
 		if which == 'c' || which == 'd' {
 			group = 8
@@ -103,7 +103,7 @@ func (j *byteJob) execute(which uint32) bool {
 				mode = worddot.First
 			case 'M', 'E':
 				mode = worddot.Median
-			case 'H', 'K', 'I', 'J':
+			case 'H', 'K', 'I', 'J', 'X':
 				mode = worddot.Budget
 			}
 		}
@@ -118,7 +118,11 @@ func (j *byteJob) execute(which uint32) bool {
 				q = 96
 			}
 		}
-		if which == 'H' || which == 'I' {
+		if which == 'X' {
+			start()
+			l, err = worddot.PackExcept(j.a, m, k, w, q)
+			end()
+		} else if which == 'H' || which == 'I' {
 			start()
 			l, err = worddot.PackBudget(j.a, m, k, w, q)
 			end()
@@ -186,7 +190,7 @@ func (j *byteJob) execute(which uint32) bool {
 		start()
 		err = sparse.Mul(dst, j.x, n)
 		end()
-	case 'I', 'J', 'E':
+	case 'I', 'J', 'E', 'X':
 		start()
 		stats, err = l.MulFour(dst, j.x, n, mode, work)
 		end()
@@ -219,6 +223,7 @@ func (j *byteJob) execute(which uint32) bool {
 	put(uint32(stats.Together))
 	put(uint32(stats.Split))
 	put(uint32(stats.Tables))
+	put(uint32(stats.Exceptions))
 	return bad == 0
 }
 

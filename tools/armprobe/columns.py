@@ -18,10 +18,10 @@ METHODS = dict(B="bytes", P="byte-pairs", U="unrolled", Q="unrolled-pairs", L="l
                e="q32", f="q64", g="q96", i="band32", j="band64", k="band96", l="band-full",
                R="root", A="anchor", S="signed", D="dyadic", G="greedy",
                F="first", M="median", H="budget", K="levels",
-               C="csr", E="median4", I="budget4", J="levels4")
+               C="csr", E="median4", I="budget4", J="levels4", X="except4")
 LIMITS = dict(e=32, f=64, g=96, i=32, j=64, k=96)
 TREES = frozenset("RASDGFMHK")
-FOUR = frozenset("EIJ")
+FOUR = frozenset("EIJX")
 
 
 def boundary(kind, m, k, rng):
@@ -35,14 +35,15 @@ def boundary(kind, m, k, rng):
     pattern = {"at": [7, 7, 4, 0, 0, -6, -8, -8],
                "over": [7, 7, 5, 0, 0, -7, -8, -8],
                "levels": [7, 6, 5, 1, -1, -6, -8, -8],
-               "outlier": [7, 6, 5, 1, -1, -6, -8, -8]}[kind]
+               "outlier": [7, 6, 5, 1, -1, -6, -8, -8],
+               "tied": [7, 6, 5, 1, -1, -6, -8, -8]}[kind]
     if q > 8:
         pattern += [1, -1]*12
     a, x = [], []
     for i in range(m):
         for _ in range(k//q):
             values = pattern.copy()
-            if kind == "outlier" and i == 0:
+            if kind == "outlier" and i == 0 or kind == "tied" and i < 2:
                 values = [7, -8]*(q//2)
             rng.shuffle(values)
             a.extend(values)
@@ -74,7 +75,7 @@ class Case:
         m, k, n, w = self.m, self.k, self.n, self.w
         limit = 1 << (w-1)
         rng = random.Random(91731 + (m << 22) + k*8 + w)
-        if self.kind in ("at", "over", "levels", "outlier"):
+        if self.kind in ("at", "over", "levels", "outlier", "tied"):
             return boundary(self.kind, m, k, rng)
         if self.kind in ("light", "wider"):
             q = 512 >> w
@@ -181,7 +182,7 @@ def suites(name):
                 for kind in ("full", "offset", "jitter", "impulse")]
     if name == "bounds":
         return [Case(4, m, k, 4, kind) for m in (32, 512, 2048) for k in (8, 256)
-                for kind in ("at", "over", "levels", "outlier")]
+                for kind in ("at", "over", "levels", "outlier","tied")]
     if name == "mass":
         return [Case(w, m, 256, n, kind) for w in (1, 2, 4)
                 for m in (32, 512, 2048) for n in (4, 9) for kind in ("light", "wider")]
@@ -203,17 +204,19 @@ def once(directory, pcs, suite, jobs, reverse, timeout):
             for key in (ids[::-1] if reverse else ids):
                 if words(1) != (ord(key),):
                     raise AssertionError(f"guest failed in {case.name} {key}")
-                retained, work, prepare, fresh, bad, together, split, tables = words(8)
+                retained, work, prepare, fresh, bad, together, split, tables, exceptions = words(9)
                 if bad or (key != "L" and fresh):
                     raise AssertionError(f"{case.name} {key}, mismatch {bad}, arena {fresh}")
                 if (key in TREES | FOUR) != bool(tables and together+split):
                     raise AssertionError(f"{case.name} {key}, missing tree stats")
+                if exceptions > together or (key != "X" and exceptions):
+                    raise AssertionError(f"{case.name} {key}, bad exception count")
                 for phase, arena in (("left", prepare), ("fresh", fresh)):
                     rows.append(dict(suite=suite, case=case.name, kind=case.kind,
                                      m=case.m, k=case.k, n=case.n, w=case.w,
                                      method=METHODS[key], phase=phase,
                                      retained_B=retained, work_B=work, arena_B=arena,
-                                     together=together, split=split, tables=tables))
+                                     together=together, split=split, tables=tables, exceptions=exceptions))
 
     counters = probe.boot(directory, pcs, name, payload, receive, timeout, shift=7 if reverse else 3)[3:]
     if len(counters) != len(rows):
