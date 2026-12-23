@@ -21,7 +21,7 @@ func load(base uintptr, h []uint32, dense bool) (job, bool) {
 	m, k, n := int(h[1]), int(h[2]), int(h[3])
 	za, zb := int(h[4]), int(h[5])
 	j := job{m: m, k: k, n: n}
-	if m <= 0 || n <= 0 || k <= 0 || za < 0 || zb < 0 || m > (wire.MaxOutput/8-1)/n {
+	if m <= 0 || n <= 0 || k <= 0 || za < 0 || zb < 0 || h[7]&wire.NoOutput == 0 && m > (wire.MaxOutput/8-1)/n {
 		return j, false
 	}
 	pos := base + 32
@@ -74,6 +74,9 @@ func load(base uintptr, h []uint32, dense bool) (job, bool) {
 		pos += uintptr(4 * m)
 		j.after = region[int32](pos, n)
 		pos += uintptr(4 * n)
+	}
+	if h[7]&wire.NoOutput != 0 {
+		return j, pos == base+uintptr(h[0])
 	}
 	if pos+uintptr(8*m*n) != base+uintptr(h[0]) {
 		return j, false
@@ -320,7 +323,7 @@ func cases() bool {
 	if header[0] == 0 {
 		return true
 	} // calibration only
-	if header[0] != wire.Magic || header[1] > wire.MaxInput || header[3] > 3 {
+	if header[0] != wire.Magic || header[1] > wire.MaxInput || header[3] > 5 {
 		return false
 	}
 	pos := uintptr(inputAddr + 16)
@@ -333,11 +336,21 @@ func cases() bool {
 		if h[0] < 32 || h[0] > wire.MaxInput || pos+uintptr(h[0]) > limit || h[6] == 0 || h[6]>>wire.Methods != 0 {
 			return false
 		}
+		if h[7]&wire.NoOutput != 0 && header[3]&4 == 0 {
+			return false
+		}
 		reset()
 		put(id + 1)
 		j, ok := load(pos, h, h[7]&wire.DenseInput != 0)
 		if !ok {
 			return false
+		}
+		if header[3]&4 != 0 {
+			if !j.inspectRank(header[3]&1 != 0) {
+				return false
+			}
+			pos += uintptr(h[0])
+			continue
 		}
 		if header[3]&2 != 0 {
 			if !j.inspect(h[6], header[3]&1 != 0) {

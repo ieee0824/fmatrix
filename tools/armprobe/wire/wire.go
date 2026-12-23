@@ -1,15 +1,17 @@
 // Package wire describes trusted, little-endian in-RAM test records.
 // The first four uint32 words are magic, total bytes, count, mode.
-// Mode bit 0 reverses the methods and bit 1 selects counting passes.
+// Mode bit 0 reverses methods. Modes 2/3 count and 4/5 sample rank.
 // Each record has eight words: bytes, m, k, n, zA, zB, methods, flags.
 // Either A and B int32 values or E and F corner.Entry arrays follow.
-// Optional gap vectors have m+n int32 values. Answers are m*n int64.
+// Optional gap vectors have m+n int32 values. Unless NoOutput is set,
+// answers are m*n int64. NoOutput is valid only in rank sampling mode.
 package wire
 
 const (
 	Magic      = 0x31545041 // APT1
 	DenseInput = 1
 	TimeGaps   = 2
+	NoOutput   = 4
 	MaxInput   = 96 << 20
 	MaxOutput  = 32 << 20
 	MaxWork    = 32 << 20
