@@ -77,7 +77,9 @@ func (p *PointPlan) Mul(dst []int64) error {
 	return nil
 }
 
-func (x point) product(y point) int64 {
+// Take addresses here. Copying two five-word marks per column can
+// dominate the single multiply on 32-bit Go targets.
+func (x *point) product(y *point) int64 {
 	if x.length <= y.length {
 		return x.weighted * y.value
 	}
@@ -86,16 +88,16 @@ func (x point) product(y point) int64 {
 
 func (p *PointPlan) first(dst []int64, x point) {
 	var s int64
-	for j, y := range p.right {
-		s += x.product(y)
+	for j := range p.right {
+		s += x.product(&p.right[j])
 		dst[j] = s
 	}
 }
 
 func (p *PointPlan) row(dst, prev []int64, x point) {
 	var s int64
-	for j, y := range p.right {
-		s += x.product(y)
+	for j := range p.right {
+		s += x.product(&p.right[j])
 		dst[j] = prev[j] + s
 	}
 }
