@@ -85,11 +85,19 @@ func TestStarRankExhaustive(t *testing.T) {
 		right, _ := Pack(b, k, q)
 		rank := verifyStars(t, left, right, q, k, q, direct(a, b, q, k, q))
 		var want uint64
+		var total Incidence
 		for i := range q {
 			for j := range q {
 				h, r, c, _ := overlapMatrix(x[i*k:i*k+k], x[j*k:j*k+k])
 				want += uint64(smallRank(h, r, c))
+				cur := enumerateIncidence(x[i*k:i*k+k], x[j*k:j*k+k])
+				total.Left += cur.Left
+				total.Right += cur.Right
+				total.Overlaps += cur.Overlaps
 			}
+		}
+		if stats, err := CountIncidence(left, right); err != nil || stats != total {
+			t.Fatal("incidence", k, stats, total, err)
 		}
 		if rank != want {
 			t.Fatal("rank sum", k, rank, want)
