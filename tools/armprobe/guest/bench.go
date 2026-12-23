@@ -11,6 +11,7 @@ import (
 )
 
 type job struct {
+	held                *fixedLeft
 	m, k, n             int
 	a, b                *corner.Matrix
 	x, y, before, after []int32
@@ -139,17 +140,29 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		point, err = corner.PrepareUnitSteps(j.before, j.after, k)
 		end()
 	case wire.Position:
-		start()
-		pos, err = corner.PreparePositions(a, b)
-		end()
+		if j.held != nil {
+			start()
+			pos, err = j.held.pos.With(b)
+			end()
+		} else {
+			start()
+			pos, err = corner.PreparePositions(a, b)
+			end()
+		}
 	case wire.Stars:
 		start()
 		stars, err = corner.PrepareStars(a, b)
 		end()
 	case wire.Overlap:
-		start()
-		overlap, err = corner.PrepareOverlaps(a, b)
-		end()
+		if j.held != nil {
+			start()
+			overlap, err = j.held.intervals.With(b)
+			end()
+		} else {
+			start()
+			overlap, err = corner.PrepareOverlaps(a, b)
+			end()
+		}
 	case wire.Word, wire.WordAdd, wire.WordRun, wire.WordLift:
 		start()
 		word, err = corner.PrepareWordSwitches(a, b)
@@ -163,11 +176,16 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		scaled, err = corner.PrepareUnpackedSwitches(a, b)
 		end()
 	case wire.Stream:
-		start()
-		left, e := corner.PrepareLeftStream(a)
-		end()
-		if e != nil {
-			return mem, false
+		var left *corner.Stream
+		if j.held != nil {
+			left = j.held.stream
+		} else {
+			start()
+			left, err = corner.PrepareLeftStream(a)
+			end()
+			if err != nil {
+				return mem, false
+			}
 		}
 		mem.side[0], mem.space[0] = uint32(left.Bytes()), allocated()-lo
 		lo = allocated()
@@ -182,8 +200,8 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		start()
 		stream, err = corner.JoinStreams(left, right)
 		end()
-	case wire.Right:
-		if j.x == nil || k > wire.MaxWork/8 {
+	case wire.Right, wire.Table:
+		if j.x == nil || k > wire.MaxWork/8 || which == wire.Table && j.held == nil {
 			return mem, false
 		}
 		start()
@@ -193,8 +211,13 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		if j.y == nil || k > wire.MaxWork/8-m {
 			return mem, false
 		}
-		start()
-		entries = a.Entries(nil)
+		if j.held != nil {
+			entries = j.held.entries
+			start()
+		} else {
+			start()
+			entries = a.Entries(nil)
+		}
 		bt = make([]int32, len(j.y))
 		for t := range k {
 			for v := range n {
@@ -241,6 +264,8 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		mem.retained = uint32(4 * (len(j.x) + len(j.y)))
 	case wire.Right:
 		mem.retained, mem.work = uint32(4*len(j.x)+16*cap(entries)), uint32(8*k)
+	case wire.Table:
+		mem.retained = uint32(8*cap(j.held.table) + 16*cap(entries))
 	case wire.Left:
 		mem.retained, mem.work = uint32(4*cap(bt)+16*cap(entries)), uint32(8*(k+m))
 	case wire.Gap, wire.GapRows:
@@ -334,6 +359,10 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		start()
 		intproduct.OneRight(dst, j.x, entries, work, k, n)
 		end()
+	case wire.Table:
+		start()
+		intproduct.FromSuffixes(dst, j.held.table, entries, k, n)
+		end()
 	case wire.Left:
 		start()
 		intproduct.OneLeft(dst, entries, bt, work, m, k, n)
@@ -355,8 +384,11 @@ func cases() bool {
 	if header[0] == 0 {
 		return true
 	} // calibration only
-	if header[0] != wire.Magic || header[1] > wire.MaxInput || header[3] > 5 {
+	if header[0] != wire.Magic || header[1] > wire.MaxInput || header[3] > 7 {
 		return false
+	}
+	if header[3] >= 6 {
+		return repeat(header)
 	}
 	pos := uintptr(inputAddr + 16)
 	limit := uintptr(inputAddr + header[1])

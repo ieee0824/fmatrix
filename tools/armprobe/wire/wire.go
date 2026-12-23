@@ -1,6 +1,7 @@
 // Package wire describes trusted, little-endian in-RAM test records.
 // The first four uint32 words are magic, total bytes, count, mode.
-// Mode bit 0 reverses methods. Modes 2/3 count and 4/5 sample rank.
+// Mode bit 0 reverses methods. Modes 2/3 count, 4/5 sample rank, and
+// 6/7 run a fixed-left series (7 also reverses right operands).
 // Each record has eight words: bytes, m, k, n, zA, zB, methods, flags.
 // Either A and B int32 values or E and F corner.Entry arrays follow.
 // Optional gap vectors have m+n int32 values. Unless NoOutput is set,
@@ -41,6 +42,7 @@ const (
 	WordLift
 	ScaledRuns
 	Stream
+	Table // fixed-left series only
 	Methods
 )
 
@@ -49,4 +51,4 @@ const (
 	ReadB = 0xff02
 )
 
-var Names = [Methods]string{"degree", "span", "switch", "point", "position", "dense", "one-right", "one-left", "gaps", "rows", "stars", "overlap", "word", "gap-rows", "unit", "word-add", "word-run", "scaled", "scaled-go", "unpacked", "word-lift", "scaled-runs", "stream"}
+var Names = [Methods]string{"degree", "span", "switch", "point", "position", "dense", "one-right", "one-left", "gaps", "rows", "stars", "overlap", "word", "gap-rows", "unit", "word-add", "word-run", "scaled", "scaled-go", "unpacked", "word-lift", "scaled-runs", "stream", "table"}
