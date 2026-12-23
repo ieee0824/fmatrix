@@ -6,7 +6,7 @@ func (l *Planes) WorkLen(group int) int {
 	if l == nil || l.m <= 0 {
 		return 0
 	}
-	g := (min(l.k, PanelLen(l.w)) + 7) / 8
+	g := (min(l.k, l.panel) + 7) / 8
 	switch group {
 	case 4:
 		return 32 * g
@@ -115,7 +115,7 @@ func (l *Planes) Mul(dst []int32, x []int8, n, group, lanes int, work []uint32) 
 	if need == 0 || len(work) < need || (lanes != 1 && lanes != 2) {
 		return ErrLayout
 	}
-	limit := PanelLen(l.w)
+	limit := l.panel
 	for j := 0; j < n; j += lanes {
 		columns := min(n-j, lanes)
 		for base := 0; base < l.k; base += limit {
@@ -123,9 +123,14 @@ func (l *Planes) Mul(dst []int32, x []int8, n, group, lanes int, work []uint32) 
 			makeTables(work[:need], x, n, j, base, end, columns, group)
 			count := (end - base + 7) / 8 * l.w
 			at := base / 8 * l.w
+			step := l.stride
+			if l.banded {
+				at *= l.m
+				step = count
+			}
 			for i := range l.m {
 				p := lookup(l.data[at:at+count], work[:need], l.w, group)
-				at += l.stride
+				at += step
 				d := i*n + j
 				if columns == 2 {
 					a, b := split(p)

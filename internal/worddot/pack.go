@@ -19,6 +19,8 @@ var (
 // The last byte of each plane is zero-padded, never sign-extended.
 type Planes struct {
 	m, k, w, stride int
+	panel           int
+	banded          bool
 	data            []byte
 }
 
@@ -26,8 +28,18 @@ func valid(size, r, c int) bool { return r > 0 && c > 0 && r <= math.MaxInt32/c 
 
 // Pack accepts two's-complement signed digits. For w=1 these are -1 and 0.
 func Pack(a []int8, m, k, w int) (*Planes, error) {
+	return PackPanel(a, m, k, w, PanelLen(w), false)
+}
+
+// PackPanel limits the live lookup table to one panel of up to q
+// inner positions. Banded storage keeps the parts used together
+// consecutive without padding the last panel to q.
+func PackPanel(a []int8, m, k, w, q int, banded bool) (*Planes, error) {
 	if w != 1 && w != 2 && w != 4 {
 		return nil, ErrWidth
+	}
+	if q <= 0 || q%8 != 0 || q > PanelLen(w) {
+		return nil, ErrLayout
 	}
 	if !valid(len(a), m, k) {
 		return nil, ErrShape
@@ -39,25 +51,32 @@ func Pack(a []int8, m, k, w int) (*Planes, error) {
 	if m > math.MaxInt32/stride {
 		return nil, ErrShape
 	}
-	l := &Planes{m, k, w, stride, make([]byte, m*stride)}
+	l := &Planes{m: m, k: k, w: w, stride: stride, panel: q, banded: banded, data: make([]byte, m*stride)}
 	bias := 1 << (w - 1)
-	for i := range m {
-		src := a[i*k : (i+1)*k]
-		row := l.data[i*stride : (i+1)*stride]
-		for len(src) > 0 {
-			g := min(len(src), 8)
-			var v [4]byte
-			for t, x := range src[:g] {
-				if int(x) < -bias || int(x) >= bias {
-					return nil, ErrValue
+	block := k
+	if banded {
+		block = q
+	}
+	offset := 0
+	for start := 0; start < k; start += block {
+		end := min(start+block, k)
+		for i := range m {
+			src := a[i*k+start : i*k+end]
+			for len(src) > 0 {
+				g := min(len(src), 8)
+				var v [4]byte
+				for t, x := range src[:g] {
+					if int(x) < -bias || int(x) >= bias {
+						return nil, ErrValue
+					}
+					for b := range w {
+						v[b] |= ((byte(x) >> b) & 1) << t
+					}
 				}
-				for b := range w {
-					v[b] |= ((byte(x) >> b) & 1) << t
-				}
+				copy(l.data[offset:offset+w], v[:w])
+				offset += w
+				src = src[g:]
 			}
-			copy(row[:w], v[:w])
-			row = row[w:]
-			src = src[g:]
 		}
 	}
 	return l, nil

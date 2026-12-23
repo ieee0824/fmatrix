@@ -88,3 +88,33 @@ func TestPlaneGuards(t *testing.T) {
 		t.Fatal("allocation")
 	}
 }
+
+func TestPanels(t *testing.T) {
+	for _, w := range []int{1, 2, 4} {
+		for q := 8; q <= PanelLen(w); q += 8 {
+			for _, k := range []int{q - 1, q, q + 1, 2*q + 7, 4*q + 11} {
+				const m, n = 15, 5
+				a, x := sample(w, m, k, n)
+				want := dense(a, x, m, k, n)
+				for _, banded := range []bool{false, true} {
+					l, err := PackPanel(a, m, k, w, q, banded)
+					if err != nil || l.Bytes() != m*((k+7)/8)*w {
+						t.Fatal(w, k, q, err)
+					}
+					for _, group := range []int{4, 8} {
+						got := make([]int32, len(want))
+						work := make([]uint32, l.WorkLen(group))
+						if err = l.Mul(got, x, n, group, 2, work); err != nil || !slices.Equal(got, want) {
+							t.Fatal(w, k, q, banded, group, err)
+						}
+					}
+				}
+			}
+		}
+	}
+	for _, q := range []int{0, 7, 9, -8, 40} {
+		if _, err := PackPanel([]int8{1}, 1, 1, 4, q, true); err != ErrLayout {
+			t.Fatal(q, err)
+		}
+	}
+}
