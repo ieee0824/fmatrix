@@ -1,0 +1,177 @@
+"""Compare signed bit-plane tables on a fresh right matrix in both ARM orders."""
+import argparse
+import csv
+from dataclasses import dataclass
+import random
+import struct
+import sys
+
+if __package__:
+    from . import probe, report
+else:
+    import probe
+    import report
+
+
+METHODS = dict(B="bytes", P="byte-pairs", L="lowbit", V="vector",
+               a="lut4", b="lut4-pairs", c="lut8", d="lut8-pairs")
+
+
+@dataclass(frozen=True)
+class Case:
+    w: int
+    m: int
+    k: int
+    n: int
+    kind: str = "full"
+
+    @property
+    def name(self):
+        return f"{self.kind}-w{self.w}-{self.m}x{self.k}x{self.n}"
+
+    def operands(self):
+        # Same left matrix for a width, m, k, independent of the right kind.
+        m, k, n, w = self.m, self.k, self.n, self.w
+        limit = 1 << (w-1)
+        rng = random.Random(91731 + (m << 22) + k*8 + w)
+        a = [rng.randrange(-limit, limit) for _ in range(m*k)]
+        rng = random.Random(5476 + k*29 + n)
+        if self.kind == "edges":
+            a[:k] = [-limit]*k
+            x = [[-128, 127, -1, 0][j % 4] for _ in range(k) for j in range(n)]
+        elif self.kind == "full":
+            x = [rng.randrange(-128, 128) for _ in range(k*n)]
+        elif self.kind == "small":
+            x = [rng.randrange(-2, 3) for _ in range(k*n)]
+        elif self.kind == "near":
+            x = []
+            for _ in range(k):
+                base = rng.randrange(-126, 126)
+                x.extend([base] + [base+rng.randrange(-1, 2) for _ in range(n-1)])
+        else:
+            raise ValueError(self.kind)
+        return a, x
+
+    def methods(self, selected):
+        ids = [key for key, name in METHODS.items() if (not selected or name in selected)
+               and (key != "V" or self.n == 1)]
+        if not ids:
+            raise ValueError(f"no applicable methods in {self.name}")
+        return ids
+
+    def encode(self, ids):
+        m, k, n = self.m, self.k, self.n
+        a, x = self.operands()
+        if k > 0x7fffffff >> (self.w+6) or min(m, k, n) < 1:
+            raise ValueError(self.name)
+        # Python integer arithmetic, without bit packing or panel boundaries.
+        columns = [x[j::n] for j in range(n)]
+        result = []
+        for i in range(m):
+            row = a[i*k:i*k+k]
+            result.extend(sum(u*v for u, v in zip(row, col)) for col in columns)
+        buf = bytearray(struct.pack("<6I", 0, m, k, n, self.w, len(ids)))
+        buf.extend(struct.pack(f"<{len(ids)}I", *map(ord, ids)))
+        buf.extend(v & 255 for v in a)
+        buf.extend(v & 255 for v in x)
+        buf.extend(bytes(-len(buf) % 4))
+        buf.extend(struct.pack(f"<{len(result)}i", *result))
+        struct.pack_into("<I", buf, 0, len(buf))
+        return buf
+
+
+def suites(name):
+    if name == "edges":
+        return [Case(w, 7, (512 >> w)+d, n, "edges")
+                for w in (1, 2, 4) for d, n in ((-1, 1), (0, 2), (1, 3))]
+    if name == "rows":
+        return [Case(w, m, 256, n) for w in (1, 2, 4)
+                for m in (8, 32, 128, 512, 2048) for n in (1, 2)]
+    if name == "widths":
+        return [Case(w, 257, 521, n) for w in (1, 2, 4) for n in (3, 8, 17)]
+    if name == "long":
+        return [Case(w, 1024, 4096, n) for w in (1, 2, 4) for n in (1, 2)]
+    if name == "related":
+        return [Case(w, m, 256, n, kind) for w in (1, 2, 4)
+                for m in (32, 512) for n in (3, 4) for kind in ("full", "small", "near")]
+    raise ValueError(name)
+
+
+def once(directory, pcs, suite, jobs, reverse, timeout):
+    name = f"{suite}-{'reverse' if reverse else 'forward'}"
+    payload = directory / (suite + ".bin")
+    with payload.open("r+b") as f:
+        f.seek(12)
+        f.write(struct.pack("<I", int(reverse)))
+    rows = []
+
+    def receive(words):
+        for index, (case, ids) in enumerate(jobs, 1):
+            if words(1) != (index,):
+                raise AssertionError(f"guest load failed at {case.name}")
+            for key in (ids[::-1] if reverse else ids):
+                if words(1) != (ord(key),):
+                    raise AssertionError(f"guest failed in {case.name} {key}")
+                retained, work, prepare, fresh, bad = words(5)
+                if bad or (key != "L" and fresh):
+                    raise AssertionError(f"{case.name} {key}, mismatch {bad}, arena {fresh}")
+                for phase, arena in (("left", prepare), ("fresh", fresh)):
+                    rows.append(dict(suite=suite, case=case.name, kind=case.kind,
+                                     m=case.m, k=case.k, n=case.n, w=case.w,
+                                     method=METHODS[key], phase=phase,
+                                     retained_B=retained, work_B=work, arena_B=arena))
+
+    counters = probe.boot(directory, pcs, name, payload, receive, timeout, shift=7 if reverse else 3)[3:]
+    if len(counters) != len(rows):
+        raise AssertionError(f"{name}: missing markers")
+    for row, raw in zip(rows, counters):
+        row.update(raw)
+        report.counts(row)
+        if row["phase"] == "fresh" and row["dst_write_B"] < 4*row["m"]*row["n"]:
+            raise AssertionError("incomplete result")
+    return sorted(rows, key=lambda row: (row["case"], row["method"], row["phase"]))
+
+
+def measure(directory, pcs, suite, selected, timeout):
+    jobs = [(case, case.methods(selected)) for case in suites(suite)]
+    if len({case.name for case, _ in jobs}) != len(jobs):
+        raise ValueError("duplicate case")
+    data = bytearray(struct.pack("<4I", 0x314c4f43, 0, len(jobs), 0))
+    for case, ids in jobs:
+        data.extend(case.encode(ids))
+    if len(data) > 96 << 20:
+        raise ValueError("payload too large")
+    struct.pack_into("<I", data, 4, len(data))
+    (directory / (suite + ".bin")).write_bytes(data)
+    a, b = (once(directory, pcs, suite, jobs, order, timeout) for order in (False, True))
+    if a != b:
+        diff = next((f"{x} vs {y}" for x, y in zip(a, b) if x != y), "length")
+        raise AssertionError(f"{suite}: order effect {diff}")
+    elements = sum(c.m*c.n*len(ids) for c, ids in jobs)
+    print(f"{suite}: {len(jobs)} cases, {len(a)//2} products, {elements} outputs "
+          "per boot, both orders identical", file=sys.stderr)
+    return a
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("suites", nargs="*", default=["edges"])
+    parser.add_argument("--methods", default="")
+    parser.add_argument("--timeout", type=float, default=900)
+    args = parser.parse_args()
+    selected = set(args.methods.split(",")) if args.methods else set()
+    if not selected <= set(METHODS.values()):
+        parser.error(f"choose from {list(METHODS.values())}")
+    directory, pcs = probe.build(columns=True)
+    writer = None
+    for name in args.suites:
+        data = measure(directory, pcs, name, selected, args.timeout)
+        if writer is None:
+            writer = csv.DictWriter(sys.stdout, list(data[0]), lineterminator="\n")
+            writer.writeheader()
+        writer.writerows(data)
+        sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    main()
