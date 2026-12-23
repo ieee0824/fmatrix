@@ -25,6 +25,10 @@ func PackMasks(a []int8, m, k, w, group int, minimize bool) (*Masks, error) {
 // PackMasksLimit sets the maximum number of simultaneously addressable
 // partial sums. Each entry is either one word or two independent words.
 func PackMasksLimit(a []int8, m, k, w, group int, minimize bool, entries int) (*Masks, error) {
+	return packLimited(a, m, k, w, group, minimize, entries, nil)
+}
+
+func packLimited(a []int8, m, k, w, group int, minimize bool, entries int, memo *recipeCache) (*Masks, error) {
 	if PanelLen(w) == 0 {
 		return nil, ErrWidth
 	}
@@ -56,6 +60,9 @@ func PackMasksLimit(a []int8, m, k, w, group int, minimize bool, entries int) (*
 		codes = shortCodes(w, minimize)
 	}
 	scan := func(fill bool) (int, int, error) {
+		if memo != nil {
+			return s.scanCached(a, t, memo, fill)
+		}
 		if group == 4 && w < 4 {
 			return s.scanShort(a, &codes, fill)
 		}
