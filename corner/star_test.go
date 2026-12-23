@@ -50,6 +50,14 @@ func verifyStars(t *testing.T, a, b *Matrix, m, k, n int, want []int64) uint64 {
 	}); err != nil || seen != m {
 		t.Fatal(err, seen)
 	}
+	control, err := PrepareOverlaps(a, b)
+	if err != nil || control.Mul(got) != nil || !slices.Equal(got, want) ||
+		(control.Bytes() == 0) != empty || control.Mul(nil) != ErrShape {
+		t.Fatal("interval join", err)
+	}
+	if mr, kr, nr := control.Dims(); mr != m || kr != k || nr != n {
+		t.Fatal("interval join shape")
+	}
 	if p.Mul(nil, work) != ErrShape || size > 0 && p.Mul(got, work[:size-1]) != ErrShape {
 		t.Fatal("missing validation")
 	}
@@ -102,6 +110,12 @@ func TestStarEdges(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := PrepareStars(nil, b); err != ErrShape {
+		t.Fatal(err)
+	}
+	if _, err := PrepareOverlaps(b, a); err != ErrRange {
+		t.Fatal(err)
+	}
+	if _, err := PrepareOverlaps(a, nil); err != ErrShape {
 		t.Fatal(err)
 	}
 	p, _ := PrepareStars(a, b)
