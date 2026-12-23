@@ -78,7 +78,26 @@
       "mask-edges",
       "mask-fill"
     ],
-    "complete": true
+    "complete": [
+      "unrolled",
+      "unrolled-pairs",
+      "lowbit",
+      "vector",
+      "csr",
+      "lut4-pairs",
+      "lut8-pairs",
+      "direct4",
+      "sparse-pairs",
+      "distinct4",
+      "basis4",
+      "distinct8",
+      "basis8",
+      "lowbit2",
+      "dual-direct",
+      "dual4",
+      "dual8",
+      "dual4-half"
+    ]
   },
   "spacing.csv": {
     "source": "d2cdb9c",

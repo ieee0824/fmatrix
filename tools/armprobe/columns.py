@@ -27,11 +27,11 @@ LIMITS = dict(e=32, f=64, g=96, i=32, j=64, k=96)
 TREES = frozenset("RASDGFMHK")
 FOUR = frozenset("ZEIJX")
 DUAL = {"t": 1, "u": 4, "v": 8, "w": 4}
-MASK_GROUPS = {"1": 1, "4": 4, "5": 4, "8": 8, "9": 8} | DUAL
+MASK_GROUPS = {"1": 1, "4": 4, "5": 4, "8": 8, "9": 8, "r": 4} | DUAL
 MASK_METHODS = {code: METHODS[code] for code in "UQLVCbdZ"}
 MASK_METHODS.update({"1": "sparse-pairs", "4": "distinct4", "5": "basis4",
                      "8": "distinct8", "9": "basis8", "Y": "lowbit2",
-                     "t": "dual-direct", "u": "dual4", "v": "dual8", "w": "dual4-half"})
+                     "t": "dual-direct", "u": "dual4", "v": "dual8", "w": "dual4-half", "r": "memo4"})
 
 
 def available(suite):
@@ -203,6 +203,7 @@ class Case:
         ids = [key for key, name in available(suite).items() if (not selected or name in selected)
                and (key != "Y" or self.kind == "chess")
                and (key not in DUAL or self.n >= 4)
+               and (key != "r" or self.w == 4)
                and (key != "V" or self.n == 1) and LIMITS.get(key, 0) < (512 >> self.w)
                and (key not in TREES or self.n >= 3) and (key not in FOUR or self.n >= 4)]
         if not ids:

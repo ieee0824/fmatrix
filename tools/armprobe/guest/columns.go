@@ -103,6 +103,17 @@ func (j *byteJob) execute(which uint32) bool {
 			return false
 		}
 		retained, size = masks.Bytes(), 2*masks.WorkLen()
+	case 'r':
+		if w != 4 {
+			return false
+		}
+		start()
+		masks, err = worddot.PackCached(j.a, m, k, 4096)
+		end()
+		if err != nil {
+			return false
+		}
+		retained, size = masks.Bytes(), masks.WorkLen()
 	case 'C':
 		start()
 		sparse = worddot.SparseRows(j.a, m, k)
@@ -221,7 +232,7 @@ func (j *byteJob) execute(which uint32) bool {
 		start()
 		err = sparse.Mul(dst, j.x, n)
 		end()
-	case '1', '4', '5', '8', '9':
+	case '1', '4', '5', '8', '9', 'r':
 		start()
 		err = masks.Mul(dst, j.x, n, work)
 		end()

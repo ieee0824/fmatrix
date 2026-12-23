@@ -160,6 +160,10 @@ def summarize(stream, complete=False):
             raw = [r for r in data if r["method"] in RAW]
             require(raw, "no byte control")
             by_name = {r["method"]: r for r in data}
+            if "memo4" in by_name and "basis4" in by_name:
+                require(all(by_name["memo4"][k] == by_name["basis4"][k]
+                            for k in ("terms", "cuts", "retained_B", "work_B", "fresh_insns")),
+                        "packing cache changed the product path")
             if "sparse-pairs" in by_name:
                 nnz = by_name["sparse-pairs"]["terms"]
                 if "csr" in by_name:
