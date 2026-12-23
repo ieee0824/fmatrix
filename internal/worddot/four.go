@@ -10,6 +10,24 @@ type four struct {
 }
 
 func (l *Planes) fourBounds(x []int8, n, j, start, end int, mode Mode) (four, bool) {
+	if mode == Direct {
+		var f four
+		u := int32(1 << (l.w - 1))
+		for c := range 4 {
+			var pos, neg int32
+			for t := start; t < end; t++ {
+				v := int32(x[t*n+j+c])
+				pos += max(0, v)
+				neg += max(0, -v)
+				if (pos+neg)*(2*u-1) > 255 {
+					return four{}, false
+				}
+			}
+			f.low[c] = -u*pos - (u-1)*neg
+			f.base -= uint32(f.low[c]) << (8 * c)
+		}
+		return f, true
+	}
 	var a allowance
 	if mode == Budget {
 		a = l.rule(start / l.panel)
@@ -44,13 +62,15 @@ func (l *Planes) checkFour(x []int8, n, j, start, end int, mode Mode, a allowanc
 
 // MulFour tries to place four original columns in a word before
 // building any pairwise differences. Failure takes the ordinary
-// two-column path. Requires fixed panels and row sums.
+// two-column path. Only the centered modes require row sums.
 func (l *Planes) MulFour(dst []int32, x []int8, n int, mode Mode, work []uint32) (TreeStats, error) {
 	var stats TreeStats
 	if l == nil || !valid(len(dst), l.m, n) || !valid(len(x), l.k, n) {
 		return stats, ErrShape
 	}
-	if l.banded || l.sums == nil || len(work) < l.WorkLen(8) || (mode != Median && mode != Budget) || (mode == Budget && l.limits == nil) {
+	if l.banded || len(work) < l.WorkLen(8) ||
+		(mode != Direct && (l.sums == nil || (mode != Median && mode != Budget))) ||
+		(mode == Budget && l.limits == nil) {
 		return stats, ErrLayout
 	}
 	for j := 0; j < n; j += 4 {
@@ -92,6 +112,25 @@ func (l *Planes) applyFour(dst []int32, x []int8, n, j, start, end int, f *four,
 	}
 	count := (end - start + 7) / 8 * l.w
 	offset := start / 8 * l.w
+	if f.center == [4]int32{} && f.except == 0 {
+		for i := range l.m {
+			p := lookup8(l.data[offset:offset+count], work, l.w) + f.base
+			row := dst[i*n+j : i*n+j+4]
+			a := int32(p&255) + f.low[0]
+			b := int32((p>>8)&255) + f.low[1]
+			c := int32((p>>16)&255) + f.low[2]
+			d := int32(p>>24) + f.low[3]
+			if start != 0 {
+				a += row[0]
+				b += row[1]
+				c += row[2]
+				d += row[3]
+			}
+			row[0], row[1], row[2], row[3] = a, b, c, d
+			offset += l.stride
+		}
+		return
+	}
 	sums := l.sums[(start/l.panel)*l.m:][:l.m]
 	for i, v := range sums {
 		if i+1 == f.except {

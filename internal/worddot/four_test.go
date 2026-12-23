@@ -50,7 +50,7 @@ func TestFixedFour(t *testing.T) {
 					}
 					work := make([]uint32, p.WorkLen(8)+1)
 					work[len(work)-1] = 450
-					for _, mode := range []Mode{Median, Budget} {
+					for _, mode := range []Mode{Direct, Median, Budget} {
 						stats, err := p.MulFour(got[:m*n:m*n], x, n, mode, work[:len(work)-1:len(work)-1])
 						if err != nil || !slices.Equal(got[:m*n], dense(a, x, m, k, n)) || got[m*n] != -821 || work[len(work)-1] != 450 {
 							t.Fatal(m, k, n, w, mode, err, stats)
@@ -89,6 +89,43 @@ func TestFixedFourAtBoundary(t *testing.T) {
 			}
 		}) != 0 {
 			t.Fatal("heap")
+		}
+	}
+}
+
+func TestUncenteredFour(t *testing.T) {
+	for _, w := range []int{1, 2, 4} {
+		const m, n = 7, 9
+		q := PanelLen(w)
+		k := q + 7
+		a, x := sample(w, m, k, n)
+		for i := range x {
+			x[i] = 0
+		}
+		// Exactly width 255 in the first group. One unit too much in
+		// the second. The last short panel tests signed borrowing.
+		take := 255 / ((1 << w) - 1)
+		for t := range k {
+			for j := range n {
+				if t < take || (t == take && j == 7) || t >= q {
+					x[t*n+j] = int8(2*((j+t)%2) - 1)
+				}
+			}
+		}
+		p, err := Pack(a, m, k, w)
+		if err != nil {
+			t.Fatal(err)
+		}
+		work := make([]uint32, p.WorkLen(8))
+		got := make([]int32, m*n)
+		stats, err := p.MulFour(got, x, n, Direct, work)
+		if err != nil || stats.Together != 3 || stats.Split != 1 || !slices.Equal(got, dense(a, x, m, k, n)) {
+			t.Fatal(w, err, stats)
+		}
+		for _, invalid := range []Mode{Anchor, Median, Budget} {
+			if _, err := p.MulFour(got, x, n, invalid, work); err != ErrLayout {
+				t.Fatal(invalid, err)
+			}
 		}
 	}
 }
