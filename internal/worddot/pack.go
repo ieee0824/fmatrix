@@ -73,7 +73,6 @@ func PackPanel(a []int8, m, k, w, q int, banded bool) (*Planes, error) {
 		return nil, err
 	}
 	l := &Planes{m: m, k: k, w: w, stride: stride, panel: q, banded: banded, data: make([]byte, m*stride)}
-	bias := 1 << (w - 1)
 	block := k
 	if banded {
 		block = q
@@ -83,21 +82,11 @@ func PackPanel(a []int8, m, k, w, q int, banded bool) (*Planes, error) {
 		end := min(start+block, k)
 		for i := range m {
 			src := a[i*k+start : i*k+end]
-			for len(src) > 0 {
-				g := min(len(src), 8)
-				var v [4]byte
-				for t, x := range src[:g] {
-					if int(x) < -bias || int(x) >= bias {
-						return nil, ErrValue
-					}
-					for b := range w {
-						v[b] |= ((byte(x) >> b) & 1) << t
-					}
-				}
-				copy(l.data[offset:offset+w], v[:w])
-				offset += w
-				src = src[g:]
+			count := (len(src) + 7) / 8 * w
+			if !transpose(l.data[offset:offset+count], src, w) {
+				return nil, ErrValue
 			}
+			offset += count
 		}
 	}
 	return l, nil
