@@ -15,7 +15,7 @@ ROW = """method phase retained_B work_B arena_B insns loads stores read_B write_
          l1_dirty_evictions l1_dirty_end""".split()
 TEXT = {"suite", "case", "source", "oracle", "method", "phase"}
 RAW_GAPS = {"gaps", "gap-rows", "unit"}
-METHODS = set("""degree rows span switch point position stars overlap word word-run word-add word-lift scaled scaled-go unpacked scaled-runs
+METHODS = set("""degree rows span switch point position stars overlap word word-run word-add word-lift scaled scaled-go unpacked scaled-runs stream
                  dense one-left one-right""".split()) | RAW_GAPS
 
 
@@ -97,6 +97,8 @@ def product_rows(case):
     require(methods and methods <= METHODS, f"unknown or missing methods {methods-METHODS}")
     expected = {(name, phase) for name in methods for phase in ("mul", "prepare")}
     expected.update({("left", "input"), ("right", "input")})
+    if "stream" in methods:
+        expected.update({("stream", "prepare-left"), ("stream", "prepare-right")})
     require(expected == case.keys(), f"phase mismatch {expected ^ case.keys()}")
     m, k, n = (metadata[x] for x in ("m", "k", "n"))
     for key, row in case.items():
@@ -106,6 +108,20 @@ def product_rows(case):
         pre, mul = (case[method, phase] for phase in ("prepare", "mul"))
         require(not mul["arena_B"] and mul["dst_write_B"] >= 8*m*n, "product bounds")
         require(all(pre[x] == mul[x] for x in ("retained_B", "work_B")), "memory mismatch")
+        preparation = pre["insns"]
+        if method == "stream":
+            require(pre["arena_B"] == 0, "join allocated")
+            total = 0
+            for side, length, changes in (("left", m, metadata["za"]), ("right", n, metadata["zb"])):
+                step = case[method, "prepare-" + side]
+                size = 16*(changes + min(length, changes))
+                require(step["retained_B"] == size <= step["arena_B"] and not step["work_B"],
+                        "stream side storage")
+                total += size
+                preparation += step["insns"]
+            require(total == mul["retained_B"] and
+                    mul["work_B"] == (32*(m+n+2) if metadata["za"] and metadata["zb"] else 0),
+                    "stream storage")
         if method == "position":
             require(mul["work_B"] == 8*metadata["d"] and not mul["dst_read_B"], "position workspace")
         if method in {"word", "word-run", "word-add", "word-lift"} and "changes" in metadata:
@@ -127,8 +143,8 @@ def product_rows(case):
         read = sum(case[side, "input"]["insns"] for side in sides)
         start = "gaps" if method in RAW_GAPS else metadata["source"]
         yield dict(method=method, start=start, input_insns=read,
-                   prepare_insns=pre["insns"], mul_insns=mul["insns"],
-                   first_insns=read+pre["insns"]+mul["insns"],
+                   prepare_insns=preparation, mul_insns=mul["insns"],
+                   first_insns=read+preparation+mul["insns"],
                    retained_B=mul["retained_B"], work_B=mul["work_B"], out_B=8*m*n,
                    dst_read_B=mul["dst_read_B"], dst_write_B=mul["dst_write_B"],
                    **counts(mul))

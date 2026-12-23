@@ -87,6 +87,7 @@ func load(base uintptr, h []uint32, dense bool) (job, bool) {
 
 type metrics struct {
 	retained, work, arena uint32
+	side, space           [2]uint32
 	rank                  uint64
 	scale                 corner.ScaleInfo
 }
@@ -106,6 +107,7 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 	var overlap *corner.OverlapPlan
 	var word *corner.WordSwitchPlan
 	var scaled *corner.ScaledSwitchPlan
+	var stream corner.StreamPlan
 	var entries []corner.Entry
 	var bt []int32
 	var err error
@@ -160,6 +162,26 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		start()
 		scaled, err = corner.PrepareUnpackedSwitches(a, b)
 		end()
+	case wire.Stream:
+		start()
+		left, e := corner.PrepareLeftStream(a)
+		end()
+		if e != nil {
+			return mem, false
+		}
+		mem.side[0], mem.space[0] = uint32(left.Bytes()), allocated()-lo
+		lo = allocated()
+		start()
+		right, e := corner.PrepareRightStream(b)
+		end()
+		if e != nil {
+			return mem, false
+		}
+		mem.side[1], mem.space[1] = uint32(right.Bytes()), allocated()-lo
+		lo = allocated()
+		start()
+		stream, err = corner.JoinStreams(left, right)
+		end()
 	case wire.Right:
 		if j.x == nil || k > wire.MaxWork/8 {
 			return mem, false
@@ -207,6 +229,11 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		mem.retained = uint32(overlap.Bytes())
 	case wire.Word, wire.WordAdd, wire.WordRun, wire.WordLift:
 		mem.retained, mem.work = uint32(word.Bytes()), uint32(word.WorkBytes())
+	case wire.Stream:
+		mem.retained, mem.work = uint32(stream.Bytes()), uint32(stream.WorkBytes())
+		if mem.arena != 0 || mem.retained != mem.side[0]+mem.side[1] {
+			return mem, false
+		}
 	case wire.Scaled, wire.ScaledGo, wire.Unpacked, wire.ScaledRuns:
 		mem.retained, mem.work = uint32(scaled.Bytes()), uint32(scaled.WorkBytes())
 		mem.scale = scaled.Info()
@@ -279,6 +306,11 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 			err = word.Mul(dst, slots)
 			end()
 		}
+	case wire.Stream:
+		slots := region[corner.WordSlot](workAddr, stream.WorkLen())
+		start()
+		err = stream.Mul(dst, slots)
+		end()
 	case wire.Scaled, wire.ScaledGo, wire.Unpacked, wire.ScaledRuns:
 		slots := region[corner.ScaledSlot](workAddr, scaled.WorkLen())
 		if which == wire.ScaledGo {
@@ -392,6 +424,12 @@ func cases() bool {
 			put(mem.work)
 			put(mem.arena)
 			put(bad)
+			if which == wire.Stream {
+				for side := range 2 {
+					put(mem.side[side])
+					put(mem.space[side])
+				}
+			}
 			if which == wire.Stars {
 				put(uint32(mem.rank))
 				put(uint32(mem.rank >> 32))

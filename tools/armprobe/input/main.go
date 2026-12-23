@@ -124,7 +124,7 @@ func encode(buf *bytes.Buffer, p pair, include ...int) info {
 	methods := []int{wire.Degree, wire.Span, wire.Switch, wire.Position, wire.Stars, wire.Overlap}
 	if word, err := corner.PrepareWordSwitches(a, b); err == nil {
 		meta.Changes = word.Changes()
-		methods = append(methods, wire.Word, wire.WordAdd, wire.WordRun, wire.WordLift)
+		methods = append(methods, wire.Word, wire.WordAdd, wire.WordRun, wire.WordLift, wire.Stream)
 	} else if err != corner.ErrWordRange {
 		panic(err)
 	}
