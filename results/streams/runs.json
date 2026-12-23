@@ -1,0 +1,48 @@
+{
+  "unified.csv": {
+    "source": "fc81a81",
+    "methods": "stream,word-lift,scaled,position,overlap,one-left,one-right,dense",
+    "products": {
+      "series-rect": 64,
+      "series-noise": 64,
+      "series-burst": 40,
+      "series-tall": 40,
+      "series-wide": 40,
+      "pilot": 31,
+      "controls": 72,
+      "limits": 18,
+      "grid": 64,
+      "scale-edges": 32,
+      "lift-edges": 123,
+      "structure": 92,
+      "islands": 40,
+      "points": 103,
+      "more-points": 70,
+      "gaps": 21,
+      "big-waves": 14,
+      "big-tree": 14,
+      "big-islands": 10
+    },
+    "use": [
+      "series-rect",
+      "series-noise",
+      "series-burst",
+      "series-tall",
+      "series-wide",
+      "pilot",
+      "controls",
+      "limits",
+      "grid",
+      "scale-edges",
+      "lift-edges",
+      "structure",
+      "islands",
+      "points",
+      "more-points",
+      "gaps",
+      "big-waves",
+      "big-tree",
+      "big-islands"
+    ]
+  }
+}
