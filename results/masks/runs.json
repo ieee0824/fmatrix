@@ -108,5 +108,16 @@
     },
     "use": [],
     "complete": false
+  },
+  "memo.csv": {
+    "source": "99526f1",
+    "methods": "memo4,basis4,unrolled-pairs,csr",
+    "products": {
+      "mask-public": 58,
+      "mask-edges": 60,
+      "mask-fill": 280
+    },
+    "use": [],
+    "complete": false
   }
 }
