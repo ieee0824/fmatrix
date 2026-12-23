@@ -96,6 +96,7 @@ type wordChange struct {
 type WordSwitchPlan struct {
 	m, k, n int
 	bias    uint32
+	lists   int
 	events  []wordChange
 }
 
@@ -128,13 +129,53 @@ func PrepareWordSwitches(a, b *Matrix) (*WordSwitchPlan, error) {
 		return nil, ErrWordRange
 	}
 	p.bias = bias
-	p.events = make([]wordChange, len(wide.events))
-	for i := range wide.events {
-		s := &wide.events[i]
+	events, lists := foldChanges(wide.events, p.m, p.n)
+	p.lists = lists
+	p.events = make([]wordChange, len(events))
+	for i := range events {
+		s := &events[i]
 		p.events[i] = wordChange{s.owner, uint32(s.value), uint32(s.moment)}
 	}
 	return p, nil
 }
+
+// Within a maximal run of events from one side the opposite prefixes
+// cannot change. For each owner only the state entering the run and
+// the last state leaving it matter. Keep that last state in the slot
+// of its first occurrence. The temporary wide plan is private here.
+// If no owner ever queries with zero value but nonzero moment, the
+// live list will never be inspected and need not be maintained.
+func foldChanges(events []change, m, n int) ([]change, int) {
+	if len(events) == 0 {
+		return nil, 0
+	}
+	last := make([]int, m+n+2)
+	out := events[:0]
+	first := 0
+	lists := 1
+	left := events[0].owner < m+2
+	for i := range events {
+		e := events[i]
+		if side := e.owner < m+2; side != left {
+			left, first = side, len(out)
+		}
+		pos := last[e.owner]
+		if pos > first {
+			out[pos-1] = e
+		} else {
+			if pos > 0 && uint32(out[pos-1].value) == 0 && uint32(out[pos-1].moment) != 0 {
+				lists = 2
+			}
+			out = append(out, e)
+			last[e.owner] = len(out)
+		}
+	}
+	return out, lists
+}
+
+// Changes reports the retained owner updates, including closing
+// changes, after coalescing consecutive runs on the same side.
+func (p *WordSwitchPlan) Changes() int { return len(p.events) }
 
 // Dims reports the logical dimensions of A and B.
 func (p *WordSwitchPlan) Dims() (m, k, n int) { return p.m, p.k, p.n }
@@ -180,9 +221,9 @@ func lift(dst []int64, z []uint32, n int, bias uint32) {
 	}
 }
 
-func wordMove(w []WordSlot, t, head int, e *wordChange) {
+func wordMove(w []WordSlot, t, head, lists int, e *wordChange) {
 	x := &w[e.owner]
-	for side := all; side <= live; side++ {
+	for side := all; side < lists; side++ {
 		if x.value != 0 || side == all && x.moment != 0 {
 			a, b := x.prev[side], x.next[side]
 			w[a].next[side], w[b].prev[side] = b, a
@@ -234,7 +275,7 @@ func (p *WordSwitchPlan) Mul(dst []int64, work []WordSlot) error {
 				z[base+y.offset] += v*y.moment - h*y.value
 			}
 		}
-		wordMove(w, i+1, head, e)
+		wordMove(w, i+1, head, p.lists, e)
 	}
 	lift(dst, z, p.n, p.bias)
 	return nil

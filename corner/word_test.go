@@ -151,3 +151,23 @@ func TestSignedWordBounds(t *testing.T) {
 		t.Fatal("weak coverage")
 	}
 }
+
+func TestFoldOwnerRuns(t *testing.T) {
+	// Opposite updates occur only after the entire first block.
+	// A level returns to zero and leaves a nonzero area. It only
+	// needs the live list if the same owner is queried again later.
+	for _, reopen := range []bool{false, true} {
+		e := []Entry{{0, 0, 7}, {0, 1, -4}, {0, 2, -3}, {1, 0, 1}, {1, 3, 5}}
+		f := []Entry{{4, 0, 1}, {5, 1, 4}, {6, 0, -2}, {7, 1, -3}}
+		if reopen {
+			e = append(e, Entry{0, 8, 1})
+		}
+		a, _ := New(2, 10, e)
+		b, _ := New(10, 2, f)
+		verifyWord(t, a, b, direct(dense(2, 10, e), dense(10, 2, f), 2, 10, 2))
+		p, _ := PrepareWordSwitches(a, b)
+		if p.Changes() >= len(e)+len(f) || (p.lists == 2) != reopen {
+			t.Fatal("fold", p.Changes(), p.lists)
+		}
+	}
+}
