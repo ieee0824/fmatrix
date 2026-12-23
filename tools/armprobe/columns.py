@@ -17,9 +17,42 @@ METHODS = dict(B="bytes", P="byte-pairs", U="unrolled", Q="unrolled-pairs", L="l
                a="lut4", b="lut4-pairs", c="lut8", d="lut8-pairs",
                e="q32", f="q64", g="q96", i="band32", j="band64", k="band96", l="band-full",
                R="root", A="anchor", S="signed", D="dyadic", G="greedy",
-               F="first", M="median")
+               F="first", M="median", H="budget", K="levels")
 LIMITS = dict(e=32, f=64, g=96, i=32, j=64, k=96)
-TREES = frozenset("RASDGFM")
+TREES = frozenset("RASDGFMHK")
+
+
+def boundary(kind, m, k, rng):
+    # The eight-position cases all have row sum -4. Larger panels
+    # scramble the same positions jointly, add small weights and shift
+    # all right components away from zero.
+    q = min(k, 32)
+    if k % q or q not in (8, 32):
+        raise ValueError("boundary panel")
+    base = [0, -1, -4, 4, -4, 1, 3, 2]
+    pattern = {"at": [7, 7, 4, 0, 0, -6, -8, -8],
+               "over": [7, 7, 5, 0, 0, -7, -8, -8],
+               "levels": [7, 6, 5, 1, -1, -6, -8, -8],
+               "outlier": [7, 6, 5, 1, -1, -6, -8, -8]}[kind]
+    if q > 8:
+        pattern += [1, -1]*12
+    a, x = [], []
+    for i in range(m):
+        for _ in range(k//q):
+            values = pattern.copy()
+            if kind == "outlier" and i == 0:
+                values = [7, -8]*(q//2)
+            rng.shuffle(values)
+            a.extend(values)
+    for _ in range(k//q):
+        order = list(range(q))
+        if q > 8:
+            rng.shuffle(order)
+        for t in order:
+            for j in range(4):
+                v = base[(t+j) % 8] if t < 8 else 0
+                x.append(v + (9+7*j if q > 8 else 0))
+    return a, x
 
 
 @dataclass(frozen=True)
@@ -39,6 +72,8 @@ class Case:
         m, k, n, w = self.m, self.k, self.n, self.w
         limit = 1 << (w-1)
         rng = random.Random(91731 + (m << 22) + k*8 + w)
+        if self.kind in ("at", "over", "levels", "outlier"):
+            return boundary(self.kind, m, k, rng)
         a = [rng.randrange(-limit, limit) for _ in range(m*k)]
         rng = random.Random(5476 + k*29 + n)
         if self.kind == "edges":
@@ -127,6 +162,9 @@ def suites(name):
         return [Case(w, m, 256, n, kind) for w in (1, 2, 4)
                 for m in (32, 512, 2048) for n in (3, 4)
                 for kind in ("full", "offset", "jitter", "impulse")]
+    if name == "bounds":
+        return [Case(4, m, k, 4, kind) for m in (32, 512, 2048) for k in (8, 256)
+                for kind in ("at", "over", "levels", "outlier")]
     raise ValueError(name)
 
 
