@@ -137,6 +137,10 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		start()
 		point, err = corner.PreparePoints(a, b)
 		end()
+	case wire.Unit:
+		start()
+		point, err = corner.PrepareUnitSteps(j.before, j.after, k)
+		end()
 	case wire.Position:
 		start()
 		pos, err = corner.PreparePositions(a, b)
@@ -190,7 +194,7 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		mem.retained, mem.work = uint32(span.Bytes()), uint32(span.WorkLen()*8)
 	case wire.Switch:
 		mem.retained, mem.work = uint32(sw.Bytes()), uint32(sw.WorkBytes())
-	case wire.Point:
+	case wire.Point, wire.Unit:
 		mem.retained = uint32(point.Bytes())
 	case wire.Position:
 		mem.retained, mem.work = uint32(pos.Bytes()), uint32(pos.WorkLen()*8)
@@ -232,7 +236,7 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		start()
 		err = sw.Mul(dst, slots)
 		end()
-	case wire.Point:
+	case wire.Point, wire.Unit:
 		start()
 		err = point.Mul(dst)
 		end()
