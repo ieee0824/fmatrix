@@ -386,6 +386,9 @@ func cases() bool {
 	if header[0] == 0 {
 		return true
 	} // calibration only
+	if header[0] == cycleMagic {
+		return cycleCases(header)
+	}
 	if header[0] != wire.Magic || header[1] > wire.MaxInput || header[3] > 13 {
 		return false
 	}
