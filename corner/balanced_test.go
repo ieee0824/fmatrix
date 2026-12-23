@@ -118,3 +118,60 @@ func TestBalancedTickets(t *testing.T) {
 		t.Fatal(total)
 	}
 }
+
+// Changing the order of centers can turn a constant within-stratum
+// score into a nonconstant one. Enumerate all 6^3 independent draws.
+func TestBalancedStratumRegression(t *testing.T) {
+	a, _ := Pack([]int32{1, 2, 0, 3, 1, 2, 0, 3}, 1, 8)
+	b, _ := Pack([]int32{1, 1, 2, 2, 1, 1, 2, 2}, 8, 1)
+	for which, fn := range []func(*Matrix, *Matrix, int, func(uint64) uint64) (RankSample, error){StratifiedRank, BalancedRank} {
+		var sum, squares int
+		for n := range 216 {
+			code := n
+			i := 0
+			s, err := fn(a, b, 3, func(h uint64) uint64 {
+				if h != 6 {
+					t.Fatal(h)
+				}
+				u := code % 6
+				code /= 6
+				i++
+				return uint64(u)
+			})
+			if err != nil || i != 3 {
+				t.Fatal(s, err, i)
+			}
+			rank := 6 - s.Optional - s.OddHeads - s.OddFollowers
+			sum += rank
+			squares += (rank - 4) * (rank - 4)
+		}
+		if sum != 4*216 || squares != which*108 {
+			t.Fatal(which, sum, squares)
+		}
+		// Independent pairs of seeds; the bound here checks reproducibility,
+		// not the mathematical identity above.
+		var observed int
+		for i := range 8192 {
+			r := rand.New(rand.NewPCG(uint64(i), 22436))
+			s, err := fn(a, b, 3, r.Uint64N)
+			if err != nil {
+				t.Fatal(err)
+			}
+			d := 6 - s.Optional - s.OddHeads - s.OddFollowers - 4
+			observed += d * d
+		}
+		t.Logf("design %d: exact variance %.6f, observed MSE %.6f", which, float64(squares)/216, float64(observed)/8192)
+		if observed < which*3800 || observed > which*4400 {
+			t.Fatal(which, observed)
+		}
+	}
+	if _, err := BalancedRank(a, b, 2, func(h uint64) uint64 { return h }); err != ErrSample {
+		t.Fatal(err)
+	}
+	if _, err := BalancedRank(a, b, 2, nil); err != ErrSample {
+		t.Fatal(err)
+	}
+	if _, err := BalancedRank(a, b, 0, nil); err != ErrSample {
+		t.Fatal(err)
+	}
+}
