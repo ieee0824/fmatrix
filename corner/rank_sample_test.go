@@ -45,15 +45,17 @@ func TestRankTickets(t *testing.T) {
 			for i := range order {
 				order[i] = uint64(i)
 			}
-			remaining := selectCenters(x, xe, y, tie, make([]int, max(m, n)), make(latestTree, len(y)), order, 0, func(i, j int) {
+			stream := ticketStream{list: order, count: count}
+			stream.advance()
+			selectCenters(x, xe, y, tie, make([]int, max(m, n)), make(latestTree, len(y)), &stream, 0, func(i, j int) {
 				key := [2]int{i, j}
 				if !want[key] {
 					t.Fatal(trial, "missing or repeated ticket", i, j)
 				}
 				delete(want, key)
 			})
-			if len(want) != 0 || len(remaining) != 0 {
-				t.Fatal(trial, len(want), len(remaining))
+			if len(want) != 0 || stream.done != count {
+				t.Fatal(trial, len(want), stream.done)
 			}
 		}
 		check(x, xe, y, true, stats.Left)
