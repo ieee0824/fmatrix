@@ -242,6 +242,8 @@ func cases(name string) []pair {
 	switch name {
 	case "grid":
 		return grids()
+	case "lift-edges":
+		return liftEdges()
 	case "scale-edges":
 		return scaleEdges()
 	case "controls":
