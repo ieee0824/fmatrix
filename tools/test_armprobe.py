@@ -79,6 +79,29 @@ class TestArmReport(unittest.TestCase):
         data = [dict(r, v="0") for r in self.raw]
         self.assertIn("switch", summary(data))
 
+    def test_complete_measurement(self):
+        text = report.report(report.DEFAULT)
+        self.assertEqual(text, (report.DEFAULT / "summary.csv").read_text())
+        rows = list(csv.DictReader(io.StringIO(text)))
+        self.assertEqual({r["file"] for r in rows}, {"unified.csv"})
+        self.assertEqual(len(rows), 681)
+        self.assertEqual(len({r["case"] for r in rows}), 68)
+        self.assertEqual(sum(int(r["out_B"])//8 for r in rows), 118919275)
+
+    def test_interleaving_changes_winner(self):
+        cases = [case("unified.csv", f"{kind}-1024-32") for kind in ("waves", "woven")]
+        for field in ("m", "k", "n", "za", "zb", "s", "changes", "d"):
+            self.assertEqual(cases[0][0][field], cases[1][0][field])
+        for data, name in zip(cases, ("word", "position")):
+            self.assertEqual(summary(data)[name]["min_mul"], 1)
+            self.assertEqual(summary(data)[name]["min_first"], 1)
+
+    def test_equal_span_and_intersection_counts(self):
+        a, b = [case("unified.csv", f"{kind}-1024")[0] for kind in ("tree", "zip")]
+        for field in ("m", "k", "n", "za", "zb", "s", "r", "p", "d"):
+            self.assertEqual(a[field], b[field])
+        self.assertGreater(int(b["v"]), 2*int(a["v"]))
+
 
 if __name__ == "__main__":
     unittest.main()
