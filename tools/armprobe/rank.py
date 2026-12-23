@@ -9,8 +9,9 @@ import sys
 import implicit
 import probe
 
-DRAWS = (0, 256, 4096, 256, 4096)
-LABELS = ("incidence", "sample256", "sample4096", "strat256", "strat4096")
+DRAWS = (0, 256, 4096, 256, 4096, 256, 4096)
+LABELS = ("incidence", "sample256", "sample4096", "strat256", "strat4096",
+          "balanced256", "balanced4096")
 
 
 def once(root, markers, suite, cases, reverse, timeout):
@@ -47,7 +48,8 @@ def once(root, markers, suite, cases, reverse, timeout):
                 expected = min(DRAWS[index], h1+h2) if index >= 3 else DRAWS[index] if p else 0
                 if index >= 3 and h1+h2 <= DRAWS[index] and 2*(h1+h2-case["Rank"]) != optional+odd:
                     raise ValueError(f"inexact census {case}")
-                if draws != expected or not odd <= optional <= draws or steps < odd:
+                valid = odd + optional <= draws if index >= 5 else odd <= optional <= draws
+                if draws != expected or not valid or steps < odd:
                     raise ValueError(f"bad score {case}")
                 totals[index] = optional, odd, steps
                 label = LABELS[index]
@@ -55,6 +57,9 @@ def once(root, markers, suite, cases, reverse, timeout):
                                     draws=draws, optional=optional, odd=odd, steps=steps))
             if any(a > b for a, b in zip(totals[1], totals[2])):
                 raise ValueError(f"inconsistent sample prefixes {case}")
+            for index in (5, 6):
+                if h1+h2 <= DRAWS[index] and totals[index] != totals[index-2]:
+                    raise ValueError(f"census disagreement {case}")
 
     name = f"{suite}-rank-{int(reverse)}"
     trace = probe.boot(root, markers, name, path, receive, timeout, shift=7 if reverse else 3)[3:]

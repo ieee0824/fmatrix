@@ -17,6 +17,7 @@ FIELDS = {
     "rank": IDENTITY + "phase arena_B h1 h2 draws optional odd steps".split(),
 }
 FIELDS["strata"] = FIELDS["rank"]
+FIELDS["balanced"] = FIELDS["rank"]
 TEXT = {"suite", "case", "phase", "method"}
 
 
@@ -82,11 +83,13 @@ def visits(rows):
     yield out
 
 
-def samples(rows, paired=False):
+def samples(rows, paired=False, balanced=False):
     meta = identity(rows, [])
     phases = {"left", "right", "incidence", "sample256", "sample4096"}
     if paired:
         phases.update(("strat256", "strat4096"))
+    if balanced:
+        phases.update(("balanced256", "balanced4096"))
     require(set(rows) == phases, "rank phases")
     fields = ("draws", "optional", "odd", "steps")
     for side in ("left", "right", "incidence"):
@@ -95,7 +98,8 @@ def samples(rows, paired=False):
         require(not rows[side]["h1"] and not rows[side]["h2"], "early counts")
     check_bounds(rows["incidence"])
     prev = rows["incidence"]
-    for name in (("sample", "strat") if paired else ("sample",)):
+    designs = ["sample"] + (["strat"] if paired else []) + (["balanced"] if balanced else [])
+    for name in designs:
         for size in (256, 4096):
             row = rows[f"{name}{size}"]
             require(all(row[k] == prev[k] for k in ("h1", "h2")), "changed center count")
@@ -104,14 +108,18 @@ def samples(rows, paired=False):
             prev = row
             n, a, b, w = [row[k] for k in fields]
             h = row["h1"] + row["h2"]
-            wanted = min(size, h) if name == "strat" else size if h else 0
-            require(n == wanted and 0 <= b <= a <= n and w >= b,
+            wanted = min(size, h) if name != "sample" else size if h else 0
+            valid = a + b <= n if name == "balanced" else b <= a <= n
+            require(n == wanted and valid and w >= b,
                     "invalid sample")
             require(w <= n*2*meta["k"], "oversize walk")
             estimate = Fraction(h*(2*n-a-b), 2*n) if n else Fraction(0)
             rank = meta["rank"]
-            if name == "strat" and h <= size:
+            if name != "sample" and h <= size:
                 require(estimate == rank and w == a, "invalid census")
+                if name == "balanced":
+                    require(all(row[k] == rows[f"strat{size}"][k] for k in fields),
+                            "census disagreement")
             err = (estimate-rank)/rank if rank else Fraction(0)
             extra = dict(design=name) if paired else {}
             yield dict(meta, **extra, h1=row["h1"], h2=row["h2"], requested=size, draws=n,
@@ -127,7 +135,8 @@ def render(path, kind):
         cases = read(f, kind)
     out = io.StringIO()
     writer = None
-    fn = visits if kind == "visits" else lambda rows: samples(rows, kind == "strata")
+    fn = visits if kind == "visits" else lambda rows: samples(
+        rows, kind in ("strata", "balanced"), kind == "balanced")
     for key, rows in sorted(cases.items()):
         try:
             for row in fn(rows):
