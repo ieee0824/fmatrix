@@ -95,7 +95,7 @@ func TestColumnTreeExample(t *testing.T) {
 		p += uint32(v) * tr.encode(x[3*i:])
 	}
 	var got [3]int32
-	tr.decode(got[:], p, false)
+	tr.decode(got[:], p, false, 0)
 	if got != [3]int32{-180, -182, 179} || p+tr.bias != 2108 || tr.width != 13 || g.selectTree(3, 2, Signed).width != 13 {
 		t.Fatal(got, p+tr.bias, tr)
 	}
@@ -157,11 +157,11 @@ func TestTreeBitsAndDecode(t *testing.T) {
 						p += uint32(v) * tr.encode(x[row*h:])
 					}
 					got := make([]int32, h)
-					tr.decode(got, p, false)
+					tr.decode(got, p, false, 0)
 					if !slices.Equal(want, got) {
 						t.Fatal(sample, h, k, w, mode, tr, want, got)
 					}
-					tr.decode(got, p, true)
+					tr.decode(got, p, true, 0)
 					for i := range h {
 						if got[i] != 2*want[i] {
 							t.Fatal("added parent twice")

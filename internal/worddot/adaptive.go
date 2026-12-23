@@ -14,7 +14,11 @@ type TreeStats struct {
 func choose(x []int8, n, j, h, w, base, end int, mode Mode, adaptive bool) (tree, int, bool) {
 	var g graph
 	if !adaptive {
-		g.extend(x, n, j, h, base, end, mode)
+		if mode >= First {
+			g.centered(x, n, j, h, base, end, mode)
+		} else {
+			g.extend(x, n, j, h, base, end, mode)
+		}
 		t := g.selectTree(h, w, mode)
 		return t, end, t.width <= 32
 	}
@@ -42,7 +46,8 @@ func (l *Planes) MulTree(dst []int32, x []int8, n, columns int, mode Mode, adapt
 	if l == nil || !valid(len(dst), l.m, n) || !valid(len(x), l.k, n) {
 		return stats, ErrShape
 	}
-	if l.banded || columns < 3 || columns > 4 || mode > Dyadic || len(work) < l.WorkLen(8) {
+	if l.banded || columns < 3 || columns > 4 || mode > Median || len(work) < l.WorkLen(8) ||
+		(mode >= First && (adaptive || l.sums == nil)) {
 		return stats, ErrLayout
 	}
 	for j := 0; j < n; j += columns {
@@ -83,9 +88,17 @@ func (l *Planes) applyTree(dst []int32, x []int8, n, j, base, end int, tr *tree,
 	}
 	count := (end - base + 7) / 8 * l.w
 	offset := base / 8 * l.w
+	var sums []int16
+	if l.sums != nil {
+		sums = l.sums[(base/l.panel)*l.m:]
+	}
 	for i := range l.m {
 		p := lookup8(l.data[offset:offset+count], work, l.w)
-		tr.decode(dst[i*n+j:i*n+j+tr.count], p, base > 0)
+		var sum int32
+		if sums != nil {
+			sum = int32(sums[i])
+		}
+		tr.decode(dst[i*n+j:i*n+j+tr.count], p, base > 0, sum)
 		offset += l.stride
 	}
 }

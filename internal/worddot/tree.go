@@ -13,6 +13,8 @@ const (
 	Anchor
 	Signed
 	Dyadic
+	First
+	Median
 )
 
 // One graph covers at most four columns and a virtual zero column.
@@ -20,6 +22,7 @@ const (
 // except that a difference can reach +255. int32 easily covers the sums.
 type magnitude struct {
 	pos, neg, used uint32
+	center         int32
 }
 
 func (s *magnitude) add(x int32) {
@@ -64,7 +67,7 @@ type edge struct {
 	sign          int32
 	factor, shift uint
 	mask          uint32
-	low           int32
+	low, center   int32
 }
 
 type choice struct {
@@ -74,7 +77,7 @@ type choice struct {
 
 func (s *magnitude) width(mode Mode) (uint32, uint) {
 	var shift uint
-	if mode == Dyadic && s.used != 0 {
+	if mode >= Dyadic && s.used != 0 {
 		shift = uint(bits.TrailingZeros32(s.used))
 	}
 	return (s.pos + s.neg) >> shift, shift
@@ -92,10 +95,11 @@ func (g *graph) candidate(i, parent, w int, mode Mode) choice {
 	}
 	if parent > i && sign == 1 {
 		s.pos, s.neg = s.neg, s.pos
+		s.center = -s.center
 	}
 	b := int32(1 << (w - 1))
 	low := -b*int32(s.pos>>factor) - (b-1)*int32(s.neg>>factor)
-	return choice{cost, edge{child: i, parent: parent, sign: sign, factor: factor, low: low}}
+	return choice{cost, edge{child: i, parent: parent, sign: sign, factor: factor, low: low, center: s.center}}
 }
 
 type tree struct {
@@ -150,7 +154,7 @@ func (t *tree) encode(x []int8) uint32 {
 	var z uint32
 	for i := range t.count {
 		e := &t.order[i]
-		r := int32(x[e.child-1])
+		r := int32(x[e.child-1]) - e.center
 		if e.parent != 0 {
 			r -= e.sign * int32(x[e.parent-1])
 		}
@@ -161,13 +165,13 @@ func (t *tree) encode(x []int8) uint32 {
 
 // Parent values must be from this panel. Adding the old result before
 // all descendants have used the parent would double count old panels.
-func (t *tree) decode(dst []int32, p uint32, add bool) {
+func (t *tree) decode(dst []int32, p uint32, add bool, rowSum int32) {
 	var y [5]int32
 	p += t.bias
 	for i := range t.count {
 		e := &t.order[i]
 		d := int32((p>>e.shift)&e.mask) + e.low
-		y[e.child] = e.sign*y[e.parent] + d<<e.factor
+		y[e.child] = e.sign*y[e.parent] + d<<e.factor + rowSum*e.center
 	}
 	if add {
 		for i := range t.count {
