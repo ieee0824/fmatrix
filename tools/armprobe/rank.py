@@ -9,7 +9,8 @@ import sys
 import implicit
 import probe
 
-DRAWS = (0, 256, 4096)
+DRAWS = (0, 256, 4096, 256, 4096)
+LABELS = ("incidence", "sample256", "sample4096", "strat256", "strat4096")
 
 
 def once(root, markers, suite, cases, reverse, timeout):
@@ -33,7 +34,7 @@ def once(root, markers, suite, cases, reverse, timeout):
                                     h1=0, h2=0, draws=0, optional=0, odd=0, steps=0))
             centers = None
             totals = {}
-            for index in sorted(range(3), reverse=reverse):
+            for index in sorted(range(len(DRAWS)), reverse=reverse):
                 tag, allocated, draws, optional, odd = words(5)
                 if tag != index+1:
                     raise ValueError(f"rank method {index} failed")
@@ -43,10 +44,13 @@ def once(root, markers, suite, cases, reverse, timeout):
                 if centers is not None and centers != (h1, h2):
                     raise ValueError(f"incidence changed {case}")
                 centers = h1, h2
-                if draws != (DRAWS[index] if p else 0) or not odd <= optional <= draws or steps < odd:
+                expected = min(DRAWS[index], h1+h2) if index >= 3 else DRAWS[index] if p else 0
+                if index >= 3 and h1+h2 <= DRAWS[index] and 2*(h1+h2-case["Rank"]) != optional+odd:
+                    raise ValueError(f"inexact census {case}")
+                if draws != expected or not odd <= optional <= draws or steps < odd:
                     raise ValueError(f"bad score {case}")
                 totals[index] = optional, odd, steps
-                label = f"sample{DRAWS[index]}" if index else "incidence"
+                label = LABELS[index]
                 records.append(dict(base, phase=label, arena_B=allocated, h1=h1, h2=h2,
                                     draws=draws, optional=optional, odd=odd, steps=steps))
             if any(a > b for a, b in zip(totals[1], totals[2])):
