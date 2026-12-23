@@ -1,0 +1,154 @@
+"""Build and calibrate an OS-free Go integer kernel under QEMU raspi0."""
+import csv
+import json
+import os
+from pathlib import Path
+import platform
+import select
+import shlex
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+HEADER = 0x31504d46
+OK = 0x314b4f51
+# The overlay applies only to the guest build. It redirects non-empty
+# allocations to an arena in emulated RAM. There is no OS or heap service.
+MALLOC = "func mallocgc(size uintptr, typ *_type, needzero bool) unsafe.Pointer {"
+ARENA = """
+    if size != 0 {
+        next := (*uintptr)(unsafe.Pointer(uintptr(0x01000000)))
+        addr := *next
+        if addr < 0x02000000 || addr > 0x06000000 || 0x06000000-addr < size {
+            for {} // host timeout rejects a broken job
+        }
+        *next = addr + ((size+7) &^ 7)
+        p := unsafe.Pointer(addr)
+        if needzero { memclrNoHeapPointers(p, size) }
+        return p
+    }
+"""
+
+
+def command(*args):
+    return subprocess.check_output(args, text=True, cwd=ROOT).strip()
+
+
+def compile_guest(out):
+    version = command("go", "env", "GOVERSION")
+    if version != "go1.27.5":
+        raise ValueError(f"this experimental arena requires Go 1.27.5, found {version}")
+    src = Path(command("go", "env", "GOROOT")) / "src/runtime/malloc.go"
+    text = src.read_text()
+    if text.count(MALLOC) != 1:
+        raise ValueError("unexpected Go runtime")
+    shadow = out / "arena.gosrc"
+    shadow.write_text(text.replace(MALLOC, MALLOC + ARENA))
+    overlay = out / "overlay.json"
+    overlay.write_text(json.dumps({"Replace": {str(src): str(shadow)}}))
+    elf = out / "bench.elf"
+    env = dict(os.environ, GOOS="linux", GOARCH="arm", GOARM="6", CGO_ENABLED="0",
+               GOEXPERIMENT="noruntimefreegc,nosizespecializedmalloc")
+    # GOOS selects an ELF toolchain, not an OS. Leave 4 KiB for the ELF header.
+    subprocess.run(["go", "build", "-p=2", "-trimpath", "-buildvcs=false",
+                    "-tags=armprobe", "-ldflags=-E main.boot -T 0x101000",
+                    "-overlay", overlay, "-o", elf, "./tools/armprobe/guest"],
+                   env=env, check=True, cwd=ROOT)
+    syms = {f[2]: int(f[0], 16) for line in command("go", "tool", "nm", elf).splitlines()
+            if len(f := line.split()) == 3 and f[2] in ("main.start", "main.end", "runtime.end")}
+    if syms["runtime.end"] >= 0x00800000:
+        raise ValueError("guest overlaps stack")
+    return syms["main.start"], syms["main.end"]
+
+
+def compile_plugin(out):
+    prefix = Path(shutil.which("qemu-system-arm")).resolve().parents[1]
+    include = os.environ.get("QEMU_INCLUDE", str(prefix / "include"))
+    glib = shlex.split(command("pkg-config", "--cflags", "glib-2.0"))
+    flags = ["-bundle", "-undefined", "dynamic_lookup"] if platform.system() == "Darwin" else ["-shared"]
+    subprocess.run([os.environ.get("HOST_CC", "cc"), "-std=c11", "-O3", "-Wall",
+                    "-Wextra", "-Werror", "-fPIC", *flags, *glib, "-I", include,
+                    HERE / "trace.c", "-o", out / "trace.so"], check=True)
+
+
+def build():
+    (ROOT / "build").mkdir(exist_ok=True)
+    out = Path(tempfile.mkdtemp(prefix="armprobe.", dir=ROOT / "build"))
+    if "," in str(out):
+        raise ValueError("QEMU options require a working path without commas")
+    print(f"armprobe files in {out}", file=sys.stderr)
+    compile_plugin(out)
+    return out, compile_guest(out)
+
+
+def validate(rows):
+    if len(rows) < 3:
+        raise ValueError("incomplete instrumentation")
+    empty = [1] + [0] * 12
+    check = [14, 9, 1, 36, 4, 0, 0, 0, 0, 4, 1, 1, 0]
+    for label, got, expected in zip(("empty", "ARM"), rows, (empty, check)):
+        if list(got.values()) != expected:
+            raise AssertionError(f"{label} calibration failed: {got} vs {expected}")
+    if rows[2]["insns"] <= 14 or not rows[2]["write_B"]:
+        raise ValueError("no Go product")
+
+
+def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3):
+    start, end = markers
+    stats = out / (name + ".csv")
+    args = ["qemu-system-arm", "-M", "raspi0", "-accel", "tcg,thread=single",
+            "-icount", f"shift={shift},align=off,sleep=off",
+            "-display", "none", "-serial", "stdio", "-monitor", "none", "-nic", "none",
+            "-device", f"loader,file={out/'bench.elf'},cpu-num=0",
+            "-plugin", f"{out/'trace.so'},start={start:x},end={end:x},out={stats}"]
+    if payload is not None:
+        args += ["-device", f"loader,file={payload},addr=0x06000000,force-raw=on"]
+    with (out / (name+".log")).open("wb") as log, subprocess.Popen(
+            args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, bufsize=0, stderr=log) as proc:
+        try:
+            deadline = time.monotonic() + timeout
+
+            def words(n):
+                buf = bytearray()
+                while len(buf) < 4*n:
+                    remaining = max(0, deadline-time.monotonic())
+                    if not select.select([proc.stdout], [], [], remaining)[0]:
+                        raise TimeoutError(f"no ARM output in {name}")
+                    chunk = proc.stdout.read(4*n-len(buf))
+                    if not chunk:
+                        raise EOFError(f"guest stopped in {name}, see {out / (name+'.log')}")
+                    buf.extend(chunk)
+                return struct.unpack(f"<{n}I", buf)
+
+            if words(1) != (HEADER,):
+                raise ValueError("guest did not start")
+            if receive:
+                receive(words)
+            if words(1) != (OK,):
+                raise ValueError("guest failed validation")
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+    with stats.open(newline="") as fh:
+        rows = [{k: int(v) for k, v in row.items()} for row in csv.DictReader(fh)]
+    validate(rows)
+    return rows
+
+
+if __name__ == "__main__":
+    directory, pcs = build()
+    first = boot(directory, pcs, "a")
+    second = boot(directory, pcs, "b", shift=7)
+    if first != second or len(first) != 3:
+        raise AssertionError("calibration changed between boots")
+    print((directory / "a.csv").read_text(), end="")
