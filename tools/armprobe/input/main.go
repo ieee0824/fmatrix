@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"fmatrix/corner"
 	"fmatrix/internal/intproduct"
@@ -34,6 +35,7 @@ type info struct {
 	S, R, V         uint64
 	D               int
 	P, Rank         uint64
+	Changes         int
 	Methods         []int
 }
 
@@ -86,7 +88,7 @@ func quadratic(dst []int64, p pair) {
 	}
 }
 
-func encode(buf *bytes.Buffer, p pair) info {
+func encode(buf *bytes.Buffer, p pair, include ...int) info {
 	m, k, n := p.m, p.k, p.n
 	if m <= 0 || n <= 0 || k <= 0 || m*n*8 >= wire.MaxOutput {
 		panic("output size")
@@ -119,7 +121,8 @@ func encode(buf *bytes.Buffer, p pair) info {
 	meta.D = position.WorkLen()
 	meta.P, meta.Rank = rankCounts(a, b)
 	methods := []int{wire.Degree, wire.Span, wire.Switch, wire.Position, wire.Stars, wire.Overlap}
-	if _, err := corner.PrepareWordSwitches(a, b); err == nil {
+	if word, err := corner.PrepareWordSwitches(a, b); err == nil {
+		meta.Changes = word.Changes()
 		methods = append(methods, wire.Word)
 	} else if err != corner.ErrWordRange {
 		panic(err)
@@ -159,6 +162,12 @@ func encode(buf *bytes.Buffer, p pair) info {
 		methods = append(methods, wire.Rows)
 	}
 	slices.Sort(methods)
+	if len(include) > 0 {
+		methods = slices.DeleteFunc(methods, func(id int) bool { return !slices.Contains(include, id) })
+		if len(methods) == 0 {
+			panic("no applicable algorithm for " + p.name)
+		}
+	}
 	meta.Methods = methods
 	got := make([]int64, len(want))
 	if err := base.Mul(got); err != nil || !slices.Equal(got, want) {
@@ -222,6 +231,8 @@ func cases(name string) []pair {
 	switch name {
 	case "pilot":
 		return pilot()
+	case "limits":
+		return limits()
 	case "structure":
 		return structures(2, 3, 4)
 	case "big-waves":
@@ -247,15 +258,26 @@ func cases(name string) []pair {
 func main() {
 	suite := flag.String("suite", "pilot", "case family")
 	out := flag.String("out", "", "private working directory")
+	only := flag.String("methods", "", "optional comma-separated list of algorithms")
 	flag.Parse()
 	if *out == "" {
 		panic("missing output directory")
 	}
 	var buf bytes.Buffer
+	var selected []int
+	if *only != "" {
+		for _, name := range strings.Split(*only, ",") {
+			id := slices.Index(wire.Names[:], name)
+			if id < 0 || slices.Contains(selected, id) {
+				panic("unknown or duplicate method " + name)
+			}
+			selected = append(selected, id)
+		}
+	}
 	var manifest []info
 	write(&buf, [4]uint32{wire.Magic})
 	for _, p := range cases(*suite) {
-		manifest = append(manifest, encode(&buf, p))
+		manifest = append(manifest, encode(&buf, p, selected...))
 	}
 	if buf.Len() > wire.MaxInput {
 		panic(fmt.Sprintf("suite exceeds guest input region: %d", buf.Len()))

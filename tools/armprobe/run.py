@@ -64,9 +64,9 @@ def run_once(directory, markers, suite, manifest, order, timeout):
     return sorted(records, key=lambda r: (r["case"], r["method"], r["phase"]))
 
 
-def measure(directory, markers, suite, timeout):
-    subprocess.run(["go", "run", "-buildvcs=false", "./tools/armprobe/input",
-                    "-out", directory, "-suite", suite], check=True, cwd=probe.ROOT)
+def measure(directory, markers, suite, timeout, methods):
+    subprocess.run([directory / "input", "-out", directory, "-suite", suite,
+                    "-methods", methods], check=True, cwd=probe.ROOT)
     manifest = json.loads((directory / f"{suite}.json").read_text())
     if len({c["Name"] for c in manifest["Cases"]}) != len(manifest["Cases"]):
         raise ValueError("duplicate case name")
@@ -88,11 +88,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("suites", nargs="*", default=["pilot"])
     parser.add_argument("--timeout", type=float, default=600, help="seconds per boot")
+    parser.add_argument("--methods", default="", help="optional comma-separated algorithm names")
     args = parser.parse_args()
     directory, markers = probe.build()
+    subprocess.run(["go", "build", "-buildvcs=false", "-o", directory / "input",
+                    "./tools/armprobe/input"], check=True, cwd=probe.ROOT)
     writer = None
     for suite in args.suites:
-        records = measure(directory, markers, suite, args.timeout)
+        records = measure(directory, markers, suite, args.timeout, args.methods)
         if writer is None:
             writer = csv.DictWriter(sys.stdout, list(records[0]), lineterminator="\n")
             writer.writeheader()
