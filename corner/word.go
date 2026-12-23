@@ -77,11 +77,18 @@ func checkedBias(a, b *Matrix, x, y peak) (uint32, bool) {
 	lo, hi := wordInterval(x, y, a.n)
 	if lo+hi >= wordLimit {
 		u, v := areas(a.data, a.n), areas(timeOrder(b.data, b.n), a.n)
-		lo = min(lo, capped(u.negative, y.positive)+capped(u.positive, y.negative),
-			capped(v.negative, x.positive)+capped(v.positive, x.negative))
-		hi = min(hi, capped(u.positive, y.positive)+capped(u.negative, y.negative),
-			capped(v.positive, x.positive)+capped(v.negative, x.negative))
+		return areaBias(lo, hi, x, y, u, v)
 	}
+	return uint32(lo), true
+}
+
+// Row and column summaries can be prepared separately. Preserve the
+// peak-only interval when it already suffices, including its bias.
+func areaBias(lo, hi uint64, x, y, u, v peak) (uint32, bool) {
+	lo = min(lo, capped(u.negative, y.positive)+capped(u.positive, y.negative),
+		capped(v.negative, x.positive)+capped(v.positive, x.negative))
+	hi = min(hi, capped(u.positive, y.positive)+capped(u.negative, y.negative),
+		capped(v.positive, x.positive)+capped(v.negative, x.negative))
 	return uint32(lo), lo+hi < wordLimit
 }
 
@@ -251,6 +258,17 @@ func (p *WordSwitchPlan) Mul(dst []int64, work []WordSlot) error {
 	return p.multiply(dst, work, wordComplete)
 }
 
+func initWords(w []WordSlot, m, n int) {
+	clear(w)
+	w[1].prev, w[1].next = [2]int{1, 1}, [2]int{1, 1}
+	for i := range m {
+		w[2+i].offset = i * n
+	}
+	for j := range n {
+		w[2+m+j].offset = j
+	}
+}
+
 func (p *WordSwitchPlan) multiply(dst []int64, work []WordSlot, kernel wordKernel) error {
 	if p == nil || !fits(len(dst), p.m, p.n) || len(work) < p.WorkLen() {
 		return ErrShape
@@ -260,14 +278,7 @@ func (p *WordSwitchPlan) multiply(dst []int64, work []WordSlot, kernel wordKerne
 		return nil
 	}
 	w := work[:p.WorkLen()]
-	clear(w)
-	w[1].prev, w[1].next = [2]int{1, 1}, [2]int{1, 1}
-	for i := range p.m {
-		w[2+i].offset = i * p.n
-	}
-	for j := range p.n {
-		w[2+p.m+j].offset = j
-	}
+	initWords(w, p.m, p.n)
 	z := upperWords(dst)
 	clear(z)
 	for i := range p.events {
