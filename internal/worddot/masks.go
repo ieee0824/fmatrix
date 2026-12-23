@@ -19,10 +19,17 @@ type Masks struct {
 // In a longer block, either keep equal values together or choose the
 // fewest signed four-bit multiples of binary masks. No digit is rounded.
 func PackMasks(a []int8, m, k, w, group int, minimize bool) (*Masks, error) {
+	return PackMasksLimit(a, m, k, w, group, minimize, 4096)
+}
+
+// PackMasksLimit sets the maximum number of simultaneously addressable
+// partial sums. Each entry is either one word or two independent words.
+func PackMasksLimit(a []int8, m, k, w, group int, minimize bool, entries int) (*Masks, error) {
 	if PanelLen(w) == 0 {
 		return nil, ErrWidth
 	}
-	if group != 1 && group != 4 && group != 8 {
+	if group != 1 && group != 4 && group != 8 || entries < 1 || entries > 4096 ||
+		(group > 1 && entries < 1<<group) {
 		return nil, ErrLayout
 	}
 	if !valid(len(a), m, k) {
@@ -31,9 +38,9 @@ func PackMasks(a []int8, m, k, w, group int, minimize bool) (*Masks, error) {
 	if k > math.MaxInt32>>(w+6) {
 		return nil, ErrRange
 	}
-	span := 4096
+	span := entries
 	if group != 1 {
-		span = group * (4096 >> group)
+		span = group * (entries >> group)
 	}
 	panels := (k + span - 1) / span
 	if m*panels > math.MaxInt32/4 {

@@ -11,7 +11,12 @@ func (s *Masks) Mul(dst []int32, x []int8, n int, work []uint32) error {
 		return ErrLayout
 	}
 	work = work[:s.WorkLen()]
-	for j := 0; j < n; j += 2 {
+	s.mulFrom(dst, x, n, 0, work)
+	return nil
+}
+
+func (s *Masks) mulFrom(dst []int32, x []int8, n, from int, work []uint32) {
+	for j := from; j < n; j += 2 {
 		columns := min(2, n-j)
 		var at, part int
 		ends := s.ends
@@ -76,7 +81,6 @@ func (s *Masks) Mul(dst []int32, x []int8, n int, work []uint32) error {
 			ends = ends[s.m:]
 		}
 	}
-	return nil
 }
 
 func maskTerm(table []uint32, v uint16) uint32 {
