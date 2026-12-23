@@ -32,25 +32,41 @@ func Pack(a []int8, m, k, w int) (*Planes, error) {
 	return PackPanel(a, m, k, w, PanelLen(w), false)
 }
 
+// Preflight all retained arrays, even when a short last panel has
+// more padding than input. Avoid any allocation before a size error.
+func packedStride(size, m, k, w, q int, centered bool, perPanel int) (int, error) {
+	if w != 1 && w != 2 && w != 4 {
+		return 0, ErrWidth
+	}
+	if q <= 0 || q%8 != 0 || q > PanelLen(w) {
+		return 0, ErrLayout
+	}
+	if !valid(size, m, k) {
+		return 0, ErrShape
+	}
+	if k > math.MaxInt32>>(w+6) {
+		return 0, ErrRange
+	}
+	stride := (k + 7) / 8 * w
+	if m > math.MaxInt32/stride {
+		return 0, ErrShape
+	}
+	if centered {
+		panels := (k + q - 1) / q
+		if int64(m)*int64(stride)+(int64(m)*2+int64(perPanel))*int64(panels) > math.MaxInt32 {
+			return 0, ErrShape
+		}
+	}
+	return stride, nil
+}
+
 // PackPanel limits the live lookup table to one panel of up to q
 // inner positions. Banded storage keeps the parts used together
 // consecutive without padding the last panel to q.
 func PackPanel(a []int8, m, k, w, q int, banded bool) (*Planes, error) {
-	if w != 1 && w != 2 && w != 4 {
-		return nil, ErrWidth
-	}
-	if q <= 0 || q%8 != 0 || q > PanelLen(w) {
-		return nil, ErrLayout
-	}
-	if !valid(len(a), m, k) {
-		return nil, ErrShape
-	}
-	if k > math.MaxInt32>>(w+6) {
-		return nil, ErrRange
-	}
-	stride := (k + 7) / 8 * w
-	if m > math.MaxInt32/stride {
-		return nil, ErrShape
+	stride, err := packedStride(len(a), m, k, w, q, false, 0)
+	if err != nil {
+		return nil, err
 	}
 	l := &Planes{m: m, k: k, w: w, stride: stride, panel: q, banded: banded, data: make([]byte, m*stride)}
 	bias := 1 << (w - 1)

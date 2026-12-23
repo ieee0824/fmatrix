@@ -91,3 +91,21 @@ func TestPairWidths(t *testing.T) {
 		}
 	}
 }
+
+func TestPreflightSums(t *testing.T) {
+	// Do not allocate the 1.6 GB bit planes before noticing that
+	// the additional row sums would exceed the layout size limit.
+	const m = 400_000_000
+	if _, err := packedStride(m, m, 1, 4, 8, true, 0); err != ErrShape {
+		t.Fatal(err)
+	}
+	if n, err := packedStride(m, m, 1, 4, 8, false, 0); err != nil || n != 4 {
+		t.Fatal(n, err)
+	}
+	if _, err := packedStride(math.MaxInt32, math.MaxInt32, 1, 4, 8, true, 0); err != ErrShape {
+		t.Fatal(err)
+	}
+	if _, err := packedStride(14, 1, 14, 1, 0, true, 0); err != ErrLayout {
+		t.Fatal(err)
+	}
+}

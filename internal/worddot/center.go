@@ -1,18 +1,16 @@
 package worddot
 
-import "math"
-
 // PackCentered retains one row sum per fixed panel, in addition to the
 // bit planes. q*2^(w-1) <= 256, so the sum fits in a signed halfword.
 func PackCentered(a []int8, m, k, w, q int) (*Planes, error) {
+	if _, err := packedStride(len(a), m, k, w, q, true, 0); err != nil {
+		return nil, err
+	}
 	l, err := PackPanel(a, m, k, w, q, false)
 	if err != nil {
 		return nil, err
 	}
 	panels := (k + q - 1) / q
-	if m > (math.MaxInt32-l.Bytes())/2/panels {
-		return nil, ErrShape
-	}
 	l.sums = make([]int16, m*panels)
 	for i := range m {
 		for p := range panels {
