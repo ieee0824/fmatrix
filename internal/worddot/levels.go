@@ -23,22 +23,27 @@ func (l *Planes) rule(panel int) allowance {
 	return a
 }
 
-func recordLevels(dst []byte, src []int8, w int) {
+// Summing the threshold counts before clipping recovers both signed
+// masses, because each weight contributes once per unit of magnitude.
+func recordLevels(dst []byte, src []int8, w int) (uint16, uint16) {
 	var hist [16]uint16
 	u := 1 << (w - 1)
 	for _, v := range src {
 		hist[u+int(v)]++
 	}
-	var pos, neg int
+	var pos, neg, plus, minus int
 	d := len(src) / 2
 	for h := u; h >= 1; h-- {
 		if h < u {
 			pos += int(hist[u+h])
+			plus += pos
 			dst[h-1] = max(dst[h-1], byte(min(d, pos)))
 		}
 		neg += int(hist[u-h])
+		minus += neg
 		dst[u-1+h-1] = max(dst[u-1+h-1], byte(min(d, neg)))
 	}
+	return uint16(plus), uint16(minus)
 }
 
 // Sum the allowed coefficient heights over ranks [start,start+count).

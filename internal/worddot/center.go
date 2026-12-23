@@ -54,23 +54,22 @@ func packCentered(a []int8, m, k, w, q int, how summary) (*Planes, error) {
 	for i := range m {
 		for p := range panels {
 			var sum int16
+			var pos, neg uint16
 			row := a[i*k+p*q : i*k+min((p+1)*q, k)]
 			if ranked {
 				levels := l.levels[p*width : (p+1)*width]
 				if how == oneException {
 					var counts [15]byte
-					recordLevels(counts[:width], row, w)
+					pos, neg = recordLevels(counts[:width], row, w)
 					for u, old := range levels {
 						val := counts[u]
 						l.promote(p*(width+2)+u+2, i, uint16(old), uint16(val))
 						levels[u] = max(old, val)
 					}
 				} else {
-					recordLevels(levels, row, w)
+					pos, neg = recordLevels(levels, row, w)
 				}
-			}
-			if limited {
-				var pos, neg uint16
+			} else if limited {
 				for _, v := range row {
 					if v > 0 {
 						pos += uint16(v)
@@ -78,6 +77,8 @@ func packCentered(a []int8, m, k, w, q int, how summary) (*Planes, error) {
 						neg += uint16(-int16(v))
 					}
 				}
+			}
+			if limited {
 				if how == oneException {
 					l.promote(p*(width+2), i, l.limits[p].pos, pos)
 					l.promote(p*(width+2)+1, i, l.limits[p].neg, neg)
