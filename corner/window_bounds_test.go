@@ -173,3 +173,17 @@ func TestWindowErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestWindowNoInformation(t *testing.T) {
+	for i, pair := range [][2][]int32{
+		{{1, -1, 0, 0}, {1, 1, 0, 0}},
+		{{1, 0, 0, 1}, {1, 0, 1, 1}},
+	} {
+		s, w := pairWindows(linkedSignal(pair[0]), linkedSignal(pair[1]), 0)
+		h, r, c, _ := overlapMatrix(pair[0], pair[1])
+		got, err := s.WindowBounds(w)
+		if err != nil || s != (Incidence{2, 1, 1}) || smallRank(h, r, c) != i+1 || got != (RankInterval{1, 2}) || got.RelativeError() != 1.0/3 {
+			t.Fatal(s, got, err)
+		}
+	}
+}
