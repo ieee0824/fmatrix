@@ -50,6 +50,8 @@ func (j *byteJob) execute(which uint32) bool {
 	var a *lowbit.Left
 	var err error
 	var retained, size, group, lanes int
+	var stats worddot.TreeStats
+	mode := worddot.Direct
 	reset()
 	switch which {
 	case 'B', 'P', 'U', 'Q':
@@ -73,7 +75,7 @@ func (j *byteJob) execute(which uint32) bool {
 			return false
 		}
 		retained = int(a.Bytes())
-	case 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l':
+	case 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l', 'R', 'A', 'S', 'D', 'G':
 		group, lanes = 4, 1
 		if which == 'c' || which == 'd' {
 			group = 8
@@ -82,6 +84,17 @@ func (j *byteJob) execute(which uint32) bool {
 			lanes = 2
 		}
 		q := worddot.PanelLen(w)
+		if which < 'a' {
+			group = 8
+			switch which {
+			case 'A':
+				mode = worddot.Anchor
+			case 'S':
+				mode = worddot.Signed
+			case 'D', 'G':
+				mode = worddot.Dyadic
+			}
+		}
 		if which >= 'e' {
 			group, lanes = 8, 2
 			switch which {
@@ -143,6 +156,10 @@ func (j *byteJob) execute(which uint32) bool {
 		start()
 		err = a.MulVec(dst, j.x)
 		end()
+	case 'R', 'A', 'S', 'D', 'G':
+		start()
+		stats, err = l.MulTree(dst, j.x, n, 4, mode, which == 'G', work)
+		end()
 	default:
 		start()
 		err = l.Mul(dst, j.x, n, group, lanes, work)
@@ -165,6 +182,9 @@ func (j *byteJob) execute(which uint32) bool {
 	put(top)
 	put(delta)
 	put(bad)
+	put(uint32(stats.Together))
+	put(uint32(stats.Split))
+	put(uint32(stats.Tables))
 	return bad == 0
 }
 

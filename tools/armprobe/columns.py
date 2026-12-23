@@ -15,8 +15,10 @@ else:
 
 METHODS = dict(B="bytes", P="byte-pairs", U="unrolled", Q="unrolled-pairs", L="lowbit", V="vector",
                a="lut4", b="lut4-pairs", c="lut8", d="lut8-pairs",
-               e="q32", f="q64", g="q96", i="band32", j="band64", k="band96", l="band-full")
+               e="q32", f="q64", g="q96", i="band32", j="band64", k="band96", l="band-full",
+               R="root", A="anchor", S="signed", D="dyadic", G="greedy")
 LIMITS = dict(e=32, f=64, g=96, i=32, j=64, k=96)
+TREES = frozenset("RASDG")
 
 
 @dataclass(frozen=True)
@@ -45,18 +47,25 @@ class Case:
             x = [rng.randrange(-128, 128) for _ in range(k*n)]
         elif self.kind == "small":
             x = [rng.randrange(-2, 3) for _ in range(k*n)]
-        elif self.kind == "near":
+        elif self.kind in ("near", "opposed", "scaled"):
             x = []
             for _ in range(k):
                 base = rng.randrange(-126, 126)
-                x.extend([base] + [base+rng.randrange(-1, 2) for _ in range(n-1)])
+                row = [base] + [base+rng.randrange(-1, 2) for _ in range(n-1)]
+                if self.kind == "opposed":
+                    row = [(-v if i % 2 else v) for i, v in enumerate(row)]
+                if self.kind == "scaled":
+                    base = rng.randrange(-111, 111)
+                    row = [base] + [base+16*rng.randrange(-1, 2) for _ in range(n-1)]
+                x.extend(row)
         else:
             raise ValueError(self.kind)
         return a, x
 
     def methods(self, selected):
         ids = [key for key, name in METHODS.items() if (not selected or name in selected)
-               and (key != "V" or self.n == 1) and LIMITS.get(key, 0) < (512 >> self.w)]
+               and (key != "V" or self.n == 1) and LIMITS.get(key, 0) < (512 >> self.w)
+               and (key not in TREES or self.n >= 3)]
         if not ids:
             raise ValueError(f"no applicable methods in {self.name}")
         return ids
@@ -98,7 +107,10 @@ def suites(name):
                 for m, k, n in ((257, 521, 7), (128, 4096, 2), (1024, 4096, 2))]
     if name == "related":
         return [Case(w, m, 256, n, kind) for w in (1, 2, 4)
-                for m in (32, 512) for n in (3, 4) for kind in ("full", "small", "near")]
+                for m in (32, 512) for n in (3, 4)
+                for kind in ("full", "small", "near", "opposed", "scaled")]
+    if name == "tree-tails":
+        return [Case(w, 73, 277, n, "near") for w in (1, 2, 4) for n in (5, 6, 7, 8, 11)]
     raise ValueError(name)
 
 
@@ -117,14 +129,17 @@ def once(directory, pcs, suite, jobs, reverse, timeout):
             for key in (ids[::-1] if reverse else ids):
                 if words(1) != (ord(key),):
                     raise AssertionError(f"guest failed in {case.name} {key}")
-                retained, work, prepare, fresh, bad = words(5)
+                retained, work, prepare, fresh, bad, together, split, tables = words(8)
                 if bad or (key != "L" and fresh):
                     raise AssertionError(f"{case.name} {key}, mismatch {bad}, arena {fresh}")
+                if (key in TREES) != bool(tables and together+split):
+                    raise AssertionError(f"{case.name} {key}, missing tree stats")
                 for phase, arena in (("left", prepare), ("fresh", fresh)):
                     rows.append(dict(suite=suite, case=case.name, kind=case.kind,
                                      m=case.m, k=case.k, n=case.n, w=case.w,
                                      method=METHODS[key], phase=phase,
-                                     retained_B=retained, work_B=work, arena_B=arena))
+                                     retained_B=retained, work_B=work, arena_B=arena,
+                                     together=together, split=split, tables=tables))
 
     counters = probe.boot(directory, pcs, name, payload, receive, timeout, shift=7 if reverse else 3)[3:]
     if len(counters) != len(rows):
