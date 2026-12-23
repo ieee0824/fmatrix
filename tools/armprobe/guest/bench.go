@@ -386,10 +386,10 @@ func cases() bool {
 	if header[0] == 0 {
 		return true
 	} // calibration only
-	if header[0] != wire.Magic || header[1] > wire.MaxInput || header[3] > 11 {
+	if header[0] != wire.Magic || header[1] > wire.MaxInput || header[3] > 13 {
 		return false
 	}
-	if header[3] >= 10 {
+	if header[3] == 10 || header[3] == 11 {
 		return large(header)
 	}
 	if header[3] == 9 {
@@ -398,7 +398,7 @@ func cases() bool {
 	if header[3] == 8 {
 		return calibratedExclusion()
 	}
-	if header[3] >= 6 {
+	if header[3] == 6 || header[3] == 7 {
 		return repeat(header)
 	}
 	pos := uintptr(inputAddr + 16)
@@ -419,6 +419,13 @@ func cases() bool {
 		j, ok := load(pos, h, h[7]&wire.DenseInput != 0)
 		if !ok {
 			return false
+		}
+		if header[3] >= 12 {
+			if !j.inspectWindows(header[3]&1 != 0) {
+				return false
+			}
+			pos += uintptr(h[0])
+			continue
 		}
 		if header[3]&4 != 0 {
 			if !j.inspectRank(header[3]&1 != 0) {
