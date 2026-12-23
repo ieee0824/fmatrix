@@ -16,9 +16,10 @@ else:
 METHODS = dict(B="bytes", P="byte-pairs", U="unrolled", Q="unrolled-pairs", L="lowbit", V="vector",
                a="lut4", b="lut4-pairs", c="lut8", d="lut8-pairs",
                e="q32", f="q64", g="q96", i="band32", j="band64", k="band96", l="band-full",
-               R="root", A="anchor", S="signed", D="dyadic", G="greedy")
+               R="root", A="anchor", S="signed", D="dyadic", G="greedy",
+               F="first", M="median")
 LIMITS = dict(e=32, f=64, g=96, i=32, j=64, k=96)
-TREES = frozenset("RASDG")
+TREES = frozenset("RASDGFM")
 
 
 @dataclass(frozen=True)
@@ -47,6 +48,17 @@ class Case:
             x = [rng.randrange(-128, 128) for _ in range(k*n)]
         elif self.kind == "small":
             x = [rng.randrange(-2, 3) for _ in range(k*n)]
+        elif self.kind in ("offset", "jitter", "impulse"):
+            x = []
+            for t in range(k):
+                base = rng.randrange(-64, 65)
+                for j in range(n):
+                    val = base + 13*j - 21
+                    if j and self.kind == "jitter" and rng.randrange(16) == 0:
+                        val += rng.choice((-1, 1))
+                    if j and self.kind == "impulse" and t % 32 == 0:
+                        val += (-1)**j
+                    x.append(val)
         elif self.kind in ("near", "opposed", "scaled"):
             x = []
             for _ in range(k):
@@ -111,6 +123,10 @@ def suites(name):
                 for kind in ("full", "small", "near", "opposed", "scaled")]
     if name == "tree-tails":
         return [Case(w, 73, 277, n, "near") for w in (1, 2, 4) for n in (5, 6, 7, 8, 11)]
+    if name == "offsets":
+        return [Case(w, m, 256, n, kind) for w in (1, 2, 4)
+                for m in (32, 512, 2048) for n in (3, 4)
+                for kind in ("full", "offset", "jitter", "impulse")]
     raise ValueError(name)
 
 

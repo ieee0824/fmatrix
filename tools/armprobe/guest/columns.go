@@ -75,7 +75,7 @@ func (j *byteJob) execute(which uint32) bool {
 			return false
 		}
 		retained = int(a.Bytes())
-	case 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l', 'R', 'A', 'S', 'D', 'G':
+	case 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l', 'R', 'A', 'S', 'D', 'G', 'F', 'M':
 		group, lanes = 4, 1
 		if which == 'c' || which == 'd' {
 			group = 8
@@ -93,6 +93,10 @@ func (j *byteJob) execute(which uint32) bool {
 				mode = worddot.Signed
 			case 'D', 'G':
 				mode = worddot.Dyadic
+			case 'F':
+				mode = worddot.First
+			case 'M':
+				mode = worddot.Median
 			}
 		}
 		if which >= 'e' {
@@ -106,9 +110,15 @@ func (j *byteJob) execute(which uint32) bool {
 				q = 96
 			}
 		}
-		start()
-		l, err = worddot.PackPanel(j.a, m, k, w, q, which >= 'i')
-		end()
+		if mode >= worddot.First {
+			start()
+			l, err = worddot.PackCentered(j.a, m, k, w, q)
+			end()
+		} else {
+			start()
+			l, err = worddot.PackPanel(j.a, m, k, w, q, which >= 'i')
+			end()
+		}
 		if err != nil {
 			return false
 		}
@@ -156,7 +166,7 @@ func (j *byteJob) execute(which uint32) bool {
 		start()
 		err = a.MulVec(dst, j.x)
 		end()
-	case 'R', 'A', 'S', 'D', 'G':
+	case 'R', 'A', 'S', 'D', 'G', 'F', 'M':
 		start()
 		stats, err = l.MulTree(dst, j.x, n, 4, mode, which == 'G', work)
 		end()
