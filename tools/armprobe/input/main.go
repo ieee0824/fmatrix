@@ -213,8 +213,10 @@ func cases(name string) []pair {
 		return pilot()
 	case "structure":
 		return structures(2, 3, 4)
-	case "large":
-		return structures(5)
+	case "big-waves":
+		return []pair{waves(1024, 32, false), waves(1024, 32, true)}
+	case "big-tree":
+		return []pair{changeTree(5, false), changeTree(5, true)}
 	}
 	panic("unknown suite " + name)
 }
