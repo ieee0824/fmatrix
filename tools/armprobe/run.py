@@ -46,6 +46,10 @@ def run_once(directory, markers, suite, manifest, order, timeout):
                 retained, work, arena, bad = words(4)
                 if bad:
                     raise AssertionError(f"{name}: case {i} {label} failed at {bad:#x}")
+                if label == "stars":
+                    lo, hi = words(2)
+                    if (hi << 32 | lo) != case["Rank"]:
+                        raise AssertionError(f"{name}: wrong star count in {case['Name']}")
                 add(label, "prepare", retained, work, arena)
                 add(label, "mul", retained, work, 0)
 

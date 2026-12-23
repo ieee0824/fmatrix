@@ -92,7 +92,10 @@ func load(base uintptr, h []uint32, dense bool) (job, bool) {
 	return j, true
 }
 
-type metrics struct{ retained, work, arena uint32 }
+type metrics struct {
+	retained, work, arena uint32
+	rank                  uint64
+}
 
 // All methods start at the same arena address for given A and B.
 // Output, work, packet processing and validation are outside allocation
@@ -105,6 +108,8 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 	var sw *corner.SwitchPlan
 	var point *corner.PointPlan
 	var pos *corner.PositionPlan
+	var stars *corner.StarPlan
+	var overlap *corner.OverlapPlan
 	var entries []corner.Entry
 	var bt []int32
 	var err error
@@ -134,6 +139,14 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 	case wire.Position:
 		start()
 		pos, err = corner.PreparePositions(a, b)
+		end()
+	case wire.Stars:
+		start()
+		stars, err = corner.PrepareStars(a, b)
+		end()
+	case wire.Overlap:
+		start()
+		overlap, err = corner.PrepareOverlaps(a, b)
 		end()
 	case wire.Right:
 		if j.x == nil || k > wire.MaxWork/8 {
@@ -176,6 +189,10 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 		mem.retained = uint32(point.Bytes())
 	case wire.Position:
 		mem.retained, mem.work = uint32(pos.Bytes()), uint32(pos.WorkLen()*8)
+	case wire.Stars:
+		mem.retained, mem.work = uint32(stars.Bytes()), uint32(stars.WorkBytes())
+	case wire.Overlap:
+		mem.retained = uint32(overlap.Bytes())
 	case wire.Dense:
 		mem.retained = uint32(4 * (len(j.x) + len(j.y)))
 	case wire.Right:
@@ -215,6 +232,15 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 	case wire.Position:
 		start()
 		err = pos.Mul(dst, work)
+		end()
+	case wire.Stars:
+		slots := region[corner.StarSlot](workAddr, stars.WorkLen())
+		start()
+		mem.rank, err = stars.MulWithRank(dst, slots)
+		end()
+	case wire.Overlap:
+		start()
+		err = overlap.Mul(dst)
 		end()
 	case wire.Dense:
 		start()
@@ -293,6 +319,10 @@ func cases() bool {
 			put(mem.work)
 			put(mem.arena)
 			put(bad)
+			if which == wire.Stars {
+				put(uint32(mem.rank))
+				put(uint32(mem.rank >> 32))
+			}
 			if bad != 0 {
 				return false
 			}

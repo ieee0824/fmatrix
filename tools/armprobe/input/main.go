@@ -32,6 +32,7 @@ type info struct {
 	Source, Oracle  string
 	S, R, V         uint64
 	D               int
+	P, Rank         uint64
 	Methods         []int
 }
 
@@ -115,7 +116,8 @@ func encode(buf *bytes.Buffer, p pair) info {
 	meta.S = base.Counts().Rows + base.Counts().Cols
 	meta.R, meta.V = span.Counts().Visits, sw.Visits()
 	meta.D = position.WorkLen()
-	methods := []int{wire.Degree, wire.Span, wire.Switch, wire.Position}
+	meta.P, meta.Rank = rankCounts(a, b)
+	methods := []int{wire.Degree, wire.Span, wire.Switch, wire.Position, wire.Stars, wire.Overlap}
 	if _, err := corner.PreparePoints(a, b); err == nil {
 		methods = append(methods, wire.Point)
 	} else if err != corner.ErrMultiple {
