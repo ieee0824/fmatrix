@@ -163,12 +163,16 @@ func TestSwitchCancellations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var want uint64
+	var want, structural uint64
 	for i := range q {
 		for j := range q {
-			_, used := switchOracle(x[i*k:(i+1)*k], x[j*k:(j+1)*k])
+			u, used := switchOracle(x[i*k:(i+1)*k], x[j*k:(j+1)*k])
 			want += used
+			structural += u
 		}
+	}
+	if stats := p.Traffic(); stats != (Traffic{structural, want}) {
+		t.Fatal(stats, structural, want)
 	}
 	if got := p.Visits(); got != want {
 		t.Fatal("switch visits", got, want)
