@@ -141,9 +141,13 @@ def problems(suite):
 
 
 def series(suite):
+    return collect(suite, problems(suite), TOTALS[suite])
+
+
+def collect(suite, items, total, extra=(), plan=None):
     packet, tests, shapes = bytearray(32), [], {}
-    for p in problems(suite):
-        p.codes = methods(int(min(p.left) >= -8 and max(p.left) <= 7))
+    for p in items:
+        p.codes = methods(int(min(p.left) >= -8 and max(p.left) <= 7)) + extra
         encoded, meta = p.encode(True, True)
         rows = support(p)
         lengths = [sum(1 for j in row if a <= j < a+65536)
@@ -153,7 +157,9 @@ def series(suite):
                     active=len(set().union(*rows)), row_bound=sum((len(row)+1)//2 for row in rows))
         bitrows = bc.occupancy(p)
         for c in p.codes:
-            if c >= SHARED:
+            if c in extra:
+                shapes[p.name, c] = plan(rows, c)
+            elif c >= SHARED:
                 counts = reference(rows, ORDERS[c-SHARED])
                 shapes[p.name, c] = counts
                 if suite == "nested" and c > SHARED and counts.records != meta["row_bound"]:
@@ -164,7 +170,7 @@ def series(suite):
                 shapes[p.name, c] = bc.geom(c, bitrows)
         tests.append((dict(suite=suite, **meta), p.codes))
         packet += encoded
-    if len(packet) > 96 << 20 or len(tests) != TOTALS[suite]:
+    if len(packet) > 96 << 20 or len(tests) != total:
         raise ValueError("packet size or case count")
     struct.pack_into("<4I", packet, 0, lc.INDEX_MAGIC, len(packet), len(tests), 0)
     return packet, tests, shapes

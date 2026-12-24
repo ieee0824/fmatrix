@@ -30,13 +30,17 @@ NEAR_TOTALS = {s: dict(CSR_TOTALS, distance=8, amortize=8)[s] for s in bc.NEAR_S
 PAIR = list(bc.PairCounts.__annotations__)
 
 
-def read(stream, csr=False, near=False, shared=False):
+def read(stream, csr=False, near=False, shared=False, extension=None):
     reader = csv.DictReader(stream)
     expected = META + bc.CSR_META + HEADER[len(META):] if csr else HEADER
     if near or shared:
         extra = sc.EXTRA if shared else []
         expected = META + bc.CSR_META + extra + lr.CONFIG + GEOM + PAIR + ROW[1:] + list(probe.DETAIL)
     totals = sc.TOTALS if shared else NEAR_TOTALS if near else CSR_TOTALS if csr else TOTALS
+    if extension:
+        totals, fields = extension
+        i = expected.index("phase")
+        expected = expected[:i] + fields + expected[i:]
     require(reader.fieldnames == expected, "wrong band header")
     groups = collections.defaultdict(lambda: collections.defaultdict(dict))
     for line, r in enumerate(reader, 2):
