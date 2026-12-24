@@ -20,6 +20,9 @@ META = "suite case m k blocks nonflat nnz inputs answer".split()
 CONFIG = "layout skip offset right_offset".split()
 HEADER = META + CONFIG + ROW[1:] + list(probe.DETAIL)
 TOTALS = dict(zip(cases.SUITES, (13, 14, 4, 4, 4, 9, 3), strict=True))
+INDEX_TOTALS = dict(zip(cases.INDEX_SUITES, (13, 14, 4, 6, 9, 3, 6), strict=True))
+INDEXED = DEFAULT.parent / "indexed"
+MORE = ["constant", "signed"]
 
 
 def audit_metrics(r):
@@ -32,9 +35,10 @@ def audit_metrics(r):
             "wrong output coverage")
 
 
-def read(stream):
+def read(stream, indexed=False):
     reader = csv.DictReader(stream)
-    require(reader.fieldnames == HEADER, "wrong layout header")
+    header = META + MORE + HEADER[len(META):] if indexed else HEADER
+    require(reader.fieldnames == header, "wrong layout header")
     groups = collections.defaultdict(lambda: collections.defaultdict(dict))
     for line, row in enumerate(reader, 2):
         try:
@@ -42,7 +46,8 @@ def read(stream):
             for key in row.keys() - {"suite", "case", "inputs", "answer", "layout", "phase"}:
                 require(row[key].isascii() and row[key].isdecimal(), f"bad {key}")
                 row[key] = int(row[key])
-            require(row["suite"] in cases.SUITES and row["phase"] in layout.PHASES, "bad series")
+            require(row["suite"] in (INDEX_TOTALS if indexed else TOTALS) and
+                    row["phase"] in layout.PHASES, "bad series")
             audit_metrics(row)
             data = groups[row["suite"], row["case"]][tuple(row[x] for x in CONFIG)]
             require(row["phase"] not in data, "duplicate phase")
@@ -55,17 +60,22 @@ def read(stream):
 
 def configurations(meta):
     codes = {"align": cases.OFFSETS, "conflicts": cases.CONFLICTS}.get(meta["suite"], cases.DENSE)
+    if "signed" in meta:
+        codes = cases.indexed_codes(meta["suite"], meta["signed"])
     return {tuple(cfg[k] for k in CONFIG): size for cfg, size in
             (layout.configuration(code, meta) for code in codes)}
 
 
 def price(group):
     first = next(iter(next(iter(group.values())).values()))
-    meta = {k: first[k] for k in META}
+    indexed = "signed" in first
+    meta = {k: first[k] for k in (META + MORE if indexed else META)}
     m, k, total, live = (meta[z] for z in ("m", "k", "blocks", "nonflat"))
     require(0 < m and 0 < k <= 131071 and total == m*((k+63)//64) and
             live <= total and live <= meta["nnz"] <= m*k, "invalid matrix sizes")
     require(all(re.fullmatch("[0-9a-f]{64}", meta[z]) for z in ("inputs", "answer")), "digest")
+    if indexed:
+        require(meta["signed"] in (0, 1) and live+meta["constant"] <= total, "indexed bounds")
     expected = configurations(meta)
     require(group.keys() == expected.keys(), "method set")
     for data in group.values():
@@ -81,8 +91,15 @@ def price(group):
                 "retained, work or arena bytes")
         if method == "unrolled":
             require(left["insns"] == prep["insns"] == 1 and not mul["work_read_B"], "plain control")
-        elif method == "bytes":
+        elif method in ("bytes", "natural"):
             require(mul["work_read_B"] == 128*total, "byte control")
+        elif method == "signed":
+            require(mul["work_read_B"] == 128*total+4, "global correction")
+        elif method == "index":
+            require(mul["work_read_B"] == 132*live+4*meta["constant"], "indexed right reads")
+            base = group["index", 0, 0, right]["mul"]
+            require(all(mul[z] == base[z] for z in ("insns", "loads", "stores", "read_B",
+                    "write_B", "bcc", "taken", "flips", "model_mispredict")), "index layout")
         else:
             used = live if skip else total
             require(mul["work_read_B"] == 128*used + 4*total and
@@ -91,7 +108,7 @@ def price(group):
             require(all(mul[z] == base[z] for z in ("insns", "loads", "stores", "read_B",
                     "write_B", "bcc", "taken", "flips", "model_mispredict")), "layout changed arithmetic")
             if skip:
-                direct = group[method, 0, offset, right]
+                direct = group[method, 0, 0 if indexed else offset, right]
                 full, flat = direct["mul"], total-live
                 require(mul["insns"] - full["insns"] == 2*total - 78*flat and
                         mul["bcc"] - full["bcc"] == total and
@@ -105,22 +122,24 @@ def price(group):
                              fresh_insns=fresh, first_insns=left["insns"]+fresh, **counts(mul),
                              **{z: mul[z] for z in probe.DETAIL}))
     for row in products:
-        reference = group["bytes", 0, 0, row["right_offset"]]
-        advantage = reference["right"]["insns"]+reference["mul"]["insns"]-row["fresh_insns"]
-        # 0 means a fresh product is no cheaper. The byte control is also zero.
-        row["reuse_vs_bytes"] = (max(1, 1+(row["left_insns"]-reference["left"]["insns"])//advantage)
-                                 if advantage > 0 else 0)
+        for method in (("bytes", "natural", "unrolled") if indexed else ("bytes",)):
+            reference = group[method, 0, 0, row["right_offset"]]
+            advantage = reference["right"]["insns"]+reference["mul"]["insns"]-row["fresh_insns"]
+            # 0 means a fresh product is no cheaper. The control is also zero.
+            row["reuse_vs_"+method] = (max(1, 1+(row["left_insns"]-reference["left"]["insns"])//advantage)
+                                       if advantage > 0 else 0)
         yield row
 
 
-def render(stream, complete=False, verify_inputs=False):
-    groups = read(stream)
+def render(stream, complete=False, verify_inputs=False, indexed=False):
+    groups = read(stream, indexed)
+    totals = INDEX_TOTALS if indexed else TOTALS
     if complete:
-        require(collections.Counter(s for s, _ in groups) == TOTALS, "missing suite or case")
+        require(collections.Counter(s for s, _ in groups) == totals, "missing suite or case")
     if verify_inputs:
-        for suite in cases.SUITES:
+        for suite in totals:
             for problem in cases.problems(suite):
-                _, expected = problem.encode()
+                _, expected = problem.encode(indexed)
                 key = suite, expected["case"]
                 require(key in groups, f"missing input {key}")
                 raw = next(iter(next(iter(groups[key].values())).values()))
@@ -142,12 +161,15 @@ def render(stream, complete=False, verify_inputs=False):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--dir", type=Path, default=DEFAULT)
+    p.add_argument("--dir", type=Path)
+    p.add_argument("--indexed", action="store_true")
     p.add_argument("--check", action="store_true")
     p.add_argument("--verify-inputs", action="store_true")
     args = p.parse_args()
+    if args.dir is None:
+        args.dir = INDEXED if args.indexed else DEFAULT
     with (args.dir / "unified.csv").open(newline="") as stream:
-        text = render(stream, complete=True, verify_inputs=args.verify_inputs)
+        text = render(stream, complete=True, verify_inputs=args.verify_inputs, indexed=args.indexed)
     out = args.dir / "summary.csv"
     if args.check:
         require(out.read_text() == text, "stale summary")
