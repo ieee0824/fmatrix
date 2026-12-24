@@ -147,8 +147,14 @@ def summarize(g, names=pc.NAMES):
     return rows
 
 
-def render(stream, complete=False, verify_inputs=False, patch=False):
+def render(stream, complete=False, verify_inputs=False, patch=False, align=False):
     cases = patch_cases if patch else pc
+    if align:
+        require(not patch, "incompatible input families")
+        if __package__:
+            from . import align_cases as cases
+        else:
+            import align_cases as cases
     groups = read(stream, cases.TOTALS, cases.NAMES)
     subsets = [("control", CONTROL), ("fixed", FIXED), ("mixed", MIXED)]
     if patch:
@@ -189,14 +195,16 @@ def render(stream, complete=False, verify_inputs=False, patch=False):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dir", type=Path)
-    p.add_argument("--patch", action="store_true")
+    kind = p.add_mutually_exclusive_group()
+    kind.add_argument("--patch", action="store_true")
+    kind.add_argument("--align", action="store_true")
     p.add_argument("--check", action="store_true")
     p.add_argument("--verify-inputs", action="store_true")
     args = p.parse_args()
     if not args.dir:
-        args.dir = PATCH if args.patch else DEFAULT
+        args.dir = DEFAULT.parent/"product-skew" if args.align else PATCH if args.patch else DEFAULT
     with (args.dir/"unified.csv").open() as stream:
-        result = render(stream, True, args.verify_inputs, args.patch)
+        result = render(stream, True, args.verify_inputs, args.patch, args.align)
     for name, buf in result.items():
         path = args.dir/name
         if args.check:
