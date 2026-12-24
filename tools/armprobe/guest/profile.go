@@ -48,8 +48,12 @@ func repeatSparse(cols, ends []int, k int, p proximity.Policy) proximity.Profile
 }
 
 func profileCases(header []uint32) bool {
-	if header[1] < 32 || header[1] > wire.MaxInput || header[3] > 1 {
+	if header[1] < 32 || header[1] > wire.MaxInput || header[3] > 3 {
 		return false
+	}
+	methods := 4
+	if header[3]&2 != 0 {
+		methods = 6
 	}
 	calibrateBranches()
 	pos, finish := uintptr(inputAddr+32), uintptr(inputAddr+header[1])
@@ -85,10 +89,10 @@ func profileCases(header []uint32) bool {
 		}
 		p := proximity.Policy{Span: span, Radius: r, Group: 8}
 		put(t + 1)
-		for j := range 4 {
+		for j := range methods {
 			id := j
-			if header[3] != 0 {
-				id = 3 - j
+			if header[3]&1 != 0 {
+				id = methods - 1 - j
 			}
 			put(uint32(id))
 			reset()
@@ -110,6 +114,14 @@ func profileCases(header []uint32) bool {
 			case 3:
 				start()
 				q, err = proximity.Sparse(cols, ends, k, p)
+				end()
+			case 4:
+				start()
+				q, err = proximity.CompactDense(src, m, k, p)
+				end()
+			case 5:
+				start()
+				q, err = proximity.CompactSparse(cols, ends, k, p)
 				end()
 			}
 			if err != nil || len(q.ByRadius) != r+1 {

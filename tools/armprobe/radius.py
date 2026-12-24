@@ -16,7 +16,9 @@ else:
 
 MAGIC = 0x31465050
 METHODS = ("repeat-dense", "sweep-dense", "repeat-sparse", "sweep-sparse")
+EXTENDED = METHODS + ("stack-dense", "stack-sparse")
 SUITES = ("boundary", "images", "density", "pieces", "distance", "radii")
+EXTRA = ("scales",)
 RADII = (1, 2, 4, 8, 16, 32, 64, 128, 256, 512)
 COUNTERS = ("insns", "loads", "stores", "read_B", "write_B", "stack_read_B", "stack_write_B",
             "dst_read_B", "dst_write_B", "l1_rmiss", "l1_wmiss", "l1_dirty_evictions", "l1_dirty_end")
@@ -31,7 +33,10 @@ def random_row(name, m, k, num, den, span, limit):
 
 
 def examples(suite):
-    if suite == "boundary":
+    if suite == "scales":
+        for k in (512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131071):
+            yield random_row(f"width-{k:06}", 2, k, 1, 8, k, 16)
+    elif suite == "boundary":
         for k in (1, 7, 32, 65, 179, 4097, 131071):
             yield random_row(f"tail-{k}", 3, k, 1, 4, min(k, 127), 17)
         yield random_row("single-segment", 3, 13, 1, 2, 13, 0)
@@ -101,9 +106,10 @@ def series(suite):
     return packet, tests
 
 
-def run(directory, markers, title, packet, tests, reverse, timeout):
+def run(directory, markers, title, packet, tests, reverse, timeout, compact=False):
+    methods = EXTENDED if compact else METHODS
     f = directory / f"{title}.bin"
-    struct.pack_into("<I", packet, 12, int(reverse))
+    struct.pack_into("<I", packet, 12, int(reverse)+2*int(compact))
     f.write_bytes(packet)
     rows = []
 
@@ -111,17 +117,17 @@ def run(directory, markers, title, packet, tests, reverse, timeout):
         for num, (meta, expected) in enumerate(tests, 1):
             if read(1) != (num,):
                 raise ValueError(f"case {num} did not start")
-            for j in range(4):
-                i = 3-j if reverse else j
+            for j in range(len(methods)):
+                i = len(methods)-1-j if reverse else j
                 if read(1) != (i,):
-                    raise ValueError(f"{meta['case']} did not start {METHODS[i]}")
+                    raise ValueError(f"{meta['case']} did not start {methods[i]}")
                 allocated, segments, occupied = read(3)
                 got = read(len(expected))
                 if (segments, occupied) != (meta["segments"], meta["occupied"]) or got != expected:
-                    raise ValueError(f"profile mismatch {meta['case']} {METHODS[i]} "
+                    raise ValueError(f"profile mismatch {meta['case']} {methods[i]} "
                                      f"{(segments, occupied)} {got[:30]} vs {expected[:30]}")
-                size = meta["m"]*meta["k"] if i < 2 else 4*(meta["m"]+meta["nnz"])
-                rows.append(dict(meta, layout=METHODS[i], input_B=size, arena_B=allocated))
+                size = meta["m"]*meta["k"] if methods[i].endswith("dense") else 4*(meta["m"]+meta["nnz"])
+                rows.append(dict(meta, layout=methods[i], input_B=size, arena_B=allocated))
 
     trace = probe.boot(directory, markers, title, f, receive, timeout,
                        shift=7 if reverse else 3, detail=True)
@@ -136,13 +142,14 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("suites", nargs="*")
     p.add_argument("--timeout", type=float, default=1800)
+    p.add_argument("--compact", action="store_true")
     args = p.parse_args()
     directory, markers = probe.build()
     writer = csv.DictWriter(sys.stdout, META+DETAIL, lineterminator="\n")
     writer.writeheader()
-    for suite in args.suites or SUITES:
+    for suite in args.suites or (SUITES+EXTRA if args.compact else SUITES):
         packet, tests = series(suite)
-        a, b = (run(directory, markers, f"{suite}-{int(rev)}", packet, tests, rev, args.timeout)
+        a, b = (run(directory, markers, f"{suite}-{int(rev)}", packet, tests, rev, args.timeout, args.compact)
                 for rev in (False, True))
         if a != b:
             raise ValueError(f"order-dependent counts in {suite}")
