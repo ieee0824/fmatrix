@@ -82,6 +82,9 @@ func layoutCases(header []uint32) bool {
 }
 
 func layoutProduct(a, b []int8, want []int32, code uint32) bool {
+	if code >= bandMode {
+		return bandProduct(a, b, want, code-bandMode)
+	}
 	if code >= maskMode {
 		return maskedProduct(a, b, want, code-maskMode)
 	}

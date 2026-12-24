@@ -76,7 +76,7 @@ def mask_configuration(mode, meta):
     return config, (data+size, work, used, offset, 0xffffffff, alloc)
 
 
-def run(directory, markers, title, payload, tests, reverse, timeout):
+def run(directory, markers, title, payload, tests, reverse, timeout, describe=None):
     f = directory / f"{title}.bin"
     struct.pack_into("<I", payload, 12, int(reverse))
     f.write_bytes(payload)
@@ -90,8 +90,11 @@ def run(directory, markers, title, payload, tests, reverse, timeout):
             for code in (reversed(codes) if reverse else codes):
                 if read(1) != (code,):
                     raise ValueError(f"{case} could not start {code}")
-                config, expected = configuration(code, meta)
                 size = read(6)
+                if describe:
+                    config, expected = describe(code, meta, size)
+                else:
+                    config, expected = configuration(code, meta)
                 if size != expected:
                     raise ValueError(f"{case} {config} memory {size} expected {expected}")
                 error, = read(1)

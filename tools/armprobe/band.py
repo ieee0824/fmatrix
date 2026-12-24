@@ -1,0 +1,43 @@
+"""Pair fixed and planned row bands with matched masked byte controls."""
+import argparse
+import csv
+import sys
+
+if __package__:
+    from . import band_cases as inputs, layout, probe
+else:
+    import band_cases as inputs
+    import layout
+    import probe
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("suites", nargs="*")
+    parser.add_argument("--timeout", type=float, default=1800)
+    args = parser.parse_args()
+    directory, markers = probe.build()
+    writer = None
+    for suite in args.suites or inputs.SUITES:
+        packet, tests, shapes = inputs.series(suite)
+
+        def describe(code, meta, size):
+            return inputs.configuration(code, meta, shapes, size[5])
+
+        a, b = (layout.run(directory, markers, f"{suite}-{int(rev)}", packet, tests,
+                          rev, args.timeout, describe) for rev in (False, True))
+        if a != b:
+            x, y = next((x, y) for x, y in zip(a, b, strict=True) if x != y)
+            raise ValueError(f"order-dependent counts at {x} vs {y}")
+        if not writer:
+            writer = csv.DictWriter(sys.stdout, list(a[0]), lineterminator="\n")
+            writer.writeheader()
+        writer.writerows(a)
+        sys.stdout.flush()
+        print(f"{suite}: {len(tests)} cases, {len(a)//3} products, "
+              f"{sum(r['m'] for r in a if r['phase']=='mul')} outputs per order, identical traces",
+              file=sys.stderr, flush=True)
+
+
+if __name__ == "__main__":
+    main()
