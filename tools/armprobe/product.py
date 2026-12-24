@@ -59,12 +59,19 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("suites", nargs="*")
     p.add_argument("--timeout", type=float, default=1800)
+    p.add_argument("--patch", action="store_true")
     args = p.parse_args()
+    cases = pc
+    if args.patch:
+        if __package__:
+            from . import patch_cases as cases
+        else:
+            import patch_cases as cases
     out, markers = probe.build()
     writer = None
-    for suite in args.suites or pc.TOTALS:
-        data, tests = pc.series(suite)
-        a, b = (run(out, markers, suite, data, tests, rev, args.timeout) for rev in (False, True))
+    for suite in args.suites or cases.TOTALS:
+        data, tests = cases.series(suite)
+        a, b = (run(out, markers, suite, data, tests, rev, args.timeout, cases.NAMES) for rev in (False, True))
         if a != b:
             x, y = next((x, y) for x, y in zip(a, b, strict=True) if x != y)
             raise ValueError(f"order-dependent results {x} vs {y}")
