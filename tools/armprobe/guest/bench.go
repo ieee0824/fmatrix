@@ -391,6 +391,9 @@ func cases() bool {
 	if header[0] == cycleMagic {
 		return cycleCases(header)
 	}
+	if header[0] == periodicMagic {
+		return periodicCases(header)
+	}
 	if header[0] == profileMagic {
 		return profileCases(header)
 	}
