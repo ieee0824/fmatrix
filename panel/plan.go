@@ -22,19 +22,23 @@ const MaxInner = math.MaxInt32 / (128 * 128)
 type Format uint8
 
 const (
-	Dense       Format = iota // Pad to 16, or borrow a complete aligned input.
-	CSR                       // One position and one signed coefficient per nonzero, no right table.
-	Indexed                   // CSR with sign-extended right values.
-	Direct                    // Pair adjacent nonzeros, read right directly.
-	Near1                     // Adjacent pairs with a right table.
-	Near2                     // Pairs at distance one or two.
-	Shared                    // Pair columns in one order shared across all rows.
-	LocalOps                  // Choose indexed pairs or dense slices in original order by loop cost.
-	LocalBytes                // Same as LocalOps, favoring left storage.
-	SharedOps                 // Same choice as LocalOps after grouping active columns.
-	SharedBytes               // Same as SharedOps, favoring left storage.
-	WideNear                  // Like Near1, with a larger table segment and shifted indices.
-	WideShared                // Like Shared, with a larger table segment and shifted indices.
+	Dense            Format = iota // Pad to 16, or borrow a complete aligned input.
+	CSR                            // One position and one signed coefficient per nonzero, no right table.
+	Indexed                        // CSR with sign-extended right values.
+	Direct                         // Pair adjacent nonzeros, read right directly.
+	Near1                          // Adjacent pairs with a right table.
+	Near2                          // Pairs at distance one or two.
+	Shared                         // Pair columns in one order shared across all rows.
+	LocalOps                       // Choose indexed pairs or dense slices in original order by loop cost.
+	LocalBytes                     // Same as LocalOps, favoring left storage.
+	SharedOps                      // Same choice as LocalOps after grouping active columns.
+	SharedBytes                    // Same as SharedOps, favoring left storage.
+	WideNear                       // Like Near1, with a larger table segment and shifted indices.
+	WideShared                     // Like Shared, with a larger table segment and shifted indices.
+	LocalPatch                     // Original order, dense interval plus exceptions, favor loop cost.
+	LocalPatchBytes                // Same, favoring left storage.
+	SharedPatch                    // Reordered pairs, dense interval plus exceptions, favor loop cost.
+	SharedPatchBytes               // Same, favoring left storage.
 )
 
 // Plan is a read-only left operand. Concurrent calls can share a plan
@@ -49,6 +53,7 @@ type Plan struct {
 	slice  *blockdot.Slice4
 	near   *blockdot.Near
 	shared *blockdot.Shared
+	patch  *blockdot.Patch4
 }
 
 // Prepare consumes a row-major m by k matrix, with m,k > 0 and k <=
@@ -80,6 +85,8 @@ func Prepare(src []int8, m, k int, format Format) (*Plan, error) {
 		p.offset, err = blockdot.PackOffset4(src, m, k, kind)
 	case LocalOps, LocalBytes, SharedOps, SharedBytes:
 		p.slice, err = blockdot.PackSlice4(src, m, k, format == SharedOps || format == SharedBytes, format == LocalBytes || format == SharedBytes)
+	case LocalPatch, LocalPatchBytes, SharedPatch, SharedPatchBytes:
+		p.patch, err = blockdot.PackPatch4(src, m, k, format == SharedPatch || format == SharedPatchBytes, format == LocalPatchBytes || format == SharedPatchBytes)
 	case WideNear:
 		p.near, err = blockdot.PackNear(src, m, k, 1)
 	case WideShared:
@@ -102,6 +109,7 @@ type Storage struct {
 	Records       int // Number of position-bearing 32-bit words.
 	DensePairs    int // Number of two-coefficient slots with implicit positions.
 	DenseSegments int // Number of dense ranges, including all rows for Dense.
+	MixedSegments int // Dense ranges with indexed exceptions in the same segment.
 }
 
 // Storage returns the plan's representation. For mixed formats it
@@ -123,6 +131,8 @@ func (p *Plan) Storage() Storage {
 		return Storage{Bytes: p.near.Bytes(), Records: p.near.Records()}
 	case WideShared:
 		return Storage{Bytes: p.shared.Bytes(), Records: p.shared.Records()}
+	case LocalPatch, LocalPatchBytes, SharedPatch, SharedPatchBytes:
+		return Storage{Bytes: p.patch.Bytes(), Records: p.patch.SparseRecords(), DensePairs: p.patch.DensePairs(), DenseSegments: p.patch.DenseSegments(), MixedSegments: p.patch.MixedSegments()}
 	default:
 		return Storage{Bytes: p.slice.Bytes(), Records: p.slice.SparseRecords(), DensePairs: p.slice.DensePairs(), DenseSegments: p.slice.DenseSegments()}
 	}
@@ -144,6 +154,8 @@ func (p *Plan) TableLen() int {
 		return p.near.WorkLen4()
 	case WideShared:
 		return p.shared.WorkLen4()
+	case LocalPatch, LocalPatchBytes, SharedPatch, SharedPatchBytes:
+		return p.patch.WorkLen4()
 	default:
 		return p.slice.WorkLen4()
 	}
@@ -181,6 +193,11 @@ func (p *Plan) Mul4(dst []int32, b []int8, table []uint32) error {
 			return err
 		}
 		return p.shared.Mul4(dst, table)
+	case LocalPatch, LocalPatchBytes, SharedPatch, SharedPatchBytes:
+		if err := p.patch.Right4(b, table); err != nil {
+			return err
+		}
+		return p.patch.Mul4(dst, table)
 	default:
 		if err := p.slice.Right4(b, table); err != nil {
 			return err
