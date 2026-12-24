@@ -1,5 +1,4 @@
 """Inputs for the uncapped interval experiment, independent of the optimizer."""
-import random
 import struct
 
 if __package__:
