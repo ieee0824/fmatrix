@@ -439,16 +439,18 @@ implicit:
 	MOVW R2<<4, R12
 	MOVW R12>>20, R12
 	ADD R12<<4, R0
-	MOVW R2<<16, R2
-	MOVW R2>>19, R2
+	// The low half is L1-K. A remainder of -1 requests
+	// another run. An explicit rotate by zero selects UXTH.
+	MOVHU R2@>0, R2
 	MOVW weights-20(SP), R1
 again:
 	DENSE4
 	DENSE4
 	DENSE4
 	DENSE4
-	SUB.S $1, R2
-	BNE again
+	SUB.S $8, R2
+	BGT again
+	BLT more
 	MOVW R1, weights-20(SP)
 emit:
 	MOVW out-4(SP), R1
@@ -458,6 +460,15 @@ emit:
 	CMP R2, R1
 	BNE next
 	RET
+more:
+	// R0 and R1 point just past the first range. Skip only
+	// in the right table. The left ranges are consecutive.
+	MOVW counts-24(SP), R12
+	MOVW.P 4(R12), R2
+	MOVW R12, counts-24(SP)
+	ADD R2>>16, R0
+	MOVHU R2@>0, R2
+	B again
 
 // Full-matrix controls use exactly the single-row arithmetic above.
 // R0 and R1 are live across consecutive sparse rows. Their output
