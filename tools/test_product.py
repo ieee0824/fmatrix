@@ -63,3 +63,31 @@ class ProductTests(unittest.TestCase):
         for r in self.rows:
             if r["n"] != "4":
                 self.assertEqual(int(r["work_B"])-int(r["table_B"]), 4*int(r["k"])+16*int(r["m"]))
+
+class PreparationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from armprobe import product_delta
+        cls.delta = product_delta
+        cls.stages = [product_delta.load(x) for x in product_delta.STAGES]
+
+    def test_preparation(self):
+        out = self.delta.compare(self.stages)
+        path = report.DEFAULT.parent/self.delta.STAGES[-1]
+        self.assertEqual(out, (path/"preparation.csv").read_text())
+        records = list(csv.DictReader(io.StringIO(out)))
+        self.assertEqual(len(records), 174)
+        for name in self.delta.LOCAL:
+            rows = [r for r in records if r["method"] == name]
+            self.assertEqual(sum(int(r["saved_final"]) > 0 for r in rows), 86)
+            self.assertEqual(sum(int(r["saved_scan"]) > 0 for r in rows), 64)
+            for r in rows:
+                self.assertEqual(int(r["ends_left"]) < int(r["scan_left"]), int(r["k"]) % 4 != 0)
+
+    def test_unchanged(self):
+        for name, phase, field in [("local-ops", "left", "arena_B"), ("shared", "left", "insns"),
+                                   ("dense", "fresh", "bcc"), ("local-bytes", "fresh", "read_B")]:
+            key = "mix", "mix-4"
+            groups = [{key: deepcopy(x[key])} for x in self.stages]
+            groups[-1][key][name][phase][field] += 1
+            self.assertRaises(ValueError, self.delta.compare, groups)

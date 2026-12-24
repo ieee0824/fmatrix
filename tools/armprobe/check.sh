@@ -61,6 +61,9 @@ audit_summary panel4_report --offsets $verify
 audit_summary panel4_report --offsets --dir results/panel4-fused $verify
 audit_summary panel_cost
 audit_summary product_report $verify
+audit_summary product_report --dir results/product-scan $verify
+audit_summary product_report --dir results/product-ends $verify
+audit_summary product_delta
 audit_summary radius_report $verify
 audit_summary radius_report --compact $verify
 audit_summary periodic_report $verify
