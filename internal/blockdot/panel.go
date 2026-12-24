@@ -33,6 +33,9 @@ func (a *CSR) Mul4(dst []int32, b []int8) error {
 	}
 	lo := 0
 	if a.k <= csrWidth {
+		if streamRaw(dst, b, a.items, a.ends, false) {
+			return nil
+		}
 		for i, v := range a.ends {
 			hi := int(v)
 			csrPanel(a.items[lo:hi], b).put(dst, i)
@@ -79,6 +82,9 @@ func mulPanel(dst []int32, ends, items, buf []uint32, m, g, stride int) {
 	}
 	lo := 0
 	if g == 1 {
+		if streamPairs(dst, buf, items, ends) {
+			return
+		}
 		for i, v := range ends {
 			hi := int(v)
 			pairPanel(items[lo:hi], buf).put(dst, i)

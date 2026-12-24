@@ -146,3 +146,55 @@ func (a *Slice4) stream(dst []int32, buf, extras []uint32) bool {
 		row, unsafe.SliceData(extras), a.m)
 	return true
 }
+
+//go:noescape
+func denseRows4(b *uint32, dst *int32, row *int8, groups, m int)
+
+//go:noescape
+func csrRows4(b *int8, dst *int32, items, ends *uint32, m int)
+
+//go:noescape
+func indexRows4(b *uint32, dst *int32, items, ends *uint32, m int)
+
+//go:noescape
+func offsetRows4(b *uint32, dst *int32, items, ends *uint32, m int)
+
+//go:noescape
+func pairRows4(b *uint32, dst *int32, items, ends *uint32, m int)
+
+//go:noescape
+func directRows4(b *int8, dst *int32, items, ends *uint32, m int)
+
+func streamDense(dst []int32, buf []uint32, data []int8, stride int) bool {
+	if !wordAligned(data) {
+		return false
+	}
+	denseRows4(&buf[0], &dst[0], &data[0], stride/16, len(dst)/4)
+	return true
+}
+
+func streamRaw(dst []int32, b []int8, items, ends []uint32, direct bool) bool {
+	if !wordAligned(b) || direct && len(b) < 8 {
+		return false
+	}
+	if direct {
+		directRows4(&b[0], &dst[0], &items[0], &ends[0], len(ends))
+	} else {
+		csrRows4(&b[0], &dst[0], &items[0], &ends[0], len(ends))
+	}
+	return true
+}
+
+func streamPairs(dst []int32, b, items, ends []uint32) bool {
+	pairRows4(&b[0], &dst[0], &items[0], &ends[0], len(ends))
+	return true
+}
+
+func streamOffsets(dst []int32, b, items, ends []uint32, single bool) bool {
+	if single {
+		indexRows4(&b[0], &dst[0], &items[0], &ends[0], len(ends))
+	} else {
+		offsetRows4(&b[0], &dst[0], &items[0], &ends[0], len(ends))
+	}
+	return true
+}

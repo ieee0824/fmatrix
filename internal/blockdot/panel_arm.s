@@ -458,3 +458,103 @@ emit:
 	CMP R2, R1
 	BNE next
 	RET
+
+// Full-matrix controls use exactly the single-row arithmetic above.
+// R0 and R1 are live across consecutive sparse rows. Their output
+// cursor and inclusive prefix counts stay on the local stack.
+TEXT ·denseRows4(SB),NOSPLIT,$8-20
+#define ROWSETUP \
+	MOVW dst+4(FP), R7; \
+	MOVW R7, out-4(SP); \
+	MOVW m+16(FP), R2; \
+	ADD R2<<4, R7, R2; \
+	MOVW R2, limit-8(SP)
+#define ROWEND \
+	MOVW out-4(SP), R7; \
+	MOVM.IA.W [R3-R6], (R7); \
+	MOVW R7, out-4(SP); \
+	MOVW limit-8(SP), R2; \
+	CMP R2, R7; \
+	BNE next; \
+	RET
+
+	ROWSETUP
+	MOVW row+8(FP), R1
+next:
+	INIT
+	MOVW groups+12(FP), R2
+again:
+	DENSE4
+	DENSE4
+	DENSE4
+	DENSE4
+	SUB.S $1, R2
+	BNE again
+	ROWEND
+
+#define FOURCSR4 \
+	MOVM.IA.W (R1), [R7-R9,R11]; \
+	CSR4_R7; CSR4_R8; CSR4_R9; CSR4_R11
+#define ONECSR4 \
+	MOVW.P 4(R1), R7; \
+	CSR4_R7
+#define FOURINDEX4 \
+	MOVM.IA.W (R1), [R7-R9,R11]; \
+	INDEX4_R7; INDEX4_R8; INDEX4_R9; INDEX4_R11
+#define ONEINDEX4 \
+	MOVW.P 4(R1), R7; \
+	INDEX4_R7
+#define FOURPAIR4 PAIR4; PAIR4; PAIR4; PAIR4
+#define FOUROFFSET4 OFFSET4; OFFSET4; OFFSET4; OFFSET4
+#define FOURDIRECT4 DIRECT4; DIRECT4; DIRECT4; DIRECT4
+
+TEXT ·csrRows4(SB),NOSPLIT,$16-20
+#define SPARSEROWS(BLOCK, TAIL) \
+	ROWSETUP; \
+	MOVW b+0(FP), R0; \
+	MOVW items+8(FP), R1; \
+	MOVW ends+12(FP), R7; \
+	MOVW R7, cursor-12(SP); \
+	MOVW $0, R7; \
+	MOVW R7, prev-16(SP); \
+next: \
+	MOVW $0, R3; \
+	MOVW $0, R4; \
+	MOVW $0, R5; \
+	MOVW $0, R6; \
+	MOVW cursor-12(SP), R7; \
+	MOVW.P 4(R7), R2; \
+	MOVW R7, cursor-12(SP); \
+	MOVW prev-16(SP), R8; \
+	MOVW R2, prev-16(SP); \
+	SUB.S R8, R2; \
+	BEQ done; \
+	SUB.S $4, R2; \
+	BLT rest; \
+many: \
+	BLOCK; \
+	SUB.S $4, R2; \
+	BGE many; \
+rest: \
+	ADD.S $4, R2; \
+	BEQ done; \
+one: \
+	TAIL; \
+	SUB.S $1, R2; \
+	BNE one; \
+done: \
+	ROWEND
+
+	SPARSEROWS(FOURCSR4, ONECSR4)
+
+TEXT ·indexRows4(SB),NOSPLIT,$16-20
+	SPARSEROWS(FOURINDEX4, ONEINDEX4)
+
+TEXT ·offsetRows4(SB),NOSPLIT,$16-20
+	SPARSEROWS(FOUROFFSET4, OFFSET4)
+
+TEXT ·pairRows4(SB),NOSPLIT,$16-20
+	SPARSEROWS(FOURPAIR4, PAIR4)
+
+TEXT ·directRows4(SB),NOSPLIT,$16-20
+	SPARSEROWS(FOURDIRECT4, DIRECT4)

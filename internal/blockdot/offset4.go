@@ -45,6 +45,9 @@ func (a *Dense4) Mul4(dst []int32, buf []uint32) error {
 	if a == nil || a.k == 0 || len(dst) != 4*a.m || len(buf) < a.WorkLen4() {
 		return ErrShape
 	}
+	if streamDense(dst, buf, a.data, a.stride) {
+		return nil
+	}
 	for i := range a.m {
 		densePanel(a.data[i*a.stride:(i+1)*a.stride], buf).put(dst, i)
 	}
@@ -149,6 +152,9 @@ func (a *Offset4) Mul4(dst []int32, buf []uint32) error {
 	single := a.near == nil && a.shared == nil
 	lo := 0
 	if len(a.ends) == a.m {
+		if streamOffsets(dst, buf, a.items, a.ends, single) {
+			return nil
+		}
 		for i, v := range a.ends {
 			hi := int(v)
 			offsetPanel(a.items[lo:hi], buf, single).put(dst, i)

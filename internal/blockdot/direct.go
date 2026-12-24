@@ -42,6 +42,9 @@ func (d *Direct) Mul4(dst []int32, b []int8) error {
 	}
 	lo := 0
 	if a.k <= pairEntries {
+		if streamRaw(dst, b, a.items, a.ends, true) {
+			return nil
+		}
 		for i, v := range a.ends {
 			hi := int(v)
 			directPanel(a.items[lo:hi], b).put(dst, i)

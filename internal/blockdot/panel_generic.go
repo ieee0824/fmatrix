@@ -22,3 +22,8 @@ func patchPanel(row []int8, items, buf []uint32, first int) lanes {
 }
 
 func (a *Slice4) stream(dst []int32, buf, extras []uint32) bool { return false }
+
+func streamDense([]int32, []uint32, []int8, int) bool                { return false }
+func streamRaw([]int32, []int8, []uint32, []uint32, bool) bool       { return false }
+func streamPairs([]int32, []uint32, []uint32, []uint32) bool         { return false }
+func streamOffsets([]int32, []uint32, []uint32, []uint32, bool) bool { return false }
