@@ -49,6 +49,11 @@ audit_summary band_report --csr $verify
 audit_summary band_report --near $verify
 audit_summary band_report --near --dir results/near-words $verify
 audit_summary band_report --shared $verify
+for stage in shared-scan shared-emit shared-bounded; do
+    audit_summary band_report --shared --dir "results/$stage" $verify
+done
+audit_summary shared_delta
+audit_summary shared_delta --bounded
 audit_summary radius_report $verify
 audit_summary radius_report --compact $verify
 audit_summary periodic_report $verify

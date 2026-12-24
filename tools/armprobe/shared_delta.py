@@ -17,6 +17,7 @@ else:
 CACHE = {"l1_rmiss", "l1_wmiss", "l1_dirty_evictions", "l1_dirty_end",
          "arena_rmiss", "work_rmiss"}
 STAGES = ("shared", "shared-scan", "shared-emit")
+BOUNDED = STAGES + ("shared-bounded",)
 
 
 def load(directory):
@@ -54,6 +55,7 @@ def independent(groups, stage):
 
 
 def compare(stages):
+    require(len(stages) in (len(STAGES), len(BOUNDED)), "missing stage")
     first = stages[0]
     keys = set(first)
     for index, other in enumerate(stages[1:], 1):
@@ -68,10 +70,13 @@ def compare(stages):
                 require(0 <= extra <= (4*v["k"]+7)//8*8, f"too much scratch at {key}")
                 if index == 2:
                     require(v["arena_B"] == stages[1][key]["arena_B"], "emitter changed storage")
+                if index == 3:
+                    require(extra <= 4096 and v["arena_B"] <= stages[2][key]["arena_B"],
+                            "window exceeded allocation limit")
             else:
                 require(changed <= CACHE, f"unrelated counter changed at {key}: {changed-CACHE}")
     tables = [independent(g, stage.removeprefix("shared-")) for g, stage in
-              zip(stages, STAGES, strict=True)]
+              zip(stages, BOUNDED[:len(stages)], strict=True)]
     out = io.StringIO()
     writer = None
     for key in sorted(tables[0]):
@@ -92,9 +97,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dir", type=Path, default=br.SHARED.parent)
     p.add_argument("--check", action="store_true")
+    p.add_argument("--bounded", action="store_true")
     args = p.parse_args()
-    result = compare([load(args.dir/stage) for stage in STAGES])
-    path = args.dir/STAGES[-1]/"preparation.csv"
+    stages = BOUNDED if args.bounded else STAGES
+    result = compare([load(args.dir/stage) for stage in stages])
+    path = args.dir/stages[-1]/"preparation.csv"
     if args.check:
         require(path.read_text() == result, "outdated preparation comparison")
     else:

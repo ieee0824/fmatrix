@@ -66,3 +66,32 @@ class SharedTests(unittest.TestCase):
                 row = next(r for r in records if r["layout"] == "shared-refine" and r["phase"] == "mul")
                 row[field] += "1"
                 self.assertRaises(ValueError, verify, records)
+
+
+class PreparationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from armprobe import shared_delta
+        cls.delta = shared_delta
+        cls.stages = [shared_delta.load(report.SHARED.parent/name) for name in shared_delta.BOUNDED]
+
+    def test_replay(self):
+        for i in (3, 4):
+            stage = self.delta.BOUNDED[i-1]
+            expected = (report.SHARED.parent/stage/"preparation.csv").read_text()
+            out = self.delta.compare(self.stages[:i])
+            self.assertEqual(expected, out)
+            self.assertEqual(len(list(csv.DictReader(io.StringIO(out)))), 207)
+
+    def test_unchanged(self):
+        for method, phase, field in (("armcsr", "left", "insns"), ("shared-refine", "mul", "bcc"),
+                                     ("shared-small", "left", "records"), ("shared-refine", "right", "loads"),
+                                     ("shared-adjacent", "left", "arena_B")):
+            with self.subTest(method=method, phase=phase, field=field):
+                stages = list(self.stages)
+                last = stages[-1].copy()
+                key = ("edges", "limit-131071", method, phase)
+                last[key] = dict(last[key])
+                last[key][field] += 1
+                stages[-1] = last
+                self.assertRaises(ValueError, self.delta.compare, stages)
