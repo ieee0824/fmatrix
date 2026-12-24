@@ -24,6 +24,7 @@ func layoutCases(header []uint32) bool {
 	verifiedMask := false
 	verifiedCSR := false
 	verifiedNear := false
+	verifiedShared := false
 	if aligned {
 		pos += 16
 		if !signedDomain() {
@@ -53,6 +54,17 @@ func layoutCases(header []uint32) bool {
 			return false
 		}
 		ids := region[uint32](pos+16, count)
+		if !verifiedShared {
+			for _, code := range ids {
+				if code >= sharedMode {
+					if !aligned || !sharedDomain() {
+						return false
+					}
+					verifiedShared = true
+					break
+				}
+			}
+		}
 		if !verifiedNear {
 			for _, code := range ids {
 				if code >= nearMode {
@@ -106,6 +118,9 @@ func layoutCases(header []uint32) bool {
 }
 
 func layoutProduct(a, b []int8, want []int32, code uint32) bool {
+	if code >= sharedMode {
+		return sharedProduct(a, b, want, code-sharedMode)
+	}
 	if code >= nearMode {
 		return nearProduct(a, b, want, code-nearMode)
 	}
