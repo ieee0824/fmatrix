@@ -164,3 +164,58 @@ mask:
 	SUB.S $1, R2
 	BNE mask
 	RET
+
+// Assemble a word in R12 from the low bytes in R11 and a word read
+// at an aligned address. Keep the unread high bytes in R11.
+#define JOINMASK(r,a,b) \
+	ORR r<<R8, R11, R12; \
+	MOVW r>>R9, R11; \
+	MASK2(R12,a,b)
+
+// Read the one to three bytes before or after the 15 aligned words.
+// 'shift' is the number of bits to read, always 8, 16 or 24.
+#define EDGE(r,shift) \
+	MOVBU.P 1(R0), r; \
+	CMP $16, shift; \
+	MOVBU.GE.P 1(R0), R12; \
+	ORR.GE R12<<8, r; \
+	MOVBU.GT.P 1(R0), R12; \
+	ORR.GT R12<<16, r
+
+TEXT ·mask64Skew(SB),NOSPLIT,$4-12
+	MOVW src+0(FP), R0
+	MOVW dst+4(FP), R1
+	MOVW groups+8(FP), R2
+	MOVW $0x00ff00ff, R3
+	AND $3, R0, R9
+	MOVW R9<<3, R9
+	RSB $32, R9, R8
+skew:
+	MOVW $0, R14
+	EDGE(R11,R8)
+	MOVM.IA.W (R0), [R4-R7]
+	JOINMASK(R4, $1, $2)
+	JOINMASK(R5, $4, $8)
+	JOINMASK(R6, $16, $32)
+	JOINMASK(R7, $64, $128)
+	MOVM.IA.W (R0), [R4-R7]
+	JOINMASK(R4, $256, $512)
+	JOINMASK(R5, $1024, $2048)
+	JOINMASK(R6, $4096, $8192)
+	JOINMASK(R7, $16384, $32768)
+	MOVM.IA.W (R0), [R4-R7]
+	JOINMASK(R4, $65536, $131072)
+	JOINMASK(R5, $262144, $524288)
+	JOINMASK(R6, $1048576, $2097152)
+	JOINMASK(R7, $4194304, $8388608)
+	MOVM.IA.W (R0), [R4-R6]
+	JOINMASK(R4, $16777216, $33554432)
+	JOINMASK(R5, $67108864, $134217728)
+	JOINMASK(R6, $268435456, $536870912)
+	EDGE(R4,R9)
+	ORR R4<<R8, R11, R12
+	MASK2(R12, $1073741824, $0x80000000)
+	MOVW.P R14, 4(R1)
+	SUB.S $1, R2
+	BNE skew
+	RET
