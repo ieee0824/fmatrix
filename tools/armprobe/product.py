@@ -1,0 +1,78 @@
+"""Measure one preparation and a complete row-major product per format."""
+import argparse
+import csv
+import struct
+import sys
+
+if __package__:
+    from . import probe, product_cases as pc
+    from .report import counts, require
+else:
+    import probe
+    import product_cases as pc
+    from report import counts, require
+
+
+def run(out, markers, name, payload, tests, reverse, timeout):
+    path = out/f"{name}-{int(reverse)}.bin"
+    struct.pack_into("<I", payload, 12, int(reverse))
+    path.write_bytes(payload)
+    rows = []
+
+    def receive(read):
+        for i, (info, tables) in enumerate(tests, 1):
+            require(read(1) == (i,), f"case {i} not reached")
+            modes = range(len(pc.NAMES))
+            for j in (reversed(modes) if reverse else modes):
+                method = pc.NAMES[j]
+                tag = info["case"]+" "+method
+                require(read(1) == (j,), f"not reached {tag}")
+                size, records, dense, pieces, right, table, temp, arena = read(8)
+                got = (size, records, dense, pieces, right, 4*table, 4*temp)
+                expected = tuple(tables[method][k] for k in (
+                    "retained_B", "records", "dense_pairs", "dense_segments", "right_B", "table_B", "temp_B"))
+                require(got == expected, f"wrong geometry {tag}: {got} vs {expected}")
+                error, = read(1)
+                if error:
+                    x, y = read(2)
+                    raise ValueError(f"wrong {tag} at {error-1}: {x} vs {y}")
+                for phase in ("left", "fresh"):
+                    rows.append(dict(info, method=method, phase=phase, **tables[method],
+                                     arena_B=arena if phase == "left" else 0))
+    traces = probe.boot(out, markers, f"{name}-{int(reverse)}", path, receive, timeout,
+                        shift=7 if reverse else 3, detail=True)
+    probe.validate_branches(traces[3])
+    for r, t in zip(rows, traces[4:], strict=True):
+        counts(t)
+        want = 0 if r["phase"] == "left" else 4*r["m"]*r["n"]
+        require(not t["dst_read_B"] and t["dst_write_B"] == want,
+                f"wrong output traffic {r} {t}")
+        r.update(t)
+    return sorted(rows, key=lambda r: (r["case"], r["method"], r["phase"]))
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("suites", nargs="*")
+    p.add_argument("--timeout", type=float, default=1800)
+    args = p.parse_args()
+    out, markers = probe.build()
+    writer = None
+    for suite in args.suites or pc.TOTALS:
+        data, tests = pc.series(suite)
+        a, b = (run(out, markers, suite, data, tests, rev, args.timeout) for rev in (False, True))
+        if a != b:
+            x, y = next((x, y) for x, y in zip(a, b, strict=True) if x != y)
+            raise ValueError(f"order-dependent results {x} vs {y}")
+        if not writer:
+            writer = csv.DictWriter(sys.stdout, list(a[0]), lineterminator="\n")
+            writer.writeheader()
+        writer.writerows(a)
+        sys.stdout.flush()
+        answers = sum(r["m"]*r["n"] for r in a if r["phase"] == "fresh")
+        print(f"{suite}: {len(tests)} inputs, {len(a)//2} products, {answers} elements, "
+              "identical traces", file=sys.stderr, flush=True)
+
+
+if __name__ == "__main__":
+    main()
