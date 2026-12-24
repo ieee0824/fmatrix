@@ -53,7 +53,7 @@ func (a *slotMask) next(x, width int, previous uint32) int {
 	return width
 }
 
-func (a *slotMask) two(scan *rowspan.TwoScan, width, step int, obj rowspan.Objective) rowspan.Double {
+func (a *slotMask) two(width, step int, obj rowspan.Objective) rowspan.Double {
 	var buf [32]rowspan.Run
 	runs := buf[:0]
 	x := a.next(0, width, 0)
@@ -67,16 +67,7 @@ func (a *slotMask) two(scan *rowspan.TwoScan, width, step int, obj rowspan.Objec
 			return q
 		}
 	}
-	_ = scan.Start(width, step, obj)
-	for _, run := range runs {
-		_ = scan.AddRun(run.Start, run.End)
-	}
-	for x < width {
-		end := a.next(x, width, ^uint32(0))
-		_ = scan.AddRun(x, end)
-		x = a.next(end, width, 0)
-	}
-	q, err := scan.Finish()
+	q, err := rowspan.SelectMask(width, step, a[:(width+31)/32], obj)
 	if err != nil {
 		panic("blockdot: invalid support mask")
 	}
@@ -115,14 +106,13 @@ func PackTwo4(src []int8, m, k int, refine, space bool) (*Patch4, error) {
 	a.desc = make([]uint32, m*g)
 	second := make([]uint32, len(a.desc))
 	sparse, dense, extra := 0, 0, 0
-	var scan rowspan.TwoScan
 	var mask slotMask
 	for i := range m {
 		row := src[i*k : (i+1)*k]
 		for h := range g {
 			part, pairs := a.segment(row, h)
 			width, step := mask.fill(part, pairs)
-			q := mask.two(&scan, width, step, obj)
+			q := mask.two(width, step, obj)
 			sparse += q.Exceptions
 			dense += 2 * (q.Length + q.Length2)
 			d := uint32(q.Exceptions)
