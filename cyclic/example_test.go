@@ -101,3 +101,37 @@ func ExampleRunPlan_MulSweep() {
 	fmt.Println(out, len(work))
 	// Output: [38] 12
 }
+
+func ExampleRunPlan_VisitAuto() {
+	// A small 2 by 12 matrix and two columns with different periods.
+	rows, err := cyclic.NewRunLeft(12, []cyclic.Pattern{
+		{Step: 1, Runs: []cyclic.Run{{End: 2, Value: 1}, {End: 4, Value: -1}}},
+		{Step: 1, Runs: []cyclic.Run{{End: 1, Value: 2}}},
+	})
+	if err != nil {
+		panic(err)
+	}
+	cols, err := cyclic.NewRunRight(12, []cyclic.Pattern{
+		{Step: -1, Runs: []cyclic.Run{{End: 1, Value: 3}, {End: 3, Value: 2}, {End: 4, Value: 0}}},
+		{Step: 2, Runs: []cyclic.Run{{End: 1, Value: 1}, {End: 3, Value: 0}}},
+	})
+	if err != nil {
+		panic(err)
+	}
+	p, err := cyclic.PrepareRuns(rows, cols)
+	if err != nil {
+		panic(err)
+	}
+	// A hard cap of 64 bytes for events, plus one output row.
+	work := make([]cyclic.RunEvent, min(p.WorkLen(), 64/16))
+	err = p.VisitAuto(make([]int64, 2), work, func(i int, row []int64) error {
+		fmt.Println(i, row)
+		return nil
+	})
+	if err != nil {
+		panic(err)
+	}
+	// Output:
+	// 0 [-3 0]
+	// 1 [42 8]
+}
