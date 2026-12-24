@@ -1,5 +1,5 @@
-// Row reader shared by all schedules. Only complete groups of
-// four exceptions change in the optional timing experiment.
+// Shared descriptor reader. Timing schedules of a single table format
+// differ only in whole groups. ZIP_PAIRS also changes B and both tails.
 	PCALIGN $64
 	MOVD b+0(FP), R0
 	MOVD dst+8(FP), R1
@@ -9,12 +9,17 @@
 	MOVD extras+40(FP), R5
 	MOVD m+48(FP), R6
 	MOVD segments+56(FP), R7
+#ifdef ZIP_PAIRS
+	MOVD $·zipWeightOrder<>(SB), R8
+	VLD1 (R8), [V31.B16]
+#else
 #ifdef VECTOR_WORDS
 	MOVD $·decodeMasks<>(SB), R8
 	VLD1 (R8), [V29.B16, V30.B16, V31.B16]
 #else
 	MOVD $·pairOrder<>(SB), R8
 	VLD1 (R8), [V31.B16]
+#endif
 #endif
 row:
 	VEOR V0.B16, V0.B16, V0.B16
@@ -33,6 +38,9 @@ segment:
 sparse:
 	SUBS $4, R11, R11
 	BLT rest
+#ifdef ZIP_PAIRS
+#include "zip_groups_arm64.h"
+#else
 #ifdef VECTOR_WORDS
 #include "dot_vector_arm64.h"
 #else
@@ -52,11 +60,21 @@ loop4:
 	BGE loop4
 #endif
 #endif
+#endif
 rest:
 	ADDS $4, R11, R11
 	BEQ seen
 loop1:
+#ifdef ZIP_PAIRS
+	MOVWU.P 4(R3), R13
+	LSR $20, R13, R14
+	FMOVD (R8)(R14<<3), F24
+	AND $65535, R13, R13
+	FMOVD R13, F16
+	VZIP1 V24.H8, V24.H8, V24.H8
+#else
 	EXCEPTION
+#endif
 	WORD $0x4f90e300 // SDOT V0.4S, V24.16B, V16.4B[0]
 	SUBS $1, R11, R11
 	BNE loop1
@@ -69,7 +87,17 @@ run:
 	AND $65535, R10, R11
 block:
 	VLD1.P 16(R4), [V17.B16]
+#ifdef ZIP_PAIRS
+	// Each D register contains both rows of a pair for all four
+	// columns. Fuse even halves from adjacent cells, then odd halves.
+	VLD1.P 64(R12), [V20.B16, V21.B16, V22.B16, V23.B16]
+	VZIP1 V21.H8, V20.H8, V24.H8
+	VZIP2 V21.H8, V20.H8, V25.H8
+	VZIP1 V23.H8, V22.H8, V26.H8
+	VZIP2 V23.H8, V22.H8, V27.H8
+#else
 	VLD1.P 64(R12), [V24.B16, V25.B16, V26.B16, V27.B16]
+#endif
 	VTBL V31.B16, [V17.B16], V16.B16
 	WORD $0x4f90e300 // SDOT V0.4S, V24.16B, V16.4B[0]
 	WORD $0x4fb0e321 // SDOT V1.4S, V25.16B, V16.4B[1]

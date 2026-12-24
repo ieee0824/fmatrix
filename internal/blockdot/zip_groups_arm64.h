@@ -1,0 +1,68 @@
+// On entry R11 is the count minus four. Every 16 bytes describe
+// four positions and eight weights. The short tail has ordinary words.
+#ifdef ZIP_EIGHT
+	SUBS $4, R11, R11
+	BLT zip4test
+zip8:
+	MOVHU 8(R3), R12
+	MOVHU 10(R3), R13
+	MOVHU 12(R3), R14
+	MOVHU 14(R3), R15
+	FMOVD 16(R3), F17
+	MOVHU 24(R3), R16
+	MOVHU 26(R3), R17
+	MOVHU 28(R3), R19
+	MOVHU 30(R3), R20
+	FMOVD.P 32(R3), F16
+	FMOVD (R8)(R12<<3), F24
+	FMOVD (R8)(R13<<3), F25
+	FMOVD (R8)(R14<<3), F26
+	FMOVD (R8)(R15<<3), F27
+	FMOVD (R8)(R16<<3), F4
+	FMOVD (R8)(R17<<3), F5
+	FMOVD (R8)(R19<<3), F6
+	FMOVD (R8)(R20<<3), F7
+	VZIP1 V25.H8, V24.H8, V24.H8
+	VZIP1 V27.H8, V26.H8, V25.H8
+	VZIP1 V5.H8, V4.H8, V26.H8
+	VZIP1 V7.H8, V6.H8, V27.H8
+	WORD $0x4f90e300 // SDOT V0.4S, V24.16B, V16.4B[0]
+	WORD $0x4fb0e321 // SDOT V1.4S, V25.16B, V16.4B[1]
+	WORD $0x4f91e342 // SDOT V2.4S, V26.16B, V17.4B[0]
+	WORD $0x4fb1e363 // SDOT V3.4S, V27.16B, V17.4B[1]
+	SUBS $8, R11, R11
+	BGE zip8
+zip4test:
+	ADDS $4, R11, R11
+	BLT rest
+#endif
+loop4:
+#ifdef ZIP_WORDS
+	// No change at all to the original 32-bit records.
+	LDPW (R3), (R12, R13)
+	LDPW 8(R3), (R14, R15)
+	VLD1.P 16(R3), [V17.B16]
+	LSR $20, R12, R12
+	LSR $20, R13, R13
+	LSR $20, R14, R14
+	LSR $20, R15, R15
+	VUZP1 V17.H8, V17.H8, V16.H8
+#else
+	MOVHU 8(R3), R12
+	MOVHU 10(R3), R13
+	MOVHU 12(R3), R14
+	MOVHU 14(R3), R15
+	FMOVD.P 16(R3), F16
+#endif
+	FMOVD (R8)(R12<<3), F24
+	FMOVD (R8)(R13<<3), F25
+	FMOVD (R8)(R14<<3), F26
+	FMOVD (R8)(R15<<3), F27
+	VZIP1 V25.H8, V24.H8, V24.H8
+	VZIP1 V27.H8, V26.H8, V25.H8
+	WORD $0x4f90e300 // SDOT V0.4S, V24.16B, V16.4B[0]
+	WORD $0x4fb0e321 // SDOT V1.4S, V25.16B, V16.4B[1]
+	SUBS $4, R11, R11
+#ifndef ZIP_EIGHT
+	BGE loop4
+#endif

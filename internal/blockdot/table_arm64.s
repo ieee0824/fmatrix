@@ -8,7 +8,10 @@ DATA ·columnOrder<>+0(SB)/8, $0x0d0905010c080400
 DATA ·columnOrder<>+8(SB)/8, $0x0f0b07030e0a0602
 DATA ·columnOrder<>+16(SB)/8, $0x0d0509010c040800
 DATA ·columnOrder<>+24(SB)/8, $0x0f070b030e060a02
-GLOBL ·columnOrder<>(SB), RODATA|NOPTR, $32
+// Two independent 8-byte pairs, each covering all four columns.
+DATA ·columnOrder<>+32(SB)/8, $0x0b030a0209010800
+DATA ·columnOrder<>+40(SB)/8, $0x0f070e060d050c04
+GLOBL ·columnOrder<>(SB), RODATA|NOPTR, $48
 
 TEXT ·transpose4(SB),NOSPLIT,$0-32
 	MOVD b+0(FP), R0
