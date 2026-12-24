@@ -47,6 +47,7 @@ const (
 	LocalChainBytes                // Same, favoring left storage.
 	SharedChain                    // Same as LocalChain after pairing active columns.
 	SharedChainBytes               // Same, favoring left storage.
+	LocalCover                     // Cover every nonzero with whole dense blocks, minimizing left bytes.
 )
 
 // Plan is a read-only left operand. Concurrent calls can share a plan
@@ -103,6 +104,8 @@ func Prepare(src []int8, m, k int, format Format) (*Plan, error) {
 	case LocalChain, LocalChainBytes, SharedChain, SharedChainBytes:
 		p.patch, err = blockdot.PackChain4(src, m, k, format == SharedChain || format == SharedChainBytes, format == LocalChainBytes || format == SharedChainBytes)
 		p.format = LocalPatch + (format - LocalChain)
+	case LocalCover:
+		p.patch, err = blockdot.PackCover4(src, m, k)
 	case WideNear:
 		p.near, err = blockdot.PackNear(src, m, k, 1)
 	case WideShared:
@@ -149,7 +152,7 @@ func (p *Plan) Storage() Storage {
 		return Storage{Bytes: p.near.Bytes(), Records: p.near.Records()}
 	case WideShared:
 		return Storage{Bytes: p.shared.Bytes(), Records: p.shared.Records()}
-	case LocalPatch, LocalPatchBytes, SharedPatch, SharedPatchBytes:
+	case LocalPatch, LocalPatchBytes, SharedPatch, SharedPatchBytes, LocalCover:
 		return Storage{Bytes: p.patch.Bytes(), Records: p.patch.SparseRecords(), DensePairs: p.patch.DensePairs(), DenseSegments: p.patch.DenseSegments(), MixedSegments: p.patch.MixedSegments(), SecondSegments: p.patch.SecondSegments(), ExtraRanges: p.patch.ExtraRanges()}
 	default:
 		return Storage{Bytes: p.slice.Bytes(), Records: p.slice.SparseRecords(), DensePairs: p.slice.DensePairs(), DenseSegments: p.slice.DenseSegments()}
@@ -172,7 +175,7 @@ func (p *Plan) TableLen() int {
 		return p.near.WorkLen4()
 	case WideShared:
 		return p.shared.WorkLen4()
-	case LocalPatch, LocalPatchBytes, SharedPatch, SharedPatchBytes:
+	case LocalPatch, LocalPatchBytes, SharedPatch, SharedPatchBytes, LocalCover:
 		return p.patch.WorkLen4()
 	default:
 		return p.slice.WorkLen4()
@@ -211,6 +214,8 @@ func (p *Plan) Mul4(dst []int32, b []int8, table []uint32) error {
 			return err
 		}
 		return p.shared.Mul4(dst, table)
+	case LocalCover:
+		return p.patch.MulCover4(dst, b, table)
 	case LocalPatch, LocalPatchBytes, SharedPatch, SharedPatchBytes:
 		if err := p.patch.Right4(b, table); err != nil {
 			return err
