@@ -16,7 +16,7 @@ HORIZONS = (1, 2, 10, 100, 1000, 0)
 
 
 def predict(r):
-    h, j, k = r["dense_segments"], r["mixed"], r["second"]
+    h, j, k = r["dense_segments"], r["mixed"], r.get("extra", r["second"])
     insns = r["loop_insns"]-h+j-3*k
     # Fixed costs are relative to the nonempty all-indexed row.
     reads = 36*(r["dense_pairs"]//8)+5*r["records"]-2*h+5*j+2*k
