@@ -15,6 +15,8 @@ else:
 
 DEFAULT = Path(__file__).resolve().parents[2] / "results" / "profile"
 TOTALS = dict(zip(radius.SUITES, (9, 3, 8, 8, 5, 10), strict=True))
+COMPACT = DEFAULT.parent / "profile-stack"
+ALL_TOTALS = dict(TOTALS, scales=9)
 
 
 def memory(row):
@@ -25,12 +27,17 @@ def memory(row):
     if row["layout"].startswith("repeat"):
         return size, output
     gaps = min(span-1, r)
-    nodes = min(n if sparse else m*k, span+gaps)
-    extra = 80+16*nodes+8*((gaps+2)//2)
+    limit = n if sparse else m*k
+    if row["layout"].startswith("stack"):
+        extra = 96+16*min(limit//2, 2*gaps)+8*min(limit, gaps)+8*((gaps+2)//2)
+    else:
+        extra = 80+16*min(limit, span+gaps)+8*((gaps+2)//2)
     return size, output+extra
 
 
-def read(stream):
+def read(stream, compact=False):
+    allowed = ALL_TOTALS if compact else TOTALS
+    methods = radius.EXTENDED if compact else radius.METHODS
     inp = csv.DictReader(stream)
     require(inp.fieldnames == radius.META+radius.DETAIL, "wrong profile header")
     groups = defaultdict(dict)
@@ -40,7 +47,7 @@ def read(stream):
             for name in row.keys()-{"case", "suite", "inputs", "counts", "layout"}:
                 require(row[name].isascii() and row[name].isdecimal(), "invalid numeric value")
                 row[name] = int(row[name])
-            require(row["suite"] in TOTALS and row["layout"] in radius.METHODS, "unknown job")
+            require(row["suite"] in allowed and row["layout"] in methods, "unknown job")
             require(all(re.fullmatch("[0-9a-f]{64}", row[z]) for z in ("inputs", "counts")), "bad digest")
             m, k, n, span, r = (row[z] for z in ("m", "k", "nnz", "span", "max_radius"))
             require(m > 0 and 0 < span <= k <= 131071 and n <= m*k and r <= 16384 and
@@ -67,12 +74,14 @@ def read(stream):
     return groups
 
 
-def render(stream, complete=False, verify_inputs=False):
-    groups = read(stream)
+def render(stream, complete=False, verify_inputs=False, compact=False):
+    groups = read(stream, compact)
+    totals = ALL_TOTALS if compact else TOTALS
+    methods = radius.EXTENDED if compact else radius.METHODS
     if complete:
-        require(Counter(s for s, _ in groups) == TOTALS, "missing series")
+        require(Counter(s for s, _ in groups) == totals, "missing series")
     if verify_inputs:
-        for suite in radius.SUITES:
+        for suite in totals:
             _, tests = radius.series(suite)
             for meta, _ in tests:
                 key = suite, meta["case"]
@@ -82,7 +91,7 @@ def render(stream, complete=False, verify_inputs=False):
     writer = None
     fixed = defaultdict(set)
     for key, cases in sorted(groups.items()):
-        require(cases.keys() == set(radius.METHODS), "missing method")
+        require(cases.keys() == set(methods), "missing method")
         meta = {z: cases["repeat-dense"][z] for z in radius.META}
         require(all(r[z] == meta[z] for z in meta for r in cases.values()), "profile changed")
         if key[0] in ("radii", "pieces"):
@@ -93,6 +102,10 @@ def render(stream, complete=False, verify_inputs=False):
                         sweep_B=b["arena_B"], repeat_insns=a["insns"], sweep_insns=b["insns"],
                         repeat_bcc=a["bcc"], sweep_bcc=b["bcc"], repeat_cold_B=counts(a)["cold_B"],
                         sweep_cold_B=counts(b)["cold_B"], factor=f"{a['insns']/b['insns']:.6f}")
+            if compact:
+                c = cases["stack-"+kind]
+                data.update(stack_B=c["arena_B"], stack_insns=c["insns"], stack_bcc=c["bcc"],
+                            stack_cold_B=counts(c)["cold_B"], stack_factor=f"{a['insns']/c['insns']:.6f}")
             if not writer:
                 writer = csv.DictWriter(out, list(data), lineterminator="\n")
                 writer.writeheader()
@@ -103,12 +116,15 @@ def render(stream, complete=False, verify_inputs=False):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--dir", type=Path, default=DEFAULT)
+    p.add_argument("--dir", type=Path)
+    p.add_argument("--compact", action="store_true")
     p.add_argument("--check", action="store_true")
     p.add_argument("--verify-inputs", action="store_true")
     args = p.parse_args()
+    if args.dir is None:
+        args.dir = COMPACT if args.compact else DEFAULT
     with (args.dir / "unified.csv").open(newline="") as stream:
-        result = render(stream, complete=True, verify_inputs=args.verify_inputs)
+        result = render(stream, complete=True, verify_inputs=args.verify_inputs, compact=args.compact)
     dest = args.dir / "summary.csv"
     if args.check:
         require(dest.read_text() == result, "stale summary")
