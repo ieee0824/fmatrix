@@ -1,6 +1,6 @@
 // Package cyclic multiplies integer matrices whose rows and columns
-// have two levels in a cyclic order. The order may be different for
-// every row and column. Only the dot-product dimension needs to agree.
+// have two or more levels or are constant in a cyclic order. The order
+// may differ across rows and columns. Only the inner dimensions must agree.
 package cyclic
 
 import (
