@@ -36,20 +36,33 @@ func Inspect4(row []int8, patch bool) Profile4 {
 	if p.Nonzero == 0 || k > pairEntries {
 		return p
 	}
-	p.Adjacent = nearCount(row, 1)
+	full := p.Nonzero == k
+	if full {
+		p.Adjacent = (k + 1) / 2
+	} else {
+		p.Adjacent = nearCount(row, 1)
+	}
 	if k > 2*sliceSlots {
 		return p
 	}
-	if k <= sliceSlots/2 {
-		p.NearTwo = nearCount(row, 2)
+	var e extent
+	if full {
+		if k <= sliceSlots/2 {
+			p.NearTwo = p.Adjacent
+		}
+		e = extent{end: naturalSlots(k), count: 2*(k/4) + min(k%4, 2)}
+	} else {
+		if k <= sliceSlots/2 {
+			p.NearTwo = nearCount(row, 2)
+		}
+		e = naturalExtent(row)
 	}
-	e := naturalExtent(row)
 	p.Pairs = e.count
 	n := (naturalSlots(k) + 7) &^ 7
 	p.Ops = priceDesc(e.choose(n, false))
 	p.Small = priceDesc(e.choose(n, true))
 	p.Patch = p.Ops
-	if patch && e.count >= 7 {
+	if patch && e.count >= 7 && !(full && k%16 == 0) {
 		var scan rowspan.Scan
 		q := selectSpan(&scan, row, nil, rowspan.Loops)
 		p.Patch = RowPrice{Records: q.Exceptions, Dense: q.Length, Score: q.Cost}
