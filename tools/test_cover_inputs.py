@@ -6,6 +6,22 @@ from armprobe import cover_cases as cc, cover_report as report
 
 
 class CellCover(unittest.TestCase):
+    def test_slot_permutation(self):
+        p,q = cc.paired_positions(32)
+        self.assertEqual((p.m,p.k,p.n), (193,4096,4))
+        for row in range(p.m):
+            sl = slice(row*p.k,(row+1)*p.k)
+            a,b = p.a[sl],q.a[sl]
+            self.assertEqual(a[::4], b[::4])
+            self.assertEqual(a[2::4], b[1::4])
+            self.assertFalse(any(a[1::2]))
+            self.assertFalse(any(b[2::4]) or any(b[3::4]))
+            self.assertEqual(sum(x!=0 for x in a[::4]),16)
+            self.assertEqual([x!=0 for x in a[::4]], [x!=0 for x in a[2::4]])
+            for c in range(4):
+                self.assertEqual(sum(x*y for x,y in zip(a,p.b[c::4])),
+                                 sum(x*y for x,y in zip(b,q.b[c::4])))
+
     def test_every_placement(self):
         for k in (4,8,12):
             def place(i,used,d,h,in_run):

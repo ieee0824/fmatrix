@@ -11,10 +11,32 @@ else:
 pc = chains.pc
 PRIOR, DEVELOPMENT = chains.PRIOR, chains.DEVELOPMENT
 TOTALS = chains.TOTALS | {"public":DEVELOPMENT["public"], "coverwide":8}
+ZIP = {"zipcase":12}
 NAMES = chains.NAMES+("local-cover",)
 
 
+def paired_positions(size):
+    """The same coefficients either share a slot or occupy two slots.
+
+    This within-cell exchange is an involution. Change A and B together
+    so that the exact product and the occupied cells do not change.
+    """
+    def positions(_, rng):
+        return (j for i in rng.sample(range(1024),size//2) for j in (4*i,4*i+2))
+    p = chains.ci.tc.generated(f"slots-{size:04}",193,4096,4,positions)
+    def exchange(array, width):
+        out = array[:]
+        for j in range(width,len(out),4*width):
+            out[j:j+width], out[j+width:j+2*width] = array[j+width:j+2*width], array[j:j+width]
+        return out
+    return p, pc.Problem(p.case+"-shuffle",p.m,p.k,p.n,exchange(p.a,1),exchange(p.b,p.n))
+
+
 def problems(suite):
+    if suite in ZIP:
+        for size in (32,64,128,256,512,1024):
+            yield from paired_positions(size)
+        return
     if suite != "coverwide":
         yield from chains.problems(suite)
         return
@@ -74,7 +96,7 @@ def series(suite):
         all_tables = chains.tables(p,base)
         all_tables["local-cover"] = all_tables["local-chain"] | cover(p)
         tests.append((dict(suite=suite,**meta), all_tables))
-    if len(tests)!=(TOTALS | PRIOR | DEVELOPMENT)[suite] or len(data)>96<<20:
+    if len(tests)!=(TOTALS | PRIOR | DEVELOPMENT | ZIP)[suite] or len(data)>96<<20:
         raise ValueError("invalid cover inputs")
     struct.pack_into("<4I",data,0,pc.MAGIC,len(data),len(tests),0)
     return data, tests

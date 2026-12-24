@@ -29,16 +29,17 @@ def group(suite, sample, base):
     return result
 
 
-def render(stream,verify=False):
-    data = pr.read(stream,cc.TOTALS,cc.NAMES)
-    require(Counter(s for s,_ in data)==cc.TOTALS,"wrong study sizes")
+def render(stream,verify=False,zip_only=False):
+    totals = cc.ZIP if zip_only else cc.TOTALS
+    data = pr.read(stream,totals,cc.NAMES)
+    require(Counter(s for s,_ in data)==totals,"wrong study sizes")
     known = {}
     for folder in ("chain-stream","chain-stream-known"):
         with (DEFAULT.parent/folder/"summary.csv").open() as f:
             for r in csv.DictReader(f):
                 known[r["suite"],r["case"],r["method"]] = r
     summaries, grouped, residuals, seen = [], [], [], set()
-    for suite in cc.TOTALS:
+    for suite in totals:
         if verify:
             _, tests = cc.series(suite)
             for meta,tables in tests:
@@ -54,7 +55,7 @@ def render(stream,verify=False):
             c = rows["local-cover"]
             require(c["inputs"] not in seen, "duplicate input")
             seen.add(c["inputs"])
-            if s!="coverwide":
+            if s!="coverwide" and s not in cc.ZIP:
                 for name in cc.chains.NAMES:
                     old = known[s,key,name]
                     require(all(str(rows[name][k])==old[k] for k in
@@ -64,6 +65,9 @@ def render(stream,verify=False):
                 twin = data[paired,key.removesuffix("-shuffle")]["local-cover"]["fresh"]
                 require(all(c[k]==twin[k] for k in ("m","k","n","nnz","active","answer")),
                         "permutation changed the product")
+                if s in cc.ZIP:
+                    require(all(c[k]==twin[k] for k in pr.GEOMETRY+["second","extra"]),
+                            "within-cell exchange changed a whole cover")
             for name in cc.chains.CHAIN:
                 cr.contrast(rows,name,segmented=True)
             a = rows["local-chain"]
@@ -85,12 +89,15 @@ def render(stream,verify=False):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--dir",type=Path,default=DEFAULT)
+    p.add_argument("--dir",type=Path)
+    p.add_argument("--zip",action="store_true",help="check the 12 matched slot inputs")
     p.add_argument("--verify-inputs",action="store_true")
     p.add_argument("--check",action="store_true")
     args = p.parse_args()
+    if args.dir is None:
+        args.dir = DEFAULT.parent/"chain-slots" if args.zip else DEFAULT
     with (args.dir/"unified.csv").open() as f:
-        files = render(f,args.verify_inputs)
+        files = render(f,args.verify_inputs,args.zip)
     for name,text in files.items():
         if args.check:
             require((args.dir/name).read_text()==text,"stale "+name)
