@@ -76,6 +76,53 @@ func (s *Scan) Add(slot int) error {
 	return nil
 }
 
+// AddRun consumes every slot in [start,end). It is equivalent to calling
+// Add once per slot but takes constant time even for very long runs. Runs
+// may touch. They must be nonempty, ascending and nonoverlapping.
+func (s *Scan) AddRun(start, end int) error {
+	if start < 0 || start <= s.last || start >= end || end > s.width {
+		s.width = 0
+		return ErrInput
+	}
+	if end-start <= 16 {
+		for j := start; j < end; j++ {
+			_ = s.Add(j)
+		}
+		return nil
+	}
+	// Isolate partial groups at a two-slot cut boundary. In particular
+	// the first slot may complete the group of an earlier call.
+	if start&(s.step-1) != 0 {
+		_ = s.Add(start)
+		start++
+	}
+	stop := end &^ (s.step - 1)
+	if s.count == 0 {
+		s.first = start
+	}
+	s.observe(s.next, start)
+	// Every eight occupied slots added to a dense window save 16
+	// bytes and 22 loop units. Each start inside a full run is thus
+	// dominated by the earliest one with its residue. For ends keep
+	// the latest instead. The next gap includes the boundary stop.
+	before := s.count
+	for j := start + s.step; j < start+8; j += s.step {
+		s.count = before + j - start
+		s.observe(j, j)
+	}
+	for j := stop - 8 + s.step; j < stop; j += s.step {
+		s.count = before + j - start
+		s.observe(j, j)
+	}
+	s.count = before + stop - start
+	s.next = stop
+	s.last = stop - 1
+	if stop < end {
+		return s.Add(stop)
+	}
+	return nil
+}
+
 func (s *Scan) better(bytes, cost, tie int) bool {
 	if s.objective == Bytes {
 		cost, bytes = bytes, cost
