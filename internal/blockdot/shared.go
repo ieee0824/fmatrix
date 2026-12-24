@@ -7,7 +7,8 @@ import (
 )
 
 // Shared stores the same two signed weights per 32-bit record as Near.
-// Every input column has just one halfword in the right table.
+// Each used input column occupies one halfword, with the option of
+// repeating one column in the final halfword.
 type Shared struct {
 	m, k        int
 	pairs       []colpair.Pair
@@ -18,20 +19,28 @@ func (a *Shared) Bytes() int   { return 8*len(a.pairs) + 4*(len(a.ends)+len(a.it
 func (a *Shared) Records() int { return len(a.items) }
 func (a *Shared) WorkLen() int { return len(a.pairs) }
 
+func validShared(src []int8, m, k int) bool {
+	return m > 0 && k > 0 && k <= math.MaxInt32/(128*128) && len(src)/k == m && len(src)%k == 0 &&
+		uint64(len(src)) <= math.MaxUint32 && m <= (math.MaxInt/4-k-1)/(k+4)
+}
+
 // PackShared takes signed row-major data. The high halfword of each
 // record addresses a word within a segment of at most 16384 pairs.
 func PackShared(src []int8, m, k int, order colpair.Order) (*Shared, error) {
-	if m <= 0 || k <= 0 || k > math.MaxInt32/(128*128) || len(src)/k != m || len(src)%k != 0 ||
-		uint64(len(src)) > math.MaxUint32 || m > (math.MaxInt/4-k-1)/(k+4) {
+	if !validShared(src, m, k) {
 		return nil, ErrShape
 	}
 	p, err := colpair.Dense(src, m, k, order)
 	if err != nil {
 		return nil, ErrShape
 	}
+	return packSharedPlan(src, m, k, p), nil
+}
+
+func packSharedPlan(src []int8, m, k int, p colpair.Plan) *Shared {
 	a := &Shared{m: m, k: k, pairs: p.Pairs}
 	if p.Active == 0 {
-		return a, nil
+		return a
 	}
 	g := (len(p.Pairs) + pairEntries - 1) / pairEntries
 	a.ends = make([]uint32, m*g)
@@ -48,7 +57,7 @@ func PackShared(src []int8, m, k int, order colpair.Order) (*Shared, error) {
 	if n != len(a.items) {
 		panic("blockdot: inconsistent shared count")
 	}
-	return a, nil
+	return a
 }
 
 func scalarShared(dst []uint32, row []int8, pairs []colpair.Pair, offset int) int {
