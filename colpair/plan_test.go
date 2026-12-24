@@ -65,6 +65,7 @@ func check(t *testing.T, rows []uint64, k int, orders []Order) (bool, int, []int
 			t.Fatalf("counts %b %+v", rows, p)
 		}
 		var seen uint64
+		unpaired := map[uint64]bool{}
 		records, distance := 0, 0
 		for i, x := range p.Pairs {
 			a, b := int(x.First), int(x.Second)
@@ -81,6 +82,14 @@ func check(t *testing.T, rows []uint64, k int, orders []Order) (bool, int, []int
 			seen |= mask
 			records += bits.OnesCount64(supports[a] | supports[b])
 			distance += bits.OnesCount64(supports[a] ^ supports[b])
+			if order == Refine && supports[a] != supports[b] {
+				for _, s := range []uint64{supports[a], supports[b]} {
+					if unpaired[s] {
+						t.Fatalf("split equal signatures %b %+v", rows, p)
+					}
+					unpaired[s] = true
+				}
+			}
 		}
 		if seen != left || int64(records) != p.Records || 2*records != distance+len(cols) ||
 			records < opt || lower > opt || laminar && order != Adjacent && records != lower {
@@ -93,6 +102,7 @@ func check(t *testing.T, rows []uint64, k int, orders []Order) (bool, int, []int
 
 func TestAllSmall(t *testing.T) {
 	total, nested, gap, loss, worse := 0, 0, 0, 0, 0
+	rloss, rworse, better, bestLoss := 0, 0, 0, 0
 	var first []uint64
 	for m := 1; m <= 4; m++ {
 		for k := 1; k <= 6 && m*k <= 16; k++ {
@@ -103,7 +113,19 @@ func TestAllSmall(t *testing.T) {
 					rows[i] = uint64((mask >> (i * k)) & ((1 << k) - 1))
 					lower += (bits.OnesCount64(rows[i]) + 1) / 2
 				}
-				ok, opt, scores := check(t, rows, k, []Order{Adjacent, SmallFirst})
+				ok, opt, scores := check(t, rows, k, []Order{Adjacent, SmallFirst, Refine})
+				if scores[2] > opt {
+					rloss++
+				}
+				if scores[2] > scores[0] {
+					rworse++
+				}
+				if scores[2] < scores[1] {
+					better++
+				}
+				if min(scores[0], scores[1], scores[2]) > opt {
+					bestLoss++
+				}
 				total++
 				if ok {
 					nested++
@@ -124,6 +146,7 @@ func TestAllSmall(t *testing.T) {
 		}
 	}
 	t.Logf("matrices %d laminar %d opt > bound %d small > opt %d small > adjacent %d first %b", total, nested, gap, loss, worse, first)
+	t.Logf("refine > opt %d refine > adjacent %d refine < small %d best > opt %d", rloss, rworse, better, bestLoss)
 	if nested == 0 || gap == 0 || loss == 0 || worse == 0 {
 		t.Fatal("weak coverage")
 	}
@@ -133,7 +156,7 @@ func TestOddAndCrossing(t *testing.T) {
 	for _, r := range [][]uint64{
 		{0, 0}, {1, 0, 1}, {7, 3, 4, 7, 2, 1}, {3, 6}, {3, 5, 5}, {1, 511, 6, 5, 3, 127, 27, 4},
 	} {
-		check(t, r, 9, []Order{SmallFirst, Adjacent})
+		check(t, r, 9, []Order{SmallFirst, Adjacent, Refine})
 	}
 }
 

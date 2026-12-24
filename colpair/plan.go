@@ -20,6 +20,10 @@ const (
 	// It simultaneously minimizes the record count of every row when
 	// any two row supports are disjoint or one contains the other.
 	SmallFirst
+	// Refine separates columns by row membership, largest rows first,
+	// then pairs them in reverse split order. It preserves the guarantee
+	// of SmallFirst and pairs identical supports before distinct ones.
+	Refine
 )
 
 // Pair contains zero-based column indices. Only the final Second may
@@ -43,7 +47,8 @@ type matrix struct {
 
 func valid(m, k int, order Order) bool {
 	return m > 0 && k > 0 && m <= math.MaxInt32 && k <= math.MaxInt32 &&
-		m <= math.MaxInt/4 && k < math.MaxInt/4 && order <= SmallFirst
+		m <= math.MaxInt/4 && k < math.MaxInt/4 && order <= Refine &&
+		(order != Refine || k < math.MaxInt/20)
 }
 
 // Dense plans an m by k row-major signed byte matrix in O(m*k) time.
@@ -141,7 +146,7 @@ func (a matrix) plan(order Order) Plan {
 		}
 		p.Nonzeros += int64(n)
 		p.RowBound += int64((n + 1) / 2)
-		if order != Adjacent && n >= 2 {
+		if order != Adjacent && (n >= 2 || (order == Refine && n == 1)) {
 			p.link[i], p.head[n] = p.head[n], int32(i+1)
 		}
 	}
@@ -151,6 +156,8 @@ func (a matrix) plan(order Order) Plan {
 	p.Pairs = make([]Pair, 0, (p.Active+1)/2)
 	if order == SmallFirst {
 		p.smallFirst(a)
+	} else if order == Refine {
+		p.refine(a)
 	}
 	var pending int32 = -1
 	for j, v := range p.slot {
