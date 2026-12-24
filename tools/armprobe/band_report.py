@@ -1,0 +1,172 @@
+"""Recompute band storage, product dispatch and the fixed-left crossover."""
+import argparse
+import collections
+import csv
+import io
+from pathlib import Path
+import re
+
+if __package__:
+    from . import band_cases as bc, layout, layout_report as lr, probe
+    from .report import ROW, counts, require
+else:
+    import band_cases as bc
+    import layout
+    import layout_report as lr
+    import probe
+    from report import ROW, counts, require
+
+DEFAULT = lr.DEFAULT.parent / "bands"
+META = lr.META + lr.MORE + ["occupied"]
+GEOM = list(bc.Geometry.__annotations__)
+HEADER = META + lr.CONFIG + GEOM + ROW[1:] + list(probe.DETAIL)
+TOTALS = dict(zip(bc.SUITES, (7, 4, 12, 9, 6, 3, 6), strict=True))
+
+
+def read(stream):
+    reader = csv.DictReader(stream)
+    require(reader.fieldnames == HEADER, "wrong band header")
+    groups = collections.defaultdict(lambda: collections.defaultdict(dict))
+    for line, r in enumerate(reader, 2):
+        try:
+            require(None not in r and all(r.values()), "missing field")
+            for k in r.keys()-{"suite", "case", "inputs", "answer", "layout", "phase"}:
+                require(r[k].isascii() and r[k].isdecimal(), f"invalid {k}")
+                r[k] = int(r[k])
+            require(r["suite"] in TOTALS and r["phase"] in layout.PHASES, "unknown series")
+            lr.audit_metrics(r)
+            phases = groups[r["suite"], r["case"]][r["layout"]]
+            require(r["phase"] not in phases, "duplicate phase")
+            phases[r["phase"]] = r
+        except ValueError as exc:
+            raise ValueError(f"line {line}: {exc}") from exc
+    require(groups, "empty input")
+    return groups
+
+
+def dispatch(meta, name, g, row):
+    """Coefficients from the pinned binary. Empty bands use a variable memclr."""
+    m, k = meta["m"], meta["k"]
+    w = (k+63)//64
+    require(1 <= g.count <= m and 0 <= g.peak <= w and
+            g.peak <= g.shared <= (g.count-g.zeros)*g.peak and
+            g.shared <= g.stored <= (m-g.empty_rows)*g.peak and
+            g.zeros <= g.empty_rows <= m-(g.count-g.zeros) and
+            bool(g.zeros) == bool(g.empty_rows) and g.zeros <= g.count and
+            g.shared >= g.count-g.zeros and meta["nnz"] <= 64*g.stored,
+            "impossible row partition")
+    mode = name.split("-")[1]
+    if mode != "optimal":
+        h = m if mode == "all" else int(mode)
+        require(g.count == (m+h-1)//h, "wrong fixed height")
+    require(row["work_read_B"] == 128*g.stored, "gather coverage")
+    if g.zeros == 0:
+        narrow = name.startswith("band4")
+        start, per_row = (143, 38) if narrow else (133, 35)
+        _, gather, cell = bc.price(narrow)
+        expected = 62 + start*g.count + per_row*m + gather*g.shared + cell*g.stored
+        require(row["insns"] == expected, f"band instruction delta {row['insns']-expected}")
+
+
+def audit_controls(meta, name, row):
+    total = meta["blocks"]
+    if name in bc.cases.MASK_LAYOUTS:
+        lr.bitmap_counts(meta, name, row)
+    elif name == "natural":
+        require(row["work_read_B"] == 128*total, "natural bytes")
+    else:
+        require(name == "signed" and row["work_read_B"] == 128*total+4, "signed bytes")
+
+
+def price(group, oracle=None):
+    first = next(iter(next(iter(group.values())).values()))
+    meta = {k: first[k] for k in META}
+    m, k = meta["m"], meta["k"]
+    require(m > 0 and 0 < k <= 131071 and meta["blocks"] == m*((k+63)//64) and
+            meta["nonflat"]+meta["constant"] <= meta["blocks"] and meta["nnz"] <= m*k and
+            meta["signed"] in (0, 1), "wrong dimensions")
+    require(all(re.fullmatch("[0-9a-f]{64}", meta[z]) for z in ("inputs", "answer")), "digest")
+    rows = {}
+    for c in bc.methods(meta["signed"]):
+        if c >= bc.BAND:
+            name = ("band4-" if c & 1 else "band8-")+bc.MODES[(c-bc.BAND)//2]
+        else:
+            name = layout.configuration(c, meta)[0]["layout"]
+        require(name in group and set(group[name]) == set(layout.PHASES), "incomplete methods")
+        left, right, mul = (group[name][p] for p in layout.PHASES)
+        g = bc.Geometry(*(mul[key] for key in GEOM))
+        key = meta["case"], c
+        if oracle is not None and c >= bc.BAND:
+            require(g == oracle[key], f"band oracle mismatch {key}")
+        conf, size = bc.configuration(c, meta, {key: g}, left["arena_B"])
+        require(left["arena_B"] == size[5] and not (right["arena_B"] or mul["arena_B"]),
+                "wrong arena")
+        for row in (left, right, mul):
+            require(all(row[z] == v for z, v in {**meta, **conf}.items()), "inconsistent records")
+            require((row["retained_B"], row["work_B"]) == size[:2], "wrong storage")
+        if c >= bc.BAND:
+            dispatch(meta, name, g, mul)
+            require(right["insns"] == 1, "separate right phase")
+        else:
+            audit_controls(meta, name, mul)
+        fresh = right["insns"]+mul["insns"]
+        rows[name] = dict(meta, layout=name, **g.__dict__, retained_B=size[0], work_B=size[1],
+                          arena_B=size[5], out_B=4*m, left_insns=left["insns"],
+                          right_insns=right["insns"], mul_insns=mul["insns"], fresh_insns=fresh,
+                          first_insns=fresh+left["insns"], **counts(mul),
+                          **{z: mul[z] for z in probe.DETAIL})
+    require(set(group) == set(rows), "unexpected method")
+    for name, row in sorted(rows.items()):
+        for ref in ("natural", "blocks8", "csr"):
+            diff = rows[ref]["fresh_insns"]-row["fresh_insns"]
+            row["reuse_vs_"+ref] = (max(1, 1+(row["left_insns"]-rows[ref]["left_insns"])//diff)
+                                    if diff > 0 else 0)
+        yield row
+
+
+def render(stream, complete=False, verify_inputs=False):
+    groups = read(stream)
+    if complete:
+        require(collections.Counter(s for s, _ in groups) == TOTALS, "missing input")
+    out = io.StringIO()
+    writer = None
+    same = set()
+    for suite in TOTALS:
+        shapes = None
+        if verify_inputs:
+            _, tests, shapes = bc.series(suite)
+            for meta, _ in tests:
+                key = suite, meta["case"]
+                require(key in groups and all(groups[key]["natural"]["mul"][z] == v
+                        for z, v in meta.items()), f"input replay {key}")
+        for key in sorted(groups):
+            if key[0] != suite:
+                continue
+            for row in price(groups[key], shapes):
+                if suite == "permutation":
+                    same.add((row["m"], row["k"], row["answer"], row["nnz"]))
+                if not writer:
+                    writer = csv.DictWriter(out, list(row), lineterminator="\n")
+                    writer.writeheader()
+                writer.writerow(row)
+    require(len(same) <= 1, "permutation changed result")
+    return out.getvalue()
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--dir", type=Path, default=DEFAULT)
+    p.add_argument("--check", action="store_true")
+    p.add_argument("--verify-inputs", action="store_true")
+    args = p.parse_args()
+    with (args.dir / "unified.csv").open(newline="") as stream:
+        result = render(stream, complete=True, verify_inputs=args.verify_inputs)
+    out = args.dir / "summary.csv"
+    if args.check:
+        require(out.read_text() == result, "stale summary")
+    else:
+        out.write_text(result)
+
+
+if __name__ == "__main__":
+    main()
