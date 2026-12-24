@@ -85,6 +85,26 @@ func checkRuns(t *testing.T, k int, x, y []Pattern) {
 	if err != nil || rows != m || out[len(want)] != 917 {
 		t.Fatal(rows, err)
 	}
+	work := make([]RunEvent, plan.WorkLen()+1)
+	guard := RunEvent{333, 555, 777}
+	for i := range work {
+		work[i] = guard
+	}
+	if err := plan.MulSweep(out[:len(want)], work[:len(work)-1]); err != nil || !slices.Equal(out[:len(want)], want) {
+		t.Fatalf("sweep k=%d x=%v y=%v got=%v want=%v err=%v", k, x, y, out[:len(want)], want, err)
+	}
+	rows = 0
+	err = plan.VisitSweep(out, work, func(i int, row []int64) error {
+		if rows != i || cap(row) != n || !slices.Equal(row, want[i*n:(i+1)*n]) {
+			t.Fatal(k, i, row)
+		}
+		rows++
+		clear(row)
+		return nil
+	})
+	if err != nil || rows != m || out[len(want)] != 917 || work[len(work)-1] != guard {
+		t.Fatal(rows, err, work[len(work)-1])
+	}
 }
 
 func TestRunProducts(t *testing.T) {
@@ -134,12 +154,25 @@ func TestRunBuffers(t *testing.T) {
 		}
 	}
 	stop := errors.New("stop")
+	if p.WorkLen() != 10 || blank.WorkLen() != 0 {
+		t.Fatal(p.WorkLen())
+	}
+	work := make([]RunEvent, p.WorkLen())
+	for _, err := range []error{blank.MulSweep(nil, nil), blank.VisitSweep(out, nil, emit), p.VisitSweep(out, work, nil), p.VisitSweep(out[:1], work, emit), p.MulSweep(out[:3], work), p.MulSweep(out, work), p.MulSweep(out[:4], work[:9]), p.VisitSweep(out, work[:9], emit)} {
+		if err != ErrShape {
+			t.Fatal(err)
+		}
+	}
 	rows := 0
 	if err := p.Visit(out, func(int, []int64) error { rows++; return stop }); err != stop || rows != 1 {
 		t.Fatal(rows, err)
 	}
+	rows = 0
+	if err := p.VisitSweep(out, work, func(int, []int64) error { rows++; return stop }); err != stop || rows != 1 {
+		t.Fatal(rows, err)
+	}
 	alloc := testing.AllocsPerRun(100, func() {
-		if p.Mul(out[:4]) != nil || p.Visit(out, emit) != nil {
+		if p.Mul(out[:4]) != nil || p.Visit(out, emit) != nil || p.MulSweep(out[:4], work) != nil || p.VisitSweep(out, work, emit) != nil {
 			t.Fatal("multiply")
 		}
 	})
