@@ -1,0 +1,11 @@
+package blockdot
+
+import "fmatrix/colpair"
+
+func csrPanel(items []uint32, b []int8) lanes                  { return scalarCSRPanel(items, b) }
+func pairPanel(items, buf []uint32) lanes                      { return scalarPairPanel(items, buf) }
+func directPanel(items []uint32, b []int8) lanes               { return scalarDirectPanel(items, b) }
+func densePanel(row []int8, buf []uint32) lanes                { return scalarDensePanel(row, buf) }
+func denseTable(b []int8, buf []uint32)                        { scalarDenseTable(b, buf) }
+func formPanel(a, b []int8, buf []uint32)                      { scalarPairs(a, b, buf) }
+func gatherPanel(b []int8, pairs []colpair.Pair, buf []uint32) { scalarGatherPanel(b, pairs, buf) }
