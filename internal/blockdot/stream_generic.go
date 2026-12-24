@@ -3,3 +3,5 @@
 package blockdot
 
 func streamDense([]int32, []uint32, []int8, int) bool { return false }
+
+func (a *Slice4) stream(dst []int32, buf, extras []uint32) bool { return false }

@@ -197,8 +197,13 @@ func PackSlice4(src []int8, m, k int, refine, space bool) (*Slice4, error) {
 	return a, nil
 }
 
-func (a *Slice4) Bytes() int         { return 8*len(a.pairs) + 4*(len(a.desc)+len(a.sparse)) + len(a.dense) }
-func (a *Slice4) WorkLen4() int      { return 4 * a.stride }
+func (a *Slice4) Bytes() int { return 8*len(a.pairs) + 4*(len(a.desc)+len(a.sparse)) + len(a.dense) }
+func (a *Slice4) WorkLen4() int {
+	if len(a.pairs) == 0 {
+		return naturalWords4(2 * a.stride)
+	}
+	return 4 * a.stride
+}
 func (a *Slice4) SparseRecords() int { return len(a.sparse) }
 func (a *Slice4) DensePairs() int    { return len(a.dense) / 2 }
 func (a *Slice4) DenseSegments() int {
@@ -220,7 +225,7 @@ func (a *Slice4) Right4(b []int8, buf []uint32) error {
 	}
 	buf = buf[:a.WorkLen4()]
 	if len(a.pairs) == 0 {
-		denseRight4(b, buf)
+		naturalRight4(b, buf, true)
 	} else {
 		gatherPanel(b, a.pairs, buf)
 		clear(buf[4*a.slots:])
