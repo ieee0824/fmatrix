@@ -74,55 +74,96 @@ func (s *ChainSolver) scan(pad, step int, mask []uint32, v chainPrice) Chain {
 	}
 	var open [8][5]chainPoint
 	var seen [8]uint8
+	// A mixed optimum needs at least q nonempty slots in either
+	// outside block of a range. Complete covers can afford one fewer
+	// because removing a block may also introduce the first exception.
+	q := 6
+	if v.w != 1 {
+		q = 5
+	}
+	cell := uint32(1<<uint(step) - 1)
 	p, i := 0, 0
-	var data uint32
-	for x := 0; x <= pad; x += step {
-		if x&31 == 0 && x < pad {
-			data = mask[x/32]
-		}
-		q := x & 7
-		offset := (x/8)*v.block - p*v.pair
-		flags := uint16(p&3) << 10
-		// Only an earlier cut with the same phase can close here.
-		for live := seen[q]; live != 0; live &= live - 1 {
-			e := bits.TrailingZeros8(live)
-			c := (p - e) & 3
-			if e == cover {
-				c = cover
+	clear(s.tape[:pad/step+1])
+	for base := 0; base <= pad; base += 16 {
+		window := neighborhood(mask, base)
+		stop := min(base+16, pad+step)
+		if window == 0 || window == ^uint32(0) {
+			// Neither a block of zeros nor the interior of a fully
+			// occupied run needs any updates to the open frontier.
+			if window != 0 {
+				best[cover].key = unreachable
+				p += stop - base
 			}
-			z := open[q][e]
-			z.key += offset
-			if z.beats(best[c]) {
-				best[c] = z
-				flags |= 1 << uint(c)
-			}
+			i += (stop - base) / step
+			continue
 		}
-		if x+8 <= pad {
-			for c, z := range best {
-				if z.key == unreachable {
-					continue
+		for x := base; x < stop; x += step {
+			prev, next := window&255, (window>>8)&255
+			behind, ahead := prev>>uint(8-step), next&cell
+			phase := x & 7
+			var finish, begin uint8
+			if x >= 8 && (behind != 0 || phase == 0) && next != 255 {
+				count := bits.OnesCount8(uint8(prev))
+				if count >= q {
+					finish = 15
 				}
-				e := (p - c) & 3
-				if c == cover {
-					e = cover
-				}
-				z.key += v.join - offset
-				z.runs++
-				if seen[q]&(1<<uint(e)) == 0 || z.beats(open[q][e]) {
-					open[q][e] = z
-					seen[q] |= 1 << uint(e)
-					flags |= 1 << uint(5+e)
+				if count >= q-1 && ahead == 0 {
+					finish |= 16
 				}
 			}
+			if x+8 <= pad && behind != cell {
+				count := bits.OnesCount8(uint8(next))
+				if count >= q {
+					begin = 15
+				}
+				if count >= q-1 && behind == 0 && best[cover].key != unreachable {
+					begin |= 16
+				}
+			}
+			finish &= seen[phase]
+			if finish|begin != 0 {
+				offset := (x/8)*v.block - p*v.pair
+				flags := uint16(p&3) << 10
+				for live := finish; live != 0; live &= live - 1 {
+					e := bits.TrailingZeros8(live)
+					c := (p - e) & 3
+					if e == cover {
+						c = cover
+					}
+					z := open[phase][e]
+					z.key += offset
+					if z.beats(best[c]) {
+						best[c] = z
+						flags |= 1 << uint(c)
+					}
+				}
+				for live := begin; live != 0; live &= live - 1 {
+					c := bits.TrailingZeros8(live)
+					z := best[c]
+					if z.key == unreachable {
+						continue
+					}
+					e := (p - c) & 3
+					if c == cover {
+						e = cover
+					}
+					z.key += v.join - offset
+					z.runs++
+					if seen[phase]&(1<<uint(e)) == 0 || z.beats(open[phase][e]) {
+						open[phase][e] = z
+						seen[phase] |= 1 << uint(e)
+						flags |= 1 << uint(5+e)
+					}
+				}
+				s.tape[i] = flags
+			}
+			if ahead != 0 {
+				best[cover].key = unreachable
+				p += bits.OnesCount8(uint8(ahead))
+			}
+			window >>= uint(step)
+			i++
 		}
-		s.tape[i] = flags
-		i++
-		u := data & uint32(1<<uint(step)-1)
-		if u != 0 {
-			best[cover].key = unreachable
-			p += bits.OnesCount8(uint8(u))
-		}
-		data >>= uint(step)
 	}
 	if p == 0 {
 		return Chain{Instructions: 16}
