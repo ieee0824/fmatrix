@@ -4,11 +4,11 @@
 
 // Skip a zero word with one conditional branch. Store the index
 // in the corresponding byte lane only for nonzero weights.
-TEXT ·indexWords(SB),NOSPLIT|NOFRAME,$0-16
+TEXT ·indexWords(SB),NOSPLIT|NOFRAME,$0-20
 	MOVW dst+0(FP), R0
 	MOVW src+4(FP), R1
-	MOVW n+8(FP), R2
-	MOVW $0, R3
+	MOVW end+8(FP), R2
+	MOVW base+12(FP), R3
 next:
 	MOVW.P 4(R1), R4
 	CMP $0, R4
@@ -31,5 +31,5 @@ skip:
 	MOVW dst+0(FP), R1
 	SUB R1, R0
 	MOVW R0>>2, R0
-	MOVW R0, ret+12(FP)
+	MOVW R0, ret+16(FP)
 	RET

@@ -39,10 +39,13 @@ type Plan struct {
 	Nonzeros, Records, RowBound int64
 }
 
+// Bound transient dense staging to 4 KiB on 32-bit CPUs.
+const scanWindow = 1024
+
 type matrix struct {
 	data                   []int8
 	columns, ends, scratch []int
-	m, k                   int
+	m, k, span             int
 }
 
 func valid(m, k int, order Order) bool {
@@ -57,7 +60,8 @@ func Dense(a []int8, m, k int, order Order) (Plan, error) {
 	if !valid(m, k, order) || len(a)/k != m || len(a)%k != 0 {
 		return Plan{}, ErrShape
 	}
-	return matrix{data: a, scratch: make([]int, k), m: m, k: k}.plan(order), nil
+	span := min(k, scanWindow)
+	return matrix{data: a, scratch: make([]int, span), m: m, k: k, span: span}.plan(order), nil
 }
 
 // Sparse takes strictly increasing nonzero column positions per row,
@@ -81,14 +85,15 @@ func Sparse(columns, ends []int, k int, order Order) (Plan, error) {
 		}
 		lo = hi
 	}
-	return matrix{columns: columns, ends: ends, m: len(ends), k: k}.plan(order), nil
+	return matrix{columns: columns, ends: ends, m: len(ends), k: k, span: k}.plan(order), nil
 }
 
 // A dense row reuses one index buffer. Its lifetime ends at the next
-// row call. A CSR row can return the corresponding segment directly.
-func (a matrix) row(i int) []int {
+// chunk call. A CSR row returns its entire column segment directly.
+func (a matrix) chunk(i, base int) []int {
 	if a.data != nil {
-		return positions(a.scratch, a.data[i*a.k:(i+1)*a.k])
+		row := a.data[i*a.k : (i+1)*a.k]
+		return positions(a.scratch, row[base:min(base+a.span, a.k)], base)
 	}
 	lo := 0
 	if i != 0 {
@@ -97,11 +102,11 @@ func (a matrix) row(i int) []int {
 	return a.columns[lo:a.ends[i]]
 }
 
-func scalarPositions(dst []int, src []int8) []int {
+func scalarPositions(dst []int, src []int8, base int) []int {
 	n := 0
 	for j, v := range src {
 		if v != 0 {
-			dst[n] = j
+			dst[n] = base + j
 			n++
 		}
 	}
@@ -123,12 +128,15 @@ func (a matrix) plan(order Order) Plan {
 	}
 	// Prepend backwards to keep the input order for ties.
 	for i := a.m - 1; i >= 0; i-- {
-		r := a.row(i)
-		n := len(r)
-		for _, j := range r {
-			if p.slot[j] == 0 {
-				p.Active++
-				p.slot[j] = -1
+		n := 0
+		for base := 0; base < a.k; base += a.span {
+			r := a.chunk(i, base)
+			n += len(r)
+			for _, j := range r {
+				if p.slot[j] == 0 {
+					p.Active++
+					p.slot[j] = -1
+				}
 			}
 		}
 		p.Nonzeros += int64(n)
@@ -157,13 +165,14 @@ func (a matrix) plan(order Order) Plan {
 	}
 	seen := make([]int32, len(p.Pairs))
 	for i := range a.m {
-		r := a.row(i)
 		n := 0
-		for _, j := range r {
-			q := p.slot[j] - 1
-			if seen[q] != int32(i+1) {
-				seen[q] = int32(i + 1)
-				n++
+		for base := 0; base < a.k; base += a.span {
+			for _, j := range a.chunk(i, base) {
+				q := p.slot[j] - 1
+				if seen[q] != int32(i+1) {
+					seen[q] = int32(i + 1)
+					n++
+				}
 			}
 		}
 		p.Records += int64(n)
@@ -186,11 +195,12 @@ func (p *planner) match(first, second int32) int32 {
 func (p *planner) smallFirst(a matrix) {
 	for _, h := range p.head {
 		for i := int(h) - 1; i >= 0; i = int(p.link[i]) - 1 {
-			r := a.row(i)
 			var pending int32 = -1
-			for _, j := range r {
-				if p.slot[j] < 0 {
-					pending = p.match(pending, int32(j))
+			for base := 0; base < a.k; base += a.span {
+				for _, j := range a.chunk(i, base) {
+					if p.slot[j] < 0 {
+						pending = p.match(pending, int32(j))
+					}
 				}
 			}
 			// Leave a lone column available to the next containing row.

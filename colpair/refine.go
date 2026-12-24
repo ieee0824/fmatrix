@@ -20,19 +20,20 @@ func (p *planner) refine(a matrix) {
 	}
 	for size := len(p.head) - 1; size > 0; size-- {
 		for i := int(p.head[size]) - 1; i >= 0; i = int(p.link[i]) - 1 {
-			r := a.row(i)
 			var touched int32
-			for _, j := range r {
-				id := p.slot[j]
-				g := &groups[id]
-				if g.size == 1 {
-					continue
+			for base := 0; base < a.k; base += a.span {
+				for _, j := range a.chunk(i, base) {
+					id := p.slot[j]
+					g := &groups[id]
+					if g.size == 1 {
+						continue
+					}
+					if g.first == 0 {
+						g.next, touched = touched, id
+					}
+					g.hits++
+					links[j], g.first = g.first, int32(j+1)
 				}
-				if g.first == 0 {
-					g.next, touched = touched, id
-				}
-				g.hits++
-				links[j], g.first = g.first, int32(j+1)
 			}
 			// Walk only the marked members of the touched groups.
 			for id := touched; id != 0; id = groups[id].next {

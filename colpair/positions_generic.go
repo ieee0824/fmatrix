@@ -2,6 +2,6 @@
 
 package colpair
 
-func positions(dst []int, src []int8) []int {
-	return scalarPositions(dst, src)
+func positions(dst []int, src []int8, base int) []int {
+	return scalarPositions(dst, src, base)
 }

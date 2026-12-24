@@ -179,3 +179,30 @@ func TestReject(t *testing.T) {
 		t.Fatal("width")
 	}
 }
+
+func TestWindowBoundary(t *testing.T) {
+	const m = 11
+	for _, k := range []int{scanWindow - 1, scanWindow, scanWindow + 1, 2*scanWindow + 3, 131071} {
+		for _, offset := range []int{0, 1, 2, 3} {
+			a := make([]int8, m*k+offset)[offset:]
+			var cols, ends []int
+			for i := range m {
+				for j := range k {
+					if j%scanWindow != 0 && j%scanWindow != scanWindow-1 && (j*31+i*5)%127 > i {
+						continue
+					}
+					cols = append(cols, j)
+					a[i*k+j] = int8(i+3*j) | 1
+				}
+				ends = append(ends, len(cols))
+			}
+			for _, order := range []Order{Adjacent, SmallFirst, Refine} {
+				p, e := Dense(a, m, k, order)
+				q, f := Sparse(cols, ends, k, order)
+				if e != nil || f != nil || !reflect.DeepEqual(p, q) {
+					t.Fatal(k, offset, order, e, f)
+				}
+			}
+		}
+	}
+}
