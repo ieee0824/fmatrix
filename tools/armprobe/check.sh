@@ -48,6 +48,7 @@ audit_summary band_report $verify
 audit_summary band_report --csr $verify
 audit_summary band_report --near $verify
 audit_summary band_report --near --dir results/near-words $verify
+audit_summary band_report --shared $verify
 audit_summary radius_report $verify
 audit_summary radius_report --compact $verify
 audit_summary periodic_report $verify
