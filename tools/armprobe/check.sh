@@ -80,6 +80,10 @@ audit_summary product_report --patch --dir results/product-preflight $verify
 audit_summary align_delta --patch
 audit_summary product_report --patch --dir results/product-select $verify
 audit_summary select_report
+for stage in product-strata product-filter; do
+    audit_summary product_report --patch --dir "results/$stage" $verify
+    audit_summary select_report --dir "results/$stage"
+done
 audit_summary radius_report $verify
 audit_summary radius_report --compact $verify
 audit_summary periodic_report $verify
