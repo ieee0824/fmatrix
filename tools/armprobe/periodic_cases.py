@@ -8,8 +8,9 @@ import struct
 
 MAX = 2**31-1
 SUITES = ("limits", "shapes", "steps", "widths", "fold", "skew", "counts", "long")
-METHODS = ("wide", "rle", "pairs", "ordered", "sweep", "walk", "choose", "zero")
+METHODS = ("wide", "rle", "pairs", "ordered", "sweep", "walk", "choose", "zero", "original")
 SELECT_SUITES = ("independent", "ratios", "uneven", "mixed", "shortcycle", "extended")
+BUDGET_SUITES = SELECT_SUITES + tuple("test-"+s for s in SELECT_SUITES)
 WALK_SUITES = SUITES + ("directions", "weights", "splits")
 
 
@@ -202,11 +203,11 @@ def walk_examples(suite):
         raise ValueError(suite)
 
 
-def selection_examples(suite):
+def selection_examples(suite, seed=51239427):
     """Independent cases, generated after the rule in
     experiments/2026-12-24-run-selection.md was fixed.
     """
-    rng = random.Random(51239427+SELECT_SUITES.index(suite))
+    rng = random.Random(seed+SELECT_SUITES.index(suite))
     periods = (43, 124, 243, 773, 1500, 3105, 8191, 16381, 65521, 99879)
     for i in range(24):
         k = rng.choice(periods)
@@ -246,3 +247,11 @@ def selection_examples(suite):
         else:
             raise ValueError(suite)
         yield Problem(f"{suite}-{i:02}", k, x, y, methods)
+
+
+def budget_examples(suite):
+    sample = suite.startswith("test-")
+    core = suite.removeprefix("test-")
+    for p in selection_examples(core, 90775161 if sample else 51239427):
+        name = "test-"+p.name if sample else p.name
+        yield Problem(name, p.k, p.x, p.y, p.methods+("original",))

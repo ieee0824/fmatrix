@@ -17,6 +17,7 @@ const (
 	periodicWalk
 	periodicChoose
 	periodicZero
+	periodicOriginal
 	periodicMethods
 	periodicMagic = 0x31445250 // PRD1
 )
@@ -145,6 +146,10 @@ func (j *periodicJob) run(id int, dst []int64) bool {
 	case periodicChoose, periodicZero:
 		start()
 		err = p.MulAuto(dst, work[:len(work):len(work)])
+		end()
+	case periodicOriginal:
+		start()
+		err = p.MulOriginalZero(dst)
 		end()
 	}
 	if work != nil && work[:cap(work)][len(work)] != (cyclic.RunEvent{}) {
