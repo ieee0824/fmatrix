@@ -103,3 +103,38 @@ func TestBalancedSamples(t *testing.T) {
 		}
 	}
 }
+
+func TestRelatedRows(t *testing.T) {
+	ix := [8]int{0, 1, 2, 3, 4, 5, 6, 7}
+	for _, k := range []int{16, 64, 1024, 8192} {
+		a := make([]int8, 8*k)
+		var z [8]int
+		for i := range ix {
+			z[i] = k / 2
+		}
+		for votes := 0; votes <= 4; votes++ {
+			clear(a)
+			for i := range 8 {
+				for j := range k {
+					ok := j%2 == 0
+					if i%2 == 1 {
+						if i/2 < votes {
+							ok = (j % 2) == (i/2)%2
+						} else {
+							ok = j%4 < 2
+						}
+					}
+					if ok {
+						a[i*k+j] = -127
+					}
+				}
+			}
+			if relatedRows(a, k, ix, z) != (votes >= 2) {
+				t.Fatal(k, votes)
+			}
+		}
+		if relatedRows(a, k, ix, [8]int{0, k, k, 0, k, k, k, k}) {
+			t.Fatal("zero variance")
+		}
+	}
+}

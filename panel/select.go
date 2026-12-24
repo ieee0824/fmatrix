@@ -43,6 +43,9 @@ func Select(src []int8, m, k, n, uses int) (Format, error) {
 	withPatch := limit >= 32 && k <= 8192
 	var rows costs
 	var recent [2]blockdot.Profile4
+	var support [8]int
+	var indices [8]int
+	nz, closeBy := 0, 0
 	span, extra := m/samples, m%samples
 	start := 0
 	seen := false
@@ -57,13 +60,49 @@ func Select(src []int8, m, k, n, uses int) (Format, error) {
 		start += width
 		a := src[i*k : (i+1)*k]
 		p := blockdot.Sample4(a, withPatch, &recent)
+		indices[t], support[t] = i, p.Nonzero
+		nz += p.Nonzero
+		closeBy += min(p.Adjacent, p.Pairs)
 		seen = seen || p.Nonzero != 0
 		rows.add(k, p, uintptr(unsafe.Pointer(&a[0]))&3 != 0, withPatch)
 	}
 	if !seen && m <= (math.MaxInt/4-k-1)/(k+32) && uint64(m)*uint64(k) <= math.MaxUint32 {
 		return CSR, nil
 	}
-	return rows.pick(m, k, samples, passes, uintptr(unsafe.Pointer(&src[0]))&3 == 0, withPatch), nil
+	tryShared := limit >= 64 && k >= 8 && k <= 8192 && samples == 8 && 4*closeBy >= 3*nz &&
+		relatedRows(src, k, indices, support)
+	return rows.pick(m, k, samples, passes, uintptr(unsafe.Pointer(&src[0]))&3 == 0, withPatch, tryShared), nil
+}
+
+// Test two fixed-size supports against the intersection variance under
+// a uniform column permutation. This is a pricing heuristic, never a
+// condition for correctness. The cap k <= 8192 bounds the left side by
+// (k-1)*k^4/16, which fits int64.
+func relatedRows(src []int8, k int, indices, support [8]int) bool {
+	votes := 0
+	width := int64(k)
+	for t := 0; t < 8; t += 2 {
+		a, b := int64(support[t]), int64(support[t+1])
+		if a == 0 || b == 0 || a == width || b == width {
+			continue
+		}
+		u := src[indices[t]*k : (indices[t]+1)*k]
+		v := src[indices[t+1]*k : (indices[t+1]+1)*k]
+		x := 0
+		for i, w := range u {
+			if w != 0 && v[i] != 0 {
+				x++
+			}
+		}
+		d := width*int64(x) - a*b
+		if (width-1)*d*d >= 4*a*b*(width-a)*(width-b) {
+			votes++
+			if votes == 2 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // One row per stratum. For 4 or 8 sufficiently wide strata, also
@@ -104,6 +143,7 @@ func (c *costs) add(k int, p blockdot.Profile4, skew, patch bool) {
 		for _, f := range [...]Format{Direct, Near1, Near2} {
 			c[f].add(140+5*(k/4), 17)
 		}
+		c[Shared].add(260+7*k, 17)
 		for _, f := range [...]Format{LocalOps, LocalBytes, LocalPatch} {
 			c[f].add(154+6*(k/4), 16)
 		}
@@ -120,6 +160,10 @@ func (c *costs) add(k int, p blockdot.Profile4, skew, patch bool) {
 		return
 	}
 	c[Indexed].add(csr, 21+27*(z/4)+9*(z%4))
+	// A lower bound is ceil(z/2). Allow a small fraction of unmatched
+	// positions and charge the entire possible right table.
+	r := (z+1)/2 + z/24
+	c[Shared].add(260+7*k+80*z, 21+38*(r/4)+11*(r%4))
 	c[Near1].add(left, 21+38*(a/4)+11*(a%4))
 	b := p.NearTwo
 	c[Near2].add(left, 21+38*(b/4)+11*(b%4))
@@ -143,7 +187,7 @@ func (c *costs) add(k int, p blockdot.Profile4, skew, patch bool) {
 	}
 }
 
-func (c *costs) pick(m, k, samples, passes int, aligned, patch bool) Format {
+func (c *costs) pick(m, k, samples, passes int, aligned, patch, shared bool) Format {
 	// Scale both the sampled row sum and the fixed per-panel cost.
 	// Saturation limits only the influence of the O(1) overhead.
 	scale := int64(min(m, 65536))
@@ -180,6 +224,9 @@ func (c *costs) pick(m, k, samples, passes int, aligned, patch bool) Format {
 		trial(LocalBytes, 351+right, 1000)
 		if patch {
 			trial(LocalPatch, 353+right, 1200)
+		}
+		if shared {
+			trial(Shared, 440+12*((k+1)/2), 2800)
 		}
 	}
 	if k >= 2 && k <= 4096 {
