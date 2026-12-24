@@ -58,3 +58,45 @@ class BandTests(unittest.TestCase):
                 row = next(r for r in records if r["layout"] == "band8-optimal" and r["phase"] == "mul")
                 row[field] = row[field]+"1"
                 self.assertRaises(ValueError, verify, records)
+
+
+class ARMCSRTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with (report.ARMCSR / "unified.csv").open() as source:
+            cls.buf = report.render(source, complete=True, csr=True)
+            source.seek(0)
+            cls.raw = [r for r in csv.DictReader(source) if r["case"] == "csr-065537"]
+        cls.rows = list(csv.DictReader(io.StringIO(cls.buf)))
+
+    def test_complete(self):
+        self.assertEqual((report.ARMCSR / "summary.csv").read_text(), self.buf)
+        self.assertEqual(len(self.rows), 1098)
+        self.assertEqual(sum(int(r["m"]) for r in self.rows), 224613)
+        self.assertEqual(len({r["case"] for r in self.rows}), 65)
+
+    def test_edges(self):
+        for p in inputs.problems("csr_edges"):
+            counts = []
+            for i in range(p.m):
+                row = p.left[i*p.k:(i+1)*p.k]
+                for j in range(0, len(row), 65536):
+                    counts.append(sum(v != 0 for v in row[j:j+65536]))
+            r = next(r for r in self.rows if r["case"] == p.name and r["layout"] == "armcsr")
+            self.assertEqual(int(r["tail_items"]), sum(v % 8 for v in counts))
+            self.assertEqual(int(r["octets"]), sum(v//8 for v in counts))
+            self.assertEqual(int(r["retained_B"]), 4*(len(counts)+sum(counts)))
+
+    def test_tamper(self):
+        for field in inputs.CSR_META + ["bcc", "insns", "retained_B", "work_read_B"]:
+            with self.subTest(field=field):
+                records = [r.copy() for r in self.raw]
+                for row in records:
+                    if field in inputs.CSR_META or row["layout"] == "armcsr" and row["phase"] == "mul":
+                        row[field] = str(1+int(row[field]))
+                stream = io.StringIO()
+                w = csv.DictWriter(stream, list(records[0]))
+                w.writeheader()
+                w.writerows(records)
+                stream.seek(0)
+                self.assertRaises(ValueError, report.render, stream, csr=True)
