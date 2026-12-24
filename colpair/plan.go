@@ -46,6 +46,7 @@ type matrix struct {
 	data                   []int8
 	columns, ends, scratch []int
 	m, k, span             int
+	rowCounts              []int32
 }
 
 func valid(m, k int, order Order) bool {
@@ -176,6 +177,9 @@ func (a matrix) plan(order Order) Plan {
 			}
 		}
 		p.Records += int64(n)
+		if a.rowCounts != nil {
+			a.rowCounts[i] = int32(n)
+		}
 	}
 	return p.Plan
 }
