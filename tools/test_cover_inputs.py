@@ -1,6 +1,8 @@
+import csv
+import io
 import unittest
 
-from armprobe import cover_cases as cc
+from armprobe import cover_cases as cc, cover_report as report
 
 
 class CellCover(unittest.TestCase):
@@ -25,3 +27,45 @@ class CellCover(unittest.TestCase):
         self.assertEqual(cc.optimum(bytes([1,0,0,0,0,0,0,0])*256),(256,256))
         with self.assertRaises(ValueError):
             cc.optimum(bytes(13))
+
+
+class CoverArchive(unittest.TestCase):
+    def test_all_panels(self):
+        with (report.DEFAULT/"unified.csv").open() as f:
+            outputs = report.render(f)
+        for name, contents in outputs.items():
+            self.assertEqual((report.DEFAULT/name).read_text(), contents)
+        rows = list(csv.DictReader(io.StringIO(outputs["summary.csv"])))
+        self.assertEqual(len(rows), 86*26)
+        self.assertEqual(len({r["inputs"] for r in rows}), 86)
+        self.assertEqual({r["method"] for r in rows}, set(cc.NAMES))
+        large = [r for r in rows if r["suite"]=="coverwide" and r["method"]=="local-cover"]
+        self.assertEqual(len(large), 8)
+        self.assertTrue(all(int(r["retained_B"]) >= int(r["nnz"]) > 128*1024 for r in large))
+        self.assertTrue(all(int(r["nnz"])*4 == int(r["m"])*int(r["k"]) for r in large))
+        self.assertEqual(sum(int(r["m"])*int(r["n"]) for r in rows), 822536)
+
+        # Observed offsets in the archived guest only. A new compiler or
+        # dispatch code need not have the same intercept.
+        cases = {r["case"]:r for r in rows if r["method"]=="local-cover"}
+        residuals = list(csv.DictReader(io.StringIO(outputs["residuals.csv"])))
+        self.assertEqual(len(residuals), 86)
+        for r in residuals:
+            c = cases[r["case"]]
+            overhead = 63*int(r["panels"]) + 2*(int(c["n"])!=4)
+            if int(c["nnz"])==0:
+                self.assertEqual(int(c["n"]),4)
+                overhead = -81
+            self.assertEqual(int(r["wrapper_delta"]), overhead)
+            self.assertEqual(int(r["measured_delta"]), int(r["stream_delta"])+overhead)
+
+    def test_coverage_rejects_exception_and_missing_phase(self):
+        with (report.DEFAULT/"unified.csv").open() as f:
+            rows = report.pr.read(f, cc.TOTALS, cc.NAMES)
+        group = next(iter(rows.values()))
+        c = group["local-cover"]["fresh"]
+        with self.assertRaisesRegex(ValueError,"exceptions in whole cover"):
+            report.pr.geometry(c | {"records":1})
+        del group["local-cover"]["left"]
+        with self.assertRaises(ValueError):
+            report.pr.summarize(group, cc.NAMES)

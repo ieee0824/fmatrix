@@ -116,3 +116,16 @@ done
 ```
 
 区画別の費用を計算し、最後の行まで合計した命令数・読み書き量の**差**を検証する。単独ループの検査は準備した記述語列を直接渡し、正解とカウンタの**絶対値**を照合する。[費用式](../../docs/ROW_CHAINS.md)の範囲を参照。
+
+## 例外を使わず全てを覆う26番目の方式
+
+`PMM1` のbit 5で `local-cover` を追加する。[被覆の費用式](../../docs/BLOCK_COVER.md)と、末尾から空セルを1つ飛ばすか4セルを取るか選ぶ[別解](cover_cases.py)を照合する。最初の72入力、公開由来の6入力、大きな8入力の順に、各系列で昇順と降順の2回起動する。公開入力にはMNISTとChessのファイルが必要。最初の2行はゲストを測った版 `829a0c5` で、残りは[結果](../../results/chain-cover/README.md)を収録した版で同じ `build` を使う。
+
+```sh
+mkdir -p build/chain-cover
+python3 -B tools/armprobe/product.py --cover >build/chain-cover/unified.csv
+cmp build/chain-cover/unified.csv results/chain-cover/unified.csv
+python3 -B tools/armprobe/cover_report.py --check --verify-inputs
+```
+
+25方式から引き継いだ78入力は、入力・正解のハッシュと圧縮形式の内訳を前回と照合する。計数値は今回の同一バイナリ内で比較する。38入力については同じデータを使った[M2の実時間](../../results/chain-native/README.md)も別に記録する。
