@@ -46,17 +46,19 @@ class Problem:
     right: list
     codes: tuple = DENSE
 
-    def encode(self, aligned=False):
+    def encode(self, aligned=False, bitmap=False):
         if len(self.left) != self.m*self.k or len(self.right) != self.k:
             raise ValueError("wrong operand size")
         if len(set(self.codes)) != len(self.codes):
             raise ValueError("duplicate method")
         a = struct.pack(f"<{len(self.left)}b", *self.left)
         x = struct.pack(f"<{self.k}b", *self.right)
-        want, nonflat, constant = [], 0, 0
+        want, nonflat, constant, occupied = [], 0, 0, 0
         for i in range(self.m):
             row = self.left[i*self.k:(i+1)*self.k]
             want.append(sum(v*w for v, w in zip(row, self.right, strict=True)))
+            if bitmap:
+                occupied += sum(bool(any(row[j:j+2048])) for j in range(0, len(row), 2048))
             for h in range(0, self.k, 64):
                 b = row[h:h+64]
                 span = max(b)-min(b)
@@ -76,6 +78,8 @@ class Problem:
                     answer=hashlib.sha256(dst).hexdigest())
         if aligned:
             meta.update(constant=constant, signed=int(min(self.left) >= -8 and max(self.left) <= 7))
+        if bitmap:
+            meta.update(occupied=occupied)
         return payload, meta
 
 
@@ -197,7 +201,7 @@ def series(suite, indexed=False, bitmap=False):
         if indexed:
             signed = min(problem.left) >= -8 and max(problem.left) <= 7
             problem.codes = mask_codes(signed) if bitmap else indexed_codes(suite, signed)
-        payload, meta = problem.encode(indexed)
+        payload, meta = problem.encode(indexed, bitmap)
         packet += payload
         tests.append((dict(suite=suite, **meta), problem.codes))
     if suite == "permutation" and len({(row["answer"], row["nnz"]) for row, _ in tests}) != 1:
