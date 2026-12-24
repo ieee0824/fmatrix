@@ -33,12 +33,11 @@ segment:
 sparse:
 	SUBS $4, R11, R11
 	BLT rest
-#ifdef BENCH_GROUPS
 #ifdef VECTOR_WORDS
 #include "dot_vector_arm64.h"
 #else
+#ifdef BENCH_GROUPS
 #include "dot_groups_arm64.h"
-#endif
 #else
 loop4:
 	EXCEPTION
@@ -51,6 +50,7 @@ loop4:
 	WORD $0x4f90e303 // SDOT V3.4S, V24.16B, V16.4B[0]
 	SUBS $4, R11, R11
 	BGE loop4
+#endif
 #endif
 rest:
 	ADDS $4, R11, R11

@@ -7,10 +7,12 @@ import subprocess
 
 def audit(program, extended=False):
     runs = {}
-    names = ("Stream", "Renamed", "Staged", "Paired", "Ahead")
+    symbols = subprocess.check_output(["go","tool","nm",str(program)],text=True)
+    promoted = "blockdot.dotSerial4.abi0" in symbols
+    names = ("Serial" if promoted else "Stream", "Renamed", "Staged", "Paired", "Ahead")
     if extended:
         names += ("Stride", "Scaled", "Split", "Extract")
-    for name in names:
+    for name in names+(("Stream",) if promoted and extended else ()):
         output = subprocess.check_output(
             ["go", "tool", "objdump", "-s", "blockdot.dot"+name+"4.abi0", str(program)], text=True)
         body = [line.split() for line in output.splitlines()[1:] if line.strip()]
@@ -21,6 +23,8 @@ def audit(program, extended=False):
         if int(body[start][1], 16) % 64 != 36:
             raise ValueError("loop alignment "+name)
         runs[name] = [x[2] for x in body[start:end]]
+    if promoted and extended and runs.pop("Stream") != runs["Extract"]:
+        raise ValueError("production inner loop differs from the tested extract variant")
     _, renamed, staged, paired, ahead = list(runs.values())[:5]
     sizes = [len(x) for x in runs.values()]
     if sizes != [38, 38, 38, 36, 72]+([38, 32, 21, 23] if extended else []):

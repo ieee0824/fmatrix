@@ -9,6 +9,9 @@ import (
 )
 
 //go:noescape
+func dotSerial4(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int)
+
+//go:noescape
 func dotRenamed4(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int)
 
 //go:noescape
@@ -61,7 +64,7 @@ func (p *Patch4) BenchSchedules4(dst []int32, buf []uint32) (map[string]func(), 
 	}
 	out := make(map[string]func())
 	for name, kernel := range map[string]dotKernel{
-		"serial": dotStream4, "renamed": dotRenamed4, "staged": dotStaged4, "paired": dotPaired4, "ahead": dotAhead4,
+		"serial": dotSerial4, "renamed": dotRenamed4, "staged": dotStaged4, "paired": dotPaired4, "ahead": dotAhead4,
 		"stride": dotStride4, "scaled": dotScaled4, "split": dotSplit4, "extract": dotExtract4,
 	} {
 		out[name] = func() {
