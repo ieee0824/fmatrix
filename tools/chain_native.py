@@ -1,4 +1,4 @@
-"""Verify and run the pre-registered M2 experiments on the 24 PMM1 inputs."""
+"""Verify and run the pre-registered M2 studies on 24 or 38 PMM1 inputs."""
 import argparse
 import csv
 import hashlib

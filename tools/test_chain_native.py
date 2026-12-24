@@ -33,9 +33,21 @@ class Native(unittest.TestCase):
         self.assertEqual(float(r["speed"]),1.5)
 
     def test_independent_seeds(self):
-        jobs=[job for mode in cn.MODES for job in cn.schedule(mode)]
-        self.assertEqual(len(set(job["order_seed"] for job in jobs)),480)
-        for mode in cn.MODES:
+        jobs=[job for mode in cn.ALL_MODES for job in cn.schedule(mode)]
+        self.assertEqual(len(jobs), 480+38*4)
+        self.assertEqual(len(set(job["order_seed"] for job in jobs)),len(jobs))
+        for mode in cn.ALL_MODES:
             for w in range(cn.WINDOWS):
                 self.assertEqual({j["case"] for j in jobs if j["mode"]==mode and j["window"]==w},
-                                 set(cn.archive()))
+                                 set(cn.archive(mode)))
+
+    def test_confirm_cases_and_controls(self):
+        before, after = cn.archive(), cn.archive("confirm")
+        self.assertEqual(len(after.keys() - before.keys()), 14)
+        for name in before:
+            for method, original in before[name].items():
+                for k in ("inputs", "answer", "retained_B", "work_B"):
+                    self.assertEqual(original[k], after[name][method][k])
+        for mode in cn.ALL_MODES:
+            compared = {t for pair in report.references(mode) for t in pair}
+            self.assertEqual(compared, set(cn.methods(mode)))
