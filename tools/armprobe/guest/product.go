@@ -12,7 +12,7 @@ import (
 const productMagic = 0x314d4d50
 
 func products(h []uint32) bool {
-	if h[1] < 32 || h[1] > wire.MaxInput || h[3] > 3 {
+	if h[1] < 32 || h[1] > wire.MaxInput || h[3] > 7 || h[3]&6 == 4 {
 		return false
 	}
 	calibrateBranches()
@@ -45,6 +45,9 @@ func products(h []uint32) bool {
 		if patch {
 			count = int(panel.SharedPatchBytes) + 1
 		}
+		if h[3]&4 != 0 && !choosePanels(a, m, k, n, h[3]&1 != 0) {
+			return false
+		}
 		for j := range count {
 			kind := j
 			if h[3]&1 != 0 {
@@ -58,6 +61,29 @@ func products(h []uint32) bool {
 		pos += uintptr(size)
 	}
 	return pos == limit
+}
+
+// The policy executes before any left format is built. No right
+// operand, precomputed result or counters are passed to Select.
+func choosePanels(a []int8, m, k, n int, reverse bool) bool {
+	horizons := [...]int{1, 2, 10, 100, 1000, 0}
+	for i := range horizons {
+		j := i
+		if reverse {
+			j = len(horizons) - 1 - i
+		}
+		uses := horizons[j]
+		reset()
+		start()
+		kind, err := panel.Select(a, m, k, n, uses)
+		end()
+		if err != nil || allocated() != 0 {
+			return false
+		}
+		put(uint32(uses))
+		put(uint32(kind))
+	}
+	return true
 }
 
 func productPanel(a, b []int8, want []int32, m, k, n int, kind panel.Format, patch bool) bool {

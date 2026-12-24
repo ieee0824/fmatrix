@@ -1,6 +1,7 @@
 """Measure one preparation and a complete row-major product per format."""
 import argparse
 import csv
+from pathlib import Path
 import struct
 import sys
 
@@ -13,16 +14,24 @@ else:
     from report import counts, require
 
 
-def run(out, markers, name, payload, tests, reverse, timeout, formats=pc.NAMES):
+HORIZONS = (1, 2, 10, 100, 1000, 0)
+
+
+def run(out, markers, name, payload, tests, reverse, timeout, formats=pc.NAMES, choose=False):
     path = out/f"{name}-{int(reverse)}.bin"
     extended = formats != pc.NAMES
-    struct.pack_into("<I", payload, 12, int(reverse)+2*extended)
+    struct.pack_into("<I", payload, 12, int(reverse)+2*extended+4*choose)
     path.write_bytes(payload)
     rows = []
 
     def receive(read):
         for i, (info, tables) in enumerate(tests, 1):
             require(read(1) == (i,), f"case {i} not reached")
+            if choose:
+                for uses in (reversed(HORIZONS) if reverse else HORIZONS):
+                    actual, method = read(2)
+                    require(actual == uses and method < len(formats), "invalid selection")
+                    rows.append(dict(info, method=formats[method], phase="select", uses=uses))
             modes = range(len(formats))
             for j in (reversed(modes) if reverse else modes):
                 method = formats[j]
@@ -48,11 +57,13 @@ def run(out, markers, name, payload, tests, reverse, timeout, formats=pc.NAMES):
     probe.validate_branches(traces[3])
     for r, t in zip(rows, traces[4:], strict=True):
         counts(t)
-        want = 0 if r["phase"] == "left" else 4*r["m"]*r["n"]
+        want = 4*r["m"]*r["n"] if r["phase"] == "fresh" else 0
+        if r["phase"] == "select":
+            require(not t["work_read_B"] and not t["arena_read_B"], "selection read prepared buffers")
         require(not t["dst_read_B"] and t["dst_write_B"] == want,
                 f"wrong output traffic {r} {t}")
         r.update(t)
-    return sorted(rows, key=lambda r: (r["case"], r["method"], r["phase"]))
+    return sorted(rows, key=lambda r: (r["case"], r["method"], r["phase"], r.get("uses", 0)))
 
 
 def main():
@@ -62,6 +73,7 @@ def main():
     kind = p.add_mutually_exclusive_group()
     kind.add_argument("--patch", action="store_true")
     kind.add_argument("--align", action="store_true")
+    kind.add_argument("--select", type=Path, metavar="PICKS_CSV")
     args = p.parse_args()
     cases = pc
     if args.align:
@@ -69,19 +81,24 @@ def main():
             from . import align_cases as cases
         else:
             import align_cases as cases
-    if args.patch:
+    if args.patch or args.select:
         if __package__:
             from . import patch_cases as cases
         else:
             import patch_cases as cases
     out, markers = probe.build()
     writer = None
+    picks = []
     for suite in args.suites or cases.TOTALS:
         data, tests = cases.series(suite)
-        a, b = (run(out, markers, suite, data, tests, rev, args.timeout, cases.NAMES) for rev in (False, True))
+        a, b = (run(out, markers, suite, data, tests, rev, args.timeout, cases.NAMES, bool(args.select))
+                for rev in (False, True))
         if a != b:
             x, y = next((x, y) for x, y in zip(a, b, strict=True) if x != y)
             raise ValueError(f"order-dependent results {x} vs {y}")
+        if args.select:
+            picks.extend(r for r in a if r["phase"] == "select")
+            a = [r for r in a if r["phase"] != "select"]
         if not writer:
             writer = csv.DictWriter(sys.stdout, list(a[0]), lineterminator="\n")
             writer.writeheader()
@@ -90,6 +107,11 @@ def main():
         answers = sum(r["m"]*r["n"] for r in a if r["phase"] == "fresh")
         print(f"{suite}: {len(tests)} inputs, {len(a)//2} products, {answers} elements, "
               "identical traces", file=sys.stderr, flush=True)
+    if picks:
+        with args.select.open("w", newline="") as stream:
+            output = csv.DictWriter(stream, list(picks[0]), lineterminator="\n")
+            output.writeheader()
+            output.writerows(picks)
 
 
 if __name__ == "__main__":
