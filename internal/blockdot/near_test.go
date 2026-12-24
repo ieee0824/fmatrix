@@ -10,8 +10,9 @@ import (
 func TestMinimumNearRecords(t *testing.T) {
 	const width = 16
 	a := make([]int8, width)
-	for _, r := range []int{1, 2, 3, 4, 8, 15} {
+	for r, want := range map[int]int{1: 356807, 2: 310293, 3: 292436, 4: 284785, 8: 278784, 15: 278528} {
 		dp := make([]int, 1<<width)
+		total := 0
 		for mask := 1; mask < len(dp); mask++ {
 			first := bits.TrailingZeros(uint(mask))
 			rest := mask & (mask - 1)
@@ -22,12 +23,16 @@ func TestMinimumNearRecords(t *testing.T) {
 				}
 			}
 			dp[mask] = best
+			total += best
 			for i := range a {
 				a[i] = int8(mask >> i & 1)
 			}
 			if got := nearCount(a, r); got != best {
 				t.Fatal(r, mask, got, best)
 			}
+		}
+		if total != want {
+			t.Fatal("ARM preflight count", r, total, want)
 		}
 	}
 }

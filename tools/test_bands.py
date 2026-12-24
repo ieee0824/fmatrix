@@ -144,3 +144,19 @@ class NearTests(unittest.TestCase):
                 writer.writerows(records)
                 stream.seek(0)
                 self.assertRaises(ValueError, report.render, stream, near=True)
+
+    def test_word_scan_does_not_change_product(self):
+        directory = report.NEAR.parent / "near-words"
+        with (directory / "unified.csv").open() as src:
+            out = report.render(src, complete=True, near=True)
+        self.assertEqual((directory / "summary.csv").read_text(), out)
+        rows = list(csv.DictReader(io.StringIO(out)))
+        changed = 0
+        for old, new in zip(self.rows, rows, strict=True):
+            for k in ("suite", "case", "layout", "inputs", "answer", "records", "retained_B",
+                      "right_insns", "mul_insns", "fresh_insns", "work_B", "bcc", "taken",
+                      "model_mispredict", "flips", "access_B"):
+                self.assertEqual(old[k], new[k])
+            if old["radius"] != "0" and int(new["left_insns"]) < int(old["left_insns"]):
+                changed += 1
+        self.assertEqual(changed, 251)
