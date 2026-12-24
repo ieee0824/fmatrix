@@ -50,8 +50,24 @@ func (a *slotMask) next(x, width int, previous uint32) int {
 }
 
 func (a *slotMask) two(scan *rowspan.TwoScan, width, step int, obj rowspan.Objective) rowspan.Double {
+	var buf [32]rowspan.Run
+	runs := buf[:0]
+	x := a.next(0, width, 0)
+	for x < width && len(runs) < len(buf) {
+		end := a.next(x, width, ^uint32(0))
+		runs = append(runs, rowspan.Run{Start: x, End: end})
+		x = a.next(end, width, 0)
+	}
+	if x == width {
+		if q, ok := rowspan.Separated(width, step, runs, obj); ok {
+			return q
+		}
+	}
 	_ = scan.Start(width, step, obj)
-	for x := a.next(0, width, 0); x < width; {
+	for _, run := range runs {
+		_ = scan.AddRun(run.Start, run.End)
+	}
+	for x < width {
 		end := a.next(x, width, ^uint32(0))
 		_ = scan.AddRun(x, end)
 		x = a.next(end, width, 0)
