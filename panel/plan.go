@@ -39,6 +39,10 @@ const (
 	LocalPatchBytes                // Same, favoring left storage.
 	SharedPatch                    // Reordered pairs, dense interval plus exceptions, favor loop cost.
 	SharedPatchBytes               // Same, favoring left storage.
+	LocalTwo                       // Original order, up to two intervals plus exceptions, favor loop cost.
+	LocalTwoBytes                  // Same, favoring left storage.
+	SharedTwo                      // Reordered pairs, up to two intervals plus exceptions, favor loop cost.
+	SharedTwoBytes                 // Same, favoring left storage.
 )
 
 // Plan is a read-only left operand. Concurrent calls can share a plan
@@ -87,6 +91,11 @@ func Prepare(src []int8, m, k int, format Format) (*Plan, error) {
 		p.slice, err = blockdot.PackSlice4(src, m, k, format == SharedOps || format == SharedBytes, format == LocalBytes || format == SharedBytes)
 	case LocalPatch, LocalPatchBytes, SharedPatch, SharedPatchBytes:
 		p.patch, err = blockdot.PackPatch4(src, m, k, format == SharedPatch || format == SharedPatchBytes, format == LocalPatchBytes || format == SharedPatchBytes)
+	case LocalTwo, LocalTwoBytes, SharedTwo, SharedTwoBytes:
+		p.patch, err = blockdot.PackTwo4(src, m, k, format == SharedTwo || format == SharedTwoBytes, format == LocalTwoBytes || format == SharedTwoBytes)
+		// The packing objective does not affect how the words are read.
+		// Share the exact same path as the corresponding one-range plan.
+		p.format = LocalPatch + (format - LocalTwo)
 	case WideNear:
 		p.near, err = blockdot.PackNear(src, m, k, 1)
 	case WideShared:
@@ -105,11 +114,12 @@ func Prepare(src []int8, m, k int, format Format) (*Plan, error) {
 // borrowed data. It excludes the Go object headers, input backing-array
 // slack, temporary allocations during Prepare, the result and workspace.
 type Storage struct {
-	Bytes         int
-	Records       int // Number of position-bearing 32-bit words.
-	DensePairs    int // Number of two-coefficient slots with implicit positions.
-	DenseSegments int // Number of dense ranges, including all rows for Dense.
-	MixedSegments int // Dense ranges with indexed exceptions in the same segment.
+	Bytes          int
+	Records        int // Number of position-bearing 32-bit words.
+	DensePairs     int // Number of two-coefficient slots with implicit positions.
+	DenseSegments  int // Segments containing dense data, including all rows for Dense.
+	MixedSegments  int // Segments containing dense data and indexed exceptions.
+	SecondSegments int // Segments with a second dense interval.
 }
 
 // Storage returns the plan's representation. For mixed formats it
@@ -132,7 +142,7 @@ func (p *Plan) Storage() Storage {
 	case WideShared:
 		return Storage{Bytes: p.shared.Bytes(), Records: p.shared.Records()}
 	case LocalPatch, LocalPatchBytes, SharedPatch, SharedPatchBytes:
-		return Storage{Bytes: p.patch.Bytes(), Records: p.patch.SparseRecords(), DensePairs: p.patch.DensePairs(), DenseSegments: p.patch.DenseSegments(), MixedSegments: p.patch.MixedSegments()}
+		return Storage{Bytes: p.patch.Bytes(), Records: p.patch.SparseRecords(), DensePairs: p.patch.DensePairs(), DenseSegments: p.patch.DenseSegments(), MixedSegments: p.patch.MixedSegments(), SecondSegments: p.patch.SecondSegments()}
 	default:
 		return Storage{Bytes: p.slice.Bytes(), Records: p.slice.SparseRecords(), DensePairs: p.slice.DensePairs(), DenseSegments: p.slice.DenseSegments()}
 	}
