@@ -1,0 +1,13 @@
+suite,case,measured_delta,stream_delta,wrapper_delta,panels
+zipcase,slots-0032,147891,147828,63,1
+zipcase,slots-0032-shuffle,118555,118492,63,1
+zipcase,slots-0064,280341,280278,63,1
+zipcase,slots-0064-shuffle,221669,221606,63,1
+zipcase,slots-0128,506651,506588,63,1
+zipcase,slots-0128-shuffle,389337,389274,63,1
+zipcase,slots-0256,822774,822711,63,1
+zipcase,slots-0256-shuffle,588391,588328,63,1
+zipcase,slots-0512,1155984,1155921,63,1
+zipcase,slots-0512-shuffle,694300,694237,63,1
+zipcase,slots-1024,1291677,1291614,63,1
+zipcase,slots-1024-shuffle,460339,460276,63,1

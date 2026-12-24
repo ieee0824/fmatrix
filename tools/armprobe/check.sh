@@ -109,6 +109,7 @@ audit_summary chain_report --segmented --prior --dir results/chain-stream-prior 
 audit_summary chain_report --segmented --development --dir results/chain-stream-known $verify
 audit_summary chain_delta
 audit_summary cover_report $verify
+audit_summary cover_report --zip $verify
 if [ -n "$verify" ]; then
     audit_summary chain_ablation --dir results/chain-stream
 fi
