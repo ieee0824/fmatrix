@@ -94,5 +94,40 @@ func sharedDomain() bool {
 			}
 		}
 	}
+	return sharedMasks()
+}
+
+// Each 16-bit support occurs once. Each of the eight fixed pairs is
+// touched by 3/4 of the rows, independent of the permutation of columns.
+func sharedMasks() bool {
+	const m, k = 1 << 16, 16
+	a := region[int8](workAddr+1<<20, m*k)
+	x := region[int8](workAddr+1<<19, k)
+	dst := region[int32](outputAddr, m)
+	clear(a)
+	for j := range x {
+		x[j] = 1
+	}
+	for i := range m {
+		for j := range k {
+			if i&(1<<j) != 0 {
+				a[i*k+j] = int8(1 << (j & 7))
+			}
+		}
+	}
+	reset()
+	q, err := blockdot.PackShared(a, m, k, colpair.Adjacent)
+	if err != nil || q.Records() != 8*3*m/4 {
+		return false
+	}
+	buf := region[uint32](workAddr, q.WorkLen())
+	if q.Right(x, buf) != nil || q.Mul(dst, buf) != nil {
+		return false
+	}
+	for i, v := range dst {
+		if v != int32(int8(i))+int32(int8(i>>8)) {
+			return false
+		}
+	}
 	return true
 }

@@ -22,7 +22,7 @@ func (p *planner) refine(a matrix) {
 		for i := int(p.head[size]) - 1; i >= 0; i = int(p.link[i]) - 1 {
 			r := a.row(i)
 			var touched int32
-			for j := r.next(); j >= 0; j = r.next() {
+			for _, j := range r {
 				id := p.slot[j]
 				g := &groups[id]
 				if g.size == 1 {

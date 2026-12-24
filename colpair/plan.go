@@ -40,9 +40,9 @@ type Plan struct {
 }
 
 type matrix struct {
-	data          []int8
-	columns, ends []int
-	m, k          int
+	data                   []int8
+	columns, ends, scratch []int
+	m, k                   int
 }
 
 func valid(m, k int, order Order) bool {
@@ -57,7 +57,7 @@ func Dense(a []int8, m, k int, order Order) (Plan, error) {
 	if !valid(m, k, order) || len(a)/k != m || len(a)%k != 0 {
 		return Plan{}, ErrShape
 	}
-	return matrix{data: a, m: m, k: k}.plan(order), nil
+	return matrix{data: a, scratch: make([]int, k), m: m, k: k}.plan(order), nil
 }
 
 // Sparse takes strictly increasing nonzero column positions per row,
@@ -84,40 +84,28 @@ func Sparse(columns, ends []int, k int, order Order) (Plan, error) {
 	return matrix{columns: columns, ends: ends, m: len(ends), k: k}.plan(order), nil
 }
 
-type row struct {
-	data []int8
-	cols []int
-	at   int
-}
-
-func (a matrix) row(i int) row {
+// A dense row reuses one index buffer. Its lifetime ends at the next
+// row call. A CSR row can return the corresponding segment directly.
+func (a matrix) row(i int) []int {
 	if a.data != nil {
-		return row{data: a.data[i*a.k : (i+1)*a.k]}
+		return positions(a.scratch, a.data[i*a.k:(i+1)*a.k])
 	}
 	lo := 0
 	if i != 0 {
 		lo = a.ends[i-1]
 	}
-	return row{cols: a.columns[lo:a.ends[i]]}
+	return a.columns[lo:a.ends[i]]
 }
 
-func (r *row) next() int {
-	if r.data == nil {
-		if r.at == len(r.cols) {
-			return -1
-		}
-		j := r.cols[r.at]
-		r.at++
-		return j
-	}
-	for r.at < len(r.data) {
-		j := r.at
-		r.at++
-		if r.data[j] != 0 {
-			return j
+func scalarPositions(dst []int, src []int8) []int {
+	n := 0
+	for j, v := range src {
+		if v != 0 {
+			dst[n] = j
+			n++
 		}
 	}
-	return -1
+	return dst[:n]
 }
 
 type planner struct {
@@ -136,9 +124,8 @@ func (a matrix) plan(order Order) Plan {
 	// Prepend backwards to keep the input order for ties.
 	for i := a.m - 1; i >= 0; i-- {
 		r := a.row(i)
-		n := 0
-		for j := r.next(); j >= 0; j = r.next() {
-			n++
+		n := len(r)
+		for _, j := range r {
 			if p.slot[j] == 0 {
 				p.Active++
 				p.slot[j] = -1
@@ -172,7 +159,7 @@ func (a matrix) plan(order Order) Plan {
 	for i := range a.m {
 		r := a.row(i)
 		n := 0
-		for j := r.next(); j >= 0; j = r.next() {
+		for _, j := range r {
 			q := p.slot[j] - 1
 			if seen[q] != int32(i+1) {
 				seen[q] = int32(i + 1)
@@ -201,7 +188,7 @@ func (p *planner) smallFirst(a matrix) {
 		for i := int(h) - 1; i >= 0; i = int(p.link[i]) - 1 {
 			r := a.row(i)
 			var pending int32 = -1
-			for j := r.next(); j >= 0; j = r.next() {
+			for _, j := range r {
 				if p.slot[j] < 0 {
 					pending = p.match(pending, int32(j))
 				}
