@@ -9,6 +9,32 @@ import (
 	"golang.org/x/sys/cpu"
 )
 
+func TestDotCSRIndexAndTail(t *testing.T) {
+	if !cpu.ARM64.HasASIMDDP {
+		t.Skip("no ASIMDDP")
+	}
+	const k, m = 65536, 18
+	a := make([]int8, m*k)
+	b := make([]int8, k*4+1)[1:]
+	for i := range b {
+		b[i] = int8(i*75 + 11*(i>>8) + 7)
+	}
+	for i := range m {
+		for j := range i {
+			a[(i+1)*k-1-j*2049] = int8(j*79 - 128)
+		}
+	}
+	p, err := PackCSR(a, m, k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := make([]int32, m*4+1)[1:]
+	want := oracle4(a, b, m, k)
+	if !streamRaw(dst, b, p.items, p.ends, false) || !slices.Equal(want, dst) {
+		t.Fatal(dst, want)
+	}
+}
+
 // Every one of the 4096 byte offsets, both signs and all four
 // remainders of the sparse loop. Use no dense data or extension words.
 func TestDotExceptionPositions(t *testing.T) {

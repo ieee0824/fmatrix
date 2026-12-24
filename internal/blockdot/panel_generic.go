@@ -21,6 +21,5 @@ func patchPanel(row []int8, items, buf []uint32, first int) lanes {
 	return scalarPatchPanel(row, items, buf, first)
 }
 
-func streamRaw([]int32, []int8, []uint32, []uint32, bool) bool       { return false }
 func streamPairs([]int32, []uint32, []uint32, []uint32) bool         { return false }
 func streamOffsets([]int32, []uint32, []uint32, []uint32, bool) bool { return false }

@@ -21,3 +21,14 @@ func (a *Slice4) stream(dst []int32, buf, extras []uint32) bool {
 		unsafe.SliceData(a.dense), unsafe.SliceData(extras), a.m, len(a.desc)/a.m)
 	return true
 }
+
+//go:noescape
+func dotCSRRows4(b *int8, dst *int32, items, ends *uint32, m int)
+
+func streamRaw(dst []int32, b []int8, items, ends []uint32, direct bool) bool {
+	if direct || !cpu.ARM64.HasASIMDDP {
+		return false
+	}
+	dotCSRRows4(&b[0], &dst[0], &items[0], &ends[0], len(ends))
+	return true
+}
