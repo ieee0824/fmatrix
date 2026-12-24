@@ -126,3 +126,40 @@ func TestPatch4Zero(t *testing.T) {
 		t.Fatal("shape")
 	}
 }
+
+// A full range sets descriptor bit 12. Make that row adjacent to an
+// empty row, the last possible start and a mixed tail, so that neither
+// a leaked address bit nor an advancing wrong cursor can go unnoticed.
+func TestFullStreamDescriptor(t *testing.T) {
+	const m, k = 5, 2 * sliceSlots
+	a := make([]int8, m*k)
+	for i := range k {
+		a[i] = -128
+	}
+	for i := 3*k - 16; i < 3*k; i++ {
+		a[i] = 63
+	}
+	a[3*k+17] = 3
+	for i := 5*k - 128; i < 5*k; i++ {
+		a[i] = -93
+	}
+	a[4*k] = 37
+	b := make([]int8, 4*k)
+	for i := range b {
+		b[i] = int8(i*103 + 71)
+	}
+	want := oracle4(a, b, m, k)
+	for _, space := range []bool{false, true} {
+		p, err := PackPatch4(a, m, k, false, space)
+		if err != nil || p.desc[0] != denseFlag|sliceSlots || p.desc[1] != 0 ||
+			p.desc[2] != denseFlag|(sliceSlots-8)<<16|8 || p.desc[3] != 1 ||
+			p.desc[4]&mixedFlag == 0 || !slices.Equal(p.outside, []uint32{1}) {
+			t.Fatal(p, err)
+		}
+		tab := make([]uint32, p.WorkLen4())
+		out := make([]int32, m*4)
+		if p.Right4(b, tab) != nil || p.Mul4(out, tab) != nil || !slices.Equal(out, want) {
+			t.Fatal(out, want)
+		}
+	}
+}

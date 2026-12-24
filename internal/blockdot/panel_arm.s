@@ -434,9 +434,11 @@ seen:
 	CMP $0, R2
 	BGE emit
 implicit:
-	// Drop bits 28..31, extract the byte offset and group count.
+	// Isolate bits 16..27 before scaling. A full 4096-slot range
+	// sets bit 12 in the length, which must not enter the address.
 	MOVW R2<<4, R12
-	ADD R12>>16, R0
+	MOVW R12>>20, R12
+	ADD R12<<4, R0
 	MOVW R2<<16, R2
 	MOVW R2>>19, R2
 	MOVW weights-20(SP), R1
