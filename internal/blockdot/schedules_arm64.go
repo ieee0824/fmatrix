@@ -20,6 +20,18 @@ func dotPaired4(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *u
 //go:noescape
 func dotAhead4(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int)
 
+//go:noescape
+func dotStride4(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int)
+
+//go:noescape
+func dotScaled4(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int)
+
+//go:noescape
+func dotSplit4(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int)
+
+//go:noescape
+func dotExtract4(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int)
+
 type dotKernel func(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int)
 
 // BenchSchedules4 binds all decoders to exactly the same input arrays.
@@ -50,6 +62,7 @@ func (p *Patch4) BenchSchedules4(dst []int32, buf []uint32) (map[string]func(), 
 	out := make(map[string]func())
 	for name, kernel := range map[string]dotKernel{
 		"serial": dotStream4, "renamed": dotRenamed4, "staged": dotStaged4, "paired": dotPaired4, "ahead": dotAhead4,
+		"stride": dotStride4, "scaled": dotScaled4, "split": dotSplit4, "extract": dotExtract4,
 	} {
 		out[name] = func() {
 			kernel(&buf[0], &dst[0], &p.desc[0], unsafe.SliceData(p.sparse), unsafe.SliceData(p.dense), unsafe.SliceData(p.outside), p.m, len(p.desc)/p.m)

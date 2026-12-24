@@ -1,4 +1,4 @@
-// No conditional in the hot loop selects the schedule. These four
+// No conditional in the hot loop selects the schedule. These
 // versions live in the same research binary and use the same buffers.
 #ifdef ONLY_RENAME
 loop4:
@@ -52,10 +52,17 @@ loop4:
 	NEXT01
 	NEXT23
 #else
+#ifdef SINGLE_UPDATE
+	MOVWU.P 16(R3), R12
+	MOVWU -12(R3), R13
+	MOVWU -8(R3), R14
+	MOVWU -4(R3), R15
+#else
 	MOVWU.P 4(R3), R12
 	MOVWU.P 4(R3), R13
 	MOVWU.P 4(R3), R14
 	MOVWU.P 4(R3), R15
+#endif
 #endif
 	STAGED
 	SUBS $4, R11, R11

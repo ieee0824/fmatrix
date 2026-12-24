@@ -42,7 +42,7 @@ func TestSchedules(t *testing.T) {
 			guard := make([]int32, m*4+2)
 			dst := guard[1 : 4*m+1]
 			all, n, err := p.BenchSchedules4(dst, w)
-			if err != nil || len(all) != 5 || k >= 384 && n < 36 {
+			if err != nil || len(all) != 9 || k >= 384 && n < 36 {
 				t.Fatal("missing kernel or groups", n, err)
 			}
 			for name, f := range all {

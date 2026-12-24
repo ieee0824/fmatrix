@@ -9,8 +9,13 @@
 	MOVD extras+40(FP), R5
 	MOVD m+48(FP), R6
 	MOVD segments+56(FP), R7
+#ifdef VECTOR_WORDS
+	MOVD $·decodeMasks<>(SB), R8
+	VLD1 (R8), [V29.B16, V30.B16, V31.B16]
+#else
 	MOVD $·pairOrder<>(SB), R8
 	VLD1 (R8), [V31.B16]
+#endif
 row:
 	VEOR V0.B16, V0.B16, V0.B16
 	VEOR V1.B16, V1.B16, V1.B16
@@ -29,7 +34,11 @@ sparse:
 	SUBS $4, R11, R11
 	BLT rest
 #ifdef BENCH_GROUPS
+#ifdef VECTOR_WORDS
+#include "dot_vector_arm64.h"
+#else
 #include "dot_groups_arm64.h"
+#endif
 #else
 loop4:
 	EXCEPTION
