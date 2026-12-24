@@ -391,6 +391,9 @@ func cases() bool {
 	if header[0] == cycleMagic {
 		return cycleCases(header)
 	}
+	if header[0] == layoutMagic {
+		return layoutCases(header)
+	}
 	if header[0] == 0x31444243 {
 		calibrateBranches()
 		return true
