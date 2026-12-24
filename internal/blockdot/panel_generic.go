@@ -1,3 +1,5 @@
+//go:build !arm || !arm.6 || purego
+
 package blockdot
 
 import "fmatrix/colpair"

@@ -1,0 +1,236 @@
+//go:build arm.6 && !purego
+
+#include "textflag.h"
+
+// R0 = right table or raw four-byte rows, R1 = left, R2 = count.
+// The four accumulators remain in R3-R6 for the entire dot product.
+#define INIT \
+	MOVW b+0(FP), R0; \
+	MOVW $0, R3; \
+	MOVW $0, R4; \
+	MOVW $0, R5; \
+	MOVW $0, R6
+#define FINISH \
+	MOVW dst+12(FP), R0; \
+	MOVM.IA [R3-R6], (R0); \
+	RET
+
+// R14 contains two signed weights. R7,R8,R9,R11 each contain two
+// signed right values for a different destination. SMLAD in each lane.
+#define ACC4 \
+	WORD $0xe703371e; \
+	WORD $0xe704481e; \
+	WORD $0xe705591e; \
+	WORD $0xe7066b1e
+#define WEIGHT4 \
+	WORD $0xe68ee41e; \
+	WORD $0xe68fe07e
+
+// CSR4 shifts the 16-bit column index, reads a word, sign-extends
+// even and odd bytes, then uses SMLABB or SMLABT with the same weight.
+#define CSR4_R7 \
+	MOVW R7>>16, R12; \
+	WORD $0xe790c10c; \
+	WORD $0xe68fe07c; \
+	WORD $0xe68fc47c; \
+	WORD $0xe1033e87; \
+	WORD $0xe1044c87; \
+	WORD $0xe1055ec7; \
+	WORD $0xe1066cc7
+#define CSR4_R8 \
+	MOVW R8>>16, R12; \
+	WORD $0xe790c10c; \
+	WORD $0xe68fe07c; \
+	WORD $0xe68fc47c; \
+	WORD $0xe1033e88; \
+	WORD $0xe1044c88; \
+	WORD $0xe1055ec8; \
+	WORD $0xe1066cc8
+#define CSR4_R9 \
+	MOVW R9>>16, R12; \
+	WORD $0xe790c10c; \
+	WORD $0xe68fe07c; \
+	WORD $0xe68fc47c; \
+	WORD $0xe1033e89; \
+	WORD $0xe1044c89; \
+	WORD $0xe1055ec9; \
+	WORD $0xe1066cc9
+#define CSR4_R11 \
+	MOVW R11>>16, R12; \
+	WORD $0xe790c10c; \
+	WORD $0xe68fe07c; \
+	WORD $0xe68fc47c; \
+	WORD $0xe1033e8b; \
+	WORD $0xe1044c8b; \
+	WORD $0xe1055ecb; \
+	WORD $0xe1066ccb
+
+TEXT ·dotCSR4(SB),NOSPLIT,$4-16
+	INIT
+	MOVW items+4(FP), R1
+	MOVW count+8(FP), R2
+	SUB.S $4, R2
+	BLT rest
+many:
+	MOVM.IA.W (R1), [R7-R9,R11]
+	CSR4_R7
+	CSR4_R8
+	CSR4_R9
+	CSR4_R11
+	SUB.S $4, R2
+	BGE many
+rest:
+	ADD.S $4, R2
+	BEQ done
+one:
+	MOVW.P 4(R1), R7
+	CSR4_R7
+	SUB.S $1, R2
+	BNE one
+done:
+	FINISH
+
+#define PAIR4 \
+	MOVW.P 4(R1), R14; \
+	MOVW R14>>18, R12; \
+	ADD R12<<4, R0, R12; \
+	MOVM.IA (R12), [R7-R9,R11]; \
+	WEIGHT4; \
+	ACC4
+
+TEXT ·dotPairs4(SB),NOSPLIT,$4-16
+	INIT
+	MOVW items+4(FP), R1
+	MOVW count+8(FP), R2
+	SUB.S $4, R2
+	BLT rest
+many:
+	PAIR4
+	PAIR4
+	PAIR4
+	PAIR4
+	SUB.S $4, R2
+	BGE many
+rest:
+	ADD.S $4, R2
+	BEQ done
+one:
+	PAIR4
+	SUB.S $1, R2
+	BNE one
+done:
+	FINISH
+
+// PKHBT and PKHTB interleave the two raw rows in one register pair.
+// SXTB16 with rotations 0 and 8 forms four signed halfword pairs.
+#define DIRECT4 \
+	MOVW.P 4(R1), R14; \
+	ADD R14>>16, R0, R12; \
+	MOVM.IA (R12), [R7,R8]; \
+	WORD $0xe6879818; \
+	WORD $0xe688b857; \
+	WORD $0xe68f7079; \
+	WORD $0xe68f8479; \
+	WORD $0xe68f907b; \
+	WORD $0xe68fb47b; \
+	WEIGHT4; \
+	ACC4
+
+TEXT ·dotDirect4(SB),NOSPLIT,$4-16
+	INIT
+	MOVW items+4(FP), R1
+	MOVW count+8(FP), R2
+	SUB.S $4, R2
+	BLT rest
+many:
+	DIRECT4
+	DIRECT4
+	DIRECT4
+	DIRECT4
+	SUB.S $4, R2
+	BGE many
+rest:
+	ADD.S $4, R2
+	BEQ done
+one:
+	DIRECT4
+	SUB.S $1, R2
+	BNE one
+done:
+	FINISH
+
+#define DENSE4 \
+	MOVW.P 4(R1), R12; \
+	WORD $0xe68fe07c; \
+	MOVM.IA.W (R0), [R7-R9,R11]; \
+	ACC4; \
+	WORD $0xe68fe47c; \
+	MOVM.IA.W (R0), [R7-R9,R11]; \
+	ACC4
+
+TEXT ·dotDense4(SB),NOSPLIT,$4-16
+	INIT
+	MOVW row+4(FP), R1
+	MOVW groups+8(FP), R2
+again:
+	DENSE4
+	DENSE4
+	DENSE4
+	DENSE4
+	SUB.S $1, R2
+	BNE again
+	FINISH
+
+// Pack the raw rows R4,R5 using the same PKH and SXTB16 sequence.
+// R8,R9,R11,R12 hold four packed words in logical column order.
+#define TABLE4 \
+	WORD $0xe6846815; \
+	WORD $0xe6857854; \
+	WORD $0xe68f8076; \
+	WORD $0xe68f9476; \
+	WORD $0xe68fb077; \
+	WORD $0xe68fc477; \
+	MOVM.IA.W [R8,R9,R11,R12], (R2)
+
+TEXT ·tableDense4(SB),NOSPLIT|NOFRAME,$0-12
+	MOVW src+0(FP), R0
+	MOVW dst+4(FP), R2
+	MOVW n+8(FP), R3
+dense:
+	MOVW (R0), R4
+	MOVW 8(R0), R5
+	TABLE4
+	MOVW 4(R0), R4
+	MOVW 12(R0), R5
+	TABLE4
+	ADD $16, R0
+	SUB.S $1, R3
+	BNE dense
+	RET
+
+TEXT ·tableNear4(SB),NOSPLIT|NOFRAME,$0-16
+	MOVW x+0(FP), R0
+	MOVW y+4(FP), R1
+	MOVW dst+8(FP), R2
+	MOVW n+12(FP), R3
+near:
+	MOVW.P 4(R0), R4
+	MOVW.P 4(R1), R5
+	TABLE4
+	SUB.S $1, R3
+	BNE near
+	RET
+
+TEXT ·tableShared4(SB),NOSPLIT|NOFRAME,$0-16
+	MOVW x+0(FP), R0
+	MOVW pairs+4(FP), R1
+	MOVW dst+8(FP), R2
+	MOVW n+12(FP), R3
+shared:
+	MOVM.IA.W (R1), [R4,R5]
+	WORD $0xe7904104
+	WORD $0xe7905105
+	TABLE4
+	SUB.S $1, R3
+	BNE shared
+	RET

@@ -1,0 +1,92 @@
+//go:build arm.6 && !purego
+
+package blockdot
+
+import (
+	"unsafe"
+
+	"fmatrix/colpair"
+)
+
+//go:noescape
+func dotCSR4(b *int8, items *uint32, count int, dst *lanes)
+
+//go:noescape
+func dotPairs4(b *uint32, items *uint32, count int, dst *lanes)
+
+//go:noescape
+func dotDirect4(b *int8, items *uint32, count int, dst *lanes)
+
+//go:noescape
+func dotDense4(b *uint32, row *int8, groups int, dst *lanes)
+
+//go:noescape
+func tableDense4(src *int8, dst *uint32, n int)
+
+//go:noescape
+func tableNear4(x, y *int8, dst *uint32, n int)
+
+//go:noescape
+func tableShared4(x *int8, pairs *colpair.Pair, dst *uint32, n int)
+
+func wordAligned(s []int8) bool { return len(s) > 0 && uintptr(unsafe.Pointer(&s[0]))&3 == 0 }
+
+func csrPanel(items []uint32, b []int8) (out lanes) {
+	if len(items) > 0 {
+		if !wordAligned(b) {
+			return scalarCSRPanel(items, b)
+		}
+		dotCSR4(&b[0], &items[0], len(items), &out)
+	}
+	return
+}
+func pairPanel(items, buf []uint32) (out lanes) {
+	if len(items) > 0 {
+		dotPairs4(&buf[0], &items[0], len(items), &out)
+	}
+	return
+}
+func directPanel(items []uint32, b []int8) (out lanes) {
+	if len(items) > 0 {
+		if len(b) < 8 || !wordAligned(b) {
+			return scalarDirectPanel(items, b)
+		}
+		dotDirect4(&b[0], &items[0], len(items), &out)
+	}
+	return
+}
+func densePanel(row []int8, buf []uint32) (out lanes) {
+	if !wordAligned(row) {
+		return scalarDensePanel(row, buf)
+	}
+	dotDense4(&buf[0], &row[0], len(row)/16, &out)
+	return
+}
+func denseTable(b []int8, buf []uint32) {
+	if !wordAligned(b) {
+		scalarDenseTable(b, buf)
+		return
+	}
+	tableDense4(&b[0], &buf[0], len(b)/16)
+}
+func formPanel(x, y []int8, buf []uint32) {
+	if !wordAligned(x) || !wordAligned(y) {
+		scalarPairs(x, y, buf)
+		return
+	}
+	tableNear4(&x[0], &y[0], &buf[0], len(x)/4)
+}
+func gatherPanel(b []int8, pairs []colpair.Pair, buf []uint32) {
+	if !wordAligned(b) {
+		scalarGatherPanel(b, pairs, buf)
+		return
+	}
+	n := len(pairs)
+	if n > 0 && pairs[n-1].Second < 0 {
+		n--
+	}
+	if n > 0 {
+		tableShared4(&b[0], &pairs[0], &buf[0], n)
+	}
+	scalarGatherPanel(b, pairs[n:], buf[4*n:])
+}
