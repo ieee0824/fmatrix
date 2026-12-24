@@ -51,45 +51,29 @@ func (p *Plan) Mul(dst []int32, b []int8, n int, w Workspace) error {
 	right, output := w.Right[:s.Right], w.Output[:s.Output]
 	for col := 0; col < n; {
 		width := min(4, n-col)
-		if width == 4 {
-			gather4(right, b[col:], n)
-		} else {
-			clear(right)
-			for j := 0; j < p.k; j++ {
-				pos := j*n + col
-				copy(right[4*j:4*j+width], b[pos:pos+width])
-			}
-		}
+		gather(right, b[col:], n, width)
 		if err := p.Mul4(output, right, w.Table); err != nil {
 			return err
 		}
-		if width == 4 {
-			scatter4(dst[col:], output, n)
-		} else {
-			for i := 0; i < p.m; i++ {
-				pos := i*n + col
-				copy(dst[pos:pos+width], output[4*i:4*i+width])
-			}
-		}
+		scatter(dst[col:], output, n, width)
 		col += width
 	}
 	return nil
 }
 
-func gather4(out, src []int8, stride int) {
+func portableGather(out, src []int8, stride, width int) {
+	if width < 4 {
+		clear(out)
+	}
 	for j := 0; j < len(out); j += 4 {
-		copy(out[j:j+4], src[:4])
-		if j+4 < len(out) {
-			src = src[stride:]
-		}
+		base := (j / 4) * stride
+		copy(out[j:j+width], src[base:base+width])
 	}
 }
 
-func scatter4(dst, src []int32, stride int) {
+func portableScatter(dst, src []int32, stride, width int) {
 	for j := 0; j < len(src); j += 4 {
-		copy(dst[:4], src[j:j+4])
-		if j+4 < len(src) {
-			dst = dst[stride:]
-		}
+		base := (j / 4) * stride
+		copy(dst[base:base+width], src[j:j+width])
 	}
 }
