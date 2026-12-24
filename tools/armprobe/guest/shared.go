@@ -11,22 +11,40 @@ import (
 const sharedMode = 1 << 16
 
 func sharedProduct(a, b []int8, want []int32, mode uint32) bool {
-	if mode > uint32(colpair.Refine) {
+	if mode >= 9 {
 		return false
 	}
 	m, k := len(want), len(b)
 	reset()
-	start()
-	left, err := blockdot.PackShared(a, m, k, colpair.Order(mode))
-	end()
+	var left *blockdot.Shared
+	var err error
+	slot, center := uint32(0), uint32(0xffffffff)
+	if mode < 3 {
+		start()
+		left, err = blockdot.PackShared(a, m, k, colpair.Order(mode))
+		end()
+	} else {
+		var f colpair.Fork
+		order := colpair.Order(mode % 3)
+		cost := colpair.Cost{Width: 1, Batch: 1, Item: 1}
+		if mode >= 6 {
+			cost = colpair.Cost{Width: 8, Batch: 35, Item: 7}
+		}
+		start()
+		left, f, err = blockdot.PackFork(a, m, k, order, cost)
+		end()
+		if f.Slot >= 0 {
+			slot, center = uint32(f.Slot+1), uint32(f.Center)
+		}
+	}
 	if err != nil || 4*(left.WorkLen()+1) > wire.MaxWork {
 		return false
 	}
 	put(uint32(left.Bytes()))
 	put(uint32(4 * left.WorkLen()))
 	put(uint32(left.Records()))
-	put(0)
-	put(0xffffffff)
+	put(slot)
+	put(center)
 	put(allocated())
 	work := left.WorkLen()
 	buf := region[uint32](workAddr, work+1)
