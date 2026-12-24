@@ -6,6 +6,7 @@ import io
 from math import gcd
 from pathlib import Path
 import re
+from statistics import median
 
 if __package__:
     from . import periodic as run, periodic_cases as cases
@@ -21,6 +22,8 @@ WALK = DEFAULT.parent / "periodic-walk"
 WALK_TOTALS = dict(TOTALS, directions=15, weights=10, splits=14)
 SELECT = DEFAULT.parent / "periodic-select"
 SELECT_TOTALS = dict.fromkeys(cases.SELECT_SUITES, 24)
+BUDGET = DEFAULT.parent / "periodic-budget"
+BUDGET_TOTALS = dict.fromkeys(cases.BUDGET_SUITES, 24)
 
 
 def cuts(v):
@@ -48,7 +51,7 @@ def memory(p, verify):
     a, b = [cuts(t) for t in p.x], [cuts(t) for t in p.y]
     data = 32*(m+n)+8*(sum(a)+sum(b))
     work = 32*(1+max(a)+max(b)) if max(a) and max(b) else 0
-    for name in ("pairs", "ordered", "sweep", "walk", "choose", "zero"):
+    for name in ("pairs", "ordered", "sweep", "walk", "choose", "zero", "original"):
         sizes[name] = data, data+96, work if name in ("sweep", "choose") else 0
     return sizes
 
@@ -117,8 +120,8 @@ def validate(r):
         require(not r["work_read_B"], "unexpected scratch reads")
 
 
-def read(stream, walk=False, select=False):
-    totals = SELECT_TOTALS if select else WALK_TOTALS if walk else TOTALS
+def read(stream, walk=False, select=False, budget=False):
+    totals = BUDGET_TOTALS if budget else SELECT_TOTALS if select else WALK_TOTALS if walk else TOTALS
     groups = defaultdict(dict)
     inp = csv.DictReader(stream)
     require(inp.fieldnames == run.META+run.DETAIL, "wrong run table")
@@ -140,12 +143,13 @@ def read(stream, walk=False, select=False):
     return groups
 
 
-def render(stream, complete=False, verify_inputs=False, walk=False, select=False):
-    groups = read(stream, walk, select)
-    totals = SELECT_TOTALS if select else WALK_TOTALS if walk else TOTALS
+def render(stream, complete=False, verify_inputs=False, walk=False, select=False, budget=False):
+    groups = read(stream, walk, select, budget)
+    totals = BUDGET_TOTALS if budget else SELECT_TOTALS if select else WALK_TOTALS if walk else TOTALS
     if complete:
         require(Counter(s for s, _ in groups) == totals, "missing inputs")
-    examples = cases.selection_examples if select else cases.walk_examples if walk else cases.examples
+    examples = (cases.budget_examples if budget else cases.selection_examples if select else
+                cases.walk_examples if walk else cases.examples)
     expected = {(s, p.name): p for s in totals for p in examples(s)}
     out = io.StringIO()
     writer = None
@@ -159,7 +163,7 @@ def render(stream, complete=False, verify_inputs=False, walk=False, select=False
             require(run.encode(key[0], p)[1] == meta, f"replay failed for {key}")
         sizes = memory(p, verify_inputs)
         require((meta["m"], meta["n"], meta["k"]) == (len(p.x), len(p.y), p.k), "problem size")
-        if walk or select:
+        if walk or select or budget:
             meta.update(common_order(p))
         for method in p.methods:
             r = group[method]
@@ -170,12 +174,12 @@ def render(stream, complete=False, verify_inputs=False, walk=False, select=False
             data = dict(meta, method=method, retained_B=r["retained_B"], work_B=r["work_B"],
                         prepare=r["prep_insns"], mul=r["insns"], first=r["prep_insns"]+r["insns"],
                         bcc=r["bcc"], cold_B=counts(r)["cold_B"])
-            if select:
-                for label, options in (("best", ("pairs","sweep","walk")), ("best_zero", ("pairs","walk"))):
-                    value,name = min((group[o]["insns"],o) for o in options)
+            if select or budget:
+                for label, options in (("best", ("pairs", "sweep", "walk")), ("best_zero", ("pairs", "walk"))):
+                    value, name = min((group[o]["insns"], o) for o in options)
                     data[label] = name
                     data["mul_over_"+label] = f"{r['insns']/value:.8f}"
-            for baseline in (("wide", "rle", "pairs", "sweep") if walk or select else ("wide", "rle", "pairs")):
+            for baseline in (("wide", "rle", "pairs", "sweep") if walk or select or budget else ("wide", "rle", "pairs")):
                 if baseline in group:
                     v = group[baseline]
                     data[baseline+"_over_mul"] = f"{v['insns']/r['insns']:.6f}"
@@ -189,24 +193,63 @@ def render(stream, complete=False, verify_inputs=False, walk=False, select=False
     return out.getvalue()
 
 
+def distribution(summary, budget=False):
+    groups = defaultdict(dict)
+    for row in csv.DictReader(io.StringIO(summary)):
+        groups[row["suite"], row["case"]][row["method"]] = row
+    out, writer = io.StringIO(), None
+    for sample in (("replay", "test") if budget else ("initial",)):
+        subset = {k: v for k, v in groups.items() if k[0].startswith("test-") == (sample == "test")}
+        for series in ["all", *sorted({k[0] for k in subset})]:
+            data = [v for k, v in subset.items() if series in ("all", k[0])]
+            if not data:
+                continue
+            for method in (("choose", "zero", "original") if budget else ("choose", "zero")):
+                label = "best" if method == "choose" else "best_zero"
+                ratios = sorted((int(g[method]["mul"])/int(g[g[method][label]]["mul"]),
+                                 g[method]["case"]) for g in data)
+                wide = [g for g in data if "wide" in g]
+                size = len(data)
+                row = dict(sample=sample, suite=series, method=method, inputs=size,
+                           instructions=sum(int(g[method]["mul"]) for g in data),
+                           work_limit_B=max(int(g[method]["work_B"]) for g in data),
+                           median=f"{median(u for u, _ in ratios):.6f}",
+                           p90=f"{ratios[(9*size-1)//10][0]:.6f}",
+                           maximum=f"{ratios[-1][0]:.6f}", worst=ratios[-1][1],
+                           below_fixed=sum(u < 1 for u, _ in ratios), wide_inputs=len(wide),
+                           below_wide=sum(int(g[method]["mul"]) < int(g["wide"]["mul"]) for g in wide),
+                           first_below_wide=sum(int(g[method]["first"]) < int(g["wide"]["first"]) for g in wide))
+                if writer is None:
+                    writer = csv.DictWriter(out, list(row), lineterminator="\n")
+                    writer.writeheader()
+                writer.writerow(row)
+    return out.getvalue()
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dir", type=Path)
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--walk", action="store_true")
     mode.add_argument("--select", action="store_true")
+    mode.add_argument("--budget", action="store_true")
     p.add_argument("--check", action="store_true")
     p.add_argument("--verify-inputs", action="store_true")
     a = p.parse_args()
     if a.dir is None:
-        a.dir = SELECT if a.select else WALK if a.walk else DEFAULT
+        a.dir = BUDGET if a.budget else SELECT if a.select else WALK if a.walk else DEFAULT
     with (a.dir / "unified.csv").open(newline="") as f:
-        result = render(f, complete=True, verify_inputs=a.verify_inputs, walk=a.walk, select=a.select)
-    dst = a.dir / "summary.csv"
-    if a.check:
-        require(dst.read_text() == result, "stale report")
-    else:
-        dst.write_text(result)
+        result = render(f, complete=True, verify_inputs=a.verify_inputs, walk=a.walk,
+                        select=a.select, budget=a.budget)
+    artifacts = {"summary.csv": result}
+    if a.select or a.budget:
+        artifacts["distribution.csv"] = distribution(result, a.budget)
+    for name, text in artifacts.items():
+        dst = a.dir / name
+        if a.check:
+            require(dst.read_text() == text, f"stale report {name}")
+        else:
+            dst.write_text(text)
 
 
 if __name__ == "__main__":

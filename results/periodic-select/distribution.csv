@@ -1,0 +1,15 @@
+sample,suite,method,inputs,instructions,work_limit_B,median,p90,maximum,worst,below_fixed,wide_inputs,below_wide,first_below_wide
+initial,all,choose,144,20221153,2464,1.009250,1.031450,1.755932,independent-16,26,120,28,20
+initial,all,zero,144,55367296,0,1.007957,2.637134,9.434759,independent-11,5,120,16,9
+initial,extended,choose,24,1830773,608,1.014662,1.049680,1.369460,extended-16,0,0,0,0
+initial,extended,zero,24,5467998,0,1.004937,1.026154,1.049680,extended-15,0,0,0,0
+initial,independent,choose,24,1209890,1600,1.010641,1.144530,1.755932,independent-16,0,24,9,7
+initial,independent,zero,24,6266218,0,1.020608,5.783462,9.434759,independent-11,0,24,3,2
+initial,mixed,choose,24,13020067,928,0.957571,1.024686,1.141468,mixed-03,20,24,2,0
+initial,mixed,zero,24,32046010,0,1.444135,2.412158,2.516792,mixed-15,4,24,0,0
+initial,ratios,choose,24,802913,1568,1.013489,1.033675,1.181566,ratios-03,0,24,14,11
+initial,ratios,zero,24,2479895,0,1.017469,4.220955,4.542083,ratios-13,0,24,11,6
+initial,shortcycle,choose,24,1836824,1632,1.003215,1.014111,1.015395,shortcycle-18,6,24,1,1
+initial,shortcycle,zero,24,6232236,0,1.001736,1.006024,1.006784,shortcycle-18,1,24,0,0
+initial,uneven,choose,24,1520686,2464,1.006915,1.095267,1.593528,uneven-15,0,24,2,1
+initial,uneven,zero,24,2874939,0,1.009230,2.677394,3.329710,uneven-02,0,24,2,1

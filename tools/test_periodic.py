@@ -96,3 +96,30 @@ class PeriodicTests(unittest.TestCase):
                         self.assertIn(z[field], avail)
                         self.assertEqual(int(rec[z[field]]["mul"]), fastest)
                         self.assertAlmostEqual(float(z["mul_over_"+field]), int(z["mul"])/fastest)
+
+    def test_revised_budget(self):
+        path = report.BUDGET
+        with (path / "unified.csv").open() as f:
+            rows = list(csv.DictReader(f))
+            self.assertEqual(len(rows), 1968)
+            self.assertEqual(sum(int(r["m"])*int(r["n"]) for r in rows), 10704)
+            f.seek(0)
+            result = report.render(f, complete=True, budget=True)
+        self.assertEqual(result, (path / "summary.csv").read_text())
+        for folder, budget in ((path, True), (report.SELECT, False)):
+            distribution = report.distribution((folder / "summary.csv").read_text(), budget)
+            self.assertEqual(distribution, (folder / "distribution.csv").read_text())
+        with (report.SELECT / "unified.csv").open() as f:
+            fixed = {r["case"]: (r["inputs"], r["answers"]) for r in csv.DictReader(f)}
+        known = {value[0] for value in fixed.values()}
+        new = set()
+        for r in rows:
+            if r["suite"].startswith("test-"):
+                self.assertNotIn(r["inputs"], known)
+                new.add(r["inputs"])
+            else:
+                self.assertEqual(fixed[r["case"]], (r["inputs"], r["answers"]))
+            if r["method"] in ("zero", "original"):
+                self.assertEqual(r["work_B"], "0")
+                self.assertEqual(r["work_read_B"], "0")
+        self.assertEqual(len(new), 144)
