@@ -1,8 +1,9 @@
 package blockdot
 
 import (
-	"fmatrix/colpair"
 	"math"
+
+	"fmatrix/colpair"
 )
 
 // Shared stores the same two signed weights per 32-bit record as Near.
@@ -40,20 +41,29 @@ func PackShared(src []int8, m, k int, order colpair.Order) (*Shared, error) {
 		row := src[i*k : (i+1)*k]
 		for h := range g {
 			segment := p.Pairs[h*pairEntries : min((h+1)*pairEntries, len(p.Pairs))]
-			for j, t := range segment {
-				w := uint32(uint8(row[t.First]))
-				if t.Second >= 0 {
-					w |= uint32(uint8(row[t.Second])) << 8
-				}
-				if w != 0 {
-					a.items[n] = uint32(j)<<18 | w
-					n++
-				}
-			}
+			n += emitShared(a.items[n:], row, segment)
 			a.ends[i*g+h] = uint32(n)
 		}
 	}
+	if n != len(a.items) {
+		panic("blockdot: inconsistent shared count")
+	}
 	return a, nil
+}
+
+func scalarShared(dst []uint32, row []int8, pairs []colpair.Pair, offset int) int {
+	n := 0
+	for j, t := range pairs {
+		w := uint32(uint8(row[t.First]))
+		if t.Second >= 0 {
+			w |= uint32(uint8(row[t.Second])) << 8
+		}
+		if w != 0 {
+			dst[n] = uint32(offset+j)<<18 | w
+			n++
+		}
+	}
+	return n
 }
 
 // Right gathers the changing input into a table shared by every row.

@@ -105,9 +105,6 @@ func sharedMasks() bool {
 	x := region[int8](workAddr+1<<19, k)
 	dst := region[int32](outputAddr, m)
 	clear(a)
-	for j := range x {
-		x[j] = 1
-	}
 	for i := range m {
 		for j := range k {
 			if i&(1<<j) != 0 {
@@ -121,12 +118,20 @@ func sharedMasks() bool {
 		return false
 	}
 	buf := region[uint32](workAddr, q.WorkLen())
-	if q.Right(x, buf) != nil || q.Mul(dst, buf) != nil {
-		return false
-	}
-	for i, v := range dst {
-		if v != int32(int8(i))+int32(int8(i>>8)) {
+	// Recover each half independently, so no different pair of support
+	// masks can produce the same pair of expected dot products.
+	for half := range 2 {
+		clear(x)
+		for j := range 8 {
+			x[half*8+j] = 1
+		}
+		if q.Right(x, buf) != nil || q.Mul(dst, buf) != nil {
 			return false
+		}
+		for i, v := range dst {
+			if v != int32(int8(i>>(8*half))) {
+				return false
+			}
 		}
 	}
 	return true

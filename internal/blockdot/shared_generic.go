@@ -7,3 +7,7 @@ import "fmatrix/colpair"
 func orderedPairs(x []int8, pairs []colpair.Pair, buf []uint32) {
 	scalarOrdered(x, pairs, buf)
 }
+
+func emitShared(dst []uint32, row []int8, pairs []colpair.Pair) int {
+	return scalarShared(dst, row, pairs, 0)
+}
