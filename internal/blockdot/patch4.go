@@ -7,9 +7,9 @@ import (
 	"fmatrix/rowspan"
 )
 
-// Patch4 allows the same row segment to contain one dense range
-// and a list of position-bearing records outside it. Only those
-// segments pay for one additional count.
+// Patch4 stores dense ranges and a list of position-bearing records
+// outside them. The extra words for a segment, in order, are a count
+// if mixed and a gap/length pair if it contains a second dense range.
 type Patch4 struct {
 	Slice4
 	outside []uint32
@@ -18,8 +18,19 @@ type Patch4 struct {
 const mixedFlag uint32 = 1 << 30
 const positionMask uint32 = (sliceSlots - 1) << 16
 
-func (p *Patch4) Bytes() int         { return p.Slice4.Bytes() + 4*len(p.outside) }
-func (p *Patch4) MixedSegments() int { return len(p.outside) }
+func (p *Patch4) Bytes() int { return p.Slice4.Bytes() + 4*len(p.outside) }
+
+func (p *Patch4) SecondSegments() int {
+	count := 0
+	for _, d := range p.desc {
+		if d&denseFlag != 0 {
+			count += int(d & 1)
+		}
+	}
+	return count
+}
+
+func (p *Patch4) MixedSegments() int { return len(p.outside) - p.SecondSegments() }
 
 // For natural order a partial last group of four input bytes may touch
 // both pair slots, even if there are only two input bytes.
@@ -212,10 +223,6 @@ func (a *Patch4) Mul4(dst []int32, buf []uint32) error {
 	if len(a.outside) == 0 {
 		return a.Slice4.Mul4(dst, buf)
 	}
-	if len(a.desc) == a.m {
-		a.single(dst, buf)
-		return nil
-	}
 	s, w, t := 0, 0, 0
 	g := len(a.desc) / a.m
 	for i := range a.m {
@@ -232,6 +239,7 @@ func (a *Patch4) Mul4(dst []int32, buf []uint32) error {
 				s += n
 			} else {
 				first := int((d & positionMask) >> 16)
+				n += n & 1
 				row := a.dense[w : w+2*n]
 				if d&mixedFlag == 0 {
 					v = densePanel(row, panel[4*first:])
@@ -242,37 +250,20 @@ func (a *Patch4) Mul4(dst []int32, buf []uint32) error {
 					s += r
 				}
 				w += 2 * n
+				if d&1 != 0 {
+					second := a.outside[t]
+					t++
+					start := first + n + int(second>>20)
+					length := int(uint16(second))
+					v.add(densePanel(a.dense[w:w+2*length], panel[4*start:]))
+					w += 2 * length
+				}
 			}
 			sums.add(v)
 		}
 		sums.put(dst, i)
 	}
 	return nil
-}
-
-// A single right segment needs no per-row partial sums. In particular
-// a mixed row calls patchPanel just once, storing only its final result.
-func (a *Patch4) single(dst []int32, buf []uint32) {
-	s, w, t := 0, 0, 0
-	for i, d := range a.desc {
-		n := int(uint16(d))
-		if d&denseFlag == 0 {
-			offsetPanel(a.sparse[s:s+n], buf, false).put(dst, i)
-			s += n
-			continue
-		}
-		first := int((d & positionMask) >> 16)
-		row := a.dense[w : w+2*n]
-		if d&mixedFlag == 0 {
-			densePanel(row, buf[4*first:]).put(dst, i)
-		} else {
-			r := int(a.outside[t])
-			patchPanel(row, a.sparse[s:s+r], buf, first).put(dst, i)
-			t++
-			s += r
-		}
-		w += 2 * n
-	}
 }
 
 func scalarPatchPanel(row []int8, items, buf []uint32, first int) lanes {
