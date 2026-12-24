@@ -14,6 +14,16 @@ type anchor struct {
 // False means the shortcut is inapplicable or the given runs are invalid.
 // A caller with valid runs can always fall back to TwoScan.AddRun.
 func Separated(width, alignment int, runs []Run, objective Objective) (Double, bool) {
+	return separated(width, alignment, runs, objective, true)
+}
+
+// SeparatedOne applies the same shortcut to at most one dense range.
+func SeparatedOne(width, alignment int, runs []Run, objective Objective) (Choice, bool) {
+	v, ok := separated(width, alignment, runs, objective, false)
+	return v.oneChoice(), ok
+}
+
+func separated(width, alignment int, runs []Run, objective Objective, two bool) (Double, bool) {
 	if width < 1 || width > MaxWidth || alignment < 1 || alignment > 2 || objective > Bytes {
 		return Double{}, false
 	}
@@ -47,7 +57,7 @@ func Separated(width, alignment int, runs []Run, objective Objective) (Double, b
 		total += r.End - r.Start
 		prev = r
 	}
-	best := fullOptions(runs, total, alignment, objective)
+	best := fullOptions(runs, total, alignment, objective, two)
 	if n == 0 {
 		return best, true
 	}
@@ -73,6 +83,9 @@ func Separated(width, alignment int, runs []Run, objective Objective) (Double, b
 				continue
 			}
 			best.consider(v, window{}, total, objective)
+			if !two {
+				continue
+			}
 			for _, w := range first {
 				if w.length > 0 {
 					best.consider(w, v, total, objective)
@@ -86,13 +99,16 @@ func Separated(width, alignment int, runs []Run, objective Objective) (Double, b
 // fullOptions also includes the all-indexed row. A two-range cover
 // cannot win unless rounding the two parts separately saves a block.
 // If so their rounded intervals fit without overlap.
-func fullOptions(runs []Run, total, step int, obj Objective) Double {
+func fullOptions(runs []Run, total, step int, obj Objective, two bool) Double {
 	best := singleChoice(price(0, 0, total))
 	mask := step - 1
 	first := runs[0].Start &^ mask
 	end := (runs[len(runs)-1].End + mask) &^ mask
 	size := (end - first + 7) &^ 7
 	best.consider(window{max(0, end-size), size, total}, window{}, total, obj)
+	if !two {
+		return best
+	}
 	for j := 1; j < len(runs); j++ {
 		u := (runs[j-1].End + mask) &^ mask
 		v := runs[j].Start &^ mask

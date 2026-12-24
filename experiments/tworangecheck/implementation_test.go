@@ -7,7 +7,7 @@ import (
 	"fmatrix/rowspan"
 )
 
-func checkImplementation(t *testing.T, width, step int, mask uint64, bytesFirst bool, want key) {
+func checkImplementation(t *testing.T, width, step int, mask uint64, bytesFirst bool, want, wantOld key) {
 	objective := rowspan.Loops
 	if bytesFirst {
 		objective = rowspan.Bytes
@@ -49,6 +49,21 @@ func checkImplementation(t *testing.T, width, step int, mask uint64, bytesFirst 
 	fromBits, err := rowspan.SelectMask(width, step, words[:(width+31)/32], objective)
 	if err != nil || fromBits != q {
 		t.Fatalf("width=%d step=%d mask=%#x bytesFirst=%t filtered=%+v scan=%+v error=%v", width, step, mask, bytesFirst, fromBits, q, err)
+	}
+	one, err := rowspan.SelectOneMask(width, step, words[:(width+31)/32], objective)
+	old, e := rowspan.Select(width, step, indices[:n], objective)
+	short := key{one.Cost, one.Payload, 0, one.Length, one.Start, one.Length, 0, one.Exceptions}
+	if one.Length > 0 {
+		short[2] = 1
+	}
+	if bytesFirst {
+		short[0], short[1] = short[1], short[0]
+	}
+	if err != nil || e != nil || one != old || short != wantOld {
+		t.Fatalf("width=%d step=%d mask=%#x bytesFirst=%t one=%+v old=%+v", width, step, mask, bytesFirst, one, old)
+	}
+	if v, ok := rowspan.SeparatedOne(width, step, runs[:countRuns], objective); ok && v != old {
+		t.Fatalf("width=%d step=%d mask=%#x bytesFirst=%t one shortcut=%+v old=%+v", width, step, mask, bytesFirst, v, old)
 	}
 	count := 0
 	if q.Length != 0 {

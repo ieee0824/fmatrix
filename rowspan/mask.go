@@ -11,7 +11,23 @@ func SelectMask(width, alignment int, mask []uint32, objective Objective) (Doubl
 		width&31 != 0 && mask[len(mask)-1]>>uint(width&31) != 0 {
 		return Double{}, ErrInput
 	}
-	return s.solveMask(width, alignment, mask, objective), nil
+	return s.one.solveMask(&s, width, alignment, mask, objective), nil
+}
+
+// SelectOneMask uses the same endpoint filters as SelectMask while
+// solving the one-range problem. It does not allocate the second frontier.
+func SelectOneMask(width, alignment int, mask []uint32, objective Objective) (Choice, error) {
+	var a Scan
+	if a.Start(width, alignment, objective) != nil || len(mask) != (width+31)/32 ||
+		width&31 != 0 && mask[len(mask)-1]>>uint(width&31) != 0 {
+		return Choice{}, ErrInput
+	}
+	v := a.solveMask(nil, width, alignment, mask, objective)
+	return v.oneChoice(), nil
+}
+
+func (v Double) oneChoice() Choice {
+	return Choice{v.Start, v.Length, v.Exceptions, v.Payload, v.Cost}
 }
 
 // Return all 16 bits straddling the cut at x (eight on each side)
@@ -35,7 +51,7 @@ func neighborhood(mask []uint32, x int) uint32 {
 	return w
 }
 
-func (s *TwoScan) solveMask(width, step int, mask []uint32, obj Objective) Double {
+func (a *Scan) solveMask(s *TwoScan, width, step int, mask []uint32, obj Objective) Double {
 	first, last, total := width, 0, 0
 	for j, w := range mask {
 		if w != 0 {
@@ -69,7 +85,7 @@ func (s *TwoScan) solveMask(width, step int, mask []uint32, obj Objective) Doubl
 		for x := base; x < limit; x += step {
 			before := w & 255
 			after := (w >> 8) & 255
-			if after&cell != 0 {
+			if s != nil && after&cell != 0 {
 				// Consecutive nonempty aligned cells need no split.
 				// For a genuine gap compare the shortest cover of
 				// the occupied prefix and suffix (including padding).
@@ -87,21 +103,24 @@ func (s *TwoScan) solveMask(width, step int, mask []uint32, obj Objective) Doubl
 			// except when the range starts at zero.
 			prior := before >> uint(8-step)
 			if x >= 8 && (prior != 0 || x&7 == 0) && after != 255 && bits.OnesCount8(uint8(before)) >= q {
-				s.maskEnd(x, p, classes)
+				a.maskEnd(s, x, p, classes)
 			}
 			// A full cell immediately before a mixed range also
 			// permits that left shift. Close before opening at x.
 			if x+8 <= pad && prior != cell && bits.OnesCount8(uint8(after)) >= q {
-				s.maskStart(x, p, classes)
+				a.maskStart(s, x, p, classes)
 			}
 			p += bits.OnesCount8(uint8(after & cell))
 			w >>= uint(step)
 		}
 	}
 	for i := 0; i <= classes; i++ {
-		v := s.one.best[i]
+		v := a.best[i]
 		if v.length != 0 {
 			best.consider(v, window{}, total, obj)
+		}
+		if s == nil {
+			continue
 		}
 		r := s.closed[i]
 		if r.length != 0 {
@@ -116,8 +135,7 @@ func (s *TwoScan) solveMask(width, step int, mask []uint32, obj Objective) Doubl
 // Cost differences only need exact loop remainders in a class.
 // With bytes first a tie in 16*d+4*e implies that e is a multiple
 // of four anyway. In that case classMask is zero, combining all four.
-func (s *TwoScan) maskStart(x, p, classMask int) {
-	a := &s.one
+func (a *Scan) maskStart(s *TwoScan, x, p, classMask int) {
 	q, g := x&7, x/8
 	t := p & classMask
 	old := &a.marks[q][t]
@@ -125,6 +143,9 @@ func (s *TwoScan) maskStart(x, p, classMask int) {
 	if a.seen[q]&(1<<t) == 0 || a.better(16*d+4*e, 54*d+38*(e/4), d) {
 		a.seen[q] |= 1 << t
 		*old = mark{x, p}
+	}
+	if s == nil {
+		return
 	}
 	for i := 0; i <= classMask; i++ {
 		v := a.best[i]
@@ -135,8 +156,7 @@ func (s *TwoScan) maskStart(x, p, classMask int) {
 	}
 }
 
-func (s *TwoScan) maskEnd(x, p, classMask int) {
-	a := &s.one
+func (a *Scan) maskEnd(s *TwoScan, x, p, classMask int) {
 	q, g := x&7, x/8
 	seen := a.seen[q]
 	for i := 0; i <= classMask; i++ {
@@ -152,6 +172,9 @@ func (s *TwoScan) maskEnd(x, p, classMask int) {
 			if b.length == 0 || a.better(16*d+4*e, 54*d+38*(e/4), tie) {
 				*b = window{m.start, n, c}
 			}
+		}
+		if s == nil {
+			continue
 		}
 		v := s.open[q][i]
 		if v.length != 0 {

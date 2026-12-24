@@ -170,7 +170,7 @@ func check(t *testing.T, width int, mask uint64) {
 	for _, step := range []int{1, 2} {
 		for _, bytesFirst := range []bool{false, true} {
 			best, old := enumerate(width, step, mask, bytesFirst)
-			checkImplementation(t, width, step, mask, bytesFirst, best)
+			checkImplementation(t, width, step, mask, bytesFirst, best, old)
 			for _, skip := range []bool{false, true} {
 				got := scan(width, step, mask, bytesFirst, skip)
 				if got != best || less(old, got) {
