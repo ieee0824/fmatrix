@@ -74,3 +74,25 @@ class PeriodicTests(unittest.TestCase):
             self.assertEqual((order["cycles"], order["left_step"], order["right_step"]),
                              (size, size, size*sign))
             self.assertEqual(order["boundary_cost"], size*48)
+
+    def test_selector(self):
+        path = report.SELECT
+        with (path / "unified.csv").open() as f:
+            rows = list(csv.DictReader(f))
+            self.assertEqual(len(rows), 840)
+            self.assertEqual(sum(int(r["m"])*int(r["n"]) for r in rows), 4584)
+            f.seek(0)
+            buf = report.render(f, complete=True, select=True)
+        self.assertEqual((path / "summary.csv").read_text(), buf)
+        self.assertFalse(any(int(r["work_B"]) for r in rows if r["method"] == "zero"))
+        outputs = list(csv.DictReader(io.StringIO(buf)))
+        for sample in cases.SELECT_SUITES:
+            for p in cases.selection_examples(sample):
+                rec = {r["method"]: r for r in outputs if r["case"] == p.name}
+                for field, avail in [("best", ["walk", "sweep", "pairs"]),
+                                     ("best_zero", ["walk", "pairs"])]:
+                    fastest = min(int(rec[v]["mul"]) for v in avail)
+                    for z in rec.values():
+                        self.assertIn(z[field], avail)
+                        self.assertEqual(int(rec[z[field]]["mul"]), fastest)
+                        self.assertAlmostEqual(float(z["mul_over_"+field]), int(z["mul"])/fastest)

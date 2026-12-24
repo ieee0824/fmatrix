@@ -19,6 +19,8 @@ DEFAULT = Path(__file__).resolve().parents[2] / "results" / "periodic"
 TOTALS = dict(zip(cases.SUITES, (17, 6, 11, 14, 10, 10, 15, 17), strict=True))
 WALK = DEFAULT.parent / "periodic-walk"
 WALK_TOTALS = dict(TOTALS, directions=15, weights=10, splits=14)
+SELECT = DEFAULT.parent / "periodic-select"
+SELECT_TOTALS = dict.fromkeys(cases.SELECT_SUITES, 24)
 
 
 def cuts(v):
@@ -46,8 +48,8 @@ def memory(p, verify):
     a, b = [cuts(t) for t in p.x], [cuts(t) for t in p.y]
     data = 32*(m+n)+8*(sum(a)+sum(b))
     work = 32*(1+max(a)+max(b)) if max(a) and max(b) else 0
-    for name in ("pairs", "ordered", "sweep", "walk"):
-        sizes[name] = data, data+96, work if name == "sweep" else 0
+    for name in ("pairs", "ordered", "sweep", "walk", "choose", "zero"):
+        sizes[name] = data, data+96, work if name in ("sweep", "choose") else 0
     return sizes
 
 
@@ -115,7 +117,8 @@ def validate(r):
         require(not r["work_read_B"], "unexpected scratch reads")
 
 
-def read(stream, walk=False):
+def read(stream, walk=False, select=False):
+    totals = SELECT_TOTALS if select else WALK_TOTALS if walk else TOTALS
     groups = defaultdict(dict)
     inp = csv.DictReader(stream)
     require(inp.fieldnames == run.META+run.DETAIL, "wrong run table")
@@ -125,7 +128,7 @@ def read(stream, walk=False):
             for field in r.keys()-{"suite", "case", "inputs", "answers", "method"}:
                 require(r[field].isascii() and r[field].isdecimal(), "expected integer")
                 r[field] = int(r[field])
-            require(r["suite"] in (WALK_TOTALS if walk else TOTALS) and r["method"] in cases.METHODS, "unknown job")
+            require(r["suite"] in totals and r["method"] in cases.METHODS, "unknown job")
             require(all(re.fullmatch("[0-9a-f]{64}", r[z]) for z in ("inputs", "answers")), "digest")
             validate(r)
             group = groups[r["suite"], r["case"]]
@@ -137,12 +140,12 @@ def read(stream, walk=False):
     return groups
 
 
-def render(stream, complete=False, verify_inputs=False, walk=False):
-    groups = read(stream, walk)
-    totals = WALK_TOTALS if walk else TOTALS
+def render(stream, complete=False, verify_inputs=False, walk=False, select=False):
+    groups = read(stream, walk, select)
+    totals = SELECT_TOTALS if select else WALK_TOTALS if walk else TOTALS
     if complete:
         require(Counter(s for s, _ in groups) == totals, "missing inputs")
-    examples = cases.walk_examples if walk else cases.examples
+    examples = cases.selection_examples if select else cases.walk_examples if walk else cases.examples
     expected = {(s, p.name): p for s in totals for p in examples(s)}
     out = io.StringIO()
     writer = None
@@ -156,7 +159,7 @@ def render(stream, complete=False, verify_inputs=False, walk=False):
             require(run.encode(key[0], p)[1] == meta, f"replay failed for {key}")
         sizes = memory(p, verify_inputs)
         require((meta["m"], meta["n"], meta["k"]) == (len(p.x), len(p.y), p.k), "problem size")
-        if walk:
+        if walk or select:
             meta.update(common_order(p))
         for method in p.methods:
             r = group[method]
@@ -167,7 +170,12 @@ def render(stream, complete=False, verify_inputs=False, walk=False):
             data = dict(meta, method=method, retained_B=r["retained_B"], work_B=r["work_B"],
                         prepare=r["prep_insns"], mul=r["insns"], first=r["prep_insns"]+r["insns"],
                         bcc=r["bcc"], cold_B=counts(r)["cold_B"])
-            for baseline in (("wide", "rle", "pairs", "sweep") if walk else ("wide", "rle", "pairs")):
+            if select:
+                for label, options in (("best", ("pairs","sweep","walk")), ("best_zero", ("pairs","walk"))):
+                    value,name = min((group[o]["insns"],o) for o in options)
+                    data[label] = name
+                    data["mul_over_"+label] = f"{r['insns']/value:.8f}"
+            for baseline in (("wide", "rle", "pairs", "sweep") if walk or select else ("wide", "rle", "pairs")):
                 if baseline in group:
                     v = group[baseline]
                     data[baseline+"_over_mul"] = f"{v['insns']/r['insns']:.6f}"
@@ -184,14 +192,16 @@ def render(stream, complete=False, verify_inputs=False, walk=False):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dir", type=Path)
-    p.add_argument("--walk", action="store_true")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--walk", action="store_true")
+    mode.add_argument("--select", action="store_true")
     p.add_argument("--check", action="store_true")
     p.add_argument("--verify-inputs", action="store_true")
     a = p.parse_args()
     if a.dir is None:
-        a.dir = WALK if a.walk else DEFAULT
+        a.dir = SELECT if a.select else WALK if a.walk else DEFAULT
     with (a.dir / "unified.csv").open(newline="") as f:
-        result = render(f, complete=True, verify_inputs=a.verify_inputs, walk=a.walk)
+        result = render(f, complete=True, verify_inputs=a.verify_inputs, walk=a.walk, select=a.select)
     dst = a.dir / "summary.csv"
     if a.check:
         require(dst.read_text() == result, "stale report")
