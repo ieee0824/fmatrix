@@ -130,3 +130,58 @@ class IndexedLayoutTests(unittest.TestCase):
                 stream.seek(0)
                 with self.assertRaises(ValueError):
                     report.render(stream, indexed=True)
+
+
+class BitmapLayoutTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with (report.MASKED / "unified.csv").open() as src:
+            cls.buffer = report.render(src, complete=True, bitmap=True)
+            src.seek(0)
+            cls.raw = [r for r in csv.DictReader(src) if r["case"] == "boundary-004097"]
+        cls.rows = list(csv.DictReader(io.StringIO(cls.buffer)))
+
+    def test_complete(self):
+        self.assertEqual((report.MASKED / "summary.csv").read_text(), self.buffer)
+        self.assertEqual(len(self.rows), 472)
+        self.assertEqual(sum(int(r["m"]) for r in self.rows), 88704)
+        self.assertEqual(len({(r["suite"], r["case"]) for r in self.rows}), 68)
+
+    def test_occupied(self):
+        for p in inputs.problems("boundaries"):
+            _, meta = p.encode(True, True)
+            independent = {(j//p.k, (j%p.k)//2048) for j, a in enumerate(p.left) if a}
+            self.assertEqual(len(independent), meta["occupied"])
+            row = next(r for r in self.rows if r["case"] == p.name)
+            self.assertEqual(int(row["occupied"]), meta["occupied"])
+
+    def test_width_cost(self):
+        narrow = {r["case"]: r for r in self.rows if r["layout"] == "blocks4"}
+        for r in self.rows:
+            if r["layout"] != "blocks8" or r["case"] not in narrow:
+                continue
+            a = narrow[r["case"]]
+            u = int(a["nonflat"])+int(a["constant"])
+            h = int(a["occupied"])
+            if u:
+                self.assertEqual(int(a["mul_insns"])-int(r["mul_insns"]), 3*u+10*h+1)
+                self.assertEqual(int(r["retained_B"])-int(a["retained_B"]), 32*u+3)
+                self.assertLess(int(r["fresh_insns"]), int(a["fresh_insns"]))
+            else:
+                self.assertEqual(int(a["work_B"]), 0)
+                self.assertEqual(r["fresh_insns"], a["fresh_insns"])
+
+    def test_mutations(self):
+        for field in ("occupied", "signed", "constant", "bcc", "insns", "work_read_B", "work_B",
+                      "arena_B", "retained_B"):
+            with self.subTest(field=field):
+                rows = [r.copy() for r in self.raw]
+                for row in rows:
+                    if field == "occupied" or (row["layout"] == "blocks8" and row["phase"] == "mul"):
+                        row[field] = str(int(row[field])+1)
+                stream = io.StringIO()
+                w = csv.DictWriter(stream, list(rows[0]))
+                w.writeheader()
+                w.writerows(rows)
+                stream.seek(0)
+                self.assertRaises(ValueError, report.render, stream, bitmap=True)
