@@ -100,3 +100,47 @@ class ARMCSRTests(unittest.TestCase):
                 w.writerows(records)
                 stream.seek(0)
                 self.assertRaises(ValueError, report.render, stream, csr=True)
+
+
+class NearTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with (report.NEAR / "unified.csv").open() as src:
+            cls.buf = report.render(src, complete=True, near=True)
+            src.seek(0)
+            cls.raw = [r for r in csv.DictReader(src) if r["case"] == "mnist-4"]
+        cls.rows = list(csv.DictReader(io.StringIO(cls.buf)))
+
+    def test_complete(self):
+        self.assertEqual((report.NEAR / "summary.csv").read_text(), self.buf)
+        self.assertEqual(len(self.rows), 789)
+        self.assertEqual(sum(int(r["m"]) for r in self.rows), 170948)
+        self.assertEqual(len({(r["suite"], r["case"]) for r in self.rows}), 72)
+
+    def test_distance(self):
+        rows = [r for r in self.rows if r["suite"] == "distance" and r["layout"].startswith("near")]
+        self.assertEqual(len({r["answer"] for r in rows}), 1)
+        self.assertEqual(len({r["inputs"] for r in rows}), 8)
+        for r in rows:
+            d = int(r["case"].split("-")[-1])
+            n, radius = int(r["nnz"]), int(r["radius"])
+            self.assertEqual(int(r["records"]), n//2 if d <= radius else n)
+            self.assertEqual(int(r["work_B"]), 4*2048*radius)
+        for r in inputs.RADII:
+            for d in (1, 3, 8, 16):
+                p = inputs.distance(2, d)
+                self.assertEqual(inputs.matching(p, r).records, 128 if d <= r else 256)
+
+    def test_mutations(self):
+        for field in report.PAIR + ["work_B", "retained_B", "work_read_B", "insns", "bcc"]:
+            with self.subTest(field=field):
+                records = [r.copy() for r in self.raw]
+                for row in records:
+                    if row["layout"] == "near-1" and (field in report.PAIR or row["phase"] == "mul"):
+                        row[field] = str(1+int(row[field]))
+                stream = io.StringIO()
+                writer = csv.DictWriter(stream, list(records[0]))
+                writer.writeheader()
+                writer.writerows(records)
+                stream.seek(0)
+                self.assertRaises(ValueError, report.render, stream, near=True)
