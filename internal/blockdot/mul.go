@@ -15,8 +15,13 @@ func (a *Matrix) Right(x []int8, buf []uint32) error {
 	if a == nil || a.blocks == 0 || len(x) != a.k || len(buf) < a.WorkLen() {
 		return ErrShape
 	}
-	pairs := buf[:32*a.blocks]
-	for b := 0; b < a.blocks; b++ {
+	pairsAndSums(x, buf, a.blocks, a.dm != 0)
+	return nil
+}
+
+func pairsAndSums(x []int8, buf []uint32, blocks int, sums bool) {
+	pairs := buf[:32*blocks]
+	for b := 0; b < blocks; b++ {
 		block := pairs[b*32 : (b+1)*32]
 		n := min(Width, len(x))
 		vals := x[:n]
@@ -33,12 +38,11 @@ func (a *Matrix) Right(x []int8, buf []uint32) error {
 			block[n/2] = uint32(uint16(int16(vals[n-1])))
 			sum += int32(vals[n-1])
 		}
-		if a.dm != 0 {
-			buf[32*a.blocks+b] = uint32(sum)
+		if sums {
+			buf[32*blocks+b] = uint32(sum)
 		}
 		x = x[n:]
 	}
-	return nil
 }
 
 // Mul overwrites dst using the right operand prepared by Right.

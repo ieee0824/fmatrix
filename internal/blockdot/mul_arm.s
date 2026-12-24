@@ -100,3 +100,42 @@ bytes:
 	BNE bytes
 	MOVW R5, ret+12(FP)
 	RET
+
+// Two counted streams. A nonzero constant has a tag but no payload.
+// R6 indexes both the array of sums and the 128-byte vector blocks.
+#define APPLYTAG \
+	MOVW.P 4(R1), R11; \
+	MOVW R11>>16, R6; \
+	MOVW R6<<2(R3), R12; \
+	WORD $0xe1055c8b
+
+TEXT ·rowIndex(SB),NOSPLIT,$4-20
+	MOVW a+0(FP), R0
+	MOVW tags+4(FP), R1
+	MOVW sums+12(FP), R3
+	MOVW.P 4(R1), R4
+	MOVW $0, R5
+	MOVW R4<<16, R7
+	MOVW R7>>16, R7
+	CMP $0, R7
+	BEQ testlive
+constant:
+	APPLYTAG
+	SUB.S $1, R7
+	BNE constant
+testlive:
+	MOVW R4>>16, R4
+	CMP $0, R4
+	BEQ finish
+	MOVW $0x000f000f, R14
+live:
+	APPLYTAG
+	MOVW right+8(FP), R7
+	ADD R6<<7, R7, R2
+	TERMS
+	ADD $32, R0
+	SUB.S $1, R4
+	BNE live
+finish:
+	MOVW R5, ret+16(FP)
+	RET

@@ -32,3 +32,17 @@ func product(a *Matrix, dst []int32, work []uint32, skip bool) {
 		tag += a.blocks * a.dm
 	}
 }
+
+//go:noescape
+func rowIndex(a, tags, right, sums *uint32) int32
+
+func indexProduct(a *Indexed, dst []int32, buf []uint32) {
+	at, pos := a.x, 0
+	sums := &buf[32*a.blocks]
+	for i := range dst {
+		dst[i] = rowIndex(&a.payload[at], &a.tags[pos], &buf[0], sums)
+		count := a.tags[pos]
+		at += 8 * int(count>>16)
+		pos += 1 + int(uint16(count)) + int(count>>16)
+	}
+}

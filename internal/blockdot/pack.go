@@ -108,6 +108,14 @@ func Pack(src []int8, m, k int, layout Layout, offset int) (*Matrix, error) {
 // Interleave pairs so the low and high halfwords supply consecutive
 // vector entries. A shift by 0,4,8 or 12 and one mask extract a pair.
 func packBlock(dst []uint32, src []int8) (uint32, error) {
+	tag, err := describe(src)
+	if err == nil && tag&active != 0 {
+		putBlock(dst, src, int8(tag))
+	}
+	return tag, err
+}
+
+func describe(src []int8) (uint32, error) {
 	lo, hi := src[0], src[0]
 	for _, v := range src[1:] {
 		lo, hi = min(lo, v), max(hi, v)
@@ -119,11 +127,14 @@ func packBlock(dst []uint32, src []int8) (uint32, error) {
 	if int(hi)-int(lo) > 15 {
 		return 0, ErrSpan
 	}
+	return tag | active, nil
+}
+
+func putBlock(dst []uint32, src []int8, lo int8) {
 	for i, v := range src {
 		shift := uint((i&1)*16 + (i>>1&3)*4)
 		dst[i>>3] |= uint32(v-lo) << shift
 	}
-	return tag | active, nil
 }
 
 // SXTB16, with and without an 8-bit rotation, extracts adjacent pairs.
