@@ -55,9 +55,10 @@ def encode(suite, p):
     return header+dense+patterns+raw, meta
 
 
-def series(suite, walk=False):
+def series(suite, walk=False, select=False):
     packet, tests = bytearray(32), []
-    for p in (cases.walk_examples(suite) if walk else cases.examples(suite)):
+    examples = cases.selection_examples if select else cases.walk_examples if walk else cases.examples
+    for p in examples(suite):
         body, meta = encode(suite, p)
         packet += body
         tests.append((meta, p.methods))
@@ -104,13 +105,16 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("suites", nargs="*")
     p.add_argument("--timeout", type=float, default=1800)
-    p.add_argument("--walk", action="store_true")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--walk", action="store_true")
+    mode.add_argument("--select", action="store_true")
     args = p.parse_args()
     directory, markers = probe.build()
     writer = csv.DictWriter(sys.stdout, META+DETAIL, lineterminator="\n")
     writer.writeheader()
-    for suite in args.suites or (cases.WALK_SUITES if args.walk else cases.SUITES):
-        packet, tests = series(suite, args.walk)
+    suites = cases.SELECT_SUITES if args.select else cases.WALK_SUITES if args.walk else cases.SUITES
+    for suite in args.suites or suites:
+        packet, tests = series(suite, args.walk, args.select)
         first, second = (run(directory, markers, f"{suite}-{int(rev)}", packet,
                              tests, rev, args.timeout) for rev in (False, True))
         if first != second:

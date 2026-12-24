@@ -15,6 +15,8 @@ const (
 	periodicOrdered
 	periodicSweep
 	periodicWalk
+	periodicChoose
+	periodicZero
 	periodicMethods
 	periodicMagic = 0x31445250 // PRD1
 )
@@ -102,7 +104,7 @@ func (j *periodicJob) run(id int, dst []int64) bool {
 			return false
 		}
 		retained = uint32(a.Bytes() + b.Bytes())
-		if id == periodicSweep {
+		if id == periodicSweep || id == periodicChoose {
 			if p.WorkLen() > wire.MaxWork/32-1 {
 				return false
 			}
@@ -136,13 +138,17 @@ func (j *periodicJob) run(id int, dst []int64) bool {
 		start()
 		err = p.MulSweep(dst, work[:len(work):len(work)])
 		end()
-		if work[:cap(work)][len(work)] != (cyclic.RunEvent{}) {
-			return false
-		}
 	case periodicWalk:
 		start()
 		err = p.MulWalk(dst)
 		end()
+	case periodicChoose, periodicZero:
+		start()
+		err = p.MulAuto(dst, work[:len(work):len(work)])
+		end()
+	}
+	if work != nil && work[:cap(work)][len(work)] != (cyclic.RunEvent{}) {
+		return false
 	}
 	if err != nil || before != allocated() {
 		return false

@@ -8,7 +8,8 @@ import struct
 
 MAX = 2**31-1
 SUITES = ("limits", "shapes", "steps", "widths", "fold", "skew", "counts", "long")
-METHODS = ("wide", "rle", "pairs", "ordered", "sweep", "walk")
+METHODS = ("wide", "rle", "pairs", "ordered", "sweep", "walk", "choose", "zero")
+SELECT_SUITES = ("independent", "ratios", "uneven", "mixed", "shortcycle", "extended")
 WALK_SUITES = SUITES + ("directions", "weights", "splits")
 
 
@@ -199,3 +200,49 @@ def walk_examples(suite):
                 yield Problem(f"split-{g:03}-{sign}", k, [x], [t], WIDE+("walk",))
     else:
         raise ValueError(suite)
+
+
+def selection_examples(suite):
+    """Independent cases, generated after the rule in
+    experiments/2026-12-24-run-selection.md was fixed.
+    """
+    rng = random.Random(51239427+SELECT_SUITES.index(suite))
+    periods = (43, 124, 243, 773, 1500, 3105, 8191, 16381, 65521, 99879)
+    for i in range(24):
+        k = rng.choice(periods)
+        methods = WIDE+("walk", "choose", "zero")
+        if suite == "independent":
+            x = [make(rng, k, rng.randint(2, 28))]
+            y = [make(rng, k, rng.randint(2, 28))]
+        elif suite == "ratios":
+            k = rng.choice((773, 8191, 16381, 65521))
+            c, e = rng.randint(1, 25), rng.randint(1, 25)*rng.choice((-1, 1))
+            a = unit(rng, k)
+            x = [make(rng, k, rng.randint(2, 28), a)]
+            y = [make(rng, k, rng.randint(2, 28), a*e*pow(c, -1, k) % k)]
+        elif suite == "uneven":
+            x = [make(rng, k, rng.randint(2, 5))]
+            y = [make(rng, k, rng.randint(28, 75))]
+            if i % 2:
+                x, y = y, x
+        elif suite == "mixed":
+            k = rng.choice((240, 576, 2040, 4093, 8208, 12289))
+            x = [make(rng, k, rng.randint(2, 15)) for _ in range(4)]
+            y = [make(rng, k, rng.randint(2, 15)) for _ in range(6)]
+            y[0] = Pattern(x[0].step, y[0].offset, y[0].runs)
+            y[1] = Pattern(-x[1].step, y[1].offset, y[1].runs)
+            y[2] = Pattern(5*x[2].step, y[2].offset, y[2].runs)
+        elif suite == "shortcycle":
+            d = rng.choice((1, 3, 6, 11, 20, 48, 112, 243, 500))
+            p, q = rng.choice(((5, 6), (7, 11), (3, 8), (4, 5)))
+            k = p*q*d
+            x = [make(rng, d*p, rng.randint(2, 28)) for _ in range(2)]
+            y = [make(rng, d*q, rng.randint(2, 28)) for _ in range(2)]
+        elif suite == "extended":
+            k = rng.choice((2**20+7, 2**24+1, 3**16, 2**30+3, MAX-2))
+            methods = methods[1:]
+            x = [make(rng, k, rng.randint(2, 10))]
+            y = [make(rng, k, rng.randint(2, 10))]
+        else:
+            raise ValueError(suite)
+        yield Problem(f"{suite}-{i:02}", k, x, y, methods)
