@@ -26,3 +26,7 @@ func bitmapProduct(a *Bitmap, dst []int32, buf []uint32) { portableBitmap(a, dst
 func productBand(a *Bands, dst []int32, x []int8, buf, indices []uint32, w, at int) {
 	portableBand(a, dst, x, buf, indices, w, at)
 }
+
+func countNonzero(src []int8) int          { return scalarNonzero(src) }
+func emitCSR(dst []uint32, src []int8) int { return scalarEmit(dst, src, 0) }
+func csrRow(row []uint32, x []int8) int32  { return scalarCSR(row, x) }
