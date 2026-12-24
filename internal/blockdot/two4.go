@@ -23,7 +23,12 @@ func (a *slotMask) fill(row []int8, pairs []colpair.Pair) (width, step int) {
 		return len(pairs), 1
 	}
 	width = naturalSlots(len(row))
-	clear(a[:(width+31)/32])
+	naturalMask(a[:(width+31)/32], row)
+	return width, 2
+}
+
+func scalarMask(dst []uint32, row []int8) {
+	clear(dst)
 	for i := 0; i < len(row); i += 4 {
 		b := uint32(0)
 		if row[i] != 0 || i+2 < len(row) && row[i+2] != 0 {
@@ -32,9 +37,8 @@ func (a *slotMask) fill(row []int8, pairs []colpair.Pair) (width, step int) {
 		if i+1 < len(row) && row[i+1] != 0 || i+3 < len(row) && row[i+3] != 0 {
 			b |= 2
 		}
-		a[i/64] |= b << uint((i/2)&31)
+		dst[i/64] |= b << uint((i/2)&31)
 	}
-	return width, 2
 }
 
 // Find a transition to the opposite bit, skipping whole words.

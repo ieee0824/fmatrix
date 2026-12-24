@@ -66,3 +66,41 @@ func TestPackTwo4(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestSlotMask(t *testing.T) {
+	rng := rand.New(rand.NewPCG(106, 138))
+	for off := range 4 {
+		for k := 1; k <= 257; k++ {
+			row := make([]int8, k+off+32)
+			a := row[off : off+k]
+			for j := range row {
+				row[j] = 55
+			}
+			for j := range a {
+				if rng.IntN(5) < 3 {
+					a[j] = 0
+				} else {
+					a[j] = int8(rng.Uint32())
+				}
+			}
+			var got slotMask
+			for j := range got {
+				got[j] = 0xaaaaaaaa
+			}
+			width, step := got.fill(a, nil)
+			if step != 2 || width != naturalSlots(k) {
+				t.Fatal(step, width)
+			}
+			for j := range 32 * ((width + 31) / 32) {
+				v := 2*(j&^1) + (j & 1)
+				nonempty := v < k && a[v] != 0 || v+2 < k && a[v+2] != 0
+				if (got[j/32]>>uint(j&31)&1 != 0) != nonempty {
+					t.Fatal(off, k, j)
+				}
+			}
+			if got[(width+31)/32] != 0xaaaaaaaa {
+				t.Fatal("overrun")
+			}
+		}
+	}
+}

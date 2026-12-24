@@ -126,3 +126,41 @@ done:
 	MOVW R0>>2, R0
 	MOVW R0, ret+12(FP)
 	RET
+
+// Pack both occupied slots of a four-byte word using conditional
+// instructions. R14 holds the partial mask, R3 selects even lanes.
+#define MASK2(r,a,b) \
+	TST R3, r; \
+	ORR.NE a, R14; \
+	BIC.S R3, r, r; \
+	ORR.NE b, R14
+
+TEXT ·mask64(SB),NOSPLIT,$4-12
+	MOVW src+0(FP), R0
+	MOVW dst+4(FP), R1
+	MOVW groups+8(FP), R2
+	MOVW $0x00ff00ff, R3
+mask:
+	MOVW $0, R14
+	MOVM.IA.W (R0), [R4-R9,R11,R12]
+	MASK2(R4, $1, $2)
+	MASK2(R5, $4, $8)
+	MASK2(R6, $16, $32)
+	MASK2(R7, $64, $128)
+	MASK2(R8, $256, $512)
+	MASK2(R9, $1024, $2048)
+	MASK2(R11, $4096, $8192)
+	MASK2(R12, $16384, $32768)
+	MOVM.IA.W (R0), [R4-R9,R11,R12]
+	MASK2(R4, $65536, $131072)
+	MASK2(R5, $262144, $524288)
+	MASK2(R6, $1048576, $2097152)
+	MASK2(R7, $4194304, $8388608)
+	MASK2(R8, $16777216, $33554432)
+	MASK2(R9, $67108864, $134217728)
+	MASK2(R11, $268435456, $536870912)
+	MASK2(R12, $1073741824, $0x80000000)
+	MOVW.P R14, 4(R1)
+	SUB.S $1, R2
+	BNE mask
+	RET
