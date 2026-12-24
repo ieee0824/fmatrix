@@ -39,29 +39,19 @@ count:
 	CMP $0, R4; \
 	WORD $0x16844813; \
 	WORD $0x14814004; \
-	ADD $1, R3
+	ADD SLOT_STEP, R3
 
-TEXT ·emit8(SB),NOSPLIT|NOFRAME,$0-16
-	MOVW src+4(FP), R0
-	MOVW dst+0(FP), R1
-	MOVW groups+8(FP), R2
-	MOVW $0, R3
-emit:
-	EMIT
-	EMIT
-	EMIT
-	EMIT
-	EMIT
-	EMIT
-	EMIT
-	EMIT
-	SUB.S $1, R2
-	BNE emit
-	MOVW dst+0(FP), R0
-	SUB R0, R1
-	MOVW R1>>2, R1
-	MOVW R1, ret+12(FP)
-	RET
+#define EMITTER ·emit8
+#define SLOT_STEP $1
+#include "emit_csr_arm.h"
+#undef EMITTER
+#undef SLOT_STEP
+
+#define EMITTER ·emit8Panel
+#define SLOT_STEP $8
+#include "emit_csr_arm.h"
+#undef EMITTER
+#undef SLOT_STEP
 
 // Three instructions per item in each group of eight. The upper
 // halfword is the unsigned position, and SMLABB reads the lower one.

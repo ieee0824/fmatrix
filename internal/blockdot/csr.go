@@ -16,10 +16,11 @@ func (a *CSR) Nonzeros() int { return len(a.items) }
 
 // PackCSR consumes arbitrary signed bytes and retains no reference to src.
 func PackCSR(src []int8, m, k int) (*CSR, error) {
-	return packCSRLimit(src, m, k, csrWidth)
+	return packCSRShift(src, m, k, rawCSRShift)
 }
 
-func packCSRLimit(src []int8, m, k, width int) (*CSR, error) {
+func packCSRShift(src []int8, m, k int, shift uint) (*CSR, error) {
+	width := 1 << (32 - shift)
 	if m <= 0 || k <= 0 || k > math.MaxInt32/(128*128) || len(src)/k != m || len(src)%k != 0 ||
 		width <= 0 || width > csrWidth || uint64(len(src)) > math.MaxUint32 || m > (math.MaxInt/4)/(k+1+(k-1)/width) {
 		return nil, ErrShape
@@ -33,7 +34,7 @@ func packCSRLimit(src []int8, m, k, width int) (*CSR, error) {
 		for j := range g {
 			part := row[j*width : min(k, (j+1)*width)]
 			if pos < len(a.items) {
-				pos += emitCSR(a.items[pos:], part)
+				pos += emitCSR(a.items[pos:], part, shift)
 			}
 			a.ends[i*g+j] = uint32(pos)
 		}
@@ -51,11 +52,11 @@ func scalarNonzero(src []int8) int {
 	return n
 }
 
-func scalarEmit(dst []uint32, src []int8, origin int) int {
+func scalarEmit(dst []uint32, src []int8, origin int, shift uint) int {
 	n := 0
 	for j, v := range src {
 		if v != 0 {
-			dst[n] = uint32(uint16(int16(v))) | uint32(j+origin)<<16
+			dst[n] = uint32(uint16(int16(v))) | uint32(j+origin)<<shift
 			n++
 		}
 	}

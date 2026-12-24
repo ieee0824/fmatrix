@@ -63,6 +63,16 @@ const (
 )
 const segmentWords = 1 << 14
 
+// Number of low bits skipped when writing the relative table slot.
+// E.g. for four dual products a slot occupies 16 bytes, so j<<20
+// encodes (16*j)<<16. A segment never addresses more than 64 KiB.
+const (
+	rawCSRShift    = 16
+	rawPairShift   = 18
+	panelCSRShift  = 19
+	panelPairShift = 20
+)
+
 type Offset4 struct {
 	m, k, work, extra int
 	near              *Near
@@ -81,10 +91,9 @@ func PackOffset4(src []int8, m, k int, kind OffsetKind) (*Offset4, error) {
 		return nil, ErrShape
 	}
 	a := &Offset4{m: m, k: k}
-	shift := 2
 	switch kind {
 	case OffsetCSR:
-		p, err := packCSRLimit(src, m, k, segmentWords/2)
+		p, err := packCSRShift(src, m, k, panelCSRShift)
 		if err != nil {
 			return nil, err
 		}
@@ -92,9 +101,8 @@ func PackOffset4(src []int8, m, k int, kind OffsetKind) (*Offset4, error) {
 		if len(p.items) > 0 {
 			a.work = 2 * k
 		}
-		shift = 3
 	case OffsetNear1, OffsetNear2:
-		p, err := packNearLimit(src, m, k, int(kind), segmentWords/4)
+		p, err := packNearShift(src, m, k, int(kind), panelPairShift)
 		if err != nil {
 			return nil, err
 		}
@@ -104,14 +112,11 @@ func PackOffset4(src []int8, m, k int, kind OffsetKind) (*Offset4, error) {
 		if err != nil {
 			return nil, ErrShape
 		}
-		p := packSharedLimit(src, m, k, plan, segmentWords/4)
+		p := packSharedShift(src, m, k, plan, panelPairShift)
 		a.ends, a.items, a.shared, a.work = p.ends, p.items, p, p.WorkLen4()
 		a.extra = 8 * len(p.pairs)
 	default:
 		return nil, ErrShape
-	}
-	for i, w := range a.items {
-		a.items[i] = w&65535 | (w&0xffff0000)<<shift
 	}
 	return a, nil
 }

@@ -38,10 +38,11 @@ func PackShared(src []int8, m, k int, order colpair.Order) (*Shared, error) {
 }
 
 func packSharedPlan(src []int8, m, k int, p colpair.Plan) *Shared {
-	return packSharedLimit(src, m, k, p, pairEntries)
+	return packSharedShift(src, m, k, p, rawPairShift)
 }
 
-func packSharedLimit(src []int8, m, k int, p colpair.Plan, limit int) *Shared {
+func packSharedShift(src []int8, m, k int, p colpair.Plan, shift uint) *Shared {
+	limit := 1 << (32 - shift)
 	a := &Shared{m: m, k: k, pairs: p.Pairs}
 	if p.Active == 0 {
 		return a
@@ -54,7 +55,7 @@ func packSharedLimit(src []int8, m, k int, p colpair.Plan, limit int) *Shared {
 		row := src[i*k : (i+1)*k]
 		for h := range g {
 			segment := p.Pairs[h*limit : min((h+1)*limit, len(p.Pairs))]
-			n += emitShared(a.items[n:], row, segment)
+			n += emitShared(a.items[n:], row, segment, shift)
 			a.ends[i*g+h] = uint32(n)
 		}
 	}
@@ -64,7 +65,7 @@ func packSharedLimit(src []int8, m, k int, p colpair.Plan, limit int) *Shared {
 	return a
 }
 
-func scalarShared(dst []uint32, row []int8, pairs []colpair.Pair, offset int) int {
+func scalarShared(dst []uint32, row []int8, pairs []colpair.Pair, offset int, shift uint) int {
 	n := 0
 	for j, t := range pairs {
 		w := uint32(uint8(row[t.First]))
@@ -72,7 +73,7 @@ func scalarShared(dst []uint32, row []int8, pairs []colpair.Pair, offset int) in
 			w |= uint32(uint8(row[t.Second])) << 8
 		}
 		if w != 0 {
-			dst[n] = uint32(offset+j)<<18 | w
+			dst[n] = uint32(offset+j)<<shift | w
 			n++
 		}
 	}

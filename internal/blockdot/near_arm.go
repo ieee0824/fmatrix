@@ -42,12 +42,21 @@ func nearCount(src []int8, r int) int {
 	return portableNearCount(src, r)
 }
 
-func nearEmit(dst []uint32, src []int8, r int) {
+//go:noescape
+func emitClosePanel(dst *uint32, src *int8, n, radius int) int
+
+func nearEmit(dst []uint32, src []int8, r int, shift uint) {
 	if alignedClose(src) && len(dst) > 0 {
-		if emitClose(&dst[0], &src[0], len(src), r) != len(dst) {
+		var n int
+		if shift == panelPairShift {
+			n = emitClosePanel(&dst[0], &src[0], len(src), r)
+		} else {
+			n = emitClose(&dst[0], &src[0], len(src), r)
+		}
+		if n != len(dst) {
 			panic("blockdot: inconsistent near count")
 		}
 		return
 	}
-	portableNearEmit(dst, src, r)
+	portableNearEmit(dst, src, r, shift)
 }

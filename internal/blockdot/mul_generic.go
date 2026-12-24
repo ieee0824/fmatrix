@@ -27,12 +27,12 @@ func productBand(a *Bands, dst []int32, x []int8, buf, indices []uint32, w, at i
 	portableBand(a, dst, x, buf, indices, w, at)
 }
 
-func countNonzero(src []int8) int          { return scalarNonzero(src) }
-func emitCSR(dst []uint32, src []int8) int { return scalarEmit(dst, src, 0) }
-func csrRow(row []uint32, x []int8) int32  { return scalarCSR(row, x) }
+func countNonzero(src []int8) int                      { return scalarNonzero(src) }
+func emitCSR(dst []uint32, src []int8, shift uint) int { return scalarEmit(dst, src, 0, shift) }
+func csrRow(row []uint32, x []int8) int32              { return scalarCSR(row, x) }
 
 func nearPairs(x, y []int8, dst []uint32) { scalarPairs(x, y, dst) }
 func nearRow(items, buf []uint32) int32   { return scalarNear(items, buf) }
 
-func nearCount(src []int8, r int) int          { return portableNearCount(src, r) }
-func nearEmit(dst []uint32, src []int8, r int) { portableNearEmit(dst, src, r) }
+func nearCount(src []int8, r int) int                      { return portableNearCount(src, r) }
+func nearEmit(dst []uint32, src []int8, r int, shift uint) { portableNearEmit(dst, src, r, shift) }

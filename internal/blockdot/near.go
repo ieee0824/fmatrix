@@ -24,10 +24,11 @@ func (a *Near) WorkLen() int {
 // can be matched greedily whenever their distance is allowed. A segment
 // holds at most 16384 right pair entries, so its byte offsets fit in 16 bits.
 func PackNear(src []int8, m, k, radius int) (*Near, error) {
-	return packNearLimit(src, m, k, radius, pairEntries)
+	return packNearShift(src, m, k, radius, rawPairShift)
 }
 
-func packNearLimit(src []int8, m, k, radius, limit int) (*Near, error) {
+func packNearShift(src []int8, m, k, radius int, shift uint) (*Near, error) {
+	limit := 1 << (32 - shift)
 	if m <= 0 || k <= 0 || k > math.MaxInt32/(128*128) || len(src)/k != m || len(src)%k != 0 ||
 		radius <= 0 || radius > limit || limit > pairEntries || uint64(len(src)) > math.MaxUint32 || k > math.MaxInt/4/radius {
 		return nil, ErrShape
@@ -56,7 +57,7 @@ func packNearLimit(src []int8, m, k, radius, limit int) (*Near, error) {
 			hi := int(a.ends[i*g+j])
 			if hi != lo {
 				part := row[j*span : min((j+1)*span, k)]
-				nearEmit(a.items[lo:hi], part, radius)
+				nearEmit(a.items[lo:hi], part, radius, shift)
 			}
 			lo = hi
 		}
@@ -80,17 +81,17 @@ func portableNearCount(src []int8, r int) int {
 	return n
 }
 
-func portableNearEmit(dst []uint32, src []int8, r int) {
+func portableNearEmit(dst []uint32, src []int8, r int, shift uint) {
 	last, n := -r-1, 0
 	for i, v := range src {
 		if v == 0 {
 			continue
 		}
 		if i-last <= r {
-			dst[n-1] += uint32((i-last-1)*len(src))<<18 | uint32(uint8(v))<<8
+			dst[n-1] += uint32((i-last-1)*len(src))<<shift | uint32(uint8(v))<<8
 			last = -r - 1
 		} else {
-			dst[n] = uint32(i)<<18 | uint32(uint8(v))
+			dst[n] = uint32(i)<<shift | uint32(uint8(v))
 			last = i
 			n++
 		}

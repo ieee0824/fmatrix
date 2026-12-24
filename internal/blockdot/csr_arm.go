@@ -22,13 +22,20 @@ func countNonzero(src []int8) int {
 	return scalarNonzero(src[:before]) + count32(&src[before], n) + scalarNonzero(src[before+32*n:])
 }
 
-func emitCSR(dst []uint32, src []int8) int {
+//go:noescape
+func emit8Panel(dst *uint32, src *int8, groups int) int
+
+func emitCSR(dst []uint32, src []int8, shift uint) int {
 	n := len(src) / 8
 	at := 0
 	if n != 0 {
-		at = emit8(&dst[0], &src[0], n)
+		if shift == panelCSRShift {
+			at = emit8Panel(&dst[0], &src[0], n)
+		} else {
+			at = emit8(&dst[0], &src[0], n)
+		}
 	}
-	return at + scalarEmit(dst[at:], src[8*n:], 8*n)
+	return at + scalarEmit(dst[at:], src[8*n:], 8*n, shift)
 }
 
 func csrRow(row []uint32, x []int8) int32 {

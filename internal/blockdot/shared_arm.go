@@ -22,7 +22,10 @@ func orderedPairs(x []int8, pairs []colpair.Pair, buf []uint32) {
 //go:noescape
 func emitPairs(dst *uint32, row *int8, pairs *colpair.Pair, n, offset int) int
 
-func emitShared(dst []uint32, row []int8, pairs []colpair.Pair) int {
+//go:noescape
+func emitPairsPanel(dst *uint32, row *int8, pairs *colpair.Pair, n, offset int) int
+
+func emitShared(dst []uint32, row []int8, pairs []colpair.Pair, shift uint) int {
 	end := len(pairs)
 	if end > 0 && pairs[end-1].Second < 0 {
 		end--
@@ -35,8 +38,12 @@ func emitShared(dst []uint32, row []int8, pairs []colpair.Pair) int {
 		if n == 0 {
 			break
 		}
-		used += emitPairs(&dst[used], &row[0], &pairs[at], n, at)
+		if shift == panelPairShift {
+			used += emitPairsPanel(&dst[used], &row[0], &pairs[at], n, at)
+		} else {
+			used += emitPairs(&dst[used], &row[0], &pairs[at], n, at)
+		}
 		at += 4 * n
 	}
-	return used + scalarShared(dst[used:], row, pairs[at:], at)
+	return used + scalarShared(dst[used:], row, pairs[at:], at, shift)
 }

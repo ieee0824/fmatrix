@@ -25,7 +25,7 @@ func PackFork(src []int8, m, k int, order colpair.Order, cost colpair.Cost) (*Sh
 	n := 0
 	for i := range m {
 		row := src[i*k : (i+1)*k]
-		n += emitShared(a.items[n:], row, a.pairs[:t])
+		n += emitShared(a.items[n:], row, a.pairs[:t], rawPairShift)
 		x, y := uint32(uint8(row[f.First])), uint32(uint8(row[f.Last]))
 		w := uint32(uint8(row[f.Center])) << 8
 		if x != 0 || y == 0 {

@@ -133,7 +133,7 @@ countnext:
 	CMP R2, R7; \
 	BLS hit; \
 	SUB R6, R4, R11; \
-	ORR R11<<18, R9; \
+	ORR R11<<SLOT_SHIFT, R9; \
 	MOVW.P R9, 4(R8); \
 	MOVW R6, R3; \
 	B next
@@ -141,45 +141,19 @@ countnext:
 	SUB $1, R7; \
 	MUL R4, R7, R11; \
 	MOVW -4(R8), R12; \
-	ADD R11<<18, R12; \
+	ADD R11<<SLOT_SHIFT, R12; \
 	ORR R9<<8, R12; \
 	MOVW R12, -4(R8); \
 	MOVW $-1, R3
 
-TEXT ·emitClose(SB),NOSPLIT|NOFRAME,$0-20
-	MOVW src+4(FP), R0
-	MOVW n+8(FP), R1
-	MOVW radius+12(FP), R2
-	MOVW $-1, R3
-	MOVW R1, R4
-	MOVW dst+0(FP), R8
-sendword:
-	MOVW.P 4(R0), R5
-	CMP $0, R5
-	BEQ sendnext
-	CLOSE($0,hit0,send1)
-hit0:
-	MATCH
-send1:
-	MOVW R5>>8, R5
-	CLOSE($1,hit1,send2)
-hit1:
-	MATCH
-send2:
-	MOVW R5>>8, R5
-	CLOSE($2,hit2,send3)
-hit2:
-	MATCH
-send3:
-	MOVW R5>>8, R5
-	CLOSE($3,hit3,sendnext)
-hit3:
-	MATCH
-sendnext:
-	SUB.S $4, R1
-	BNE sendword
-	MOVW dst+0(FP), R0
-	SUB R0, R8
-	MOVW R8>>2, R8
-	MOVW R8, ret+16(FP)
-	RET
+#define EMITTER ·emitClose
+#define SLOT_SHIFT 18
+#include "emit_near_arm.h"
+#undef EMITTER
+#undef SLOT_SHIFT
+
+#define EMITTER ·emitClosePanel
+#define SLOT_SHIFT 20
+#include "emit_near_arm.h"
+#undef EMITTER
+#undef SLOT_SHIFT
