@@ -397,6 +397,9 @@ func cases() bool {
 	if header[0] == profileMagic {
 		return profileCases(header)
 	}
+	if header[0] == panel4Magic {
+		return panel4Cases(header)
+	}
 	if header[0] == layoutMagic || header[0] == indexedMagic {
 		return layoutCases(header)
 	}
