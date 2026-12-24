@@ -43,3 +43,7 @@ func (p Plan) MulTwoSums(dst []int64) error { return p.multiply(dst, twoSums) }
 
 // MulRectangles always counts boundary pairs, even when a merge is possible.
 func (p RunPlan) MulRectangles(dst []int64) error { return p.multiply(dst, rectangle) }
+
+// MulOriginalZero is the first selector applied with no available
+// scratch. Keep it beside MulAuto to measure both on one guest build.
+func (p RunPlan) MulOriginalZero(dst []int64) error { return p.multiplyAuto(dst, nil, true) }

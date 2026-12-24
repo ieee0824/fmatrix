@@ -80,3 +80,33 @@ func TestRunMemoryBudget(t *testing.T) {
 		t.Fatal(err, calls)
 	}
 }
+
+func TestChooseWithoutWork(t *testing.T) {
+	rng := rand.New(rand.NewPCG(3764, 821659))
+	for h := 0; h < 50000; h++ {
+		d := uint32(2) + rng.Uint32N((1<<31)-2)
+		a := uint32(1) + rng.Uint32N(d-1)
+		m, step, depth := d, a, uint64(0)
+		for {
+			depth++
+			if step > m/2 {
+				step = m - step
+			}
+			if step <= 1 {
+				break
+			}
+			m, step = step, m%step
+		}
+		p := rng.Uint64N(1<<62) + 1
+		cost := rng.Uint64N(1<<62) + 1
+		// Divide first to make an overflow-free reference including
+		// shapes too large to allocate during tests.
+		want := (2*cost-1)/(3*depth) < p
+		if got := preferWalk(cost, p, d, a); got != want {
+			t.Fatal(h, d, a, depth, p, cost, got, want)
+		}
+	}
+	if !preferWalk(3, 1, 5, 2) || preferWalk(4, 1, 5, 2) {
+		t.Fatal("tie")
+	}
+}
