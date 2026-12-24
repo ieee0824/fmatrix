@@ -94,6 +94,9 @@ func layoutCases(header []uint32) bool {
 }
 
 func layoutProduct(a, b []int8, want []int32, code uint32) bool {
+	if code >= nearMode {
+		return nearProduct(a, b, want, code-nearMode)
+	}
 	if code >= bandMode {
 		return bandProduct(a, b, want, code-bandMode)
 	}

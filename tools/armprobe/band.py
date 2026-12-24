@@ -15,15 +15,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("suites", nargs="*")
     parser.add_argument("--timeout", type=float, default=1800)
-    parser.add_argument("--csr", action="store_true")
+    methods = parser.add_mutually_exclusive_group()
+    methods.add_argument("--csr", action="store_true")
+    methods.add_argument("--near", action="store_true")
     args = parser.parse_args()
     directory, markers = probe.build()
     writer = None
-    for suite in args.suites or (inputs.CSR_SUITES if args.csr else inputs.SUITES):
-        packet, tests, shapes = inputs.series(suite, args.csr)
+    for suite in args.suites or (inputs.NEAR_SUITES if args.near else
+                                inputs.CSR_SUITES if args.csr else inputs.SUITES):
+        packet, tests, shapes = inputs.series(suite, args.csr, args.near)
 
         def describe(code, meta, size):
-            return inputs.configuration(code, meta, shapes, size[5])
+            return inputs.configuration(code, meta, shapes, size[5], args.near)
 
         a, b = (layout.run(directory, markers, f"{suite}-{int(rev)}", packet, tests,
                           rev, args.timeout, describe) for rev in (False, True))

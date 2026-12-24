@@ -14,6 +14,10 @@ MODES = ("optimal", "all", "4", "16", "64")
 SUITES = ("tails", "permutation", "groups", "unrelated", "density", "images", "rectangle")
 CSR_SUITES = SUITES + ("partials", "csr_edges")
 CSR_META = ["segments", "nonempty", "octets", "tail_items"]
+NEAR = 3 << 14
+NEAR_SUITES = ("tails", "distance", "amortize", "permutation", "groups", "density",
+               "images", "partials", "rectangle", "csr_edges")
+RADII = (1, 2, 4, 8)
 CONTROLS = (7, cases.MASK_START, cases.MASK_START+1, cases.MASK_START+3)
 BLOCK = 64
 
@@ -26,6 +30,33 @@ class Geometry:
     peak: int
     zeros: int
     empty_rows: int
+
+
+@dataclass(frozen=True)
+class PairCounts:
+    radius: int = 0
+    records: int = 0
+    pieces: int = 0
+    occupied_pieces: int = 0
+    full_eights: int = 0
+    leftovers: int = 0
+
+
+def matching(p, radius):
+    """Independent prefix DP for the path of consecutive nonzero positions."""
+    span = 16384//radius
+    counts = []
+    for i in range(p.m):
+        row = p.left[i*p.k:(i+1)*p.k]
+        for start in range(0, len(row), span):
+            prev, older, best = -2*radius, 0, 0
+            for j, value in enumerate(row[start:start+span]):
+                if value:
+                    older, best = best, min(best+1, older+1) if j-prev <= radius else best+1
+                    prev = j
+            counts.append(best)
+    return PairCounts(radius, sum(counts), len(counts), sum(n > 0 for n in counts),
+                      sum(n//8 for n in counts), sum(n % 8 for n in counts))
 
 
 def price(signed):
@@ -73,7 +104,12 @@ def reference(rows, mode, signed):
                     sum(h for w, h in pieces if not w))
 
 
-def methods(signed, csr=False):
+def methods(signed, csr=False, near=False):
+    if near:
+        controls = (7, cases.MASK_START+1, cases.MASK_START+4, BAND)
+        if signed:
+            controls += (6, cases.MASK_START+2, BAND+1)
+        return controls + tuple(NEAR+r for r in RADII)
     controls = CONTROLS + ((6, cases.MASK_START+2) if signed else ())
     if csr:
         controls += (cases.MASK_START+4,)
@@ -84,8 +120,17 @@ def geom(c, rows):
     return reference(rows, MODES[(c-BAND)//2], bool(c & 1))
 
 
-def configuration(c, meta, shapes, arena):
-    if c < BAND:
+def configuration(c, meta, shapes, arena, near=False):
+    pairs = PairCounts()
+    if c >= NEAR:
+        pairs = shapes[meta["case"], c]
+        g = Geometry(0, 0, 0, 0, 0, 0)
+        retained = 4*(pairs.pieces+pairs.records)
+        alloc = 40+layout.rounded(4*pairs.pieces)+layout.rounded(4*pairs.records)
+        work = meta["k"]*4*pairs.radius if pairs.records else 0
+        size = (retained, work, pairs.records, 0, 0xffffffff, alloc)
+        conf = dict(layout=f"near-{c-NEAR}", skip=1, offset=0, right_offset=0)
+    elif c < BAND:
         conf, size = layout.configuration(c, meta)
         g = Geometry(0, 0, 0, 0, 0, 0)
     else:
@@ -99,6 +144,8 @@ def configuration(c, meta, shapes, arena):
         conf = dict(layout=("band4-" if narrow else "band8-")+MODES[(c-BAND)//2],
                     skip=1, offset=0, right_offset=0)
     conf.update(g.__dict__)
+    if near:
+        conf.update(pairs.__dict__)
     return conf, size
 
 
@@ -120,8 +167,27 @@ def locally_shared(height, noise=0, m=192, k=2048):
     return cases.Problem(f"group-{height:03}-swap-{noise:03}", m, k, a, x)
 
 
+def distance(m, d):
+    """Change the separation of the two terms, keeping the exact product."""
+    k = 2048
+    rng = random.Random(503991+m)
+    x = [rng.randrange(-128, 128) for _ in range(k)]
+    a = [0]*(m*k)
+    for j in range(0, k, 32):
+        x[j+1], x[j+d] = x[j+d], x[j+1]
+    for j in range(0, m*k, 32):
+        a[j], a[j+d] = rng.randrange(-7, 8) or -8, rng.randrange(-7, 8) or -8
+    return cases.Problem(f"pairs-{m:04}-{d:02}", m, k, a, x)
+
+
 def problems(suite):
-    if suite == "csr_edges":
+    if suite == "distance":
+        for d in (1, 2, 3, 4, 5, 8, 9, 16):
+            yield distance(256, d)
+    elif suite == "amortize":
+        for m in (1, 4, 16, 64, 128, 256, 512, 1024):
+            yield distance(m, 2)
+    elif suite == "csr_edges":
         for k in (7, 8, 9, 31, 32, 33, 65535, 65536, 65537, 131071):
             p = cases.full(19, k)
             p.name = f"csr-{k:06}"
@@ -159,10 +225,11 @@ def problems(suite):
         yield from cases.problems(suite)
 
 
-def series(suite, csr=False):
+def series(suite, csr=False, near=False):
+    csr = csr or near
     packet, tests, shapes = bytearray(32), [], {}
     for p in problems(suite):
-        p.codes = methods(int(min(p.left) >= -8 and max(p.left) <= 7), csr)
+        p.codes = methods(int(min(p.left) >= -8 and max(p.left) <= 7), csr, near)
         encoded, meta = p.encode(True, True)
         rows = occupancy(p)
         if csr:
@@ -171,10 +238,14 @@ def series(suite, csr=False):
             meta.update(segments=len(counts), nonempty=sum(bool(n) for n in counts),
                         octets=sum(n//8 for n in counts), tail_items=sum(n % 8 for n in counts))
         for c in p.codes:
-            if c >= BAND:
+            if c >= NEAR:
+                shapes[p.name, c] = matching(p, c-NEAR)
+            elif c >= BAND:
                 shapes[p.name, c] = geom(c, rows)
         tests.append((dict(suite=suite, **meta), p.codes))
         packet += encoded
+    if suite == "distance" and len({(r["answer"], r["nnz"]) for r, _ in tests}) != 1:
+        raise ValueError("distance changed the product")
     if len(packet) > 96 << 20:
         raise ValueError("packet too large")
     struct.pack_into("<4I", packet, 0, cases.INDEX_MAGIC, len(packet), len(tests), 0)
