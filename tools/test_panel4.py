@@ -77,3 +77,44 @@ class PanelTests(unittest.TestCase):
             stream.seek(0)
             with self.assertRaisesRegex(ValueError, "invalid extra segment count"):
                 pr.render(stream, offsets=True)
+
+class PanelCostTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from armprobe import panel_cost
+        cls.cost = panel_cost
+        cls.before = panel_cost.read(pr.OFFSETS)
+        cls.after = panel_cost.read(panel_cost.FUSED)
+
+    def test_replay(self):
+        with (self.cost.FUSED/"unified.csv").open() as stream:
+            out = pr.render(stream, complete=True, offsets=True)
+        self.assertEqual(out, (self.cost.FUSED/"summary.csv").read_text())
+        for path, buf in self.cost.compare(self.before, self.after).items():
+            self.assertEqual(buf, (self.cost.FUSED/path).read_text())
+
+    def test_envelope(self):
+        # Check ties, parallel lines, noninteger crossings, very long horizons.
+        import random
+        rng = random.Random(4489)
+        for _ in range(77):
+            prices = {str(i): (rng.randrange(80), rng.randrange(17)) for i in range(14)}
+            spans = list(self.cost.intervals(prices))
+            self.assertEqual(spans[0][0], 1)
+            self.assertEqual(spans[-1][1], 0)
+            for n in range(1, 90):
+                best = min(prices, key=lambda x: (prices[x][0]+n*prices[x][1], prices[x][1], x))
+                got = [x for lo, hi, x in spans if lo <= n and (not hi or n <= hi)]
+                self.assertEqual(got, [best])
+        prices = {"a": (1, 10), "b": (2**60+1, 9), "c": (1, 10)}
+        self.assertEqual(list(self.cost.intervals(prices)), [(1, 2**60-1, "a"), (2**60, 0, "b")])
+
+    def test_changed_counters(self):
+        from copy import deepcopy
+        key = ("images", "mnist-4")
+        before = {key: self.before[key]}
+        for phase, field in (("left", "arena_read_B"), ("fresh", "insns"), ("mul", "bcc"),
+                             ("right", "loads"), ("left", "retained_B")):
+            after = {key: deepcopy(self.after[key])}
+            after[key]["four-index"][phase, 0][field] += 1
+            self.assertRaises(ValueError, self.cost.compare, before, after)

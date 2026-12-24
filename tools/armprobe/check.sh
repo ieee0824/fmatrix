@@ -58,6 +58,8 @@ audit_summary fork_report $verify
 audit_summary tail_report $verify
 audit_summary panel4_report $verify
 audit_summary panel4_report --offsets $verify
+audit_summary panel4_report --offsets --dir results/panel4-fused $verify
+audit_summary panel_cost
 audit_summary radius_report $verify
 audit_summary radius_report --compact $verify
 audit_summary periodic_report $verify
