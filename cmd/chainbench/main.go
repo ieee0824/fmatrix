@@ -1,0 +1,64 @@
+// Command chainbench times exact PMM1 products on one locked OS thread.
+package main
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+
+	"fmatrix/internal/single"
+)
+
+func main() {
+	input := flag.String("input", "", "single aligned PMM1 file")
+	mode := flag.String("mode", "fresh", "fresh, first, rotate or core")
+	order := flag.Uint64("order", 1, "permutation seed")
+	pairs := flag.Int("pairs", 6, "forward/reverse pairs")
+	target := flag.Duration("target", 8*time.Millisecond, "batch target")
+	probe := flag.Duration("probe", 3*time.Millisecond, "probe target")
+	accelerate := flag.Bool("blas", false, "also use single-thread Accelerate with exact FP32 operands")
+	check := flag.Bool("check", false, "verify all answers without timing")
+	flag.Parse()
+	if *input == "" || flag.NArg() != 0 || *pairs < 1 || *target <= 0 || *probe <= 0 ||
+		(*mode != "fresh" && *mode != "first" && *mode != "rotate" && *mode != "core") {
+		flag.Usage()
+		os.Exit(2)
+	}
+	raw, err := os.ReadFile(*input)
+	if err != nil {
+		panic(err)
+	}
+	p, err := decode(raw, *mode == "rotate")
+	if err != nil {
+		panic(err)
+	}
+	name := strings.TrimSuffix(filepath.Base(*input), ".pmm1")
+	defer single.Start()()
+	trials := methods(p, *mode, *accelerate)
+	byName := make(map[string]trial)
+	var all []single.Method
+	for _, t := range trials {
+		t.check()
+		all = append(all, t.method)
+		byName[t.method.Name] = t
+	}
+	if *check {
+		fmt.Printf("%s %s %d %d %d %d %s %s\n", name, *mode, p.m, p.k, p.n, len(all), p.inputs, p.answer)
+		return
+	}
+	out := single.NewOutput(os.Stdout, "case", "mode", "order_seed", "m", "k", "n", "products",
+		"inputs", "answer", "left_B", "work_B", "groups", "cap", "goarch")
+	s := single.Schedule{Pairs: *pairs, Target: *target, Probe: *probe, Seed: *order}
+	s.Run(all, func(r single.Sample) {
+		t := byName[r.Method]
+		out.Add(r, name, *mode, *order, p.m, p.k, p.n, p.count, p.inputs, p.answer, t.left, t.work, t.groups, t.method.Cap, runtime.GOARCH)
+	})
+	for _, t := range trials {
+		t.check()
+	}
+	out.Flush()
+}
