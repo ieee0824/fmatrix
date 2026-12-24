@@ -48,3 +48,29 @@ class PeriodicTests(unittest.TestCase):
         sample = [r.copy() for r in rows]
         next(r for r in sample if r["method"] == "wide")["insns"] = "999999"
         self.assertRaises(ValueError, render, sample)
+
+    def test_common_order(self):
+        path = report.WALK
+        with (path / "unified.csv").open() as f:
+            rows = list(csv.DictReader(f))
+            self.assertEqual(len(rows), 619)
+            self.assertEqual(sum(int(r["m"])*int(r["n"]) for r in rows), 7874)
+            f.seek(0)
+            result = report.render(f, complete=True, walk=True)
+        self.assertEqual((path / "summary.csv").read_text(), result)
+        old = {}
+        with (report.DEFAULT / "unified.csv").open() as f:
+            for r in csv.DictReader(f):
+                old[r["case"], r["method"]] = r
+        for r in rows:
+            if r["suite"] in cases.SUITES and r["method"] != "walk":
+                v = old.pop((r["case"], r["method"]))
+                for field in report.run.META:
+                    self.assertEqual(r[field], v[field])
+        self.assertFalse(old)
+        for p in cases.walk_examples("splits"):
+            size, sign = map(int, p.name.removeprefix("split-").split("-", 1))
+            order = report.common_order(p)
+            self.assertEqual((order["cycles"], order["left_step"], order["right_step"]),
+                             (size, size, size*sign))
+            self.assertEqual(order["boundary_cost"], size*48)

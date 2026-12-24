@@ -17,6 +17,8 @@ else:
 
 DEFAULT = Path(__file__).resolve().parents[2] / "results" / "periodic"
 TOTALS = dict(zip(cases.SUITES, (17, 6, 11, 14, 10, 10, 15, 17), strict=True))
+WALK = DEFAULT.parent / "periodic-walk"
+WALK_TOTALS = dict(TOTALS, directions=15, weights=10, splits=14)
 
 
 def cuts(v):
@@ -44,9 +46,43 @@ def memory(p, verify):
     a, b = [cuts(t) for t in p.x], [cuts(t) for t in p.y]
     data = 32*(m+n)+8*(sum(a)+sum(b))
     work = 32*(1+max(a)+max(b)) if max(a) and max(b) else 0
-    for name in ("pairs", "ordered", "sweep"):
+    for name in ("pairs", "ordered", "sweep", "walk"):
         sizes[name] = data, data+96, work if name == "sweep" else 0
     return sizes
+
+
+def common_order(p):
+    """Check the traversal score by trying every potentially improving
+    step, without the continued-fraction algorithm used in the guest.
+    """
+    def normalized(v):
+        count, g = cuts(v), gcd(v.p, v.step)
+        return (v.p//g if count else 1, v.step//g, 1+count)
+    pairs = split = score = cycles = 0
+    left = right = ""
+    for d, u, x in map(normalized, p.x):
+        for q, v, y in map(normalized, p.y):
+            if d <= 1 or q != d:
+                continue
+            pairs += 1
+            a = v*pow(u, -1, d) % d
+            best, c = (x+y)*d, 1
+            while c < d and c*x < best:
+                e = a*c % d
+                if e > d-e:
+                    e -= d
+                candidate = x*c + y*abs(e)
+                if candidate < best:
+                    best, left, right = candidate, c, e
+                c += 1
+            score += best
+            g = gcd(left, d)
+            cycles += g
+            split += g > 1
+    if pairs != 1:
+        left = right = ""
+    return dict(eligible=pairs, split=split, cycles=cycles, boundary_cost=score,
+                left_step=left, right_step=right)
 
 
 def validate(r):
@@ -79,7 +115,7 @@ def validate(r):
         require(not r["work_read_B"], "unexpected scratch reads")
 
 
-def read(stream):
+def read(stream, walk=False):
     groups = defaultdict(dict)
     inp = csv.DictReader(stream)
     require(inp.fieldnames == run.META+run.DETAIL, "wrong run table")
@@ -89,7 +125,7 @@ def read(stream):
             for field in r.keys()-{"suite", "case", "inputs", "answers", "method"}:
                 require(r[field].isascii() and r[field].isdecimal(), "expected integer")
                 r[field] = int(r[field])
-            require(r["suite"] in TOTALS and r["method"] in cases.METHODS, "unknown job")
+            require(r["suite"] in (WALK_TOTALS if walk else TOTALS) and r["method"] in cases.METHODS, "unknown job")
             require(all(re.fullmatch("[0-9a-f]{64}", r[z]) for z in ("inputs", "answers")), "digest")
             validate(r)
             group = groups[r["suite"], r["case"]]
@@ -101,11 +137,13 @@ def read(stream):
     return groups
 
 
-def render(stream, complete=False, verify_inputs=False):
-    groups = read(stream)
+def render(stream, complete=False, verify_inputs=False, walk=False):
+    groups = read(stream, walk)
+    totals = WALK_TOTALS if walk else TOTALS
     if complete:
-        require(Counter(s for s, _ in groups) == TOTALS, "missing inputs")
-    expected = {(s, p.name): p for s in TOTALS for p in cases.examples(s)}
+        require(Counter(s for s, _ in groups) == totals, "missing inputs")
+    examples = cases.walk_examples if walk else cases.examples
+    expected = {(s, p.name): p for s in totals for p in examples(s)}
     out = io.StringIO()
     writer = None
     for key, group in sorted(groups.items()):
@@ -118,6 +156,8 @@ def render(stream, complete=False, verify_inputs=False):
             require(run.encode(key[0], p)[1] == meta, f"replay failed for {key}")
         sizes = memory(p, verify_inputs)
         require((meta["m"], meta["n"], meta["k"]) == (len(p.x), len(p.y), p.k), "problem size")
+        if walk:
+            meta.update(common_order(p))
         for method in p.methods:
             r = group[method]
             if method in sizes:
@@ -127,7 +167,7 @@ def render(stream, complete=False, verify_inputs=False):
             data = dict(meta, method=method, retained_B=r["retained_B"], work_B=r["work_B"],
                         prepare=r["prep_insns"], mul=r["insns"], first=r["prep_insns"]+r["insns"],
                         bcc=r["bcc"], cold_B=counts(r)["cold_B"])
-            for baseline in ("wide", "rle", "pairs"):
+            for baseline in (("wide", "rle", "pairs", "sweep") if walk else ("wide", "rle", "pairs")):
                 if baseline in group:
                     v = group[baseline]
                     data[baseline+"_over_mul"] = f"{v['insns']/r['insns']:.6f}"
@@ -143,12 +183,15 @@ def render(stream, complete=False, verify_inputs=False):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--dir", type=Path, default=DEFAULT)
+    p.add_argument("--dir", type=Path)
+    p.add_argument("--walk", action="store_true")
     p.add_argument("--check", action="store_true")
     p.add_argument("--verify-inputs", action="store_true")
     a = p.parse_args()
+    if a.dir is None:
+        a.dir = WALK if a.walk else DEFAULT
     with (a.dir / "unified.csv").open(newline="") as f:
-        result = render(f, complete=True, verify_inputs=a.verify_inputs)
+        result = render(f, complete=True, verify_inputs=a.verify_inputs, walk=a.walk)
     dst = a.dir / "summary.csv"
     if a.check:
         require(dst.read_text() == result, "stale report")
