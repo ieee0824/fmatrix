@@ -80,3 +80,53 @@ class BlockLayoutTests(unittest.TestCase):
             # The finite cache also incurs set conflicts.
             self.assertEqual(len(by_offset), 8)
             self.assertLessEqual(abs(by_offset[4]-by_offset[0]-runs), 5)
+
+
+class IndexedLayoutTests(unittest.TestCase):
+    def test_complete(self):
+        with (report.INDEXED / "unified.csv").open() as src:
+            buf = report.render(src, complete=True, indexed=True)
+        self.assertEqual((report.INDEXED / "summary.csv").read_text(), buf)
+        rows = list(csv.DictReader(io.StringIO(buf)))
+        self.assertEqual(len(rows), 467)
+        self.assertEqual(sum(int(r["m"]) for r in rows), 85057)
+        self.assertEqual(len({(r["suite"], r["case"]) for r in rows}), 55)
+        for row in rows:
+            if row["layout"] == "index":
+                blocks, flat, roots = (int(row[f]) for f in ("nonflat", "constant", "m"))
+                self.assertEqual(int(row["retained_B"]), 36*blocks + 4*(flat+roots)+60)
+            if row["layout"] == "signed":
+                self.assertEqual(row["signed"], "1")
+            if row["layout"] == "natural" and int(row["k"]) % 64 == 0:
+                self.assertEqual(int(row["arena_B"]), 40)
+        self.assertTrue(any(row["signed"] == "0" for row in rows))
+
+    def test_headers_are_aligned(self):
+        packet, tests = inputs.series("edges", indexed=True)
+        pos = 32
+        for meta, codes in tests:
+            self.assertEqual(pos % 32, 0)
+            index = pos+((16+4*len(codes)+31) & ~31)
+            length = int.from_bytes(packet[pos:pos+4], "little")
+            self.assertEqual(index % 32, 0)
+            self.assertGreaterEqual(pos+length, index+(meta["m"]+1)*meta["k"]+4*meta["m"])
+            self.assertEqual(6 in codes, bool(meta["signed"]))
+            pos += length
+        self.assertEqual(pos, len(packet))
+
+    def test_bad_indexed(self):
+        with (report.INDEXED / "unified.csv").open() as src:
+            raw = [r for r in csv.DictReader(src) if r["case"] == "flat-16"]
+        for field in ("signed", "constant", "work_read_B", "retained_B", "arena_B", "work_B"):
+            with self.subTest(field=field):
+                rows = [r.copy() for r in raw]
+                for r in rows:
+                    if field in ("signed", "constant") or r["layout"] == "index":
+                        r[field] = "0"
+                stream = io.StringIO()
+                w = csv.DictWriter(stream, list(raw[0]))
+                w.writeheader()
+                w.writerows(rows)
+                stream.seek(0)
+                with self.assertRaises(ValueError):
+                    report.render(stream, indexed=True)
