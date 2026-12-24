@@ -178,6 +178,10 @@ func (a *Patch4) Mul4(dst []int32, buf []uint32) error {
 	if len(a.outside) == 0 {
 		return a.Slice4.Mul4(dst, buf)
 	}
+	if len(a.desc) == a.m {
+		a.single(dst, buf)
+		return nil
+	}
 	s, w, t := 0, 0, 0
 	g := len(a.desc) / a.m
 	for i := range a.m {
@@ -205,15 +209,36 @@ func (a *Patch4) Mul4(dst []int32, buf []uint32) error {
 				}
 				w += 2 * n
 			}
-			if g == 1 {
-				sums = v
-			} else {
-				sums.add(v)
-			}
+			sums.add(v)
 		}
 		sums.put(dst, i)
 	}
 	return nil
+}
+
+// A single right segment needs no per-row partial sums. In particular
+// a mixed row calls patchPanel just once, storing only its final result.
+func (a *Patch4) single(dst []int32, buf []uint32) {
+	s, w, t := 0, 0, 0
+	for i, d := range a.desc {
+		n := int(uint16(d))
+		if d&denseFlag == 0 {
+			offsetPanel(a.sparse[s:s+n], buf, false).put(dst, i)
+			s += n
+			continue
+		}
+		first := int((d & positionMask) >> 16)
+		row := a.dense[w : w+2*n]
+		if d&mixedFlag == 0 {
+			densePanel(row, buf[4*first:]).put(dst, i)
+		} else {
+			r := int(a.outside[t])
+			patchPanel(row, a.sparse[s:s+r], buf, first).put(dst, i)
+			t++
+			s += r
+		}
+		w += 2 * n
+	}
 }
 
 func scalarPatchPanel(row []int8, items, buf []uint32, first int) lanes {
