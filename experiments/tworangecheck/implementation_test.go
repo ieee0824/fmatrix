@@ -17,10 +17,14 @@ func checkImplementation(t *testing.T, width, step int, mask uint64, bytesFirst 
 		t.Fatal(err)
 	}
 	var indices [64]int
+	var runs [32]rowspan.Run
+	countRuns := 0
 	n := 0
 	for rem := mask; rem != 0; {
 		first := bits.TrailingZeros64(rem)
 		end := first + bits.TrailingZeros64(^(rem >> first))
+		runs[countRuns] = rowspan.Run{Start: first, End: end}
+		countRuns++
 		for j := first; j < end; j++ {
 			indices[n] = j
 			n++
@@ -37,6 +41,9 @@ func checkImplementation(t *testing.T, width, step int, mask uint64, bytesFirst 
 	q, err := rowspan.SelectTwo(width, step, indices[:n], objective)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if shortcut, ok := rowspan.Separated(width, step, runs[:countRuns], objective); ok && shortcut != q {
+		t.Fatalf("width=%d step=%d mask=%#x bytesFirst=%t shortcut=%+v scan=%+v", width, step, mask, bytesFirst, shortcut, q)
 	}
 	count := 0
 	if q.Length != 0 {
