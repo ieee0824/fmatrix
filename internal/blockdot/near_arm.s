@@ -85,14 +85,17 @@ done:
 	RET
 
 
-// Aligned preparation. Compare positions measured backwards from
+// Skip up to three individual bytes at each end of the word loop.
+// Within a word R1 is the remaining length after that word.
+// The edge loop sees the remaining length before the current byte.
+// Compare positions measured backwards from
 // the end. Pending = 0xffffffff means there is no available partner.
 // The segment length is at most 16384, so unsigned subtraction from
 // that sentinel can never give an allowed distance.
 #define COUNTBYTE(mask,pos,next) \
 	TST mask, R5; \
 	BEQ next; \
-	SUB pos, R1, R6; \
+	ADD pos, R1, R6; \
 	SUB R6, R3, R7; \
 	CMP R2, R7; \
 	ADD.HI $1, R4; \
@@ -105,20 +108,35 @@ TEXT ·countClose(SB),NOSPLIT|NOFRAME,$0-16
 	MOVW radius+8(FP), R2
 	MOVW $-1, R3
 	MOVW $0, R4
+countcheck:
+	TST $3, R0
+	BNE countbyte
+	SUB.S $4, R1
+	BLT counttail
 countword:
 	MOVW.P 4(R0), R5
 	CMP $0, R5
 	BEQ countnext
-	COUNTBYTE($0xff,$0,lane1)
+	COUNTBYTE($0xff,$4,lane1)
 lane1:
-	COUNTBYTE($0xff00,$1,lane2)
+	COUNTBYTE($0xff00,$3,lane2)
 lane2:
 	COUNTBYTE($0xff0000,$2,lane3)
 lane3:
-	COUNTBYTE($0xff000000,$3,countnext)
+	COUNTBYTE($0xff000000,$1,countnext)
 countnext:
 	SUB.S $4, R1
-	BNE countword
+	BGE countword
+counttail:
+	ADD.S $4, R1
+	BEQ countdone
+countbyte:
+	MOVBU.P 1(R0), R5
+	COUNTBYTE($255,$0,countstep)
+countstep:
+	SUB.S $1, R1
+	BNE countcheck
+countdone:
 	MOVW R4, ret+12(FP)
 	RET
 
@@ -128,7 +146,7 @@ countnext:
 #define CLOSE(pos,hit,next) \
 	AND.S $255, R5, R9; \
 	BEQ next; \
-	SUB pos, R1, R6; \
+	ADD pos, R1, R6; \
 	SUB R6, R3, R7; \
 	CMP R2, R7; \
 	BLS hit; \

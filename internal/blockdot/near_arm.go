@@ -2,8 +2,6 @@
 
 package blockdot
 
-import "unsafe"
-
 //go:noescape
 func formPairs(x, y *int8, dst *uint32, n int)
 
@@ -31,12 +29,8 @@ func countClose(src *int8, n, radius int) int
 //go:noescape
 func emitClose(dst *uint32, src *int8, n, radius int) int
 
-func alignedClose(src []int8) bool {
-	return len(src) >= 4 && len(src)%4 == 0 && uintptr(unsafe.Pointer(&src[0]))&3 == 0
-}
-
 func nearCount(src []int8, r int) int {
-	if alignedClose(src) {
+	if len(src) > 0 {
 		return countClose(&src[0], len(src), r)
 	}
 	return portableNearCount(src, r)
@@ -46,7 +40,7 @@ func nearCount(src []int8, r int) int {
 func emitClosePanel(dst *uint32, src *int8, n, radius int) int
 
 func nearEmit(dst []uint32, src []int8, r int, shift uint) {
-	if alignedClose(src) && len(dst) > 0 {
+	if len(src) > 0 && len(dst) > 0 {
 		var n int
 		if shift == panelPairShift {
 			n = emitClosePanel(&dst[0], &src[0], len(src), r)
