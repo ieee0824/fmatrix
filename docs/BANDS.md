@@ -37,7 +37,7 @@ $$
 
 $a$ は区間の開始、$b$ は右を $q$ 要素だけ集める費用、$c$ は左の1行に対する $q$ 項の積の費用。例えば $q=2,(a,b,c)=(1,2,3)$ のとき上の2区間は合計18、全体は29、1行ずつなら24。実装は空の区間を作らない。全て0の行が集まった区間の幅は0で、その費用は $a$ とする。
 
-並べ替えと行区間の先行研究には、[Pınar・Heathの列の置換](https://inf.ufes.br/~luciac/ccc/refs/pinar-heath.pdf#page=4)、[Ahrens・BomanのVBR形式の区間分割、`7](https://willowahrens.net/assets/documents/ahrens_optimal_2021.pdf#page=6)、[Ahrensの順序を保つグラフ分割](https://arxiv.org/abs/2007.16192)がある。VBRの研究でも列ごとの最終出現と動的計画法を使っている。ここで調べるのは、区間ごとに個別の列リストを許し、個数を切り上げた積の幅を先に固定する場合。行数の上限を設けず、使える幅の数に応じた費用で最適な切り方を求める。既存の全ての分割法に対する優位性や世界初の手法とは主張していない。
+並べ替えと行区間の先行研究には、[Pınar・Heathの列の置換](https://inf.ufes.br/~luciac/ccc/refs/pinar-heath.pdf#page=4)、[Ahrens・BomanのVBR形式の区間分割](https://willowahrens.net/assets/documents/ahrens_optimal_2021.pdf#page=6)、[Ahrensの順序を保つグラフ分割](https://arxiv.org/abs/2007.16192)がある。VBRの研究でも列ごとの最終出現と動的計画法を使っている。ここで調べるのは、区間ごとに個別の列リストを許し、個数を切り上げた積の幅を先に固定する場合。行数の上限を設けず、使える幅の数に応じた費用で最適な切り方を求める。既存の全ての分割法に対する優位性や世界初の手法とは主張していない。
 
 ## 3. 高さを限定しないアルゴリズム
 
