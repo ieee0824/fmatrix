@@ -16,3 +16,7 @@ func offsetPanel(items, buf []uint32, single bool) lanes {
 	return scalarOffsetPanel(items, buf, single)
 }
 func csrTable4(b []int8, buf []uint32) { scalarCSRTable4(b, buf) }
+
+func patchPanel(row []int8, items, buf []uint32, first int) lanes {
+	return scalarPatchPanel(row, items, buf, first)
+}

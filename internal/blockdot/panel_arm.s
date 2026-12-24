@@ -341,3 +341,40 @@ again:
 	SUB.S $1, R2
 	BNE again
 	RET
+
+// Consume exceptions first. R0 is still the table base at the end
+// of OFFSET4. Move to the first dense slot and keep R3-R6 live, so
+// there is no intermediate vector in memory or second accumulator.
+TEXT ·dotPatch4(SB),NOSPLIT,$4-28
+	INIT
+	MOVW items+4(FP), R1
+	MOVW count+8(FP), R2
+	SUB.S $4, R2
+	BLT rest
+many:
+	OFFSET4
+	OFFSET4
+	OFFSET4
+	OFFSET4
+	SUB.S $4, R2
+	BGE many
+rest:
+	ADD.S $4, R2
+	BEQ dense
+one:
+	OFFSET4
+	SUB.S $1, R2
+	BNE one
+dense:
+	MOVW first+24(FP), R12
+	ADD R12<<4, R0
+	MOVW row+16(FP), R1
+	MOVW groups+20(FP), R2
+again:
+	DENSE4
+	DENSE4
+	DENSE4
+	DENSE4
+	SUB.S $1, R2
+	BNE again
+	FINISH

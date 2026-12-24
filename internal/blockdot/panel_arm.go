@@ -122,3 +122,14 @@ func csrTable4(b []int8, buf []uint32) {
 	}
 	scalarCSRTable4(b[16*n:], buf[8*n:])
 }
+
+//go:noescape
+func dotPatch4(b, items *uint32, count int, dst *lanes, row *int8, groups, first int)
+
+func patchPanel(row []int8, items, buf []uint32, first int) (out lanes) {
+	if !wordAligned(row) || len(items) == 0 {
+		return scalarPatchPanel(row, items, buf, first)
+	}
+	dotPatch4(&buf[0], &items[0], len(items), &out, &row[0], len(row)/16, first)
+	return
+}
