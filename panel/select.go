@@ -25,6 +25,9 @@ func Select(src []int8, m, k, n, uses int) (Format, error) {
 	panels := min(1+(n-1)/4, capPanels)
 	passes := int(min(int64(capPanels), int64(panels)*int64(min(uses, capPanels))))
 	if passes == 1 || passes > 0 && passes <= 3 && len(src) < 512 {
+		if m <= (math.MaxInt/4-k-1)/(k+32) && uint64(m)*uint64(k) <= math.MaxUint32 && blockdot.Empty4(src) {
+			return CSR, nil
+		}
 		return Dense, nil
 	}
 	limit := passes
@@ -39,6 +42,7 @@ func Select(src []int8, m, k, n, uses int) (Format, error) {
 	}
 	withPatch := limit >= 32 && k <= 8192
 	var rows costs
+	var recent [2]blockdot.Profile4
 	span, extra := m/samples, m%samples
 	start := 0
 	seen := false
@@ -52,7 +56,7 @@ func Select(src []int8, m, k, n, uses int) (Format, error) {
 		i := sampleAt(start, width, samples, t, state)
 		start += width
 		a := src[i*k : (i+1)*k]
-		p := blockdot.Inspect4(a, withPatch)
+		p := blockdot.Sample4(a, withPatch, &recent)
 		seen = seen || p.Nonzero != 0
 		rows.add(k, p, uintptr(unsafe.Pointer(&a[0]))&3 != 0, withPatch)
 	}

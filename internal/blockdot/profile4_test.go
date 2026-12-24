@@ -53,3 +53,41 @@ func TestInspect4MatchesActualStorage(t *testing.T) {
 		}
 	}
 }
+
+func TestEmpty4Edges(t *testing.T) {
+	for _, n := range []int{0, 1, 3, 31, 32, 33, 127, 128, 129, 255, 300} {
+		for off := range 4 {
+			x := make([]int8, off+n+1)
+			x[off+n] = 97
+			a := x[off : off+n : off+n]
+			if !Empty4(a) {
+				t.Fatal("nonempty", n, off)
+			}
+			for j := range a {
+				a[j] = -128
+				if Empty4(a) {
+					t.Fatal("empty", n, off, j)
+				}
+				a[j] = 0
+			}
+		}
+	}
+}
+
+func TestSample4OnlyEstimates(t *testing.T) {
+	var recent [2]Profile4
+	a, b := make([]int8, 128), make([]int8, 128)
+	for j := range 32 {
+		a[j], b[4*j] = 1, -1
+	}
+	dense := Sample4(a, false, &recent)
+	approx := Sample4(b, false, &recent)
+	exact := Inspect4(b, false)
+	if dense != approx || approx == exact || approx.Nonzero != exact.Nonzero {
+		t.Fatal(dense, approx, exact)
+	}
+	p := Sample4(b, true, &recent)
+	if p.Pairs != exact.Pairs || p.Adjacent != exact.Adjacent || p.Ops != exact.Ops {
+		t.Fatal(p)
+	}
+}

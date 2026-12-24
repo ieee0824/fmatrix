@@ -28,7 +28,7 @@ func TestSelect(t *testing.T) {
 			want := reference(a, b, m, k, n)
 			for _, uses := range []int{0, 1, 2, 10, 100, 1000, math.MaxInt} {
 				got, err := Select(a, m, k, n, uses)
-				if err != nil || !slices.Equal(a, old) || n <= 4 && uses == 1 && got != Dense {
+				if err != nil || !slices.Equal(a, old) || n <= 4 && uses == 1 && j == 1 && got != Dense {
 					t.Fatal(dims, uses, got, err)
 				}
 				again, err := Select(a, m, k, n, uses)
