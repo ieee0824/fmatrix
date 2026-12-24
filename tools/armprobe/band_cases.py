@@ -12,6 +12,8 @@ else:
 BAND = 1 << 15
 MODES = ("optimal", "all", "4", "16", "64")
 SUITES = ("tails", "permutation", "groups", "unrelated", "density", "images", "rectangle")
+CSR_SUITES = SUITES + ("partials", "csr_edges")
+CSR_META = ["segments", "nonempty", "octets", "tail_items"]
 CONTROLS = (7, cases.MASK_START, cases.MASK_START+1, cases.MASK_START+3)
 BLOCK = 64
 
@@ -71,8 +73,10 @@ def reference(rows, mode, signed):
                     sum(h for w, h in pieces if not w))
 
 
-def methods(signed):
+def methods(signed, csr=False):
     controls = CONTROLS + ((6, cases.MASK_START+2) if signed else ())
+    if csr:
+        controls += (cases.MASK_START+4,)
     return controls + tuple(BAND+2*j+sign for j in range(len(MODES)) for sign in range(1+signed))
 
 
@@ -117,7 +121,19 @@ def locally_shared(height, noise=0, m=192, k=2048):
 
 
 def problems(suite):
-    if suite == "tails":
+    if suite == "csr_edges":
+        for k in (7, 8, 9, 31, 32, 33, 65535, 65536, 65537, 131071):
+            p = cases.full(19, k)
+            p.name = f"csr-{k:06}"
+            p.left = [0]*(p.m*k)
+            for i in range(1, p.m):
+                for start in range(0, k, 65536):
+                    stop = min(start+65536, k)
+                    n = min(i-1, stop-start)
+                    for j in range(stop-n, stop):
+                        p.left[i*k+j] = ((j*7+i*3) % 15-7) or -8
+            yield p
+    elif suite == "tails":
         for k in (1, 65, 127, 2049, 65537):
             p = cases.full(9, k)
             p.left[:4*k] = [0]*(4*k)
@@ -143,12 +159,17 @@ def problems(suite):
         yield from cases.problems(suite)
 
 
-def series(suite):
+def series(suite, csr=False):
     packet, tests, shapes = bytearray(32), [], {}
     for p in problems(suite):
-        p.codes = methods(int(min(p.left) >= -8 and max(p.left) <= 7))
+        p.codes = methods(int(min(p.left) >= -8 and max(p.left) <= 7), csr)
         encoded, meta = p.encode(True, True)
         rows = occupancy(p)
+        if csr:
+            counts = [(v >> (8*j) & ((1 << (8*min(p.k-j, 65536)))-1)).bit_count()
+                      for v in rows for j in range(0, p.k, 65536)]
+            meta.update(segments=len(counts), nonempty=sum(bool(n) for n in counts),
+                        octets=sum(n//8 for n in counts), tail_items=sum(n % 8 for n in counts))
         for c in p.codes:
             if c >= BAND:
                 shapes[p.name, c] = geom(c, rows)

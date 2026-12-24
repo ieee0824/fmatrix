@@ -57,9 +57,10 @@ def mask_configuration(mode, meta):
     layout = cases.MASK_LAYOUTS[mode]
     config = dict(layout=layout, skip=1, offset=0, right_offset=0)
     m, k, nnz = (meta[z] for z in ("m", "k", "nnz"))
-    if layout == "csr":
-        alloc = 32+rounded(4*m)+rounded(4*nnz)
-        return config, (4*(m+nnz), 0, nnz, 0, 0xffffffff, alloc)
+    if layout in ("csr", "armcsr"):
+        parts = m if layout == "csr" else m*((k+65535)//65536)
+        alloc = 32+rounded(4*parts)+rounded(4*nnz)
+        return config, (4*(parts+nnz), 0, nnz, 0, 0xffffffff, alloc)
     used = meta["nonflat"]+meta["constant"]
     size = 4*m*((k+2047)//2048)
     alloc = 64 + rounded(size)

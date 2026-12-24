@@ -15,11 +15,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("suites", nargs="*")
     parser.add_argument("--timeout", type=float, default=1800)
+    parser.add_argument("--csr", action="store_true")
     args = parser.parse_args()
     directory, markers = probe.build()
     writer = None
-    for suite in args.suites or inputs.SUITES:
-        packet, tests, shapes = inputs.series(suite)
+    for suite in args.suites or (inputs.CSR_SUITES if args.csr else inputs.SUITES):
+        packet, tests, shapes = inputs.series(suite, args.csr)
 
         def describe(code, meta, size):
             return inputs.configuration(code, meta, shapes, size[5])

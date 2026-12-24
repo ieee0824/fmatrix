@@ -22,6 +22,7 @@ func layoutCases(header []uint32) bool {
 	pos, end := uintptr(inputAddr+16), uintptr(inputAddr+header[1])
 	aligned := header[0] == indexedMagic
 	verifiedMask := false
+	verifiedCSR := false
 	if aligned {
 		pos += 16
 		if !signedDomain() {
@@ -51,6 +52,17 @@ func layoutCases(header []uint32) bool {
 			return false
 		}
 		ids := region[uint32](pos+16, count)
+		if !verifiedCSR {
+			for _, code := range ids {
+				if code == maskMode+4 {
+					if !aligned || !csrDomain() {
+						return false
+					}
+					verifiedCSR = true
+					break
+				}
+			}
+		}
 		if !verifiedMask {
 			for _, code := range ids {
 				if code >= maskMode {

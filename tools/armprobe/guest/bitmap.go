@@ -43,16 +43,25 @@ func maskDomain() bool {
 }
 
 func maskedProduct(a, b []int8, want []int32, mode uint32) bool {
-	if mode > 3 {
+	if mode > 4 {
 		return false
 	}
 	reset()
 	m, k := len(want), len(b)
 	var mask *blockdot.Bitmap
 	var csr *worddot.Sparse
+	var arm *blockdot.CSR
 	var err error
 	var size, work, used, addr int
-	if mode == 3 {
+	if mode == 4 {
+		start()
+		arm, err = blockdot.PackCSR(a, m, k)
+		end()
+		if err != nil {
+			return false
+		}
+		size, used = arm.Bytes(), arm.Nonzeros()
+	} else if mode == 3 {
 		start()
 		csr = worddot.SparseRows(a, m, k)
 		end()
@@ -95,6 +104,12 @@ func maskedProduct(a, b []int8, want []int32, mode uint32) bool {
 		start()
 		err = mask.Mul(dst[:m:m], buf[:work:work])
 		end()
+	} else if arm != nil {
+		start()
+		end()
+		start()
+		err = arm.Mul(dst[:m:m], b)
+		end()
 	} else {
 		start()
 		end()
@@ -113,5 +128,33 @@ func maskedProduct(a, b []int8, want []int32, mode uint32) bool {
 		}
 	}
 	put(0)
+	return true
+}
+
+// Every byte value at every lane in the count loop, with the other
+// lanes zero. The count and the independent signed products must agree.
+func csrDomain() bool {
+	const k, m = 32, 32 * 256
+	a := region[int8](workAddr+1<<20, m*k)
+	x := region[int8](workAddr, k)
+	dst := region[int32](outputAddr, m)
+	clear(a)
+	clear(dst)
+	for j := range x {
+		x[j] = int8(3*j + 1)
+		for i := range 256 {
+			a[(j*256+i)*k+j] = int8(i)
+		}
+	}
+	reset()
+	q, err := blockdot.PackCSR(a, m, k)
+	if err != nil || q.Nonzeros() != 255*k || q.Mul(dst, x) != nil {
+		return false
+	}
+	for i, v := range dst {
+		if v != int32(int8(i))*int32(x[i/256]) {
+			return false
+		}
+	}
 	return true
 }

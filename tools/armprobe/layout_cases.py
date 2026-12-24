@@ -16,7 +16,7 @@ INDEX_SUITES = ("edges", "density", "permutation", "compact", "shapes", "images"
 MASK_SUITES = ("edges", "density", "permutation", "shapes", "images", "constants", "boundaries",
                "partials")
 MASK_START = 1 << 14
-MASK_LAYOUTS = ("view8", "blocks8", "blocks4", "csr")
+MASK_LAYOUTS = ("view8", "blocks8", "blocks4", "csr", "armcsr")
 DENSE = (4, 3, 0, 1, 2, 8, 9, 10)
 OFFSETS = (4, 3) + tuple((offset << 4) | index for offset in range(8)
                          for index in (0, 1, 2, 8, 9, 10))
