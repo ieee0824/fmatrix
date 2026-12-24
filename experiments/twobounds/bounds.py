@@ -71,27 +71,57 @@ def covers(occupied, step):
     return one, best if best < one else None
 
 
-def savings(occupied, positive, negative):
+def savings(occupied, step, positive, negative):
     """Maximum sum over <=2 disjoint intervals with no length constraint."""
-    one = two = end1 = end2 = prev = 0
+    one = two = end1 = end2 = prev = pending = 0
     for a, b in occupied:
-        gap = (a-prev)*negative
-        gain = (b-a)*positive
+        start = (a+step-1)//step*step
+        end = b//step*step
+        # A partially occupied two-slot cell contributes at most zero.
+        # Accumulate its occupied count for the gap before the next gain.
+        if start >= end:
+            pending += b-a
+            continue
+        gap = (start-prev)*negative - (pending+start-a)*(positive+negative)
+        gain = (end-start)*positive
         end2 = max(end2-gap, one) + gain
         two = max(two, end2)
         end1 = max(end1-gap, 0) + gain
         one = max(one, end1)
-        prev = b
+        prev, pending = end, b-end
     return two
 
 
-def mixed_bound(occupied, r, small):
+def mixed_bound(occupied, r, step, small):
     """Lower bound on (primary, secondary) for two ranges with E > 0."""
     # A filled slot saves 4-2 bytes or 38-27 quarter-units; an empty
     # one costs 2 bytes or 27 quarter-units. Round up to integral costs.
-    b = max(44, (4*r - savings(occupied, 2, 2) + 8 + 3)//4*4)
-    t = max(141, (38*r - savings(occupied, 11, 27) + 88 + 3)//4)
+    b = max(44, (4*r - savings(occupied, step, 2, 2) + 8 + 3)//4*4)
+    t = max(141, (38*r - savings(occupied, step, 11, 27) + 88 + 3)//4)
     return (b, t) if small else (t, b)
+
+
+def overlap_bound(forward, r, small):
+    """Drop disjointness, keep 8-slot lengths and the joint E remainder.
+
+    Each of the last four prefix representatives is the best linear score
+    for its covered-count residue. Their union may double count slots, so
+    E in this relaxation can even be negative. Use the mixed formula with
+    a constant charge throughout, including at zero.
+    """
+    singles = {}
+    for _, d, c in forward:
+        singles[c % 4] = d, c
+    best = None
+    for d, c in singles.values():
+        for h, w in singles.values():
+            e = r-c-w
+            b = 16*(d+h) + 4*e + 8
+            t = 54*(d+h) + 38*(e//4) + 11*(e % 4) + 22
+            key = (b, t) if small else (t, b)
+            if best is None or key < best:
+                best = key
+    return best
 
 
 def events(points, small):
@@ -110,7 +140,7 @@ def events(points, small):
             a, b = b, a
         starts = marks[x % 8]
         for prev in starts:
-            if prev is None or prev[3] == p:
+            if prev is None:
                 continue
             c = p-prev[3]
             key = (a-prev[0], b-prev[1], g-prev[2], c)
@@ -124,7 +154,7 @@ def events(points, small):
 
 
 def solve(slots, width, step, small, compress=True):
-    """Return one-range, full optimum, full-cover shortcut, mixed-search flag.
+    """Return one-range, full optimum, full-cover shortcut and search flags.
 
     Always run the full join including the candidates skipped by the filter.
     Only the objective, number of ranges, total blocks and exceptions are
@@ -144,10 +174,14 @@ def solve(slots, width, step, small, compress=True):
     shortcut = old if d2 is None else min(old, price(d2, 0, 2, small))
     # A tie against the exact two-range cover still needs the full search
     # to distinguish total lengths. Ties with fewer ranges can be skipped.
-    search = False
+    search = relaxed = False
     if len(occupied) >= 2 and padded >= 24 and r >= (13 if small else 15):
-        lower = mixed_bound(occupied, r, small)
-        search = lower < shortcut[:2] or (lower == shortcut[:2] and shortcut.ranges == 2)
+        lower = mixed_bound(occupied, r, step, small)
+        relaxed = lower < shortcut[:2] or (lower == shortcut[:2] and shortcut.ranges == 2)
+        if relaxed:
+            alt = overlap_bound(forward, r, small)
+            search = alt is not None and (alt < shortcut[:2] or
+                                           (alt == shortcut[:2] and shortcut.ranges == 2))
     best = shortcut
     backward = events(((padded-x, r-p) for x, p in reversed(points)), small)
     right = [None]*4
@@ -162,4 +196,4 @@ def solve(slots, width, step, small, compress=True):
                 best = min(best, price(d+state[0], r-c-state[1], 2, small))
     if not search and best != shortcut:
         raise AssertionError(("unsafe filter", width, step, small, slots, best, shortcut))
-    return old, best, shortcut, search
+    return old, best, shortcut, search, relaxed

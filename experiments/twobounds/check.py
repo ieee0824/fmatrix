@@ -48,6 +48,17 @@ def brute(slots, width, step):
 
 def main():
     rng = random.Random(23095)
+    # E=0 beats the sparse form with only 13 slots. The mixed minima
+    # R=15 (loops) and R=13 (bytes) are attained, not strict cutoffs.
+    cases = [
+        ((*range(6), *range(16, 23)), False, (118, 36, 2, 2, 0), False),
+        ((*range(7), *range(16, 23), 32), False, (141, 44, 2, 2, 1), True),
+        ((*range(6), *range(16, 22), 32), True, (44, 141, 2, 2, 1), True),
+    ]
+    for slots, small, expected, search in cases:
+        got = solve(slots, slots[-1]+1, 2, small)
+        if got[1] != expected or got[3] != search:
+            raise AssertionError((slots, got, expected))
     checked = 0
     # Each symbol expands to two adjacent slots of equal occupancy. This
     # includes masks with separated intervals and non-8-aligned gaps.
