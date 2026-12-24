@@ -1,5 +1,6 @@
 import csv
 import io
+from pathlib import Path
 import unittest
 
 from armprobe import band_cases, band_report, radius, radius_report as report
@@ -17,17 +18,34 @@ class RadiusTests(unittest.TestCase):
                 buf = report.render(f, complete=True, compact=compact)
             self.assertEqual((folder / "summary.csv").read_text(), buf)
 
-    def test_profiles_match_real_products(self):
+    def check_near(self, suite, inputs):
         with (band_report.NEAR / "summary.csv").open() as f:
-            near = [r for r in csv.DictReader(f) if r["suite"] == "images" and r["radius"] != "0"]
-        _, profiles = radius.series("images")
-        for meta, counts in profiles:
+            near = [r for r in csv.DictReader(f) if r["suite"] == suite and r["radius"] != "0"]
+        names = set()
+        for meta, counts in inputs:
+            names.add(meta["case"])
             for limit in band_cases.RADII:
                 row = next(r for r in near if r["case"] == meta["case"] and int(r["radius"]) == limit)
                 self.assertEqual(counts[3*limit:3*limit+3], tuple(int(row[z]) for z in
                                  ("records", "full_eights", "leftovers")))
                 self.assertEqual(meta["occupied"], int(row["occupied_pieces"]))
                 self.assertEqual(meta["nnz"], int(row["nnz"]))
+        self.assertEqual(names, {r["case"] for r in near})
+
+    def test_profiles_match_generated_products(self):
+        def profiles():
+            for p in band_cases.problems("distance"):
+                data = bytes(v & 255 for v in p.left)
+                occupied, counts = radius.oracle(p.m, p.k, data, p.k, max(band_cases.RADII))
+                yield dict(case=p.name, occupied=occupied, nnz=len(data)-data.count(0)), counts
+        self.check_near("distance", profiles())
+
+    def test_profiles_match_public_products(self):
+        root = Path(__file__).resolve().parents[1] / "build"
+        if not all((root / f).is_file() for f in ("t10k-images-idx3-ubyte.gz", "kr-vs-kp.data")):
+            self.skipTest("optional public inputs: tools/mnist.sh and tools/chess.sh")
+        _, profiles = radius.series("images")
+        self.check_near("images", profiles)
 
     def test_width_independent_storage(self):
         with (report.COMPACT / "summary.csv").open() as f:

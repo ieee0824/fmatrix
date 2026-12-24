@@ -1,0 +1,57 @@
+#!/bin/sh
+# Rebuild summaries in memory and compare with the committed CSVs.
+# No network, device access, long-running guest or generated report.
+set -eu
+cd "$(dirname "$0")/../.."
+
+verify=
+if [ "$#" -eq 1 ] && [ "$1" = --verify-inputs ]; then
+    verify=--verify-inputs
+    for file in build/t10k-images-idx3-ubyte.gz build/kr-vs-kp.data; do
+        if [ ! -f "$file" ]; then
+            printf 'Missing %s. See tools/armprobe/README.md.\n' "$file" >&2
+            exit 1
+        fi
+    done
+elif [ "$#" -ne 0 ]; then
+    printf 'usage: sh tools/armprobe/check.sh [--verify-inputs]\n' >&2
+    exit 2
+fi
+
+audit_summary() {
+    printf 'Checking %s\n' "$*"
+    program=$1
+    shift
+    python3 -B "tools/armprobe/$program.py" "$@" --check
+}
+
+for result in armprobe runs scaled lifts streams; do
+    audit_summary report --dir "results/$result"
+done
+for kind in visits rank strata balanced windows; do
+    audit_summary diagnostics "$kind"
+done
+for result in repeat panels; do
+    audit_summary repeat_report --dir "results/$result"
+done
+audit_summary large_report
+audit_summary column_report
+audit_summary column_report --masks
+audit_summary cycle_report
+audit_summary cycle_report --dir results/detectors --detectors
+audit_summary cycle_report --dir results/cycle-shared --shared
+# A nonempty $verify adds exactly one fixed argument.
+audit_summary layout_report $verify
+audit_summary layout_report --indexed $verify
+audit_summary layout_report --bitmap $verify
+audit_summary band_report $verify
+audit_summary band_report --csr $verify
+audit_summary band_report --near $verify
+audit_summary band_report --near --dir results/near-words $verify
+audit_summary radius_report $verify
+audit_summary radius_report --compact $verify
+audit_summary periodic_report $verify
+audit_summary periodic_report --walk $verify
+audit_summary periodic_report --select $verify
+audit_summary periodic_report --budget $verify
+printf 'All ARM summaries agree.\n'
