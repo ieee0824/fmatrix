@@ -18,10 +18,10 @@ HORIZONS = (1, 2, 10, 100, 1000, 0)
 
 
 def run(out, markers, name, payload, tests, reverse, timeout, formats=pc.NAMES, choose=False, two=False,
-        chain=False):
+        chain=False, cover=False):
     path = out/f"{name}-{int(reverse)}.bin"
     extended = formats != pc.NAMES
-    struct.pack_into("<I", payload, 12, int(reverse)+2*extended+4*choose+8*two+16*chain)
+    struct.pack_into("<I", payload, 12, int(reverse)+2*extended+4*choose+8*two+16*chain+32*cover)
     path.write_bytes(payload)
     rows = []
 
@@ -81,6 +81,7 @@ def main():
     kind.add_argument("--patch", action="store_true")
     kind.add_argument("--two", action="store_true")
     kind.add_argument("--chain", action="store_true")
+    kind.add_argument("--cover", action="store_true")
     kind.add_argument("--align", action="store_true")
     kind.add_argument("--select", type=Path, metavar="PICKS_CSV")
     p.add_argument("--holdout", action="store_true")
@@ -117,12 +118,17 @@ def main():
             from . import chain_cases as cases
         else:
             import chain_cases as cases
-    if args.development and not (args.two or args.chain):
-        p.error("--development requires --two or --chain")
+    if args.cover:
+        if __package__:
+            from . import cover_cases as cases
+        else:
+            import cover_cases as cases
+    if args.development and not (args.two or args.chain or args.cover):
+        p.error("--development requires --two, --chain or --cover")
     if args.addresses and not args.two:
         p.error("--addresses requires --two")
-    if args.prior and not args.chain:
-        p.error("--prior requires --chain")
+    if args.prior and not (args.chain or args.cover):
+        p.error("--prior requires --chain or --cover")
     out, markers = probe.build()
     writer = None
     picks = []
@@ -132,7 +138,7 @@ def main():
     for suite in args.suites or suites:
         data, tests = cases.series(suite)
         a, b = (run(out, markers, suite, data, tests, rev, args.timeout, cases.NAMES, bool(args.select),
-                    args.two or args.chain, args.chain)
+                    args.two or args.chain or args.cover, args.chain or args.cover, args.cover)
                 for rev in (False, True))
         if a != b:
             x, y = next((x, y) for x, y in zip(a, b, strict=True) if x != y)
