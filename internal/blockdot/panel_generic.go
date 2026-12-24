@@ -20,3 +20,5 @@ func csrTable4(b []int8, buf []uint32) { scalarCSRTable4(b, buf) }
 func patchPanel(row []int8, items, buf []uint32, first int) lanes {
 	return scalarPatchPanel(row, items, buf, first)
 }
+
+func (a *Slice4) stream(dst []int32, buf, extras []uint32) bool { return false }

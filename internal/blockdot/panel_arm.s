@@ -378,3 +378,81 @@ again:
 	SUB.S $1, R2
 	BNE again
 	FINISH
+
+// One right table serves the entire matrix. The local cursors advance
+// independently. None of the optional arrays is dereferenced until a
+// descriptor selects it. R10 stays reserved for g.
+TEXT ·streamRows4(SB),NOSPLIT,$24-28
+	MOVW dst+4(FP), R0
+	MOVW R0, out-4(SP)
+	MOVW m+24(FP), R2
+	ADD R2<<4, R0, R2
+	MOVW R2, limit-8(SP)
+	MOVW desc+8(FP), R1
+	MOVW R1, headers-12(SP)
+	MOVW items+12(FP), R1
+	MOVW R1, sparse-16(SP)
+	MOVW row+16(FP), R1
+	MOVW R1, weights-20(SP)
+	MOVW extras+20(FP), R1
+	MOVW R1, counts-24(SP)
+next:
+	INIT
+	MOVW headers-12(SP), R1
+	MOVW.P 4(R1), R2
+	MOVW R1, headers-12(SP)
+	CMP $0, R2
+	BEQ emit
+	BGT positions
+	TST $0x40000000, R2
+	BEQ implicit
+	MOVW counts-24(SP), R1
+	MOVW.P 4(R1), R2
+	MOVW R1, counts-24(SP)
+positions:
+	MOVW sparse-16(SP), R1
+	SUB.S $4, R2
+	BLT rest
+many:
+	OFFSET4
+	OFFSET4
+	OFFSET4
+	OFFSET4
+	SUB.S $4, R2
+	BGE many
+rest:
+	ADD.S $4, R2
+	BEQ seen
+one:
+	OFFSET4
+	SUB.S $1, R2
+	BNE one
+seen:
+	MOVW R1, sparse-16(SP)
+	MOVW headers-12(SP), R1
+	MOVW -4(R1), R2
+	CMP $0, R2
+	BGE emit
+implicit:
+	// Drop bits 28..31, extract the byte offset and group count.
+	MOVW R2<<4, R12
+	ADD R12>>16, R0
+	MOVW R2<<16, R2
+	MOVW R2>>19, R2
+	MOVW weights-20(SP), R1
+again:
+	DENSE4
+	DENSE4
+	DENSE4
+	DENSE4
+	SUB.S $1, R2
+	BNE again
+	MOVW R1, weights-20(SP)
+emit:
+	MOVW out-4(SP), R1
+	MOVM.IA.W [R3-R6], (R1)
+	MOVW R1, out-4(SP)
+	MOVW limit-8(SP), R2
+	CMP R2, R1
+	BNE next
+	RET
