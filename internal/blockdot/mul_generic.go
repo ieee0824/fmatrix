@@ -9,3 +9,13 @@ func product(a *Matrix, dst []int32, work []uint32, skip bool) {
 func indexProduct(a *Indexed, dst []int32, buf []uint32) {
 	portableIndex(a, dst, buf)
 }
+
+func packSigned(dst []uint32, src []int8) bool {
+	return signedTail(dst, src)
+}
+func uniformRight(dst []uint32, src []int8, _ bool) int32 {
+	return uniformRightTail(dst, src)
+}
+func uniformProduct(a *Uniform, dst []int32, buf []uint32) {
+	portableUniform(a, dst, buf)
+}
