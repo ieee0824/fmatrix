@@ -129,7 +129,7 @@ func TestRelatedRows(t *testing.T) {
 					}
 				}
 			}
-			if relatedRows(a, k, ix, z) != (votes >= 2) {
+			if relatedRows(a, k, ix, z) != (votes >= 3) {
 				t.Fatal(k, votes)
 			}
 		}

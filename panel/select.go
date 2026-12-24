@@ -82,6 +82,9 @@ func relatedRows(src []int8, k int, indices, support [8]int) bool {
 	votes := 0
 	width := int64(k)
 	for t := 0; t < 8; t += 2 {
+		if votes+(8-t)/2 < 3 {
+			return false
+		}
 		a, b := int64(support[t]), int64(support[t+1])
 		if a == 0 || b == 0 || a == width || b == width {
 			continue
@@ -97,7 +100,7 @@ func relatedRows(src []int8, k int, indices, support [8]int) bool {
 		d := width*int64(x) - a*b
 		if (width-1)*d*d >= 4*a*b*(width-a)*(width-b) {
 			votes++
-			if votes == 2 {
+			if votes == 3 {
 				return true
 			}
 		}
