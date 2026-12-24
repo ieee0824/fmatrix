@@ -14,6 +14,7 @@ const (
 	periodicPairs
 	periodicOrdered
 	periodicSweep
+	periodicWalk
 	periodicMethods
 	periodicMagic = 0x31445250 // PRD1
 )
@@ -138,6 +139,10 @@ func (j *periodicJob) run(id int, dst []int64) bool {
 		if work[:cap(work)][len(work)] != (cyclic.RunEvent{}) {
 			return false
 		}
+	case periodicWalk:
+		start()
+		err = p.MulWalk(dst)
+		end()
 	}
 	if err != nil || before != allocated() {
 		return false

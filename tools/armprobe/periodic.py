@@ -55,9 +55,9 @@ def encode(suite, p):
     return header+dense+patterns+raw, meta
 
 
-def series(suite):
+def series(suite, walk=False):
     packet, tests = bytearray(32), []
-    for p in cases.examples(suite):
+    for p in (cases.walk_examples(suite) if walk else cases.examples(suite)):
         body, meta = encode(suite, p)
         packet += body
         tests.append((meta, p.methods))
@@ -104,12 +104,13 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("suites", nargs="*")
     p.add_argument("--timeout", type=float, default=1800)
+    p.add_argument("--walk", action="store_true")
     args = p.parse_args()
     directory, markers = probe.build()
     writer = csv.DictWriter(sys.stdout, META+DETAIL, lineterminator="\n")
     writer.writeheader()
-    for suite in args.suites or cases.SUITES:
-        packet, tests = series(suite)
+    for suite in args.suites or (cases.WALK_SUITES if args.walk else cases.SUITES):
+        packet, tests = series(suite, args.walk)
         first, second = (run(directory, markers, f"{suite}-{int(rev)}", packet,
                              tests, rev, args.timeout) for rev in (False, True))
         if first != second:

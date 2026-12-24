@@ -8,7 +8,8 @@ import struct
 
 MAX = 2**31-1
 SUITES = ("limits", "shapes", "steps", "widths", "fold", "skew", "counts", "long")
-METHODS = ("wide", "rle", "pairs", "ordered", "sweep")
+METHODS = ("wide", "rle", "pairs", "ordered", "sweep", "walk")
+WALK_SUITES = SUITES + ("directions", "weights", "splits")
 
 
 @dataclass(frozen=True)
@@ -95,7 +96,7 @@ class Problem:
     methods: tuple
 
 
-ALL = METHODS
+ALL = METHODS[:5]
 BASE = ("wide", "rle", "pairs", "sweep")
 WIDE = ("wide", "pairs", "sweep")
 
@@ -162,3 +163,39 @@ def examples(suite):
         for a in (-1, 1):
             yield Problem(f"same-{a}", MAX, [make(rng, MAX, 128, 1)],
                           [make(rng, MAX, 128, a)], ("pairs", "ordered", "sweep"))
+
+
+def walk_examples(suite):
+    """The original 100 cases with an extra constant-storage method,
+    plus matched signals and common steps that need more than one cycle.
+    """
+    if suite in SUITES:
+        for p in examples(suite):
+            yield Problem(p.name, p.k, p.x, p.y, p.methods+("walk",))
+        return
+    rng = random.Random(447712+WALK_SUITES.index(suite))
+    k, step = 65537, 25197
+    if suite == "directions":
+        x, y = make(rng, k, 24, step), make(rng, k, 24, step)
+        for u, v in [(1, 1), (1, -1), (1, 3), (3, -1), (2, 3), (3, -5), (5, 8),
+                     (8, -13), (13, 21), (21, -34), (34, 55), (55, -89), (89, 144),
+                     (144, -233), (1, 25033)]:
+            a = step*v*pow(u, -1, k) % k
+            t = Pattern(a, y.offset, y.runs)
+            yield Problem(f"dir-{u:03}-{v}", k, [x], [t], BASE+("walk",))
+    elif suite == "weights":
+        for u, v in [(2, 96), (3, 64), (6, 32), (8, 24), (12, 16),
+                     (16, 12), (24, 8), (32, 6), (64, 3), (96, 2)]:
+            a = step*14227 % k
+            yield Problem(f"weight-{u:02}-{v:02}", k, [make(rng, k, u, step)],
+                          [make(rng, k, v, a)], WIDE+("walk",))
+    elif suite == "splits":
+        k = 65536
+        x, y = make(rng, k, 24, step), make(rng, k, 24, step)
+        for g in (2, 4, 8, 16, 32, 64, 128):
+            for sign in (1, -1):
+                a = step*(k//g+sign) % k
+                t = Pattern(a, y.offset, y.runs)
+                yield Problem(f"split-{g:03}-{sign}", k, [x], [t], WIDE+("walk",))
+    else:
+        raise ValueError(suite)
