@@ -1,0 +1,114 @@
+//go:build arm && armprobe && !columns
+
+package main
+
+import (
+	"fmatrix/panel"
+	"fmatrix/tools/armprobe/wire"
+)
+
+// PMM1. All operands and results use the public row-major layout.
+// No transposed copy of the right or result is provided.
+const productMagic = 0x314d4d50
+
+func products(h []uint32) bool {
+	if h[1] < 32 || h[1] > wire.MaxInput || h[3] > 1 {
+		return false
+	}
+	calibrateBranches()
+	pos, limit := uintptr(inputAddr+32), uintptr(inputAddr+h[1])
+	for idx := uint32(0); idx < h[2]; idx++ {
+		if pos+32 > limit {
+			return false
+		}
+		v := region[uint32](pos, 8)
+		m, k, n := int(v[1]), int(v[2]), int(v[3])
+		if m < 1 || n < 1 || k < 1 || k > panel.MaxInner || m > wire.MaxInput/k || n > wire.MaxInput/k || m > (wire.MaxOutput/4-1)/n {
+			return false
+		}
+		b0 := (32 + m*k + 31) &^ 31
+		c0 := (b0 + k*n + 31) &^ 31
+		size := (c0 + m*n*4 + 31) &^ 31
+		if int(v[0]) != size || pos+uintptr(size) > limit {
+			return false
+		}
+		a := region[int8](pos+32, m*k)
+		b := region[int8](pos+uintptr(b0), k*n)
+		want := region[int32](pos+uintptr(c0), m*n)
+		put(idx + 1)
+		const count = int(panel.WideShared) + 1
+		for j := range count {
+			kind := j
+			if h[3] != 0 {
+				kind = count - 1 - j
+			}
+			put(uint32(kind))
+			if !productPanel(a, b, want, m, k, n, panel.Format(kind)) {
+				return false
+			}
+		}
+		pos += uintptr(size)
+	}
+	return pos == limit
+}
+
+func productPanel(a, b []int8, want []int32, m, k, n int, kind panel.Format) bool {
+	reset()
+	start()
+	p, err := panel.Prepare(a, m, k, kind)
+	end()
+	if err != nil {
+		return false
+	}
+	arenaBytes := allocated()
+	ss := p.Storage()
+	s, err := p.Sizes(n)
+	if err != nil || allocated() != arenaBytes || s.Bytes() > wire.MaxWork-128 {
+		return false
+	}
+	put(uint32(ss.Bytes))
+	put(uint32(ss.Records))
+	put(uint32(ss.DensePairs))
+	put(uint32(ss.DenseSegments))
+	put(uint32(s.Right))
+	put(uint32(s.Table))
+	put(uint32(s.Output))
+	put(arenaBytes)
+	// Keep all three scratch areas and the result individually guarded.
+	tableBase := uintptr(workAddr) + uintptr((s.Right+32)&^31)
+	tmpBase := tableBase + uintptr((4*s.Table+32)&^31)
+	vec := region[int8](workAddr, s.Right+1)
+	tab := region[uint32](tableBase, s.Table+1)
+	tmp := region[int32](tmpBase, s.Output+1)
+	out := region[int32](outputAddr, len(want)+1)
+	for i := range vec {
+		vec[i] = -7
+	}
+	for i := range tab {
+		tab[i] = 0x52d712cd
+	}
+	for i := range tmp {
+		tmp[i] = -1307
+	}
+	for i := range out {
+		out[i] = 0x6ab76ab7
+	}
+	w := panel.Workspace{Right: vec[:s.Right:s.Right], Table: tab[:s.Table:s.Table], Output: tmp[:s.Output:s.Output]}
+	dst := out[:len(want):len(want)]
+	start()
+	err = p.Mul(dst, b, n, w)
+	end()
+	if err != nil || allocated() != arenaBytes || vec[s.Right] != -7 || tab[s.Table] != 0x52d712cd || tmp[s.Output] != -1307 || out[len(want)] != 0x6ab76ab7 {
+		return false
+	}
+	for i, y := range want {
+		if dst[i] != y {
+			put(uint32(i + 1))
+			put(uint32(dst[i]))
+			put(uint32(y))
+			return false
+		}
+	}
+	put(0)
+	return true
+}
