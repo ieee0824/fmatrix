@@ -38,16 +38,24 @@ def pairing(rows, order):
         blocks = [active]
         history = []
         for row in sorted(rows, key=len, reverse=True):
-            # Split in the order in which the member sets occur in the row.
+            # Touched sets are prepended, so splits are logged in reverse first-use order.
             marked = [(min(t), i, t) for i, s in enumerate(blocks)
                       if len(s) > 1 and 0 < len(t := row & s) < len(s)]
-            for _, i, t in sorted(marked):
+            for _, i, t in sorted(marked, reverse=True):
                 history.append(i)
                 blocks[i] = blocks[i] - t
                 blocks.append(t)
         left = [take(s) for s in blocks]
+        # The planner visits columns in index order at the leaves. A
+        # pair is emitted when its second member arrives. Preserve its
+        # exact slot and parent/child order for later tie breaking.
+        pairs.sort(key=lambda pair: pair[1])
         for i in reversed(history):
-            left[i] = take(left[i] | left.pop())
+            child = left.pop()
+            if child and left[i]:
+                pairs.append((left[i].pop(), child.pop()))
+            else:
+                left[i] |= child
         active = left[0]
     elif order == "small":
         for row in sorted(rows, key=len):
