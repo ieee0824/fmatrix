@@ -1,0 +1,55 @@
+package tworangecheck
+
+import (
+	"math/bits"
+	"testing"
+
+	"fmatrix/rowspan"
+)
+
+func checkImplementation(t *testing.T, width, step int, mask uint64, bytesFirst bool, want key) {
+	objective := rowspan.Loops
+	if bytesFirst {
+		objective = rowspan.Bytes
+	}
+	var scan rowspan.TwoScan
+	if err := scan.Start(width, step, objective); err != nil {
+		t.Fatal(err)
+	}
+	var indices [64]int
+	n := 0
+	for rem := mask; rem != 0; {
+		first := bits.TrailingZeros64(rem)
+		end := first + bits.TrailingZeros64(^(rem >> first))
+		for j := first; j < end; j++ {
+			indices[n] = j
+			n++
+		}
+		if err := scan.AddRun(first, end); err != nil {
+			t.Fatal(err)
+		}
+		rem &^= span(first, end)
+	}
+	r, err := scan.Finish()
+	if err != nil {
+		t.Fatal(err)
+	}
+	q, err := rowspan.SelectTwo(width, step, indices[:n], objective)
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := 0
+	if q.Length != 0 {
+		count++
+	}
+	if q.Length2 != 0 {
+		count++
+	}
+	got := key{q.Cost, q.Payload, count, q.Length + q.Length2, q.Start, q.Length, q.Second, q.Exceptions}
+	if bytesFirst {
+		got[0], got[1] = got[1], got[0]
+	}
+	if got != want || r != q {
+		t.Fatalf("width=%d step=%d mask=%#x bytesFirst=%t got=%v runs=%+v want=%v", width, step, mask, bytesFirst, got, r, want)
+	}
+}
