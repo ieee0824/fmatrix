@@ -45,6 +45,11 @@ func checkImplementation(t *testing.T, width, step int, mask uint64, bytesFirst 
 	if shortcut, ok := rowspan.Separated(width, step, runs[:countRuns], objective); ok && shortcut != q {
 		t.Fatalf("width=%d step=%d mask=%#x bytesFirst=%t shortcut=%+v scan=%+v", width, step, mask, bytesFirst, shortcut, q)
 	}
+	words := [2]uint32{uint32(mask), uint32(mask >> 32)}
+	fromBits, err := rowspan.SelectMask(width, step, words[:(width+31)/32], objective)
+	if err != nil || fromBits != q {
+		t.Fatalf("width=%d step=%d mask=%#x bytesFirst=%t filtered=%+v scan=%+v error=%v", width, step, mask, bytesFirst, fromBits, q, err)
+	}
 	count := 0
 	if q.Length != 0 {
 		count++
