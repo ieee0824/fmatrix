@@ -110,6 +110,13 @@ func methods(p *problem, mode string, accelerate bool) []trial {
 	if mode == "core" || mode == "issue" {
 		return schedules(p, dst, mode == "issue")
 	}
+	if mode == "confirm" {
+		out := confirmation(p, dst)
+		if accelerate {
+			out = append(out, blas(p))
+		}
+		return out
+	}
 	var ts []trial
 	for _, item := range []struct {
 		name   string

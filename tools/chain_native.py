@@ -8,7 +8,7 @@ import random
 import subprocess
 import sys
 
-from armprobe import chain_inputs as ci
+from armprobe import chain_inputs as ci, cover_cases
 from armprobe.report import require
 import chain_opcodes
 
@@ -18,6 +18,9 @@ FIXTURES = ROOT/"build"/"chain-native-inputs"
 PROGRAM = ROOT/"build"/"chainbench"
 OUT = ROOT/"results"/"chain-native"
 MODES = ("core", "fresh", "first", "rotate", "issue")
+ALL_MODES = MODES+("confirm",)
+CONFIRM = ("dense","csr","local-two","local-chain","local-cover",
+           "serial-two","serial-chain","cover-generic","sgemm")
 PAIRS, WINDOWS = 6, 4
 CORE = ("serial", "renamed", "staged", "paired", "ahead")
 METHODS = ("dense", "csr", "local-ops", "local-patch", "local-two", "local-chain",
@@ -25,28 +28,33 @@ METHODS = ("dense", "csr", "local-ops", "local-patch", "local-two", "local-chain
 
 
 def methods(mode):
+    if mode == "confirm":
+        return CONFIRM
     if mode == "issue":
         return CORE+("stride","scaled","split","extract")
     return CORE if mode == "core" else METHODS if mode == "first" else METHODS+("sgemm",)
 
 
 def pairs(mode):
-    return 18 if mode == "issue" else PAIRS
+    return 18 if mode in ("issue","confirm") else PAIRS
 
 
-def archive():
+def archive(mode=None):
     out = {}
-    with (ROOT/"results/chain-stream/summary.csv").open() as stream:
+    confirm = mode=="confirm"
+    folder = "chain-cover" if confirm else "chain-stream"
+    suites = ("chain", "shuffle", "public", "coverwide") if confirm else ("chain","shuffle")
+    with (ROOT/"results"/folder/"summary.csv").open() as stream:
         for r in csv.DictReader(stream):
-            if r["suite"] in ("chain", "shuffle"):
+            if r["suite"] in suites:
                 out.setdefault(r["case"], {})[r["method"]] = r
-    require(len(out)==24 and all(len(g)==25 for g in out.values()), "archived controls")
+    require(len(out)==(38 if confirm else 24) and all(len(g)==25+confirm for g in out.values()), "archived controls")
     return out
 
 
 def schedule(mode):
-    idx = MODES.index(mode)
-    cases = sorted(archive())
+    idx = ALL_MODES.index(mode)
+    cases = sorted(archive(mode))
     out = []
     for window in range(WINDOWS):
         order = list(cases)
@@ -60,25 +68,26 @@ def schedule(mode):
 def command(program, name, mode, seed):
     return [str(program.resolve()), "-input", str(FIXTURES/(name+".pmm1")), "-mode", mode,
             "-pairs", str(pairs(mode)), "-order", str(seed), "-target", "8ms",
-            "-probe", "5ms" if mode == "issue" else "3ms", "-blas"]
+            "-probe", "5ms" if mode in ("issue","confirm") else "3ms", "-blas"]
 
 
-def prepare(program):
+def prepare(program,confirm=False):
     chain_opcodes.audit(program, extended=True)
-    known, seen = archive(), set()
+    known, seen = archive("confirm" if confirm else None), set()
     FIXTURES.mkdir(parents=True, exist_ok=True)
-    for suite in ("chain", "shuffle"):
-        for p in ci.problems(suite):
+    suites = ("chain", "shuffle", "public", "coverwide") if confirm else ("chain","shuffle")
+    for suite in suites:
+        for p in cover_cases.problems(suite):
             (FIXTURES/(p.case+".pmm1")).write_bytes(ci.pack([p]))
             ref = known[p.case]["dense"]
-            for mode in MODES:
+            for mode in (("confirm",) if confirm else MODES):
                 row = subprocess.check_output(command(program, p.case, mode, 0)+["-check"], text=True)
                 require(row.split() == [p.case, mode, ref["m"], ref["k"], ref["n"],
                                         str(len(methods(mode))), ref["inputs"], ref["answer"]],
                         f"incorrect operand or result {mode} {p.case}")
             seen.add(p.case)
     require(seen == set(known), "missing preflight")
-    print("Verified 24 inputs, all modes and every answer, including all right permutations.")
+    print(f"Verified {len(seen)} inputs and every expected answer.")
 
 
 def csv_text(rows):
@@ -118,12 +127,15 @@ def main():
     p.add_argument("--program", type=Path, default=PROGRAM)
     p.add_argument("--dir", type=Path, default=ROOT/"build"/"chain-native")
     p.add_argument("--prepare", action="store_true")
-    p.add_argument("--run", choices=MODES, nargs="+", default=[])
+    p.add_argument("--prepare-confirm", action="store_true")
+    p.add_argument("--run", choices=ALL_MODES, nargs="+", default=[])
     args = p.parse_args()
     if args.prepare:
         prepare(args.program)
+    if args.prepare_confirm:
+        prepare(args.program, True)
     if args.run:
-        chain_opcodes.audit(args.program, extended="issue" in args.run)
+        chain_opcodes.audit(args.program, extended=any(x in ("issue","confirm") for x in args.run))
     for mode in args.run:
         run(args.program, args.dir, mode)
 

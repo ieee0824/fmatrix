@@ -16,6 +16,13 @@ COMPARISONS = (("renamed", "serial"), ("staged", "renamed"), ("paired", "staged"
 
 
 def references(mode):
+    if mode == "confirm":
+        return (("serial-chain","serial-two"),("local-chain","local-two"),
+                ("local-chain","serial-chain"),("local-two","serial-two"),
+                ("local-chain","dense"),("local-chain","csr"),("local-chain","sgemm"),
+                ("cover-generic","local-chain"),("local-cover","cover-generic"),
+                ("local-cover","local-chain"),("local-cover","local-two"),
+                ("local-cover","dense"),("local-cover","csr"),("local-cover","sgemm"))
     if mode == "core":
         return COMPARISONS
     if mode == "issue":
@@ -29,7 +36,7 @@ def references(mode):
 def load(folder, mode):
     jobs = cn.schedule(mode)
     require((folder/"plan.csv").read_text() == cn.csv_text(jobs), "changed process schedule")
-    known = cn.archive()
+    known = cn.archive(mode)
     with (folder/"raw.csv").open() as stream:
         data = list(csv.DictReader(stream))
     group = single.collect(data)
@@ -55,10 +62,12 @@ def load(folder, mode):
             stamp = datetime.fromisoformat(r["start"])
             require(previous is None or stamp > previous, "time order")
             previous = stamp
-            base = known[name]["local-chain" if mode in ("core","issue") else "dense" if method=="sgemm" else method]
+            template = {"sgemm":"dense","serial-chain":"local-chain","serial-two":"local-two",
+                        "cover-generic":"local-cover"}.get(method,method)
+            base = known[name]["local-chain" if mode in ("core","issue") else template]
             require(all(r[k]==base[k] for k in ("m","k","n","inputs","answer")), "guest input identity")
             require(int(r["products"]) == (16 if mode=="rotate" else 1), "wrong product count")
-            left = int(base["retained_B"])*(4 if method=="sgemm" else 1)
+            left = 4*int(base["m"])*int(base["k"]) if method=="sgemm" else int(base["retained_B"])
             work = -1 if method=="sgemm" else int(base["work_B"])//2
             require((int(r["left_B"]),int(r["work_B"]))==(left,work), "wrong plan or workspace")
             require(int(r["cpu_ns"]) > 0 and int(r["thread_ns"]) > 0 and
@@ -123,7 +132,7 @@ def measure(blocks, method, ref):
     def fmt(v):
         return f"{v:.8f}"
     x,y = blocks[0][0,0][method], blocks[0][0,0][ref]
-    extra = {"thread_speed":fmt(median(thread))} if x.get("mode")=="issue" else {}
+    extra = {"thread_speed":fmt(median(thread))} if x.get("mode") in ("issue","confirm") else {}
     return dict(method=method, reference=ref, groups=x["groups"], **extra,
                 left_B=x["left_B"], ref_left_B=y["left_B"], work_B=x["work_B"], ref_work_B=y["work_B"],
                 time_ns=f"{median(times):.3f}",ref_ns=f"{median(bases):.3f}",speed=fmt(median(ratios)),
@@ -140,7 +149,7 @@ def aggregate(rows, mode="core"):
     def avg(records, key):
         values = [float(r[key]) for r in records if r[key]!="NA"]
         return f"{median(values):.8f}" if values else "NA"
-    extra = {"thread_speed":avg(rows,"thread_speed")} if mode=="issue" else {}
+    extra = {"thread_speed":avg(rows,"thread_speed")} if mode in ("issue","confirm") else {}
     return dict(cases=len(rows),speed=avg(rows,"speed"),**extra,
                 wins=sum(float(r["speed"])>1 for r in rows),
                 all_windows_faster=sum(float(r["min_window"])>1 for r in rows),
@@ -156,12 +165,16 @@ def aggregate(rows, mode="core"):
 
 def render(folder, mode):
     cases = load(folder, mode)
-    known = cn.archive()
+    known = cn.archive(mode)
+    def family(name):
+        suite = known[name]["dense"]["suite"]
+        return suite+"-shuffle" if suite!="shuffle" and name.endswith("-shuffle") else suite
+    suites = sorted({family(name) for name in cases})
     rows, grouped = [], []
     for method, ref in references(mode):
-        for suite in ("chain","shuffle"):
+        for suite in suites:
             selected = [dict(suite=suite, case=name, **measure(blocks,method,ref))
-                        for name,blocks in sorted(cases.items()) if known[name]["dense"]["suite"]==suite]
+                        for name,blocks in sorted(cases.items()) if family(name)==suite]
             rows.extend(selected)
             grouped.append(dict(suite=suite,method=method,reference=ref,**aggregate(selected,mode)))
     return {"paired.csv":cn.csv_text(rows),"groups.csv":cn.csv_text(grouped)}
@@ -170,7 +183,7 @@ def render(folder, mode):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dir", type=Path, default=cn.OUT)
-    p.add_argument("--modes", nargs="+", choices=cn.MODES, default=cn.MODES)
+    p.add_argument("--modes", nargs="+", choices=cn.ALL_MODES, default=cn.ALL_MODES)
     p.add_argument("--check", action="store_true")
     args = p.parse_args()
     for mode in args.modes:

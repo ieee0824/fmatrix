@@ -15,7 +15,7 @@ import (
 
 func main() {
 	input := flag.String("input", "", "single aligned PMM1 file")
-	mode := flag.String("mode", "fresh", "fresh, first, rotate, core or issue")
+	mode := flag.String("mode", "fresh", "fresh, first, rotate, core, issue or confirm")
 	order := flag.Uint64("order", 1, "permutation seed")
 	pairs := flag.Int("pairs", 6, "forward/reverse pairs")
 	target := flag.Duration("target", 8*time.Millisecond, "batch target")
@@ -24,7 +24,7 @@ func main() {
 	check := flag.Bool("check", false, "verify all answers without timing")
 	flag.Parse()
 	if *input == "" || flag.NArg() != 0 || *pairs < 1 || *target <= 0 || *probe <= 0 ||
-		(*mode != "fresh" && *mode != "first" && *mode != "rotate" && *mode != "core" && *mode != "issue") {
+		(*mode != "fresh" && *mode != "first" && *mode != "rotate" && *mode != "core" && *mode != "issue" && *mode != "confirm") {
 		flag.Usage()
 		os.Exit(2)
 	}
