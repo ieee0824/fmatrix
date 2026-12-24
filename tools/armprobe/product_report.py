@@ -24,13 +24,21 @@ STR = {"suite", "case", "method", "phase", "inputs", "answer"}
 CONTROL = pc.NAMES[:3]
 MIXED = pc.NAMES[7:11]
 FIXED = tuple(x for x in pc.NAMES if x not in MIXED)
+TWO = tuple(x.replace("-patch", "-two") for x in patch_cases.PATCHES)
+RANGES = patch_cases.PATCHES+TWO
+
+
+def extension(names):
+    if names == patch_cases.NAMES+TWO:
+        return ["mixed", "second"]
+    return ["mixed"] if names == patch_cases.NAMES else []
 
 
 def read(stream, totals=pc.TOTALS, names=pc.NAMES):
     reader = csv.DictReader(stream)
     header = list(HEADER)
-    if names == patch_cases.NAMES:
-        header.insert(header.index("arena_B"), "mixed")
+    for field in extension(names):
+        header.insert(header.index("arena_B"), field)
     require(reader.fieldnames == header, "wrong product header")
     groups = collections.defaultdict(lambda: collections.defaultdict(dict))
     for i, r in enumerate(reader, 2):
@@ -74,7 +82,10 @@ def geometry(r):
     require(dense % 8 == 0 and 0 <= pieces <= dense//8 and bool(pieces) == bool(dense), "dense extent")
     require(count <= z <= 2*(count+dense), "coefficient coverage")
     mixed = r.get("mixed", 0)
-    require(not mixed or (name in patch_cases.PATCHES and mixed <= min(pieces, count)), "split count")
+    second = r.get("second", 0)
+    require(not mixed or (name in RANGES and mixed <= min(pieces, count)), "split count")
+    require(not second or (name in TWO and second <= pieces and pieces+second <= dense//8),
+            "second range count")
     table, size = 0, 0
     if name == "dense":
         stride = 16*((k+15)//16)
@@ -90,14 +101,14 @@ def geometry(r):
         cap = 4096 if name == "shared" else 16384
         size = 8*slots+4*(count+m*((slots+cap-1)//cap))
         table = 16*slots
-    elif name in MIXED+patch_cases.PATCHES:
+    elif name in MIXED+RANGES:
         local = name.startswith("local-")
         slots = 2*((k+3)//4) if local else (active+1)//2
         capacity = m*((slots+4095)//4096)
-        size = (0 if local else 8*slots)+4*(capacity+count+mixed)+2*dense
+        size = (0 if local else 8*slots)+4*(capacity+count+mixed+second)+2*dense
         table = 128*((slots+7)//8) if z else 0
         require(pieces <= capacity and dense <= 8*m*((slots+7)//8), "mixed extent")
-        cost = r["loop_insns"]-54*(dense//8)-12*mixed
+        cost = r["loop_insns"]-54*(dense//8)-12*mixed-10*second
         require(38*count <= 4*cost <= 44*count and (11*count-cost) % 6 == 0,
                 "mixed loop estimate")
         require(r["insns"] >= ((n+3)//4)*r["loop_insns"], "loop count exceeds full cost")
@@ -106,7 +117,7 @@ def geometry(r):
         span = (4096 if name in ("near1", "near2") else 16384)//radius
         size = 4*(count+m*((k+span-1)//span))
         table = 16*k*radius if name != "direct" and z else 0
-    require(name in MIXED+patch_cases.PATCHES or not r["loop_insns"] and (not dense or name == "dense"), "not mixed")
+    require(name in MIXED+RANGES or not r["loop_insns"] and (not dense or name == "dense"), "not mixed")
     require((r["retained_B"], r["table_B"]) == (size, table), "left or table size")
     if n == 4:
         reads = 0 if not table else (8*count if name == "indexed" else 16*(count+dense))
@@ -117,7 +128,7 @@ def geometry(r):
 
 
 def summarize(g, names=pc.NAMES):
-    metrics = GEOMETRY+(["mixed"] if names == patch_cases.NAMES else [])
+    metrics = GEOMETRY+extension(names)
     require(g.keys() == set(names), "incomplete method list")
     require(all(x.keys() == {"left", "fresh"} for x in g.values()), "incomplete phases")
     ctrl = g["dense"]["fresh"]
@@ -137,11 +148,16 @@ def summarize(g, names=pc.NAMES):
         x, y = rows[stem+"-ops"], rows[stem+"-bytes"]
         require(x["table_B"] == y["table_B"] and x["retained_B"] >= y["retained_B"]
                 and x["loop_insns"] <= y["loop_insns"], "wrong local choice")
-        if names == patch_cases.NAMES:
+        if extension(names):
             a, b = rows[stem+"-patch"], rows[stem+"-patch-bytes"]
             require(a["table_B"] == b["table_B"] == x["table_B"] and
                     a["loop_insns"] <= min(x["loop_insns"], b["loop_insns"]) and
                     b["retained_B"] <= min(y["retained_B"], a["retained_B"]), "worse optimum")
+        if stem+"-two" in rows:
+            c, d = rows[stem+"-two"], rows[stem+"-two-bytes"]
+            require(c["table_B"] == d["table_B"] == x["table_B"] and
+                    c["loop_insns"] <= min(a["loop_insns"], d["loop_insns"]) and
+                    d["retained_B"] <= min(b["retained_B"], c["retained_B"]), "worse two-range optimum")
     require(rows["direct"]["records"] == rows["wide-near"]["records"] and
             rows["shared"]["records"] == rows["wide-shared"]["records"], "wrong fixed count")
     return rows
