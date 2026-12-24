@@ -64,6 +64,8 @@ audit_summary product_report $verify
 audit_summary product_report --dir results/product-scan $verify
 audit_summary product_report --dir results/product-ends $verify
 audit_summary product_delta
+audit_summary product_report --dir results/product-copy $verify
+audit_summary product_copy
 audit_summary radius_report $verify
 audit_summary radius_report --compact $verify
 audit_summary periodic_report $verify

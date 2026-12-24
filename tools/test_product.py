@@ -91,3 +91,20 @@ class PreparationTests(unittest.TestCase):
             groups = [{key: deepcopy(x[key])} for x in self.stages]
             groups[-1][key][name][phase][field] += 1
             self.assertRaises(ValueError, self.delta.compare, groups)
+
+class MovementTests(unittest.TestCase):
+    def test_shared_work(self):
+        from armprobe import product_copy as move
+        a, b = [move.delta.load(x) for x in (move.BEFORE, move.AFTER)]
+        buf = move.compare(a, b)
+        self.assertEqual(buf, (report.DEFAULT.parent/move.AFTER/"savings.csv").read_text())
+        rows = list(csv.DictReader(io.StringIO(buf)))
+        self.assertEqual(sum(int(r["insns"]) > 0 for r in rows), 39)
+        self.assertTrue(all((int(r["insns"]) == 0) == (int(r["n"]) == 4) for r in rows))
+        for case, name, phase in (("columns-001", "local-ops", "fresh"),
+                                  ("columns-004", "csr", "fresh"),
+                                  ("columns-005", "shared", "left")):
+            key = ("columns", case)
+            group = {key: deepcopy(b[key])}
+            group[key][name][phase]["insns"] += 1
+            self.assertRaises(ValueError, move.compare, {key: a[key]}, group)
