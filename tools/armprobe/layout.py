@@ -1,0 +1,99 @@
+"""Run the fixed 64-value layout experiment in both ARM orders."""
+import argparse
+import csv
+import struct
+import sys
+
+if __package__:
+    from . import layout_cases as cases, probe, report
+else:
+    import layout_cases as cases
+    import probe
+    import report
+
+PHASES = ("left", "right", "mul")
+
+
+def configuration(code, meta):
+    layout = cases.LAYOUTS[code & 7]
+    offset = 4*((code >> 4) & 7)
+    shift = 32*(code >> 7)
+    skip = int(bool(code & 8))
+    mapping = dict(layout=layout, skip=skip, offset=offset, right_offset=shift)
+    blocks = (meta["k"]+63)//64
+    if layout == "unrolled":
+        expected = (meta["m"]*meta["k"], 0, 0, 0, 0xffffffff, 0)
+    else:
+        byte = layout == "bytes"
+        space = 60 + (64 if layout in ("padded", "bytes") else 36)*meta["blocks"]
+        marker = 0xffffffff if byte else 0 if layout == "separate" else offset
+        expected = (space, (128 if byte else 132)*blocks, 0 if byte else meta["nonflat"],
+                    offset, marker, 48+((space+7) & ~7))
+    return mapping, expected
+
+
+def run(directory, markers, title, payload, tests, reverse, timeout):
+    f = directory / f"{title}.bin"
+    struct.pack_into("<I", payload, 12, int(reverse))
+    f.write_bytes(payload)
+    data = []
+
+    def receive(read):
+        for num, (meta, codes) in enumerate(tests, 1):
+            case = meta["case"]
+            if read(1) != (num,):
+                raise ValueError(f"{case} not started")
+            for code in (reversed(codes) if reverse else codes):
+                if read(1) != (code,):
+                    raise ValueError(f"{case} could not start {code}")
+                config, expected = configuration(code, meta)
+                size = read(6)
+                if size != expected:
+                    raise ValueError(f"{case} {config} memory {size} expected {expected}")
+                error, = read(1)
+                if error:
+                    raise ValueError(f"{case} {config} output {error-1} gave {read(1)}")
+                for phase in PHASES:
+                    data.append(dict(meta, **config, phase=phase, retained_B=size[0],
+                                     work_B=size[1], arena_B=size[5] if phase == "left" else 0))
+
+    traced = probe.boot(directory, markers, title, f, receive, timeout, shift=7 if reverse else 3,
+                        detail=True)
+    probe.validate_branches(traced[3])
+    for row, stats in zip(data, traced[4:], strict=True):
+        report.counts(stats)
+        if stats["dst_read_B"] or stats["dst_write_B"] != (4*row["m"] if row["phase"] == "mul" else 0):
+            raise ValueError(f"inconsistent output traffic {row} {stats}")
+        row.update(stats)
+    return sorted(data, key=lambda r: tuple(r[k] for k in
+                  ("case", "layout", "skip", "offset", "right_offset", "phase")))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("suites", nargs="*", default=cases.SUITES)
+    parser.add_argument("--timeout", type=float, default=1800)
+    args = parser.parse_args()
+    directory, markers = probe.build()
+    writer = None
+    for suite in args.suites:
+        packet, tests = cases.series(suite)
+        a, b = (run(directory, markers, f"{suite}-{int(rev)}", packet, tests, rev, args.timeout)
+                for rev in (False, True))
+        if a != b:
+            i = next((j for j, (x, y) in enumerate(zip(a, b)) if x != y), None)
+            if i is None:
+                raise ValueError("different numbers of records")
+            raise ValueError(f"order-dependent counts at {a[i]} vs {b[i]}")
+        if not writer:
+            writer = csv.DictWriter(sys.stdout, list(a[0]), lineterminator="\n")
+            writer.writeheader()
+        writer.writerows(a)
+        sys.stdout.flush()
+        print(f"{suite}: {len(tests)} cases, {len(a)//3} products, "
+              f"{sum(r['m'] for r in a if r['phase']=='mul')} outputs per order, identical traces",
+              file=sys.stderr, flush=True)
+
+
+if __name__ == "__main__":
+    main()
