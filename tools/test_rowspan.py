@@ -83,3 +83,22 @@ class RowSpanTests(unittest.TestCase):
                 self.assertRaises(ValueError, delta.compare, data)
                 for i in idx:
                     data[i][k][method][phase][field] -= 1
+
+    def test_whole_rows(self):
+        from armprobe import stream_delta as sd
+        stages = [sd.delta.load(s) for s in sd.STAGES]
+        predictions, traversal = sd.compare(stages)
+        self.assertEqual(predictions, (report.DEFAULT.parent/sd.STAGES[1]/"predictions.csv").read_text())
+        self.assertEqual(traversal, (report.DEFAULT.parent/sd.STAGES[2]/"traversal.csv").read_text())
+        checks = list(csv.DictReader(io.StringIO(predictions)))
+        self.assertEqual(len(checks), 792)
+        self.assertEqual(sum(r["method"] != r["base"] for r in checks), 594)
+        controls = [r for r in csv.DictReader(io.StringIO(traversal)) if r["method"] in report.FIXED]
+        self.assertEqual(sum(int(r["saved"]) > 0 for r in controls), 916)
+        self.assertEqual([(r["case"], r["method"], int(r["saved"])) for r in controls if int(r["saved"]) < 0],
+                         [("edge-01", "direct", -47)])
+        key = ("noise", "noise-032-001")
+        sample = [{key: g[key]} for g in stages]
+        for g in sample[1:]:
+            g[key]["local-patch"]["fresh"]["insns"] += 1
+        self.assertRaisesRegex(ValueError, "price", sd.compare, sample)
