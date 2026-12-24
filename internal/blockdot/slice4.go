@@ -50,7 +50,7 @@ func (e extent) choose(padded int, space bool) uint32 {
 
 // The dense kernel pairs bytes 0,2 and 1,3. Use complete groups of
 // four for the endpoints, so a dense slice is just a contiguous copy.
-func naturalExtent(row []int8) extent {
+func scalarNaturalExtent(row []int8) extent {
 	e := extent{first: sliceSlots}
 	for j := 0; j < len(row); j += 4 {
 		n := 0
@@ -88,7 +88,7 @@ func sharedExtent(row []int8, pairs []colpair.Pair) extent {
 	return e
 }
 
-func naturalEmit(dst []uint32, row []int8) int {
+func scalarNaturalEmit(dst []uint32, row []int8) int {
 	count := 0
 	for j := 0; j < len(row); j += 4 {
 		for t := j; t < min(j+2, len(row)); t++ {
