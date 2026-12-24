@@ -25,23 +25,54 @@ func (p *Patch4) MixedSegments() int { return len(p.outside) }
 // both pair slots, even if there are only two input bytes.
 func naturalSlots(k int) int { return 2 * ((k + 3) / 4) }
 
+func addOccupied(s *rowspan.Scan, start, end int) {
+	if end == start+1 {
+		_ = s.Add(start)
+	} else {
+		_ = s.AddRun(start, end)
+	}
+}
+
 func selectSpan(s *rowspan.Scan, row []int8, pairs []colpair.Pair, objective rowspan.Objective) rowspan.Choice {
+	start := -1
 	if len(pairs) > 0 {
 		_ = s.Start(len(pairs), 1, objective)
 		for j, t := range pairs {
 			if pairWeight(row, t) != 0 {
-				_ = s.Add(j)
+				if start < 0 {
+					start = j
+				}
+			} else if start >= 0 {
+				addOccupied(s, start, j)
+				start = -1
 			}
 		}
+		if start >= 0 {
+			addOccupied(s, start, len(pairs))
+		}
 	} else {
-		_ = s.Start(naturalSlots(len(row)), 2, objective)
+		slots := naturalSlots(len(row))
+		_ = s.Start(slots, 2, objective)
 		for j := 0; j < len(row); j += 4 {
 			if row[j] != 0 || j+2 < len(row) && row[j+2] != 0 {
-				_ = s.Add(j / 2)
+				if start < 0 {
+					start = j / 2
+				}
+			} else if start >= 0 {
+				addOccupied(s, start, j/2)
+				start = -1
 			}
 			if j+1 < len(row) && row[j+1] != 0 || j+3 < len(row) && row[j+3] != 0 {
-				_ = s.Add(j/2 + 1)
+				if start < 0 {
+					start = j/2 + 1
+				}
+			} else if start >= 0 {
+				addOccupied(s, start, j/2+1)
+				start = -1
 			}
+		}
+		if start >= 0 {
+			addOccupied(s, start, slots)
 		}
 	}
 	q, err := s.Finish()
