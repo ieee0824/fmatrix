@@ -101,6 +101,16 @@ audit_summary two_report --development --dir results/product-final-known $verify
 audit_summary two_report --addresses --dir results/product-address
 audit_summary two_report --addresses --dir results/product-carry $verify
 audit_summary two_delta
+for stage in scan cuts runs; do
+    audit_summary chain_report --dir "results/chain-$stage"
+done
+audit_summary chain_report --segmented --dir results/chain-stream $verify
+audit_summary chain_report --segmented --prior --dir results/chain-stream-prior $verify
+audit_summary chain_report --segmented --development --dir results/chain-stream-known $verify
+audit_summary chain_delta
+if [ -n "$verify" ]; then
+    audit_summary chain_ablation --dir results/chain-stream
+fi
 audit_summary radius_report $verify
 audit_summary radius_report --compact $verify
 audit_summary periodic_report $verify
