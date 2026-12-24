@@ -6,15 +6,17 @@ from pathlib import Path
 import re
 
 if __package__:
-    from . import panel_cost, probe, product_cases as pc
+    from . import panel_cost, patch_cases, probe, product_cases as pc
     from .report import ROW, counts, require
 else:
     import panel_cost
+    import patch_cases
     import probe
     import product_cases as pc
     from report import ROW, counts, require
 
 DEFAULT = Path(__file__).resolve().parents[2]/"results"/"product"
+PATCH = DEFAULT.parent/"product-patch"
 META = "suite case m k n nnz active inputs answer".split()
 GEOMETRY = ("retained_B records dense_pairs dense_segments right_B table_B temp_B loop_insns").split()
 HEADER = META + ["method", "phase"] + GEOMETRY + ["arena_B"] + ROW[5:] + list(probe.DETAIL)
@@ -26,7 +28,10 @@ FIXED = tuple(x for x in pc.NAMES if x not in MIXED)
 
 def read(stream, totals=pc.TOTALS, names=pc.NAMES):
     reader = csv.DictReader(stream)
-    require(reader.fieldnames == HEADER, "wrong product header")
+    header = list(HEADER)
+    if names == patch_cases.NAMES:
+        header.insert(header.index("arena_B"), "mixed")
+    require(reader.fieldnames == header, "wrong product header")
     groups = collections.defaultdict(lambda: collections.defaultdict(dict))
     for i, r in enumerate(reader, 2):
         try:
@@ -68,6 +73,8 @@ def geometry(r):
     require((r["right_B"], r["temp_B"]) == ((0, 0) if n == 4 else (4*k, 16*m)), "workspace geometry")
     require(dense % 8 == 0 and 0 <= pieces <= dense//8 and bool(pieces) == bool(dense), "dense extent")
     require(count <= z <= 2*(count+dense), "coefficient coverage")
+    mixed = r.get("mixed", 0)
+    require(not mixed or (name in patch_cases.PATCHES and mixed <= min(pieces, count)), "split count")
     table, size = 0, 0
     if name == "dense":
         stride = 16*((k+15)//16)
@@ -83,14 +90,14 @@ def geometry(r):
         cap = 4096 if name == "shared" else 16384
         size = 8*slots+4*(count+m*((slots+cap-1)//cap))
         table = 16*slots
-    elif name in MIXED:
+    elif name in MIXED+patch_cases.PATCHES:
         local = name.startswith("local-")
-        slots = (k+1)//2 if local else (active+1)//2
+        slots = 2*((k+3)//4) if local else (active+1)//2
         capacity = m*((slots+4095)//4096)
-        size = (0 if local else 8*slots)+4*(capacity+count)+2*dense
+        size = (0 if local else 8*slots)+4*(capacity+count+mixed)+2*dense
         table = 128*((slots+7)//8) if z else 0
         require(pieces <= capacity and dense <= 8*m*((slots+7)//8), "mixed extent")
-        cost = r["loop_insns"]-54*(dense//8)
+        cost = r["loop_insns"]-54*(dense//8)-12*mixed
         require(38*count <= 4*cost <= 44*count and (11*count-cost) % 6 == 0,
                 "mixed loop estimate")
         require(r["insns"] >= ((n+3)//4)*r["loop_insns"], "loop count exceeds full cost")
@@ -99,7 +106,7 @@ def geometry(r):
         span = (4096 if name in ("near1", "near2") else 16384)//radius
         size = 4*(count+m*((k+span-1)//span))
         table = 16*k*radius if name != "direct" and z else 0
-    require(name in MIXED or not r["loop_insns"] and (not dense or name == "dense"), "not mixed")
+    require(name in MIXED+patch_cases.PATCHES or not r["loop_insns"] and (not dense or name == "dense"), "not mixed")
     require((r["retained_B"], r["table_B"]) == (size, table), "left or table size")
     if n == 4:
         reads = 0 if not table else (8*count if name == "indexed" else 16*(count+dense))
@@ -109,18 +116,19 @@ def geometry(r):
         require(r["work_read_B"] == reads, "table read count")
 
 
-def summarize(g):
-    require(g.keys() == set(pc.NAMES), "incomplete method list")
+def summarize(g, names=pc.NAMES):
+    metrics = GEOMETRY+(["mixed"] if names == patch_cases.NAMES else [])
+    require(g.keys() == set(names), "incomplete method list")
     require(all(x.keys() == {"left", "fresh"} for x in g.values()), "incomplete phases")
     ctrl = g["dense"]["fresh"]
     rows = {}
-    for name in pc.NAMES:
+    for name in names:
         a, b = g[name]["left"], g[name]["fresh"]
         require(all(a[k] == b[k] == ctrl[k] for k in META), "input identity")
-        require(all(a[k] == b[k] for k in GEOMETRY), "geometry changed")
+        require(all(a[k] == b[k] for k in metrics), "geometry changed")
         geometry(b)
         work = sum(b[k] for k in ("temp_B", "right_B", "table_B"))
-        rows[name] = dict({k: b[k] for k in META+["method"]+GEOMETRY}, work_B=work,
+        rows[name] = dict({k: b[k] for k in META+["method"]+metrics}, work_B=work,
                           arena_B=a["arena_B"], out_B=b["dst_write_B"], left_insns=a["insns"],
                           fresh_insns=b["insns"], first_insns=a["insns"]+b["insns"],
                           read_B=b["read_B"], write_B=b["write_B"], **counts(b),
@@ -129,37 +137,47 @@ def summarize(g):
         x, y = rows[stem+"-ops"], rows[stem+"-bytes"]
         require(x["table_B"] == y["table_B"] and x["retained_B"] >= y["retained_B"]
                 and x["loop_insns"] <= y["loop_insns"], "wrong local choice")
+        if names == patch_cases.NAMES:
+            a, b = rows[stem+"-patch"], rows[stem+"-patch-bytes"]
+            require(a["table_B"] == b["table_B"] == x["table_B"] and
+                    a["loop_insns"] <= min(x["loop_insns"], b["loop_insns"]) and
+                    b["retained_B"] <= min(y["retained_B"], a["retained_B"]), "worse optimum")
     require(rows["direct"]["records"] == rows["wide-near"]["records"] and
             rows["shared"]["records"] == rows["wide-shared"]["records"], "wrong fixed count")
     return rows
 
 
-def render(stream, complete=False, verify_inputs=False):
-    groups = read(stream)
+def render(stream, complete=False, verify_inputs=False, patch=False):
+    cases = patch_cases if patch else pc
+    groups = read(stream, cases.TOTALS, cases.NAMES)
+    subsets = [("control", CONTROL), ("fixed", FIXED), ("mixed", MIXED)]
+    if patch:
+        subsets.extend([("base", pc.NAMES), ("patch", patch_cases.PATCHES)])
+    subsets.append(("all", cases.NAMES))
     if complete:
-        require(collections.Counter(s for s, _ in groups) == pc.TOTALS, "wrong suite count")
+        require(collections.Counter(s for s, _ in groups) == cases.TOTALS, "wrong suite count")
     lines, spans = [], []
-    for suite in pc.TOTALS:
+    for suite in cases.TOTALS:
         if verify_inputs:
-            _, tests = pc.series(suite)
+            _, tests = cases.series(suite)
             for meta, sizes in tests:
                 key = suite, meta["case"]
                 require(key in groups, "missing replay input")
-                for name in pc.NAMES:
+                for name in cases.NAMES:
                     require(all(groups[key][name]["fresh"][k] == v for k, v in (meta | sizes[name]).items()),
                             f"independent geometry {key} {name}")
         for s, case in sorted(groups):
             if s != suite:
                 continue
-            rows = summarize(groups[s, case])
-            if complete and s in ("permutations", "public"):
+            rows = summarize(groups[s, case], cases.NAMES)
+            if complete and s in ("permutations", "public", "islands"):
                 partner = case.removesuffix("-shuffle") if case.endswith("-shuffle") else case+"-shuffle"
                 require((s, partner) in groups, "missing permutation")
                 other = groups[s, partner]["shared"]["fresh"]
                 require(all(rows["shared"][k] == other[k] for k in
                             ("m", "k", "n", "nnz", "active", "records", "answer")), "permutation")
             lines.extend(rows.values())
-            for subset, names in (("control", CONTROL), ("fixed", FIXED), ("mixed", MIXED), ("all", pc.NAMES)):
+            for subset, names in subsets:
                 prices = {name: (rows[name]["left_insns"], rows[name]["fresh_insns"]) for name in names}
                 for lo, hi, method in panel_cost.intervals(prices):
                     left, fresh = prices[method]
@@ -170,12 +188,15 @@ def render(stream, complete=False, verify_inputs=False):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--dir", type=Path, default=DEFAULT)
+    p.add_argument("--dir", type=Path)
+    p.add_argument("--patch", action="store_true")
     p.add_argument("--check", action="store_true")
     p.add_argument("--verify-inputs", action="store_true")
     args = p.parse_args()
+    if not args.dir:
+        args.dir = PATCH if args.patch else DEFAULT
     with (args.dir/"unified.csv").open() as stream:
-        result = render(stream, True, args.verify_inputs)
+        result = render(stream, True, args.verify_inputs, args.patch)
     for name, buf in result.items():
         path = args.dir/name
         if args.check:
