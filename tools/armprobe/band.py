@@ -4,11 +4,12 @@ import csv
 import sys
 
 if __package__:
-    from . import band_cases as inputs, layout, probe
+    from . import band_cases as inputs, layout, probe, shared_cases
 else:
     import band_cases as inputs
     import layout
     import probe
+    import shared_cases
 
 
 def main():
@@ -18,14 +19,21 @@ def main():
     methods = parser.add_mutually_exclusive_group()
     methods.add_argument("--csr", action="store_true")
     methods.add_argument("--near", action="store_true")
+    methods.add_argument("--shared", action="store_true")
     args = parser.parse_args()
     directory, markers = probe.build()
     writer = None
-    for suite in args.suites or (inputs.NEAR_SUITES if args.near else
+    for suite in args.suites or (shared_cases.SUITES if args.shared else
+                                inputs.NEAR_SUITES if args.near else
                                 inputs.CSR_SUITES if args.csr else inputs.SUITES):
-        packet, tests, shapes = inputs.series(suite, args.csr, args.near)
+        if args.shared:
+            packet, tests, shapes = shared_cases.series(suite)
+        else:
+            packet, tests, shapes = inputs.series(suite, args.csr, args.near)
 
         def describe(code, meta, size):
+            if args.shared:
+                return shared_cases.configuration(code, meta, shapes, size[5])
             return inputs.configuration(code, meta, shapes, size[5], args.near)
 
         a, b = (layout.run(directory, markers, f"{suite}-{int(rev)}", packet, tests,
