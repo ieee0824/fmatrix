@@ -23,6 +23,8 @@ TOTALS = dict(zip(cases.SUITES, (13, 14, 4, 4, 4, 9, 3), strict=True))
 INDEX_TOTALS = dict(zip(cases.INDEX_SUITES, (13, 14, 4, 6, 9, 3, 6), strict=True))
 INDEXED = DEFAULT.parent / "indexed"
 MORE = ["constant", "signed"]
+MASKED = DEFAULT.parent / "bitmap"
+MASK_TOTALS = dict(zip(cases.MASK_SUITES, (13, 14, 4, 9, 3, 6, 11, 8), strict=True))
 
 
 def audit_metrics(r):
@@ -35,9 +37,11 @@ def audit_metrics(r):
             "wrong output coverage")
 
 
-def read(stream, indexed=False):
+def read(stream, indexed=False, bitmap=False):
     reader = csv.DictReader(stream)
-    header = META + MORE + HEADER[len(META):] if indexed else HEADER
+    extra = (MORE + ["occupied"]) if bitmap else MORE if indexed else []
+    header = META + extra + HEADER[len(META):]
+    totals = MASK_TOTALS if bitmap else INDEX_TOTALS if indexed else TOTALS
     require(reader.fieldnames == header, "wrong layout header")
     groups = collections.defaultdict(lambda: collections.defaultdict(dict))
     for line, row in enumerate(reader, 2):
@@ -46,8 +50,7 @@ def read(stream, indexed=False):
             for key in row.keys() - {"suite", "case", "inputs", "answer", "layout", "phase"}:
                 require(row[key].isascii() and row[key].isdecimal(), f"bad {key}")
                 row[key] = int(row[key])
-            require(row["suite"] in (INDEX_TOTALS if indexed else TOTALS) and
-                    row["phase"] in layout.PHASES, "bad series")
+            require(row["suite"] in totals and row["phase"] in layout.PHASES, "bad series")
             audit_metrics(row)
             data = groups[row["suite"], row["case"]][tuple(row[x] for x in CONFIG)]
             require(row["phase"] not in data, "duplicate phase")
@@ -60,16 +63,41 @@ def read(stream, indexed=False):
 
 def configurations(meta):
     codes = {"align": cases.OFFSETS, "conflicts": cases.CONFLICTS}.get(meta["suite"], cases.DENSE)
-    if "signed" in meta:
+    if "occupied" in meta:
+        codes = cases.mask_codes(meta["signed"])
+    elif "signed" in meta:
         codes = cases.indexed_codes(meta["suite"], meta["signed"])
     return {tuple(cfg[k] for k in CONFIG): size for cfg, size in
             (layout.configuration(code, meta) for code in codes)}
 
 
+def bitmap_counts(meta, method, mul):
+    """Instruction and conditional branch identities for the pinned guest."""
+    m, k = meta["m"], meta["k"]
+    g, h = m*((k+2047)//2048), meta["occupied"]
+    u = meta["nonflat"]+meta["constant"]
+    require(h <= min(g, u) and u <= 32*h and u <= meta["nnz"] <= 64*u,
+            "inconsistent nonzero counts")
+    if method == "csr":
+        require(not mul["work_read_B"] and mul["arena_read_B"] >= 4*(m+meta["nnz"]),
+                "csr traffic")
+        return
+    require(mul["work_read_B"] == (132 if method == "blocks4" else 128)*u,
+            "masked right traffic")
+    if not u:
+        return
+    block, setup, branches = {"blocks4": (86, 56, 6), "blocks8": (83, 46, 4),
+                              "view8": (85, 40, 3)}[method]
+    insns = 81+int(method == "blocks4")+11*(m+g)+setup*h+block*u
+    require(mul["insns"] == insns and mul["bcc"] == 10 + 2*m + 3*g + branches*h + u,
+            "unexpected bitmap arithmetic")
+
+
 def price(group):
     first = next(iter(next(iter(group.values())).values()))
     indexed = "signed" in first
-    meta = {k: first[k] for k in (META + MORE if indexed else META)}
+    bitmap = "occupied" in first
+    meta = {k: first[k] for k in META + (MORE if indexed else []) + (["occupied"] if bitmap else [])}
     m, k, total, live = (meta[z] for z in ("m", "k", "blocks", "nonflat"))
     require(0 < m and 0 < k <= 131071 and total == m*((k+63)//64) and
             live <= total and live <= meta["nnz"] <= m*k, "invalid matrix sizes")
@@ -80,7 +108,7 @@ def price(group):
     require(group.keys() == expected.keys(), "method set")
     for data in group.values():
         require(data.keys() == set(layout.PHASES), "incomplete phases")
-        require(all(r[z] == meta[z] for r in data.values() for z in META), "input changed")
+        require(all(r[z] == meta[z] for r in data.values() for z in meta), "input changed")
     products = []
     for key, data in sorted(group.items()):
         method, skip, offset, right = key
@@ -89,12 +117,18 @@ def price(group):
         require(left["arena_B"] == arena and not prep["arena_B"] and not mul["arena_B"] and
                 all((r["retained_B"], r["work_B"]) == (space, work) for r in data.values()),
                 "retained, work or arena bytes")
-        if method == "unrolled":
+        if method in cases.MASK_LAYOUTS:
+            bitmap_counts(meta, method, mul)
+        elif method == "unrolled":
             require(left["insns"] == prep["insns"] == 1 and not mul["work_read_B"], "plain control")
         elif method in ("bytes", "natural"):
             require(mul["work_read_B"] == 128*total, "byte control")
+            if bitmap:
+                require(mul["insns"] == 70+32*m+78*total, "byte dispatch")
         elif method == "signed":
             require(mul["work_read_B"] == 128*total+4, "global correction")
+            if bitmap:
+                require(mul["insns"] == 77+36*m+77*total, "signed dispatch")
         elif method == "index":
             require(mul["work_read_B"] == 132*live+4*meta["constant"], "indexed right reads")
             base = group["index", 0, 0, right]["mul"]
@@ -121,9 +155,11 @@ def price(group):
                              right_insns=prep["insns"], mul_insns=mul["insns"],
                              fresh_insns=fresh, first_insns=left["insns"]+fresh, **counts(mul),
                              **{z: mul[z] for z in probe.DETAIL}))
+    refs = (("natural", "view8", "blocks8", "csr") if bitmap else
+            ("bytes", "natural", "unrolled") if indexed else ("bytes",))
     for row in products:
-        for method in (("bytes", "natural", "unrolled") if indexed else ("bytes",)):
-            reference = group[method, 0, 0, row["right_offset"]]
+        for method in refs:
+            reference = group[method, int(method in cases.MASK_LAYOUTS), 0, row["right_offset"]]
             advantage = reference["right"]["insns"]+reference["mul"]["insns"]-row["fresh_insns"]
             # 0 means a fresh product is no cheaper. The control is also zero.
             row["reuse_vs_"+method] = (max(1, 1+(row["left_insns"]-reference["left"]["insns"])//advantage)
@@ -131,15 +167,16 @@ def price(group):
         yield row
 
 
-def render(stream, complete=False, verify_inputs=False, indexed=False):
-    groups = read(stream, indexed)
-    totals = INDEX_TOTALS if indexed else TOTALS
+def render(stream, complete=False, verify_inputs=False, indexed=False, bitmap=False):
+    indexed = bitmap or indexed
+    groups = read(stream, indexed, bitmap)
+    totals = MASK_TOTALS if bitmap else INDEX_TOTALS if indexed else TOTALS
     if complete:
         require(collections.Counter(s for s, _ in groups) == totals, "missing suite or case")
     if verify_inputs:
         for suite in totals:
             for problem in cases.problems(suite):
-                _, expected = problem.encode(indexed)
+                _, expected = problem.encode(indexed, bitmap)
                 key = suite, expected["case"]
                 require(key in groups, f"missing input {key}")
                 raw = next(iter(next(iter(groups[key].values())).values()))
@@ -162,14 +199,17 @@ def render(stream, complete=False, verify_inputs=False, indexed=False):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dir", type=Path)
-    p.add_argument("--indexed", action="store_true")
+    modes = p.add_mutually_exclusive_group()
+    modes.add_argument("--indexed", action="store_true")
+    modes.add_argument("--bitmap", action="store_true")
     p.add_argument("--check", action="store_true")
     p.add_argument("--verify-inputs", action="store_true")
     args = p.parse_args()
     if args.dir is None:
-        args.dir = INDEXED if args.indexed else DEFAULT
+        args.dir = MASKED if args.bitmap else INDEXED if args.indexed else DEFAULT
     with (args.dir / "unified.csv").open(newline="") as stream:
-        text = render(stream, complete=True, verify_inputs=args.verify_inputs, indexed=args.indexed)
+        text = render(stream, complete=True, verify_inputs=args.verify_inputs,
+                      indexed=args.indexed, bitmap=args.bitmap)
     out = args.dir / "summary.csv"
     if args.check:
         require(out.read_text() == text, "stale summary")
