@@ -81,3 +81,38 @@ done
 ```
 
 選択の未使用64入力は `a054b43` で `python3 -B tools/armprobe/product.py --select build/picks.csv --holdout >build/unified.csv`。検算は `python3 -B tools/armprobe/select_report.py --holdout --dir build`。開発版との違いは[選択の結果](../../results/product-holdout/README.md)に記載した。過去の結果は記録した各版で再生する。別のコンパイラや版を使えば、呼び出し命令数やキャッシュ上の配置も変わり得る。
+
+## 3本以上の密区間を使う25方式
+
+`PMM1` のbit 4は区間数を固定しない4方式を追加する。`--chain` 単独で新規72入力、`--prior` で従来の56入力、`--development` で既知の107入力。下の測定コマンドは [測定版](../../results/chain-stream/README.md) `b51c2bc` で実行し、集計コマンドは `414b44c` 以降で実行する。`build` 内の公開データを用意し、両版で同じ作業ディレクトリを使う。
+
+```sh
+for stage in chain-stream chain-stream-prior chain-stream-known; do
+    opt=
+    case "$stage" in
+        chain-stream-prior) opt=--prior ;;
+        chain-stream-known) opt=--development ;;
+    esac
+    mkdir -p "build/$stage"
+    python3 -B tools/armprobe/product.py --chain $opt >"build/$stage/unified.csv"
+done
+```
+
+```sh
+for stage in chain-stream chain-stream-prior chain-stream-known; do
+    opt=
+    case "$stage" in
+        chain-stream-prior) opt=--prior ;;
+        chain-stream-known) opt=--development ;;
+    esac
+    cmp "build/$stage/unified.csv" "results/$stage/unified.csv"
+    python3 -B tools/armprobe/chain_report.py --dir "results/$stage" --segmented $opt --check --verify-inputs
+done
+python3 -B tools/armprobe/chain_ablation.py --dir results/chain-stream --check
+python3 -B tools/armprobe/chain_delta.py --check
+for count in 1 2 3 4 8 16; do
+    python3 -B experiments/twoarmcheck/check.py --chains --segments "$count"
+done
+```
+
+区画別の費用を計算し、最後の行まで合計した命令数・読み書き量の**差**を検証する。単独ループの検査は準備した記述語列を直接渡し、正解とカウンタの**絶対値**を照合する。[費用式](../../docs/ROW_CHAINS.md)の範囲を参照。
