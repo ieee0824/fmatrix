@@ -43,6 +43,10 @@ const (
 	LocalTwoBytes                  // Same, favoring left storage.
 	SharedTwo                      // Reordered pairs, up to two intervals plus exceptions, favor loop cost.
 	SharedTwoBytes                 // Same, favoring left storage.
+	LocalChain                     // Any number of ranges, favor ARM stream instructions.
+	LocalChainBytes                // Same, favoring left storage.
+	SharedChain                    // Same as LocalChain after pairing active columns.
+	SharedChainBytes               // Same, favoring left storage.
 )
 
 // Plan is a read-only left operand. Concurrent calls can share a plan
@@ -96,6 +100,9 @@ func Prepare(src []int8, m, k int, format Format) (*Plan, error) {
 		// The packing objective does not affect how the words are read.
 		// Share the exact same path as the corresponding one-range plan.
 		p.format = LocalPatch + (format - LocalTwo)
+	case LocalChain, LocalChainBytes, SharedChain, SharedChainBytes:
+		p.patch, err = blockdot.PackChain4(src, m, k, format == SharedChain || format == SharedChainBytes, format == LocalChainBytes || format == SharedChainBytes)
+		p.format = LocalPatch + (format - LocalChain)
 	case WideNear:
 		p.near, err = blockdot.PackNear(src, m, k, 1)
 	case WideShared:
@@ -120,6 +127,7 @@ type Storage struct {
 	DenseSegments  int // Segments containing dense data, including all rows for Dense.
 	MixedSegments  int // Segments containing dense data and indexed exceptions.
 	SecondSegments int // Segments with a second dense interval.
+	ExtraRanges    int // Total intervals after the first, including second intervals.
 }
 
 // Storage returns the plan's representation. For mixed formats it
@@ -142,7 +150,7 @@ func (p *Plan) Storage() Storage {
 	case WideShared:
 		return Storage{Bytes: p.shared.Bytes(), Records: p.shared.Records()}
 	case LocalPatch, LocalPatchBytes, SharedPatch, SharedPatchBytes:
-		return Storage{Bytes: p.patch.Bytes(), Records: p.patch.SparseRecords(), DensePairs: p.patch.DensePairs(), DenseSegments: p.patch.DenseSegments(), MixedSegments: p.patch.MixedSegments(), SecondSegments: p.patch.SecondSegments()}
+		return Storage{Bytes: p.patch.Bytes(), Records: p.patch.SparseRecords(), DensePairs: p.patch.DensePairs(), DenseSegments: p.patch.DenseSegments(), MixedSegments: p.patch.MixedSegments(), SecondSegments: p.patch.SecondSegments(), ExtraRanges: p.patch.ExtraRanges()}
 	default:
 		return Storage{Bytes: p.slice.Bytes(), Records: p.slice.SparseRecords(), DensePairs: p.slice.DensePairs(), DenseSegments: p.slice.DenseSegments()}
 	}

@@ -439,7 +439,8 @@ implicit:
 	MOVW R2<<4, R12
 	MOVW R12>>20, R12
 	ADD R12<<4, R0
-	// The low half is L1-K. A remainder of -1 requests
+	// The low half is length minus one for each nonfinal run.
+	// A remainder of -1 requests
 	// another run. An explicit rotate by zero selects UXTH.
 	MOVHU R2@>0, R2
 	MOVW weights-20(SP), R1
@@ -461,7 +462,7 @@ emit:
 	BNE next
 	RET
 more:
-	// R0 and R1 point just past the first range. Skip only
+	// R0 and R1 point just past the previous range. Skip only
 	// in the right table. The left ranges are consecutive.
 	MOVW counts-24(SP), R12
 	MOVW.P 4(R12), R2

@@ -1,6 +1,6 @@
-// Package rowspan chooses up to one or two contiguous dense intervals and leaves
-// all nonempty slots outside it as individually addressed exceptions.
-// Its online search needs only a fixed number of candidates.
+// Package rowspan chooses dense intervals and stores nonempty slots outside
+// them as individually addressed exceptions. Scan and TwoScan limit the number
+// of ranges. ChainSolver selects as many as the row segment warrants.
 package rowspan
 
 import (

@@ -7,7 +7,7 @@ import (
 
 // Patch4 stores dense ranges and a list of position-bearing records
 // outside them. The extra words for a segment, in order, are a count
-// if mixed and a gap/length pair if it contains a second dense range.
+// if mixed and a gap/length pair per additional dense range.
 type Patch4 struct {
 	Slice4
 	outside []uint32
@@ -28,7 +28,18 @@ func (p *Patch4) SecondSegments() int {
 	return count
 }
 
-func (p *Patch4) MixedSegments() int { return len(p.outside) - p.SecondSegments() }
+func (p *Patch4) MixedSegments() int {
+	count := 0
+	for _, d := range p.desc {
+		if d&mixedFlag != 0 {
+			count++
+		}
+	}
+	return count
+}
+
+// ExtraRanges includes the second and all subsequent intervals.
+func (p *Patch4) ExtraRanges() int { return len(p.outside) - p.MixedSegments() }
 
 // For natural order a partial last group of four input bytes may touch
 // both pair slots, even if there are only two input bytes.
@@ -134,13 +145,13 @@ func (a *Patch4) Mul4(dst []int32, buf []uint32) error {
 					s += r
 				}
 				w += 2 * n
-				if d&1 != 0 {
-					second := a.outside[t]
+				for d&1 != 0 {
+					d = a.outside[t]
 					t++
-					start := first + n + int(second>>20)
-					length := int(uint16(second))
-					v.add(densePanel(a.dense[w:w+2*length], panel[4*start:]))
-					w += 2 * length
+					first += n + int(d>>panelPairShift)
+					n = int(uint16(d)) + int(d&1)
+					v.add(densePanel(a.dense[w:w+2*n], panel[4*first:]))
+					w += 2 * n
 				}
 			}
 			sums.add(v)
