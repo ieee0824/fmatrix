@@ -52,3 +52,34 @@ class RowSpanTests(unittest.TestCase):
                     if r["method"] == name:
                         r[field] = str(int(r[field])+1)
                 self.assertRaises(ValueError, check, rows)
+
+    def test_revisions(self):
+        from armprobe import patch_delta as delta
+        stages = [delta.load(stage) for stage in delta.STAGES]
+        rows = delta.compare(stages)
+        for stage, filename, actual in zip(delta.STAGES[1:], ("dispatch.csv", "preparation.csv"), rows, strict=True):
+            self.assertEqual(actual, (report.DEFAULT.parent/stage/filename).read_text())
+        data = list(csv.DictReader(io.StringIO(rows[0])))
+        self.assertEqual(len(data), 428)
+        self.assertEqual(sum(r["predicted_per_panel"] == "NA" for r in data), 6)
+        self.assertEqual(sum(int(r["mixed"]) > 0 for r in data), 280)
+        prepare = list(csv.DictReader(io.StringIO(rows[1])))
+        self.assertEqual(sum(int(r["saved"]) > 0 for r in prepare), 236)
+        self.assertEqual(sum(int(r["saved"]) < 0 for r in prepare), 188)
+
+    def test_counter_tamper(self):
+        from armprobe import patch_delta as delta
+        k = ("noise", "noise-224-001")
+        data = [{k: delta.load(stage)[k]} for stage in delta.STAGES]
+        delta.compare(data)
+        for idx, method, phase, field in (([0], "local-patch", "left", "insns"),
+                                          ([1, 2], "local-patch", "fresh", "insns"),
+                                          ([2], "local-patch", "left", "arena_B"),
+                                          ([2], "shared-patch", "fresh", "insns"),
+                                          ([2], "csr", "left", "insns")):
+            with self.subTest(field=field, phase=phase, method=method):
+                for i in idx:
+                    data[i][k][method][phase][field] += 1
+                self.assertRaises(ValueError, delta.compare, data)
+                for i in idx:
+                    data[i][k][method][phase][field] -= 1

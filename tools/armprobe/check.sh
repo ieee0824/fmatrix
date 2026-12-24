@@ -67,6 +67,9 @@ audit_summary product_delta
 audit_summary product_report --dir results/product-copy $verify
 audit_summary product_copy
 audit_summary product_report --patch $verify
+audit_summary product_report --patch --dir results/product-single $verify
+audit_summary product_report --patch --dir results/product-runs $verify
+audit_summary patch_delta
 audit_summary radius_report $verify
 audit_summary radius_report --compact $verify
 audit_summary periodic_report $verify
