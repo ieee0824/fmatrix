@@ -26,13 +26,17 @@ func products(h []uint32) bool {
 		if m < 1 || n < 1 || k < 1 || k > panel.MaxInner || m > wire.MaxInput/k || n > wire.MaxInput/k || m > (wire.MaxOutput/4-1)/n {
 			return false
 		}
-		b0 := (32 + m*k + 31) &^ 31
+		off := int(v[4])
+		if off < 0 || off > 3 {
+			return false
+		}
+		b0 := (32 + off + m*k + 31) &^ 31
 		c0 := (b0 + k*n + 31) &^ 31
 		size := (c0 + m*n*4 + 31) &^ 31
 		if int(v[0]) != size || pos+uintptr(size) > limit {
 			return false
 		}
-		a := region[int8](pos+32, m*k)
+		a := region[int8](pos+32+uintptr(off), m*k)
 		b := region[int8](pos+uintptr(b0), k*n)
 		want := region[int32](pos+uintptr(c0), m*n)
 		put(idx + 1)

@@ -59,9 +59,16 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("suites", nargs="*")
     p.add_argument("--timeout", type=float, default=1800)
-    p.add_argument("--patch", action="store_true")
+    kind = p.add_mutually_exclusive_group()
+    kind.add_argument("--patch", action="store_true")
+    kind.add_argument("--align", action="store_true")
     args = p.parse_args()
     cases = pc
+    if args.align:
+        if __package__:
+            from . import align_cases as cases
+        else:
+            import align_cases as cases
     if args.patch:
         if __package__:
             from . import patch_cases as cases
