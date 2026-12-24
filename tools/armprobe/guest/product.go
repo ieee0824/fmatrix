@@ -12,7 +12,8 @@ import (
 const productMagic = 0x314d4d50
 
 func products(h []uint32) bool {
-	if h[1] < 32 || h[1] > wire.MaxInput || h[3] > 7 || h[3]&6 == 4 {
+	flags := h[3] &^ 1
+	if h[1] < 32 || h[1] > wire.MaxInput || (flags != 0 && flags != 2 && flags != 6 && flags != 10) {
 		return false
 	}
 	calibrateBranches()
@@ -45,6 +46,9 @@ func products(h []uint32) bool {
 		if patch {
 			count = int(panel.SharedPatchBytes) + 1
 		}
+		if flags == 10 {
+			count = int(panel.SharedTwoBytes) + 1
+		}
 		if h[3]&4 != 0 && !choosePanels(a, m, k, n, h[3]&1 != 0) {
 			return false
 		}
@@ -54,7 +58,7 @@ func products(h []uint32) bool {
 				kind = count - 1 - j
 			}
 			put(uint32(kind))
-			if !productPanel(a, b, want, m, k, n, panel.Format(kind), patch) {
+			if !productPanel(a, b, want, m, k, n, panel.Format(kind), flags) {
 				return false
 			}
 		}
@@ -86,7 +90,7 @@ func choosePanels(a []int8, m, k, n int, reverse bool) bool {
 	return true
 }
 
-func productPanel(a, b []int8, want []int32, m, k, n int, kind panel.Format, patch bool) bool {
+func productPanel(a, b []int8, want []int32, m, k, n int, kind panel.Format, flags uint32) bool {
 	reset()
 	start()
 	p, err := panel.Prepare(a, m, k, kind)
@@ -108,8 +112,11 @@ func productPanel(a, b []int8, want []int32, m, k, n int, kind panel.Format, pat
 	put(uint32(s.Table))
 	put(uint32(s.Output))
 	put(arenaBytes)
-	if patch {
+	if flags&2 != 0 {
 		put(uint32(ss.MixedSegments))
+	}
+	if flags&8 != 0 {
+		put(uint32(ss.SecondSegments))
 	}
 	// Keep all three scratch areas and the result individually guarded.
 	tableBase := uintptr(workAddr) + uintptr((s.Right+32)&^31)

@@ -7,7 +7,10 @@ from collections import Counter, defaultdict
 from functools import lru_cache
 from pathlib import Path
 
-from bounds import solve
+if __package__:
+    from .bounds import solve
+else:
+    from bounds import solve
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))

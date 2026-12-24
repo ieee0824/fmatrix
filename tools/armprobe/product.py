@@ -17,10 +17,10 @@ else:
 HORIZONS = (1, 2, 10, 100, 1000, 0)
 
 
-def run(out, markers, name, payload, tests, reverse, timeout, formats=pc.NAMES, choose=False):
+def run(out, markers, name, payload, tests, reverse, timeout, formats=pc.NAMES, choose=False, two=False):
     path = out/f"{name}-{int(reverse)}.bin"
     extended = formats != pc.NAMES
-    struct.pack_into("<I", payload, 12, int(reverse)+2*extended+4*choose)
+    struct.pack_into("<I", payload, 12, int(reverse)+2*extended+4*choose+8*two)
     path.write_bytes(payload)
     rows = []
 
@@ -45,6 +45,9 @@ def run(out, markers, name, payload, tests, reverse, timeout, formats=pc.NAMES, 
                 if extended:
                     mixed, = read(1)
                     require(mixed == tables[method]["mixed"], f"wrong split count {tag}")
+                if two:
+                    second, = read(1)
+                    require(second == tables[method]["second"], f"wrong second range count {tag}")
                 error, = read(1)
                 if error:
                     x, y = read(2)
@@ -72,9 +75,11 @@ def main():
     p.add_argument("--timeout", type=float, default=1800)
     kind = p.add_mutually_exclusive_group()
     kind.add_argument("--patch", action="store_true")
+    kind.add_argument("--two", action="store_true")
     kind.add_argument("--align", action="store_true")
     kind.add_argument("--select", type=Path, metavar="PICKS_CSV")
     p.add_argument("--holdout", action="store_true")
+    p.add_argument("--development", action="store_true", help="use the original 107 inputs for --two")
     args = p.parse_args()
     cases = pc
     if args.align:
@@ -94,12 +99,19 @@ def main():
             from . import holdout_cases as cases
         else:
             import holdout_cases as cases
+    if args.two:
+        if __package__:
+            from . import two_cases as cases
+        else:
+            import two_cases as cases
+    if args.development and not args.two:
+        p.error("--development requires --two")
     out, markers = probe.build()
     writer = None
     picks = []
-    for suite in args.suites or cases.TOTALS:
+    for suite in args.suites or (cases.DEVELOPMENT if args.development else cases.TOTALS):
         data, tests = cases.series(suite)
-        a, b = (run(out, markers, suite, data, tests, rev, args.timeout, cases.NAMES, bool(args.select))
+        a, b = (run(out, markers, suite, data, tests, rev, args.timeout, cases.NAMES, bool(args.select), args.two)
                 for rev in (False, True))
         if a != b:
             x, y = next((x, y) for x, y in zip(a, b, strict=True) if x != y)
