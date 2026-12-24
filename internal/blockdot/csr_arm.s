@@ -92,11 +92,29 @@ big:
 tail:
 	ADD.S $8, R2
 	BEQ done
+#ifdef FM_SHORT_TAIL
+#include "tail_arm.h"
+part7:
+	ITEM(R4,$0xe1033e84)
+part6:
+	ITEM(R5,$0xe1033e85)
+part5:
+	ITEM(R6,$0xe1033e86)
+part4:
+	ITEM(R7,$0xe1033e87)
+part3:
+	ITEM(R8,$0xe1033e88)
+part2:
+	ITEM(R9,$0xe1033e89)
+part1:
+	ITEM(R11,$0xe1033e8b)
+#else
 small:
 	MOVW.P 4(R1), R4
 	ITEM(R4,$0xe1033e84)
 	SUB.S $1, R2
 	BNE small
+#endif
 done:
 	MOVW R3, ret+12(FP)
 	RET

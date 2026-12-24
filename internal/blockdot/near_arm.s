@@ -57,11 +57,29 @@ pairs:
 leftover:
 	ADD.S $8, R2
 	BEQ done
+#ifdef FM_SHORT_TAIL
+#include "tail_arm.h"
+part7:
+	PAIR4
+part6:
+	PAIR($0xe790e825,$0xe6855415,$0xe68f5075,$0xe7033e15)
+part5:
+	PAIR($0xe790e826,$0xe6866416,$0xe68f6076,$0xe7033e16)
+part4:
+	PAIR($0xe790e827,$0xe6877417,$0xe68f7077,$0xe7033e17)
+part3:
+	PAIR($0xe790e828,$0xe6888418,$0xe68f8078,$0xe7033e18)
+part2:
+	PAIR($0xe790e829,$0xe6899419,$0xe68f9079,$0xe7033e19)
+part1:
+	PAIR($0xe790e82b,$0xe68bb41b,$0xe68fb07b,$0xe7033e1b)
+#else
 one:
 	MOVW.P 4(R1), R4
 	PAIR4
 	SUB.S $1, R2
 	BNE one
+#endif
 done:
 	MOVW R3, ret+12(FP)
 	RET
