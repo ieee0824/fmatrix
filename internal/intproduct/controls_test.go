@@ -23,3 +23,23 @@ func TestGapRows(t *testing.T) {
 		}
 	}
 }
+
+func TestDotRows(t *testing.T) {
+	const m, n = 3, 5
+	for k := 0; k < 150; k++ {
+		a, b, bt := make([]int32, m*k), make([]int32, k*n), make([]int32, n*k)
+		for i := range a {
+			a[i] = int32(uint32(i+1) * 0x75457a9d)
+		}
+		for i := range b {
+			b[i] = int32(uint32(15-i) * 0x9e3779b9)
+			bt[(i%n)*k+i/n] = b[i]
+		}
+		got, want := make([]int64, m*n), make([]int64, m*n)
+		Triple(want, a, b, m, k, n)
+		DotRows(got, a, bt, m, k, n)
+		if !slices.Equal(got, want) {
+			t.Fatal(k, got, want)
+		}
+	}
+}
