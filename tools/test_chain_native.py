@@ -34,7 +34,7 @@ class Native(unittest.TestCase):
 
     def test_independent_seeds(self):
         jobs=[job for mode in cn.MODES for job in cn.schedule(mode)]
-        self.assertEqual(len(set(job["order_seed"] for job in jobs)),384)
+        self.assertEqual(len(set(job["order_seed"] for job in jobs)),480)
         for mode in cn.MODES:
             for w in range(cn.WINDOWS):
                 self.assertEqual({j["case"] for j in jobs if j["mode"]==mode and j["window"]==w},

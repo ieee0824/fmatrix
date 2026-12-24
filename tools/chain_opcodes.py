@@ -5,9 +5,12 @@ import hashlib
 import subprocess
 
 
-def audit(program):
+def audit(program, extended=False):
     runs = {}
-    for name in ("Stream", "Renamed", "Staged", "Paired", "Ahead"):
+    names = ("Stream", "Renamed", "Staged", "Paired", "Ahead")
+    if extended:
+        names += ("Stride", "Scaled", "Split", "Extract")
+    for name in names:
         output = subprocess.check_output(
             ["go", "tool", "objdump", "-s", "blockdot.dot"+name+"4.abi0", str(program)], text=True)
         body = [line.split() for line in output.splitlines()[1:] if line.strip()]
@@ -18,9 +21,12 @@ def audit(program):
         if int(body[start][1], 16) % 64 != 36:
             raise ValueError("loop alignment "+name)
         runs[name] = [x[2] for x in body[start:end]]
-    _, renamed, staged, paired, ahead = runs.values()
-    if [len(x) for x in runs.values()] != [38, 38, 38, 36, 72]:
-        raise ValueError("unexpected group sizes")
+    _, renamed, staged, paired, ahead = list(runs.values())[:5]
+    sizes = [len(x) for x in runs.values()]
+    if sizes != [38, 38, 38, 36, 72]+([38, 32, 21, 23] if extended else []):
+        raise ValueError(f"unexpected group sizes {sizes}")
+    if extended and runs["Stride"][4:] != staged[4:]:
+        raise ValueError("the stride variant changed more than the four loads")
     if Counter(renamed) != Counter(staged) or renamed == staged:
         raise ValueError("schedule is not a pure permutation")
     if paired[2:-1] != staged[4:-1]:
@@ -39,4 +45,6 @@ def audit(program):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("program")
-    audit(p.parse_args().program)
+    p.add_argument("--extended",action="store_true")
+    args = p.parse_args()
+    audit(args.program,args.extended)

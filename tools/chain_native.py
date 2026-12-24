@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT/"build"/"chain-native-inputs"
 PROGRAM = ROOT/"build"/"chainbench"
 OUT = ROOT/"results"/"chain-native"
-MODES = ("core", "fresh", "first", "rotate")
+MODES = ("core", "fresh", "first", "rotate", "issue")
 PAIRS, WINDOWS = 6, 4
 CORE = ("serial", "renamed", "staged", "paired", "ahead")
 METHODS = ("dense", "csr", "local-ops", "local-patch", "local-two", "local-chain",
@@ -25,7 +25,13 @@ METHODS = ("dense", "csr", "local-ops", "local-patch", "local-two", "local-chain
 
 
 def methods(mode):
+    if mode == "issue":
+        return CORE+("stride","scaled","split","extract")
     return CORE if mode == "core" else METHODS if mode == "first" else METHODS+("sgemm",)
+
+
+def pairs(mode):
+    return 18 if mode == "issue" else PAIRS
 
 
 def archive():
@@ -53,11 +59,12 @@ def schedule(mode):
 
 def command(program, name, mode, seed):
     return [str(program.resolve()), "-input", str(FIXTURES/(name+".pmm1")), "-mode", mode,
-            "-pairs", str(PAIRS), "-order", str(seed), "-target", "8ms", "-probe", "3ms", "-blas"]
+            "-pairs", str(pairs(mode)), "-order", str(seed), "-target", "8ms",
+            "-probe", "5ms" if mode == "issue" else "3ms", "-blas"]
 
 
 def prepare(program):
-    chain_opcodes.audit(program)
+    chain_opcodes.audit(program, extended=True)
     known, seen = archive(), set()
     FIXTURES.mkdir(parents=True, exist_ok=True)
     for suite in ("chain", "shuffle"):
@@ -71,7 +78,7 @@ def prepare(program):
                         f"incorrect operand or result {mode} {p.case}")
             seen.add(p.case)
     require(seen == set(known), "missing preflight")
-    print("Verified 24 inputs, four modes and every answer, including all right permutations.")
+    print("Verified 24 inputs, all modes and every answer, including all right permutations.")
 
 
 def csv_text(rows):
@@ -97,7 +104,7 @@ def run(program, out, mode):
                 writer = csv.DictWriter(stream, ["window"]+reader.fieldnames, lineterminator="\n")
                 writer.writeheader()
             rows = list(reader)
-            require(len(rows)==2*PAIRS*len(methods(mode)) and all(
+            require(len(rows)==2*pairs(mode)*len(methods(mode)) and all(
                 row["case"]==job["case"] and row["mode"]==mode and
                 int(row["order_seed"])==job["order_seed"] for row in rows), "wrong batch")
             writer.writerows(dict(window=job["window"], **r) for r in rows)
@@ -116,7 +123,7 @@ def main():
     if args.prepare:
         prepare(args.program)
     if args.run:
-        chain_opcodes.audit(args.program)
+        chain_opcodes.audit(args.program, extended="issue" in args.run)
     for mode in args.run:
         run(args.program, args.dir, mode)
 

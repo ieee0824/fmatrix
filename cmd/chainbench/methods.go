@@ -107,8 +107,8 @@ func blas(p *problem) trial {
 
 func methods(p *problem, mode string, accelerate bool) []trial {
 	dst := make([]int32, p.m*p.n)
-	if mode == "core" {
-		return schedules(p, dst)
+	if mode == "core" || mode == "issue" {
+		return schedules(p, dst, mode == "issue")
 	}
 	var ts []trial
 	for _, item := range []struct {
