@@ -1,4 +1,4 @@
-// Package rowspan chooses one contiguous dense interval and leaves
+// Package rowspan chooses up to one or two contiguous dense intervals and leaves
 // all nonempty slots outside it as individually addressed exceptions.
 // Its online search needs only a fixed number of candidates.
 package rowspan
@@ -199,11 +199,16 @@ func (s *Scan) Finish() (Choice, error) {
 	}
 	padded := (s.width + 7) &^ 7
 	s.width = 0
-	best := price(0, 0, s.count)
 	if s.count == 0 {
-		return best, nil
+		return Choice{}, nil
 	}
 	s.observe(s.next, padded)
+	return s.choose(), nil
+}
+
+// choose reads a complete frontier, including the right padding.
+func (s *Scan) choose() Choice {
+	best := price(0, 0, s.count)
 	// The two pure forms avoid the mixed charge. The sparse one is
 	// already present. Include the shortest complete cover explicitly.
 	length := (s.next - s.first + 7) &^ 7
@@ -219,7 +224,7 @@ func (s *Scan) Finish() (Choice, error) {
 			best = q
 		}
 	}
-	return best, nil
+	return best
 }
 
 // Select is the slice equivalent of Start, repeated Add and Finish.
