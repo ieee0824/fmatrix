@@ -1,6 +1,6 @@
 # QEMU で Go の整数カーネルを直接計数する
 
-保存済みの結果だけならリポジトリのルートで `sh tools/armprobe/check.sh`。Python 3を使い、[検査スクリプト](check.sh)が生のカウントから集計を作り直して比較する。通信やQEMUの起動はない。入力も再生成する系列が必要なら `sh tools/mnist.sh` と `sh tools/chess.sh` で公開ファイルを準備した後、`sh tools/armprobe/check.sh --verify-inputs` とする。公開入力の[出典と扱い](../../docs/RESULTS.md)と、[変換とチェックサム](columns.py)を参照。再生成するのは後述の配置、疎な列、距離、周期表の系列である。
+保存済みの結果だけならリポジトリのルートで `sh tools/armprobe/check.sh`。Python 3を使い、[検査スクリプト](check.sh)が生のカウントから集計を作り直して比較する。通信やQEMUの起動はない。入力も再生成する系列が必要なら `sh tools/mnist.sh` と `sh tools/chess.sh` のほか、[公開グラフの準備](../../docs/TWO_RANGE_EVALUATION.md)を済ませた後、`sh tools/armprobe/check.sh --verify-inputs` とする。公開入力の[出典と扱い](../../docs/RESULTS.md)と、[変換とチェックサム](columns.py)を参照。再生成するのは後述の配置、疎な列、距離、周期表、行優先の積の系列である。
 
 ルートから `python3 tools/armprobe/probe.py` を実行する。Go 1.27.5、QEMU 11.1.2 の qemu-system-arm と同じ配布物の qemu-plugin.h（API 7）、C コンパイラ、pkg-config、GLib ヘッダを使う。macOS ARM64 で確認した。ヘッダが別のディレクトリなら `QEMU_INCLUDE`、ホストコンパイラの選択には `HOST_CC` を指定できる。生成物は `build/armprobe.*` に置く。
 
@@ -50,9 +50,34 @@
 |二値の周期表|[cycles.py](cycles.py)|[積](../../results/cycles/README.md) · [検出](../../results/detectors/README.md) · [共通の読み方](../../results/cycle-shared/README.md)|
 |配置、ブロックの省略|[layout.py](layout.py)|[境界](../../results/layout/README.md) · [索引](../../results/indexed/README.md) · [ビットマップ](../../results/bitmap/README.md)|
 |行のグループと列の組|[band.py](band.py)|[行の分割](../../results/bands/README.md) · [ARM向けCSR](../../results/armcsr/README.md) · [近い列](../../results/near/README.md) · [語単位の準備](../../results/near-words/README.md)|
+|列共有と行末|[fork_cases.py](fork_cases.py) · [tail_lengths.py](tail_lengths.py)|[準備の一時領域](../../results/shared-bounded/README.md) · [列の重複](../../results/fork/README.md) · [端数](../../results/tail/README.md)|
+|4列と任意の右幅|[panel4.py](panel4.py) · [product.py](product.py)|[位置の記録](../../results/panel4-fused/README.md) · [行優先の積](../../results/product/README.md) · [1区間](../../results/product-controls/README.md)|
+|標本と2区間|[select_report.py](select_report.py) · [two_report.py](two_report.py) · [two_delta.py](two_delta.py)|[自動選択](../../results/product-holdout/README.md) · [21方式](../../results/product-final/README.md) · [ずれたアドレス](../../results/product-carry/README.md)|
 |距離別の要素数|[radius.py](radius.py)|[全距離](../../results/profile/README.md) · [小さい作業領域](../../results/profile-stack/README.md)|
 |任意段数の周期表|[periodic.py](periodic.py)|[境界対と一括法](../../results/periodic/README.md) · [巡回](../../results/periodic-walk/README.md) · [方式選択](../../results/periodic-select/README.md) · [作業領域別](../../results/periodic-budget/README.md)|
 
 ### 内部パケットの区別
 
 ゲストと生成器の間だけの形式。先頭の識別子はリトルエンディアン。基本形式 `APT1` のモードは0/1が通常、2/3が訪問数、4/5がランク推定、6/7が固定左辺、8が区間除外の校正、10/11が大きな出力の逐次検査、12/13が連続する境界の計数。対の2番目は逆順を示す。`CBD1` は分岐だけの校正用。ほかに `COL1`（低ビット、別ビルド）、`CYT1`（二値周期）、`LBT1` と `LBT2`（配置と疎な行）、`PPF1`（距離別集計）、`PRD1`（任意段数の周期表）がある。回ごとの入力と作業領域の検査は[ゲストの分岐](guest/bench.go)および[別ビルド](guest/columns.go)を参照。測定専用の入力だけを読み、一般の外部ファイルを受け入れる用途には使わない。
+
+## 行優先の積を再現する
+
+[実験順と測定したコミット](../../experiments/2026-12-24-checkpoint.md)。`PMM1` は $A,B$ と独立な整数積を行優先で受け取る。4番目の語のbit 0は方式順の反転、bit 1は例外付きの方式を追加、bit 2は1回以上または準備済みの選択費を先に測定、bit 3は2区間版を追加する指定。選択は17方式、2区間の比較は21方式で実行する。方式ごとに左準備と、右の格納から出力までを別に計数する。
+
+`6c01a42` での再測定例。`--two` は新規56入力、`--development` は従来107入力、`--addresses` は先頭位置を変えた208条件。公開データとコンパイラは上記のものを使う。ファイルは既存の結果と別に作る。
+
+```sh
+for stage in final final-known carry; do
+    opt=
+    case "$stage" in
+        final-known) opt=--development ;;
+        carry) opt=--addresses ;;
+    esac
+    mkdir -p "build/$stage"
+    python3 -B tools/armprobe/product.py --two $opt >"build/$stage/unified.csv"
+    python3 -B tools/armprobe/two_report.py $opt --dir "build/$stage" --verify-inputs
+    cmp "build/$stage/unified.csv" "results/product-$stage/unified.csv"
+done
+```
+
+選択の未使用64入力は `a054b43` で `python3 -B tools/armprobe/product.py --select build/picks.csv --holdout >build/unified.csv`。検算は `python3 -B tools/armprobe/select_report.py --holdout --dir build`。開発版との違いは[選択の結果](../../results/product-holdout/README.md)に記載した。過去の結果は記録した各版で再生する。別のコンパイラや版を使えば、呼び出し命令数やキャッシュ上の配置も変わり得る。

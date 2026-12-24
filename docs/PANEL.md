@@ -39,6 +39,8 @@ $m,k,n$ は正、$k\le131071$、左と右は `int8`、答えは `int32`。最悪
 | `SharedOps`、`SharedBytes` | 全行で組を決めてから同じ選択をする | $128\lceil a/16\rceil$ B |
 | `LocalPatch`、`LocalPatchBytes` | 元の列順で密区間の外だけ位置を記録 | `LocalOps` と同じ |
 | `SharedPatch`、`SharedPatchBytes` | 全行で組を決めてから区間外の位置を記録 | `SharedOps` と同じ |
+| `LocalTwo`、`LocalTwoBytes` | 元の列順で密区間を最大2本、例外は1列にまとめる | `LocalOps` と同じ |
+| `SharedTwo`、`SharedTwoBytes` | 列の組を全行で共有してから最大2本を選ぶ | `SharedOps` と同じ |
 
 非ゼロのない左行列は `Dense` を除き右表を省く。`Wide` では積の内部で位置をもう一度シフトする。その分、幅の大きな入力で区間の端を減らせる。[位置の比較](../results/panel4-offsets/README.md)と[左の格納処理](../results/panel4-fused/README.md)を参照。
 
@@ -76,3 +78,11 @@ $$
 `Patch` 系は1行1区間につき連続する密な範囲を1つまで選び、外にあふれた組だけに位置を付ける。両方を併用する行区間は個数を表す1語を追加し、`Storage().MixedSegments` で数えられる。密区間を含む数 `DenseSegments` は両方を使う行区間も数える。例外だけ、密区間だけ、全て0という場合も同じ入力に混在してよい。探索では例外を認めると左の `Bytes` 優先の最小値は増えない。一方で、実際の乗算の命令数と圧縮の準備費は増える場合がある。
 
 [探索の証明と具体例](ROWSPAN.md)・[初期実装](../results/product-patch/README.md)・[行の呼び出し](../results/product-single/README.md)・[準備の短縮](../results/product-runs/README.md)
+
+## 2本までに増やすとき
+
+`panel.Prepare(a,m,k,panel.LocalTwo)` なら、1行の4,096組ごとに0〜2本の密区間を選ぶ。上の例と同じ `Sizes`、`Mul`、`Mul4` が使える。2本を採用した行区間だけが間隔と長さの1語を追加し、`p.Storage().SecondSegments` がその個数を返す。`DenseSegments` は密区間が1本以上ある行区間の個数なので、密区間の総数は両者の和。`MixedSegments` は例外もある行区間を数える。一度準備した後の右表と出力の作業領域は1本の場合と同じ。
+
+`LocalTwo` と `SharedTwo` は[ループ費を優先](TWO_RANGE_THEORY.md)し、`Bytes` を付けた版は左の保持量を優先する。[離れた部分の長さを2通りに絞る](../experiments/2026-12-24-separated.md)条件を満たさないときも、[前後8組を調べる](../experiments/2026-12-24-mask-cuts.md)ことで候補を絞れる。1本版にも同じ判定を適用した。[21方式での実行](../results/product-final/README.md)で、2本が一律に有利になることはなかった。
+
+`panel.Select(a,m,k,n,uses)` は実際に準備する前に左の標本から形式を1つ返す。`uses` は左の使用回数、0は準備済みの極限。この推定は[17方式の時点で固定した規則](../results/product-holdout/README.md)で、2本の4方式は候補外。2本までを許すには上記のように明示的に指定する。

@@ -4,6 +4,7 @@
 
 |調べた問い|調査ノート|このリポジトリで確かめたこと|
 |---|---|---|
+|離れた密な部分をいくつ残し、例外をどこまでまとめるか|[CPU向けの疎な積と整数列の最適分割](TWO_INTERVALS.md)|[密区間の組の最適性](../TWO_RANGE_THEORY.md)と[圧縮したまま掛けた21方式](../../results/product-final/README.md)|
 |値の重複や部分列の繰り返しを何度まで使い回せるか|[圧縮線形代数、辞書、位置の共有](COMPRESSED.md)|[周期と位相が異なる2値列](../CYCLIC.md)から[複数区間のまま前方和を一括計算](../CYCLIC_RUNS.md)へ拡張。時刻順の連長圧縮と[同じ答えを比較](../../results/periodic/README.md)した。|
 |矩形を足し合わせて表す入力に対して、どこまでが既知の変換か|[差分、区間交差、半分離行列](DIFFERENCES.md)|[交代の回数と交差ランク](../THEORY_CANDIDATES.md)を分析。[独立な点検と反例](../THEORY_REVIEW.md)、[部分情報から分かる範囲](../WINDOW_RANK.md)と[推定値](../../results/windows/README.md)を区別した。|
 |非ゼロの場所が同じとき、行をまとめるか、行ごとに位置を持つか|[疎行列積の順序と中間結果](SPARSE.md)|[連続行の最適分割](../BANDS.md)と[近い列の組](../PROXIMITY.md)を、同じ非ゼロ数で分布を変えた[ARM向けCSR](../../results/armcsr/README.md)と比較した。|
