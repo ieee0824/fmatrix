@@ -1,21 +1,25 @@
 package cyclic
 
-// At equal periods and equal or opposite steps, walk the two lists of
-// runs simultaneously. y starts at b and wraps at most once. A right
-// boundary is consumed only when the current overlap actually ends.
-func ordered(x, y *runSignal, u, v []Run, z runAxes) int64 {
-	m := z.d
+func findRun(v []Run, b uint32) int {
 	lo, hi := 0, len(v)
 	for lo < hi {
 		mid := int(uint(lo+hi) >> 1)
-		if uint32(v[mid].End) <= z.b {
+		if uint32(v[mid].End) <= b {
 			lo = mid + 1
 		} else {
 			hi = mid
 		}
 	}
+	return lo
+}
+
+// At equal periods and equal or opposite steps, walk the two lists of
+// runs simultaneously. y starts at b and wraps at most once. A right
+// boundary is consumed only when the current overlap actually ends.
+func ordered(x, y *runSignal, u, v []Run, z runAxes) int64 {
+	m := z.d
 	at := uint32(0)
-	ax, by := 0, lo
+	ax, by := 0, findRun(v, z.b)
 	cx, cy := uint32(u[0].End), uint32(0)
 	vx, vy := u[0].Value, y.last
 	first, last := interval(v, by, m)
