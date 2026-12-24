@@ -18,12 +18,12 @@ METRICS = ("retained_B", "arena_B", "left_insns", "fresh_insns", "read_B", "writ
            "fills", "bcc", "model_mispredict")
 
 
-def contrast(rows, method):
+def contrast(rows, method, segmented=False):
     a = rows[method]
     b = rows[method.replace("-chain", "-two")]
     competitors = [rows[k] for k in PRIOR]
     require(a["work_B"] == b["work_B"], "different workspace")
-    stream = 0 < a["table_B"] <= 65536
+    stream = a["table_B"] > 0 and (segmented or a["table_B"] <= 65536)
     if stream:
         change = tuple(a[k]-b[k] for k in ("fresh_insns", "read_B", "write_B"))
         require(change == tuple(x-y for x, y in zip(tr.predict(a), tr.predict(b))),
@@ -68,7 +68,7 @@ def aggregate(suite, sample, method):
     return r
 
 
-def render(stream, totals=inputs.TOTALS, verify=False):
+def render(stream, totals=inputs.TOTALS, verify=False, segmented=False):
     data = pr.read(stream, totals, inputs.NAMES)
     require(Counter(s for s, _ in data)==totals, "wrong suite sizes")
     records, costs, intervals, groups = [], [], [], []
@@ -93,7 +93,7 @@ def render(stream, totals=inputs.TOTALS, verify=False):
             sample.append(rows)
             records.extend(rows.values())
             for name in inputs.CHAIN:
-                costs.append(contrast(rows, name))
+                costs.append(contrast(rows, name, segmented))
             for label, subset in (("prior", PRIOR), ("all", inputs.NAMES)):
                 prices = {k: (rows[k]["left_insns"], rows[k]["fresh_insns"]) for k in subset}
                 for lo, hi, name in pr.panel_cost.intervals(prices):
@@ -112,11 +112,12 @@ def main():
     mode.add_argument("--prior", action="store_true")
     mode.add_argument("--development", action="store_true")
     p.add_argument("--verify-inputs", action="store_true")
+    p.add_argument("--segmented", action="store_true", help="predict the stream beyond 4096 slots")
     p.add_argument("--check", action="store_true")
     args = p.parse_args()
     totals = inputs.DEVELOPMENT if args.development else inputs.PRIOR if args.prior else inputs.TOTALS
     with (args.dir/"unified.csv").open() as stream:
-        files = render(stream, totals, args.verify_inputs)
+        files = render(stream, totals, args.verify_inputs, args.segmented)
     for name, contents in files.items():
         if args.check:
             require((args.dir/name).read_text()==contents, f"stale {name}")
