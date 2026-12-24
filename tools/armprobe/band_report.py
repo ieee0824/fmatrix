@@ -21,11 +21,14 @@ META = lr.META + lr.MORE + ["occupied"]
 GEOM = list(bc.Geometry.__annotations__)
 HEADER = META + lr.CONFIG + GEOM + ROW[1:] + list(probe.DETAIL)
 TOTALS = dict(zip(bc.SUITES, (7, 4, 12, 9, 6, 3, 6), strict=True))
+CSR_TOTALS = dict(TOTALS, partials=8, csr_edges=10)
+ARMCSR = DEFAULT.parent / "armcsr"
 
 
-def read(stream):
+def read(stream, csr=False):
     reader = csv.DictReader(stream)
-    require(reader.fieldnames == HEADER, "wrong band header")
+    expected = META + bc.CSR_META + HEADER[len(META):] if csr else HEADER
+    require(reader.fieldnames == expected, "wrong band header")
     groups = collections.defaultdict(lambda: collections.defaultdict(dict))
     for line, r in enumerate(reader, 2):
         try:
@@ -33,7 +36,8 @@ def read(stream):
             for k in r.keys()-{"suite", "case", "inputs", "answer", "layout", "phase"}:
                 require(r[k].isascii() and r[k].isdecimal(), f"invalid {k}")
                 r[k] = int(r[k])
-            require(r["suite"] in TOTALS and r["phase"] in layout.PHASES, "unknown series")
+            require(r["suite"] in (CSR_TOTALS if csr else TOTALS) and r["phase"] in layout.PHASES,
+                    "unknown series")
             lr.audit_metrics(r)
             phases = groups[r["suite"], r["case"]][r["layout"]]
             require(r["phase"] not in phases, "duplicate phase")
@@ -70,7 +74,20 @@ def dispatch(meta, name, g, row):
 
 def audit_controls(meta, name, row):
     total = meta["blocks"]
-    if name in bc.cases.MASK_LAYOUTS:
+    if name == "armcsr":
+        m, k, n = meta["m"], meta["k"], meta["nnz"]
+        segments, live, octets, tails = (meta[z] for z in bc.CSR_META)
+        require(segments == m*((k+65535)//65536) and live <= min(segments, n) and
+                n == 8*octets+tails and tails <= 7*live and (live > 0) == (n > 0),
+                "inconsistent CSR partition")
+        require(not row["work_read_B"] and (not n or row["arena_read_B"] >= 4*(segments+n)),
+                "armcsr traffic")
+        if n:
+            fixed = 54+24*m+25*live if k <= 65536 else 50+50*m+24*live
+            require(row["insns"] == fixed+27*octets+6*tails and
+                    row["bcc"] == 8+(5 if k <= 65536 else 9)*m+2*live+octets+tails,
+                    f"armcsr dispatch {row['case']}")
+    elif name in bc.cases.MASK_LAYOUTS:
         lr.bitmap_counts(meta, name, row)
     elif name == "natural":
         require(row["work_read_B"] == 128*total, "natural bytes")
@@ -80,14 +97,15 @@ def audit_controls(meta, name, row):
 
 def price(group, oracle=None):
     first = next(iter(next(iter(group.values())).values()))
-    meta = {k: first[k] for k in META}
+    csr = "segments" in first
+    meta = {k: first[k] for k in META + (bc.CSR_META if csr else [])}
     m, k = meta["m"], meta["k"]
     require(m > 0 and 0 < k <= 131071 and meta["blocks"] == m*((k+63)//64) and
             meta["nonflat"]+meta["constant"] <= meta["blocks"] and meta["nnz"] <= m*k and
             meta["signed"] in (0, 1), "wrong dimensions")
     require(all(re.fullmatch("[0-9a-f]{64}", meta[z]) for z in ("inputs", "answer")), "digest")
     rows = {}
-    for c in bc.methods(meta["signed"]):
+    for c in bc.methods(meta["signed"], csr):
         if c >= bc.BAND:
             name = ("band4-" if c & 1 else "band8-")+bc.MODES[(c-bc.BAND)//2]
         else:
@@ -117,24 +135,25 @@ def price(group, oracle=None):
                           **{z: mul[z] for z in probe.DETAIL})
     require(set(group) == set(rows), "unexpected method")
     for name, row in sorted(rows.items()):
-        for ref in ("natural", "blocks8", "csr"):
+        for ref in (("natural", "blocks8", "csr", "armcsr") if csr else ("natural", "blocks8", "csr")):
             diff = rows[ref]["fresh_insns"]-row["fresh_insns"]
             row["reuse_vs_"+ref] = (max(1, 1+(row["left_insns"]-rows[ref]["left_insns"])//diff)
                                     if diff > 0 else 0)
         yield row
 
 
-def render(stream, complete=False, verify_inputs=False):
-    groups = read(stream)
+def render(stream, complete=False, verify_inputs=False, csr=False):
+    groups = read(stream, csr)
+    totals = CSR_TOTALS if csr else TOTALS
     if complete:
-        require(collections.Counter(s for s, _ in groups) == TOTALS, "missing input")
+        require(collections.Counter(s for s, _ in groups) == totals, "missing input")
     out = io.StringIO()
     writer = None
     same = set()
-    for suite in TOTALS:
+    for suite in totals:
         shapes = None
         if verify_inputs:
-            _, tests, shapes = bc.series(suite)
+            _, tests, shapes = bc.series(suite, csr)
             for meta, _ in tests:
                 key = suite, meta["case"]
                 require(key in groups and all(groups[key]["natural"]["mul"][z] == v
@@ -155,12 +174,15 @@ def render(stream, complete=False, verify_inputs=False):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--dir", type=Path, default=DEFAULT)
+    p.add_argument("--dir", type=Path)
+    p.add_argument("--csr", action="store_true")
     p.add_argument("--check", action="store_true")
     p.add_argument("--verify-inputs", action="store_true")
     args = p.parse_args()
+    if args.dir is None:
+        args.dir = ARMCSR if args.csr else DEFAULT
     with (args.dir / "unified.csv").open(newline="") as stream:
-        result = render(stream, complete=True, verify_inputs=args.verify_inputs)
+        result = render(stream, complete=True, verify_inputs=args.verify_inputs, csr=args.csr)
     out = args.dir / "summary.csv"
     if args.check:
         require(out.read_text() == result, "stale summary")
