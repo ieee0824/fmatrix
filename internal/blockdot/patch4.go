@@ -1,8 +1,6 @@
 package blockdot
 
 import (
-	"math"
-
 	"fmatrix/colpair"
 	"fmatrix/rowspan"
 )
@@ -93,124 +91,10 @@ func selectSpan(s *rowspan.Scan, row []int8, pairs []colpair.Pair, objective row
 	return q
 }
 
-// PackPatch4 selects the interval from the left operand alone. A single
-// bounded scan state is reused across all rows and segments.
+// PackPatch4 permits up to one dense interval per row segment.
+// It shares preparation and endpoint filters with PackTwo4.
 func PackPatch4(src []int8, m, k int, refine, space bool) (*Patch4, error) {
-	if !validShared(src, m, k) || !panelShape(m, k) || m > (math.MaxInt/4-k-1)/(k+32) {
-		return nil, ErrShape
-	}
-	a := &Patch4{Slice4: Slice4{m: m, k: k, slots: naturalSlots(k)}}
-	if refine {
-		p, err := colpair.Dense(src, m, k, colpair.Refine)
-		if err != nil {
-			return nil, ErrShape
-		}
-		a.pairs = p.Pairs
-		a.slots = len(a.pairs)
-	}
-	obj := rowspan.Loops
-	if space {
-		obj = rowspan.Bytes
-	}
-	a.stride = (a.slots + 7) &^ 7
-	g := (a.slots + sliceSlots - 1) / sliceSlots
-	a.desc = make([]uint32, m*g)
-	sparse, dense, mixed := 0, 0, 0
-	var scan rowspan.Scan
-	for i := range m {
-		row := src[i*k : (i+1)*k]
-		for h := range g {
-			off := h * sliceSlots
-			var q rowspan.Choice
-			if refine {
-				q = selectSpan(&scan, row, a.pairs[off:min(a.slots, off+sliceSlots)], obj)
-			} else {
-				q = selectSpan(&scan, row[2*off:min(k, 2*(off+sliceSlots))], nil, obj)
-			}
-			sparse += q.Exceptions
-			dense += 2 * q.Length
-			d := uint32(q.Exceptions)
-			if q.Length != 0 {
-				d = denseFlag | uint32(q.Start)<<16 | uint32(q.Length)
-				if q.Exceptions != 0 {
-					d |= mixedFlag
-					mixed++
-				}
-			}
-			a.desc[i*g+h] = d
-		}
-	}
-	if sparse+dense == 0 {
-		a.stride = 0
-		return a, nil
-	}
-	a.sparse = make([]uint32, sparse)
-	a.dense = make([]int8, dense)
-	a.outside = make([]uint32, mixed)
-	s, w, t := 0, 0, 0
-	for i := range m {
-		row := src[i*k : (i+1)*k]
-		for h, d := range a.desc[i*g : (i+1)*g] {
-			if d == 0 {
-				continue
-			}
-			base := h * sliceSlots
-			var part []int8
-			var pairs []colpair.Pair
-			if refine {
-				pairs = a.pairs[base:min(a.slots, base+sliceSlots)]
-			} else {
-				part = row[2*base : min(k, 2*(base+sliceSlots))]
-			}
-			n := int(uint16(d))
-			if d&denseFlag == 0 {
-				var r int
-				if refine {
-					r = emitShared(a.sparse[s:s+n], row, pairs, panelPairShift)
-				} else {
-					r = naturalEmit(a.sparse[s:s+n], part)
-				}
-				if r != n {
-					panic("blockdot: wrong exception count")
-				}
-				s += n
-				continue
-			}
-			first := int((d & positionMask) >> 16)
-			end := first + n
-			if refine {
-				scatterDense(a.dense[w:w+2*n], row, pairs[first:min(end, len(pairs))])
-			} else {
-				copy(a.dense[w:w+2*n], part[2*first:min(2*end, len(part))])
-			}
-			w += 2 * n
-			if d&mixedFlag == 0 {
-				continue
-			}
-			before := s
-			if refine {
-				s += emitShared(a.sparse[s:], row, pairs[:first], panelPairShift)
-				if end < len(pairs) {
-					s += scalarShared(a.sparse[s:], row, pairs[end:], end, panelPairShift)
-				}
-			} else {
-				s += naturalEmit(a.sparse[s:], part[:2*first])
-				if 2*end < len(part) {
-					r := naturalEmit(a.sparse[s:], part[2*end:])
-					for j := range r {
-						a.sparse[s+j] += uint32(end) << panelPairShift
-					}
-					s += r
-				}
-			}
-			a.outside[t] = uint32(s - before)
-			t++
-		}
-	}
-	if s != sparse || w != dense || t != mixed {
-		panic("blockdot: inconsistent mixed count")
-	}
-	return a, nil
+	return packRanges4(src, m, k, refine, space, false)
 }
 
 func (a *Patch4) Mul4(dst []int32, buf []uint32) error {

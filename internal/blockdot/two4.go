@@ -53,7 +53,7 @@ func (a *slotMask) next(x, width int, previous uint32) int {
 	return width
 }
 
-func (a *slotMask) two(width, step int, obj rowspan.Objective) rowspan.Double {
+func (a *slotMask) choose(width, step int, obj rowspan.Objective, two bool) rowspan.Double {
 	var buf [32]rowspan.Run
 	runs := buf[:0]
 	x := a.next(0, width, 0)
@@ -61,6 +61,21 @@ func (a *slotMask) two(width, step int, obj rowspan.Objective) rowspan.Double {
 		end := a.next(x, width, ^uint32(0))
 		runs = append(runs, rowspan.Run{Start: x, End: end})
 		x = a.next(end, width, 0)
+	}
+	if !two {
+		var q rowspan.Choice
+		var ok bool
+		if x == width {
+			q, ok = rowspan.SeparatedOne(width, step, runs, obj)
+		}
+		if !ok {
+			var err error
+			q, err = rowspan.SelectOneMask(width, step, a[:(width+31)/32], obj)
+			if err != nil {
+				panic("blockdot: invalid support mask")
+			}
+		}
+		return rowspan.Double{Start: q.Start, Length: q.Length, Exceptions: q.Exceptions, Payload: q.Payload, Cost: q.Cost}
 	}
 	if x == width {
 		if q, ok := rowspan.Separated(width, step, runs, obj); ok {
@@ -85,6 +100,10 @@ func (a *Patch4) segment(row []int8, h int) ([]int8, []colpair.Pair) {
 // PackTwo4 permits a second dense interval without changing the table,
 // sparse word format or the descriptors for zero and one interval.
 func PackTwo4(src []int8, m, k int, refine, space bool) (*Patch4, error) {
+	return packRanges4(src, m, k, refine, space, true)
+}
+
+func packRanges4(src []int8, m, k int, refine, space, two bool) (*Patch4, error) {
 	if !validShared(src, m, k) || !panelShape(m, k) || m > (math.MaxInt/4-k-1)/(k+32) {
 		return nil, ErrShape
 	}
@@ -104,7 +123,10 @@ func PackTwo4(src []int8, m, k int, refine, space bool) (*Patch4, error) {
 	a.stride = (a.slots + 7) &^ 7
 	g := (a.slots + sliceSlots - 1) / sliceSlots
 	a.desc = make([]uint32, m*g)
-	second := make([]uint32, len(a.desc))
+	var second []uint32
+	if two {
+		second = make([]uint32, len(a.desc))
+	}
 	sparse, dense, extra := 0, 0, 0
 	var mask slotMask
 	for i := range m {
@@ -112,7 +134,7 @@ func PackTwo4(src []int8, m, k int, refine, space bool) (*Patch4, error) {
 		for h := range g {
 			part, pairs := a.segment(row, h)
 			width, step := mask.fill(part, pairs)
-			q := mask.two(width, step, obj)
+			q := mask.choose(width, step, obj, two)
 			sparse += q.Exceptions
 			dense += 2 * (q.Length + q.Length2)
 			d := uint32(q.Exceptions)
@@ -189,7 +211,10 @@ func (a *Patch4) writeTwo(src []int8, second []uint32, g int) {
 			prev, before := 0, s
 			first := int((d & positionMask) >> 16)
 			length := int(uint16(d)) + int(d&1)
-			next := second[i*g+h]
+			var next uint32
+			if d&1 != 0 {
+				next = second[i*g+h]
+			}
 			for {
 				end := first + length
 				dst := a.dense[w : w+2*length]
