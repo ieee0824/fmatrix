@@ -22,3 +22,7 @@ func uniformProduct(a *Uniform, dst []int32, buf []uint32) {
 
 func blockMask(src []int8) uint32                        { return portableMask(src) }
 func bitmapProduct(a *Bitmap, dst []int32, buf []uint32) { portableBitmap(a, dst, buf) }
+
+func productBand(a *Bands, dst []int32, x []int8, buf, indices []uint32, w, at int) {
+	portableBand(a, dst, x, buf, indices, w, at)
+}
