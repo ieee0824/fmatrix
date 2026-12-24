@@ -19,6 +19,8 @@ def rounded(size):
 
 
 def configuration(code, meta):
+    if code >= cases.MASK_START:
+        return mask_configuration(code-cases.MASK_START, meta)
     layout = cases.LAYOUTS[code & 7]
     offset = 4*((code >> 4) & 7)
     shift = 32*(code >> 7)
@@ -49,6 +51,29 @@ def configuration(code, meta):
         expected = (space, (128 if byte else 132)*blocks, 0 if byte else meta["nonflat"],
                     offset, marker, 48+((space+7) & ~7))
     return mapping, expected
+
+
+def mask_configuration(mode, meta):
+    layout = cases.MASK_LAYOUTS[mode]
+    config = dict(layout=layout, skip=1, offset=0, right_offset=0)
+    m, k, nnz = (meta[z] for z in ("m", "k", "nnz"))
+    if layout == "csr":
+        alloc = 32+rounded(4*m)+rounded(4*nnz)
+        return config, (4*(m+nnz), 0, nnz, 0, 0xffffffff, alloc)
+    used = meta["nonflat"]+meta["constant"]
+    size = 4*m*((k+2047)//2048)
+    alloc = 64 + rounded(size)
+    offset = 0
+    if layout == "view8":
+        data = 64*meta["blocks"]
+        if k % 64:
+            offset = alloc % 32
+            alloc += data
+    else:
+        data = (64*used+31 if mode == 1 else 32*used+28) if used else 0
+        alloc += rounded(data)
+    work = ((k+63)//64)*(132 if mode == 2 else 128) if used else 0
+    return config, (data+size, work, used, offset, 0xffffffff, alloc)
 
 
 def run(directory, markers, title, payload, tests, reverse, timeout):
@@ -91,13 +116,16 @@ def run(directory, markers, title, payload, tests, reverse, timeout):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("suites", nargs="*")
-    parser.add_argument("--indexed", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--indexed", action="store_true")
+    modes.add_argument("--bitmap", action="store_true")
     parser.add_argument("--timeout", type=float, default=1800)
     args = parser.parse_args()
     directory, markers = probe.build()
     writer = None
-    for suite in args.suites or (cases.INDEX_SUITES if args.indexed else cases.SUITES):
-        packet, tests = cases.series(suite, args.indexed)
+    for suite in args.suites or (cases.MASK_SUITES if args.bitmap else
+                                cases.INDEX_SUITES if args.indexed else cases.SUITES):
+        packet, tests = cases.series(suite, args.indexed, args.bitmap)
         a, b = (run(directory, markers, f"{suite}-{int(rev)}", packet, tests, rev, args.timeout)
                 for rev in (False, True))
         if a != b:

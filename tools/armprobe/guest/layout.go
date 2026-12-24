@@ -21,6 +21,7 @@ func layoutCases(header []uint32) bool {
 	calibrateBranches()
 	pos, end := uintptr(inputAddr+16), uintptr(inputAddr+header[1])
 	aligned := header[0] == indexedMagic
+	verifiedMask := false
 	if aligned {
 		pos += 16
 		if !signedDomain() {
@@ -50,6 +51,17 @@ func layoutCases(header []uint32) bool {
 			return false
 		}
 		ids := region[uint32](pos+16, count)
+		if !verifiedMask {
+			for _, code := range ids {
+				if code >= maskMode {
+					if !aligned || !maskDomain() {
+						return false
+					}
+					verifiedMask = true
+					break
+				}
+			}
+		}
 		a := region[int8](pos+uintptr(start), m*k)
 		b := region[int8](pos+uintptr(start+m*k), k)
 		want := region[int32](pos+uintptr(bottom), m)
@@ -70,6 +82,9 @@ func layoutCases(header []uint32) bool {
 }
 
 func layoutProduct(a, b []int8, want []int32, code uint32) bool {
+	if code >= maskMode {
+		return maskedProduct(a, b, want, code-maskMode)
+	}
 	mode := blockdot.Layout(code & 7)
 	skip := code&8 != 0
 	offset := 4 * int((code>>4)&7)

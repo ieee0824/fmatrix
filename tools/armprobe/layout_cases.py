@@ -13,6 +13,10 @@ else:
 SUITES = ("edges", "density", "permutation", "align", "conflicts", "shapes", "images")
 LAYOUTS = ("separate", "inline", "padded", "bytes", "unrolled", "index", "signed", "natural")
 INDEX_SUITES = ("edges", "density", "permutation", "compact", "shapes", "images", "constants")
+MASK_SUITES = ("edges", "density", "permutation", "shapes", "images", "constants", "boundaries",
+               "partials")
+MASK_START = 1 << 14
+MASK_LAYOUTS = ("view8", "blocks8", "blocks4", "csr")
 DENSE = (4, 3, 0, 1, 2, 8, 9, 10)
 OFFSETS = (4, 3) + tuple((offset << 4) | index for offset in range(8)
                          for index in (0, 1, 2, 8, 9, 10))
@@ -27,6 +31,10 @@ def indexed_codes(suite, signed):
     if suite == "compact":
         codes += tuple(base+16*q for q in range(1, 8) for base in (8, 5))
     return codes
+
+
+def mask_codes(signed):
+    return (7, 5, MASK_START, MASK_START+1, MASK_START+3) + ((6, MASK_START+2) if signed else ())
 
 
 @dataclass
@@ -158,16 +166,37 @@ def problems(suite):
                 if p.left[start] == 0:
                     p.left[start:start+64] = [(-7 if start % 128 else 5)]*64
             yield p
+    elif suite == "boundaries":
+        for k in (2047, 2048, 2049, 2111, 2112, 2113, 4095, 4096, 4097, 8193, 131071):
+            p = full(7, k)
+            p.name = f"boundary-{k:06}"
+            for i in range(p.m):
+                for j in range(0, k, 64):
+                    if (i == 0 or i == 1 and j or i == 2 and j+64 < k or
+                            i == 3 and j//2048 != 1 or i == 4 and (j//64) % 32 not in (0, 31)
+                            or i == 5 and j % 128):
+                        p.left[i*k+j:i*k+min(k, j+64)] = [0]*min(64, k-j)
+            yield p
+    elif suite == "partials":
+        for n in (1, 2, 4, 8, 16, 32, 48, 64):
+            p = permute("grouped", m=128)
+            p.name = f"inside-{n:02}"
+            rng = random.Random(7100 + n)
+            for j in range(0, len(p.left), 64):
+                for h in rng.sample(range(64), 64-n):
+                    p.left[j+h] = 0
+            yield p
     else:
         raise ValueError(f"unknown suite {suite}")
 
 
-def series(suite, indexed=False):
+def series(suite, indexed=False, bitmap=False):
+    indexed = indexed or bitmap
     packet, tests = bytearray(32 if indexed else 16), []
     for problem in problems(suite):
         if indexed:
             signed = min(problem.left) >= -8 and max(problem.left) <= 7
-            problem.codes = indexed_codes(suite, signed)
+            problem.codes = mask_codes(signed) if bitmap else indexed_codes(suite, signed)
         payload, meta = problem.encode(indexed)
         packet += payload
         tests.append((dict(suite=suite, **meta), problem.codes))
