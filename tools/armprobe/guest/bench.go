@@ -391,7 +391,7 @@ func cases() bool {
 	if header[0] == cycleMagic {
 		return cycleCases(header)
 	}
-	if header[0] == layoutMagic {
+	if header[0] == layoutMagic || header[0] == indexedMagic {
 		return layoutCases(header)
 	}
 	if header[0] == 0x31444243 {

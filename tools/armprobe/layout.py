@@ -14,6 +14,10 @@ else:
 PHASES = ("left", "right", "mul")
 
 
+def rounded(size):
+    return (size+7) & ~7
+
+
 def configuration(code, meta):
     layout = cases.LAYOUTS[code & 7]
     offset = 4*((code >> 4) & 7)
@@ -23,6 +27,21 @@ def configuration(code, meta):
     blocks = (meta["k"]+63)//64
     if layout == "unrolled":
         expected = (meta["m"]*meta["k"], 0, 0, 0, 0xffffffff, 0)
+    elif layout == "natural":
+        copied = meta["k"] % 64 != 0
+        size = meta["blocks"] * 64
+        expected = (size, 128*blocks, 0, 8 if copied else 0, 0xffffffff,
+                    40 + (size if copied else 0))
+    elif layout == "signed":
+        size = 32*meta["blocks"]+60
+        expected = (size, 128*blocks+4, 0, offset, 0xffffffff, 40+rounded(size))
+    elif layout == "index":
+        payload = 60+32*meta["nonflat"]
+        tags = 4*(meta["m"]+meta["nonflat"]+meta["constant"])
+        # Go 1.27.5 keeps the transient slice on the stack up to 8 words.
+        temporary = rounded(4*meta["blocks"]) if meta["blocks"] > 8 else 0
+        expected = (payload+tags, 132*blocks, meta["nonflat"], offset, meta["constant"],
+                    48+rounded(payload)+rounded(tags)+temporary)
     else:
         byte = layout == "bytes"
         space = 60 + (64 if layout in ("padded", "bytes") else 36)*meta["blocks"]
@@ -71,13 +90,14 @@ def run(directory, markers, title, payload, tests, reverse, timeout):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("suites", nargs="*", default=cases.SUITES)
+    parser.add_argument("suites", nargs="*")
+    parser.add_argument("--indexed", action="store_true")
     parser.add_argument("--timeout", type=float, default=1800)
     args = parser.parse_args()
     directory, markers = probe.build()
     writer = None
-    for suite in args.suites:
-        packet, tests = cases.series(suite)
+    for suite in args.suites or (cases.INDEX_SUITES if args.indexed else cases.SUITES):
+        packet, tests = cases.series(suite, args.indexed)
         a, b = (run(directory, markers, f"{suite}-{int(rev)}", packet, tests, rev, args.timeout)
                 for rev in (False, True))
         if a != b:

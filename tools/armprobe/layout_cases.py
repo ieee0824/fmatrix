@@ -11,13 +11,22 @@ else:
 
 
 SUITES = ("edges", "density", "permutation", "align", "conflicts", "shapes", "images")
-LAYOUTS = ("separate", "inline", "padded", "bytes", "unrolled")
+LAYOUTS = ("separate", "inline", "padded", "bytes", "unrolled", "index", "signed", "natural")
+INDEX_SUITES = ("edges", "density", "permutation", "compact", "shapes", "images", "constants")
 DENSE = (4, 3, 0, 1, 2, 8, 9, 10)
 OFFSETS = (4, 3) + tuple((offset << 4) | index for offset in range(8)
                          for index in (0, 1, 2, 8, 9, 10))
 SHIFTS = (0, 1, 7, 16, 32, 64, 96, 127)
 CONFLICTS = tuple((shift << 7) | index for shift in SHIFTS for index in (3, 0, 8, 16, 24))
 MAGIC = 0x3154424c
+INDEX_MAGIC = 0x3254424c
+
+
+def indexed_codes(suite, signed):
+    codes = (4, 3, 7, 0, 8, 5) + ((6,) if signed else ())
+    if suite == "compact":
+        codes += tuple(base+16*q for q in range(1, 8) for base in (8, 5))
+    return codes
 
 
 @dataclass
@@ -29,14 +38,14 @@ class Problem:
     right: list
     codes: tuple = DENSE
 
-    def encode(self):
+    def encode(self, aligned=False):
         if len(self.left) != self.m*self.k or len(self.right) != self.k:
             raise ValueError("wrong operand size")
         if len(set(self.codes)) != len(self.codes):
             raise ValueError("duplicate method")
         a = struct.pack(f"<{len(self.left)}b", *self.left)
         x = struct.pack(f"<{self.k}b", *self.right)
-        want, nonflat = [], 0
+        want, nonflat, constant = [], 0, 0
         for i in range(self.m):
             row = self.left[i*self.k:(i+1)*self.k]
             want.append(sum(v*w for v, w in zip(row, self.right, strict=True)))
@@ -46,13 +55,19 @@ class Problem:
                 if span > 15:
                     raise ValueError("invalid four-bit span")
                 nonflat += int(span != 0)
+                constant += int(span == 0 and b[0] != 0)
         dst = struct.pack(f"<{self.m}i", *want)
         size = 16 + len(self.codes)*4 + len(a)+len(x)+len(dst)
-        payload = struct.pack("<4I", (size+3) & ~3, self.m, self.k, len(self.codes))
-        payload += struct.pack(f"<{len(self.codes)}I", *self.codes) + a + x + bytes(-size % 4) + dst
+        begin = (-(16+4*len(self.codes))) % 32 if aligned else 0
+        end = (-(size+begin+(-size % 4))) % 32 if aligned else 0
+        payload = struct.pack("<4I", ((size+3) & ~3)+begin+end, self.m, self.k, len(self.codes))
+        payload += struct.pack(f"<{len(self.codes)}I", *self.codes) + bytes(begin)
+        payload += a + x + bytes(-size % 4) + dst + bytes(end)
         meta = dict(case=self.name, m=self.m, k=self.k, blocks=self.m*((self.k+63)//64),
                     nonflat=nonflat, nnz=len(a)-a.count(0), inputs=hashlib.sha256(a+x).hexdigest(),
                     answer=hashlib.sha256(dst).hexdigest())
+        if aligned:
+            meta.update(constant=constant, signed=int(min(self.left) >= -8 and max(self.left) <= 7))
         return payload, meta
 
 
@@ -131,19 +146,34 @@ def problems(suite):
             m = 1024
             a, x = public_pair(public_rows(kind), kind, w, m, k, 1)
             yield Problem(f"{kind}-{w}", m, k, a, x)
+    elif suite == "compact":
+        for k in (2048, 6144):
+            for name in ("grouped", "alternating", "shuffled"):
+                yield permute(name, k, m=32)
+    elif suite == "constants":
+        for n in (0, 1, 8, 16, 31, 32):
+            p = density(n)
+            p.name = f"flat-{32-n:02}"
+            for start in range(0, len(p.left), 64):
+                if p.left[start] == 0:
+                    p.left[start:start+64] = [(-7 if start % 128 else 5)]*64
+            yield p
     else:
         raise ValueError(f"unknown suite {suite}")
 
 
-def series(suite):
-    packet, tests = bytearray(16), []
+def series(suite, indexed=False):
+    packet, tests = bytearray(32 if indexed else 16), []
     for problem in problems(suite):
-        payload, meta = problem.encode()
+        if indexed:
+            signed = min(problem.left) >= -8 and max(problem.left) <= 7
+            problem.codes = indexed_codes(suite, signed)
+        payload, meta = problem.encode(indexed)
         packet += payload
         tests.append((dict(suite=suite, **meta), problem.codes))
     if suite == "permutation" and len({(row["answer"], row["nnz"]) for row, _ in tests}) != 1:
         raise ValueError("permutations changed the output or density")
     if len(packet) > 96 << 20:
         raise ValueError("oversize guest packet")
-    struct.pack_into("<4I", packet, 0, MAGIC, len(packet), len(tests), 0)
+    struct.pack_into("<4I", packet, 0, INDEX_MAGIC if indexed else MAGIC, len(packet), len(tests), 0)
     return packet, tests

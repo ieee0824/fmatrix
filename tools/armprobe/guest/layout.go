@@ -12,6 +12,7 @@ import (
 // Each method word selects a layout, skip bit, payload displacement
 // and a right-word buffer displaced by a multiple of a cache line.
 const layoutMagic = 0x3154424c
+const indexedMagic = 0x3254424c
 
 func layoutCases(header []uint32) bool {
 	if header[1] < 16 || header[1] > wire.MaxInput || header[3] > 1 {
@@ -19,6 +20,13 @@ func layoutCases(header []uint32) bool {
 	}
 	calibrateBranches()
 	pos, end := uintptr(inputAddr+16), uintptr(inputAddr+header[1])
+	aligned := header[0] == indexedMagic
+	if aligned {
+		pos += 16
+		if !signedDomain() {
+			return false
+		}
+	}
 	for t := uint32(0); t < header[2]; t++ {
 		if pos+16 > end {
 			return false
@@ -30,8 +38,15 @@ func layoutCases(header []uint32) bool {
 			return false
 		}
 		start := 16 + 4*count
+		if aligned {
+			start = (start + 31) &^ 31
+		}
 		bottom := (start + m*k + k + 3) &^ 3
-		if int(h[0]) != bottom+4*m {
+		length := bottom + 4*m
+		if aligned {
+			length = (length + 31) &^ 31
+		}
+		if int(h[0]) != length {
 			return false
 		}
 		ids := region[uint32](pos+16, count)
@@ -60,17 +75,42 @@ func layoutProduct(a, b []int8, want []int32, code uint32) bool {
 	offset := 4 * int((code>>4)&7)
 	shift := int(code>>7) * 32
 	plain := mode == 4
-	if code>>7 > 127 || mode > 4 || plain && code != 4 {
+	if code>>7 > 127 || mode >= 3 && skip || plain && code != 4 || mode == 7 && offset != 0 {
 		return false
 	}
 	reset()
 	m, k := len(want), len(b)
 	var left *blockdot.Matrix
+	var indexed *blockdot.Indexed
+	var uniform *blockdot.Uniform
 	var err error
 	size, work, live, addr, meta := len(a), 0, 0, 0, -1
 	if plain {
 		start()
 		end()
+	} else if mode == 5 {
+		start()
+		indexed, err = blockdot.PackIndex(a, m, k, offset)
+		end()
+		if err != nil {
+			return false
+		}
+		size, work, live = indexed.Bytes(), indexed.WorkLen(), indexed.Nonflat()
+		addr, meta = indexed.Offset(), indexed.Flat()
+	} else if mode >= 6 {
+		if mode == 6 {
+			start()
+			uniform, err = blockdot.PackSigned(a, m, k, offset)
+			end()
+		} else {
+			start()
+			uniform, err = blockdot.BindBytes(a, m, k)
+			end()
+		}
+		if err != nil {
+			return false
+		}
+		size, work, addr = uniform.Bytes(), uniform.WorkLen(), uniform.Offset()
 	} else {
 		start()
 		left, err = blockdot.Pack(a, m, k, mode, offset)
@@ -105,6 +145,26 @@ func layoutProduct(a, b []int8, want []int32, code uint32) bool {
 		start()
 		worddot.Unrolled(dst[:m:m], a, b, m, k, 1, nil)
 		end()
+	} else if indexed != nil {
+		start()
+		err = indexed.Right(b, buf[:work:work])
+		end()
+		if err != nil {
+			return false
+		}
+		start()
+		err = indexed.Mul(dst[:m:m], buf[:work:work])
+		end()
+	} else if uniform != nil {
+		start()
+		err = uniform.Right(b, buf[:work:work])
+		end()
+		if err != nil {
+			return false
+		}
+		start()
+		err = uniform.Mul(dst[:m:m], buf[:work:work])
+		end()
 	} else {
 		start()
 		err = left.Right(b, buf[:work:work])
@@ -127,5 +187,24 @@ func layoutProduct(a, b []int8, want []int32, code uint32) bool {
 		}
 	}
 	put(0)
+	return true
+}
+
+// Every offset and signed input byte goes through the actual ARM packer.
+// Reset the arena on each check. The input vector resides outside it.
+func signedDomain() bool {
+	values := region[int8](workAddr, 128)
+	clear(values)
+	for i := range values {
+		for v := -128; v < 128; v++ {
+			values[i] = int8(v)
+			reset()
+			_, err := blockdot.PackSigned(values, 1, len(values), 0)
+			if (err == nil) != (v >= -8 && v < 8) {
+				return false
+			}
+		}
+		values[i] = 0
+	}
 	return true
 }
