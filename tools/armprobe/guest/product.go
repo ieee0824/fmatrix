@@ -13,7 +13,7 @@ const productMagic = 0x314d4d50
 
 func products(h []uint32) bool {
 	flags := h[3] &^ 1
-	if h[1] < 32 || h[1] > wire.MaxInput || (flags != 0 && flags != 2 && flags != 6 && flags != 10) {
+	if h[1] < 32 || h[1] > wire.MaxInput || (flags != 0 && flags != 2 && flags != 6 && flags != 10 && flags != 26) {
 		return false
 	}
 	calibrateBranches()
@@ -48,6 +48,9 @@ func products(h []uint32) bool {
 		}
 		if flags == 10 {
 			count = int(panel.SharedTwoBytes) + 1
+		}
+		if flags == 26 {
+			count = int(panel.SharedChainBytes) + 1
 		}
 		if h[3]&4 != 0 && !choosePanels(a, m, k, n, h[3]&1 != 0) {
 			return false
@@ -117,6 +120,9 @@ func productPanel(a, b []int8, want []int32, m, k, n int, kind panel.Format, fla
 	}
 	if flags&8 != 0 {
 		put(uint32(ss.SecondSegments))
+	}
+	if flags&16 != 0 {
+		put(uint32(ss.ExtraRanges))
 	}
 	// Keep all three scratch areas and the result individually guarded.
 	tableBase := uintptr(workAddr) + uintptr((s.Right+32)&^31)
