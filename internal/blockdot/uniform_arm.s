@@ -131,3 +131,94 @@ natural:
 	BNE natural
 	MOVW R5, ret+12(FP)
 	RET
+
+
+// Each block contributes one bit, from most to least significant.
+// For any signed bytes the reduction is zero iff all entries are zero.
+#define LOADOR \
+	MOVM.IA.W (R0), [R4-R9,R11,R12]; \
+	ORR R5, R4; ORR R7, R6; ORR R9, R8; ORR R12, R11; \
+	ORR R6, R4; ORR R11, R8; ORR R8, R4
+
+TEXT ·scanMask(SB),NOSPLIT,$4-12
+	MOVW src+0(FP), R0
+	MOVW n+4(FP), R1
+	MOVW $0, R2
+	MOVW $0x80000000, R3
+scan:
+	LOADOR
+	MOVW R4, R14
+	LOADOR
+	ORR.S R4, R14
+	ORR.NE R3, R2
+	MOVW R3>>1, R3
+	SUB.S $1, R1
+	BNE scan
+	MOVW R2, ret+8(FP)
+	RET
+
+// These groups are nonempty. Clear one leading bit, load the matching
+// right block and advance in the compact arrays without a popcount.
+#define NEXT(M,arg) \
+	CLZ M, R6; \
+	MOVW $0x80000000, R7; \
+	BIC R7>>R6, M; \
+	MOVW arg, R2; \
+	ADD R6<<7, R2
+
+TEXT ·viewGroup(SB),NOSPLIT,$4-16
+	MOVW mask+8(FP), R14
+	MOVW $0, R5
+view:
+	NEXT(R14,right+4(FP))
+	MOVW a+0(FP), R0
+	ADD R6<<6, R0
+	NATURAL16
+	NATURAL16
+	NATURAL16
+	NATURAL16
+	CMP $0, R14
+	BNE view
+	MOVW R5, ret+12(FP)
+	RET
+
+TEXT ·bytesGroup(SB),NOSPLIT,$4-20
+	MOVW a+0(FP), R0
+	MOVW mask+8(FP), R14
+	MOVW $0, R5
+bytes:
+	NEXT(R14,right+4(FP))
+	NATURAL16
+	NATURAL16
+	NATURAL16
+	NATURAL16
+	CMP $0, R14
+	BNE bytes
+	MOVW R5, sum+12(FP)
+	MOVW a+0(FP), R1
+	SUB R1, R0
+	MOVW R0, advance+16(FP)
+	RET
+
+TEXT ·signedGroup(SB),NOSPLIT,$4-24
+	MOVW a+0(FP), R0
+	MOVW mask+12(FP), R1
+	MOVW $0x000f000f, R14
+	MOVW $0, R5
+signed:
+	NEXT(R1,right+4(FP))
+	MOVW R1, pending-4(SP)
+	MOVW bias+8(FP), R7
+	MOVW R6<<2(R7), R7
+	ADD R7, R5
+	NIBBLES32
+	NIBBLES32
+	MOVW pending-4(SP), R1
+	CMP $0, R1
+	BNE signed
+	MOVW R5, sum+16(FP)
+	MOVW a+0(FP), R1
+	SUB R1, R0
+	MOVW R0>>2, R0
+	MOVW R0, advance+20(FP)
+	RET

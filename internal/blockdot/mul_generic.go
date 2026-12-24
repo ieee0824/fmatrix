@@ -19,3 +19,6 @@ func uniformRight(dst []uint32, src []int8, _ bool) int32 {
 func uniformProduct(a *Uniform, dst []int32, buf []uint32) {
 	portableUniform(a, dst, buf)
 }
+
+func blockMask(src []int8) uint32                        { return portableMask(src) }
+func bitmapProduct(a *Bitmap, dst []int32, buf []uint32) { portableBitmap(a, dst, buf) }
