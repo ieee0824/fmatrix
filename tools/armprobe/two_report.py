@@ -75,8 +75,8 @@ def comparison(rows, method):
     return r
 
 
-def render(stream, development=False, verify_inputs=False):
-    totals = inputs.DEVELOPMENT if development else inputs.TOTALS
+def render(stream, development=False, verify_inputs=False, addresses=False):
+    totals = inputs.DEVELOPMENT if development else inputs.ADDRESSES if addresses else inputs.TOTALS
     groups = pr.read(stream, totals, inputs.NAMES)
     require(Counter(s for s, _ in groups) == totals, "wrong suite count")
     lines, comparisons, spans, report = [], [], [], []
@@ -94,6 +94,18 @@ def render(stream, development=False, verify_inputs=False):
             if s != suite:
                 continue
             rows = pr.summarize(groups[s, case], inputs.NAMES)
+            if addresses:
+                base, sep, suffix = case.rpartition("-at")
+                require(sep and suffix in ("0", "1", "2", "3"), "bad address")
+                for off in range(4):
+                    key = s, base+f"-at{off}"
+                    require(key in groups, "missing offset")
+                    for name in inputs.NAMES:
+                        ref = groups[key][name]["fresh"]
+                        require(all(rows[name][k] == ref[k] for k in pr.META+pr.GEOMETRY+["mixed", "second"]
+                                    if k != "case"), "offset changed data or representation")
+                        if name in pr.RANGES:
+                            require(rows[name]["fresh_insns"] == ref["insns"], "offset changed packed multiply")
             if s in ("dualscatter", "islands", "public", "permutations"):
                 if s == "dualscatter":
                     partner = "dualfar", case.replace("dualscatter", "dualfar")
@@ -138,12 +150,14 @@ def render(stream, development=False, verify_inputs=False):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dir", type=Path, required=True)
-    p.add_argument("--development", action="store_true")
+    family = p.add_mutually_exclusive_group()
+    family.add_argument("--development", action="store_true")
+    family.add_argument("--addresses", action="store_true")
     p.add_argument("--check", action="store_true")
     p.add_argument("--verify-inputs", action="store_true")
     args = p.parse_args()
     with (args.dir/"unified.csv").open() as stream:
-        result = render(stream, args.development, args.verify_inputs)
+        result = render(stream, args.development, args.verify_inputs, args.addresses)
     for name, buf in result.items():
         target = args.dir/name
         if args.check:

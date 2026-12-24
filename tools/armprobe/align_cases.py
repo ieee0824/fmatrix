@@ -31,21 +31,25 @@ def problems(suite):
         raise ValueError(suite)
 
 
+def shift(data, p, offset):
+    """Offset A only. B and the reference product still start on 32-byte lines."""
+    if offset == 0:
+        return data
+    start = 32+p.m*p.k
+    tail = (start+31) & ~31
+    frame = data[:32]+bytes([113])*offset+data[32:start]+bytes(-(start+offset) % 32)+data[tail:]
+    struct.pack_into("<I", frame, 0, len(frame))
+    struct.pack_into("<I", frame, 16, offset)
+    return frame
+
+
 def series(suite):
     buf = bytearray(32)
     cases = []
     for p in problems(suite):
         data, meta, sizes = pc.encode(p)
         for offset in range(4):
-            if offset == 0:
-                frame = data
-            else:
-                start = 32+p.m*p.k
-                tail = (start+31) & ~31
-                frame = data[:32]+bytes([113])*offset+data[32:start]+bytes(-(start+offset) % 32)+data[tail:]
-                struct.pack_into("<I", frame, 0, len(frame))
-                struct.pack_into("<I", frame, 16, offset)
-            buf += frame
+            buf += shift(data,p,offset)
             cases.append((dict(suite=suite, **(meta | {"case": p.case+f"-at{offset}"})), sizes))
     if len(cases) != TOTALS[suite] or len(buf) > 96 << 20:
         raise ValueError("bad skew series")

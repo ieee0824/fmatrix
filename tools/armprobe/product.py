@@ -79,7 +79,9 @@ def main():
     kind.add_argument("--align", action="store_true")
     kind.add_argument("--select", type=Path, metavar="PICKS_CSV")
     p.add_argument("--holdout", action="store_true")
-    p.add_argument("--development", action="store_true", help="use the original 107 inputs for --two")
+    family = p.add_mutually_exclusive_group()
+    family.add_argument("--development", action="store_true", help="use the original 107 inputs for --two")
+    family.add_argument("--addresses", action="store_true", help="repeat --two with four left offsets")
     args = p.parse_args()
     cases = pc
     if args.align:
@@ -104,12 +106,13 @@ def main():
             from . import two_cases as cases
         else:
             import two_cases as cases
-    if args.development and not args.two:
-        p.error("--development requires --two")
+    if (args.development or args.addresses) and not args.two:
+        p.error("--development and --addresses require --two")
     out, markers = probe.build()
     writer = None
     picks = []
-    for suite in args.suites or (cases.DEVELOPMENT if args.development else cases.TOTALS):
+    suites = cases.DEVELOPMENT if args.development else cases.ADDRESSES if args.addresses else cases.TOTALS
+    for suite in args.suites or suites:
         data, tests = cases.series(suite)
         a, b = (run(out, markers, suite, data, tests, rev, args.timeout, cases.NAMES, bool(args.select), args.two)
                 for rev in (False, True))
