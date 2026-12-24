@@ -55,6 +55,7 @@ done
 audit_summary shared_delta
 audit_summary shared_delta --bounded
 audit_summary fork_report $verify
+audit_summary tail_report $verify
 audit_summary radius_report $verify
 audit_summary radius_report --compact $verify
 audit_summary periodic_report $verify
