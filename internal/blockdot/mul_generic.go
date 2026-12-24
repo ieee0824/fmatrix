@@ -30,3 +30,6 @@ func productBand(a *Bands, dst []int32, x []int8, buf, indices []uint32, w, at i
 func countNonzero(src []int8) int          { return scalarNonzero(src) }
 func emitCSR(dst []uint32, src []int8) int { return scalarEmit(dst, src, 0) }
 func csrRow(row []uint32, x []int8) int32  { return scalarCSR(row, x) }
+
+func nearPairs(x, y []int8, dst []uint32) { scalarPairs(x, y, dst) }
+func nearRow(items, buf []uint32) int32   { return scalarNear(items, buf) }
