@@ -4,14 +4,31 @@
 
 | 用途 | 実装と導出 | 判断の材料 |
 |---|---|---|
+| 各行の値が離れた位置に集まる整数行列 | [Goで4列ずつ計算](docs/PANEL.md)・[密区間を2本まで選ぶ理論](docs/TWO_RANGE_THEORY.md) | [同じ表での21方式](results/product-final/README.md)・[入力先頭のずれ](results/product-carry/README.md) |
 | FP32で縦・横に同じ値が続く | [残差の外積](docs/GENERAL.md)・[Goの例](residual/example_test.go) | [値を正確に戻せる条件](docs/RUNS.md)・[実測](docs/SINGLE.md) |
 | 基準値の周囲に例外がある | [状態と補正](docs/STATES.md) | [例外の数と速度の関係](docs/STATES_RESULTS.md) |
 | 縦の差をさらに横に引くと多くが0になる | [混合差分](docs/CORNER.md)・[Goの例](corner/example_test.go) | [位置が固まっている場合](docs/SPANS.md)・[規模と前処理の実測](docs/CORNER_RESULTS.md) |
 | 1、2、4、8ビットの整数で保存し、1〜数列を掛ける | [桁をまとめた積](docs/LOWBIT.md)・[タイル](docs/TILES.md) | [毎回新しい右辺](docs/LOWBIT_RESULTS.md)・[BLASの配置を選んだ比較](docs/TILE_RESULTS.md) |
 | 格納済みの整数をさらに小さくする | [辞書](docs/INDEX.md)・[順位](docs/RANK.md)・[rANS](docs/ENTROPY.md) | [局所表と作業メモリ](docs/SHARED.md) |
 | 実数の重みを4ビットに近似してよい | [倍率](docs/SCALES.md)・[可変幅の分割](docs/BLOCKQUANT.md) | [行列誤差と保存量](docs/BLOCKQUANT_RESULTS.md)・[準備](docs/CHORD.md)・[積](docs/SHORT.md) |
+| 行ごと・列ごとに周期や読み順が異なる | [二値列の検出](docs/CYCLIC.md)・[多段の区間表](docs/CYCLIC_RUNS.md)・[Goの例](cyclic/example_test.go) | [足す順番](docs/CYCLIC_WALK.md)・[作業量を制限した選択](results/periodic-budget/README.md) |
+| 非ゼロが一部の列に集まる | [行の最適分割](docs/BANDS.md)・[距離別の組数](docs/PROXIMITY.md) | [ARM向けCSR](results/armcsr/README.md)・[近い列をまとめる](results/near/README.md) |
+| 入力を独立に準備し、結果を分割して渡す | [差分の併合と出力の復元](docs/STREAMS.md)・[Goの例](corner/example_test.go) | [左辺を8回再利用](results/repeat/README.md)・[32 GiB相当の出力を検算](results/large/README.md) |
 
 特定のモデルやハードウェアを仮定しない式と、特定のCPUで測った時間を区別しています。近似を許す場合の誤差も、元から短い整数に収まる積とは別に評価しています。
+
+## 単一コアのARMv6で何を減らせるか
+
+[5方向の先行研究](docs/literature/README.md) · [QEMUの測定条件と実験一覧](tools/armprobe/README.md) · [交代回数の理論](docs/THEORY_CANDIDATES.md) · [反例と適用範囲](docs/THEORY_REVIEW.md) · [ランクを推定できる範囲](docs/WINDOW_RANK.md)
+
+この節は初代Zero向けにコンパイルしたGoをQEMUで動かした結果です。**命令数の比は実機の速度比に換算できません。** 同一入力の全要素を検算し、方法の実行順と仮想時計を変えた起動でも計数値が一致することを確認しました。
+
+- [離れた2区間の8入力](results/product-final/README.md)では、1区間版から左の保持量が中央値27.0%、準備後の積の命令数が11.0%減りました。従来17方式の最小値を下回るのは左を1回使う場合0件、10回で5件、100回で7件です。対照も含む56入力では準備済みで18件でした。[調査と検算の記録](experiments/2026-12-24-checkpoint.md)に適用条件と不利な例をまとめました。
+- [配置と分岐](results/layout/README.md)では、32バイトの塊を1個おきに読む例で、先頭の4バイトのずれを解消すると仮想L1で左の読みミスが3,468から1,927に減りました。連続して全て読むときは1回の差です。[データ自体を詰めた比較](results/indexed/README.md)もあります。
+- [近い列を1語にまとめる方法](results/near/README.md)では、4ビット化したMNISTの1,024行×784列で、右辺の準備を含めて396,199命令。ARM向けCSRの522,530命令より24.2%少なくなりました。左の準備も数えると同じ左で5回の積が必要です。距離1でCSRを下回ったのは72条件中22条件でした。
+- [周期表の比較](results/periodic/README.md)では、長さ262,144、左右12区間ずつ、出力3行3列で、表からの準備込みで630,808命令。連続配置済みの密行列は3,834,529命令でした。短い内積や区間の多い入力では密行列が有利です。
+
+保存済みの結果は `sh tools/armprobe/check.sh` で再集計できます。コードの検査は `sh tools/check.sh` と `python3 -B -m unittest discover -s tools -p 'test_*.py'` です。
 
 ## 1スレッドでの結果
 
@@ -22,7 +39,7 @@
 - [縦と横で差を取る整数積](docs/CORNER_RESULTS.md)では、隣の値同士が常に異なる4,096角の合成行列で、準備後10.92倍、圧縮込み6.07倍でした。比較先は同じ整数の答えを返す倍精度BLASです。512角では準備後1.23倍、圧縮込み0.63倍でした。独立乱数では時間と保存量の両方が増えます。
 - [出力を行ごとに処理](docs/ROWS.md)できる場合、16,384角の段差を変化点から直接作り、全行の二乗和を求める試験で最大常駐量が1,032.73 MiBから7.67 MiBになりました。全出力を再度使う処理にはこの削減は適用できません。
 - [桁を詰めた整数の比較](docs/TILE_RESULTS.md)では、4,096角に2列を掛けると、BLASの11通りの呼び方から別の3巡で選んだ方式に対して5.20倍、同じ整数を8ビットで持つ方式に対して1.15倍でした。1,024角同士の積ではBLASの方が速く、4ビット側は0.28倍です。
-- [記事の行間隔の検証](docs/STRIDE.md)と[OSなしのQEMUでの検算](docs/ARM_CHECK.md)は別の試験です。今回はPCで計算時間を測りました。
+- [記事の行間隔の検証](docs/STRIDE.md)と[OSなしのQEMUでの検算](docs/ARM_CHECK.md)は別の試験です。この節の時間はPCで測りました。
 
 ## 初代 Raspberry Pi Zero / Zero W とMac
 

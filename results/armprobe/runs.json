@@ -1,0 +1,168 @@
+{
+  "pilot.csv": {
+    "source": "0720dd3",
+    "methods": "",
+    "products": {
+      "pilot": 36
+    },
+    "use": []
+  },
+  "structure.csv": {
+    "source": "a1cf407",
+    "methods": "",
+    "products": {
+      "structure": 80
+    },
+    "use": []
+  },
+  "large-initial.csv": {
+    "source": "a1cf407",
+    "methods": "",
+    "products": {
+      "big-waves": 12,
+      "big-tree": 12
+    },
+    "use": []
+  },
+  "points-initial.csv": {
+    "source": "7e2a4aa",
+    "methods": "",
+    "products": {
+      "points": 103,
+      "more-points": 70,
+      "gaps": 24
+    },
+    "use": []
+  },
+  "stars-initial.csv": {
+    "source": "3bf3f05",
+    "methods": "",
+    "products": {
+      "pilot": 46,
+      "structure": 104
+    },
+    "use": []
+  },
+  "islands-initial.csv": {
+    "source": "a532e20",
+    "methods": "",
+    "products": {
+      "islands": 52
+    },
+    "use": []
+  },
+  "islands-large-initial.csv": {
+    "source": "a532e20",
+    "methods": "",
+    "products": {
+      "big-islands": 14
+    },
+    "use": []
+  },
+  "word-initial.csv": {
+    "source": "70e095f",
+    "methods": "",
+    "products": {
+      "pilot": 49,
+      "structure": 116
+    },
+    "use": []
+  },
+  "fold.csv": {
+    "source": "1db43e8",
+    "methods": "word,switch,stars,overlap",
+    "products": {
+      "limits": 15,
+      "structure": 48,
+      "islands": 24
+    },
+    "use": []
+  },
+  "points.csv": {
+    "source": "dc0f411",
+    "methods": "point,position,degree,span,gaps",
+    "products": {
+      "points": 52,
+      "more-points": 40,
+      "gaps": 15
+    },
+    "use": []
+  },
+  "gap-rows.csv": {
+    "source": "b59e9e3",
+    "methods": "point,position,gaps,gap-rows",
+    "products": {
+      "gaps": 12
+    },
+    "use": []
+  },
+  "fold-large.csv": {
+    "source": "1db43e8",
+    "methods": "word,switch,position,span,stars,overlap",
+    "products": {
+      "big-tree": 12,
+      "big-waves": 12,
+      "big-islands": 12
+    },
+    "use": []
+  },
+  "gaps.csv": {
+    "source": "4e093fe",
+    "methods": "",
+    "products": {
+      "gaps": 39
+    },
+    "use": []
+  },
+  "controls.csv": {
+    "source": "7d33e2b",
+    "methods": "",
+    "products": {
+      "pilot": 49,
+      "controls": 95,
+      "limits": 30,
+      "structure": 116,
+      "islands": 58
+    },
+    "use": []
+  },
+  "signed.csv": {
+    "source": "7d33e2b",
+    "methods": "",
+    "products": {
+      "points": 142,
+      "more-points": 100
+    },
+    "use": []
+  },
+  "unified.csv": {
+    "source": "fdeb1ac",
+    "methods": "",
+    "products": {
+      "pilot": 49,
+      "controls": 95,
+      "limits": 30,
+      "structure": 116,
+      "islands": 58,
+      "points": 142,
+      "more-points": 100,
+      "gaps": 39,
+      "big-tree": 18,
+      "big-waves": 18,
+      "big-islands": 16
+    },
+    "use": [
+      "pilot",
+      "controls",
+      "limits",
+      "structure",
+      "islands",
+      "points",
+      "more-points",
+      "gaps",
+      "big-tree",
+      "big-waves",
+      "big-islands"
+    ]
+  }
+}

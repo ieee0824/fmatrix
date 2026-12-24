@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"fmatrix/corner"
+	"fmatrix/internal/intproduct"
 	"fmatrix/internal/single"
 )
 
@@ -42,9 +43,9 @@ func prepare(p *problem, names []string) *trial {
 	if p.gaps != nil {
 		p.gaps.Cross(t.want)
 	} else if int64(p.m)*int64(p.n) <= 50_000_000/int64(p.k) {
-		triple(t.want, p.a, p.b, p.m, p.k, p.n)
+		intproduct.Triple(t.want, p.a, p.b, p.m, p.k, p.n)
 	} else {
-		oneRight(t.want, p.a, b.Entries(nil), make([]int64, p.k), p.k, p.n)
+		intproduct.OneRight(t.want, p.a, b.Entries(nil), make([]int64, p.k), p.k, p.n)
 	}
 	for _, name := range names {
 		if _, exists := t.meta[name]; exists {
@@ -166,7 +167,7 @@ func (t *trial) configure(name string) {
 		z := make([]int64, k)
 		v.in = 4*int64(len(t.a)) + 16*int64(cap(f))
 		v.scratch = 8 * int64(k)
-		s.Run = func() { oneRight(c, t.a, f, z, k, n) }
+		s.Run = func() { intproduct.OneRight(c, t.a, f, z, k, n) }
 	case "one-left":
 		e := t.a0.Entries(make([]corner.Entry, 0, t.a0.Count()))
 		z, bt := make([]int64, k+m), make([]int32, len(t.b))
@@ -177,9 +178,9 @@ func (t *trial) configure(name string) {
 		}
 		v.in = 4*int64(len(bt)) + 16*int64(cap(e))
 		v.scratch = 8 * int64(len(z))
-		s.Run = func() { oneLeft(c, e, bt, z, m, k, n) }
+		s.Run = func() { intproduct.OneLeft(c, e, bt, z, m, k, n) }
 	case "triple":
-		s.Run = func() { triple(c, t.a, t.b, m, k, n) }
+		s.Run = func() { intproduct.Triple(c, t.a, t.b, m, k, n) }
 	case "gaps":
 		if t.gaps == nil {
 			panic("gaps requires time records")

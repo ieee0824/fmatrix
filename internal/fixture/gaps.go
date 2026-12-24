@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+
+	"fmatrix/internal/intproduct"
 )
 
 // Gaps holds the nonnegative seconds between consecutive events,
@@ -86,19 +88,5 @@ func (g Gaps) Matrices() ([]int32, []int32) {
 // Cross directly integrates the product of the two count curves at
 // every pair of window lengths. Only the two gap vectors are needed.
 func (g Gaps) Cross(c []int64) {
-	n := len(g.After)
-	if len(c) != len(g.Before)*n {
-		panic("invalid output shape")
-	}
-	for i, x := range g.Before {
-		var acc int64
-		out := c[i*n : i*n+n]
-		for j, y := range g.After {
-			acc += int64(g.K) - int64(max(x, y))
-			out[j] = acc
-			if i != 0 {
-				out[j] += c[(i-1)*n+j]
-			}
-		}
-	}
+	intproduct.Gaps(c, g.Before, g.After, g.K)
 }

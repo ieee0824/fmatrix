@@ -1,0 +1,32 @@
+{
+  "unified.csv": {
+    "source": "8848aa2",
+    "methods": "word,word-add,word-run,position,overlap,point,unit,dense,one-left,one-right",
+    "products": {
+      "pilot": 33,
+      "controls": 73,
+      "limits": 20,
+      "structure": 92,
+      "islands": 40,
+      "points": 116,
+      "more-points": 80,
+      "gaps": 27,
+      "big-tree": 14,
+      "big-waves": 14,
+      "big-islands": 10
+    },
+    "use": [
+      "pilot",
+      "controls",
+      "limits",
+      "structure",
+      "islands",
+      "points",
+      "more-points",
+      "gaps",
+      "big-tree",
+      "big-waves",
+      "big-islands"
+    ]
+  }
+}

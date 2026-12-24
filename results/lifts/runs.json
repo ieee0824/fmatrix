@@ -1,0 +1,38 @@
+{
+  "unified.csv": {
+    "source": "f2f4484",
+    "methods": "word-run,word-lift,scaled,scaled-runs,unpacked,position,overlap,point,unit,gap-rows,dense",
+    "products": {
+      "lift-edges": 182,
+      "scale-edges": 39,
+      "grid": 92,
+      "pilot": 31,
+      "controls": 73,
+      "limits": 29,
+      "structure": 92,
+      "islands": 44,
+      "points": 116,
+      "more-points": 80,
+      "gaps": 30,
+      "big-tree": 14,
+      "big-waves": 14,
+      "big-islands": 14
+    },
+    "use": [
+      "lift-edges",
+      "scale-edges",
+      "grid",
+      "pilot",
+      "controls",
+      "limits",
+      "structure",
+      "islands",
+      "points",
+      "more-points",
+      "gaps",
+      "big-tree",
+      "big-waves",
+      "big-islands"
+    ]
+  }
+}

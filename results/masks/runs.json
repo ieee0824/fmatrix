@@ -1,0 +1,123 @@
+{
+  "initial.csv": {
+    "source": "8269b52",
+    "methods": "",
+    "products": {
+      "mask-public": 222,
+      "mask-edges": 210,
+      "mask-fill": 1008
+    },
+    "use": [],
+    "complete": [
+      "unrolled",
+      "unrolled-pairs",
+      "lowbit",
+      "vector",
+      "csr",
+      "lut4-pairs",
+      "lut8-pairs",
+      "direct4",
+      "sparse-pairs",
+      "distinct4",
+      "basis4",
+      "distinct8",
+      "basis8",
+      "lowbit2"
+    ]
+  },
+  "quad.csv": {
+    "source": "239581b",
+    "methods": "sparse-pairs,basis4,distinct4,basis8,distinct8,unrolled-pairs",
+    "products": {
+      "mask-public": 108,
+      "mask-edges": 108
+    },
+    "use": [],
+    "complete": false
+  },
+  "short.csv": {
+    "source": "898fdb2",
+    "methods": "sparse-pairs,basis4,distinct4,basis8,distinct8,unrolled-pairs",
+    "products": {
+      "mask-public": 108,
+      "mask-edges": 108
+    },
+    "use": [],
+    "complete": false
+  },
+  "dual.csv": {
+    "source": "533a010",
+    "methods": "unrolled-pairs,dual-direct,dual4,dual8,dual4-half,sparse-pairs,basis4,basis8,csr",
+    "products": {
+      "mask-edges": 126,
+      "mask-public": 130
+    },
+    "use": [],
+    "complete": false
+  },
+  "unrolled.csv": {
+    "source": "b255630",
+    "methods": "unrolled-pairs,dual-direct,dual4,dual8,dual4-half,sparse-pairs,basis4,basis8,csr",
+    "products": {
+      "mask-edges": 126,
+      "mask-public": 130
+    },
+    "use": [],
+    "complete": false
+  },
+  "unified.csv": {
+    "source": "0edf91a",
+    "methods": "",
+    "products": {
+      "mask-public": 262,
+      "mask-edges": 246,
+      "mask-fill": 1176
+    },
+    "use": [
+      "mask-public",
+      "mask-edges",
+      "mask-fill"
+    ],
+    "complete": [
+      "unrolled",
+      "unrolled-pairs",
+      "lowbit",
+      "vector",
+      "csr",
+      "lut4-pairs",
+      "lut8-pairs",
+      "direct4",
+      "sparse-pairs",
+      "distinct4",
+      "basis4",
+      "distinct8",
+      "basis8",
+      "lowbit2",
+      "dual-direct",
+      "dual4",
+      "dual8",
+      "dual4-half"
+    ]
+  },
+  "spacing.csv": {
+    "source": "d2cdb9c",
+    "methods": "basis4,distinct4,basis8,distinct8,sparse-pairs,unrolled-pairs,dual4,dual4-half,csr",
+    "products": {
+      "mask-edges": 144,
+      "mask-public": 146
+    },
+    "use": [],
+    "complete": false
+  },
+  "memo.csv": {
+    "source": "99526f1",
+    "methods": "memo4,basis4,unrolled-pairs,csr",
+    "products": {
+      "mask-public": 58,
+      "mask-edges": 60,
+      "mask-fill": 280
+    },
+    "use": [],
+    "complete": false
+  }
+}

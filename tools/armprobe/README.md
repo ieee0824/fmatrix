@@ -1,0 +1,83 @@
+# QEMU で Go の整数カーネルを直接計数する
+
+保存済みの結果だけならリポジトリのルートで `sh tools/armprobe/check.sh`。Python 3を使い、[検査スクリプト](check.sh)が生のカウントから集計を作り直して比較する。通信やQEMUの起動はない。入力も再生成する系列が必要なら `sh tools/mnist.sh` と `sh tools/chess.sh` のほか、[公開グラフの準備](../../docs/TWO_RANGE_EVALUATION.md)を済ませた後、`sh tools/armprobe/check.sh --verify-inputs` とする。公開入力の[出典と扱い](../../docs/RESULTS.md)と、[変換とチェックサム](columns.py)を参照。再生成するのは後述の配置、疎な列、距離、周期表、行優先の積の系列である。
+
+ルートから `python3 tools/armprobe/probe.py` を実行する。Go 1.27.5、QEMU 11.1.2 の qemu-system-arm と同じ配布物の qemu-plugin.h（API 7）、C コンパイラ、pkg-config、GLib ヘッダを使う。macOS ARM64 で確認した。ヘッダが別のディレクトリなら `QEMU_INCLUDE`、ホストコンパイラの選択には `HOST_CC` を指定できる。生成物は `build/armprobe.*` に置く。
+
+[raspi0](https://www.qemu.org/docs/master/system/arm/raspi.html) の仮想RAMにELFを直接ロードする。SD・OS・USB・ネットワークは不要。単一の vCPU、TCG の単一スレッドを使う。ホストで起動するプラグインの処理時間は結果に入らない。
+
+## ゲストの範囲
+
+- Linux/ARM のリンカで出力した ELF の開始番地を [専用の起動コード](guest/boot_arm.s) に設定する。GOARM=6。通常の Go ランタイムの初期化、パッケージ初期化、OS呼び出し、GC、スタック伸長、goroutine は使えない。整数のみで動作する、既知の小さな試験コード専用。通常の Go アプリを起動する仕組みではない。
+- [ビルドスクリプト](probe.py) が、このゲストに限り Go の `-overlay` で mallocgc に固定領域からの割り当てを追加する。GOROOT とライブラリのソースには書き込まない。Go 1.27.5 に固定し、サイズ別の割り当てと早期解放を無効にした。同じメモリを使い直すときもゼロ初期化が必要な割り当てはゼロにする。準備の計数はこの方式に依存し、普通の Go ヒープの費用を表さない。
+- イメージは1〜8 MiB、固定スタックは8〜15 MiB、16 MiB に割り当て位置、32〜96 MiB に一時領域、96〜192 MiB にテストデータ、192〜224 MiB に出力、224 MiB 以降に作業配列を置く。これらはアドレスの予約範囲。記録する必要量とは区別する。対象は自前の検査済みデータだけ。停止・領域超過・不一致は測定の失敗として扱う。
+
+## 数えるもの
+
+[TCG プラグイン](https://www.qemu.org/docs/master/devel/tcg-plugins.html)で命令ごとにディスパッチを数え、成功したデータ読み書きのアドレス・方向・バイト数を取得する。[icount](https://www.qemu.org/docs/master/devel/tcg-icount.html) の仮想時間やホストの所要時間は速度として扱わない。`insns` には条件が偽だった命令も含む。データアクセスは複数レジスタを扱う1命令で複数回起こり得る。区間は start の復帰後から end への分岐までで、空区間は1命令。呼び出し準備や復帰を含めた値をそのまま保存する。
+
+[trace.c](trace.c) は全データ参照を通す、初期状態が空の 16 KiB、32 B/行、4 way、LRU、write-back、write-allocate のモデルを区間ごとにリセットする。命令フェッチやプリフェッチは含めない。読みミス、書きミス、汚れた行の追い出し、末尾に残った汚れた行を分ける。これは仮想アドレス列に対する仮定で、実機のミス数やサイクル数ではない。出力とスタックのバイト数は全体の内数。
+
+起動ごとに空区間、条件付きロードと4語ロード、同一集合の5本目で書き戻しが起きる14命令の既知の列、Go の3行3列の積を検査する。校正コマンドは仮想時計の刻みを変えて2回起動し、全列の一致を要求する。
+
+## 同一入力の比較、混合差分の基本形式
+
+`python3 tools/armprobe/run.py pilot >build/pilot.csv` で小さい端の条件をまとめて検査する。出力先に build がない場合は先に作る。初回は手法番号の昇順、再起動時は降順で、仮想時計のシフトも3から7に変える。各回で全出力と番兵、積の際に追加割り当てがないことを調べ、全カウンターの一致を確認してから1回分だけ出す。一致しない場合に速い方を選ぶ処理はない。
+
+1. ホストの [生成器](input/main.go) が入力・正解とメタデータを作る。小規模な密行列の正解は整数の3重ループ、大きなものは片側の末尾累積、展開不能な内積長は全変化点対の直接式。既存の次数方式との一致も要求する。[内部形式](wire/wire.go) は正解を入力と別の領域に収める。ゲストには測定対象の行列と比較用の値だけを渡す。
+2. [ゲスト](guest/bench.go) は左右を個別に読み込む。source=dense は Pack、marks は New の費用で、phase=input の left と right に対応する。各方式の prepare と mul は独立に計測する。左右の読み込みは共通で各方式の先頭に一度だけ行い、準備の前に割り当て位置を同じ場所へ戻す。密な3重ループと時刻差の式の準備は空区間。時刻差の式は元の間隔配列を初めから使える場合だけの対照である。
+3. 保持量 retained_B はその時点で必要な配列容量。入力と準備後で共有する配列があるので足し合わせない。work_B は積の作業領域、arena_B はその区間の単調割り当て量。出力は一律 $8mn$ バイト。入力データの生成、出力先と作業領域の番兵による上書き、UART、全要素の照合は計数外。積の中にあるクリアや書き戻しは計数内。
+4. 大きさ以外の列 s、r、v、d は次数方式の項数、区間方式の内部訪問数、交代方式が実際に処理する組数、位置方式の作業語数である。処理した組数はホストでの診断用走査だけで調べる。ゲストの準備では組を列挙しない。
+
+## 分岐と区間内の転送
+
+`detail=True` の記録は [trace.c](trace.c) のA32用の追加カウンタを含む。`bcc` はリンクを張らない条件付き直接分岐 `B<cond>`。条件付きデータ処理、条件付きロード、間接分岐は数えない。分岐直後のPCが落ち先のPCと異なるかで `taken` を数える。両方の行き先が同じで区別できない命令は拒否する。`flips` は同一PCの直前の結果から変わった回数で、初回を除く。
+
+`model_mispredict` は各PCに独立な2ビット飽和カウンタを与え、初期値1、2以上を分岐成立予測にした場合の外れ数。測定区間ごとにリセットする。実機の分岐予測器やペナルティを再現した値ではない。`arena_read_B` と `work_read_B` はゲストの動的確保領域と固定の作業アドレス領域で読んだバイト数、`*_rmiss` はそれぞれの仮想L1読みミス。領域はアドレスで決まり、その中身は系列によって違う。
+
+[分岐校正](guest/branch_arm.s)は40命令中12回の対象分岐、8回成立、6回変化、モデルの外れ8回。確保領域は48バイトを読み2ミス、作業領域は12バイトを読み1ミス。`probe.py` は追加計数を外しても元のカウンタが変わらないことを検査する。大きな出力を区切って検算する場合は `pause` と `resume` で計数を外し、検算の前のモデル状態を保持する。校正では4命令と2ロードで、同じ行の2回目のロードがヒットすることも検査する。
+
+## 測定の入口と版
+
+次の表のフォルダに、計測時のコミット、各回のコマンドと解釈を記録している。同じ方法名でも、異なる版で命令の配置、スタックの位置、入力の並びが変わる。同じ版・同じ入力での対照から比を計算する。古い数値を再現するときは別フォルダに `git archive <コミット>` で展開し、当時の生成器とゲストを使い、集計の照合は新しいツリーで行う。`build/` はGit管理外なので公開データは必要な版に別途用意する。
+
+|対象|生成と計測|結果|
+|---|---|---|
+|混合差分と語長|[run.py](run.py)|[基本](../../results/armprobe/README.md) · [連続処理](../../results/runs/README.md) · [倍率](../../results/scaled/README.md) · [復元](../../results/lifts/README.md) · [独立準備](../../results/streams/README.md)|
+|訪問数とランクの推定|[visits.py](visits.py) · [rank.py](rank.py) · [windows.py](windows.py)|[訪問](../../results/visits/README.md) · [標本](../../results/rank/README.md) · [層別](../../results/strata/README.md) · [割当](../../results/balanced/README.md) · [連続する境界](../../results/windows/README.md)|
+|同じ左辺、出力の分割|[repeat.py](repeat.py) · [large.py](large.py)|[8反復](../../results/repeat/README.md) · [分割幅](../../results/panels/README.md) · [32 GiB相当の出力](../../results/large/README.md)|
+|低ビットの整数|[columns.py](columns.py)|[列数と表](../../results/columns/README.md) · [疎なマスク](../../results/masks/README.md)|
+|二値の周期表|[cycles.py](cycles.py)|[積](../../results/cycles/README.md) · [検出](../../results/detectors/README.md) · [共通の読み方](../../results/cycle-shared/README.md)|
+|配置、ブロックの省略|[layout.py](layout.py)|[境界](../../results/layout/README.md) · [索引](../../results/indexed/README.md) · [ビットマップ](../../results/bitmap/README.md)|
+|行のグループと列の組|[band.py](band.py)|[行の分割](../../results/bands/README.md) · [ARM向けCSR](../../results/armcsr/README.md) · [近い列](../../results/near/README.md) · [語単位の準備](../../results/near-words/README.md)|
+|列共有と行末|[fork_cases.py](fork_cases.py) · [tail_lengths.py](tail_lengths.py)|[準備の一時領域](../../results/shared-bounded/README.md) · [列の重複](../../results/fork/README.md) · [端数](../../results/tail/README.md)|
+|4列と任意の右幅|[panel4.py](panel4.py) · [product.py](product.py)|[位置の記録](../../results/panel4-fused/README.md) · [行優先の積](../../results/product/README.md) · [1区間](../../results/product-controls/README.md)|
+|標本と2区間|[select_report.py](select_report.py) · [two_report.py](two_report.py) · [two_delta.py](two_delta.py)|[自動選択](../../results/product-holdout/README.md) · [21方式](../../results/product-final/README.md) · [ずれたアドレス](../../results/product-carry/README.md)|
+|距離別の要素数|[radius.py](radius.py)|[全距離](../../results/profile/README.md) · [小さい作業領域](../../results/profile-stack/README.md)|
+|任意段数の周期表|[periodic.py](periodic.py)|[境界対と一括法](../../results/periodic/README.md) · [巡回](../../results/periodic-walk/README.md) · [方式選択](../../results/periodic-select/README.md) · [作業領域別](../../results/periodic-budget/README.md)|
+
+### 内部パケットの区別
+
+ゲストと生成器の間だけの形式。先頭の識別子はリトルエンディアン。基本形式 `APT1` のモードは0/1が通常、2/3が訪問数、4/5がランク推定、6/7が固定左辺、8が区間除外の校正、10/11が大きな出力の逐次検査、12/13が連続する境界の計数。対の2番目は逆順を示す。`CBD1` は分岐だけの校正用。ほかに `COL1`（低ビット、別ビルド）、`CYT1`（二値周期）、`LBT1` と `LBT2`（配置と疎な行）、`PPF1`（距離別集計）、`PRD1`（任意段数の周期表）がある。回ごとの入力と作業領域の検査は[ゲストの分岐](guest/bench.go)および[別ビルド](guest/columns.go)を参照。測定専用の入力だけを読み、一般の外部ファイルを受け入れる用途には使わない。
+
+## 行優先の積を再現する
+
+[実験順と測定したコミット](../../experiments/2026-12-24-checkpoint.md)。`PMM1` は $A,B$ と独立な整数積を行優先で受け取る。4番目の語のbit 0は方式順の反転、bit 1は例外付きの方式を追加、bit 2は1回以上または準備済みの選択費を先に測定、bit 3は2区間版を追加する指定。選択は17方式、2区間の比較は21方式で実行する。方式ごとに左準備と、右の格納から出力までを別に計数する。
+
+`6c01a42` での再測定例。`--two` は新規56入力、`--development` は従来107入力、`--addresses` は先頭位置を変えた208条件。公開データとコンパイラは上記のものを使う。ファイルは既存の結果と別に作る。
+
+```sh
+for stage in final final-known carry; do
+    opt=
+    case "$stage" in
+        final-known) opt=--development ;;
+        carry) opt=--addresses ;;
+    esac
+    mkdir -p "build/$stage"
+    python3 -B tools/armprobe/product.py --two $opt >"build/$stage/unified.csv"
+    python3 -B tools/armprobe/two_report.py $opt --dir "build/$stage" --verify-inputs
+    cmp "build/$stage/unified.csv" "results/product-$stage/unified.csv"
+done
+```
+
+選択の未使用64入力は `a054b43` で `python3 -B tools/armprobe/product.py --select build/picks.csv --holdout >build/unified.csv`。検算は `python3 -B tools/armprobe/select_report.py --holdout --dir build`。開発版との違いは[選択の結果](../../results/product-holdout/README.md)に記載した。過去の結果は記録した各版で再生する。別のコンパイラや版を使えば、呼び出し命令数やキャッシュ上の配置も変わり得る。
