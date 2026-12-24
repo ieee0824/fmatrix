@@ -42,10 +42,14 @@ type scan struct {
 	at, base, prev int
 }
 
-func makeScan(m, k, limit int, p Policy) (*scan, error) {
-	if m <= 0 || k <= 0 || p.Span <= 0 || p.Radius < 0 || p.Group <= 0 ||
+func invalid(m, k int, p Policy) bool {
+	return m <= 0 || k <= 0 || p.Span <= 0 || p.Radius < 0 || p.Group <= 0 ||
 		m > math.MaxInt32 || k > math.MaxInt32 || p.Group > math.MaxInt32 ||
-		p.Radius >= math.MaxInt/24 || p.Radius >= math.MaxInt32 {
+		p.Radius >= math.MaxInt/24 || p.Radius >= math.MaxInt32
+}
+
+func makeScan(m, k, limit int, p Policy) (*scan, error) {
+	if invalid(m, k, p) {
 		return nil, ErrShape
 	}
 	p.Span = min(p.Span, k)
@@ -103,15 +107,15 @@ func Sparse(columns, ends []int, k int, p Policy) (Profile, error) {
 		if hi < lo || hi > len(columns) {
 			return Profile{}, ErrShape
 		}
-		prev, seg := -1, -1
+		prev, stop := -1, s.p.Span
 		for _, j := range columns[lo:hi] {
 			if j <= prev || j >= k {
 				return Profile{}, ErrShape
 			}
-			v := j / s.p.Span
-			if seg != v {
+			if j >= stop {
 				s.end()
-				seg = v
+				base := j - j%s.p.Span
+				stop = base + min(s.p.Span, k-base)
 			}
 			s.add(j)
 			prev = j
@@ -143,8 +147,9 @@ func (s *scan) end() {
 	s.out.Occupied++
 	q := &s.out.ByRadius[0]
 	q.Records += int64(n)
-	q.Groups += int64(n / s.p.Group)
-	q.Tail += int64(n % s.p.Group)
+	g := groupCount(n, s.p.Group)
+	q.Groups += int64(g)
+	q.Tail += int64(n - g*s.p.Group)
 	s.points[s.base].remaining = int32(n)
 	s.base = s.at
 	// Charge clearing the buckets to this many new points. A segment
@@ -168,7 +173,7 @@ func (s *scan) flush() {
 			n := &s.points[s.points[i].owner].remaining
 			change := &s.out.ByRadius[gap]
 			change.Records--
-			if *n%int32(s.p.Group) == 0 {
+			if int(*n) == groupCount(int(*n), s.p.Group)*s.p.Group {
 				change.Groups--
 				change.Tail += int64(s.p.Group - 1)
 			} else {
@@ -185,12 +190,16 @@ func (s *scan) result() Profile {
 	if s.at != 0 {
 		s.flush()
 	}
-	for i := 1; i < len(s.out.ByRadius); i++ {
-		prev := s.out.ByRadius[i-1]
-		now := &s.out.ByRadius[i]
+	s.out.sum()
+	return s.out
+}
+
+func (p Profile) sum() {
+	for i := 1; i < len(p.ByRadius); i++ {
+		prev := p.ByRadius[i-1]
+		now := &p.ByRadius[i]
 		now.Records += prev.Records
 		now.Groups += prev.Groups
 		now.Tail += prev.Tail
 	}
-	return s.out
 }

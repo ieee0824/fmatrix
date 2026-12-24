@@ -22,6 +22,10 @@ func TestAllDistances(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		c, err := CompactDense(row, 1, k, Policy{k, k, 8})
+		if err != nil || !reflect.DeepEqual(c, p) {
+			t.Fatal("compact", mask, c, p, err)
+		}
 		for r := 0; r <= k; r++ {
 			if mask != 0 {
 				i := bits.TrailingZeros(uint(mask))
@@ -97,6 +101,11 @@ func TestProfiles(t *testing.T) {
 		}
 		s, err := Sparse(cols, ends, k, p)
 		w := simple(a, m, k, p)
+		c, ce := CompactDense(a, m, k, p)
+		b, be := CompactSparse(cols, ends, k, p)
+		if ce != nil || be != nil || !reflect.DeepEqual(b, w) || !reflect.DeepEqual(c, w) {
+			t.Fatal("compact", trial, p, c, b, w, ce, be)
+		}
 		if err != nil || !reflect.DeepEqual(d, w) || !reflect.DeepEqual(w, s) {
 			t.Fatal(trial, p, d, s, w, err)
 		}
