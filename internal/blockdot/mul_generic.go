@@ -33,3 +33,6 @@ func csrRow(row []uint32, x []int8) int32  { return scalarCSR(row, x) }
 
 func nearPairs(x, y []int8, dst []uint32) { scalarPairs(x, y, dst) }
 func nearRow(items, buf []uint32) int32   { return scalarNear(items, buf) }
+
+func nearCount(src []int8, r int) int          { return portableNearCount(src, r) }
+func nearEmit(dst []uint32, src []int8, r int) { portableNearEmit(dst, src, r) }

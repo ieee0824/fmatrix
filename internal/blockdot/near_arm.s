@@ -65,3 +65,103 @@ one:
 done:
 	MOVW R3, ret+12(FP)
 	RET
+
+
+// Aligned preparation. Compare positions measured backwards from
+// the end. Pending = 0xffffffff means there is no available partner.
+// The segment length is at most 16384, so unsigned subtraction from
+// that sentinel can never give an allowed distance.
+#define COUNTBYTE(mask,pos,next) \
+	TST mask, R5; \
+	BEQ next; \
+	SUB pos, R1, R6; \
+	SUB R6, R3, R7; \
+	CMP R2, R7; \
+	ADD.HI $1, R4; \
+	MOVW.HI R6, R3; \
+	MOVW.LS $-1, R3
+
+TEXT ·countClose(SB),NOSPLIT|NOFRAME,$0-16
+	MOVW src+0(FP), R0
+	MOVW n+4(FP), R1
+	MOVW radius+8(FP), R2
+	MOVW $-1, R3
+	MOVW $0, R4
+countword:
+	MOVW.P 4(R0), R5
+	CMP $0, R5
+	BEQ countnext
+	COUNTBYTE($0xff,$0,lane1)
+lane1:
+	COUNTBYTE($0xff00,$1,lane2)
+lane2:
+	COUNTBYTE($0xff0000,$2,lane3)
+lane3:
+	COUNTBYTE($0xff000000,$3,countnext)
+countnext:
+	SUB.S $4, R1
+	BNE countword
+	MOVW R4, ret+12(FP)
+	RET
+
+// A new record starts as a singleton. Its second weight and the
+// displacement of the selected right-vector plane are added only
+// on a hit. Use ADD because a plane need not have a power-of-two size.
+#define CLOSE(pos,hit,next) \
+	AND.S $255, R5, R9; \
+	BEQ next; \
+	SUB pos, R1, R6; \
+	SUB R6, R3, R7; \
+	CMP R2, R7; \
+	BLS hit; \
+	SUB R6, R4, R11; \
+	ORR R11<<18, R9; \
+	MOVW.P R9, 4(R8); \
+	MOVW R6, R3; \
+	B next
+#define MATCH \
+	SUB $1, R7; \
+	MUL R4, R7, R11; \
+	MOVW -4(R8), R12; \
+	ADD R11<<18, R12; \
+	ORR R9<<8, R12; \
+	MOVW R12, -4(R8); \
+	MOVW $-1, R3
+
+TEXT ·emitClose(SB),NOSPLIT|NOFRAME,$0-20
+	MOVW src+4(FP), R0
+	MOVW n+8(FP), R1
+	MOVW radius+12(FP), R2
+	MOVW $-1, R3
+	MOVW R1, R4
+	MOVW dst+0(FP), R8
+sendword:
+	MOVW.P 4(R0), R5
+	CMP $0, R5
+	BEQ sendnext
+	CLOSE($0,hit0,send1)
+hit0:
+	MATCH
+send1:
+	MOVW R5>>8, R5
+	CLOSE($1,hit1,send2)
+hit1:
+	MATCH
+send2:
+	MOVW R5>>8, R5
+	CLOSE($2,hit2,send3)
+hit2:
+	MATCH
+send3:
+	MOVW R5>>8, R5
+	CLOSE($3,hit3,sendnext)
+hit3:
+	MATCH
+sendnext:
+	SUB.S $4, R1
+	BNE sendword
+	MOVW dst+0(FP), R0
+	SUB R0, R8
+	MOVW R8>>2, R8
+	MOVW R8, ret+16(FP)
+	RET

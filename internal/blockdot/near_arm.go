@@ -2,6 +2,8 @@
 
 package blockdot
 
+import "unsafe"
+
 //go:noescape
 func formPairs(x, y *int8, dst *uint32, n int)
 
@@ -21,4 +23,31 @@ func nearRow(items, buf []uint32) int32 {
 		return 0
 	}
 	return dotNear(&buf[0], &items[0], len(items))
+}
+
+//go:noescape
+func countClose(src *int8, n, radius int) int
+
+//go:noescape
+func emitClose(dst *uint32, src *int8, n, radius int) int
+
+func alignedClose(src []int8) bool {
+	return len(src) >= 4 && len(src)%4 == 0 && uintptr(unsafe.Pointer(&src[0]))&3 == 0
+}
+
+func nearCount(src []int8, r int) int {
+	if alignedClose(src) {
+		return countClose(&src[0], len(src), r)
+	}
+	return portableNearCount(src, r)
+}
+
+func nearEmit(dst []uint32, src []int8, r int) {
+	if alignedClose(src) && len(dst) > 0 {
+		if emitClose(&dst[0], &src[0], len(src), r) != len(dst) {
+			panic("blockdot: inconsistent near count")
+		}
+		return
+	}
+	portableNearEmit(dst, src, r)
 }

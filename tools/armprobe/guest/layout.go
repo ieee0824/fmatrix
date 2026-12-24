@@ -23,6 +23,7 @@ func layoutCases(header []uint32) bool {
 	aligned := header[0] == indexedMagic
 	verifiedMask := false
 	verifiedCSR := false
+	verifiedNear := false
 	if aligned {
 		pos += 16
 		if !signedDomain() {
@@ -52,6 +53,17 @@ func layoutCases(header []uint32) bool {
 			return false
 		}
 		ids := region[uint32](pos+16, count)
+		if !verifiedNear {
+			for _, code := range ids {
+				if code >= nearMode {
+					if !aligned || !nearDomain() {
+						return false
+					}
+					verifiedNear = true
+					break
+				}
+			}
+		}
 		if !verifiedCSR {
 			for _, code := range ids {
 				if code == maskMode+4 {

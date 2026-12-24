@@ -60,7 +60,7 @@ func PackNear(src []int8, m, k, radius int) (*Near, error) {
 	return a, nil
 }
 
-func nearCount(src []int8, r int) int {
+func portableNearCount(src []int8, r int) int {
 	last, n := -r-1, 0
 	for i, v := range src {
 		if v == 0 {
@@ -76,7 +76,7 @@ func nearCount(src []int8, r int) int {
 	return n
 }
 
-func nearEmit(dst []uint32, src []int8, r int) {
+func portableNearEmit(dst []uint32, src []int8, r int) {
 	last, n := -r-1, 0
 	for i, v := range src {
 		if v == 0 {
