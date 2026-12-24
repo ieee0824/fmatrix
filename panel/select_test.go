@@ -78,3 +78,28 @@ func TestSelectionCostAndShape(t *testing.T) {
 		}
 	}
 }
+
+func TestBalancedSamples(t *testing.T) {
+	for _, n := range []int{4, 8} {
+		for m := n; m <= n*n+160; m++ {
+			for _, state := range []uint32{0, 3913899513, math.MaxUint32} {
+				mask, start := 0, 0
+				for rank := range n {
+					width := m / n
+					if rank < m%n {
+						width++
+					}
+					i := sampleAt(start, width, n, rank, state)
+					if i < start || i >= start+width {
+						t.Fatal("escaped stratum", m, n, rank, state, i)
+					}
+					mask |= 1 << (i % n)
+					start += width
+				}
+				if start != m || m >= n*n && mask != (1<<n)-1 {
+					t.Fatal("missed phase", m, n, mask)
+				}
+			}
+		}
+	}
+}

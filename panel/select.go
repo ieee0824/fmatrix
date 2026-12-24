@@ -24,7 +24,7 @@ func Select(src []int8, m, k, n, uses int) (Format, error) {
 	const capPanels = 1 << 20
 	panels := min(1+(n-1)/4, capPanels)
 	passes := int(min(int64(capPanels), int64(panels)*int64(min(uses, capPanels))))
-	if passes == 1 {
+	if passes == 1 || passes > 0 && passes <= 3 && len(src) < 512 {
 		return Dense, nil
 	}
 	limit := passes
@@ -32,10 +32,16 @@ func Select(src []int8, m, k, n, uses int) (Format, error) {
 		limit = capPanels
 	}
 	samples := min(8, m, 1+min(m, 2048)*min(limit, 256)/256)
+	if m >= 64 {
+		samples = 8
+	} else if m >= 16 {
+		samples = max(4, samples)
+	}
 	withPatch := limit >= 32 && k <= 8192
 	var rows costs
 	span, extra := m/samples, m%samples
 	start := 0
+	seen := false
 	state := uint32(0x419b73a1) + uint32(m)*4099 + uint32(k)*7919
 	for t := 0; t < samples; t++ {
 		width := span
@@ -43,15 +49,34 @@ func Select(src []int8, m, k, n, uses int) (Format, error) {
 			width++
 		}
 		state = state*1664525 + 1013904223
-		// One deterministic position per stratum. Avoid a fixed stride
-		// that could always hit the same phase of alternating row types.
-		delta := int((uint64(state) * uint64(min(width, math.MaxInt32))) >> 32)
-		i := start + delta
+		i := sampleAt(start, width, samples, t, state)
 		start += width
 		a := src[i*k : (i+1)*k]
-		rows.add(k, blockdot.Inspect4(a, withPatch), uintptr(unsafe.Pointer(&a[0]))&3 != 0, withPatch)
+		p := blockdot.Inspect4(a, withPatch)
+		seen = seen || p.Nonzero != 0
+		rows.add(k, p, uintptr(unsafe.Pointer(&a[0]))&3 != 0, withPatch)
+	}
+	if !seen && m <= (math.MaxInt/4-k-1)/(k+32) && uint64(m)*uint64(k) <= math.MaxUint32 {
+		return CSR, nil
 	}
 	return rows.pick(m, k, samples, passes, uintptr(unsafe.Pointer(&src[0]))&3 == 0, withPatch), nil
+}
+
+// One row per stratum. For 4 or 8 sufficiently wide strata, also
+// assign each residue modulo samples exactly once. Restrict the random
+// offset to a multiple of samples after selecting the residue.
+func sampleAt(start, width, samples, t int, state uint32) int {
+	if (samples == 4 || samples == 8) && width >= samples {
+		mask := samples - 1
+		first := (5*t + 3 - start) & mask
+		sh := 2
+		if samples == 8 {
+			sh++
+		}
+		count := 1 + ((width - 1 - first) >> sh)
+		return start + first + int(uint64(state)*uint64(min(count, math.MaxInt32))>>32)<<sh
+	}
+	return start + int(uint64(state)*uint64(min(width, math.MaxInt32))>>32)
 }
 
 type rowCost struct{ setup, run int }
