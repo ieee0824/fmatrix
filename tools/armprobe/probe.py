@@ -18,6 +18,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 HEADER = 0x31504d46
 OK = 0x314b4f51
+DETAIL = ("bcc", "taken", "flips", "model_mispredict",
+          "arena_read_B", "arena_rmiss", "work_read_B", "work_rmiss")
 # The overlay applies only to the guest build. It redirects non-empty
 # allocations to an arena in emulated RAM. There is no OS or heap service.
 MALLOC = "func mallocgc(size uintptr, typ *_type, needzero bool) unsafe.Pointer {"
@@ -104,7 +106,7 @@ def validate(rows):
         raise ValueError("no Go product")
 
 
-def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3):
+def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3, detail=False):
     start, end = markers[:2]
     stats = out / (name + ".csv")
     args = ["qemu-system-arm", "-M", "raspi0", "-accel", "tcg,thread=single",
@@ -114,6 +116,8 @@ def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3):
             "-plugin", f"{out/'trace.so'},start={start:x},end={end:x},out={stats}"]
     if len(markers) == 4:
         args[-1] += f",pause={markers[2]:x},resume={markers[3]:x}"
+    if detail:
+        args[-1] += ",detail=1"
     if payload is not None:
         args += ["-device", f"loader,file={payload},addr=0x06000000,force-raw=on"]
     with (out / (name+".log")).open("wb") as log, subprocess.Popen(
@@ -148,8 +152,22 @@ def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3):
                 proc.wait()
     with stats.open(newline="") as fh:
         rows = [{k: int(v) for k, v in row.items()} for row in csv.DictReader(fh)]
-    validate(rows)
+    if detail:
+        if any(tuple(r)[-len(DETAIL):] != DETAIL for r in rows):
+            raise ValueError("missing branch counters")
+        validate([{k: v for k, v in r.items() if k not in DETAIL} for r in rows])
+        if any(rows[0][k] for k in DETAIL) or [rows[1][k] for k in DETAIL] != [0]*6 + [36, 4]:
+            raise AssertionError("unexpected extended calibration")
+    else:
+        validate(rows)
     return rows
+
+
+def validate_branches(row):
+    # Six alternating decisions and a loop backedge, then a call to end.
+    if list(row.values()) != [40, 15, 0, 60, 0, 0, 0, 0, 0, 3, 0, 0, 0,
+                              12, 8, 6, 8, 48, 2, 12, 1]:
+        raise AssertionError(f"branch calibration failed: {row}")
 
 
 def validate_exclusion(row):
@@ -166,4 +184,13 @@ if __name__ == "__main__":
     if first != second or len(first) != 4:
         raise AssertionError("calibration changed between boots")
     validate_exclusion(first[3])
+    payload.write_bytes(struct.pack("<4I", 0x31444243, 16, 0, 0))
+    branches = boot(directory, pcs, "branch", payload, detail=True)
+    repeat = boot(directory, pcs, "again", payload, shift=7, detail=True)
+    plain = boot(directory, pcs, "plain", payload)
+    if branches != repeat or len(branches) != 4 or plain != [
+            {k: v for k, v in row.items() if k not in DETAIL} for row in branches]:
+        raise AssertionError("branch counters changed other measurements")
+    validate_branches(branches[3])
+    print("A32 branch calibration passed", file=sys.stderr)
     print((directory / "a.csv").read_text(), end="")

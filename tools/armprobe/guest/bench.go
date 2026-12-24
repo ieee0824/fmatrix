@@ -381,6 +381,8 @@ func (j *job) execute(which int, dst []int64) (metrics, bool) {
 	return mem, err == nil && allocated() == before && buf[len(buf)-1] == 0xa5a5a5a5
 }
 
+func calibrateBranches()
+
 func cases() bool {
 	header := region[uint32](inputAddr, 4)
 	if header[0] == 0 {
@@ -388,6 +390,10 @@ func cases() bool {
 	} // calibration only
 	if header[0] == cycleMagic {
 		return cycleCases(header)
+	}
+	if header[0] == 0x31444243 {
+		calibrateBranches()
+		return true
 	}
 	if header[0] != wire.Magic || header[1] > wire.MaxInput || header[3] > 13 {
 		return false

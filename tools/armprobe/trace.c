@@ -17,6 +17,44 @@ static uint64_t begin_pc, end_pc, pause_pc, resume_pc;
 static FILE *output;
 static bool active, suspended;
 static uint64_t saved;
+static bool detail;
+
+// Optional A32-only counters. The experiment uses a single vCPU and
+// executable guest addresses below the stack at 8 MiB. An entry per
+// static instruction avoids branch aliasing in the illustrative model.
+static uint32_t history[0x00800000/4], epoch, pending;
+static struct {
+    uint64_t bcc, taken, flips, misses;
+    uint64_t arena_read, arena_miss, work_read, work_miss;
+} d;
+
+// Resolve a direct conditional branch at the next dispatched PC. Only
+// A32 B<cond> is classified, excluding BL, BX and predicated data ops.
+// A branch to the next PC is indistinguishable, so reject it explicitly.
+static void dispatch(unsigned cpu, void *data) {
+    (void)cpu;
+    if (!active) return;
+    uintptr_t key = (uintptr_t)data;
+    uint32_t pc = key & ~3u;
+    if (pending) {
+        uint32_t *slot = &history[pending/4];
+        bool taken = pc != pending + 4;
+        ++d.bcc;
+        d.taken += taken;
+        bool known = (*slot >> 3) == epoch;
+        unsigned counter = known ? (*slot & 3) : 1;
+        if (known && ((*slot >> 2) & 1) != taken) ++d.flips;
+        if ((counter >= 2) != taken) ++d.misses;
+        if (taken && counter < 3) ++counter;
+        if (!taken && counter > 0) --counter;
+        *slot = (epoch << 3) | ((unsigned)taken << 2) | counter;
+        pending = 0;
+    }
+    if (key & 1) {
+        if (!pc || pc >= 0x00800000 || (key & 2)) abort();
+        pending = pc;
+    }
+}
 
 // A cold, fully specified 4-way LRU data-cache model, 32 B lines,
 // write back, write allocate. The front of each set is most recent.
@@ -75,20 +113,35 @@ static void memory(unsigned cpu, qemu_plugin_meminfo_t info, uint64_t addr, void
         if (store) t.dst_write += size;
         else t.dst_read += size;
     }
+    uint64_t misses = t.read_miss;
     for (uint32_t line = addr >> 5; line <= (addr + size - 1) >> 5; ++line)
         touch(line, store);
+    if (detail && !store) {
+        if (addr >= 0x02000000 && addr < 0x06000000) {
+            d.arena_read += size;
+            d.arena_miss += t.read_miss - misses;
+        }
+        if (addr >= 0x0e000000 && addr < 0x10000000) {
+            d.work_read += size;
+            d.work_miss += t.read_miss - misses;
+        }
+    }
 }
 
 static void marker(unsigned cpu, void *begin) {
     if (suspended) abort();
     if (begin) {
         if (active) abort();
+        if (detail) {
+            if (++epoch >= (1u << 29)) abort();
+            memset(&d, 0, sizeof d);
+        }
         memset(cache, 0, sizeof cache);
         memset(&t, 0, sizeof t);
         qemu_plugin_u64_set(instructions, cpu, 0);
         active = true;
     } else {
-        if (!active) abort();
+        if (!active || pending) abort();
         active = false;
         uint64_t resident_dirty = 0;
         for (size_t s = 0; s < SETS; ++s)
@@ -100,6 +153,12 @@ static void marker(unsigned cpu, void *begin) {
             t.read_miss, t.write_miss, t.writeback, resident_dirty};
         for (size_t i = 0; i < sizeof(record)/sizeof(*record); ++i)
             fprintf(output, "%s%" PRIu64, i ? "," : "", record[i]);
+        if (detail) {
+            uint64_t extra[] = {d.bcc, d.taken, d.flips, d.misses, d.arena_read,
+                                d.arena_miss, d.work_read, d.work_miss};
+            for (size_t i = 0; i < sizeof(extra)/sizeof(*extra); ++i)
+                fprintf(output, ",%" PRIu64, extra[i]);
+        }
         fputc('\n', output);
         fflush(output);
     }
@@ -109,7 +168,7 @@ static void marker(unsigned cpu, void *begin) {
 // overwrites it. Keep the model cache and the memory counters intact.
 static void exclude(unsigned cpu, void *pause) {
     if (pause) {
-        if (!active || suspended) abort();
+        if (!active || suspended || pending) abort();
         saved = qemu_plugin_u64_get(instructions, cpu);
         active = false;
         suspended = true;
@@ -134,6 +193,18 @@ static void translate(struct qemu_plugin_tb *tb, void *data) {
             qemu_plugin_register_vcpu_insn_exec_cb(insn, exclude, QEMU_PLUGIN_CB_NO_REGS,
                                                    pc == pause_pc ? &pause_pc : NULL);
         } else {
+            if (detail) {
+                uint8_t op[4];
+                if ((pc & 3) || qemu_plugin_insn_size(insn) != 4 ||
+                    qemu_plugin_insn_data(insn, op, sizeof op) != 4) abort();
+                uintptr_t key = pc;
+                if ((op[3] & 15) == 10 && op[3] < 0xe0) {
+                    key |= 1;
+                    if (op[0] == 255 && op[1] == 255 && op[2] == 255) key |= 2;
+                }
+                qemu_plugin_register_vcpu_insn_exec_cb(insn, dispatch, QEMU_PLUGIN_CB_NO_REGS,
+                                                       (void *)key);
+            }
             qemu_plugin_register_vcpu_insn_exec_inline_per_vcpu(
                 insn, QEMU_PLUGIN_INLINE_ADD_U64, instructions, 1);
             qemu_plugin_register_vcpu_mem_cb(insn, memory, QEMU_PLUGIN_CB_NO_REGS,
@@ -145,6 +216,10 @@ static void translate(struct qemu_plugin_tb *tb, void *data) {
 QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id,
                                             const qemu_info_t *info,
                                             int argc, char **argv) {
+    if (argc && !strcmp(argv[argc-1], "detail=1")) {
+        detail = true;
+        --argc;
+    }
     if ((argc != 3 && argc != 5) || !info->system_emulation || info->system.smp_vcpus != 1 ||
         strcmp(info->target_name, "arm") != 0) return -1;
     if (strncmp(argv[0], "start=", 6) || strncmp(argv[1], "end=", 4) ||
@@ -163,7 +238,10 @@ QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id,
     output = fopen(argv[2] + 4, "wx");
     if (!output) return -1;
     fputs("insns,loads,stores,read_B,write_B,stack_read_B,stack_write_B,"
-          "dst_read_B,dst_write_B,l1_rmiss,l1_wmiss,l1_dirty_evictions,l1_dirty_end\n", output);
+          "dst_read_B,dst_write_B,l1_rmiss,l1_wmiss,l1_dirty_evictions,l1_dirty_end", output);
+    if (detail)
+        fputs(",bcc,taken,flips,model_mispredict,arena_read_B,arena_rmiss,work_read_B,work_rmiss", output);
+    fputc('\n', output);
     instructions = qemu_plugin_scoreboard_u64(qemu_plugin_scoreboard_new(sizeof(uint64_t)));
     qemu_plugin_register_vcpu_tb_trans_cb(id, translate, NULL);
     return 0;
