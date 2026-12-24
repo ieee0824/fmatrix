@@ -64,7 +64,11 @@ func (s *ChainSolver) Select(width, alignment int, mask []uint32, objective Obje
 		width&31 != 0 && mask[len(mask)-1]>>uint(width&31) != 0 {
 		return Chain{}, ErrInput
 	}
-	return s.scan((width+7)&^7, alignment, mask, newPrice(objective)), nil
+	v := newPrice(objective)
+	if q, ok := s.separated(width, alignment, mask, v); ok {
+		return q, nil
+	}
+	return s.scan((width+7)&^7, alignment, mask, v), nil
 }
 
 func (s *ChainSolver) scan(pad, step int, mask []uint32, v chainPrice) Chain {
