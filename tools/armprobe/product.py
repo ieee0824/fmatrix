@@ -13,18 +13,19 @@ else:
     from report import counts, require
 
 
-def run(out, markers, name, payload, tests, reverse, timeout):
+def run(out, markers, name, payload, tests, reverse, timeout, formats=pc.NAMES):
     path = out/f"{name}-{int(reverse)}.bin"
-    struct.pack_into("<I", payload, 12, int(reverse))
+    extended = formats != pc.NAMES
+    struct.pack_into("<I", payload, 12, int(reverse)+2*extended)
     path.write_bytes(payload)
     rows = []
 
     def receive(read):
         for i, (info, tables) in enumerate(tests, 1):
             require(read(1) == (i,), f"case {i} not reached")
-            modes = range(len(pc.NAMES))
+            modes = range(len(formats))
             for j in (reversed(modes) if reverse else modes):
-                method = pc.NAMES[j]
+                method = formats[j]
                 tag = info["case"]+" "+method
                 require(read(1) == (j,), f"not reached {tag}")
                 size, records, dense, pieces, right, table, temp, arena = read(8)
@@ -32,6 +33,9 @@ def run(out, markers, name, payload, tests, reverse, timeout):
                 expected = tuple(tables[method][k] for k in (
                     "retained_B", "records", "dense_pairs", "dense_segments", "right_B", "table_B", "temp_B"))
                 require(got == expected, f"wrong geometry {tag}: {got} vs {expected}")
+                if extended:
+                    mixed, = read(1)
+                    require(mixed == tables[method]["mixed"], f"wrong split count {tag}")
                 error, = read(1)
                 if error:
                     x, y = read(2)
