@@ -70,3 +70,34 @@ func ExamplePlan_Visit() {
 	// 0 [1 -6]
 	// 1 [0 6]
 }
+
+func ExampleRunPlan_MulSweep() {
+	const k = 24
+	a, err := cyclic.NewRunLeft(k, []cyclic.Pattern{{
+		Step: 3, Offset: -1, Runs: []cyclic.Run{
+			{End: 3, Value: 2}, {End: 5, Value: -1}, {End: 8, Value: 4},
+		},
+	}})
+	if err != nil {
+		panic(err)
+	}
+	b, err := cyclic.NewRunRight(k, []cyclic.Pattern{{
+		Step: 5, Offset: 2, Runs: []cyclic.Run{
+			{End: 4, Value: 3}, {End: 7, Value: 1}, {End: 9, Value: 0}, {End: 12, Value: -2},
+		},
+	}})
+	if err != nil {
+		panic(err)
+	}
+	p, err := cyclic.PrepareRuns(a, b)
+	if err != nil {
+		panic(err)
+	}
+	out := make([]int64, 1)
+	work := make([]cyclic.RunEvent, p.WorkLen())
+	if err := p.MulSweep(out, work); err != nil {
+		panic(err)
+	}
+	fmt.Println(out, len(work))
+	// Output: [38] 12
+}
