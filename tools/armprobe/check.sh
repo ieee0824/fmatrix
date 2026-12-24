@@ -76,6 +76,8 @@ audit_summary stream_delta
 audit_summary product_report --align $verify
 audit_summary product_report --align --dir results/product-skew-ends $verify
 audit_summary align_delta
+audit_summary product_report --patch --dir results/product-preflight $verify
+audit_summary align_delta --patch
 audit_summary radius_report $verify
 audit_summary radius_report --compact $verify
 audit_summary periodic_report $verify
