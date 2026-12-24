@@ -74,6 +74,7 @@ def main():
     kind.add_argument("--patch", action="store_true")
     kind.add_argument("--align", action="store_true")
     kind.add_argument("--select", type=Path, metavar="PICKS_CSV")
+    p.add_argument("--holdout", action="store_true")
     args = p.parse_args()
     cases = pc
     if args.align:
@@ -86,6 +87,13 @@ def main():
             from . import patch_cases as cases
         else:
             import patch_cases as cases
+    if args.holdout:
+        if not args.select:
+            p.error("--holdout requires --select")
+        if __package__:
+            from . import holdout_cases as cases
+        else:
+            import holdout_cases as cases
     out, markers = probe.build()
     writer = None
     picks = []

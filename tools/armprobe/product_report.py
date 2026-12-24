@@ -147,8 +147,14 @@ def summarize(g, names=pc.NAMES):
     return rows
 
 
-def render(stream, complete=False, verify_inputs=False, patch=False, align=False):
+def render(stream, complete=False, verify_inputs=False, patch=False, align=False, holdout=False):
+    patch = patch or holdout
     cases = patch_cases if patch else pc
+    if holdout:
+        if __package__:
+            from . import holdout_cases as cases
+        else:
+            import holdout_cases as cases
     if align:
         require(not patch, "incompatible input families")
         if __package__:
@@ -176,7 +182,7 @@ def render(stream, complete=False, verify_inputs=False, patch=False, align=False
             if s != suite:
                 continue
             rows = summarize(groups[s, case], cases.NAMES)
-            if complete and s in ("permutations", "public", "islands"):
+            if complete and s in ("permutations", "public", "islands", "external", "paired"):
                 partner = case.removesuffix("-shuffle") if case.endswith("-shuffle") else case+"-shuffle"
                 require((s, partner) in groups, "missing permutation")
                 other = groups[s, partner]["shared"]["fresh"]
@@ -198,13 +204,14 @@ def main():
     kind = p.add_mutually_exclusive_group()
     kind.add_argument("--patch", action="store_true")
     kind.add_argument("--align", action="store_true")
+    p.add_argument("--holdout", action="store_true")
     p.add_argument("--check", action="store_true")
     p.add_argument("--verify-inputs", action="store_true")
     args = p.parse_args()
     if not args.dir:
         args.dir = DEFAULT.parent/"product-skew" if args.align else PATCH if args.patch else DEFAULT
     with (args.dir/"unified.csv").open() as stream:
-        result = render(stream, True, args.verify_inputs, args.patch, args.align)
+        result = render(stream, True, args.verify_inputs, args.patch, args.align, args.holdout)
     for name, buf in result.items():
         path = args.dir/name
         if args.check:

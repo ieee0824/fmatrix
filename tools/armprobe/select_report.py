@@ -21,7 +21,7 @@ HORIZONS = product.HORIZONS
 SAMPLED = ("dense", "csr", "indexed", "direct", "near1", "near2", "local-ops", "local-bytes", "local-patch")
 
 
-def selections(stream, groups):
+def selections(stream, groups, candidates=SAMPLED):
     inp = csv.DictReader(stream)
     require(inp.fieldnames == HEADER, "wrong selection header")
     picks = {}
@@ -33,7 +33,7 @@ def selections(stream, groups):
                 r[k] = int(r[k])
             key = r["suite"], r["case"]
             require(key in groups, "selection without controls")
-            require(r["phase"] == "select" and r["method"] in SAMPLED, "invalid selected format")
+            require(r["phase"] == "select" and r["method"] in candidates, "invalid selected format")
             ref = groups[key]["dense"]["fresh"]
             require(all(r[k] == ref[k] for k in pr.META), "selection on different input")
             counts(r)
@@ -55,7 +55,7 @@ def rounded(x):
     return f"{float(x):.6f}"
 
 
-def measure(r, rows):
+def measure(r, rows, candidates=SAMPLED):
     uses = r["uses"]
     price = {name: q["fresh_insns"]*uses+q["left_insns"] if uses else q["fresh_insns"]
              for name, q in rows.items()}
@@ -63,7 +63,7 @@ def measure(r, rows):
     # Ties use the order in the measurement protocol.
     control = min(pr.CONTROL, key=price.get)
     best = min(pc.NAMES, key=price.get)
-    option = min(SAMPLED, key=price.get)
+    option = min(candidates, key=price.get)
     chosen = price[name]
     actual = chosen + (r["insns"] if uses else 0)
     return dict(suite=r["suite"], case=r["case"], uses=uses, m=r["m"], k=r["k"], n=r["n"],
@@ -100,13 +100,14 @@ def aggregate(rows, uses):
                 median_choice=rounded(median(Fraction(r["chosen"], r["lower"]) for r in a)))
 
 
-def render(raw, picks, totals=pc.TOTALS, complete=True):
+def render(raw, picks, totals=pc.TOTALS, complete=True, overlap=False):
     g = pr.read(raw, totals, pc.NAMES)
     if complete:
         require(collections.Counter(s for s, _ in g) == totals, "wrong counts")
     data = {key: pr.summarize(group, pc.NAMES) for key, group in g.items()}
-    selected = selections(picks, g)
-    rows = [measure(selected[key, uses], data[key]) for key in sorted(g) for uses in HORIZONS]
+    candidates = SAMPLED+(("shared",) if overlap else ())
+    selected = selections(picks, g, candidates)
+    rows = [measure(selected[key, uses], data[key], candidates) for key in sorted(g) for uses in HORIZONS]
     stats = [aggregate(rows, uses) for uses in HORIZONS]
     return dict(zip(("decisions.csv", "performance.csv"),
                     map(pr.panel_cost.csv_report, (rows, stats)), strict=True))
@@ -116,9 +117,18 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dir", type=Path, default=DEFAULT)
     p.add_argument("--check", action="store_true")
+    p.add_argument("--overlap", action="store_true")
+    p.add_argument("--holdout", action="store_true")
     args = p.parse_args()
+    totals = pc.TOTALS
+    if args.holdout:
+        if __package__:
+            from . import holdout_cases as cases
+        else:
+            import holdout_cases as cases
+        totals = cases.TOTALS
     with (args.dir/"unified.csv").open() as raw, (args.dir/"picks.csv").open() as picks:
-        out = render(raw, picks)
+        out = render(raw, picks, totals, overlap=args.overlap or args.holdout)
     for name, buf in out.items():
         path = args.dir/name
         if args.check:
