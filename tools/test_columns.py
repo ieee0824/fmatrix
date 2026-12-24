@@ -53,6 +53,15 @@ class PublicCases(unittest.TestCase):
         self.assertEqual(len({r["case"] for r in rows}), 279)
         self.assertEqual(sum(int(r["m"])*int(r["n"]) for r in rows), 18746529)
 
+    def test_masks(self):
+        folder = column_report.MASKS
+        text = column_report.render(folder)
+        self.assertEqual(text, (folder / "summary.csv").read_text())
+        rows = list(csv.DictReader(io.StringIO(text)))
+        self.assertEqual(len(rows), 1684)
+        self.assertEqual(len({r["case"] for r in rows}), 120)
+        self.assertEqual(sum(int(r["m"])*int(r["n"]) for r in rows), 2464191)
+
 
 class ColumnReport(unittest.TestCase):
     def setUp(self):
@@ -102,6 +111,20 @@ class ColumnReport(unittest.TestCase):
             if not job["use"]:
                 with (column_report.DEFAULT / name).open() as f:
                     self.assertEqual(len(list(column_report.summarize(f))), sum(job["products"].values()))
+
+    def test_mask_metadata(self):
+        with (column_report.MASKS / "unified.csv").open() as f:
+            raw = [r for r in csv.DictReader(f) if r["case"] == "chess-w2-2048x36x1"]
+        data = self.data(raw)
+        self.assertLessEqual(data["basis4"]["terms"], data["distinct4"]["terms"])
+        self.assertEqual(data["basis4"]["terms"], 29564)
+        for key in ("terms", "cuts", "retained_B", "work_B", "arena_B"):
+            with self.subTest(field=key):
+                bad = [dict(r) for r in raw]
+                for r in bad:
+                    if r["method"] == "basis4":
+                        r[key] = "0"
+                self.assertRaises(ValueError, self.data, bad)
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@ import csv
 import io
 import unittest
 
-from armprobe import report
+from armprobe import cycle_report, diagnostics, repeat_report, report
 
 
 def case(filename, name):
@@ -95,6 +95,53 @@ class TestArmReport(unittest.TestCase):
         for data, name in zip(cases, ("word", "position")):
             self.assertEqual(summary(data)[name]["min_mul"], 1)
             self.assertEqual(summary(data)[name]["min_first"], 1)
+
+    def test_product_variants(self):
+        for name, cases, products, outputs in (
+                ("runs", 68, 519, 87599818), ("scaled", 55, 446, 9385796),
+                ("lifts", 112, 850, 99126646), ("streams", 152, 952, 84638479)):
+            with self.subTest(name=name):
+                folder = report.DEFAULT.parent / name
+                text = report.report(folder)
+                self.assertEqual(text, (folder / "summary.csv").read_text())
+                data = list(csv.DictReader(io.StringIO(text)))
+                self.assertEqual({r["file"] for r in data}, {"unified.csv"})
+                self.assertEqual(len({r["case"] for r in data}), cases)
+                self.assertEqual(len(data), products)
+                self.assertEqual(sum(int(r["out_B"])//8 for r in data), outputs)
+
+    def test_diagnostic_variants(self):
+        for name, count in (("visits", 68), ("rank", 178), ("strata", 356),
+                            ("balanced", 534), ("windows", 784)):
+            with self.subTest(name=name):
+                folder = report.DEFAULT.parent / name
+                text = diagnostics.render(folder / "unified.csv", name)
+                self.assertEqual(text, (folder / "summary.csv").read_text())
+                self.assertEqual(len(list(csv.DictReader(io.StringIO(text)))), count)
+
+    def test_repeated_rows_and_panels(self):
+        for name, methods, products, outputs in (("repeat", 33, 264, 1643528),
+                                                 ("panels", 58, 464, 3116928)):
+            folder = report.DEFAULT.parent / name
+            with (folder / "unified.csv").open() as f:
+                detail, total = repeat_report.render(f)
+            self.assertEqual(detail, (folder / "products.csv").read_text())
+            self.assertEqual(total, (folder / "summary.csv").read_text())
+            data = list(csv.DictReader(io.StringIO(total)))
+            self.assertEqual(len(data), methods)
+            self.assertEqual(sum(int(r["products"]) for r in data), products)
+            self.assertEqual(sum(int(r["outputs"]) for r in data), outputs)
+
+    def test_binary_cycles(self):
+        for name, count, outputs in (("cycles", 178, 245536), ("detectors", 93, 139557),
+                                     ("cycle-shared", 124, 186076)):
+            folder = report.DEFAULT.parent / name
+            text = cycle_report.render(folder / "unified.csv", detectors=name == "detectors",
+                                       shared=name == "cycle-shared")
+            self.assertEqual(text, (folder / "summary.csv").read_text())
+            data = list(csv.DictReader(io.StringIO(text)))
+            self.assertEqual(len(data), count)
+            self.assertEqual(sum(int(r["m"])*int(r["n"]) for r in data), outputs)
 
     def test_equal_span_and_intersection_counts(self):
         a, b = [case("unified.csv", f"{kind}-1024")[0] for kind in ("tree", "zip")]
