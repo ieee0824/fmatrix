@@ -38,18 +38,22 @@ func PackShared(src []int8, m, k int, order colpair.Order) (*Shared, error) {
 }
 
 func packSharedPlan(src []int8, m, k int, p colpair.Plan) *Shared {
+	return packSharedLimit(src, m, k, p, pairEntries)
+}
+
+func packSharedLimit(src []int8, m, k int, p colpair.Plan, limit int) *Shared {
 	a := &Shared{m: m, k: k, pairs: p.Pairs}
 	if p.Active == 0 {
 		return a
 	}
-	g := (len(p.Pairs) + pairEntries - 1) / pairEntries
+	g := (len(p.Pairs) + limit - 1) / limit
 	a.ends = make([]uint32, m*g)
 	a.items = make([]uint32, int(p.Records))
 	n := 0
 	for i := range m {
 		row := src[i*k : (i+1)*k]
 		for h := range g {
-			segment := p.Pairs[h*pairEntries : min((h+1)*pairEntries, len(p.Pairs))]
+			segment := p.Pairs[h*limit : min((h+1)*limit, len(p.Pairs))]
 			n += emitShared(a.items[n:], row, segment)
 			a.ends[i*g+h] = uint32(n)
 		}

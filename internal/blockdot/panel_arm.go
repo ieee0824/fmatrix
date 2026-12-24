@@ -90,3 +90,35 @@ func gatherPanel(b []int8, pairs []colpair.Pair, buf []uint32) {
 	}
 	scalarGatherPanel(b, pairs[n:], buf[4*n:])
 }
+
+//go:noescape
+func dotOffsetCSR4(b, items *uint32, count int, dst *lanes)
+
+//go:noescape
+func dotOffsetPairs4(b, items *uint32, count int, dst *lanes)
+
+//go:noescape
+func tableCSR4(src *int8, dst *uint32, n int)
+
+func offsetPanel(items, buf []uint32, single bool) (out lanes) {
+	if len(items) > 0 {
+		if single {
+			dotOffsetCSR4(&buf[0], &items[0], len(items), &out)
+		} else {
+			dotOffsetPairs4(&buf[0], &items[0], len(items), &out)
+		}
+	}
+	return
+}
+
+func csrTable4(b []int8, buf []uint32) {
+	if !wordAligned(b) {
+		scalarCSRTable4(b, buf)
+		return
+	}
+	n := len(b) / 16
+	if n != 0 {
+		tableCSR4(&b[0], &buf[0], n)
+	}
+	scalarCSRTable4(b[16*n:], buf[8*n:])
+}

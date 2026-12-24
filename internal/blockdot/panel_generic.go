@@ -11,3 +11,8 @@ func densePanel(row []int8, buf []uint32) lanes                { return scalarDe
 func denseTable(b []int8, buf []uint32)                        { scalarDenseTable(b, buf) }
 func formPanel(a, b []int8, buf []uint32)                      { scalarPairs(a, b, buf) }
 func gatherPanel(b []int8, pairs []colpair.Pair, buf []uint32) { scalarGatherPanel(b, pairs, buf) }
+
+func offsetPanel(items, buf []uint32, single bool) lanes {
+	return scalarOffsetPanel(items, buf, single)
+}
+func csrTable4(b []int8, buf []uint32) { scalarCSRTable4(b, buf) }

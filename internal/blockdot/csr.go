@@ -16,18 +16,22 @@ func (a *CSR) Nonzeros() int { return len(a.items) }
 
 // PackCSR consumes arbitrary signed bytes and retains no reference to src.
 func PackCSR(src []int8, m, k int) (*CSR, error) {
+	return packCSRLimit(src, m, k, csrWidth)
+}
+
+func packCSRLimit(src []int8, m, k, width int) (*CSR, error) {
 	if m <= 0 || k <= 0 || k > math.MaxInt32/(128*128) || len(src)/k != m || len(src)%k != 0 ||
-		uint64(len(src)) > math.MaxUint32 || m > (math.MaxInt/4)/(k+1+(k-1)/csrWidth) {
+		width <= 0 || width > csrWidth || uint64(len(src)) > math.MaxUint32 || m > (math.MaxInt/4)/(k+1+(k-1)/width) {
 		return nil, ErrShape
 	}
-	g := 1 + (k-1)/csrWidth
+	g := 1 + (k-1)/width
 	a := &CSR{m: m, k: k, ends: make([]uint32, m*g)}
 	a.items = make([]uint32, countNonzero(src))
 	pos := 0
 	for i := range m {
 		row := src[i*k : (i+1)*k]
 		for j := range g {
-			part := row[j*csrWidth : min(k, (j+1)*csrWidth)]
+			part := row[j*width : min(k, (j+1)*width)]
 			if pos < len(a.items) {
 				pos += emitCSR(a.items[pos:], part)
 			}

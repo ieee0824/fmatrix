@@ -84,18 +84,23 @@ func (u *Uniform) Right4(b []int8, buf []uint32) error {
 	if u == nil || u.raw == nil || !panelShape(u.m, u.k) || len(b) != 4*u.k || len(buf) < u.WorkLen4() {
 		return ErrShape
 	}
-	n := u.k / 4
+	denseRight4(b, buf[:u.WorkLen4()])
+	return nil
+}
+
+func denseRight4(b []int8, buf []uint32) {
+	k := len(b) / 4
+	n := k / 4
 	if n != 0 {
 		denseTable(b[:16*n], buf[:8*n])
 	}
-	clear(buf[8*n : u.WorkLen4()])
-	for j := 4 * n; j < u.k; j++ {
+	clear(buf[8*n:])
+	for j := 4 * n; j < k; j++ {
 		for t := range 4 {
 			pos := 8*n + 4*(j&1) + t
 			buf[pos] |= uint32(uint16(int16(b[4*j+t]))) << (16 * ((j >> 1) & 1))
 		}
 	}
-	return nil
 }
 
 func (u *Uniform) Mul4(dst []int32, buf []uint32) error {

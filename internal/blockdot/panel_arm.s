@@ -234,3 +234,110 @@ shared:
 	SUB.S $1, R3
 	BNE shared
 	RET
+
+// The high halfword is already an 8-byte step into the table.
+// LDM (without writeback) loads odd lanes into R12 and even into LR.
+#define INDEX4_R7 \
+	ADD R7>>16, R0, R12; \
+	MOVM.IA (R12), [R12,R14]; \
+	WORD $0xe1033e87; \
+	WORD $0xe1044c87; \
+	WORD $0xe1055ec7; \
+	WORD $0xe1066cc7
+#define INDEX4_R8 \
+	ADD R8>>16, R0, R12; \
+	MOVM.IA (R12), [R12,R14]; \
+	WORD $0xe1033e88; \
+	WORD $0xe1044c88; \
+	WORD $0xe1055ec8; \
+	WORD $0xe1066cc8
+#define INDEX4_R9 \
+	ADD R9>>16, R0, R12; \
+	MOVM.IA (R12), [R12,R14]; \
+	WORD $0xe1033e89; \
+	WORD $0xe1044c89; \
+	WORD $0xe1055ec9; \
+	WORD $0xe1066cc9
+#define INDEX4_R11 \
+	ADD R11>>16, R0, R12; \
+	MOVM.IA (R12), [R12,R14]; \
+	WORD $0xe1033e8b; \
+	WORD $0xe1044c8b; \
+	WORD $0xe1055ecb; \
+	WORD $0xe1066ccb
+
+TEXT ·dotOffsetCSR4(SB),NOSPLIT,$4-16
+	INIT
+	MOVW items+4(FP), R1
+	MOVW count+8(FP), R2
+	SUB.S $4, R2
+	BLT rest
+many:
+	MOVM.IA.W (R1), [R7-R9,R11]
+	INDEX4_R7
+	INDEX4_R8
+	INDEX4_R9
+	INDEX4_R11
+	SUB.S $4, R2
+	BGE many
+rest:
+	ADD.S $4, R2
+	BEQ done
+one:
+	MOVW.P 4(R1), R7
+	INDEX4_R7
+	SUB.S $1, R2
+	BNE one
+done:
+	FINISH
+
+// Same address calculation for pairs with a 16-byte step.
+#define OFFSET4 \
+	MOVW.P 4(R1), R14; \
+	ADD R14>>16, R0, R12; \
+	MOVM.IA (R12), [R7-R9,R11]; \
+	WEIGHT4; \
+	ACC4
+
+TEXT ·dotOffsetPairs4(SB),NOSPLIT,$4-16
+	INIT
+	MOVW items+4(FP), R1
+	MOVW count+8(FP), R2
+	SUB.S $4, R2
+	BLT rest
+many:
+	OFFSET4
+	OFFSET4
+	OFFSET4
+	OFFSET4
+	SUB.S $4, R2
+	BGE many
+rest:
+	ADD.S $4, R2
+	BEQ done
+one:
+	OFFSET4
+	SUB.S $1, R2
+	BNE one
+done:
+	FINISH
+
+// SXTB16 with rotations 8 and 0 puts odd lanes first.
+#define FORMCSR \
+	MOVW.P 4(R0), R4; \
+	WORD $0xe68f3474; \
+	WORD $0xe68f4074; \
+	MOVM.IA.W [R3-R4], (R1)
+
+TEXT ·tableCSR4(SB),NOSPLIT|NOFRAME,$0-12
+	MOVW src+0(FP), R0
+	MOVW dst+4(FP), R1
+	MOVW n+8(FP), R2
+again:
+	FORMCSR
+	FORMCSR
+	FORMCSR
+	FORMCSR
+	SUB.S $1, R2
+	BNE again
+	RET

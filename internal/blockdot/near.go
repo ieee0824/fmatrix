@@ -24,11 +24,15 @@ func (a *Near) WorkLen() int {
 // can be matched greedily whenever their distance is allowed. A segment
 // holds at most 16384 right pair entries, so its byte offsets fit in 16 bits.
 func PackNear(src []int8, m, k, radius int) (*Near, error) {
+	return packNearLimit(src, m, k, radius, pairEntries)
+}
+
+func packNearLimit(src []int8, m, k, radius, limit int) (*Near, error) {
 	if m <= 0 || k <= 0 || k > math.MaxInt32/(128*128) || len(src)/k != m || len(src)%k != 0 ||
-		radius <= 0 || radius > pairEntries || uint64(len(src)) > math.MaxUint32 || k > math.MaxInt/4/radius {
+		radius <= 0 || radius > limit || limit > pairEntries || uint64(len(src)) > math.MaxUint32 || k > math.MaxInt/4/radius {
 		return nil, ErrShape
 	}
-	span := pairEntries / radius
+	span := limit / radius
 	g := 1 + (k-1)/span
 	if m > (math.MaxInt/4)/(k+g) {
 		return nil, ErrShape
