@@ -1,5 +1,9 @@
 # 圧縮データのARMv6照合
 
+このページは初期のCゲストによる形式・正解の照合を扱う。後続の[Goを直接動かす測定器](../tools/armprobe/README.md)では、単一CPUのQEMUで命令とメモリアクセスを数える。[分岐と境界位置](../results/layout/README.md)、[出力の分割](../results/large/README.md)、[周期列の積](../results/periodic/README.md)などを参照。どちらも実機の経過時間とは分ける。
+
+## 初期のCゲスト
+
 `sh tools/armcheck/run.sh >build/check.csv` で、[QEMU raspi0](https://www.qemu.org/docs/master/system/arm/raspi.html)にOSなしの小さなCプログラムとテスト用データだけをロードする。先に `mkdir -p build` を実行する。Go、Python 3、ARMを対象にできるclang、ld.lld、llvm-objcopy、qemu-system-armが必要。常駐モニター、アプリの鍵、SDイメージ、実機は使わない。生成物は毎回 `build/residual-arm.*` の新規ディレクトリに残す。
 
 Goが入力を圧縮して再読込し、元の両行列と照合する。Goの積が整数の内積または正方の段差の公式と全要素一致することを確認する。その後、圧縮データと検算用の答えを別々の領域に置き、[ARM1176向けC実装](../tools/armcheck/check.c)が、圧縮データだけを読んで積を出してから、結果を全件比較する。Go本体をゲストOSで動かす試験、実機の速度測定、または任意ファイルをC実装で読み込む機能は含まない。
