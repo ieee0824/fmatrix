@@ -37,9 +37,10 @@ def run(out, markers, title, payload, tests, reverse, timeout):
         for i, meta in enumerate(tests, 1):
             case = meta["case"]
             require(read(1) == (i,), f"wrong case {case}")
-            ids = range(len(cases.NAMES))
+            names = cases.OFFSETS if "offset1" in meta else cases.NAMES
+            ids = range(len(names))
             for mode in (reversed(ids) if reverse else ids):
-                name = cases.NAMES[mode]
+                name = names[mode]
                 require(read(1) == (mode,), f"missing {case} {name}")
                 size, work, records, arena = read(4)
                 expected = cases.sizes(name, meta)
@@ -69,11 +70,13 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("suites", nargs="*")
     p.add_argument("--timeout", type=float, default=1800)
+    p.add_argument("--offsets", action="store_true")
     args = p.parse_args()
     out, markers = probe.build()
     writer = None
     for suite in args.suites or cases.TOTALS:
-        payload, tests = cases.series(suite)
+        names = cases.OFFSETS if args.offsets else cases.NAMES
+        payload, tests = cases.series(suite, args.offsets)
         a, b = (run(out, markers, f"{suite}-{int(rev)}", payload, tests, rev, args.timeout)
                 for rev in (False, True))
         if a != b:
@@ -84,8 +87,8 @@ def main():
             writer.writeheader()
         writer.writerows(a)
         sys.stdout.flush()
-        print(f"{suite}: {len(tests)} inputs, {len(tests)*len(cases.NAMES)} products, "
-              f"{sum(4*v['m'] for v in tests)*len(cases.NAMES)} outputs per measurement, "
+        print(f"{suite}: {len(tests)} inputs, {len(tests)*len(names)} products, "
+              f"{sum(4*v['m'] for v in tests)*len(names)} outputs per measurement, "
               "identical orders", file=sys.stderr, flush=True)
 
 

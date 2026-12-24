@@ -47,10 +47,14 @@ func panel4Cases(h []uint32) bool {
 			}
 		}
 		put(idx + 1)
-		for x := range panelAlgos {
+		if v[3] > 1 {
+			return false
+		}
+		count := panelAlgos + 5*int(v[3])
+		for x := range count {
 			mode := x
 			if h[3] != 0 {
-				mode = panelAlgos - 1 - x
+				mode = count - 1 - x
 			}
 			put(uint32(mode))
 			if !panelProduct(a, b, bt, want, mode) {
@@ -69,6 +73,8 @@ type panelJob struct {
 	near       *blockdot.Near
 	shared     *blockdot.Shared
 	direct     *blockdot.Direct
+	tight      *blockdot.Dense4
+	offset     *blockdot.Offset4
 	b, bt      []int8
 	dst        []int32
 	buf        []uint32
@@ -106,10 +112,20 @@ func (p *panelJob) pack(a []int8) (size, work, records int, err error) {
 		if err == nil {
 			size, records = p.direct.Bytes(), p.direct.Records()
 		}
+	case 6:
+		p.tight, err = blockdot.BindDense4(a, m, k)
+		if err == nil {
+			size, work = p.tight.Bytes(), p.tight.WorkLen4()
+		}
+	case 7, 8, 9, 10:
+		p.offset, err = blockdot.PackOffset4(a, m, k, blockdot.OffsetKind(code-7))
+		if err == nil {
+			size, work, records = p.offset.Bytes(), p.offset.WorkLen4(), p.offset.Records()
+		}
 	default:
 		return 0, 0, 0, blockdot.ErrShape
 	}
-	if p.mode >= 5 {
+	if p.mode >= 5 && p.mode < panelAlgos {
 		work *= 4
 	}
 	return
@@ -129,6 +145,10 @@ func (p *panelJob) prepare(t int) error {
 		return p.near.Right4(p.b, p.buf)
 	case 9:
 		return p.shared.Right4(p.b, p.buf)
+	case 11:
+		return p.tight.Right4(p.b, p.buf)
+	case 12, 13, 14, 15:
+		return p.offset.Right4(p.b, p.buf)
 	}
 	return nil
 }
@@ -153,6 +173,10 @@ func (p *panelJob) multiply(t int) error {
 		return p.shared.Mul4(p.dst, p.buf)
 	case 10:
 		return p.direct.Mul4(p.dst, p.b)
+	case 11:
+		return p.tight.Mul4(p.dst, p.buf)
+	case 12, 13, 14, 15:
+		return p.offset.Mul4(p.dst, p.buf)
 	}
 	return blockdot.ErrShape
 }

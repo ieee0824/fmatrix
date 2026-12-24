@@ -12,6 +12,8 @@ else:
 MAGIC = 0x31503442
 BASES = ("dense", "csr", "near1", "near2", "shared")
 NAMES = tuple(f"{stem}-{name}" for stem in ("one", "four") for name in BASES)+("four-direct",)
+OFFSETS = NAMES+("four-tight", "four-index", "four-offset1", "four-offset2", "four-offsetshared")
+EXTRAS = ("offset1", "offset2")
 TOTALS = {"tiny": 15, "wide": 9, "nested": 12, "duplicates": 12, "random": 6, "density": 6,
           "images": 3, "remapped": 3, "shapes": 6, "reuse": 7}
 
@@ -53,7 +55,7 @@ def vectors(p):
     return cols
 
 
-def encode(p):
+def encode(p, offsets=False):
     cols = vectors(p)
     a = struct.pack(f"<{len(p.left)}b", *p.left)
     bt = b"".join(struct.pack(f"<{p.k}b", *col) for col in cols)
@@ -68,21 +70,23 @@ def encode(p):
     for data in (a, raw, bt, y):
         packet += data
         packet += bytes((-len(packet)) % 32)
-    struct.pack_into("<3I", packet, 0, len(packet), p.m, p.k)
+    struct.pack_into("<4I", packet, 0, len(packet), p.m, p.k, int(offsets))
     rows = sc.support(p)
     near1, near2 = (sc.bc.matching(p, r).records for r in (1, 2))
     shared = sc.reference(rows, "refine")
     info = dict(case=p.name, m=p.m, k=p.k, nnz=len(a)-a.count(0),
                 active=len(set().union(*rows)), near1=near1, near2=near2, shared=shared.records,
                 inputs=hashlib.sha256(a+raw).hexdigest(), answer=hashlib.sha256(y).hexdigest())
+    if offsets:
+        info.update({key: sc.bc.matching(p, i, 4096).records for i, key in enumerate(EXTRAS, 1)})
     return packet, info
 
 
-def series(suite):
+def series(suite, offsets=False):
     payload = bytearray(32)
     tests = []
     for p in problems(suite):
-        encoded, info = encode(p)
+        encoded, info = encode(p, offsets)
         tests.append(dict(suite=suite, **info))
         payload += encoded
     if len(tests) != TOTALS[suite] or len(payload) > 96 << 20:
@@ -95,17 +99,26 @@ def sizes(name, meta):
     scale = 1 if name.startswith("one-") else 4
     kind = name.split("-")[1]
     m, k = meta["m"], meta["k"]
-    if kind == "dense":
-        stride = ((k+63)//64)*64
+    if kind in ("dense", "tight"):
+        unit = 64 if kind == "dense" else 16
+        stride = ((k+unit-1)//unit)*unit
         return m*stride, 2*stride*scale, 0
+    if kind == "index":
+        count = meta["nnz"]
+        return 4*(count+m*((k+8191)//8192)), 8*k if count else 0, count
+    if kind in EXTRAS:
+        span = 4096//int(kind[-1])
+        count = meta[kind]
+        return 4*(count+m*((k+span-1)//span)), 16*k*int(kind[-1]) if count else 0, count
     if kind == "csr":
         count = meta["nnz"]
         size = 4*(count+m*((k+65535)//65536))
         return size, 0, count
-    if kind == "shared":
+    if kind in ("shared", "offsetshared"):
         slots = (meta["active"]+1)//2
         count = meta["shared"]
-        size = 8*slots+4*(count+m*((slots+16383)//16384))
+        unit = 16384 if kind == "shared" else 4096
+        size = 8*slots+4*(count+m*((slots+unit-1)//unit))
         return size, 4*slots*scale, count
     radius = 2 if kind == "near2" else 1
     count = meta[f"near{radius}"]

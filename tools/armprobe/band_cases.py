@@ -42,9 +42,9 @@ class PairCounts:
     leftovers: int = 0
 
 
-def matching(p, radius):
+def matching(p, radius, limit=16384):
     """Independent prefix DP for the path of consecutive nonzero positions."""
-    span = 16384//radius
+    span = limit//radius
     counts = []
     for i in range(p.m):
         row = p.left[i*p.k:(i+1)*p.k]
