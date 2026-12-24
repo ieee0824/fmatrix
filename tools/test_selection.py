@@ -3,10 +3,34 @@ import io
 import unittest
 from fractions import Fraction
 
-from armprobe import select_report as sr
+from armprobe import select_report as sr, holdout_cases
 
 
 class SelectionTests(unittest.TestCase):
+    def test_frozen_and_holdout(self):
+        reference = None
+        for name in ("product-filter", "product-overlap", "product-vote", "product-holdout"):
+            root = sr.DEFAULT.parent/name
+            holdout = name == "product-holdout"
+            sizes = holdout_cases.TOTALS if holdout else sr.pc.TOTALS
+            with (root/"unified.csv").open() as raw, (root/"picks.csv").open() as picks:
+                data = sr.render(raw, picks, sizes, overlap=name != "product-filter")
+            for path, buf in data.items():
+                self.assertEqual(buf, (root/path).read_text())
+            with (root/"summary.csv").open() as stream:
+                inputs = {r["case"]: r["inputs"] for r in csv.DictReader(stream)}
+            self.assertEqual(len(set(inputs.values())), sum(sizes.values()))
+            if reference is None:
+                reference = inputs
+            if holdout:
+                self.assertTrue(set(reference.values()).isdisjoint(inputs.values()))
+            else:
+                self.assertEqual(inputs, reference)
+            for row in csv.DictReader(io.StringIO(data["decisions.csv"])):
+                r = {k: int(v) for k, v in row.items() if v.isdecimal()}
+                self.assertEqual(r["total"]-r["lower"], r["decision"]+r["overhead"]+r["omitted"])
+                self.assertEqual(r["overhead"], r["select_insns"] if r["uses"] else 0)
+
     def test_breakdown(self):
         with (sr.DEFAULT/"unified.csv").open() as raw, (sr.DEFAULT/"picks.csv").open() as picks:
             data = sr.render(raw, picks)

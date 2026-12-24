@@ -7,7 +7,7 @@ cd "$(dirname "$0")/../.."
 verify=
 if [ "$#" -eq 1 ] && [ "$1" = --verify-inputs ]; then
     verify=--verify-inputs
-    for file in build/t10k-images-idx3-ubyte.gz build/kr-vs-kp.data; do
+    for file in build/t10k-images-idx3-ubyte.gz build/kr-vs-kp.data build/tworange-networkx-3.5.txt; do
         if [ ! -f "$file" ]; then
             printf 'Missing %s. See tools/armprobe/README.md.\n' "$file" >&2
             exit 1
@@ -84,6 +84,23 @@ for stage in product-strata product-filter; do
     audit_summary product_report --patch --dir "results/$stage" $verify
     audit_summary select_report --dir "results/$stage"
 done
+for stage in product-overlap product-vote; do
+    audit_summary product_report --patch --dir "results/$stage" $verify
+    audit_summary select_report --overlap --dir "results/$stage"
+done
+audit_summary product_report --holdout --dir results/product-holdout $verify
+audit_summary select_report --holdout --dir results/product-holdout
+# The final stage regenerates the input bytes if requested. two_delta
+# checks every earlier stage against those same digests and geometries.
+for stage in two separated mask cuts parity; do
+    audit_summary two_report --dir "results/product-$stage"
+    audit_summary two_report --development --dir "results/product-$stage-known"
+done
+audit_summary two_report --dir results/product-final $verify
+audit_summary two_report --development --dir results/product-final-known $verify
+audit_summary two_report --addresses --dir results/product-address
+audit_summary two_report --addresses --dir results/product-carry $verify
+audit_summary two_delta
 audit_summary radius_report $verify
 audit_summary radius_report --compact $verify
 audit_summary periodic_report $verify
