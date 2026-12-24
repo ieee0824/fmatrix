@@ -112,7 +112,7 @@ func (a *Patch4) Mul4(dst []int32, buf []uint32) error {
 	if a == nil || a.m == 0 || len(dst) != 4*a.m || len(buf) < a.WorkLen4() {
 		return ErrShape
 	}
-	if a.stride != 0 && len(a.desc) == a.m && a.stream(dst, buf, a.outside) {
+	if a.stride != 0 && a.stream(dst, buf, a.outside) {
 		return nil
 	}
 	if len(a.outside) == 0 {

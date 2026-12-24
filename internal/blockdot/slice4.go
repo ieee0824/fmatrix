@@ -237,10 +237,10 @@ func (a *Slice4) Mul4(dst []int32, buf []uint32) error {
 		return nil
 	}
 	s, w := 0, 0
+	if a.stream(dst, buf, nil) {
+		return nil
+	}
 	if len(a.desc) == a.m {
-		if a.stream(dst, buf, nil) {
-			return nil
-		}
 		for i, d := range a.desc {
 			n := int(uint16(d))
 			if d&denseFlag != 0 {

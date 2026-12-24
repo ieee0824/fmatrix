@@ -137,13 +137,21 @@ func patchPanel(row []int8, items, buf []uint32, first int) (out lanes) {
 //go:noescape
 func streamRows4(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m int)
 
+//go:noescape
+func streamSegments4(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int)
+
 func (a *Slice4) stream(dst []int32, buf, extras []uint32) bool {
 	row := unsafe.SliceData(a.dense)
 	if uintptr(unsafe.Pointer(row))&3 != 0 {
 		return false
 	}
-	streamRows4(&buf[0], &dst[0], &a.desc[0], unsafe.SliceData(a.sparse),
-		row, unsafe.SliceData(extras), a.m)
+	if len(a.desc) == a.m {
+		streamRows4(&buf[0], &dst[0], &a.desc[0], unsafe.SliceData(a.sparse),
+			row, unsafe.SliceData(extras), a.m)
+	} else {
+		streamSegments4(&buf[0], &dst[0], &a.desc[0], unsafe.SliceData(a.sparse),
+			row, unsafe.SliceData(extras), a.m, len(a.desc)/a.m)
+	}
 	return true
 }
 

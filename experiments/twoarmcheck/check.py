@@ -22,6 +22,8 @@ def build(out, kernel):
     shutil.copy(probe.HERE / "guest/boot_arm.s", out)
     shutil.copy(HERE / "driver_arm.s", out)
     shutil.copy(kernel, out / "panel_arm.s")
+    if 'include "stream_rows_arm.h"' in kernel.read_text():
+        shutil.copy(kernel.with_name("stream_rows_arm.h"), out)
     elf = out / "bench.elf"
     env = dict(os.environ, GO111MODULE="off", GOOS="linux", GOARCH="arm",
                GOARM="6", CGO_ENABLED="0")
