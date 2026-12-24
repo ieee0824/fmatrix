@@ -37,6 +37,8 @@ $m,k,n$ は正、$k\le131071$、左と右は `int8`、答えは `int32`。最悪
 | `WideNear`、`WideShared` | 距離1または共有で1区間の上限を4倍にする | `Near1` または `Shared` と同じ |
 | `LocalOps`、`LocalBytes` | 元の列順で短い密区間と位置付きのペアを選ぶ | $128\lceil k/16\rceil$ B |
 | `SharedOps`、`SharedBytes` | 全行で組を決めてから同じ選択をする | $128\lceil a/16\rceil$ B |
+| `LocalPatch`、`LocalPatchBytes` | 元の列順で密区間の外だけ位置を記録 | `LocalOps` と同じ |
+| `SharedPatch`、`SharedPatchBytes` | 全行で組を決めてから区間外の位置を記録 | `SharedOps` と同じ |
 
 非ゼロのない左行列は `Dense` を除き右表を省く。`Wide` では積の内部で位置をもう一度シフトする。その分、幅の大きな入力で区間の端を減らせる。[位置の比較](../results/panel4-offsets/README.md)と[左の格納処理](../results/panel4-fused/README.md)を参照。
 
@@ -68,3 +70,9 @@ $$
 ここで固定したのは、組の順序、指定した区間境界、位置付きの記録か連続した密区間1個という選択肢。呼び出し、分岐、スタック、キャッシュの費用を含めた最小値や、任意の列順に関する最小値は主張していない。離れた位置に非ゼロが1つあるだけで $h-l$ が大きくなり、連続区間の利点を失う例がある。
 
 [先行研究と測定前の条件](../experiments/2026-12-24-row-slices.md)・[行列全体での比較](../results/product/README.md)
+
+## 遠い位置に値がある場合
+
+`Patch` 系は1行1区間につき連続する密な範囲を1つまで選び、外にあふれた組だけに位置を付ける。両方を併用する行区間は個数を表す1語を追加し、`Storage().MixedSegments` で数えられる。密区間を含む数 `DenseSegments` は両方を使う行区間も数える。例外だけ、密区間だけ、全て0という場合も同じ入力に混在してよい。探索では例外を認めると左の `Bytes` 優先の最小値は増えない。一方で、実際の乗算の命令数と圧縮の準備費は増える場合がある。
+
+[探索の証明と具体例](ROWSPAN.md)・[初期実装](../results/product-patch/README.md)・[行の呼び出し](../results/product-single/README.md)・[準備の短縮](../results/product-runs/README.md)
