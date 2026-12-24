@@ -81,20 +81,33 @@ func (p RunPlan) simpleRow(dst []int64, i int, hits counter) {
 	for j := range p.b.items {
 		y := &p.b.items[j]
 		v := p.b.cuts[y.lo:y.hi]
-		dst[j] = rectangles(x, y, u, v, axes(x, y, p.a.k), hits)
+		z := axes(x, y, p.a.k)
+		if hits != nil {
+			dst[j] = rectangles(x, y, u, v, z, hits)
+		} else if z.d > 1 && x.period == y.period && (z.a == 1 || z.a == z.d-1) {
+			dst[j] = ordered(x, y, u, v, z)
+		} else {
+			dst[j] = rectangles(x, y, u, v, z, rectangle)
+		}
 	}
 }
 
 // Mul overwrites the row-major product using no scratch arrays. For a
 // row and column with u and v stored boundaries it performs at most
 // u*v rectangle counts, each requiring O(log k) word operations.
+// Equal periods with equal or opposite normalized steps use an
+// O(u+v+1) simultaneous traversal instead.
 func (p RunPlan) Mul(dst []int64) error {
+	return p.multiply(dst, nil)
+}
+
+func (p RunPlan) multiply(dst []int64, hits counter) error {
 	m, _, n := p.Dims()
 	if n == 0 || len(dst)/n != m || len(dst)%n != 0 {
 		return ErrShape
 	}
 	for i := range m {
-		p.simpleRow(dst[i*n:(i+1)*n], i, rectangle)
+		p.simpleRow(dst[i*n:(i+1)*n], i, hits)
 	}
 	return nil
 }
@@ -108,7 +121,7 @@ func (p RunPlan) Visit(row []int64, emit func(int, []int64) error) error {
 	}
 	row = row[:n:n]
 	for i := range m {
-		p.simpleRow(row, i, rectangle)
+		p.simpleRow(row, i, nil)
 		if err := emit(i, row); err != nil {
 			return err
 		}

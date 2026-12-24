@@ -40,3 +40,6 @@ func twoSums(n, m, a, b, t uint32) uint32 {
 
 // MulTwoSums is an experimental control for Mul with identical layouts.
 func (p Plan) MulTwoSums(dst []int64) error { return p.multiply(dst, twoSums) }
+
+// MulRectangles always counts boundary pairs, even when a merge is possible.
+func (p RunPlan) MulRectangles(dst []int64) error { return p.multiply(dst, rectangle) }
