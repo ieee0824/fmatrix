@@ -34,7 +34,7 @@ class Native(unittest.TestCase):
 
     def test_independent_seeds(self):
         jobs=[job for mode in cn.ALL_MODES for job in cn.schedule(mode)]
-        self.assertEqual(len(jobs), 480+38*4)
+        self.assertEqual(len(jobs), 480+38*4+50*4)
         self.assertEqual(len(set(job["order_seed"] for job in jobs)),len(jobs))
         for mode in cn.ALL_MODES:
             for w in range(cn.WINDOWS):
@@ -51,3 +51,14 @@ class Native(unittest.TestCase):
         for mode in cn.ALL_MODES:
             compared = {t for pair in report.references(mode) for t in pair}
             self.assertEqual(compared, set(cn.methods(mode)))
+
+    def test_policy_measures_time_loss(self):
+        common = dict(suite="x",method="zip-four",reference="local-chain",
+                      enough=0,stable="NA")
+        rows = [dict(**common,case="a",speed="0.8"),dict(**common,case="b",speed="1.2")]
+        plan = [dict(case="a",choice="zip-four"),dict(case="b",choice="local-chain")]
+        a,b = report.zip_policy(rows,plan)
+        self.assertEqual((a["faster"],b["faster"]),(0,0))
+        self.assertAlmostEqual(float(a["overhead_pct"]),25)
+        self.assertAlmostEqual(float(b["overhead_pct"]),20)
+        self.assertEqual((a["stable_choice_speed"],b["stable_choice_speed"]),("NA","NA"))

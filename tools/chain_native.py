@@ -1,4 +1,4 @@
-"""Verify and run the pre-registered M2 studies on 24 or 38 PMM1 inputs."""
+"""Verify and run the pre-registered M2 studies on 24, 38 or 50 PMM1 inputs."""
 import argparse
 import csv
 import hashlib
@@ -18,7 +18,9 @@ FIXTURES = ROOT/"build"/"chain-native-inputs"
 PROGRAM = ROOT/"build"/"chainbench"
 OUT = ROOT/"results"/"chain-native"
 MODES = ("core", "fresh", "first", "rotate", "issue")
-ALL_MODES = MODES+("confirm",)
+ALL_MODES = MODES+("confirm","zip")
+LONG = ("issue","confirm","zip")
+ZIP = ("dense","csr","local-chain","local-cover","csr3","zip-words","zip-four","zip-eight")
 CONFIRM = ("dense","csr","local-two","local-chain","local-cover",
            "serial-two","serial-chain","cover-generic","sgemm")
 PAIRS, WINDOWS = 6, 4
@@ -28,6 +30,8 @@ METHODS = ("dense", "csr", "local-ops", "local-patch", "local-two", "local-chain
 
 
 def methods(mode):
+    if mode == "zip":
+        return ZIP
     if mode == "confirm":
         return CONFIRM
     if mode == "issue":
@@ -36,19 +40,34 @@ def methods(mode):
 
 
 def pairs(mode):
-    return 18 if mode in ("issue","confirm") else PAIRS
+    return 18 if mode in LONG else PAIRS
+
+
+def suites(mode):
+    out = ("chain","shuffle")
+    if mode in ("confirm","zip"):
+        out += ("public","coverwide")
+    if mode == "zip":
+        out += ("zipcase",)
+    return out
 
 
 def archive(mode=None):
     out = {}
-    confirm = mode=="confirm"
-    folder = "chain-cover" if confirm else "chain-stream"
-    suites = ("chain", "shuffle", "public", "coverwide") if confirm else ("chain","shuffle")
-    with (ROOT/"results"/folder/"summary.csv").open() as stream:
-        for r in csv.DictReader(stream):
-            if r["suite"] in suites:
-                out.setdefault(r["case"], {})[r["method"]] = r
-    require(len(out)==(38 if confirm else 24) and all(len(g)==25+confirm for g in out.values()), "archived controls")
+    confirm = mode in ("confirm","zip")
+    folders = ["chain-cover" if confirm else "chain-stream"]
+    if mode=="zip":
+        folders.append("chain-slots")
+    wanted = suites(mode)
+    for folder in folders:
+        with (ROOT/"results"/folder/"summary.csv").open() as stream:
+            for r in csv.DictReader(stream):
+                if r["suite"] in wanted:
+                    group = out.setdefault(r["case"], {})
+                    require(r["method"] not in group, "repeated method in archive")
+                    group[r["method"]] = r
+    count = {"confirm":38, "zip":50}.get(mode,24)
+    require(len(out)==count and all(len(g)==25+confirm for g in out.values()), "archived controls")
     return out
 
 
@@ -68,19 +87,20 @@ def schedule(mode):
 def command(program, name, mode, seed):
     return [str(program.resolve()), "-input", str(FIXTURES/(name+".pmm1")), "-mode", mode,
             "-pairs", str(pairs(mode)), "-order", str(seed), "-target", "8ms",
-            "-probe", "5ms" if mode in ("issue","confirm") else "3ms", "-blas"]
+            "-probe", "5ms" if mode in LONG else "3ms", "-blas"]
 
 
-def prepare(program,confirm=False):
+def prepare(program,study=None):
     chain_opcodes.audit(program, extended=True)
-    known, seen = archive("confirm" if confirm else None), set()
+    if study=="zip":
+        chain_opcodes.audit_zip(program)
+    known, seen = archive(study), set()
     FIXTURES.mkdir(parents=True, exist_ok=True)
-    suites = ("chain", "shuffle", "public", "coverwide") if confirm else ("chain","shuffle")
-    for suite in suites:
+    for suite in suites(study):
         for p in cover_cases.problems(suite):
             (FIXTURES/(p.case+".pmm1")).write_bytes(ci.pack([p]))
             ref = known[p.case]["dense"]
-            for mode in (("confirm",) if confirm else MODES):
+            for mode in ((study,) if study else MODES):
                 row = subprocess.check_output(command(program, p.case, mode, 0)+["-check"], text=True)
                 require(row.split() == [p.case, mode, ref["m"], ref["k"], ref["n"],
                                         str(len(methods(mode))), ref["inputs"], ref["answer"]],
@@ -128,14 +148,19 @@ def main():
     p.add_argument("--dir", type=Path, default=ROOT/"build"/"chain-native")
     p.add_argument("--prepare", action="store_true")
     p.add_argument("--prepare-confirm", action="store_true")
+    p.add_argument("--prepare-zip", action="store_true")
     p.add_argument("--run", choices=ALL_MODES, nargs="+", default=[])
     args = p.parse_args()
     if args.prepare:
         prepare(args.program)
     if args.prepare_confirm:
-        prepare(args.program, True)
+        prepare(args.program, "confirm")
+    if args.prepare_zip:
+        prepare(args.program, "zip")
     if args.run:
-        chain_opcodes.audit(args.program, extended=any(x in ("issue","confirm") for x in args.run))
+        chain_opcodes.audit(args.program, extended=any(x in LONG for x in args.run))
+        if "zip" in args.run:
+            chain_opcodes.audit_zip(args.program)
     for mode in args.run:
         run(args.program, args.dir, mode)
 

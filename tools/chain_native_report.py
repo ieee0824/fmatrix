@@ -16,6 +16,12 @@ COMPARISONS = (("renamed", "serial"), ("staged", "renamed"), ("paired", "staged"
 
 
 def references(mode):
+    if mode == "zip":
+        return (("zip-four","local-chain"),("zip-words","local-chain"),
+                ("zip-four","zip-words"),("zip-eight","zip-four"),("zip-eight","local-chain"),
+                ("zip-four","dense"),("zip-four","csr"),("zip-four","csr3"),
+                ("zip-four","local-cover"),("csr3","csr"),("csr3","dense"),
+                ("local-chain","dense"),("local-chain","csr3"),("local-cover","dense"))
     if mode == "confirm":
         return (("serial-chain","serial-two"),("local-chain","local-two"),
                 ("local-chain","serial-chain"),("local-two","serial-two"),
@@ -63,11 +69,15 @@ def load(folder, mode):
             require(previous is None or stamp > previous, "time order")
             previous = stamp
             template = {"sgemm":"dense","serial-chain":"local-chain","serial-two":"local-two",
-                        "cover-generic":"local-cover"}.get(method,method)
+                        "cover-generic":"local-cover","csr3":"csr"}.get(method,method)
+            if method.startswith("zip-"):
+                template = "local-chain"
             base = known[name]["local-chain" if mode in ("core","issue") else template]
             require(all(r[k]==base[k] for k in ("m","k","n","inputs","answer")), "guest input identity")
             require(int(r["products"]) == (16 if mode=="rotate" else 1), "wrong product count")
             left = 4*int(base["m"])*int(base["k"]) if method=="sgemm" else int(base["retained_B"])
+            if method == "csr3":
+                left -= int(base["nnz"])
             work = -1 if method=="sgemm" else int(base["work_B"])//2
             require((int(r["left_B"]),int(r["work_B"]))==(left,work), "wrong plan or workspace")
             require(int(r["cpu_ns"]) > 0 and int(r["thread_ns"]) > 0 and
@@ -132,7 +142,7 @@ def measure(blocks, method, ref):
     def fmt(v):
         return f"{v:.8f}"
     x,y = blocks[0][0,0][method], blocks[0][0,0][ref]
-    extra = {"thread_speed":fmt(median(thread))} if x.get("mode") in ("issue","confirm") else {}
+    extra = {"thread_speed":fmt(median(thread))} if x.get("mode") in cn.LONG else {}
     return dict(method=method, reference=ref, groups=x["groups"], **extra,
                 left_B=x["left_B"], ref_left_B=y["left_B"], work_B=x["work_B"], ref_work_B=y["work_B"],
                 time_ns=f"{median(times):.3f}",ref_ns=f"{median(bases):.3f}",speed=fmt(median(ratios)),
@@ -149,7 +159,7 @@ def aggregate(rows, mode="core"):
     def avg(records, key):
         values = [float(r[key]) for r in records if r[key]!="NA"]
         return f"{median(values):.8f}" if values else "NA"
-    extra = {"thread_speed":avg(rows,"thread_speed")} if mode in ("issue","confirm") else {}
+    extra = {"thread_speed":avg(rows,"thread_speed")} if mode in cn.LONG else {}
     return dict(cases=len(rows),speed=avg(rows,"speed"),**extra,
                 wins=sum(float(r["speed"])>1 for r in rows),
                 all_windows_faster=sum(float(r["min_window"])>1 for r in rows),
@@ -161,6 +171,47 @@ def aggregate(rows, mode="core"):
                 total_pairs=len(rows)*cn.pairs(mode)*cn.WINDOWS,strict_speed=avg(rows,"strict"),
                 strict_pairs=sum(int(r["strict_n"]) for r in rows),
                 forward=avg(rows,"forward"),reverse=avg(rows,"reverse"))
+
+
+def zip_traffic(known):
+    """Requested payload only, excluding B creation and cache effects."""
+    for name, data in sorted(known.items()):
+        r = data["local-chain"]
+        m,k,n,z,d,e,h,j,t = (int(r[field]) for field in
+            ("m","k","n","nnz","dense_pairs","records","extra","mixed","loop_insns"))
+        require(n==4 and d%8==0, "one right panel required")
+        d //= 8
+        # 38*G + 11*(E-4*G) = 11*E-6*G in the ARMv6 audit.
+        groups, rem = divmod(54*d+11*e+12*j+10*h-t,6)
+        singles = e-4*groups
+        require(rem==0 and groups>=0 and 0<=singles<=3*m*((k+8191)//8192), "sparse group count")
+        size = 4*(m*((k+8191)//8192)+h+j+e)+16*d
+        require(int(r["retained_B"])==size, "left storage")
+        yield dict(suite=r["suite"],case=name,nnz=z,dense_blocks=d,exceptions=e,
+                   groups_of_four=groups,tail_records=singles,left_B=size,
+                   csr3_left_B=3*z+4*m*((k+65535)//65536),table_B=int(r["table_B"])//2,
+                   old_rhs_load_B=64*d+16*e,zip_rhs_load_B=64*d+8*e,csr3_rhs_load_B=4*z,
+                   old_sdot=4*d+e,zip_sdot=4*d+2*groups+singles,
+                   row_insn_delta=4*d-2*e,choice="zip-four" if e>2*d else "local-chain")
+
+
+def zip_policy(rows, traffic):
+    """Apply the untuned choice to each case before taking any medians."""
+    choices = {r["case"]:r["choice"] for r in traffic}
+    for r in rows:
+        if (r["method"],r["reference"]) != ("zip-four","local-chain"):
+            continue
+        which = choices[r["case"]]
+        use_zip = which=="zip-four"
+        speed = float(r["speed"])
+        chosen = speed if use_zip else 1.0
+        stable = float(r["stable"]) if r["enough"] else None
+        yield dict(suite=r["suite"],case=r["case"],choice=which,
+                   zip_speed=r["speed"],choice_speed=f"{chosen:.8f}",
+                   overhead_pct=f"{100*(max(speed,1.0)/chosen-1):.6f}",
+                   faster=int((speed>=1 if use_zip else speed<=1)),
+                   stable_choice_speed=("NA" if stable is None else
+                                        f"{(stable if use_zip else 1):.8f}"))
 
 
 def render(folder, mode):
@@ -177,7 +228,12 @@ def render(folder, mode):
                         for name,blocks in sorted(cases.items()) if family(name)==suite]
             rows.extend(selected)
             grouped.append(dict(suite=suite,method=method,reference=ref,**aggregate(selected,mode)))
-    return {"paired.csv":cn.csv_text(rows),"groups.csv":cn.csv_text(grouped)}
+    files = {"paired.csv":cn.csv_text(rows),"groups.csv":cn.csv_text(grouped)}
+    if mode=="zip":
+        traffic = list(zip_traffic(known))
+        files["traffic.csv"] = cn.csv_text(traffic)
+        files["policy.csv"] = cn.csv_text(list(zip_policy(rows, traffic)))
+    return files
 
 
 def main():

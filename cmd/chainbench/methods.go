@@ -110,6 +110,9 @@ func methods(p *problem, mode string, accelerate bool) []trial {
 	if mode == "core" || mode == "issue" {
 		return schedules(p, dst, mode == "issue")
 	}
+	if mode == "zip" {
+		return zipMethods(p, dst)
+	}
 	if mode == "confirm" {
 		out := confirmation(p, dst)
 		if accelerate {
