@@ -1,0 +1,123 @@
+//go:build !purego && ((chainbench && arm64) || (armprobe && arm && arm.6))
+
+// Package method4 gives the same experimental plans to the A32 guest
+// and the native harness. No method is chosen by measuring its output.
+package method4
+
+import (
+	"fmatrix/internal/blockdot"
+	"fmatrix/panel"
+)
+
+type Plan interface {
+	Bytes() int
+	WorkLen4() int
+	Mul4([]int32, []int8, []uint32) error
+}
+
+// One numbered list is shared by the guest protocol and the host.
+// The shorter guest sweep still includes controls for all five ideas.
+var Names = [...]string{
+	"dense", "csr", "words-8", "right-paired-8", "gather-paired",
+	"partial", "refpack", "route-star", "route-hamming", "route-bytes", "route-compact",
+	"palette", "palette-direct", "spacing-control", "spacing-min",
+	"local-chain", "base-8", "paired-8", "walk-8", "factor-paired",
+	"gather-words", "spacing-390", "spacing-1030",
+}
+
+const GuestCount = 15
+
+type published struct{ *panel.Plan }
+
+func (p published) Bytes() int    { return p.Storage().Bytes }
+func (p published) WorkLen4() int { return p.TableLen() }
+
+type gather struct{ *blockdot.Factors4 }
+
+func (p gather) Mul4(dst []int32, b []int8, work []uint32) error {
+	return p.MulFast4(dst, b, work)
+}
+
+type directPalette struct{ *blockdot.Palette4 }
+
+func (p directPalette) WorkLen4() int { return 0 }
+func (p directPalette) Mul4(dst []int32, b []int8, work []uint32) error {
+	return p.MulDirect4(dst, b)
+}
+
+// Prepare builds just one representation. Plans used by the two
+// machines have identical operand semantics; their right tables differ.
+func Prepare(id int, a []int8, m, k int) (Plan, error) {
+	if id < 0 || id >= len(Names) {
+		return nil, blockdot.ErrShape
+	}
+	name := Names[id]
+	switch name {
+	case "dense", "csr", "local-chain":
+		mode := panel.Dense
+		if name == "csr" {
+			mode = panel.CSR
+		} else if name == "local-chain" {
+			mode = panel.LocalChain
+		}
+		p, err := panel.Prepare(a, m, k, mode)
+		if err != nil {
+			return nil, err
+		}
+		return published{p}, nil
+	case "words-8":
+		return blockdot.PackOctets4(a, m, k, blockdot.Words8)
+	case "base-8":
+		return blockdot.PackOctets4(a, m, k, blockdot.Base8)
+	case "paired-8":
+		return blockdot.PackOctets4(a, m, k, blockdot.Paired8)
+	case "right-paired-8":
+		return blockdot.PackOctets4(a, m, k, blockdot.RightPaired8)
+	case "walk-8":
+		return blockdot.PackOctets4(a, m, k, blockdot.Walk8)
+	case "factor-paired", "gather-words", "gather-paired", "refpack":
+		mode := blockdot.RightPaired8
+		if name == "gather-words" {
+			mode = blockdot.Words8
+		}
+		p, err := blockdot.PackFactors4(a, m, k, mode)
+		if err != nil {
+			return nil, err
+		}
+		if name == "refpack" {
+			return p.PackReferences(), nil
+		}
+		if name == "factor-paired" {
+			return p, nil
+		}
+		return gather{p}, nil
+	case "partial":
+		return blockdot.PackPartialDict4(a, m, k)
+	case "route-star":
+		return blockdot.PackRowRoute4(a, m, k, 0, blockdot.RowRouteStar)
+	case "route-hamming":
+		return blockdot.PackRowRoute4(a, m, k, 4, blockdot.RowRouteHamming)
+	case "route-bytes":
+		return blockdot.PackRowRoute4(a, m, k, 4, blockdot.RowRouteBytes)
+	case "route-compact":
+		return blockdot.PackCompactRoute4(a, m, k, 4, blockdot.RowRouteBytes)
+	case "palette", "palette-direct":
+		p, err := blockdot.PackPalette4(a, m, k)
+		if err != nil {
+			return nil, err
+		}
+		if name == "palette-direct" {
+			return directPalette{p}, nil
+		}
+		return p, nil
+	case "spacing-control":
+		return blockdot.PackSpacing4(a, m, k, blockdot.SpacingControl)
+	case "spacing-390":
+		return blockdot.PackSpacing4(a, m, k, blockdot.Spacing390)
+	case "spacing-1030":
+		return blockdot.PackSpacing4(a, m, k, blockdot.Spacing1030)
+	case "spacing-min":
+		return blockdot.PackSpacing4(a, m, k, blockdot.SpacingMin)
+	}
+	return nil, blockdot.ErrShape
+}
