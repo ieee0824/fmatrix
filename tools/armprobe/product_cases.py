@@ -1,4 +1,5 @@
 """Fixed row-major products, independent sparse/packed sizes and answer bytes."""
+from array import array
 from collections import defaultdict
 from dataclasses import dataclass
 import hashlib
@@ -173,10 +174,21 @@ def configurations(p):
     return z, len(ids), tables
 
 
+def signed_bytes(values, count):
+    # A dense view of a large sparse input can have millions of entries.
+    # A signed-byte array is already in wire order; do not expand it into
+    # a temporary tuple of Python integers for struct.pack.
+    if isinstance(values, array) and values.typecode == "b":
+        if len(values) != count:
+            raise ValueError("wrong operand length")
+        return values.tobytes()
+    return struct.pack(f"<{count}b", *values)
+
+
 def frame(p):
     """Encode exactly the same operands and reference for any PMM1 study."""
-    a = struct.pack(f"<{p.m*p.k}b", *p.a)
-    b = struct.pack(f"<{p.k*p.n}b", *p.b)
+    a = signed_bytes(p.a, p.m*p.k)
+    b = signed_bytes(p.b, p.k*p.n)
     cols = [p.b[j::p.n] for j in range(p.n)]
     answer = []
     for i in range(0, len(p.a), p.k):
