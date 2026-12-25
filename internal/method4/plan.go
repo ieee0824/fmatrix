@@ -95,6 +95,15 @@ var PriceNames = [...]string{
 
 const PriceGuestCount = 17
 
+var OfferNames = [...]string{
+	"dense", "csr", "ones-or-csr", "words-8", "right-paired-8", "scale-pos", "cut-dp256",
+	"share-direct", "share-256", "share-traffic", "share-balanced", "share-a32", "prune-choice",
+	"row-whole", "row-pair", "row-chord", "row-choice", "cap-min", "cap-near",
+	"base-8", "local-chain",
+}
+
+const OfferGuestCount = 19
+
 var ScreenNames = [...]string{
 	"prune-256", "share-256", "prune-a32", "share-a32",
 	"prune-choice", "share-choice", "share-cert",
@@ -200,6 +209,27 @@ func Prepare(name string, a []int8, m, k int) (Plan, error) {
 			p = blockdot.TryCut4(a, m, k, limit, name == "cut-dp64" || name == "cut-dp256")
 		}
 		if p != nil {
+			return p, nil
+		}
+		return Prepare("csr", a, m, k)
+	case "row-whole", "row-pair", "row-chord":
+		rule := blockdot.RowDuplicate
+		if name == "row-pair" {
+			rule = blockdot.RowPair
+		} else if name == "row-chord" {
+			rule = blockdot.RowDisjoint
+		}
+		if q := blockdot.TryRowShare4(a, m, k, rule); q != nil {
+			return q.Plan, nil
+		}
+		return Prepare("csr", a, m, k)
+	case "row-choice":
+		if p := blockdot.PickRowShare4(a, m, k); p != nil {
+			return p, nil
+		}
+		return Prepare("csr", a, m, k)
+	case "cap-min", "cap-near":
+		if p := blockdot.TryTradeShare4(a, m, k, 196608, name == "cap-near"); p != nil {
 			return p, nil
 		}
 		return Prepare("csr", a, m, k)

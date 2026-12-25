@@ -19,6 +19,7 @@ func TestContest(t *testing.T) {
 	checkContest(t, "cut", len(method4.CutNames))
 	checkContest(t, "share", len(method4.ShareNames))
 	checkContest(t, "price", len(method4.PriceNames))
+	checkContest(t, "offers", len(method4.OfferNames))
 }
 
 func checkContest(t *testing.T, mode string, count int) {
