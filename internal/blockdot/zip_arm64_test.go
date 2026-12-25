@@ -139,11 +139,11 @@ func TestZipProducts(t *testing.T) {
 			}
 			check(mode, z.WorkLen4(), func(y []int32, w []uint32) error { return z.Mul4(y, b, w) })
 		}
-		for _, mode := range []string{"zip-words", "zip-four", "zip-eight"} {
+		for _, mode := range []string{"zip-words", "zip-four", "zip-eight", "zip-words8"} {
 			z, err := PackZip4(a, m, k, mode)
 			if err != nil || z.Bytes() != std.Bytes() || z.WorkLen4() != std.WorkLen4() ||
 				!slices.Equal(z.p.desc, std.desc) || !slices.Equal(z.p.outside, std.outside) ||
-				!slices.Equal(z.p.dense, std.dense) || mode == "zip-words" && !slices.Equal(z.p.sparse, std.sparse) {
+				!slices.Equal(z.p.dense, std.dense) || (mode == "zip-words" || mode == "zip-words8") && !slices.Equal(z.p.sparse, std.sparse) {
 				t.Fatal(mode, k, err)
 			}
 			check(mode, z.WorkLen4(), func(y []int32, w []uint32) error { return z.Mul4(y, b, w) })

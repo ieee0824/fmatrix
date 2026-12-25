@@ -20,7 +20,7 @@ OUT = ROOT/"results"/"chain-native"
 MODES = ("core", "fresh", "first", "rotate", "issue")
 ALL_MODES = MODES+("confirm","zip","cells")
 LONG = ("issue","confirm","zip","cells")
-CELLS = ("dense","local-chain","csr3","zip-words","zip-four","zip-eight","vote-one","vote-16","vote-4")
+CELLS = ("dense","local-chain","csr3","zip-words","zip-four","zip-eight","zip-words8","vote-one","vote-16","vote-4")
 ZIP = ("dense","csr","local-chain","local-cover","csr3","zip-words","zip-four","zip-eight")
 CONFIRM = ("dense","csr","local-two","local-chain","local-cover",
            "serial-two","serial-chain","cover-generic","sgemm")
@@ -126,7 +126,7 @@ def command(program, name, mode, seed):
 def prepare(program,study=None):
     chain_opcodes.audit(program, extended=True)
     if study in ("zip","cells"):
-        chain_opcodes.audit_zip(program)
+        chain_opcodes.audit_zip(program,study=="cells")
     choices = cell_reference() if study=="cells" else None
     known, seen = archive(study), set()
     FIXTURES.mkdir(parents=True, exist_ok=True)
@@ -202,7 +202,7 @@ def main():
     if args.run:
         chain_opcodes.audit(args.program, extended=any(x in LONG for x in args.run))
         if "zip" in args.run or "cells" in args.run:
-            chain_opcodes.audit_zip(args.program)
+            chain_opcodes.audit_zip(args.program,"cells" in args.run)
     for mode in args.run:
         run(args.program, args.dir, mode)
 

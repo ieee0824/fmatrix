@@ -60,7 +60,7 @@ func TestZipReadBounds(t *testing.T) {
 				}
 				want := oracle4(a, b, m, k)
 				dst := zipBounded(t, make([]int32, 4*m))
-				for _, mode := range []string{"zip-words", "zip-four", "zip-eight", "vote-one", "vote-16", "vote-4"} {
+				for _, mode := range []string{"zip-words", "zip-four", "zip-eight", "zip-words8", "vote-one", "vote-16", "vote-4"} {
 					q, err := PackZip4(a, m, k, mode)
 					if err != nil {
 						t.Fatal(err)

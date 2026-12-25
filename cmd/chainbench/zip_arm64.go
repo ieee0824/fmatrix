@@ -42,7 +42,7 @@ func zipMethods(p *problem, dst []int32, cells bool) []trial {
 	record("csr3", x.Bytes(), 0, func() error { return x.Mul4(dst, p.b) })
 	modes := []string{"zip-words", "zip-four", "zip-eight"}
 	if cells {
-		modes = append(modes, "vote-one", "vote-16", "vote-4")
+		modes = append(modes, "zip-words8", "vote-one", "vote-16", "vote-4")
 	}
 	for _, name := range modes {
 		q, err := blockdot.PackZip4(p.a, p.m, p.k, name)

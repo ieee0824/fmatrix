@@ -4,6 +4,24 @@
 	SUBS $4, R11, R11
 	BLT zip4test
 zip8:
+#ifdef ZIP_WORDS
+	// Eight word indices travel through integer registers. One
+	// vector unzip takes the low half of all eight words for SDOT.
+	LDPW (R3), (R12, R13)
+	LDPW 8(R3), (R14, R15)
+	LDPW 16(R3), (R16, R17)
+	LDPW 24(R3), (R19, R20)
+	VLD1.P 32(R3), [V18.B16, V19.B16]
+	LSR $20, R12, R12
+	LSR $20, R13, R13
+	LSR $20, R14, R14
+	LSR $20, R15, R15
+	LSR $20, R16, R16
+	LSR $20, R17, R17
+	LSR $20, R19, R19
+	LSR $20, R20, R20
+	VUZP1 V19.H8, V18.H8, V16.H8
+#else
 	MOVHU 8(R3), R12
 	MOVHU 10(R3), R13
 	MOVHU 12(R3), R14
@@ -14,6 +32,7 @@ zip8:
 	MOVHU 28(R3), R19
 	MOVHU 30(R3), R20
 	FMOVD.P 32(R3), F16
+#endif
 	FMOVD (R8)(R12<<3), F24
 	FMOVD (R8)(R13<<3), F25
 	FMOVD (R8)(R14<<3), F26
@@ -28,8 +47,13 @@ zip8:
 	VZIP1 V7.H8, V6.H8, V27.H8
 	WORD $0x4f90e300 // SDOT V0.4S, V24.16B, V16.4B[0]
 	WORD $0x4fb0e321 // SDOT V1.4S, V25.16B, V16.4B[1]
+#ifdef ZIP_WORDS
+	WORD $0x4f90eb42 // SDOT V2.4S, V26.16B, V16.4B[2]
+	WORD $0x4fb0eb63 // SDOT V3.4S, V27.16B, V16.4B[3]
+#else
 	WORD $0x4f91e342 // SDOT V2.4S, V26.16B, V17.4B[0]
 	WORD $0x4fb1e363 // SDOT V3.4S, V27.16B, V17.4B[1]
+#endif
 	SUBS $8, R11, R11
 	BGE zip8
 zip4test:

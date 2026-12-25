@@ -20,3 +20,7 @@ TEXT ·dotZipFour4(SB),NOSPLIT,$0-64
 #define ZIP_EIGHT
 TEXT ·dotZipEight4(SB),NOSPLIT,$0-64
 #include "dot_rows_arm64.h"
+
+#define ZIP_WORDS
+TEXT ·dotZipLong4(SB),NOSPLIT,$0-64
+#include "dot_rows_arm64.h"

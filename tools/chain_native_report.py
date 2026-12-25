@@ -18,9 +18,11 @@ COMPARISONS = (("renamed", "serial"), ("staged", "renamed"), ("paired", "staged"
 def references(mode):
     if mode=="cells":
         return tuple((a,b) for a in ("vote-one","vote-16","vote-4")
-                     for b in ("zip-four","local-chain","dense","csr3","zip-words","zip-eight")) + (
+                     for b in ("zip-four","local-chain","dense","csr3","zip-words","zip-eight","zip-words8")) + (
             ("vote-4","vote-16"),("vote-4","vote-one"),("vote-16","vote-one"),
             ("zip-four","local-chain"),("zip-eight","zip-four"),("zip-words","zip-four"),
+            ("zip-words8","zip-words"),("zip-words8","zip-eight"),("zip-words8","local-chain"),
+            ("zip-words8","dense"),("zip-words8","csr3"),("zip-eight","local-chain"),
             ("zip-four","dense"),("zip-four","csr3"),("csr3","dense"))
     if mode == "zip":
         return (("zip-four","local-chain"),("zip-words","local-chain"),

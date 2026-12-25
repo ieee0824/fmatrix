@@ -17,6 +17,9 @@ func dotZipFour4(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *
 //go:noescape
 func dotZipEight4(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int)
 
+//go:noescape
+func dotZipLong4(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int)
+
 // Zip4 owns an unchanged interval stream. The optional in-place change
 // to exception words is private, so it cannot reach the ordinary reader.
 type Zip4 struct {
@@ -33,6 +36,9 @@ func PackZip4(src []int8, m, k int, mode string) (*Zip4, error) {
 	var unit uint
 	reorder := true
 	switch mode {
+	case "zip-words8":
+		f = dotZipLong4
+		reorder = false
 	case "zip-words":
 		f = dotZipWords4
 		reorder = false
@@ -59,7 +65,7 @@ func PackZip4(src []int8, m, k int, mode string) (*Zip4, error) {
 	if reorder {
 		order = chooseCells(p, unit)
 	}
-	if mode != "zip-words" {
+	if mode != "zip-words" && mode != "zip-words8" {
 		planeGroups(p)
 	}
 	return &Zip4{p: p, mul: f, order: order}, nil

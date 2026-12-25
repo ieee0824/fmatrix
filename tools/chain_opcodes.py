@@ -65,13 +65,16 @@ def row_loops(body):
     return tuple(i+1-pc[branch_target(body[i])] for i in (groups,tail,dense))
 
 
-def audit_zip(program):
+def audit_zip(program,long_words=False):
     """Count full iterations, the scalar tail and dense blocks independently."""
     original = subprocess.check_output(
         ["go","tool","objdump","-s","blockdot.dotStream4.abi0",str(program)],text=True)
     before = row_loops([s.split() for s in original.splitlines()[1:] if s.strip()])
-    alignment = set()
-    for name, n, expected in (("Words",4,18),("Four",4,15),("Eight",8,28)):
+    alignment = {4:set(),8:set()}
+    methods = [("Words",4,18),("Four",4,15),("Eight",8,28)]
+    if long_words:
+        methods.append(("Long",8,32))
+    for name, n, expected in methods:
         output = subprocess.check_output(
             ["go","tool","objdump","-s","blockdot.dotZip"+name+"4.abi0",str(program)],text=True)
         body = [line.split() for line in output.splitlines()[1:] if line.strip()]
@@ -84,20 +87,21 @@ def audit_zip(program):
             raise ValueError("wrong zip loop target")
         ops = [r[2] for r in main]
         dot = ["4f90e300","4fb0e321","4f91e342","4fb1e363"][:n//2]
+        if name=="Long":
+            dot[2:] = ["4f90eb42","4fb0eb63"]
         # FMOVD (X8)(Xm<<3), Dd  ==  LDR Dd, [X8, Xm, LSL #3].
         loads = sum((int(op,16)&0xffe0ffe0)==0xfc607900 for op in ops)
         if len(ops)!=expected or ops[-2-len(dot):-2]!=dot or loads!=n:
             raise ValueError(f"wrong zip loop {name} {len(ops)} ops, {loads} indexed reads")
-        if n==4:
-            alignment.add(int(main[0][1],16)%64)
+        alignment[n].add(int(main[0][1],16)%64)
         if name=="Four":
             after = row_loops(body)
             if tuple(y-x for x,y in zip(before,after))!=(-8,-2,4):
                 raise ValueError(f"unexpected changes: {before} -> {after}")
             print(f"Group, tail, dense block: {before} -> {after}")
         print(f"Zip{name} {len(ops)} words, {loads} 8-byte table reads, {len(dot)} SDOT")
-    if len(alignment)!=1:
-        raise ValueError("differently aligned zip-four and zip-words")
+    if any(len(offsets)!=1 for offsets in alignment.values()):
+        raise ValueError("misaligned loops with the same group width")
 
 
 if __name__ == "__main__":
@@ -105,7 +109,8 @@ if __name__ == "__main__":
     p.add_argument("program")
     p.add_argument("--extended",action="store_true")
     p.add_argument("--zip",action="store_true")
+    p.add_argument("--cells",action="store_true")
     args = p.parse_args()
     audit(args.program,args.extended)
-    if args.zip:
-        audit_zip(args.program)
+    if args.zip or args.cells:
+        audit_zip(args.program,args.cells)
