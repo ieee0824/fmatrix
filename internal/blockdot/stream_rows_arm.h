@@ -62,7 +62,11 @@ implicit:
 	// sets bit 12 in the length, which must not enter the address.
 	MOVW R2<<4, R12
 	MOVW R12>>20, R12
+#ifdef HALF_ROWS
+	ADD R12<<3, R0
+#else
 	ADD R12<<4, R0
+#endif
 	// The low half is length minus one for each nonfinal run.
 	// A remainder of -1 requests
 	// another run. An explicit rotate by zero selects UXTH.
@@ -85,7 +89,11 @@ emit:
 	BEQ write
 	MOVW R2, left-32(SP)
 	MOVW base-28(SP), R0
+#ifdef HALF_ROWS
+	ADD $32768, R0
+#else
 	ADD $65536, R0
+#endif
 	MOVW R0, base-28(SP)
 	B segment
 write:
@@ -103,6 +111,10 @@ more:
 	MOVW counts-24(SP), R12
 	MOVW.P 4(R12), R2
 	MOVW R12, counts-24(SP)
+#ifdef HALF_ROWS
+	ADD R2>>17, R0
+#else
 	ADD R2>>16, R0
+#endif
 	MOVHU R2@>0, R2
 	B again

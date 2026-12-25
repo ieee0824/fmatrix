@@ -173,7 +173,8 @@ def configurations(p):
     return z, len(ids), tables
 
 
-def encode(p):
+def frame(p):
+    """Encode exactly the same operands and reference for any PMM1 study."""
     a = struct.pack(f"<{p.m*p.k}b", *p.a)
     b = struct.pack(f"<{p.k*p.n}b", *p.b)
     cols = [p.b[j::p.n] for j in range(p.n)]
@@ -187,9 +188,14 @@ def encode(p):
         buf += data
         buf += bytes(-len(buf) % 32)
     struct.pack_into("<4I", buf, 0, len(buf), p.m, p.k, p.n)
+    return buf, hashlib.sha256(a+b).hexdigest(), hashlib.sha256(y).hexdigest()
+
+
+def encode(p):
+    buf,inputs,answer = frame(p)
     z, active, tables = configurations(p)
     info = dict(case=p.case, m=p.m, k=p.k, n=p.n, nnz=z, active=active,
-                inputs=hashlib.sha256(a+b).hexdigest(), answer=hashlib.sha256(y).hexdigest())
+                inputs=inputs, answer=answer)
     return buf, info, tables
 
 

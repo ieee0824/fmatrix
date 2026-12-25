@@ -13,7 +13,7 @@ const productMagic = 0x314d4d50
 
 func products(h []uint32) bool {
 	flags := h[3] &^ 1
-	if h[1] < 32 || h[1] > wire.MaxInput || (flags != 0 && flags != 2 && flags != 6 && flags != 10 && flags != 26 && flags != 58) {
+	if h[1] < 32 || h[1] > wire.MaxInput || (flags != 0 && flags != 2 && flags != 6 && flags != 10 && flags != 26 && flags != 58 && flags != 64) {
 		return false
 	}
 	calibrateBranches()
@@ -41,6 +41,25 @@ func products(h []uint32) bool {
 		b := region[int8](pos+uintptr(b0), k*n)
 		want := region[int32](pos+uintptr(c0), m*n)
 		put(idx + 1)
+		if flags == 64 {
+			if n != 4 || off != 0 || v[5] > 1 {
+				return false
+			}
+			shifts := [...]int{0, 32, 1024, 2048}
+			count := 1 + 3*int(v[5])
+			for t := range count {
+				j := t
+				if h[3]&1 != 0 {
+					j = count - 1 - t
+				}
+				put(uint32(shifts[j]))
+				if !halfProduct(a, b, want, m, k, shifts[j], h[3]&1 != 0) {
+					return false
+				}
+			}
+			pos += uintptr(size)
+			continue
+		}
 		count := int(panel.WideShared) + 1
 		patch := h[3]&2 != 0
 		if patch {
