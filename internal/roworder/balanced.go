@@ -1,8 +1,9 @@
 package roworder
 
-// BalancedExact minimizes 8R+3L on a fixed factorization, where R counts
+// BalancedExact minimizes 2R+L on a fixed factorization, where R counts
 // references and L charges d-1 for a nonempty start and the symmetric
-// difference for a change. See ROW_JOINT.md for the simultaneous bound.
+// difference for a change. Both R and the complete A32 row loop cost
+// are within 9/8 of their own minima. See ROW_BALANCE.md.
 // It returns false before running subset DP if any component is too big.
 func (g *Graph) BalancedExact(limit int) (Plan, bool) {
 	if limit < 1 || limit > 18 {
@@ -28,11 +29,11 @@ func (g *Graph) BalancedExact(limit int) (Plan, bool) {
 			continue
 		}
 		m := part.model()
-		m.total = 11*m.total - 3*int64(len(part.Groups))
+		m.total = 3*m.total - int64(len(part.Groups))
 		// exact reads only arcs and total. All strictly useful arcs
 		// survive this shift, so no second candidate index is needed.
 		for j := range m.arcs {
-			m.arcs[j].gain = 11*m.arcs[j].gain - 3
+			m.arcs[j].gain = 3*m.arcs[j].gain - 1
 		}
 		order, _ := m.exact()
 		var last []uint16

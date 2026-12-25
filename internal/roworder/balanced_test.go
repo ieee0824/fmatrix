@@ -8,7 +8,7 @@ import (
 
 type scorePair struct{ refs, loop int64 }
 
-func (v scorePair) combined() int64 { return 24*v.refs + v.loop }
+func (v scorePair) combined() int64 { return 18*v.refs + v.loop }
 
 // Enumerate every permutation, including every restart mask, on raw rows.
 func eachSchedule(rows []int, check func(scorePair)) {
@@ -96,7 +96,7 @@ func TestARMBalanced(t *testing.T) {
 		}
 		costOf(t, v, p)
 		got := planScores(v, p)
-		if got.combined() != joint || 11*got.refs > 13*ref || 11*got.loop > 13*loop {
+		if got.combined() != joint || 8*got.refs > 9*ref || 8*got.loop > 9*loop {
 			t.Fatal(v, got, ref, loop, joint)
 		}
 	}
