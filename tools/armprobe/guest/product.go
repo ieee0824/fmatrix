@@ -13,7 +13,7 @@ const productMagic = 0x314d4d50
 
 func products(h []uint32) bool {
 	flags := h[3] &^ 1
-	if h[1] < 32 || h[1] > wire.MaxInput || (flags != 0 && flags != 2 && flags != 6 && flags != 10 && flags != 26 && flags != 58 && flags != 64) {
+	if h[1] < 32 || h[1] > wire.MaxInput || (flags != 0 && flags != 2 && flags != 6 && flags != 10 && flags != 26 && flags != 58 && flags != 64 && flags != 128) {
 		return false
 	}
 	calibrateBranches()
@@ -41,6 +41,13 @@ func products(h []uint32) bool {
 		b := region[int8](pos+uintptr(b0), k*n)
 		want := region[int32](pos+uintptr(c0), m*n)
 		put(idx + 1)
+		if flags == 128 {
+			if n != 4 || off != 0 || !cellProduct(a, b, want, m, k, h[3]&1 != 0) {
+				return false
+			}
+			pos += uintptr(size)
+			continue
+		}
 		if flags == 64 {
 			if n != 4 || off != 0 || v[5] > 1 {
 				return false
