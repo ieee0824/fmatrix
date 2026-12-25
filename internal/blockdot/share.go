@@ -5,7 +5,7 @@ package blockdot
 import "math"
 
 // ShareRule selects how to split columns and price the table entries.
-// The two traffic rules minimize array traffic, the others price storage.
+// Storage, logical array traffic and the A32 instruction model use the same product.
 type ShareRule uint8
 
 const (
@@ -17,6 +17,8 @@ const (
 	ShareSorted
 	ShareTraffic
 	ShareOrderedTraffic
+	ShareBalanced // 7 times storage plus 2 times logical array traffic
+	ShareA32      // instruction model for the ARMv6 kernel
 )
 
 // Share4 uses Cut4's dictionary and index arrays but different headers.
@@ -143,14 +145,14 @@ func TryShare4(src []int8, m, k int, rule ShareRule) *Share4 {
 // TryLatticeShare4 keeps the original representation and tie order
 // for the four storage and traffic objectives with variable width 256.
 func TryLatticeShare4(src []int8, m, k int, rule ShareRule) *Share4 {
-	if rule < Share256 {
+	if rule < Share256 || rule > ShareBalanced {
 		return nil
 	}
 	return packShare4(src, m, k, rule, true)
 }
 
 func packShare4(src []int8, m, k int, rule ShareRule, lattice bool) *Share4 {
-	if rule > ShareOrderedTraffic || !cutShape(src, m, k) {
+	if rule > ShareA32 || !cutShape(src, m, k) {
 		return nil
 	}
 	ptr, ids, headers := cutColumns(src, m, k)
@@ -174,10 +176,7 @@ func packShare4(src []int8, m, k int, rule ShareRule, lattice bool) *Share4 {
 	}
 	var ends, order []int
 	var cost int64
-	price := shareStorage()
-	if rule == ShareTraffic || rule == ShareOrderedTraffic {
-		price = shareAccess()
-	}
+	price := rule.price()
 	switch rule {
 	case ShareFixed4:
 		ends = make([]int, (k+3)/4)
@@ -210,8 +209,10 @@ func packShare4(src []int8, m, k int, rule ShareRule, lattice bool) *Share4 {
 			p.table.positions[i] = uint16(order[j])
 		}
 	}
-	actual := int64(price.point)*int64(len(p.direct)+len(p.table.positions)) +
-		int64(price.reference)*int64(len(p.table.refs)) + 5*int64(len(p.table.size))
+	actual := int64(price.point)*int64(len(p.direct)) + int64(price.reference)*int64(len(p.table.refs))
+	for _, size := range p.table.size {
+		actual += int64(price.opening(int(size)))
+	}
 	if actual > int64(price.point)*int64(len(ids)) || rule >= Share64 && actual != cost {
 		panic("blockdot: shared price")
 	}

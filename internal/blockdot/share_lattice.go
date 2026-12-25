@@ -75,7 +75,7 @@ func (p cutLatticePrice) amount(f, t int) int64 {
 		return int64(f) + int64(t) + 5
 	}
 	unit := int64(p.point) * int64(t)
-	return min(int64(f)*unit, int64(f)*int64(p.reference)+unit+5)
+	return min(int64(f)*unit, int64(f)*int64(p.reference)+unit+int64(p.fixed))
 }
 
 // Difference between the costs of classes of f and f-1 members.
@@ -161,6 +161,11 @@ func cutLattice(ptr, ids []int, groups, limit int) ([]int, int64) {
 }
 
 func shareLattice(ptr, ids []int, groups, limit int, price sharePrice) ([]int, int64) {
+	if price.arm {
+		// The proof relies on a concave class cost. Pair-unrolled loops
+		// have non-concave plateaus, so retain all candidate boundaries.
+		return sharePlan(ptr, ids, groups, limit, price)
+	}
 	return latticePlan(ptr, ids, groups, limit, cutLatticePrice{price, false})
 }
 
@@ -208,7 +213,7 @@ func (grid *cutLatticeGrid) solve(ptr, ids []int, groups, limit int, p cutLattic
 		peak = max(peak, ptr[min(k, x+limit)]-ptr[x])
 		x, phase = grid.next(x, phase)
 	}
-	if peak == 0 || !p.all && (peak < p.minimum || groups <= (p.point*limit+5)/(p.point*limit-p.reference)) {
+	if peak == 0 || !p.all && (peak < p.minimum || p.cannotShare(groups, limit)) {
 		ends := make([]int, (k+limit-1)/limit)
 		for i := range ends {
 			ends[i] = k - (len(ends)-1-i)*limit

@@ -9,7 +9,7 @@ import (
 )
 
 func shareCases(f func([]int8, []int8, int, int, []ShareRule)) {
-	all := []ShareRule{ShareDirect, ShareFixed4, ShareAfter, Share64, Share256, ShareSorted, ShareTraffic, ShareOrderedTraffic}
+	all := []ShareRule{ShareDirect, ShareFixed4, ShareAfter, Share64, Share256, ShareSorted, ShareTraffic, ShareOrderedTraffic, ShareBalanced, ShareA32}
 	rng := rand.New(rand.NewPCG(99178, 546))
 	for _, k := range []int{1, 2, 3, 4, 5, 7, 8, 16, 27, 64, 127, 129, 255, 256, 257, 259, 512, 517} {
 		m := 24
@@ -110,10 +110,7 @@ func checkShareStream(t *testing.T, p *Share4, a []int8, rule ShareRule) {
 		}
 	}
 	for i, n := range q.size {
-		price := shareStorage()
-		if rule >= ShareTraffic {
-			price = shareAccess()
-		}
+		price := rule.price()
 		if price.gain(uses[i], int(n)) <= 0 || n > 256 {
 			t.Fatal("unprofitable entry", i, n, uses[i])
 		}
@@ -155,14 +152,14 @@ func TestSharePacking(t *testing.T) {
 				t.Fatal("header split")
 			}
 		}
-		if len(price) == 8 && (price[Share256] > min(price[Share64], price[ShareAfter]) ||
+		if len(price) >= 8 && (price[Share256] > min(price[Share64], price[ShareAfter]) ||
 			price[Share64] > price[ShareFixed4] || price[ShareFixed4] > price[ShareDirect] ||
 			price[ShareSorted] > price[ShareDirect]) {
 			t.Fatal("dominance", k, price)
 		}
 	})
 	if (*Share4)(nil).MulGo4(nil, nil, nil) != ErrShape || TryShare4(nil, 1, 0, Share256) != nil ||
-		TryShare4([]int8{1}, 1, 1, ShareOrderedTraffic+1) != nil {
+		TryShare4([]int8{1}, 1, 1, ShareA32+1) != nil {
 		t.Fatal("invalid plan")
 	}
 }

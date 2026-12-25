@@ -25,21 +25,56 @@ func shareMarginal(f int, t uint16) int {
 	return shareStorage().marginal(f, int(t))
 }
 
+// A direct occurrence costs point, a lookup costs reference, and
+// opening(t) is the cost of materializing a support of t positions.
+// The ARM count uses sixteenths of an instruction. The other costs
+// are in halfwords, or a weighted sum of them.
 type sharePrice struct {
-	point, reference, minimum int
+	point, reference, fixed, minimum int
+	arm                              bool
 }
 
-// Costs in pairs of bytes. A stored or fetched table entry needs
-// one count and four halfwords in both models.
-func shareStorage() sharePrice { return sharePrice{1, 1, 15} }
-func shareAccess() sharePrice  { return sharePrice{3, 5, 12} }
+func shareStorage() sharePrice      { return sharePrice{1, 1, 5, 15, false} }
+func shareAccess() sharePrice       { return sharePrice{3, 5, 5, 12, false} }
+func shareBalance() sharePrice      { return sharePrice{13, 17, 45, 12, false} }
+func shareInstructions() sharePrice { return sharePrice{73, 144, 0, 14, true} }
 
-func (p sharePrice) gain(f, t int) int {
-	return f*(p.point*t-p.reference) - p.point*t - 5
+func (r ShareRule) price() sharePrice {
+	switch r {
+	case ShareTraffic, ShareOrderedTraffic:
+		return shareAccess()
+	case ShareBalanced:
+		return shareBalance()
+	case ShareA32:
+		return shareInstructions()
+	}
+	return shareStorage()
+}
+
+func (p sharePrice) opening(t int) int {
+	if p.arm {
+		return 16 * shareBuildA32(t)
+	}
+	return p.point*t + p.fixed
+}
+
+func (p sharePrice) cannotShare(groups, limit int) bool {
+	if groups < 2 || limit == 1 {
+		return true
+	}
+	// The alternating odd/even cost of building the table is not affine.
+	if p.arm {
+		return false
+	}
+	return groups <= p.opening(limit)/(p.point*limit-p.reference)
+}
+
+func (p sharePrice) gain(f, t int) int64 {
+	return int64(f)*int64(p.point*t-p.reference) - int64(p.opening(t))
 }
 
 func (p sharePrice) marginal(f, t int) int {
-	return max(0, min(p.point*t-p.reference, p.gain(f, t)))
+	return int(max(0, min(int64(p.point*t-p.reference), p.gain(f, t))))
 }
 
 func (w *shareWindow) extend(column []int, stamp uint16, price sharePrice) {
@@ -96,7 +131,7 @@ func sharePlan(ptr, ids []int, groups, limit int, price sharePrice) (ends []int,
 	}
 	// Even a maximal set cannot pay for itself if there are too
 	// few groups. Divide the threshold only once to avoid overflow.
-	if peak < price.minimum || limit == 1 || groups <= (price.point*limit+5)/(price.point*limit-price.reference) {
+	if peak < price.minimum || price.cannotShare(groups, limit) {
 		ends = make([]int, (k+limit-1)/limit)
 		for i := range ends {
 			ends[i] = k - (len(ends)-1-i)*limit

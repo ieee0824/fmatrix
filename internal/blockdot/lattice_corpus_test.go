@@ -48,7 +48,7 @@ func TestLatticePacking(t *testing.T) {
 			}
 		}
 		checkLatticePacking(t, "runs", a, m, k)
-		for _, r := range []ShareRule{ShareDirect, Share64, ShareAfter, ShareOrderedTraffic + 1} {
+		for _, r := range []ShareRule{ShareDirect, Share64, ShareAfter, ShareA32} {
 			if TryLatticeShare4(a, m, k, r) != nil {
 				t.Fatal("unsupported rule accepted", r)
 			}
