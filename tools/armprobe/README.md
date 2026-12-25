@@ -1,6 +1,6 @@
 # QEMU で Go の整数カーネルを直接計数する
 
-保存済みの結果だけならリポジトリのルートで `sh tools/armprobe/check.sh`。Python 3を使い、[検査スクリプト](check.sh)が生のカウントから集計を作り直して比較する。通信やQEMUの起動はない。入力も再生成する系列が必要なら `sh tools/mnist.sh` と `sh tools/chess.sh` のほか、[公開グラフの準備](../../docs/TWO_RANGE_EVALUATION.md)を済ませた後、`sh tools/armprobe/check.sh --verify-inputs` とする。公開入力の[出典と扱い](../../docs/RESULTS.md)と、[変換とチェックサム](columns.py)を参照。再生成するのは後述の配置、疎な列、距離、周期表、行優先の積の系列である。
+保存済みの結果だけならリポジトリのルートで `sh tools/armprobe/check.sh`。Python 3を使い、[検査スクリプト](check.sh)が生のカウントから集計を作り直して比較する。通信やQEMUの起動はない。入力も再生成する系列が必要なら `sh tools/mnist.sh` と `sh tools/chess.sh` のほか、[公開グラフの準備](../../docs/TWO_RANGE_EVALUATION.md)と、後述の追加の公開データを用意した後、`sh tools/armprobe/check.sh --verify-inputs` とする。公開入力の[出典と扱い](../../docs/RESULTS.md)と、[変換とチェックサム](columns.py)を参照。再生成するのは後述の配置、疎な列、距離、周期表、行優先の積の系列である。
 
 ルートから `python3 tools/armprobe/probe.py` を実行する。Go 1.27.5、QEMU 11.1.2 の qemu-system-arm と同じ配布物の qemu-plugin.h（API 7）、C コンパイラ、pkg-config、GLib ヘッダを使う。macOS ARM64 で確認した。ヘッダが別のディレクトリなら `QEMU_INCLUDE`、ホストコンパイラの選択には `HOST_CC` を指定できる。生成物は `build/armprobe.*` に置く。
 
@@ -197,15 +197,26 @@ python3 -B tools/armprobe/cell_report.py --check --verify-inputs
 | 16777216 | [state.py](state.py) | 123入力、3方式。全く同じ混在の表現を作る探索の比較 |
 | 33554432 | [cut.py](cut.py) | 47入力、25方式。同じ区画で同じ位置集合を持つ行の部分和を共有 |
 | 67108864 | [share.py](share.py) | 51入力、33方式。位置の直接格納と共有、保存容量と論理読書き量を別々に最小化 |
+| 134217728 | [lattice.py](lattice.py) | 51入力、12方式。分割の候補を減らし、記録そのものが変わらないことを検査 |
+| 268435456 | [price.py](price.py) | 60入力、17方式。命令数の近似単価と選択後の実際の命令数を比較 |
+| 536870912 | [screen.py](screen.py) | 34入力、7方式。探索前に仮想行を除外し、複数候補から1つだけを符号化 |
+| 1073741824 | [offers.py](offers.py) | 41入力、19方式。行別単価の選択と予算を直接指定する方法 |
+| 2147483648 | [bag.py](bag.py)、[bagdelta.py](bagdelta.py) | 50入力と端数10入力、各13方式。行内の係数順をそろえて共有 |
+| 2147483650 | [mixbag.py](mixbag.py) | 60入力、15方式。部分和を使う項をグループごとに選択 |
+
+識別子は最下位ビットだけを除外し、残りの値全体で比較する。最後の2行は符号なし32ビットの上限側を使う。末尾に近い実験の `--timeout` は1回の起動ごとの実時間の上限であり、測定値には使わない。負荷が高く時間切れになれば上限を延ばして同じプログラムを再実行できる。
 
 [離れた8件の検証](../../results/chain-rightmost/README.md)と入力の再生成では `python3 -B tools/armprobe/right_corpus.py --download` を事前に実行する。原ファイル4件を `build/rightmost-inputs` に置き、読み込む前にSHA-256を検査する。入力を使わない通常の `sh tools/armprobe/check.sh` には不要。
 
-追加の公開データは次の手順で準備する。左の係数は[接触の有無、回数、評価の違い](raw_sources.py)と、[対称疎行列の符号と非ゼロの違い](cut_sources.py)から作る。ネットワークにアクセスするのはデータを取得するときだけ。入力を再構成する際にも保存されている圧縮ファイルのSHA-256を検査する。
+追加の公開データは次の手順で準備する。[手書き数字の出典と特徴列の選択](../../experiments/2026-12-25-mixbag.md)、[疎行列を追加する条件](../../experiments/2026-12-25-offers.md)も参照。左の係数は[接触の有無、回数、評価の違い](raw_sources.py)と、[対称疎行列の符号と非ゼロの違い](cut_sources.py)から作る。ネットワークにアクセスするのはデータを取得するときだけ。入力を再構成する際にも保存されている圧縮ファイルのSHA-256を検査する。
 
 ```sh
 sh tools/college.sh
 python3 -B tools/armprobe/raw_sources.py --download
 python3 -B tools/armprobe/cut_sources.py --download
+python3 -B tools/armprobe/cut_sources.py --offers --download
+sh tools/optdigits.sh
+python3 -B tools/armprobe/digit_sources.py --download
 ```
 
 固定した版ごとにソースを別の場所へ取り出す。公開データはこのページの手順で `build` に準備する。下の例はリポジトリ直下で新しい作業ディレクトリを作り、計測したCSVをそのまま保存する。別のGoやQEMUを使った場合には命令数などが変わり得る。
@@ -222,15 +233,18 @@ measure_at() {
     shift 3
     mkdir -p "$work/$folder/build"
     git archive "$version" -- '*.go' '*.s' '*.h' '*.c' '*.py' '*.json' go.mod go.sum | tar -x -C "$work/$folder"
-    for f in t10k-images-idx3-ubyte.gz kr-vs-kp.data CollegeMsg.txt.gz; do
+    for f in t10k-images-idx3-ubyte.gz kr-vs-kp.data CollegeMsg.txt.gz optdigits.tes; do
         ln -s "$root/build/$f" "$work/$folder/build/$f"
     done
     case "$driver" in
-        rightmost|countdown|entry|direct_entry|factors|gather|contest|scans|rebase|raw|joint|scale|state|cut|share)
+        rightmost|countdown|entry|direct_entry|factors|gather|contest|scans|rebase|raw|joint|scale|state|cut|share|lattice|price|screen|offers|bag|bagdelta|mixbag)
             ln -s "$root/build/rightmost-inputs" "$work/$folder/build/rightmost-inputs" ;;
     esac
     (cd "$work/$folder" && python3 -B "tools/armprobe/$driver.py" "$@") >"$work/$folder/unified.csv"
-    cmp "$work/$folder/unified.csv" "results/chain-$folder/unified.csv"
+    case "$folder" in
+        bagdelta) cmp "$work/$folder/unified.csv" results/chain-bag/delta.csv ;;
+        *) cmp "$work/$folder/unified.csv" "results/chain-$folder/unified.csv" ;;
+    esac
 }
 measure_at dcdd51a pairs local_pairs
 measure_at 041d407 pairs-direct local_pairs
@@ -260,6 +274,13 @@ measure_at f0a446e scale scale --timeout 5400
 measure_at 07fb50c state state --timeout 5400
 measure_at 12d7119 cut cut --timeout 5400
 measure_at 5ef39dd share share --timeout 5400
+measure_at a6c2425 lattice lattice --timeout 5400
+measure_at b1e2d7a price price --timeout 14400
+measure_at 9b27b50 screen screen --timeout 14400
+measure_at 2bb11fc offers offers --timeout 14400
+measure_at 498e20a bag bag --timeout 14400
+measure_at b3e29c0 bagdelta bagdelta --timeout 5400
+measure_at 11ed358 mixbag mixbag --timeout 14400
 sh tools/armprobe/check.sh --verify-inputs
 ```
 
