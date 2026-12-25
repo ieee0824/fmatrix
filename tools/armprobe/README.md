@@ -191,8 +191,22 @@ python3 -B tools/armprobe/cell_report.py --check --verify-inputs
 | 262144 | [contest.py](contest.py) | 右4列、85入力。左の準備と右の変換を含む積を別々に測定。共有、参照の圧縮、行差、係数の種類、位置の符号を含む16方式 |
 | 524288 | [scans.py](scans.py) | 右4列、90入力、13方式。連続する行の部分和を両方向にたどる方式と、位置の例外を符号内に入れる方式を検査 |
 | 1048576 | [rebase.py](rebase.py) | 右4列、4入力、5方式。内積を複数区画に分けたときの行差の復元を比較 |
+| 2097152 | [raw.py](raw.py) | 右4列、110入力、17方式。位置と係数を分ける場合と、4列の倍数の区間を詰める場合 |
+| 4194304 | [joint.py](joint.py) | 123入力、17方式。共通係数、例外、連続区間の混在 |
+| 8388608 | [scale.py](scale.py) | 28入力、17方式。係数をくくり出した位置列と、表または整数乗算で展開するマスク |
+| 16777216 | [state.py](state.py) | 123入力、3方式。全く同じ混在の表現を作る探索の比較 |
+| 33554432 | [cut.py](cut.py) | 47入力、25方式。同じ区画で同じ位置集合を持つ行の部分和を共有 |
+| 67108864 | [share.py](share.py) | 51入力、33方式。位置の直接格納と共有、保存容量と論理読書き量を別々に最小化 |
 
 [離れた8件の検証](../../results/chain-rightmost/README.md)と入力の再生成では `python3 -B tools/armprobe/right_corpus.py --download` を事前に実行する。原ファイル4件を `build/rightmost-inputs` に置き、読み込む前にSHA-256を検査する。入力を使わない通常の `sh tools/armprobe/check.sh` には不要。
+
+追加の公開データは次の手順で準備する。左の係数は[接触の有無、回数、評価の違い](raw_sources.py)と、[対称疎行列の符号と非ゼロの違い](cut_sources.py)から作る。ネットワークにアクセスするのはデータを取得するときだけ。入力を再構成する際にも保存されている圧縮ファイルのSHA-256を検査する。
+
+```sh
+sh tools/college.sh
+python3 -B tools/armprobe/raw_sources.py --download
+python3 -B tools/armprobe/cut_sources.py --download
+```
 
 固定した版ごとにソースを別の場所へ取り出す。公開データはこのページの手順で `build` に準備する。下の例はリポジトリ直下で新しい作業ディレクトリを作り、計測したCSVをそのまま保存する。別のGoやQEMUを使った場合には命令数などが変わり得る。
 
@@ -208,11 +222,11 @@ measure_at() {
     shift 3
     mkdir -p "$work/$folder/build"
     git archive "$version" -- '*.go' '*.s' '*.h' '*.c' '*.py' '*.json' go.mod go.sum | tar -x -C "$work/$folder"
-    for f in t10k-images-idx3-ubyte.gz kr-vs-kp.data; do
+    for f in t10k-images-idx3-ubyte.gz kr-vs-kp.data CollegeMsg.txt.gz; do
         ln -s "$root/build/$f" "$work/$folder/build/$f"
     done
     case "$driver" in
-        rightmost|countdown|entry|direct_entry|factors|gather|contest|scans|rebase)
+        rightmost|countdown|entry|direct_entry|factors|gather|contest|scans|rebase|raw|joint|scale|state|cut|share)
             ln -s "$root/build/rightmost-inputs" "$work/$folder/build/rightmost-inputs" ;;
     esac
     (cd "$work/$folder" && python3 -B "tools/armprobe/$driver.py" "$@") >"$work/$folder/unified.csv"
@@ -240,6 +254,12 @@ measure_at e8505fc gather gather
 measure_at fa58b31 contest contest --timeout 5400
 measure_at 39ec02d scans scans --timeout 5400
 measure_at 39ec02d rebase rebase --timeout 600
+measure_at 596ca2d raw raw --timeout 5400
+measure_at dd6ef63 joint joint --timeout 5400
+measure_at f0a446e scale scale --timeout 5400
+measure_at 07fb50c state state --timeout 5400
+measure_at 12d7119 cut cut --timeout 5400
+measure_at 5ef39dd share share --timeout 5400
 sh tools/armprobe/check.sh --verify-inputs
 ```
 
