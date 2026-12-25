@@ -18,11 +18,12 @@ import single
 import scan_common as sc
 import raw_common as rc
 import joint_common as jc
+import scale_common as sg
 
 PROGRAM = cm.ROOT/"build"/"contest"
 SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209715201,
-         "joint": 419430401}
-DIRECT = {"raw": rc, "joint": jc}
+         "joint": 419430401, "scale": 838860801}
+DIRECT = {"raw": rc, "joint": jc, "scale": sg}
 PAIRS, WINDOWS = 6, 4
 HEADER = ("start pair pass position method reps wall_ns cpu_ns probe_reps pre_ns post_ns thread_ns "
           "case mode order_seed m k n products inputs answer left_B work_B groups cap goarch").split()
@@ -30,7 +31,7 @@ HEADER = ("start pair pass position method reps wall_ns cpu_ns probe_reps pre_ns
 
 def names(mode, native=True):
     if mode in DIRECT:
-        guest = rc.raw.NAMES if mode == "raw" else jc.joint.NAMES
+        guest = {"raw": rc.raw.NAMES, "joint": jc.joint.NAMES, "scale": sg.scale.NAMES}[mode]
         return guest+(rc.EXTRA if native else ())
     if mode == "contest":
         return cm.NAMES if native else cm.contest.NAMES
