@@ -4,7 +4,7 @@ from collections import defaultdict
 import csv
 from pathlib import Path
 
-from armprobe import contest as c
+from armprobe import contest as c, state
 from armprobe.half_report import COUNTERS
 from armprobe.report import counts, require
 from chain_native import csv_text
@@ -157,7 +157,7 @@ def validate(r, ref, aux, names, oracle, mode="contest"):
     require(max(r[k] for k in ("taken", "flips", "model_mispredict")) <= r["bcc"] <= r["insns"]
             and r["arena_read_B"]+r["stack_read_B"]+r["work_read_B"]+r["dst_read_B"] <= r["read_B"]
             and r["arena_rmiss"]+r["work_rmiss"] <= r["l1_rmiss"], "counter consistency")
-    if mode in plans4.DIRECT:
+    if mode in plans4.DIRECT or mode == "state":
         rc.check_traffic(r)
         if r["method"] in c.NAMES and r["suite"] in c.SUITES:
             check_traffic(r, aux)
@@ -169,12 +169,13 @@ def validate(r, ref, aux, names, oracle, mode="contest"):
 
 
 def read(stream, refs, mode="contest"):
-    names = plans4.names(mode, False)
+    names = state.NAMES if mode == "state" else plans4.names(mode, False)
     oracle = sc.read_controls() if mode == "scans" else None
     reader = csv.DictReader(stream)
     require(reader.fieldnames == HEADER, "unexpected columns")
     data = defaultdict(lambda: defaultdict(dict))
-    expected, aux = cm.expected(refs), predictions()
+    expected = cm.expected(refs) if mode == "contest" else None
+    aux = predictions() if mode != "state" else None
     for i, r in enumerate(reader, 2):
         try:
             require(None not in r and all(r.values()), "fields")
@@ -199,6 +200,12 @@ def read(stream, refs, mode="contest"):
         plans = {k: (t["fresh"]["retained_B"], t["fresh"]["work_B"]) for k, t in trials.items()}
         if mode == "contest":
             cm.check_sizes(plans, expected[name], name)
+        elif mode == "state":
+            require(set(plans.values()) == {(int(refs[name]["exact_B"]), 0)}, "changed state layout")
+            require(len({t["left"]["arena_B"] for t in trials.values()}) == 1, "changed arena")
+            for key in COUNTERS:
+                require(len({t["fresh"][key] for t in trials.values()}) == 1,
+                        "different products "+name+" "+key)
         elif mode in plans4.DIRECT:
             plans4.DIRECT[mode].check_plan(plans, refs[name])
             require(trials["words-8"]["fresh"]["work_read_B"] ==
