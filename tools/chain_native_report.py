@@ -155,7 +155,7 @@ def ns(r):
     return single.ns(r)/int(r["products"])
 
 
-def measure(blocks, method, ref):
+def measure(blocks, method, ref, *, include_thread=False):
     times, bases, ratios, window_speed, passed, strict, stable_windows = [], [], [], [], [], [], set()
     passes = [[], []]
     thread = []
@@ -183,7 +183,7 @@ def measure(blocks, method, ref):
     def fmt(v):
         return f"{v:.8f}"
     x,y = blocks[0][0,0][method], blocks[0][0,0][ref]
-    extra = {"thread_speed":fmt(median(thread))} if x.get("mode") in cn.LONG else {}
+    extra = {"thread_speed":fmt(median(thread))} if include_thread or x.get("mode") in cn.LONG else {}
     return dict(method=method, reference=ref, groups=x["groups"], **extra,
                 left_B=x["left_B"], ref_left_B=y["left_B"], work_B=x["work_B"], ref_work_B=y["work_B"],
                 time_ns=f"{median(times):.3f}",ref_ns=f"{median(bases):.3f}",speed=fmt(median(ratios)),
@@ -195,12 +195,12 @@ def measure(blocks, method, ref):
                 **{f"window_{w}":fmt(speed) for w, speed in enumerate(window_speed)})
 
 
-def aggregate(rows, mode="core"):
+def aggregate(rows, mode="core", *, include_thread=False):
     supported = [r for r in rows if int(r["enough"])]
     def avg(records, key):
         values = [float(r[key]) for r in records if r[key]!="NA"]
         return f"{median(values):.8f}" if values else "NA"
-    extra = {"thread_speed":avg(rows,"thread_speed")} if mode in cn.LONG else {}
+    extra = {"thread_speed":avg(rows,"thread_speed")} if include_thread or mode in cn.LONG else {}
     return dict(cases=len(rows),speed=avg(rows,"speed"),**extra,
                 wins=sum(float(r["speed"])>1 for r in rows),
                 all_windows_faster=sum(float(r["min_window"])>1 for r in rows),
