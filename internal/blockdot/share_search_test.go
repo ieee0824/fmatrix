@@ -105,7 +105,7 @@ func testShareRates(rule ShareRule) (int, int) {
 		return 1, 1
 	case ShareTraffic:
 		return 3, 5
-	case ShareBalanced:
+	case ShareBalanced, ShareGuarded:
 		return 13, 17
 	case ShareA32:
 		return 73, 144
@@ -131,7 +131,7 @@ func shareTestPrice(rows []uint16, first, end int, rule ShareRule) int {
 			terms := bits.OnesCount16(v)
 			dict[n] = 5 + point*terms
 			switch rule {
-			case ShareBalanced:
+			case ShareBalanced, ShareGuarded:
 				dict[n] = 45 + 13*terms
 			case ShareA32:
 				dict[n] = 16 * shareTestBuild(terms)
@@ -140,6 +140,15 @@ func shareTestPrice(rows []uint16, first, end int, rule ShareRule) int {
 		}
 		raw[id] += point * bits.OnesCount16(v)
 		dict[id] += reference
+	}
+	if rule == ShareGuarded {
+		for i := range n {
+			u := bits.OnesCount16(sets[i])
+			f := raw[i] / (13 * u)
+			if f+u+5 > f*u || 5*f+3*u+5 > 3*f*u {
+				dict[i] = raw[i]
+			}
+		}
 	}
 	return shareTestAssignments(raw[:], dict[:], n)
 }
@@ -184,6 +193,12 @@ func checkSharePrice(t *testing.T, rows []uint16, k int, rule ShareRule) int {
 		want := best[l]
 		price := rule.price()
 		got, n := sharePlan(ptr, ids, len(rows), l, price)
+		if rule == ShareGuarded {
+			pruned, score := sharePruned(ptr, ids, len(rows), l, price)
+			if n != score || !slices.Equal(got, pruned) {
+				t.Fatal("screening changed answer", rows, k, l, got, n, pruned, score)
+			}
+		}
 		if len(got) != want.pieces || got[len(got)-1] != k || n != int64(want.value) {
 			t.Fatal(rows, k, l, got, n, want)
 		}

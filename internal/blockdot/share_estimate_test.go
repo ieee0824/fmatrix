@@ -37,7 +37,7 @@ func TestEstimateShare4(t *testing.T) {
 		if oldRule != rule || !reflect.DeepEqual(short, baseline) {
 			t.Fatal("different menu", k)
 		}
-		for _, r := range []ShareRule{Share256, ShareTraffic, ShareBalanced, ShareA32} {
+		for _, r := range []ShareRule{Share256, ShareTraffic, ShareBalanced, ShareA32, ShareGuarded} {
 			old := TryShare4(a, m, k, r)
 			if !reflect.DeepEqual(old, TryPrunedShare4(a, m, k, r)) {
 				t.Fatal("prune", k, r)
