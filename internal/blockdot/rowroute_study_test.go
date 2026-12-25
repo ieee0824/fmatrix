@@ -97,6 +97,17 @@ func TestRowRouteStudy(t *testing.T) {
 					t.Fatal(r[1], label, err)
 				}
 				q, run = &plan.q, plan.Mul4
+				rebased := make([]int32, 4*m)
+				for i, x := range want {
+					rebased[i] = ^x
+				}
+				if err := plan.MulRebased4(rebased, b); err != nil || !slices.Equal(rebased, want) {
+					t.Fatal(r[1], label, "rebase", err)
+				}
+				if k > 8192 {
+					runs, ops := rebaseCost(plan)
+					t.Logf("%s %s rebase runs=%d additions+subtractions=%d", r[1], label, runs, ops)
+				}
 			}
 			dst := make([]int32, len(want))
 			for i, v := range want {

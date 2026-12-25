@@ -75,9 +75,14 @@ func TestRowRouteCompactTraversal(t *testing.T) {
 				want[4*i+d] = value(i)
 			}
 		}
+		delta := got
 		restoreRoute(got[:], tags[:], m-1)
 		if got != want {
 			t.Fatal(edges, got, want)
+		}
+		subtractRoute(got[:], tags[:], m-1)
+		if got != delta {
+			t.Fatal("inverse", edges, got, delta)
 		}
 		count++
 	}
@@ -149,6 +154,18 @@ func TestRowRouteCompactProducts(t *testing.T) {
 			}
 			if testing.AllocsPerRun(3, func() { _ = q.Mul4(x[:n*4], b, w) }) != 0 {
 				t.Fatal("allocation")
+			}
+			for i := range want {
+				x[i] = ^want[i]
+			}
+			if err := q.MulRebased4(x[:n*4], b); err != nil || !slices.Equal(x[:n*4], want) || x[n*4] != 333 {
+				t.Fatal("rebase", trial, objective, err)
+			}
+			if q.MulRebased4(x, b) != ErrShape || q.MulRebased4(x[:n*4], b[1:]) != ErrShape {
+				t.Fatal("rebase shape")
+			}
+			if testing.AllocsPerRun(3, func() { _ = q.MulRebased4(x[:n*4], b) }) != 0 {
+				t.Fatal("rebase allocation")
 			}
 		}
 	}
