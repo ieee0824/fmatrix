@@ -1,6 +1,7 @@
 """Independent suffix tiling of natural four-coefficient cells."""
 from collections import Counter
 from functools import lru_cache
+import random
 import struct
 
 if __package__:
@@ -12,6 +13,7 @@ pc = chains.pc
 PRIOR, DEVELOPMENT = chains.PRIOR, chains.DEVELOPMENT
 TOTALS = chains.TOTALS | {"public":DEVELOPMENT["public"], "coverwide":8}
 ZIP = {"zipcase":12}
+VOTES = {"vote-high":8,"vote-low":8}
 NAMES = chains.NAMES+("local-cover",)
 
 
@@ -32,7 +34,32 @@ def paired_positions(size):
     return p, pc.Problem(p.case+"-shuffle",p.m,p.k,p.n,exchange(p.a,1),exchange(p.b,p.n))
 
 
+def correlated(size,accept):
+    """Share supports of four-wide cells and values across four agreement levels.
+
+    A cell has three possible matchings. Among its two pairs in the
+    selected matching, independently choose one for every active row.
+    """
+    seed = f"agreement-v1-{size:04}"
+    base = random.Random("pairs "+seed)
+    pattern = [base.randrange(3) for _ in range(1024)]
+    draws = random.Random("noise "+seed)
+    pairs = (((0,2),(1,3)), ((0,1),(2,3)), ((0,3),(1,2)))
+    def positions(_,rng):
+        for cell in rng.sample(range(1024),size//2):
+            level,other,side = draws.randrange(12),draws.randrange(1,3),draws.randrange(2)
+            index = (pattern[cell]+(0 if level<accept else other))%3
+            for j in pairs[index][side]:
+                yield cell*4+j
+    return chains.ci.tc.generated(f"vote-{size:04}-{accept:02}",193,4096,4,positions,seed)
+
+
 def problems(suite):
+    if suite in VOTES:
+        for size in (32,128,512,1024):
+            for accept in ((12,9) if suite=="vote-high" else (6,4)):
+                yield correlated(size,accept)
+        return
     if suite in ZIP:
         for size in (32,64,128,256,512,1024):
             yield from paired_positions(size)
@@ -96,7 +123,7 @@ def series(suite):
         all_tables = chains.tables(p,base)
         all_tables["local-cover"] = all_tables["local-chain"] | cover(p)
         tests.append((dict(suite=suite,**meta), all_tables))
-    if len(tests)!=(TOTALS | PRIOR | DEVELOPMENT | ZIP)[suite] or len(data)>96<<20:
+    if len(tests)!=(TOTALS | PRIOR | DEVELOPMENT | ZIP | VOTES)[suite] or len(data)>96<<20:
         raise ValueError("invalid cover inputs")
     struct.pack_into("<4I",data,0,pc.MAGIC,len(data),len(tests),0)
     return data, tests

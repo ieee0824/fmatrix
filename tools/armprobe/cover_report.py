@@ -29,8 +29,8 @@ def group(suite, sample, base):
     return result
 
 
-def render(stream,verify=False,zip_only=False):
-    totals = cc.ZIP if zip_only else cc.TOTALS
+def render(stream,verify=False,zip_only=False,votes=False):
+    totals = cc.VOTES if votes else cc.ZIP if zip_only else cc.TOTALS
     data = pr.read(stream,totals,cc.NAMES)
     require(Counter(s for s,_ in data)==totals,"wrong study sizes")
     known = {}
@@ -39,6 +39,7 @@ def render(stream,verify=False,zip_only=False):
             for r in csv.DictReader(f):
                 known[r["suite"],r["case"],r["method"]] = r
     summaries, grouped, residuals, seen = [], [], [], set()
+    vote_reference = {}
     for suite in totals:
         if verify:
             _, tests = cc.series(suite)
@@ -55,7 +56,17 @@ def render(stream,verify=False,zip_only=False):
             c = rows["local-cover"]
             require(c["inputs"] not in seen, "duplicate input")
             seen.add(c["inputs"])
-            if s!="coverwide" and s not in cc.ZIP:
+            if s in cc.VOTES:
+                count = key.split("-")
+                require(len(count)==3 and count[0]=="vote" and count[1] in ("0032","0128","0512","1024")
+                        and count[2] in (("12","09") if s=="vote-high" else ("06","04")),
+                        "wrong vote study name")
+                require((c["m"],c["k"],c["n"],c["nnz"])==(193,4096,4,193*int(count[1])),
+                        "wrong vote shape")
+                stats = tuple(c[t] for t in pr.GEOMETRY+["second","extra"])
+                require(vote_reference.setdefault(count[1],stats)==stats,
+                        "cell support changed with correlation")
+            elif s!="coverwide" and s not in cc.ZIP:
                 for name in cc.chains.NAMES:
                     old = known[s,key,name]
                     require(all(str(rows[name][k])==old[k] for k in
@@ -90,14 +101,16 @@ def render(stream,verify=False,zip_only=False):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dir",type=Path)
-    p.add_argument("--zip",action="store_true",help="check the 12 matched slot inputs")
+    study = p.add_mutually_exclusive_group()
+    study.add_argument("--zip",action="store_true",help="check the 12 matched slot inputs")
+    study.add_argument("--votes",action="store_true",help="check the 16 correlated pair inputs")
     p.add_argument("--verify-inputs",action="store_true")
     p.add_argument("--check",action="store_true")
     args = p.parse_args()
     if args.dir is None:
-        args.dir = DEFAULT.parent/"chain-slots" if args.zip else DEFAULT
+        args.dir = DEFAULT.parent/"chain-votes" if args.votes else DEFAULT.parent/"chain-slots" if args.zip else DEFAULT
     with (args.dir/"unified.csv").open() as f:
-        files = render(f,args.verify_inputs,args.zip)
+        files = render(f,args.verify_inputs,args.zip,args.votes)
     for name,text in files.items():
         if args.check:
             require((args.dir/name).read_text()==text,"stale "+name)
