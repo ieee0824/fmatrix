@@ -24,9 +24,7 @@ PAIRS = (("right-paired-8", "csr"), ("right-paired-8", "dense"), ("csr3", "csr")
           "bag-sorted", "bag-runs"))+(("bag-runs", "bag-sorted"), ("share-256", "share-direct"))
 
 
-def series(mode):
-    refs = bench.archive(mode)
-    cases = host.load(sc.folder(mode, True), refs, mode)
+def keys(mode, refs):
     names = set(bench.names(mode))
     included = [(a, b) for a, b in PAIRS if a in names and b in names]
     seen = {}
@@ -38,11 +36,32 @@ def series(mode):
             continue
         seen[problem] = name
         for a, b in included:
-            row = paired.measure(cases[name], a, b, include_thread=True)
-            keep = SIZES+("speed", "thread_speed", "passed", "enough", "stable", "min_window", "max_window")
-            yield (a, b)+problem, dict(study=mode, case=name, method=a, reference=b,
-                                       **dict(zip(DATA, problem)), **{k: row[k] for k in keep},
-                                       strong=int(budget.strong(row)))
+            yield (a, b)+problem, name
+
+
+def inventory(studies=STUDIES):
+    groups = defaultdict(list)
+    for mode in studies:
+        for key, name in keys(mode, bench.archive(mode)):
+            groups[key].append((mode, name))
+    items = []
+    for (a, b, *problem), group in sorted(groups.items()):
+        if len(group) > 1:
+            items.append(dict(method=a, reference=b, **dict(zip(DATA, problem)), studies=len(group),
+                              labels=" ".join(mode+"/"+name for mode, name in group)))
+    return cn.csv_text(items)
+
+
+def series(mode):
+    refs = bench.archive(mode)
+    cases = host.load(sc.folder(mode, True), refs, mode)
+    for key, name in keys(mode, refs):
+        a, b, *problem = key
+        row = paired.measure(cases[name], a, b, include_thread=True)
+        keep = SIZES+("speed", "thread_speed", "passed", "enough", "stable", "min_window", "max_window")
+        yield key, dict(study=mode, case=name, method=a, reference=b,
+                        **dict(zip(DATA, problem)), **{k: row[k] for k in keep},
+                        strong=int(budget.strong(row)))
 
 
 def fixed(x):
@@ -96,8 +115,11 @@ def render(studies=STUDIES):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--check", action="store_true")
+    p.add_argument("--plan", action="store_true", help="only enumerate comparisons from input hashes")
     args = p.parse_args()
-    files = render()
+    files = {"plan.csv": inventory()}
+    if not args.plan:
+        files.update(render())
     if not args.check:
         FOLDER.mkdir(parents=True, exist_ok=True)
     for key, text in files.items():
