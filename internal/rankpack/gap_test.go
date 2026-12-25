@@ -46,7 +46,7 @@ func TestGapSubsets(t *testing.T) {
 			var optimum [1 << n]int
 			var atWidth [n]int
 			first := n
-			bound, ok := ConsecutiveGap(d, n-1)
+			bound, ok := ConsecutiveGapResidues(d, n-1)
 			if ok {
 				certified++
 			}
@@ -84,7 +84,7 @@ func TestGapSubsets(t *testing.T) {
 				if w > 0 {
 					atWidth[w] = max(atWidth[w], atWidth[w-1])
 				}
-				b, ok := ConsecutiveGap(d, uint32(w))
+				b, ok := ConsecutiveGapResidues(d, uint32(w))
 				if ok && (b != uint64(atWidth[w])) {
 					t.Fatalf("d=%v w=%d got %v want %d", d, w, b, atWidth[w])
 				}
@@ -158,7 +158,7 @@ func TestGapLimits(t *testing.T) {
 }
 
 func TestGapSingleHoles(t *testing.T) {
-	profiles, possible, tight := 0, 0, 0
+	profiles, possible, tight, stronger := 0, 0, 0, 0
 	for k := 2; k <= 7; k++ {
 		d := make([]uint32, k-1)
 		var visit func(int, uint32)
@@ -196,10 +196,16 @@ func TestGapSingleHoles(t *testing.T) {
 				period := uint64(k) + w.Skip + 2 + uint64(d[k-2])
 				if _, certified := ConsecutiveGap(d, 1000); certified {
 					tight++
+					if !residueCertificate(d, w.Skip) {
+						t.Fatalf("residue test weaker than density for %v", d)
+					}
+				}
+				if _, certified := ConsecutiveGapResidues(d, 1000); certified {
+					stronger++
 					for g := uint64(1); g <= 3; g++ {
 						width := uint32(w.Width + (g-1)*period)
-						before, _ := ConsecutiveGap(d, width-1)
-						at, _ := ConsecutiveGap(d, width)
+						before, _ := ConsecutiveGapResidues(d, width-1)
+						at, _ := ConsecutiveGapResidues(d, width)
 						if before != g-1 || at != g {
 							t.Fatalf("d=%v w=%d before=%d at=%d", d, width, before, at)
 						}
@@ -209,7 +215,7 @@ func TestGapSingleHoles(t *testing.T) {
 		}
 		visit(0, 1)
 	}
-	t.Logf("%d profiles, %d gaps, %d positive exact families", profiles, possible, tight)
+	t.Logf("%d profiles, %d gaps, %d density, %d residue certificates", profiles, possible, tight, stronger)
 }
 
 func checkWitness(t *testing.T, d []uint32, w GapWitness, repeat int) {
