@@ -131,6 +131,9 @@ audit_summary frame_report --dir results/chain-frames-direct $verify
 audit_summary frame_packing
 audit_summary base8_report $verify
 audit_summary right_report $verify
+audit_summary countdown_report $verify
+audit_summary entry_report $verify
+audit_summary direct_report $verify
 if [ -n "$verify" ]; then
     audit_summary chain_ablation --dir results/chain-stream
 fi

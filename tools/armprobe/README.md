@@ -183,6 +183,9 @@ python3 -B tools/armprobe/cell_report.py --check --verify-inputs
 | 1024 | `frames.py` | 同じ3区間。元の語の8件展開、12ビットの位置、相対位置の4・8件展開 |
 | 2048 | `base8.py` | 同じ3区間。12ビット、相対位置の8件展開、2つの12ビット列、前半の位置を8件64ビットにする版 |
 | 4096 | [rightmost.py](rightmost.py) | 同じ3区間。元の語、固定8件、係数を交互にした版、連続の制約を外した版 |
+| 8192 | [countdown.py](countdown.py) | 同じ3区間。残りを元の語で持つ版、先頭の相対位置を使う版 |
+| 16384 | [entry.py](entry.py) | 同じ3区間。端数を扱う命令列の途中へ直接入る2方式。着地点を計測 |
+| 32768 | [direct_entry.py](direct_entry.py) | 同じ3区間。先頭で2形式を選択。保持量、命令数、命令数に上限を設けた保持量を順に最適化 |
 
 [離れた8件の検証](../../results/chain-rightmost/README.md)と入力の再生成では `python3 -B tools/armprobe/right_corpus.py --download` を事前に実行する。原ファイル4件を `build/rightmost-inputs` に置き、読み込む前にSHA-256を検査する。入力を使わない通常の `sh tools/armprobe/check.sh` には不要。
 
@@ -203,9 +206,10 @@ measure_at() {
     for f in t10k-images-idx3-ubyte.gz kr-vs-kp.data; do
         ln -s "$root/build/$f" "$work/$folder/build/$f"
     done
-    if [ "$driver" = rightmost ]; then
-        ln -s "$root/build/rightmost-inputs" "$work/$folder/build/rightmost-inputs"
-    fi
+    case "$driver" in
+        rightmost|countdown|entry|direct_entry)
+            ln -s "$root/build/rightmost-inputs" "$work/$folder/build/rightmost-inputs" ;;
+    esac
     (cd "$work/$folder" && python3 -B "tools/armprobe/$driver.py" "$@") >"$work/$folder/unified.csv"
     cmp "$work/$folder/unified.csv" "results/chain-$folder/unified.csv"
 }
@@ -223,6 +227,9 @@ measure_at 4ea21ef frames frames
 measure_at 14d4b52 frames-direct frames
 measure_at 6c0754c base8 base8
 measure_at ff3f6b6 rightmost rightmost
+measure_at 2f21968 countdown countdown
+measure_at d7fcde4 entry entry
+measure_at 0c15964 direct-entry direct_entry
 sh tools/armprobe/check.sh --verify-inputs
 ```
 
