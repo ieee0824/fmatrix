@@ -46,6 +46,7 @@ func guardFactors(t *testing.T, a []int8, m, k int) {
 			q.Mul4(dst[1:], b, w) != ErrShape {
 			t.Fatal("shape not rejected")
 		}
+		guardScan(t, q, b, dst, w, expected)
 		if testing.AllocsPerRun(4, func() { _ = q.Mul4(dst, b, w) }) != 0 {
 			t.Fatal("product allocation")
 		}
