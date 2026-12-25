@@ -27,7 +27,16 @@ def archive(write_extra=False):
 
 
 def cohort(s):
-    return s if s in {"heldout", "redesign", "mixed"} else "known66"
+    return s if s in {"heldout", "redesign", "mixed", "freshgraph", "revalue", "bursts", "rawedge"} else "known66"
+
+
+def median_ratio(pairs):
+    """An empty reference payload has no ratio. Never drop the case."""
+    from statistics import median
+    data = list(pairs)
+    if any(not y for _, y in data):
+        return "NA"
+    return f"{median(x/y for x, y in data):.8f}"
 
 
 def comparisons(native=False):

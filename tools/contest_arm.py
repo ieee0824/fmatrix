@@ -3,7 +3,6 @@ import argparse
 from collections import defaultdict
 import csv
 from pathlib import Path
-from statistics import median
 
 from armprobe import contest as c
 from armprobe.half_report import COUNTERS
@@ -11,6 +10,7 @@ from armprobe.report import counts, require
 from chain_native import csv_text
 import contest_common as cm
 import scan_common as sc
+import raw_common as rc
 
 HEADER = list(c.BASE+("method", "phase")+c.INFO)+COUNTERS
 TEXT = {"suite", "case", "method", "phase", "inputs", "answer"}
@@ -145,17 +145,22 @@ def check_extra(mode, trials, plans, ref, oracle):
             "Go control reads")
 
 
-def validate(r, ref, aux, names, oracle):
+def validate(r, ref, aux, names, oracle, mode="contest"):
     require(all(str(r[k]) == str(ref[k]) for k in c.BASE), "wrong operand")
     require(r["phase"] in c.PHASES and r["method"] in names, "unknown trial")
     # Dense can borrow the existing input when no right padding is needed.
     borrowed = r["method"] == "dense" and r["k"] % 16 == 0
-    require(r["arena_B"] > 0 and r["retained_B"] > 0 and r["work_B"] % 4 == 0
+    empty = mode == "raw" and not r["nnz"] and r["method"] in rc.BLANK
+    require(r["arena_B"] > 0 and (empty or r["retained_B"] > 0) and r["work_B"] % 4 == 0
             and (borrowed or r["arena_B"] >= r["retained_B"]), "byte count")
     require(max(r[k] for k in ("taken", "flips", "model_mispredict")) <= r["bcc"] <= r["insns"]
             and r["arena_read_B"]+r["stack_read_B"]+r["work_read_B"]+r["dst_read_B"] <= r["read_B"]
             and r["arena_rmiss"]+r["work_rmiss"] <= r["l1_rmiss"], "counter consistency")
-    if r["method"] in c.NAMES and r["suite"] not in ("scanedge", "rebase"):
+    if mode == "raw":
+        rc.check_traffic(r)
+        if r["method"] in c.NAMES and r["suite"] in c.SUITES:
+            check_traffic(r, aux)
+    elif r["method"] in c.NAMES and r["suite"] not in ("scanedge", "rebase"):
         check_traffic(r, aux)
     else:
         extra_traffic(r, oracle)
@@ -163,7 +168,7 @@ def validate(r, ref, aux, names, oracle):
 
 
 def read(stream, refs, mode="contest"):
-    names = c.NAMES if mode == "contest" else sc.names(mode, False)
+    names = rc.raw.NAMES if mode == "raw" else c.NAMES if mode == "contest" else sc.names(mode, False)
     oracle = sc.read_controls() if mode == "scans" else None
     reader = csv.DictReader(stream)
     require(reader.fieldnames == HEADER, "unexpected columns")
@@ -177,7 +182,7 @@ def read(stream, refs, mode="contest"):
                 r[k] = int(r[k])
             name, method, phase = r["case"], r["method"], r["phase"]
             require(name in refs, "unexpected case")
-            validate(r, refs[name], aux, names, oracle)
+            validate(r, refs[name], aux, names, oracle, mode)
             item = data[name][method]
             require(phase not in item, "duplicate phase")
             if item:
@@ -193,6 +198,10 @@ def read(stream, refs, mode="contest"):
         plans = {k: (t["fresh"]["retained_B"], t["fresh"]["work_B"]) for k, t in trials.items()}
         if mode == "contest":
             cm.check_sizes(plans, expected[name], name)
+        elif mode == "raw":
+            rc.check_plan(plans, refs[name])
+            require(trials["words-8"]["fresh"]["work_read_B"] ==
+                    trials["right-paired-8"]["fresh"]["work_read_B"], "octet read count")
         else:
             check_extra(mode, trials, plans, refs[name], oracle)
     return data
@@ -237,10 +246,9 @@ def summarize(data, pairs, names=c.NAMES):
         r = dict(suite=group, method=method, reference=ref, cases=len(cases))
         for k in ("retained_B", "left_work_B", "arena_B", "left_insns",
                   "fresh_insns", "first_insns", "read_B", "cold_B"):
-            ratios = [x[k]/y[k] for x, y in cases]
-            r[k+"_wins"] = sum(x < 1 for x in ratios)
-            r[k+"_ties"] = sum(x == 1 for x in ratios)
-            r[k+"_ratio"] = f"{median(ratios):.8f}"
+            r[k+"_wins"] = sum(x[k] < y[k] for x, y in cases)
+            r[k+"_ties"] = sum(x[k] == y[k] for x, y in cases)
+            r[k+"_ratio"] = cm.median_ratio((x[k], y[k]) for x, y in cases)
         totals.append(r)
     return {"summary.csv": csv_text(rows), "reuse.csv": csv_text(costs), "totals.csv": csv_text(totals)}
 
@@ -248,13 +256,15 @@ def summarize(data, pairs, names=c.NAMES):
 def render(stream, mode="contest"):
     if mode == "contest":
         return summarize(read(stream, cm.archive()), cm.comparisons())
+    if mode == "raw":
+        return summarize(read(stream, rc.archive(), mode), rc.comparisons(), rc.raw.NAMES)
     return summarize(read(stream, sc.archive(mode), mode), sc.comparisons(mode), sc.names(mode, False))
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dir", type=Path)
-    p.add_argument("--mode", choices=("contest", "scans", "rebase"), default="contest")
+    p.add_argument("--mode", choices=("contest", "scans", "rebase", "raw"), default="contest")
     p.add_argument("--check", action="store_true")
     args = p.parse_args()
     folder = args.dir or sc.folder(args.mode)

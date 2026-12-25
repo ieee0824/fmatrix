@@ -16,6 +16,7 @@ import contest_common as cm
 import contest_native as bench
 import single
 import scan_common as sc
+import raw_common as rc
 
 
 def check_block(rows, job, names, prev, plans):
@@ -31,7 +32,9 @@ def check_block(rows, job, names, prev, plans):
         require(r["probe_reps"] == probes and int(r["cpu_ns"]) > 0 and int(r["thread_ns"]) > 0,
                 "counter or probe missing")
         size = int(r["left_B"]), int(r["work_B"])
-        require(size[0] > 0 and size[1] >= 0 and plans.setdefault(r["method"], size) == size,
+        empty = r["mode"] == "raw" and job["case"] == "raw-empty" and r["method"] in rc.BLANK
+        require((size[0] > 0 or empty and size[0] == 0) and size[1] >= 0 and
+                plans.setdefault(r["method"], size) == size,
                 "inconsistent storage")
     return prev
 
@@ -84,7 +87,7 @@ def compare(blocks, method, ref):
     row = report.measure(blocks, method, ref, include_thread=True)
     del row["groups"]
     a, b = (sum(int(row[p+k]) for k in ("left_B", "work_B")) for p in ("", "ref_"))
-    row.update(total_B=a, ref_total_B=b, total_ratio=f"{a/b:.8f}")
+    row.update(total_B=a, ref_total_B=b, total_ratio=cm.median_ratio([(a, b)]))
     return row
 
 
@@ -92,8 +95,8 @@ def combine(rows):
     out = report.aggregate(rows, include_thread=True)
     out.update(total_wins=sum(r["total_B"] < r["ref_total_B"] for r in rows),
                left_wins=sum(int(r["left_B"]) < int(r["ref_left_B"]) for r in rows),
-               total_ratio=f"{median(r['total_B']/r['ref_total_B'] for r in rows):.8f}",
-               left_ratio=f"{median(int(r['left_B'])/int(r['ref_left_B']) for r in rows):.8f}",
+               total_ratio=cm.median_ratio((r["total_B"], r["ref_total_B"]) for r in rows),
+               left_ratio=cm.median_ratio((int(r["left_B"]), int(r["ref_left_B"])) for r in rows),
                both_wins=sum(float(r["speed"]) > 1 and r["total_B"] < r["ref_total_B"] for r in rows))
     return out
 
@@ -126,7 +129,8 @@ def summarize(cases, refs, names, pairs, cohort=cm.cohort):
 
 def render(folder, mode="contest"):
     refs = bench.archive(mode)
-    pairs = cm.comparisons(True) if mode == "contest" else sc.comparisons(mode, True)
+    pairs = rc.comparisons(True) if mode == "raw" else (
+        cm.comparisons(True) if mode == "contest" else sc.comparisons(mode, True))
     return summarize(load(folder, refs, mode), refs, bench.names(mode), pairs, sc.cohort)
 
 

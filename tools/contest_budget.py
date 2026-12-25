@@ -10,6 +10,8 @@ import chain_native_report as paired
 import contest_arm as arm
 import contest_common as cm
 import contest_native_report as host
+import raw_common as rc
+import scan_common as sc
 import single
 
 BASE = ("dense", "csr", "words-8", "right-paired-8")
@@ -50,22 +52,22 @@ def compare(method, base, prices, time, blocks=None):
     return r
 
 
-def native(cases, base=HOST):
+def native(cases, base=HOST, trials=TRIALS):
     for name, blocks in sorted(cases.items()):
         plans = blocks[0][0, 0]
         size = {k: int(r["work_B"])+int(r["left_B"]) for k, r in plans.items()}
         time = {k: median(single.pair_time(w, i, k) for w in blocks
                           for i in range(len(w)//2)) for k in plans}
-        for method in TRIALS:
+        for method in trials:
             yield name, compare(method, base, size, time, blocks)
 
 
-def guest(cases):
+def guest(cases, base=BASE, trials=TRIALS):
     for name, plans in sorted(cases.items()):
         size = {k: t["fresh"]["retained_B"]+t["fresh"]["work_B"] for k, t in plans.items()}
         cost = {k: t["fresh"]["insns"] for k, t in plans.items()}
-        for method in TRIALS:
-            yield name, compare(method, BASE, size, cost)
+        for method in trials:
+            yield name, compare(method, base, size, cost)
 
 
 def summarize(refs, samples):
@@ -81,7 +83,7 @@ def summarize(refs, samples):
     for (s, method), cases in sorted(groups.items()):
         under = sum(r["under_all"] for r in cases)
         r = dict(suite=s, method=method, cases=len(cases), under_all=under,
-                 ratio_to_smallest=f"{median(x['total_B']/x['lowest_base_B'] for x in cases):.8f}")
+                 ratio_to_smallest=cm.median_ratio((x["total_B"], x["lowest_base_B"]) for x in cases))
         for prefix in ("open_", "capped_"):
             compared = [x for x in cases if x[prefix+"ratio"] != "NA"]
             require(len(compared) == (len(cases) if prefix == "open_" else len(cases)-under),
@@ -96,7 +98,15 @@ def summarize(refs, samples):
     return {"budget.csv": csv_text(rows), "budget-groups.csv": csv_text(totals)}
 
 
-def render(folder, is_native, extended=False):
+def render(folder, is_native, extended=False, mode="contest"):
+    if mode == "raw":
+        refs = rc.archive()
+        if is_native:
+            samples = native(host.load(folder, refs, mode), rc.controls(True), rc.TRIALS)
+        else:
+            with (folder/"unified.csv").open() as f:
+                samples = guest(arm.read(f, refs, mode), rc.controls(), rc.TRIALS)
+        return summarize(refs, samples)
     refs = cm.archive()
     if is_native:
         samples = native(host.load(folder, refs), EXTENDED if extended else HOST)
@@ -114,12 +124,13 @@ def main():
     p.add_argument("--native", action="store_true")
     p.add_argument("--extended", action="store_true", help="post hoc check with three extra M2 controls")
     p.add_argument("--dir", type=Path)
+    p.add_argument("--mode", choices=("contest", "raw"), default="contest")
     p.add_argument("--check", action="store_true")
     args = p.parse_args()
-    if args.extended and not args.native:
-        p.error("--extended requires --native")
-    folder = args.dir or (cm.HOST if args.native else cm.ARM)
-    for key, text in render(folder, args.native, args.extended).items():
+    if args.extended and (not args.native or args.mode != "contest"):
+        p.error("--extended requires --native --mode contest")
+    folder = args.dir or sc.folder(args.mode, args.native)
+    for key, text in render(folder, args.native, args.extended, args.mode).items():
         path = folder/key
         if args.check:
             require(path.read_text() == text, "differs: "+str(path))

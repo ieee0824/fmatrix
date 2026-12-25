@@ -16,19 +16,24 @@ import contest_common as cm
 import factor_inputs
 import single
 import scan_common as sc
+import raw_common as rc
 
 PROGRAM = cm.ROOT/"build"/"contest"
-SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601}
+SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209715201}
 PAIRS, WINDOWS = 6, 4
 HEADER = ("start pair pass position method reps wall_ns cpu_ns probe_reps pre_ns post_ns thread_ns "
           "case mode order_seed m k n products inputs answer left_B work_B groups cap goarch").split()
 
 
 def names(mode):
+    if mode == "raw":
+        return rc.raw.NAMES+rc.EXTRA
     return cm.NAMES if mode == "contest" else sc.names(mode, True)
 
 
 def archive(mode, write=False):
+    if mode == "raw":
+        return rc.archive(write)
     return cm.archive(write) if mode == "contest" else sc.archive(mode, write)
 
 
@@ -42,6 +47,8 @@ def check_plans(mode, refs, plans):
             require(plan["factor-paired"] == plan["gather-paired"], "different dictionary")
             z = int(refs[name]["nnz"])
             require(plan["csr"] == (4*(z+m), 0) and plan["csr3"] == (3*z+4*m, 0), "CSR layout")
+        elif mode == "raw":
+            rc.check_plan(plan, refs[name])
         else:
             sc.check_plan(mode, name, plan, refs[name], expected)
 
