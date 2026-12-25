@@ -86,6 +86,15 @@ var ShareNames = [...]string{
 
 const ShareGuestCount = 33
 
+var PriceNames = [...]string{
+	"dense", "csr", "ones-or-csr", "words-8", "right-paired-8", "gather-paired", "scan-both",
+	"scale-pos", "cut-16", "cut-256", "cut-dp256",
+	"share-direct", "share-256", "share-traffic", "share-balanced", "share-a32", "share-choice",
+	"base-8", "local-chain",
+}
+
+const PriceGuestCount = 17
+
 var LatticeNames = [...]string{
 	"lattice-cut", "cut-dp256", "lattice-cut-sorted", "cut-sorted",
 	"lattice-store", "share-256", "lattice-sorted", "share-sorted",
@@ -189,9 +198,18 @@ func Prepare(name string, a []int8, m, k int) (Plan, error) {
 			return p, nil
 		}
 		return Prepare("csr", a, m, k)
-	case "share-direct", "share-4", "share-after", "share-64", "share-256", "share-sorted", "share-traffic", "share-ordered-traffic":
+	case "share-choice":
+		if p, _ := blockdot.PickShare4(a, m, k); p != nil {
+			return p, nil
+		}
+		return Prepare("csr", a, m, k)
+	case "share-balanced", "share-a32", "share-direct", "share-4", "share-after", "share-64", "share-256", "share-sorted", "share-traffic", "share-ordered-traffic":
 		rule := blockdot.ShareDirect
 		switch name {
+		case "share-balanced":
+			rule = blockdot.ShareBalanced
+		case "share-a32":
+			rule = blockdot.ShareA32
 		case "share-4":
 			rule = blockdot.ShareFixed4
 		case "share-after":
