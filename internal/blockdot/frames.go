@@ -27,16 +27,6 @@ func frameGroups(src []uint32) int {
 	return i
 }
 
-func frameSavings(src []uint32) int {
-	saved := 0
-	for len(src) > 0 {
-		g := frameGroups(src)
-		saved += g
-		src = src[1+4*g:]
-	}
-	return saved
-}
-
 // Byte layout x0, x1, y0, y1 lets ARMv6 select the two signed
 // pairs with SXTB16 and its 8-bit rotate. On arm64 ZIP1 on bytes,
 // instead of halfwords, transposes the corresponding right rows.
@@ -44,9 +34,11 @@ func frameWeights(x, y uint32) uint32 {
 	return x&255 | (y&255)<<8 | (x&0xff00)<<8 | (y&0xff00)<<16
 }
 
-func writeFrames(dst, src []uint32) int {
+// Emit only complete frames when more input may follow. With at least
+// 61 remaining records even the longest legal frame is fully determined.
+func drainFrames(dst, src []uint32, threshold int) (int, []uint32) {
 	at := 0
-	for len(src) > 0 {
+	for len(src) >= threshold {
 		g := frameGroups(src)
 		dst[at] = src[0] | uint32(g)<<16
 		base := src[0] >> 20
@@ -61,40 +53,7 @@ func writeFrames(dst, src []uint32) int {
 			at += 3
 		}
 	}
-	return at
-}
-
-// Descriptors keep the original number of logical records. Their
-// extensions and the dense stream are shared with the other formats.
-// Like Index12 this experimental encoder first materializes Words8.
-// Both arrays are charged in the preparation measurement.
-func packFrames(p *Patch4) int {
-	in, extra := p.sparse, p.outside
-	saved := 0
-	for _, d := range p.desc {
-		n, rest := nextCount(d, extra)
-		saved += frameSavings(in[:n])
-		in, extra = in[n:], rest
-	}
-	if len(in)+len(extra) != 0 {
-		panic("blockdot: frame count")
-	}
-	if saved == 0 {
-		return 0
-	} // all leaders, tags are already zero
-	dst := make([]uint32, len(p.sparse)-saved)
-	in, extra = p.sparse, p.outside
-	at := 0
-	for _, d := range p.desc {
-		n, rest := nextCount(d, extra)
-		at += writeFrames(dst[at:], in[:n])
-		in, extra = in[n:], rest
-	}
-	if at != len(dst) {
-		panic("blockdot: frame size")
-	}
-	p.sparse = dst
-	return saved
+	return at, src
 }
 
 // FrameCounts is probe metadata, reconstructed outside timed regions.

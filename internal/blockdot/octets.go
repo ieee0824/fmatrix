@@ -21,15 +21,14 @@ func PackOctets4(src []int8, m, k, mode int) (*Octets4, error) {
 	if mode < Words4 || mode > FrameEight {
 		return nil, ErrShape
 	}
+	if mode >= FrameFour {
+		return prepareFrameStream(src, m, k, mode)
+	}
 	p, err := PackChain4(src, m, k, false, false)
 	if err != nil {
 		return nil, err
 	}
 	q := &Octets4{p: p, mode: mode, records: len(p.sparse)}
-	if mode >= FrameFour {
-		q.groups = packFrames(p)
-		return q, nil
-	}
 	q.groups = octetGroups(p)
 	if mode == Index12 || mode == Index16 {
 		packOctets(p, q.groups, mode == Index12)

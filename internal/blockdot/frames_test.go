@@ -234,3 +234,48 @@ func TestFrameSegmentStorage(t *testing.T) {
 		}
 	}
 }
+
+// Keep the original complete-array rewriter as a reference in tests.
+func frameSavings(src []uint32) int {
+	saved := 0
+	for len(src) > 0 {
+		g := frameGroups(src)
+		saved += g
+		src = src[1+4*g:]
+	}
+	return saved
+}
+
+func writeFrames(dst, src []uint32) int {
+	n, _ := drainFrames(dst, src, 1)
+	return n
+}
+
+func packFrames(p *Patch4) int {
+	in, extra := p.sparse, p.outside
+	saved := 0
+	for _, d := range p.desc {
+		n, rest := nextCount(d, extra)
+		saved += frameSavings(in[:n])
+		in, extra = in[n:], rest
+	}
+	if len(in)+len(extra) != 0 {
+		panic("blockdot: frame count")
+	}
+	if saved == 0 {
+		return 0
+	} // all leaders, tags are already zero
+	dst := make([]uint32, len(p.sparse)-saved)
+	in, extra = p.sparse, p.outside
+	at := 0
+	for _, d := range p.desc {
+		n, rest := nextCount(d, extra)
+		at += writeFrames(dst[at:], in[:n])
+		in, extra = in[n:], rest
+	}
+	if at != len(dst) {
+		panic("blockdot: frame size")
+	}
+	p.sparse = dst
+	return saved
+}

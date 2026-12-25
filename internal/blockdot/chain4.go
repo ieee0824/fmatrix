@@ -17,6 +17,23 @@ func PackChain4(src []int8, m, k int, refine, space bool) (*Patch4, error) {
 // A non-nil order requests cell voting with natural cuts. Tally while
 // the support mask is hot, before allocating either coefficient stream.
 func packChain4(src []int8, m, k int, refine, space bool, order *cellOrder) (*Patch4, error) {
+	a, err := allocateChain4(src, m, k, refine, space, order, nil)
+	if err != nil || a.stride == 0 {
+		return a, err
+	}
+	g := len(a.desc) / m
+	if order != nil && len(order.codes) != 0 {
+		order.emitChain(a, src, g)
+	} else {
+		a.writeChain(src, g)
+	}
+	return a, nil
+}
+
+// Keep the allocation step independent of emission. The relative-offset
+// experiment requests the number of saved words while each mask is live.
+// Ordinary chains and cell pairing use the same cut and allocation rules.
+func allocateChain4(src []int8, m, k int, refine, space bool, order *cellOrder, savedWords *int) (*Patch4, error) {
 	if !validShared(src, m, k) || !panelShape(m, k) || m > (math.MaxInt/4-k-1)/(k+32) {
 		return nil, ErrShape
 	}
@@ -52,6 +69,9 @@ func packChain4(src []int8, m, k int, refine, space bool, order *cellOrder) (*Pa
 				panic("blockdot: invalid mask")
 			}
 			sparse += q.Exceptions
+			if savedWords != nil && q.Exceptions >= 5 {
+				*savedWords += countFrameGroups(&mask, q.Ranges, width)
+			}
 			if order != nil && q.Exceptions != 0 {
 				if hist == nil {
 					hist = make(cellVotes, (k+3)/4)
@@ -96,13 +116,11 @@ func packChain4(src []int8, m, k int, refine, space bool, order *cellOrder) (*Pa
 		*order, saved = hist.choose()
 		sparse -= saved
 	}
+	if savedWords != nil {
+		sparse -= *savedWords
+	}
 	a.sparse = make([]uint32, sparse)
 	a.dense = make([]int8, dense)
-	if order != nil && len(order.codes) != 0 {
-		order.emitChain(a, src, g)
-	} else {
-		a.writeChain(src, g)
-	}
 	return a, nil
 }
 
