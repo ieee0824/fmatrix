@@ -113,6 +113,20 @@ audit_summary cover_report --zip $verify
 audit_summary cover_report --votes $verify
 audit_summary half_report $verify
 audit_summary cell_report $verify
+audit_summary pairs_report $verify
+for step in direct aligned one single; do
+    audit_summary pairs_report --dir "results/chain-pairs-$step" $verify
+done
+for step in tiny tiny-aligned tiny-one tiny-single; do
+    audit_summary pairs_report --tiny --dir "results/chain-pairs-$step" $verify
+done
+audit_summary pairs_delta
+audit_summary one_cell
+audit_summary one_cell --target single
+audit_summary octet_report $verify
+audit_summary frame_report $verify
+audit_summary frame_report --dir results/chain-frames-direct $verify
+audit_summary frame_packing
 if [ -n "$verify" ]; then
     audit_summary chain_ablation --dir results/chain-stream
 fi

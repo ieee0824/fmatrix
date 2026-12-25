@@ -169,3 +169,52 @@ python3 -B tools/armprobe/cells.py >build/chain-cells/unified.csv
 cmp build/chain-cells/unified.csv results/chain-cells/unified.csv
 python3 -B tools/armprobe/cell_report.py --check --verify-inputs
 ```
+
+## 右の整列、固定長の位置、相対位置
+
+[公開APIの費用](../../results/chain-pairs-aligned/README.md)・[位置を12ビットに固定した場合](../../results/chain-octets/README.md)・[基準位置から1バイトの範囲で束ねる場合](../../results/chain-frames/README.md)
+
+以下の4方式の比較はいずれも1 vCPUの `raspi0` で実行した。各系列を2回起動して実行順を逆にし、仮想時計の設定も変える。全出力、左右の保持量と作業領域、計数値を突き合わせる。計測用のゲストが1回の起動で処理するのは1系列である。系列を足した件数を1巡として記録している。
+
+| flags の反転ビットを除いた値 | 試験 | 測る処理 |
+|---:|---|---|
+| 256 | `local_pairs.py` | 左の準備、右の整形を含む1積。Dense、CSR、LocalChain、LocalPairs |
+| 512 | `octets.py` | 左の準備、右の整形を含む積、右を再利用する積。元の語の4・8件展開、16・12ビットの位置 |
+| 1024 | `frames.py` | 同じ3区間。元の語の8件展開、12ビットの位置、相対位置の4・8件展開 |
+
+固定した版ごとにソースを別の場所へ取り出す。公開データはこのページの手順で `build` に準備する。下の例はリポジトリ直下で新しい作業ディレクトリを作り、計測したCSVをそのまま保存する。別のGoやQEMUを使った場合には命令数などが変わり得る。
+
+```sh
+set -e
+root="$PWD"
+mkdir -p build
+work=$(mktemp -d "$root/build/replay-XXXXXX")
+measure_at() {
+    version=$1
+    folder=$2
+    driver=$3
+    shift 3
+    mkdir -p "$work/$folder/build"
+    git archive "$version" -- '*.go' '*.s' '*.h' '*.c' '*.py' '*.json' go.mod go.sum | tar -x -C "$work/$folder"
+    for f in t10k-images-idx3-ubyte.gz kr-vs-kp.data; do
+        ln -s "$root/build/$f" "$work/$folder/build/$f"
+    done
+    (cd "$work/$folder" && python3 -B "tools/armprobe/$driver.py" "$@") >"$work/$folder/unified.csv"
+    cmp "$work/$folder/unified.csv" "results/chain-$folder/unified.csv"
+}
+measure_at dcdd51a pairs local_pairs
+measure_at 041d407 pairs-direct local_pairs
+measure_at 041d407 pairs-tiny local_pairs tiny
+measure_at 8751998 pairs-aligned local_pairs
+measure_at 8751998 pairs-tiny-aligned local_pairs tiny
+measure_at 773b78e pairs-one local_pairs
+measure_at 773b78e pairs-tiny-one local_pairs tiny
+measure_at 77bd103 pairs-single local_pairs
+measure_at 77bd103 pairs-tiny-single local_pairs tiny
+measure_at b670bb7 octets octets
+measure_at 4ea21ef frames frames
+measure_at 14d4b52 frames-direct frames
+sh tools/armprobe/check.sh --verify-inputs
+```
+
+`pairs_delta.py` は最初に左の準備だけを変え、次に右の整列だけを変えた差を計算する。`one_cell.py` は小さい条件を別に比較する。`octet_report.py` と `frame_report.py` は1組当たりの命令と読み書きの差も検算する。`frame_packing.py` は圧縮後の語と積のカウンタを照合し、準備中に確保した累計を比較する。上の最後のコマンドは記録済みの生データと入力データからの照合だけを行い、QEMUを再起動しない。
