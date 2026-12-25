@@ -36,7 +36,7 @@ func (q *Octets4) Mul4(dst []int32, b []int8, w []uint32) error {
 		return nil
 	}
 	zipRight4(b, w[:q.WorkLen4()])
-	functions := [...]dotKernel{dotZipWords4, dotZipLong4, dotZipIndex16x4, dotZipIndex12x4, dotZipFrameFour, dotZipFrameEight, dotZipSplit12, dotZipBase8}
+	functions := [...]dotKernel{dotZipWords4, dotZipLong4, dotZipIndex16x4, dotZipIndex12x4, dotZipFrameFour, dotZipFrameEight, dotZipSplit12, dotZipBase8, dotZipBase8}
 	functions[q.mode](&w[0], &dst[0], &p.desc[0], unsafe.SliceData(p.sparse), unsafe.SliceData(p.dense),
 		unsafe.SliceData(p.outside), p.m, len(p.desc)/p.m)
 	return nil

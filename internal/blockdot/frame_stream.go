@@ -67,6 +67,13 @@ func (a *Patch4) writeFrameStream(src []int8, segments, mode int) {
 			part, _ := a.segment(row, h)
 			width := naturalSlots(len(part))
 			if d&denseFlag == 0 {
+				if d&rearrange != 0 {
+					d &^= rearrange
+					a.desc[i*segments+h] = d
+					out.beginOctets(d)
+					out.writeRight(part, out.rightMask(part))
+					continue
+				}
 				if mode >= Split12 {
 					out.beginOctets(d)
 				}
@@ -75,7 +82,12 @@ func (a *Patch4) writeFrameStream(src []int8, segments, mode int) {
 				continue
 			}
 			mixed := d&mixedFlag != 0
+			var right *slotMask
 			if mixed {
+				if ext[0]&rearrange != 0 {
+					ext[0] &^= rearrange
+					right = out.rightMask(part)
+				}
 				if mode >= Split12 {
 					out.beginOctets(ext[0])
 				}
@@ -83,11 +95,14 @@ func (a *Patch4) writeFrameStream(src []int8, segments, mode int) {
 			}
 			prev, first := 0, int((d&positionMask)>>16)
 			for {
-				if mixed {
+				if mixed && right == nil {
 					out.gap(part, prev, first)
 				}
 				n := int(uint16(d)) + int(d&1)
 				prev = first + n
+				if right != nil {
+					excludeDense(right, first, prev)
+				}
 				copy(dense[:2*n], part[2*first:min(2*prev, len(part))])
 				dense = dense[2*n:]
 				if d&1 == 0 {
@@ -96,7 +111,9 @@ func (a *Patch4) writeFrameStream(src []int8, segments, mode int) {
 				d, ext = ext[0], ext[1:]
 				first = prev + int(d>>panelPairShift)
 			}
-			if mixed {
+			if right != nil {
+				out.writeRight(part, right)
+			} else if mixed {
 				out.gap(part, prev, width)
 				out.drain(1)
 			}

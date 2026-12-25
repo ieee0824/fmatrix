@@ -79,7 +79,7 @@ func baseLength(mask *slotMask, ranges []rowspan.Run, width, n int) (uint32, int
 func (buf *frameBuffer) beginOctets(count uint32) {
 	n, g := int(count&65535), int(count>>16)
 	width := 7
-	if buf.mode == Base8 {
+	if buf.mode >= Base8 {
 		width = 6
 	}
 	buf.fast, buf.out = buf.out[:width*g], buf.out[width*g:]
@@ -113,7 +113,7 @@ func (buf *frameBuffer) emitOctets(final bool) {
 	pending := buf.input[248:]
 	for len(src) >= 8 || final && len(src) > 0 {
 		if len(src) >= 8 && canBase(src[0]>>20, src[1]>>20, src[3]>>20, src[7]>>20) {
-			buf.fast = putOctet(buf.fast, src, buf.mode == Base8)
+			buf.fast = putOctet(buf.fast, src, buf.mode >= Base8)
 			src = src[8:]
 		} else {
 			pending[buf.pending] = src[0]
