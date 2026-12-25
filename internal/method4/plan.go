@@ -95,6 +95,11 @@ var PriceNames = [...]string{
 
 const PriceGuestCount = 17
 
+var ScreenNames = [...]string{
+	"prune-256", "share-256", "prune-a32", "share-a32",
+	"prune-choice", "share-choice", "share-cert",
+}
+
 var LatticeNames = [...]string{
 	"lattice-cut", "cut-dp256", "lattice-cut-sorted", "cut-sorted",
 	"lattice-store", "share-256", "lattice-sorted", "share-sorted",
@@ -196,6 +201,25 @@ func Prepare(name string, a []int8, m, k int) (Plan, error) {
 		}
 		if p != nil {
 			return p, nil
+		}
+		return Prepare("csr", a, m, k)
+	case "prune-256", "prune-a32":
+		r := blockdot.Share256
+		if name == "prune-a32" {
+			r = blockdot.ShareA32
+		}
+		if p := blockdot.TryPrunedShare4(a, m, k, r); p != nil {
+			return p, nil
+		}
+		return Prepare("csr", a, m, k)
+	case "prune-choice":
+		if p, _ := blockdot.PickPrunedShare4(a, m, k); p != nil {
+			return p, nil
+		}
+		return Prepare("csr", a, m, k)
+	case "share-cert":
+		if d := blockdot.CertifyShare4(a, m, k); d != nil {
+			return d.Plan, nil
 		}
 		return Prepare("csr", a, m, k)
 	case "share-choice":
