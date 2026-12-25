@@ -13,6 +13,9 @@ cc,pc,probe,require = c.h.cc,c.h.pc,c.probe,c.require
 CONTROLS = cc.TOTALS | cc.ZIP | cc.VOTES
 SIZES = ((130,4),(131,7),(8195,4),(16410,4))
 TYPES = ("ac","ab","ad","per16","per4")
+SMALL = tuple((k,4) for k in (2,3,4,5,7,8,9,12,13,15,16,17,20,24,32,48,64,96,128))
+SMALL_TYPES = ("ac","ab")
+TINY = {"tiny":len(SMALL)*len(SMALL_TYPES)*4}
 SUITES = CONTROLS | {"ragged":len(TYPES)*len(SIZES)*4}
 NAMES = ("dense","csr","local-chain","local-pairs")
 KINDS = (0,1,cc.NAMES.index("local-chain"),len(cc.NAMES))
@@ -22,12 +25,13 @@ INFO = ("retained_B","records","dense_pairs","dense_segments","right_B","table_B
 PHASES = ("left","fresh")
 
 
-def ragged():
+def ragged(tiny=False):
     """Force all three codes through both indexed and dense rows."""
-    for k,n in SIZES:
+    label = "tiny" if tiny else "ragged"
+    for k,n in SMALL if tiny else SIZES:
         m = 9
         b = [(101*i)%256-128 for i in range(k*n)]
-        for kind in TYPES:
+        for kind in SMALL_TYPES if tiny else TYPES:
             a = [0]*(m*k)
             for i in range((k+3)//4):
                 j = dict(ac=2,ab=1,ad=3,per16=1+2*(i//4%2),per4=1+2*(i%2))[kind]
@@ -38,12 +42,12 @@ def ragged():
             for j in range(k):
                 a[8*k+j] = ((7*j+141)%256-128)|1
             for offset in range(4):
-                yield pc.Problem(f"ragged-{k}-{kind}-{offset}",m,k,n,a,b),offset
+                yield pc.Problem(f"{label}-{k}-{kind}-{offset}",m,k,n,a,b),offset
 
 
 def series(suite):
     data,cases = bytearray(32),[]
-    inputs = ragged() if suite=="ragged" else ((p,0) for p in cc.problems(suite))
+    inputs = ragged(suite=="tiny") if suite in ("ragged","tiny") else ((p,0) for p in cc.problems(suite))
     for p,offset in inputs:
         frame,x,y = pc.frame(p)
         if offset:
@@ -56,7 +60,7 @@ def series(suite):
         data.extend(frame)
         cases.append(dict(suite=suite,case=p.case,m=p.m,k=p.k,n=p.n,
                           nnz=sum(v!=0 for v in p.a),inputs=x,answer=y,b_skew=offset))
-    require(len(data)<=96<<20 and len(cases)==SUITES[suite],"invalid pair study")
+    require(len(data)<=96<<20 and len(cases)==(SUITES|TINY)[suite],"invalid pair study")
     struct.pack_into("<4I",data,0,pc.MAGIC,len(data),len(cases),256)
     return data,cases
 
