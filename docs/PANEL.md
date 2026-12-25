@@ -44,10 +44,13 @@ $m,k,n$ は正、$k\le131071$、左と右は `int8`、答えは `int32`。最悪
 | `LocalChain`、`LocalChainBytes` | 元の列順で区間を何本でも使い、例外を1列にまとめる | `LocalOps` と同じ |
 | `SharedChain`、`SharedChainBytes` | 列の組を共有してから本数の制限を外す | `SharedOps` と同じ |
 | `LocalCover` | 元の列順のまま全ての非ゼロを密区間で覆う | `LocalOps` と同じ |
+| `LocalPairs` | `LocalChain` の区間を残し、4列内の組み合わせを保持量で選ぶ | `LocalOps` と同じ |
 
 ARM64で符号付き8ビットの内積命令 `SDOT` が使える場合、`Dense` と `Local` で始まる全方式の表が上記の半分、補った幅の4倍 Bになる。`CSR` は表を持たず、4つの位置にある右行列の値をベクトルレジスタで並べ替える。空の表を省略する方式もある。実際に確保する長さは常に `Sizes` や `TableLen` から取得する。`-tags purego` で移植版を使える。
 
 非ゼロのない左行列は `Dense` を除き右表を省く。`Wide` では積の内部で位置をもう一度シフトする。その分、幅の大きな入力で区間の端を減らせる。[位置の比較](../results/panel4-offsets/README.md)と[左の格納処理](../results/panel4-fused/README.md)を参照。
+
+[`LocalPairs` の選択式](CELL_PAIRS.md)では、対応を記録する費用まで含めて左の保持量が `LocalChain` 以下になる。上の例の `panel.LocalOps` を `panel.LocalPairs` に変えると使える。`p.Storage().OrderBytes` は対応の選択に使ったバイト数で、`p.Storage().Bytes` に含まれる。0なら既定順を使っている。準備で一時的に使う量は別で、実行時間の最小化は保証しない。
 
 ## 右表は何を共有するか
 
