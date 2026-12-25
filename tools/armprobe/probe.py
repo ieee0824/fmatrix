@@ -18,6 +18,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 HEADER = 0x31504d46
 OK = 0x314b4f51
+ENTRIES = tuple(f"jump{i}" for i in range(8))
 DETAIL = ("bcc", "taken", "flips", "model_mispredict",
           "arena_read_B", "arena_rmiss", "work_read_B", "work_rmiss")
 # The overlay applies only to the guest build. It redirects non-empty
@@ -106,7 +107,7 @@ def validate(rows):
         raise ValueError("no Go product")
 
 
-def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3, detail=False):
+def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3, detail=False, entries=None):
     start, end = markers[:2]
     stats = out / (name + ".csv")
     args = ["qemu-system-arm", "-M", "raspi0", "-accel", "tcg,thread=single",
@@ -118,6 +119,8 @@ def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3, d
         args[-1] += f",pause={markers[2]:x},resume={markers[3]:x}"
     if detail:
         args[-1] += ",detail=1"
+    if entries:
+        args[-1] += f",entries={entries[0]:x}:{entries[1]:x}"
     if payload is not None:
         args += ["-device", f"loader,file={payload},addr=0x06000000,force-raw=on"]
     with (out / (name+".log")).open("wb") as log, subprocess.Popen(
@@ -152,6 +155,10 @@ def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3, d
                 proc.wait()
     with stats.open(newline="") as fh:
         rows = [{k: int(v) for k, v in row.items()} for row in csv.DictReader(fh)]
+    if entries:
+        extra = [{k:r.pop(k) for k in ENTRIES} for r in rows]
+        if any(any(r.values()) for r in extra[:4]):
+            raise ValueError("indirect jump in calibration")
     if detail:
         if any(tuple(r)[-len(DETAIL):] != DETAIL for r in rows):
             raise ValueError("missing branch counters")
@@ -160,6 +167,9 @@ def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3, d
             raise AssertionError("unexpected extended calibration")
     else:
         validate(rows)
+    if entries:
+        for r, histogram in zip(rows[4:], extra[4:], strict=True):
+            r.update(histogram)
     return rows
 
 

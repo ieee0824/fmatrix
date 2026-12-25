@@ -19,6 +19,11 @@ static bool active, suspended;
 static uint64_t saved;
 static bool detail;
 
+// Optional watched A32 ADD-to-PC instructions. Only the linked sites
+// supplied by the entry experiment are watched, never ordinary B<cond>.
+static uint32_t direct_words_pc, direct_walk_pc, next_entry;
+static uint64_t targets[8];
+
 // Optional A32-only counters. The experiment uses a single vCPU and
 // executable guest addresses below the stack at 8 MiB. An entry per
 // static instruction avoids branch aliasing in the illustrative model.
@@ -36,6 +41,17 @@ static void dispatch(unsigned cpu, void *data) {
     if (!active) return;
     uintptr_t key = (uintptr_t)data;
     uint32_t pc = key & ~3u;
+    if (direct_words_pc) {
+        if (next_entry) {
+            // 9 A32 instructions per slot. Reject any jump inside one.
+            uint32_t distance = pc - next_entry;
+            if (distance >= 8*36 || distance % 36) abort();
+            ++targets[distance/36];
+            next_entry = 0;
+        }
+        if (pc == direct_words_pc) next_entry = pc + 12;
+        if (pc == direct_walk_pc) next_entry = pc + 8;
+    }
     if (pending) {
         uint32_t *slot = &history[pending/4];
         bool taken = pc != pending + 4;
@@ -135,13 +151,14 @@ static void marker(unsigned cpu, void *begin) {
         if (detail) {
             if (++epoch >= (1u << 29)) abort();
             memset(&d, 0, sizeof d);
+            if (direct_words_pc) memset(targets, 0, sizeof targets);
         }
         memset(cache, 0, sizeof cache);
         memset(&t, 0, sizeof t);
         qemu_plugin_u64_set(instructions, cpu, 0);
         active = true;
     } else {
-        if (!active || pending) abort();
+        if (!active || pending || next_entry) abort();
         active = false;
         uint64_t resident_dirty = 0;
         for (size_t s = 0; s < SETS; ++s)
@@ -159,6 +176,9 @@ static void marker(unsigned cpu, void *begin) {
             for (size_t i = 0; i < sizeof(extra)/sizeof(*extra); ++i)
                 fprintf(output, ",%" PRIu64, extra[i]);
         }
+        if (direct_words_pc)
+            for (size_t i = 0; i < 8; ++i)
+                fprintf(output, ",%" PRIu64, targets[i]);
         fputc('\n', output);
         fflush(output);
     }
@@ -216,10 +236,16 @@ static void translate(struct qemu_plugin_tb *tb, void *data) {
 QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id,
                                             const qemu_info_t *info,
                                             int argc, char **argv) {
+    if (argc && !strncmp(argv[argc-1], "entries=", 8)) {
+        if (sscanf(argv[argc-1]+8, "%" SCNx32 ":%" SCNx32, &direct_words_pc, &direct_walk_pc) != 2 ||
+            !direct_words_pc || !direct_walk_pc || direct_walk_pc == direct_words_pc) return -1;
+        --argc;
+    }
     if (argc && !strcmp(argv[argc-1], "detail=1")) {
         detail = true;
         --argc;
     }
+    if (direct_words_pc && !detail) return -1;
     if ((argc != 3 && argc != 5) || !info->system_emulation || info->system.smp_vcpus != 1 ||
         strcmp(info->target_name, "arm") != 0) return -1;
     if (strncmp(argv[0], "start=", 6) || strncmp(argv[1], "end=", 4) ||
@@ -241,6 +267,8 @@ QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id,
           "dst_read_B,dst_write_B,l1_rmiss,l1_wmiss,l1_dirty_evictions,l1_dirty_end", output);
     if (detail)
         fputs(",bcc,taken,flips,model_mispredict,arena_read_B,arena_rmiss,work_read_B,work_rmiss", output);
+    if (direct_words_pc)
+        for (int i = 0; i < 8; ++i) fprintf(output, ",jump%d", i);
     fputc('\n', output);
     instructions = qemu_plugin_scoreboard_u64(qemu_plugin_scoreboard_new(sizeof(uint64_t)));
     qemu_plugin_register_vcpu_tb_trans_cb(id, translate, NULL);

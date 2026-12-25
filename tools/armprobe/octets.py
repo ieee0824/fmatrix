@@ -41,7 +41,7 @@ def series(suite):
     return data,meta
 
 
-def run(out,markers,suite,data,cases,reverse,timeout,*,names=NAMES,info=INFO,flag=512):
+def run(out,markers,suite,data,cases,reverse,timeout,*,names=NAMES,info=INFO,flag=512,entries=None):
     label = f"octets-{flag}-{suite}-{int(reverse)}"
     path = out/(label+".bin")
     struct.pack_into("<I",data,12,flag+int(reverse))
@@ -64,7 +64,7 @@ def run(out,markers,suite,data,cases,reverse,timeout,*,names=NAMES,info=INFO,fla
                             actual,want = read(2)
                             raise ValueError(f"{case} {method} {phase} output {err-1}: {actual} != {want}")
                     rows.append(dict(**meta,method=method,phase=phase,**fields))
-    traces = probe.boot(out,markers,label,path,receive,timeout,shift=7 if reverse else 3,detail=True)
+    traces = probe.boot(out,markers,label,path,receive,timeout,shift=7 if reverse else 3,detail=True,entries=entries)
     probe.validate_branches(traces[3])
     for r,c in zip(rows,traces[4:],strict=True):
         h.counts(c)
@@ -80,6 +80,8 @@ def main(suites=SUITES,generate=series,**options):
     ap.add_argument("--timeout",type=float,default=1800)
     args = ap.parse_args()
     out,markers = probe.build()
+    if "audit" in options:
+        options["entries"] = options.pop("audit")(out/"bench.elf")
     writer = None
     for s in args.suites or suites:
         data,cases = generate(s)
