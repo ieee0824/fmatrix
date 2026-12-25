@@ -55,14 +55,14 @@ class FollowUp(unittest.TestCase):
             for job in nt.schedule(refs, mode):
                 self.assertNotIn(job["order_seed"], seeds)
                 seeds.add(job["order_seed"])
-            if mode != "contest":
-                for native in (False, True):
-                    pairs = sc.comparisons(mode, native)
-                    self.assertEqual(len(set(pairs)), len(pairs))
-                    for trial, ref in pairs:
-                        self.assertIn(trial, sc.names(mode, native))
-                        self.assertIn(ref, sc.names(mode, native))
-                        self.assertNotEqual(trial, ref)
+            for native in (False, True):
+                pairs = nt.comparisons(mode, native)
+                methods = nt.names(mode, native)
+                self.assertEqual(len(set(pairs)), len(pairs))
+                for trial, ref in pairs:
+                    self.assertIn(trial, methods)
+                    self.assertIn(ref, methods)
+                    self.assertNotEqual(trial, ref)
 
 
 if __name__ == "__main__":

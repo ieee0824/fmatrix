@@ -25,10 +25,20 @@ HEADER = ("start pair pass position method reps wall_ns cpu_ns probe_reps pre_ns
           "case mode order_seed m k n products inputs answer left_B work_B groups cap goarch").split()
 
 
-def names(mode):
+def names(mode, native=True):
     if mode == "raw":
-        return rc.raw.NAMES+rc.EXTRA
-    return cm.NAMES if mode == "contest" else sc.names(mode, True)
+        return rc.raw.NAMES+(rc.EXTRA if native else ())
+    if mode == "contest":
+        return cm.NAMES if native else cm.contest.NAMES
+    return sc.names(mode, native)
+
+
+def comparisons(mode, native=True):
+    if mode == "raw":
+        return rc.comparisons(native)
+    if mode == "contest":
+        return cm.comparisons(native)
+    return sc.comparisons(mode, native)
 
 
 def archive(mode, write=False):

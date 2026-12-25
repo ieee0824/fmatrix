@@ -129,8 +129,7 @@ def summarize(cases, refs, names, pairs, cohort=cm.cohort):
 
 def render(folder, mode="contest"):
     refs = bench.archive(mode)
-    pairs = rc.comparisons(True) if mode == "raw" else (
-        cm.comparisons(True) if mode == "contest" else sc.comparisons(mode, True))
+    pairs = bench.comparisons(mode)
     return summarize(load(folder, refs, mode), refs, bench.names(mode), pairs, sc.cohort)
 
 

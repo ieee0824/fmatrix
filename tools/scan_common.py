@@ -40,6 +40,7 @@ def archive(mode, write=False):
 
 
 def names(mode, native):
+    require(mode in ("scans", "rebase"), "bad follow-up methods")
     return (scans.NAMES if mode == "scans" else scans.REBASE)+(("csr3",) if native else ())
 
 
@@ -54,6 +55,7 @@ def cohort(s):
 
 
 def comparisons(mode, native=False):
+    require(mode in ("scans", "rebase"), "bad follow-up controls")
     old = ("right-paired-8", "dense", "csr") + (("csr3",) if native else ())
     if mode == "rebase":
         return [("route-rebase", "route-compact")]+[(a, b) for b in old
