@@ -78,6 +78,28 @@ TEXT ·octetIndex16(SB),NOSPLIT,$32-32
     ADD $28,R1
 TEXT ·octetIndex12(SB),NOSPLIT,$32-32
 #include "stream_rows_arm.h"
+
+#define PREFIX8 OCTET8
+TEXT ·octetSplit12(SB),NOSPLIT,$32-32
+#include "stream_rows_arm.h"
+#undef PREFIX8
+
+// A common row address in R0. All absolute and relative fields stay
+// in their own word; the two interior seven-bit masks are ARM immediates.
+// Read only naturally aligned bytes, halfwords and words.
+#define RELBYTE(off) \
+    MOVBU off(R1),R12; ADD R12<<4,R0,R12
+#define PREFIX8 \
+    LOW(16); MOVW R12,R0; APPLY(0); \
+    MOVBU 19(R1),R12; BIC $3,R12; ADD R12<<2,R0,R12; APPLY(2); \
+    MOVW 16(R1),R12; AND $0x03f80000,R12; ADD R12>>15,R0,R12; APPLY(4); \
+    MOVW 16(R1),R12; AND $0x0007f000,R12; ADD R12>>8,R0,R12; APPLY(6); \
+    RELBYTE(20); APPLY(8); RELBYTE(21); APPLY(10); \
+    RELBYTE(22); APPLY(12); RELBYTE(23); APPLY(14); \
+    ADD $24,R1; MOVW base-28(SP),R0
+TEXT ·octetBase8(SB),NOSPLIT,$32-32
+#include "stream_rows_arm.h"
+#undef PREFIX8
 #undef OCTET8
 
 #include "frame_groups_arm.h"

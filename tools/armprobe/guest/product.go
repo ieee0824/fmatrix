@@ -17,7 +17,7 @@ const pairStudy = 256
 
 func products(h []uint32) bool {
 	flags := h[3] &^ 1
-	if h[1] < 32 || h[1] > wire.MaxInput || (flags != 0 && flags != 2 && flags != 6 && flags != 10 && flags != 26 && flags != 58 && flags != 64 && flags != 128 && flags != pairStudy && flags != 512 && flags != 1024) {
+	if h[1] < 32 || h[1] > wire.MaxInput || (flags != 0 && flags != 2 && flags != 6 && flags != 10 && flags != 26 && flags != 58 && flags != 64 && flags != 128 && flags != pairStudy && flags != 512 && flags != 1024 && flags != 2048) {
 		return false
 	}
 	calibrateBranches()
@@ -66,8 +66,8 @@ func products(h []uint32) bool {
 			pos += uintptr(size)
 			continue
 		}
-		if flags == 512 || flags == 1024 {
-			if n != 4 || off != 0 || !octetProduct(a, b, want, m, k, h[3]&1 != 0, flags == 1024) {
+		if flags == 512 || flags == 1024 || flags == 2048 {
+			if n != 4 || off != 0 || !octetProduct(a, b, want, m, k, h[3]&1 != 0, flags) {
 				return false
 			}
 			pos += uintptr(size)

@@ -135,3 +135,26 @@ func (buf *frameBuffer) emitOctets(final bool) {
 		}
 	}
 }
+
+// OctetCounts reconstructs segment counts after preparation, outside
+// the measured parts. In the two unsplit controls, prefix counts are zero.
+func (q *Octets4) OctetCounts() (sections, octets, prefix, only int) {
+	extra := q.p.outside
+	for _, d := range q.p.desc {
+		n, rest := nextCount(d, extra)
+		extra = rest
+		if n == 0 {
+			continue
+		}
+		sections++
+		if q.mode >= Split12 && n>>16 > 0 {
+			prefix++
+			if n&65535 == 0 {
+				only++
+			}
+			n = 8*(n>>16) + (n & 65535)
+		}
+		octets += n / 8
+	}
+	return
+}

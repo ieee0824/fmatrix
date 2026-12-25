@@ -39,6 +39,18 @@ positions:
 #include "frame_loop_arm.h"
 #else
 #ifdef OCTET8
+#ifdef PREFIX8
+    // R2 holds a count in octets above a count in residual records.
+    SUB.S $65536,R2
+    BLT suffix
+prefix:
+    PREFIX8
+    SUB.S $65536,R2
+    BGE prefix
+suffix:
+    ADD.S $65536,R2
+    BEQ seen
+#endif
     SUB.S $8, R2
     BLT check4
 many8:
