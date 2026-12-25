@@ -92,3 +92,26 @@ class Native(unittest.TestCase):
                 self.assertEqual(old["nnz"],twin["nnz"])
                 self.assertEqual(archive[name]["local-cover"]["retained_B"],
                                  archive[name+"-shuffle"]["local-cover"]["retained_B"])
+
+    def test_cell_preflight(self):
+        data = cn.cell_reference()
+        for case in cn.archive("cells"):
+            def line(method):
+                r = cn.cell_record(data,case,method)
+                return " ".join(map(str,[method,r["groups"],r["retained_B"],
+                                        int(r["work_B"])//2,r["codes"]]))
+            lines = [line(t) for t in cn.CELLS[3:]]
+            cn.check_cells(lines,data,case)
+            for changed in (lines[:-1],lines[:-1]+[lines[-1]+"1"],list(reversed(lines))):
+                with self.assertRaises(ValueError):
+                    cn.check_cells(changed,data,case)
+
+    def test_cell_data(self):
+        folder = cn.OUT/"cells"
+        with (folder/"groups.csv").open() as f:
+            groups = list(csv.DictReader(f))
+        main = [r for r in groups if r["suite"]=="vote-high" and
+                r["method"]=="vote-4" and r["reference"]=="zip-four"]
+        self.assertEqual(len(main),1)
+        self.assertEqual((int(main[0]["cases"]),int(main[0]["total_pairs"])),(8,576))
+        self.assertEqual({r["method"] for r in groups}|{r["reference"] for r in groups},set(cn.CELLS))
