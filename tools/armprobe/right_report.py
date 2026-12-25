@@ -24,7 +24,7 @@ def extra_cases():
             _, inputs, answer = s.pc.frame(p)
             total = Counter()
             for cells, step in chains.pieces(p, False):
-                # All other plans are compiled independently of Go's
+                # Check the added inputs independently of Go's
                 # prefix DP by the pre-existing suffix tiling oracle.
                 _, size, h, d, e = chains.solve(cells, step)
                 total.update(retained_B=4+size, records=e, dense_pairs=8*d,

@@ -182,6 +182,9 @@ python3 -B tools/armprobe/cell_report.py --check --verify-inputs
 | 512 | `octets.py` | 左の準備、右の整形を含む積、右を再利用する積。元の語の4・8件展開、16・12ビットの位置 |
 | 1024 | `frames.py` | 同じ3区間。元の語の8件展開、12ビットの位置、相対位置の4・8件展開 |
 | 2048 | `base8.py` | 同じ3区間。12ビット、相対位置の8件展開、2つの12ビット列、前半の位置を8件64ビットにする版 |
+| 4096 | [rightmost.py](rightmost.py) | 同じ3区間。元の語、固定8件、係数を交互にした版、連続の制約を外した版 |
+
+[離れた8件の検証](../../results/chain-rightmost/README.md)と入力の再生成では `python3 -B tools/armprobe/right_corpus.py --download` を事前に実行する。原ファイル4件を `build/rightmost-inputs` に置き、読み込む前にSHA-256を検査する。入力を使わない通常の `sh tools/armprobe/check.sh` には不要。
 
 固定した版ごとにソースを別の場所へ取り出す。公開データはこのページの手順で `build` に準備する。下の例はリポジトリ直下で新しい作業ディレクトリを作り、計測したCSVをそのまま保存する。別のGoやQEMUを使った場合には命令数などが変わり得る。
 
@@ -200,6 +203,9 @@ measure_at() {
     for f in t10k-images-idx3-ubyte.gz kr-vs-kp.data; do
         ln -s "$root/build/$f" "$work/$folder/build/$f"
     done
+    if [ "$driver" = rightmost ]; then
+        ln -s "$root/build/rightmost-inputs" "$work/$folder/build/rightmost-inputs"
+    fi
     (cd "$work/$folder" && python3 -B "tools/armprobe/$driver.py" "$@") >"$work/$folder/unified.csv"
     cmp "$work/$folder/unified.csv" "results/chain-$folder/unified.csv"
 }
@@ -216,6 +222,7 @@ measure_at b670bb7 octets octets
 measure_at 4ea21ef frames frames
 measure_at 14d4b52 frames-direct frames
 measure_at 6c0754c base8 base8
+measure_at ff3f6b6 rightmost rightmost
 sh tools/armprobe/check.sh --verify-inputs
 ```
 

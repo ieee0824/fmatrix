@@ -7,7 +7,9 @@ cd "$(dirname "$0")/../.."
 verify=
 if [ "$#" -eq 1 ] && [ "$1" = --verify-inputs ]; then
     verify=--verify-inputs
-    for file in build/t10k-images-idx3-ubyte.gz build/kr-vs-kp.data build/tworange-networkx-3.5.txt; do
+    for file in build/t10k-images-idx3-ubyte.gz build/kr-vs-kp.data build/tworange-networkx-3.5.txt \
+        build/rightmost-inputs/lock_700.tar.gz build/rightmost-inputs/can_1072.tar.gz \
+        build/rightmost-inputs/email-Eu-core.txt.gz build/rightmost-inputs/soc-sign-bitcoinalpha.csv.gz; do
         if [ ! -f "$file" ]; then
             printf 'Missing %s. See tools/armprobe/README.md.\n' "$file" >&2
             exit 1

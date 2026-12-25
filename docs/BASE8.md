@@ -50,4 +50,6 @@
 
 [測定前の条件](../experiments/2026-12-25-base8.md)
 
+[連続の制約を外したときの最大組数](RIGHTMOST.md)と[同じ容量でのARMv6の命令数](../results/chain-rightmost/README.md)は後続の実験で調べた。
+
 [固定幅と異なる幅の使い分けを扱う先行研究](literature/BASE8.md)・[ARMv6のカウンタと形式ごとの差](../results/chain-base8/README.md)・[M2の実時間](../results/chain-native/README.md)
