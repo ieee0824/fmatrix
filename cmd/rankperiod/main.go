@@ -81,6 +81,21 @@ func main() {
 				log.Fatalf("wrong first gap for %v", d)
 			}
 			kind := classify(d)
+			if law, ok := rankpack.ChainGap(d); ok {
+				// The two proved continuations can be compared exactly on
+				// one common period after the machine's initial segment.
+				if c.Start != 0 || law.Period*uint64(c.Gain) != uint64(len(law.Rises)*c.Period) {
+					log.Fatalf("inconsistent periods for %v", d)
+				}
+				for t := uint64(0); t <= law.Period*uint64(c.Period); t++ {
+					if c.At(t) != law.At(t) {
+						log.Fatalf("chain mismatch at %d %v", t, d)
+					}
+				}
+				if kind == "machine" {
+					kind = "chain"
+				}
+			}
 			var rise []uint32
 			for t := 1; t <= c.Start+c.Period; t++ {
 				here := c.At(uint64(t))
@@ -91,7 +106,7 @@ func main() {
 					log.Fatalf("invalid increment %v", d)
 				}
 			}
-			if kind != "machine" {
+			if kind != "machine" && kind != "chain" {
 				// Both formulas are now periodic. Two periods also compare
 				// slope: the analytic formulas have exactly one rise per cycle.
 				after := c.Start + 2*c.Period + int(first.Width) + 1
