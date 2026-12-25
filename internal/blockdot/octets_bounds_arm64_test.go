@@ -34,7 +34,7 @@ func TestOctetReadBounds(t *testing.T) {
 				}
 				want := oracle4(a, b, m, k)
 				dst := zipBounded(t, make([]int32, m*4))
-				for mode := Words4; mode <= FrameEight; mode++ {
+				for mode := Words4; mode <= Base8; mode++ {
 					q, err := PackOctets4(a, m, k, mode)
 					if err != nil {
 						t.Fatal(err)
@@ -78,12 +78,16 @@ func TestFrameTerminalQuartets(t *testing.T) {
 			}
 			dst := zipBounded(t, make([]int32, 4))
 			want := oracle4(a, b, 1, k)
-			for _, mode := range []int{FrameFour, FrameEight} {
+			for _, mode := range []int{FrameFour, FrameEight, Split12, Base8} {
 				q, err := PackOctets4(a, 1, k, mode)
 				if err != nil {
 					t.Fatal(err)
 				}
-				if q.Records() != n || q.Groups() != n/61*15+max(0, n%61-1)/4 {
+				expected := n/61*15 + max(0, n%61-1)/4
+				if mode >= Split12 {
+					expected = n / 8
+				}
+				if q.Records() != n || q.Groups() != expected {
 					t.Fatal(n, q.Records(), q.Groups())
 				}
 				q.p.sparse = zipBounded(t, q.p.sparse)

@@ -14,6 +14,17 @@ TEXT ·dotZipIndex16x4(SB),NOSPLIT,$0-64
 TEXT ·dotZipIndex12x4(SB),NOSPLIT,$0-64
 #include "dot_rows_arm64.h"
 
+
+#define OCTET_PREFIX
+TEXT ·dotZipSplit12(SB),NOSPLIT,$0-64
+#include "dot_rows_arm64.h"
+
+#define TIGHT_PREFIX
+TEXT ·dotZipBase8(SB),NOSPLIT,$0-64
+#include "dot_rows_arm64.h"
+#undef TIGHT_PREFIX
+#undef OCTET_PREFIX
+
 #undef ZIP_12
 #undef ZIP_OCTETS
 #undef ZIP_WORDS

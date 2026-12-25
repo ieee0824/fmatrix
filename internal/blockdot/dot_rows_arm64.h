@@ -36,6 +36,9 @@ segment:
 	TBZ $30, R10, dense
 	MOVWU.P 4(R5), R11
 sparse:
+#ifdef OCTET_PREFIX
+#include "base8_loop_arm64.h"
+#endif
 #ifdef FRAME_ROWS
 #include "frame_loop_arm64.h"
 #else
