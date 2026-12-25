@@ -60,6 +60,39 @@ def program(folder, study, binaries=None):
     return value[:64]
 
 
+def check_rejected(folder):
+    """Reproduce the failure in the excluded first run. Never repair or pool it."""
+    rejected = folder/"rejected-clock"
+    for item in ("program.sha256", "plan.csv"):
+        require((folder/item).read_bytes() == (rejected/item).read_bytes(),
+                "raw retry changed executable or plan")
+    path = rejected/"raw.csv.gz"
+    require(hashlib.sha256(path.read_bytes()).hexdigest() ==
+            "56293338013a5acf744c9950f698c22ac03cc8a401a51ad8d64a53f2e7042489",
+            "changed rejected raw study")
+    with gzip.open(path, "rt", newline="") as f:
+        try:
+            summarize("raw", csv.DictReader(f), 105600)
+        except ValueError as error:
+            if str(error) != "overlapping batch times":
+                raise
+        else:
+            raise ValueError("expected the rejected clock overlap")
+    previous = end = None
+    overlaps = []
+    count = 0
+    with gzip.open(path, "rt", newline="") as f:
+        for count, row in enumerate(csv.DictReader(f), 1):
+            when = datetime.fromisoformat(row["start"])
+            if end is not None and when < end:
+                overlaps.append((count, previous, row["start"]))
+            previous = row["start"]
+            end = when+timedelta(microseconds=int(row["wall_ns"])//1000)
+    require(count == 105600 and overlaps == [
+        (51893, "2026-12-25T13:51:21.221119Z", "2026-12-25T13:51:21.178633Z")
+    ], "unexpected rejected clock intervals")
+
+
 def render(studies, binaries=None):
     with (cm.RESULTS/"chain-study-counts.csv").open() as f:
         counts = {r["study"]: int(r["batches"]) for r in csv.DictReader(f)}
@@ -88,6 +121,10 @@ def main():
     args = p.parse_args()
     modes = list(bench.SEEDS)
     modes.insert(modes.index("rebase")+1, REPLAY)
+    # The first raw study failed the timestamp check. Its complete,
+    # same-order retry ran last, after all other studies.
+    modes.append(modes.pop(modes.index("raw")))
+    check_rejected(cm.RESULTS/"chain-raw-native")
     data = render(modes, args.binaries)
     if args.check:
         require(OUT.read_text() == data, "batch intervals changed")
