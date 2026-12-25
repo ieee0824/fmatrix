@@ -253,7 +253,10 @@ func (p *Share4) MulGo4(dst []int32, b []int8, w []uint32) error {
 	if p == nil || !p.table.valid(dst, b, w) {
 		return ErrShape
 	}
-	q := &p.table
+	return applyShareGo(&p.table, p.direct, false, dst, b, w)
+}
+
+func applyShareGo(q *Cut4, direct []uint16, interleaved bool, dst []int32, b []int8, w []uint32) error {
 	q.makeSums(b, w)
 	var y [4]int32
 	at, u, out := 0, 0, 0
@@ -268,7 +271,11 @@ func (p *Share4) MulGo4(dst []int32, b []int8, w []uint32) error {
 			}
 		}
 		at += r
-		for _, j := range p.direct[u : u+a] {
+		if interleaved {
+			direct, u = q.refs, at
+			at += a
+		}
+		for _, j := range direct[u : u+a] {
 			flexAdd(&acc, 1, b[4*int(j):])
 		}
 		u += a
