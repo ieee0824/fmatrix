@@ -10,7 +10,7 @@ import (
 	"fmatrix/internal/roworder"
 )
 
-var Names = [...]string{"csr", "right-paired-8", "gather", "span", "replay", "fixed", "free"}
+var Names = [...]string{"csr", "right-paired-8", "gather", "span", "replay", "fixed", "free", "natural", "tuned"}
 
 type Restore interface{ Restore4([]int32, []int32) error }
 type Method struct {
@@ -46,7 +46,8 @@ func Prepare(a []int8, m, k int, fixed, free roworder.Plan) (*Study, error) {
 		return nil, err
 	}
 	s.Methods[3] = Method{p, p, p.Reads(), p.Spans(), p.ReferenceBytes()}
-	for j, v := range [...]roworder.Plan{p.OrderPlan(), fixed, free} {
+	natural, _, tuned := roworder.TuneARM(q.OrderRows(), free)
+	for j, v := range [...]roworder.Plan{p.OrderPlan(), fixed, free, natural.Plan, tuned.Plan} {
 		r, err := q.OrderReferences(v)
 		if err != nil {
 			return nil, err

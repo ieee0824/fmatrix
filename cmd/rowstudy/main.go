@@ -23,6 +23,7 @@ type output struct {
 	Candidates, Probes   int64
 	Fixed, Span          roworder.Plan
 	Study                roworder.Report
+	Natural, Ordered     roworder.Priced
 }
 
 func main() {
@@ -47,6 +48,7 @@ func main() {
 			Span:  roworder.Fixed(x.Rows, nil, true),
 			Study: g.Optimize(x.Rows, *rounds, *size),
 		}
+		y.Natural, y.Ordered, _ = roworder.TuneARM(x.Rows, y.Study.Plan)
 		if err := enc.Encode(y); err != nil {
 			log.Fatal(err)
 		}

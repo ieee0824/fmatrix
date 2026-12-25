@@ -14,7 +14,7 @@ from scan_bound_inputs import cases
 from scan_bounds import optimum
 
 MAGIC = 0x3144524f
-NAMES = ("csr", "right-paired-8", "gather", "span", "replay", "fixed", "free")
+NAMES = ("csr", "right-paired-8", "gather", "span", "replay", "fixed", "free", "natural", "tuned")
 REPORT = probe.ROOT/"results"/"row-order"
 BUILD = probe.ROOT/"build"
 FIELDS = ("Components", "Largest", "Cycles", "Exact", "Rounds", "Tree",
@@ -24,22 +24,26 @@ FIELDS = ("Components", "Largest", "Cycles", "Exact", "Rounds", "Tree",
 
 def visits(sets, plan):
     """Recount set differences and wide fields independently of the Go encoder."""
-    stream, prior, starts, reads, extra = [], set(), 0, 0, 0
+    stream, prior, starts, reads, extra, instructions = [], set(), 0, 0, 0, 0
     for step in plan["Visits"]:
         i, start = step["Row"], step["Start"]
         if start:
             starts += 1
             reads += len(sets[i])
             extra += int(len(sets[i]) >= 32768)
+            n = len(sets[i])
+            instructions += 15 if not n else 6+9*n+(n == 1)+5*(n >= 32768)
         else:
             drop, add = len(prior-sets[i]), len(sets[i]-prior)
             reads += drop+add
-            extra += 2*int(drop > 127 or add > 255 or drop == 127 and add >= 254)
+            wide = drop > 127 or add > 255 or drop == 127 and add >= 254
+            extra += 2*int(wide)
+            instructions += 9*(drop+add)+(20+(add == 0) if wide else 15)
         stream.append(i+(start << 16))
         prior = sets[i]
     require(stream[0] >= 65536 and reads == plan["Reads"], "invalid row schedule")
     require(sorted(x & 65535 for x in stream) == list(range(len(sets))), "lost output")
-    return stream, (reads, starts, 4*len(sets)+2*(reads+extra))
+    return stream, (reads, starts, 4*len(sets)+2*(reads+extra), instructions)
 
 
 def prepare(selected=()):
@@ -58,6 +62,13 @@ def prepare(selected=()):
         sets = list(map(set, rows))
         fixed, cost = visits(sets, result["Fixed"])
         free, routed = visits(sets, report["Plan"])
+        natural, ordered = result["Natural"], result["Ordered"]
+        _, nc = visits(sets, natural["Plan"])
+        _, oc = visits(sets, ordered["Plan"])
+        for x, y in ((natural, nc), (ordered, oc)):
+            require(y[3] == x["End"] and 3*x["End"] <= 4*x["Interior"] <= 4*x["End"],
+                    name+": asymmetric cost bound")
+        tuned = min((nc, oc), key=lambda v: v[3])
         require(cost[0] == optimum(sets, False, -1), name+": fixed optimum")
         require(report["Lower"] <= routed[0] <= cost[0], name+": invalid bracket")
         require(report["Lower"] >= c, name+": incomplete tree")
@@ -72,12 +83,14 @@ def prepare(selected=()):
                     candidates=result["Candidates"], probes=result["Probes"], edges=edges)
         info.update({key.lower(): report[key] for key in FIELDS})
         info.update(fixed=cost[0], free=routed[0])
+        info.update(natural=nc[3], natural_inner=natural["Interior"],
+                    ordered=oc[3], ordered_inner=ordered["Interior"], tuned=tuned[3])
         raw = (factor_inputs.DIRECTORY/(name+".pmm1")).read_bytes()
         data = bytearray(32)+raw[64:]+struct.pack(f"<{2*m}I", *fixed, *free)
         data.extend(bytes(-len(data) % 32))
         struct.pack_into("<7I", data, 0, len(data)//4, m, k, cost[0], routed[0], c, rawrefs)
         span = tuple(int(r["both_"+x]) for x in ("reads", "spans", "B"))
-        check = dict(span=span, fixed=cost, free=routed,
+        check = dict(span=span, fixed=cost, free=routed, natural=nc, tuned=tuned,
                      gather=(rawrefs, m, int(r["source_index_B"])))
         yield info, data, check
 
@@ -101,7 +114,7 @@ def run(out, markers, prepared, reverse):
                 i, size, work, reads, starts, refs = words(6)
                 require(i == mid, name+": method")
                 if method in check:
-                    require((reads, starts, refs) == check[method],
+                    require((reads, starts, refs) == check[method][:3],
                             f"{name}: {method} encoding {(reads, starts, refs)} != {check[method]}")
                 if method == "replay":
                     require((reads, starts) == check["span"][:2], name+": changed control")
@@ -118,10 +131,15 @@ def run(out, markers, prepared, reverse):
     label = "reverse" if reverse else "forward"
     stats = probe.boot(out, markers, label, path, receive, timeout=240,
                        shift=1 if reverse else 3, detail=True)
+    expected = {r["case"]: check for r, _, check in prepared}
+    overhead = set()
     for row, stat in zip(measured.values(), stats[3:], strict=True):
         require(stat["dst_read_B"] == 0, f"unexpected output read {row}")
+        if row["phase"] == "restore" and row["method"] in NAMES[5:]:
+            overhead.add(stat["insns"]-expected[row["case"]][row["method"]][3])
         row.update(stat)
-    print(label, "verified", len(measured), "products", flush=True)
+    require(len(overhead) == 1 and min(overhead) > 0, f"inconsistent decoder cost {overhead}")
+    print(label, "verified", len(measured), "products, wrapper", min(overhead), flush=True)
     return measured
 
 
