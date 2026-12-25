@@ -18,7 +18,7 @@ def controls():
     refs, pos = {}, 32
     for r in meta:
         n, = struct.unpack_from("<I", data, pos)
-        a = data[pos+32:pos+32+r["m"]*r["k"]]
+        a = bytes(data[pos+32:pos+32+r["m"]*r["k"]])
         size = bg.predict(a, r["m"], r["k"])
         refs[r["case"]] = r | size | bg.rc.predict(a, r["m"], r["k"])
         refs[r["case"]]["pos_B"] = refs[r["case"]]["csr_B"]
