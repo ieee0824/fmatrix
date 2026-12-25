@@ -85,6 +85,16 @@ func boundCase(pos uintptr, m, classes, refs int, reverse bool) bool {
 	if len(flat) != 0 {
 		return false
 	}
+	// Only planning costs here. The six unrestricted policies below are
+	// the ones actually executed and instrumented.
+	curve := scanbound.BudgetCosts(steps, 16)
+	for _, k := range [...]int{1, 3, 12} {
+		entry := curve[min(k, m)-1]
+		more := curve[min(k+(k+2)/3, m)-1]
+		put(uint32(entry.Free))
+		put(uint32(entry.End))
+		put(uint32(more.End))
+	}
 	for _, limits := range [][]uint32{{3, 7, 15}, {63, 127, 127, 255, 255, 255, 255}} {
 		count := 0
 		for _, row := range rows {

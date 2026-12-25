@@ -12,11 +12,12 @@ from scan_bound_inputs import cases
 
 
 MODES = ("read_end", "read_free", "read_paid", "word_end", "word_free", "word_paid")
+BUDGETS = (1, 3, 12)
 MAGIC = 0x31444E42
 OUTPUT = probe.ROOT/"results"/"scan-bounds"/"comparison.csv"
 
 
-def optimum(rows, packed, fee):
+def optimum(rows, packed, fee, limit=None):
     """Each row chooses a parent: itself, the row before or the row after.
 
     The only cycle to forbid is a pair pointing at each other. A pattern of
@@ -26,7 +27,7 @@ def optimum(rows, packed, fee):
     for a, b in zip(rows, rows[1:]):
         x, y = len(a-b), len(b-a)
         edge.append(x+y+2*int(packed and (max(x, y) > 255 or x == y == 255)))
-    best = {(0, 0): 0}
+    best = {(0, 0, 0): 0}
     for i, row in enumerate(rows):
         options = [(0, len(row)+2*packed)]
         if i:
@@ -34,16 +35,22 @@ def optimum(rows, packed, fee):
         if i+1 < len(rows):
             options.append((1, edge[i+1]))
         current = {}
-        for (a, b), cost in best.items():
+        for (a, b, roots), cost in best.items():
             for c, add in options:
                 if b == 1 and c == -1:
                     continue
                 middle = (a, b, c) == (1, 0, -1)
                 if middle and fee < 0:
                     continue
-                key = (b, c)
+                count = roots + (limit is not None and c == 0)
+                if limit is not None and count > limit:
+                    continue
+                key = (b, c, count)
                 current[key] = min(current.get(key, 1 << 60), cost+add+fee*middle)
         best = current
+    if limit is not None:
+        return [min(cost for (_, _, count), cost in best.items() if count <= k)
+                for k in range(1, limit+1)]
     return min(best.values())+len(rows)*packed
 
 
@@ -79,6 +86,15 @@ def prepare():
             k = len(limits)+1
             record[f"groups{k}"], record[f"consecutive{k}"] = groups(rows, limits)
         sets = list(map(set, rows))
+        ends = optimum(sets, False, -1, 16)
+        free = optimum(sets, False, 0, 12)
+        for k in BUDGETS:
+            extra = (k+2)//3
+            more = ends[k+extra-1]
+            record[f"k{k}_free"] = free[k-1]
+            record[f"k{k}_end"] = ends[k-1]
+            record[f"k{k}_more"] = more
+            require(2*ends[k-1] <= 3*free[k-1] and 3*more <= 4*free[k-1], "budget bound")
         for i, mode in enumerate(MODES):
             record[mode] = optimum(sets, i >= 3, i % 3 - 1)
         require(2*record["word_end"] == int(control["both_B"]), "old packed baseline differs")
@@ -108,6 +124,9 @@ def run(out, markers, prepared, reverse):
     def receive(words):
         for record, _ in order:
             name = record["case"]
+            for k in BUDGETS:
+                expected = tuple(record[f"k{k}_{j}"] for j in ("free", "end", "more"))
+                require(words(3) == expected, name+": budget curve")
             require(words(2) == (record["groups4"], record["groups8"]), name+": rank packing")
             for mode in labels:
                 cost, reads, reloads, spans = words(4)
