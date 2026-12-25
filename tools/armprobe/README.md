@@ -138,3 +138,14 @@ python3 -B tools/armprobe/product.py --cover zipcase >build/chain-slots/unified.
 cmp build/chain-slots/unified.csv results/chain-slots/unified.csv
 python3 -B tools/armprobe/cover_report.py --zip --check --verify-inputs
 ```
+
+## 右の表に使う領域を変える
+
+`PMM1` のbit 6で同じ左に右の3方式を適用する。ビット0で方式と表の配置の順序を反転する。内積長は16の倍数、出力は4列。個別のフレームの6番目の語が1のときだけ作業表の位置を追加で変える。[計測版](../../results/chain-half/README.md) は `df1f85f`。MNISTとChessを用意して最初の2行を実行する。検算では元の左を別の分割法で作り直し、既知の48入力を過去の測定とも照合する。
+
+```sh
+mkdir -p build/chain-half
+python3 -B tools/armprobe/half.py >build/chain-half/unified.csv
+cmp build/chain-half/unified.csv results/chain-half/unified.csv
+python3 -B tools/armprobe/half_report.py --check --verify-inputs
+```
