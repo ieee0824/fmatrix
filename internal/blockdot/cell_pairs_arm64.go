@@ -1,4 +1,4 @@
-//go:build chainbench && !purego
+//go:build !purego
 
 package blockdot
 

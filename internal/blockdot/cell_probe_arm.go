@@ -4,21 +4,6 @@ package blockdot
 
 import "unsafe"
 
-//go:noescape
-func cellAC(src *int8, dst *uint32, n int, order *byte)
-
-//go:noescape
-func cellAB(src *int8, dst *uint32, n int, order *byte)
-
-//go:noescape
-func cellAD(src *int8, dst *uint32, n int, order *byte)
-
-//go:noescape
-func cell16(src *int8, dst *uint32, n int, order *byte)
-
-//go:noescape
-func cell4(src *int8, dst *uint32, n int, order *byte)
-
 // CellProbe4 holds a private copy of the input and its order. All four
 // modes consume the same ARMv6 stream reader, including the short tail.
 type CellProbe4 struct {

@@ -17,9 +17,6 @@ func dotZipFour4(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *
 //go:noescape
 func dotZipEight4(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int)
 
-//go:noescape
-func dotZipLong4(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int)
-
 // Zip4 owns an unchanged interval stream. The optional in-place change
 // to exception words is private, so it cannot reach the ordinary reader.
 type Zip4 struct {

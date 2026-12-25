@@ -1,5 +1,3 @@
-//go:build chainbench || armprobe
-
 package blockdot
 
 // cellOrder stores one matching for every 1, 4, or 65536 cells. Even the
@@ -148,8 +146,7 @@ func (p *Patch4) cellGroups() int {
 	return g
 }
 
-// chooseCells is private to the experiment: it consumes an owned
-// natural-order chain before any conversion to SIMD groups.
+// chooseCells is a fixed-granularity control for the experiment.
 func chooseCells(p *Patch4, shift uint) cellOrder {
 	if p == nil || p.m == 0 || len(p.pairs) != 0 || (shift != 0 && shift != 2 && shift != 16) {
 		panic("blockdot: invalid cell schedule")
@@ -160,13 +157,7 @@ func chooseCells(p *Patch4, shift uint) cellOrder {
 	q.walkCells(p, votes, nil)
 	saved := 0
 	for i, v := range votes {
-		var best byte
-		if v[1] > v[best] {
-			best = 1
-		}
-		if v[2] > v[best] {
-			best = 2
-		}
+		best := cellWinner(v)
 		q.codes[i] = best
 		saved += v[best] - v[0]
 	}

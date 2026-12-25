@@ -1,5 +1,3 @@
-//go:build chainbench
-
 package blockdot
 
 import (
