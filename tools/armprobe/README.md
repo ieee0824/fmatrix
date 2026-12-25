@@ -149,3 +149,23 @@ python3 -B tools/armprobe/half.py >build/chain-half/unified.csv
 cmp build/chain-half/unified.csv results/chain-half/unified.csv
 python3 -B tools/armprobe/half_report.py --check --verify-inputs
 ```
+
+## セル内の組を選ぶ
+
+[16件の追加対照](../../results/chain-votes/README.md)は `ab2c0ca` の26方式。左の配置を決める種、係数と右の種を共通にし、同じセル内でどの2個を使うかを変える。4種類の相関で全被覆の形状を照合する。測定版で最初の2行、結果を収録した版で残りを実行する。
+
+```sh
+mkdir -p build/chain-votes
+python3 -B tools/armprobe/product.py --cover vote-high vote-low >build/chain-votes/unified.csv
+cmp build/chain-votes/unified.csv results/chain-votes/unified.csv
+python3 -B tools/armprobe/cover_report.py --votes --check --verify-inputs
+```
+
+[66入力の測定](../../results/chain-cells/README.md)は `54bcab9` の `PMM1` bit 7を用いる。全列共通、16列単位、4列単位の3通りを自然順の記録と比べる。MNISTとChessを使用する。準備、右を作る積、積だけの順で計数する。右4列、内積長が4の倍数、両入力は整列済みである。セル単位の選択結果を2ビットに詰めて計数対象外でホストに返し、CSVの `codes` に展開して保存する。
+
+```sh
+mkdir -p build/chain-cells
+python3 -B tools/armprobe/cells.py >build/chain-cells/unified.csv
+cmp build/chain-cells/unified.csv results/chain-cells/unified.csv
+python3 -B tools/armprobe/cell_report.py --check --verify-inputs
+```
