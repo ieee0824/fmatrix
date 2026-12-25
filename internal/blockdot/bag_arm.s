@@ -231,7 +231,8 @@ split:
 	MOVW R2, vals-24(SP)
 	B advance
 uniform:
-	MOVB R7, R2
+	// MOVB between registers would copy the packed count as well.
+	WORD $0xe6af2077 // SXTB R2,R7
 	MOVW R7>>8, R7
 	AND $3, R7, R8
 	MOVW R7>>2, R7
