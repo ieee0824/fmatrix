@@ -95,9 +95,7 @@ func PackJoint4(src []int8, m, k int, rule JointRule) (*Joint4, error) {
 		return nil, ErrShape
 	}
 	q := &Joint4{m: m, k: k, headers: make([]uint32, m*g)}
-	n := min(k, csrWidth)
-	buf := make([]uint16, 2*n)
-	s := jointScratch{buf[:0:n], buf[n:]}
+	var s jointScratch
 	var w jointSize
 	for pass := range 2 {
 		if pass == 1 {

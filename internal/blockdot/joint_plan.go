@@ -21,9 +21,19 @@ type jointScratch struct {
 func (s *jointScratch) load(row []int8) {
 	p := s.pos[:0]
 	for i, v := range row {
-		if v != 0 {
-			p = append(p, uint16(i))
+		if v == 0 {
+			continue
 		}
+		if len(p) == cap(p) {
+			// Only rescan the suffix on growth. The two scratch arrays
+			// scale with the busiest segment, not the full column range.
+			need := len(p) + scalarNonzero(row[i:])
+			n := min(len(row), max(32, 2*len(p), need))
+			buf := make([]uint16, 2*n)
+			copy(buf, p)
+			p, s.use = buf[:len(p):n], buf[n:]
+		}
+		p = append(p, uint16(i))
 	}
 	s.pos, s.use = p, s.use[:len(p)]
 }

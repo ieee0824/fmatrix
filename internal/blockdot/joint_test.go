@@ -204,6 +204,25 @@ func TestJointStrict(t *testing.T) {
 	}
 }
 
+func TestJointScratch(t *testing.T) {
+	var s jointScratch
+	row := make([]int8, 65536)
+	for _, n := range []int{0, 1, 32, 33, 64, 65, 256, 257, 1024, 32769, 65536} {
+		for i := range n {
+			row[i] = 1
+		}
+		s.load(row)
+		if len(s.pos) != n || len(s.use) != n || cap(s.pos) != cap(s.use) || cap(s.pos) > max(32, 2*n) {
+			t.Fatal(n, cap(s.pos), cap(s.use))
+		}
+		for i, x := range s.pos {
+			if int(x) != i {
+				t.Fatal(i, x)
+			}
+		}
+	}
+}
+
 func TestJointErrors(t *testing.T) {
 	for _, shape := range [][2]int{{-1, 16}, {0, 16}, {1, -1}, {1, 0}, {1, 131072}, {1, 15}, {2, 16}} {
 		if _, err := PackJoint4(make([]int8, 16), shape[0], shape[1], JointExact); err != ErrShape {
