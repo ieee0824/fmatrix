@@ -63,6 +63,8 @@ var ScaleNames = [...]string{
 
 const ScaleGuestCount = 17
 
+var StateNames = [...]string{"joint-exact", "joint-state", "joint-auto"}
+
 type goJoint struct{ *blockdot.Joint4 }
 
 func (p goJoint) Mul4(dst []int32, b []int8, w []uint32) error { return p.MulGo4(dst, b, w) }
@@ -142,7 +144,7 @@ func Prepare(name string, a []int8, m, k int) (Plan, error) {
 			return nil, err
 		}
 		return published{p}, nil
-	case "joint-windows", "joint-mode", "joint-rest", "joint-exact", "joint-go":
+	case "joint-windows", "joint-mode", "joint-rest", "joint-exact", "joint-go", "joint-state", "joint-auto":
 		rule := blockdot.JointExact
 		switch name {
 		case "joint-windows":
@@ -151,6 +153,10 @@ func Prepare(name string, a []int8, m, k int) (Plan, error) {
 			rule = blockdot.JointMode
 		case "joint-rest":
 			rule = blockdot.JointResidual
+		case "joint-state":
+			rule = blockdot.JointState
+		case "joint-auto":
+			rule = blockdot.JointAuto
 		}
 		p, err := blockdot.PackJoint4(a, m, k, rule)
 		if err != nil {
