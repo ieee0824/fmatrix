@@ -21,6 +21,7 @@
 | [pairs](pairs/groups.csv) | 左または入力行列 | 公開APIで左の準備を含む場合と含まない場合 | 66 | 72 |
 | [octets](octets/groups.csv) | 左 | 8件分の位置を16ビットまたは12ビットで読む | 66 | 72 |
 | [frames](frames/groups.csv) | 左 | 基準位置からの1バイトの差を使い、4件と8件の展開を比較 | 66 | 72 |
+| [base8](base8/groups.csv) | 左 | 8件のうち位置の詰め方と前半・後半に分ける費用を比較 | 66 | 72 |
 
 固まりを保った `chain` 12件と、左右を同時に置換した `shuffle` 12件は49行、内積長1,536。右を取り替える試験では4列の置換のうち辞書順の先頭16通りを別の場所に置く。16個の独立した行列や冷たいキャッシュとは扱わない。38件の組には、公開データから作った512行の3件とその置換、非ゼロだけでも128 KiBを超える257行の4件とその置換を含める。入力と正解のSHA-256を、同じ符号付き整数の[ARMv6側の記録](../chain-cover/summary.csv)と照合した。
 
@@ -198,6 +199,30 @@ ARM64の[4件組の処理](../../internal/blockdot/frame_loop_arm64.h)は、ル�
 
 [38,016バッチ](frames/raw.csv)・[入力別](frames/paired.csv)・[系列別](frames/groups.csv)・[感度](frames/sensitivity.csv)
 
+## 8件分の位置を1回のロードで読む
+
+[前の比較での課題と事前条件](../../experiments/2026-12-25-base8.md)を踏まえ、個数が変化する部分を減らした。8件の位置を1つの64ビット整数に収められる条件は、先頭から数えて2件目までの差が63以下、4件目までが127以下、8件目までが255以下であること。該当する8件を前半に寄せ、残りを絶対位置12ビットで後半に格納する。[容量の式と連続する8件についての最適性](../../docs/BASE8.md)を参照。
+
+前半・後半とも絶対位置で持つ `split-12` と、前半だけが64ビットの位置を使う `base-8` を比べる。前半のループは1周に8件、29命令。前者では位置を読む2命令のうち4 Bが重なる。後者ではロードを1命令に減らし、右表の基準番地を作る加算を1命令入れた。両方とも係数をSIMDレジスタへ16 Bまとめて読み、表を8回引き、4回の内積を実行する。実行ファイルでは入口位置の64バイト境界からのずれ、前半以外の命令語と係数の順番の一致も検査した。
+
+左を再利用し、右表を作るところから出力までを測った。主対象は位置を分散させた12件で、全て同じ積になる置換前の相手を持つ。速度比の分子は表の比較元、分母は `base-8` の時間。
+
+| 比較元 | 左の削減率 | 全組 | 負荷検査後 | 厳しい検査後 | 4巡とも速い件数 |
+|---|---:|---:|---:|---:|---:|
+| 12ビット固定 `index-12` | 9.70% | 1.0038倍 | 1.0037倍 | 1.0033倍 | 9/12 |
+| 同じ順番の `split-12` | 9.70% | 1.0074倍 | 1.0076倍 | 1.0073倍 | 7/12 |
+| 可変長の `frame-8` | 0.23% | 1.362倍 | 1.362倍 | 1.362倍 | 12/12 |
+
+12ビット固定との比較で、左は12件全てで減った。全864組のうち負荷検査を843組、さらに厳しい検査を723組が通過した。負荷検査後も速度比が0.95以上の入力は12件。4巡のうち1巡ずつ除くと中央値は1.0031〜1.0058倍だった。容量を5%以上減らし、速度を大きく落とさないという事前の目標を両方満たした。元の12ビット版に対して大幅に加速したとはいえない。
+
+同じ測定で、前半と後半の両方を12ビットにした `split-12` は `index-12` の1.0008倍、可変長版は0.7523倍だった。固定長の2方式では、順番や読み出し回数を変えた費用が小さかった。可変長版との間では、先頭1件の処理、長さの判定、ループの中身など複数の条件が同時に変わる。
+
+全66件では12ビット版に対し56件で左が減り、10件は同量。速度比は中央値1.0084倍で47勝。最も遅くなった `slots-0064` は左22,388 Bから21,792 B、1,260 nsから1,299 nsで0.971倍。大きい行列の位置を分散した4件では左が中央値13.24%減り、4件とも全巡で速く、中央値1.045倍。内積長6,144、8か所の固まりを分散した例は左1,191,840 Bから1,033,836 B、59.66 µsから56.95 µsだった。
+
+可変長版に対しては、全66件で左が減るのは57件、同量4件、増えるのは5件で最大0.394%増。速度比は中央値1.421倍、63勝。例えば `chess-2-slice` は2,167 nsから2,743 nsで0.789倍に低下した。ARMv6のゲスト命令数も、分散した主対象12件で可変長版より13.45%多い。CPUや入力に依存せず固定長が勝つという結果ではない。
+
+[38,016バッチ](base8/raw.csv)・[入力別](base8/paired.csv)・[系列別](base8/groups.csv)・[感度](base8/sensitivity.csv)・[ARMv6の予測と実行カウンタ](../chain-base8/README.md)
+
 ## 再現手順
 
 生の観測値から再集計するには専用のCPUは必要ない。
@@ -211,7 +236,7 @@ python3 -B tools/chain_sensitivity.py --check
 
 ```sh
 mkdir -p build
-for rev in c7e351f 627cad8 87b5b17 6fd1a92 edfc942 aeea2a2 cb98446; do
+for rev in c7e351f 627cad8 87b5b17 6fd1a92 edfc942 aeea2a2 cb98446 519a9ab; do
     dir="build/bench-$rev"
     mkdir -p "$dir"
     git archive "$rev" -- '*.go' '*.s' '*.h' '*.c' '*.json' go.mod go.sum | tar -x -C "$dir"
@@ -222,6 +247,7 @@ python3 -B tools/chain_native.py --program build/chainbench-6fd1a92 --prepare-zi
 python3 -B tools/chain_native.py --program build/chainbench-edfc942 --prepare-cells
 python3 -B tools/chain_native.py --program build/chainbench-aeea2a2 --prepare-pairs --prepare-octets
 python3 -B tools/chain_native.py --program build/chainbench-cb98446 --prepare-frames
+python3 -B tools/chain_native.py --program build/chainbench-519a9ab --prepare-base8
 python3 -B tools/chain_native.py --program build/chainbench-c7e351f --dir build/again --run core fresh first rotate
 python3 -B tools/chain_native.py --program build/chainbench-627cad8 --dir build/again --run issue
 python3 -B tools/chain_native.py --program build/chainbench-87b5b17 --dir build/again --run confirm
@@ -230,8 +256,9 @@ python3 -B tools/chain_native.py --program build/chainbench-edfc942 --dir build/
 python3 -B tools/chain_native.py --program build/chainbench-aeea2a2 --dir build/again --run pairs
 python3 -B tools/chain_native.py --program build/chainbench-aeea2a2 --dir build/again --run octets
 python3 -B tools/chain_native.py --program build/chainbench-cb98446 --dir build/again --run frames
-python3 -B tools/chain_native_report.py --dir build/again --modes core fresh first rotate issue confirm zip cells pairs octets frames
-python3 -B tools/chain_sensitivity.py --dir build/again --modes issue confirm zip cells pairs octets frames
+python3 -B tools/chain_native.py --program build/chainbench-519a9ab --dir build/again --run base8
+python3 -B tools/chain_native_report.py --dir build/again --modes core fresh first rotate issue confirm zip cells pairs octets frames base8
+python3 -B tools/chain_sensitivity.py --dir build/again --modes issue confirm zip cells pairs octets frames base8
 ```
 
 測定時の実行ファイルのSHA-256を記す。ビルドパスなどで変わるため、再ビルドでハッシュの一致は要求しない。実際の命令語とループ先頭の位置は[検査プログラム](../../tools/chain_opcodes.py)で確認する。
@@ -245,3 +272,4 @@ python3 -B tools/chain_sensitivity.py --dir build/again --modes issue confirm zi
 | `edfc942` | `46964d3d2e642b8fd724dcad75ba252dc7ae0e7dcf7e48c4470e4024126308de` |
 | `aeea2a2` | `6ec4189a9a60cf6af6f9746ce216e2bd45165c2704b15a9277755b0722ea8371` |
 | `cb98446` | `2bd007b723302b5332849b99eaef2dbe0ca6dfaef6eaead379ae5271e68591e4` |
+| `519a9ab` | `925f66e461b16f72c78cf7475ec61fcbb9bda17abdb870a0e0d73e13890059f3` |
