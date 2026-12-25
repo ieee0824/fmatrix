@@ -59,3 +59,25 @@ func TestCutOrdering(t *testing.T) {
 		t.Fatal("invalid inner width")
 	}
 }
+
+// Both signs occur even with four nonempty columns and no length cap
+// forcing a split. Costs include all three headers and all work bytes.
+func TestCutOrderIncomparable(t *testing.T) {
+	for _, c := range []struct {
+		rows           string
+		input, ordered int
+	}{
+		{"000101011111", 62, 60},
+		{"001101011011", 60, 62},
+	} {
+		a := make([]int8, len(c.rows))
+		for i, v := range c.rows {
+			a[i] = int8(v - '0')
+		}
+		x := TryCut4(a, 3, 4, 256, true)
+		y := TryOrderedCut4(a, 3, 4, true)
+		if x == nil || y == nil || x.Bytes()+4*x.WorkLen4() != c.input || y.Bytes()+4*y.WorkLen4() != c.ordered {
+			t.Fatalf("wrong best partition for %s", c.rows)
+		}
+	}
+}
