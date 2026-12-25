@@ -13,6 +13,7 @@ const (
 	rebaseStudy  = 1048576
 	rawStudy     = 2097152
 	jointStudy   = 4194304
+	scaleStudy   = 8388608
 )
 
 // Time preparation and a complete fresh-right product for all families.
@@ -26,6 +27,8 @@ func contestProduct(a, b []int8, want []int32, m, k int, reverse bool, study uin
 	switch study {
 	case scansStudy:
 		names = method4.ScanNames[:]
+	case scaleStudy:
+		names = method4.ScaleNames[:method4.ScaleGuestCount]
 	case jointStudy:
 		names = method4.JointNames[:method4.JointGuestCount]
 	case rawStudy:

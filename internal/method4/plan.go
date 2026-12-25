@@ -53,6 +53,16 @@ var JointNames = [...]string{
 
 const JointGuestCount = 17
 
+var ScaleNames = [...]string{
+	"dense", "csr", "ones-or-csr", "words-8", "right-paired-8",
+	"gather-paired", "scan-both", "palette",
+	"modal-min", "modal-four", "flex-four", "flex-run",
+	"joint-mode", "joint-exact", "scale-pos", "scale-lut", "scale-gpr",
+	"base-8", "local-chain",
+}
+
+const ScaleGuestCount = 17
+
 type goJoint struct{ *blockdot.Joint4 }
 
 func (p goJoint) Mul4(dst []int32, b []int8, w []uint32) error { return p.MulGo4(dst, b, w) }
@@ -104,6 +114,21 @@ func Prepare(name string, a []int8, m, k int) (Plan, error) {
 			mode = panel.LocalChain
 		}
 		p, err := panel.Prepare(a, m, k, mode)
+		if err != nil {
+			return nil, err
+		}
+		return published{p}, nil
+	case "scale-pos", "scale-lut", "scale-gpr":
+		rule := blockdot.ScalePositions
+		if name == "scale-lut" {
+			rule = blockdot.ScaleLookup
+		} else if name == "scale-gpr" {
+			rule = blockdot.ScaleMultiply
+		}
+		if p := blockdot.TryScale4(a, m, k, rule); p != nil {
+			return p, nil
+		}
+		p, err := panel.Prepare(a, m, k, panel.CSR)
 		if err != nil {
 			return nil, err
 		}
