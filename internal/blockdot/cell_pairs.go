@@ -10,18 +10,17 @@ type cellOrder struct {
 // A sparse cell is represented here as bytes [a,c,b,d], in the order
 // of its two records. Exactly two nonzeros vote for one of the 3 pairings.
 func cellVote(x uint32) int {
-	mask := 0
-	for i := range 4 {
-		if byte(x>>(8*i)) != 0 {
-			mask |= 1 << i
-		}
-	}
+	// Per byte, the low seven bits plus 127 are at most 254, so
+	// there is no carry between lanes. The high bit of that sum
+	// detects a nonzero low part. OR in the original sign bits.
+	const low = 0x7f7f7f7f
+	mask := (x | ((x & low) + low)) & 0x80808080
 	switch mask {
-	case 3, 12:
+	case 0x00008080, 0x80800000:
 		return 0 // ac or bd
-	case 5, 10:
+	case 0x00800080, 0x80008000:
 		return 1 // ab or cd
-	case 9, 6:
+	case 0x80000080, 0x00808000:
 		return 2 // ad or bc
 	}
 	return -1

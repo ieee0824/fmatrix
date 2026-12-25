@@ -11,6 +11,12 @@ import (
 // word and each extension use the same continuation rule: subtract one
 // from the length if another range follows. No lookahead in the product.
 func PackChain4(src []int8, m, k int, refine, space bool) (*Patch4, error) {
+	return packChain4(src, m, k, refine, space, nil)
+}
+
+// A non-nil order requests cell voting with natural cuts. Tally while
+// the support mask is hot, before allocating either coefficient stream.
+func packChain4(src []int8, m, k int, refine, space bool, order *cellOrder) (*Patch4, error) {
 	if !validShared(src, m, k) || !panelShape(m, k) || m > (math.MaxInt/4-k-1)/(k+32) {
 		return nil, ErrShape
 	}
@@ -31,6 +37,7 @@ func PackChain4(src []int8, m, k int, refine, space bool) (*Patch4, error) {
 	g := (a.slots + sliceSlots - 1) / sliceSlots
 	a.desc = make([]uint32, m*g)
 	var solver rowspan.ChainSolver
+	var hist cellVotes
 	var mask slotMask
 	var scratch [64]uint32
 	extra := scratch[:0]
@@ -45,6 +52,12 @@ func PackChain4(src []int8, m, k int, refine, space bool) (*Patch4, error) {
 				panic("blockdot: invalid mask")
 			}
 			sparse += q.Exceptions
+			if order != nil && q.Exceptions != 0 {
+				if hist == nil {
+					hist = make(cellVotes, (k+3)/4)
+				}
+				hist[h*(sliceSlots/2):].tally(part, &mask, q.Ranges, width)
+			}
 			d := uint32(q.Exceptions)
 			if len(q.Ranges) > 0 {
 				d = denseFlag
@@ -78,9 +91,18 @@ func PackChain4(src []int8, m, k int, refine, space bool) (*Patch4, error) {
 	// stream is temporary and is charged to preparation in the probe.
 	a.outside = make([]uint32, len(extra))
 	copy(a.outside, extra)
+	if hist != nil && sparse > 1 {
+		var saved int
+		*order, saved = hist.choose()
+		sparse -= saved
+	}
 	a.sparse = make([]uint32, sparse)
 	a.dense = make([]int8, dense)
-	a.writeChain(src, g)
+	if order != nil && len(order.codes) != 0 {
+		order.emitChain(a, src, g)
+	} else {
+		a.writeChain(src, g)
+	}
 	return a, nil
 }
 

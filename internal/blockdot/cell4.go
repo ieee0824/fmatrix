@@ -29,61 +29,17 @@ func cellWinner(v [3]int) byte {
 	return winner
 }
 
-// cellSaving counts records eliminated by a single level of the grouping
-// hierarchy. Ties keep the original order, then the smaller code.
-func cellSaving(hist [][3]int, shift uint, codes []byte) int {
-	saved := 0
-	span := 1 << shift
-	for i := 0; i < len(hist); i += span {
-		var v [3]int
-		for _, x := range hist[i:min(i+span, len(hist))] {
-			v[0] += x[0]
-			v[1] += x[1]
-			v[2] += x[2]
-		}
-		winner := cellWinner(v)
-		saved += v[winner] - v[0]
-		if codes != nil {
-			codes[i>>shift] = winner
-		}
-	}
-	return saved
-}
-
 // PackCell4 minimizes storage over natural order and three ways of
 // sharing matchings, for exactly the cuts of an ordinary local chain.
-// No full m*k permutation of the input is materialized.
+// No full m*k permutation or unpermuted sparse stream is materialized.
 func PackCell4(src []int8, m, k int) (*Cell4, error) {
-	p, err := PackChain4(src, m, k, false, false)
+	var q cellOrder
+	p, err := packChain4(src, m, k, false, false, &q)
 	if err != nil {
 		return nil, err
 	}
-	a := &Cell4{p: p}
-	if len(p.sparse) < 2 {
-		return a, nil
-	}
-	hist := make([][3]int, (k+3)/4)
-	a.order.walkCells(p, hist, nil)
-	best, saved, tagCount := 0, 0, 0
-	for _, shift := range [...]uint{16, 2, 0} {
-		n := 1 + ((len(hist) - 1) >> shift)
-		s := cellSaving(hist, shift, nil)
-		if gain := 4*s - n; gain > best {
-			best, saved, tagCount = gain, s, n
-			a.order.shift = shift
-		}
-	}
-	if best == 0 {
-		return a, nil
-	}
-	a.order.codes = make([]byte, tagCount)
-	cellSaving(hist, a.order.shift, a.order.codes)
-	dst := make([]uint32, len(p.sparse)-saved)
-	a.order.walkCells(p, nil, dst)
-	p.sparse = dst
-	return a, nil
+	return &Cell4{p: p, order: q}, nil
 }
-
 func (a *Cell4) Mul4(dst []int32, b []int8, w []uint32) error {
 	if a == nil || a.p == nil || len(dst) != 4*a.p.m || len(b) != 4*a.p.k || len(w) < a.WorkLen4() {
 		return ErrShape
