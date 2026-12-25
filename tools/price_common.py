@@ -68,6 +68,20 @@ def lower_bound(r):
     return min(detail(r, "share-direct")[-1], 16*int(r["slots"])+(units+15)//16)
 
 
+def validate_detail(r, method, minimum):
+    z, h, low = (int(r[f]) for f in ("nnz", "slots", "floor"))
+    d, t, v, u, build, hr, hd, chunks, tail, steps = detail(r, method)
+    require(0 <= d <= 65536 and 2*d <= t <= 256*d and 2*d <= v <= 2047*h and
+            0 <= u <= 4094*h and max(2*t, 2*v, d*minimum) <= z-u <= 256*v
+            and bool(d) == bool(v) and 5*t+4*d <= build <= 5*t+8*d, "bad shared counts")
+    require(0 <= hr <= min(h, v) and v <= 2047*hr and 0 <= hd <= min(h, u)
+            and hd <= chunks <= 16*hd and chunks <= u <= min(256*chunks, 4094*hd)
+            and 0 <= tail <= min(3*chunks, u) and (u-tail) % 4 == 0, "loop counts")
+    check = (16*h+4*bool(d)+build+9*v+4*hr+hd+16*chunks+18*((u-tail)//4)+6*tail)
+    require(steps == check and 16*(steps-16*h-4*bool(d))-scores(r, method)[3] >= low,
+            "wrong instruction estimate")
+
+
 def validate(r):
     m, k, z, g, h, low = (int(r[f]) for f in ("m", "k", "nnz", "groups", "slots", "floor"))
     require(0 < m <= g <= min(m+z, 255*m) and g <= h <= g+z//4094 and
@@ -80,17 +94,9 @@ def validate(r):
             and int(r["pos_B"]) == 4*m+(2 if eligible else 4)*z, "base layout")
     require(0 <= int(r["chosen"]) < len(price.MENU), "plan index")
     for i, method in enumerate(price.MENU):
-        d, t, v, u, build, hr, hd, chunks, tail, steps = detail(r, method)
-        require(0 <= d <= 65536 and 2*d <= t <= 256*d and 2*d <= v <= 2047*h and
-                0 <= u <= 4094*h and max(2*t, 2*v, d*(0, 15, 12, 12, 14)[i]) <= z-u <= 256*v
-                and bool(d) == bool(v) and 5*t+4*d <= build <= 5*t+8*d, "bad shared counts")
-        require(0 <= hr <= min(h, v) and v <= 2047*hr and 0 <= hd <= min(h, u)
-                and hd <= chunks <= 16*hd and chunks <= u <= min(256*chunks, 4094*hd)
-                and 0 <= tail <= min(3*chunks, u) and (u-tail) % 4 == 0, "loop counts")
-        check = (16*h+4*bool(d)+build+9*v+4*hr+hd+16*chunks+18*((u-tail)//4)+6*tail)
-        require(steps == check and 16*(steps-16*h-4*bool(d))-scores(r, method)[3] >= low,
-                "wrong instruction estimate")
+        validate_detail(r, method, (0, 15, 12, 12, 14)[i])
         if not i:
+            d, _, _, u = detail(r, method)[:4]
             require(not d and u == z, "not direct")
         else:
             require(scores(r, method)[i-1] == min(scores(r, x)[i-1] for x in price.MENU), "not optimal")
@@ -153,35 +159,38 @@ def check_traffic(r, ref):
         require(r["insns"] == FIXED+steps, "different instruction prediction")
 
 
-def merge(refs, output):
+def merge(refs, output, fields=FIELDS, validate_rows=index):
     refs = refs.copy()
     rows = []
     for line in output.splitlines():
         if line.startswith("price,"):
             _, name, *values = line.split(",")
             base = refs.pop(name)
-            added = dict(zip(FIELDS, values, strict=True))
+            added = dict(zip(fields, values, strict=True))
             require(all(str(base[k]) == v for k, v in added.items() if k in base), "different prior plan")
             rows.append({k: base[k] for k in META} | added)
     require(not refs, "missing prices")
-    index(rows)
+    validate_rows(rows)
     return sorted(rows, key=lambda r: r["case"])
 
 
-def run():
-    refs = fixtures()
+def run_archive(refs, kind, fields, validate_rows):
     for name, r in refs.items():
         factor_inputs.check((cm.FIXTURES/(name+".pmm1")).read_bytes(), r)
     with tempfile.TemporaryDirectory(dir=cm.ROOT/"build", prefix="price-inputs-") as work:
         path = Path(work)/"manifest.csv"
         path.write_text(csv_text([{k: r[k] for k in price.c.BASE} for r in refs.values()]))
-        result = subprocess.run(["go", "test", "-tags", "chainbench purego", "-run", "^TestPriceArchive$",
+        result = subprocess.run(["go", "test", "-tags", "chainbench purego", "-run", f"^Test{kind}Archive$",
                                  "-count=1", "-v", "-timeout", "30m", "./internal/blockdot"],
                                 cwd=cm.ROOT, text=True, stdout=subprocess.PIPE,
-                                env=dict(os.environ, FMATRIX_PRICE_MANIFEST=str(path)))
+                                env=dict(os.environ) | {f"FMATRIX_{kind.upper()}_MANIFEST": str(path)})
     if result.returncode:
         raise RuntimeError(result.stdout[-1200:])
-    return merge(refs, result.stdout)
+    return merge(refs, result.stdout, fields, validate_rows)
+
+
+def run():
+    return run_archive(fixtures(), "Price", FIELDS, index)
 
 
 def bounds(refs):
