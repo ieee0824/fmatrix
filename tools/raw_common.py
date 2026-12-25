@@ -90,11 +90,11 @@ def predict(a, m, k):
                 fixed_B=head+fixed, four_B=head+free, run_B=head+run, bound_B=head+best)
 
 
-def fixtures(write):
+def fixtures(write, generate=raw.series, suites=raw.SUITES):
     if write:
         cm.FIXTURES.mkdir(parents=True, exist_ok=True)
-    for suite in raw.SUITES:
-        data, meta = raw.series(suite)
+    for suite in suites:
+        data, meta = generate(suite)
         pos = 32
         for row in meta:
             n, = struct.unpack_from("<I", data, pos)
@@ -139,7 +139,7 @@ def archive(write=False):
     return refs
 
 
-def check_plan(plan, r):
+def check_plan(plan, r, mixed=False):
     m, k, z = (int(r[v]) for v in ("m", "k", "nnz"))
     pad = (k+15) & ~15
     work = (4 if "csr3" in plan else 8)*pad
@@ -148,6 +148,9 @@ def check_plan(plan, r):
             "modal-min": "modal", "modal-four": "threshold", "modal-go": "modal",
             "flex-single": "direct", "flex-fixed": "fixed", "flex-four": "four",
             "flex-run": "run", "flex-go": "run"}
+    if mixed:
+        for name in ("modal-direct", "modal-go", "flex-fixed", "flex-single", "flex-go"):
+            del tags[name]
     if "csr3" in plan:
         tags["csr3"] = "direct"
     for name, tag in tags.items():
