@@ -26,10 +26,20 @@ type output struct {
 	Natural, Ordered     roworder.Priced
 }
 
+type balanceResult struct {
+	Name  string
+	Exact bool
+	Plan  roworder.Plan
+}
+
 func main() {
 	rounds := flag.Int("rounds", 96, "rounds of degree pricing")
 	size := flag.Int("exact", 14, "largest component for subset DP")
+	balance := flag.Int("balance", 0, "only solve 2R+L for components up to this size (1..18)")
 	flag.Parse()
+	if *balance < 0 || *balance > 18 {
+		log.Fatal("invalid balance limit")
+	}
 	runtime.GOMAXPROCS(1)
 	dec := json.NewDecoder(os.Stdin)
 	enc := json.NewEncoder(os.Stdout)
@@ -41,6 +51,13 @@ func main() {
 			log.Fatal(err)
 		}
 		g := roworder.Build(x.Rows)
+		if *balance > 0 {
+			p, ok := g.BalancedExact(*balance)
+			if err := enc.Encode(balanceResult{x.Name, ok, p}); err != nil {
+				log.Fatal(err)
+			}
+			continue
+		}
 		y := output{
 			Name: x.Name, Groups: len(g.Groups), Edges: len(g.Edges), Empty: len(g.Empty),
 			Candidates: g.Candidates, Probes: g.Probes,
