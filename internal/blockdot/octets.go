@@ -3,8 +3,8 @@
 package blockdot
 
 // Octets4 is private to the cross-architecture experiment. It uses
-// unmodified LocalChain cuts and keeps the final 0..7 records of
-// each row segment in their original word format.
+// unmodified LocalChain cuts. The fixed-width modes keep the final
+// 0..7 records of each row segment in their original word format.
 type Octets4 struct {
 	p                     *Patch4
 	mode, records, groups int
@@ -18,7 +18,7 @@ const (
 )
 
 func PackOctets4(src []int8, m, k, mode int) (*Octets4, error) {
-	if mode < Words4 || mode > Index12 {
+	if mode < Words4 || mode > FrameEight {
 		return nil, ErrShape
 	}
 	p, err := PackChain4(src, m, k, false, false)
@@ -26,6 +26,10 @@ func PackOctets4(src []int8, m, k, mode int) (*Octets4, error) {
 		return nil, err
 	}
 	q := &Octets4{p: p, mode: mode, records: len(p.sparse)}
+	if mode >= FrameFour {
+		q.groups = packFrames(p)
+		return q, nil
+	}
 	q.groups = octetGroups(p)
 	if mode == Index12 || mode == Index16 {
 		packOctets(p, q.groups, mode == Index12)
@@ -36,7 +40,9 @@ func PackOctets4(src []int8, m, k, mode int) (*Octets4, error) {
 func (q *Octets4) Bytes() int    { return q.p.Bytes() }
 func (q *Octets4) WorkLen4() int { return q.p.WorkLen4() }
 func (q *Octets4) Records() int  { return q.records }
-func (q *Octets4) Groups() int   { return q.groups }
+
+// Groups counts full groups of eight, or saved words (quartets) for frames.
+func (q *Octets4) Groups() int { return q.groups }
 
 // A compact endianness-independent cross-check of the encoded words.
 // The output of every product is checked separately and in full.

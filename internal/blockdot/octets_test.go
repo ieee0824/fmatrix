@@ -93,7 +93,7 @@ func TestOctetStorage(t *testing.T) {
 			}
 		}
 	}
-	for _, mode := range []int{-1, 4} {
+	for _, mode := range []int{-1, FrameEight + 1} {
 		if q, err := PackOctets4([]int8{1}, 1, 1, mode); q != nil || err != ErrShape {
 			t.Fatal(mode)
 		}
