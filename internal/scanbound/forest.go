@@ -1,5 +1,3 @@
-// Package scanbound studies reference counts for scans that can visit rows
-// in arbitrary order. It does not model the cost of storing that order.
 package scanbound
 
 // ScanTree covers one rooted tree. Order[:Split] and Order[Split:] are
@@ -16,7 +14,8 @@ type ScanTree struct {
 
 // ForestScan turns each component of parent (-1 marks roots) into at most
 // two scans. Each row appears once. Time and space are linear in the number
-// of rows, counting each edge query as one operation.
+// of rows, counting each edge query as one operation. The storage cost of
+// the visitation order is excluded.
 //
 // Cost <= 2*Weight-Diameter if edge is a pseudometric on all row pairs
 // in the component and start[child] <= start[parent]+edge(parent,child).
