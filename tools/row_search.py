@@ -102,13 +102,14 @@ class Model:
 
 
 class Problem:
-    def __init__(self, name, inputs, rows):
+    def __init__(self, name, inputs, rows, discount=0, multiplier=1):
         self.name = name
         self.inputs = inputs
         self.groups = cert.index(rows)
-        self.d = list(map(len, self.groups))
+        self.d = [multiplier*len(r)-discount for r in self.groups]
         self.total = sum(self.d)
-        self.pairs = list(cert.edges(self.groups))
+        self.pairs = [(u, v, multiplier*d) for u, v, d in cert.edges(self.groups)
+                      if self.d[v] > multiplier*d]
         self.unit = cert.lattice(self.d, self.pairs)
         self.n = len(self.d)
         self.symmetric = min(self.d) == max(self.d)

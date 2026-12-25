@@ -136,7 +136,10 @@ def run(out, markers, prepared, reverse):
     for row, stat in zip(measured.values(), stats[3:], strict=True):
         require(stat["dst_read_B"] == 0, f"unexpected output read {row}")
         if row["phase"] == "restore" and row["method"] in NAMES[5:]:
-            overhead.add(stat["insns"]-expected[row["case"]][row["method"]][3])
+            control = expected[row["case"]]
+            predicted = (control["min_loop"] if row["method"] == "tuned" and "min_loop" in control
+                         else control[row["method"]][3])
+            overhead.add(stat["insns"]-predicted)
         row.update(stat)
     require(len(overhead) == 1 and min(overhead) > 0, f"inconsistent decoder cost {overhead}")
     print(label, "verified", len(measured), "products, wrapper", min(overhead), flush=True)
