@@ -35,6 +35,9 @@ segment:
 	MOVW R1, counts-24(SP)
 positions:
 	MOVW sparse-16(SP), R1
+#ifdef JUMP_REMAINDER
+#include "entry_arm.h"
+#else
 #ifdef COUNTDOWN
 #include "countdown_arm.h"
 #else
@@ -86,6 +89,7 @@ one:
 	OFFSET4
 	SUB.S $1, R2
 	BNE one
+#endif
 #endif
 #endif
 seen:

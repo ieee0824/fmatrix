@@ -34,6 +34,33 @@ func octetRaw8(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *ui
 //go:noescape
 func octetWalk8(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int)
 
+//go:noescape
+func octetJumpWords(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int)
+
+//go:noescape
+func octetJumpWalk(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int)
+
+// PackEntry4 includes a separate local rewrite of the existing counts
+// in preparation time. No additional descriptor storage is allocated.
+func PackEntry4(a []int8, m, k, mode int) (*Octets4, error) {
+	switch mode {
+	case JumpWords, JumpWalk:
+		plain := mode == JumpWords
+		underlying := Walk8
+		if plain {
+			underlying = Words8
+		}
+		q, err := PackOctets4(a, m, k, underlying)
+		if err != nil {
+			return nil, err
+		}
+		q.convertEntries(plain)
+		return q, nil
+	default:
+		return PackOctets4(a, m, k, mode)
+	}
+}
+
 func (q *Octets4) Ranges() (int, int, int, int) {
 	return q.p.DensePairs(), q.p.DenseSegments(), q.p.MixedSegments(), q.p.ExtraRanges()
 }
@@ -54,6 +81,7 @@ func (q *Octets4) Run(b []int8, w []uint32, dst []int32, fresh bool) bool {
 	functions := [...]func(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int){
 		streamSegments4, octetWords4, octetIndex16, octetIndex12, frameFour, frameEight,
 		octetSplit12, octetBase8, octetBase8, octetPaired8, octetPaired8, octetRaw8, octetWalk8,
+		octetJumpWords, octetJumpWalk,
 	}
 	functions[q.mode](&w[0], &dst[0], &p.desc[0], unsafe.SliceData(p.sparse),
 		unsafe.SliceData(p.dense), unsafe.SliceData(p.outside), p.m, len(p.desc)/p.m)

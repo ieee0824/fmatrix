@@ -23,6 +23,9 @@ func countdown(groups, loose int) uint32 {
 // Convert the bounded descriptors back to the former split for
 // bookkeeping. The product never needs this conversion.
 func (q *Octets4) unpackCount(tag int) int {
+	if q.mode == JumpWords || q.mode == JumpWalk {
+		return entrySplit(tag, q.mode == JumpWords)
+	}
 	if q.mode < Raw8 || tag == 0 {
 		return tag
 	}

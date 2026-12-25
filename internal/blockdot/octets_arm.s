@@ -136,4 +136,14 @@ TEXT ·octetWalk8(SB),NOSPLIT,$32-32
 #undef WALK_ANCHORS
 #undef COUNTDOWN
 
+#define JUMP_REMAINDER
+#define DIRECT_WORDS
+TEXT ·octetJumpWords(SB),NOSPLIT,$32-32
+#include "stream_rows_arm.h"
+#undef DIRECT_WORDS
+
+TEXT ·octetJumpWalk(SB),NOSPLIT,$32-32
+#include "stream_rows_arm.h"
+#undef JUMP_REMAINDER
+
 #include "frame_groups_arm.h"
