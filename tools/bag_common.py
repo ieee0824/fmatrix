@@ -116,7 +116,7 @@ def archive(write=False):
     return refs
 
 
-def check_plan(plan, r):
+def check_plan(plan, r, methods=TRIALS):
     m, k, z = (int(r[f]) for f in ("m", "k", "nnz"))
     work = (4 if "csr3" in plan else 8)*((k+15) & ~15)
     require(plan["dense"] == (m*((k+15) & ~15), work) and plan["csr"] == (4*(m+z), 0)
@@ -126,7 +126,7 @@ def check_plan(plan, r):
             plan["share-direct"] == (4*int(r["slots"])+2*z, 0), "base storage "+r["case"])
     if "csr3" in plan:
         require(plan["csr3"] == (4*m+3*z, 0), "packed CSR storage")
-    for method in TRIALS:
+    for method in methods:
         require(plan[method] == (item(r, method)[0], 0), "wrong class storage "+method)
 
 
