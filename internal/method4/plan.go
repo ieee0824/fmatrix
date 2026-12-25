@@ -74,6 +74,18 @@ var CutNames = [...]string{
 
 const CutGuestCount = 25
 
+var ShareNames = [...]string{
+	"dense", "csr", "ones-or-csr", "words-8", "right-paired-8",
+	"gather-paired", "scan-both", "palette",
+	"modal-min", "modal-four", "flex-four", "flex-run",
+	"joint-mode", "joint-exact", "scale-pos", "scale-lut", "scale-gpr",
+	"cut-inc", "cut-4", "cut-16", "cut-64", "cut-256", "cut-dp64", "cut-dp256", "cut-sorted",
+	"share-direct", "share-4", "share-after", "share-64", "share-256", "share-sorted", "share-traffic", "share-ordered-traffic",
+	"base-8", "local-chain",
+}
+
+const ShareGuestCount = 33
+
 var StateNames = [...]string{"joint-exact", "joint-state", "joint-auto"}
 
 type goJoint struct{ *blockdot.Joint4 }
@@ -149,6 +161,28 @@ func Prepare(name string, a []int8, m, k int) (Plan, error) {
 			p = blockdot.TryCut4(a, m, k, limit, name == "cut-dp64" || name == "cut-dp256")
 		}
 		if p != nil {
+			return p, nil
+		}
+		return Prepare("csr", a, m, k)
+	case "share-direct", "share-4", "share-after", "share-64", "share-256", "share-sorted", "share-traffic", "share-ordered-traffic":
+		rule := blockdot.ShareDirect
+		switch name {
+		case "share-4":
+			rule = blockdot.ShareFixed4
+		case "share-after":
+			rule = blockdot.ShareAfter
+		case "share-64":
+			rule = blockdot.Share64
+		case "share-256":
+			rule = blockdot.Share256
+		case "share-sorted":
+			rule = blockdot.ShareSorted
+		case "share-traffic":
+			rule = blockdot.ShareTraffic
+		case "share-ordered-traffic":
+			rule = blockdot.ShareOrderedTraffic
+		}
+		if p := blockdot.TryShare4(a, m, k, rule); p != nil {
 			return p, nil
 		}
 		return Prepare("csr", a, m, k)
