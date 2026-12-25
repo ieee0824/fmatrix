@@ -30,10 +30,16 @@ func packChain4(src []int8, m, k int, refine, space bool, order *cellOrder) (*Pa
 	return a, nil
 }
 
-// Keep the allocation step independent of emission. The relative-offset
-// experiment requests the number of saved words while each mask is live.
+// A special encoding may change the count word and consume fewer
+// sparse words. This hook is only requested for experimental formats.
+type sparseEncoding struct {
+	mode          int
+	saved, groups int
+}
+
+// Keep the allocation step independent of emission.
 // Ordinary chains and cell pairing use the same cut and allocation rules.
-func allocateChain4(src []int8, m, k int, refine, space bool, order *cellOrder, savedWords *int) (*Patch4, error) {
+func allocateChain4(src []int8, m, k int, refine, space bool, order *cellOrder, encoding *sparseEncoding) (*Patch4, error) {
 	if !validShared(src, m, k) || !panelShape(m, k) || m > (math.MaxInt/4-k-1)/(k+32) {
 		return nil, ErrShape
 	}
@@ -69,8 +75,12 @@ func allocateChain4(src []int8, m, k int, refine, space bool, order *cellOrder, 
 				panic("blockdot: invalid mask")
 			}
 			sparse += q.Exceptions
-			if savedWords != nil && q.Exceptions >= 5 {
-				*savedWords += countFrameGroups(&mask, q.Ranges, width)
+			count := uint32(q.Exceptions)
+			if encoding != nil && q.Exceptions > 0 {
+				tag, saved, groups := encoding.measure(&mask, q.Ranges, width, q.Exceptions)
+				count = tag
+				encoding.saved += saved
+				encoding.groups += groups
 			}
 			if order != nil && q.Exceptions != 0 {
 				if hist == nil {
@@ -78,12 +88,12 @@ func allocateChain4(src []int8, m, k int, refine, space bool, order *cellOrder, 
 				}
 				hist[h*(sliceSlots/2):].tally(part, &mask, q.Ranges, width)
 			}
-			d := uint32(q.Exceptions)
+			d := count
 			if len(q.Ranges) > 0 {
 				d = denseFlag
 				if q.Exceptions != 0 {
 					d |= mixedFlag
-					extra = append(extra, uint32(q.Exceptions))
+					extra = append(extra, count)
 				}
 				prev := 0
 				for j, w := range q.Ranges {
@@ -116,8 +126,8 @@ func allocateChain4(src []int8, m, k int, refine, space bool, order *cellOrder, 
 		*order, saved = hist.choose()
 		sparse -= saved
 	}
-	if savedWords != nil {
-		sparse -= *savedWords
+	if encoding != nil {
+		sparse -= encoding.saved
 	}
 	a.sparse = make([]uint32, sparse)
 	a.dense = make([]int8, dense)

@@ -18,7 +18,7 @@ const (
 )
 
 func PackOctets4(src []int8, m, k, mode int) (*Octets4, error) {
-	if mode < Words4 || mode > FrameEight {
+	if mode < Words4 || mode > Base8 {
 		return nil, ErrShape
 	}
 	if mode >= FrameFour {
@@ -40,7 +40,8 @@ func (q *Octets4) Bytes() int    { return q.p.Bytes() }
 func (q *Octets4) WorkLen4() int { return q.p.WorkLen4() }
 func (q *Octets4) Records() int  { return q.records }
 
-// Groups counts full groups of eight, or saved words (quartets) for frames.
+// Groups counts full octets, saved quartets for frames, or the number
+// of leading eligible octets for Split12 and Base8.
 func (q *Octets4) Groups() int { return q.groups }
 
 // A compact endianness-independent cross-check of the encoded words.

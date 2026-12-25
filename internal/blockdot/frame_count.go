@@ -1,3 +1,5 @@
+//go:build armprobe || chainbench
+
 package blockdot
 
 import (
@@ -52,4 +54,19 @@ func countFrameGroups(mask *slotMask, ranges []rowspan.Run, width int) int {
 		}
 	}
 	return saved
+}
+
+// Static dispatch keeps the mask and the range solver on the stack.
+func (s *sparseEncoding) measure(mask *slotMask, ranges []rowspan.Run, width, n int) (uint32, int, int) {
+	switch s.mode {
+	case Split12:
+		return splitLength(mask, ranges, width, n)
+	case Base8:
+		return baseLength(mask, ranges, width, n)
+	}
+	g := 0
+	if n >= 5 {
+		g = countFrameGroups(mask, ranges, width)
+	}
+	return uint32(n), g, g
 }
