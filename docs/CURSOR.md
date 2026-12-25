@@ -67,13 +67,14 @@ V のほかに、直接位置がある見出しを U 個、そのうち直接位
 
 ## 検証範囲
 
-[事前に固定した選択条件](../experiments/2026-12-25-cursor-selection.md)を[測定記録への照合](../tools/cursor_report.py)に使う。最初の `560ae43` のレジスタ版2方式には、Goの引数のコピーが1段多く入った。入口をそろえた `ee16393` を主結果にする。切り替え版の計算部分は、同じ版で測った2方式から見出しの条件で選び直している。切り替え専用の前処理時間は測っていない。
+[事前に固定した選択条件](../experiments/2026-12-25-cursor-selection.md)を[測定記録への照合](../tools/cursor_report.py)に使う。最初の `560ae43` のレジスタ版2方式には、Goの引数のコピーが1段多く入った。入口をそろえた `ee16393` を主結果にする。切り替え版の計算部分は、同じ版で測った2方式から見出しの条件で選び直している。[主結果の24件](../results/chain-cursor/README.md)では選択の費用は未計上。別の実行ファイルを使った[自動選択の追試](../results/chain-cursorauto/README.md)で、準備中の選択と索引の結合に必要な命令も数えた。24件とも積の予測と一致し、旧配置に比べて追加費用を回収するまでの積数は4〜1,726、中央値48だった。実機での時間は未測定。
 
 ```sh
 go test -tags chainbench -count=1 -run '^TestCursor' ./internal/blockdot
 python3 -B tools/cursor_bound.py
 python3 -B tools/cursor_common.py --check --verify-inputs
 python3 -B tools/cursor_report.py --check
+python3 -B tools/cursorauto_report.py --check
 ```
 
 3行目には[公開データの準備](../tools/armprobe/README.md)が必要である。Goでの圧縮配列の合計は実際に使う要素だけを数え、構造体やアロケータの丸めは含まない。ゲストのデータ読み書きはキャッシュに当たったものも数える。DRAMやSDとの転送速度、実機の時間には変換できない。
