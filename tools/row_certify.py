@@ -39,7 +39,7 @@ def lattice(degrees, pairs):
     return max(1, unit)
 
 
-def lower_bound(degrees, pairs, prices, cuts=()):
+def lower_bound(degrees, pairs, prices, cuts=(), forced=(), banned=()):
     n = len(degrees)
     require(len(prices) == n and all(type(x) is int and x >= 0 for x in prices), "bad row prices")
     parent = list(range(n+1))
@@ -65,9 +65,17 @@ def lower_bound(degrees, pairs, prices, cuts=()):
             if (i in s and j in s) or (i, j) in f:
                 weights[i, j] += multiplier
         value -= multiplier*(len(s)+len(f)//2)
+    count = 0
+    for i, j in forced:
+        a, b = find(i), find(j)
+        require(a != b, "forced circuit")
+        value += weights.pop((i, j))
+        parent[b] = a
+        count += 1
+    for i, j in banned:
+        del weights[i, j]
     tree = [(d*SCALE+prices[i], i, n) for i, d in enumerate(degrees)]
     tree.extend((w, i, j) for (i, j), w in weights.items())
-    count = 0
     for w, i, j in sorted(tree):
         a, b = find(i), find(j)
         if a != b:
@@ -83,6 +91,27 @@ def lower_bound(degrees, pairs, prices, cuts=()):
 def round_up(value, total, unit):
     # Any optimum restarts on nonprofitable arcs. Its savings are multiples of unit.
     return total - (SCALE*total-value)//(SCALE*unit)*unit
+
+
+def branch_bound(degrees, pairs, proof):
+    """Either a selected undirected edge is absent, or the tree must contain it."""
+    allowed = {(i, j) for i, j, _ in pairs}
+
+    def visit(node, forced, banned):
+        if isinstance(node, dict):
+            value = lower_bound(degrees, pairs, node["price"], node["odd"], forced, banned)
+            return value, 1, 0
+        require(type(node) is list and len(node) == 3, "incomplete branch")
+        edge, left, right = node
+        require(type(edge) is list and len(edge) == 2 and all(type(u) is int for u in edge),
+                "invalid branch label")
+        e = tuple(edge)
+        require(e in allowed and e not in banned and e not in forced, "invalid branch edge")
+        a, i, u = visit(left, forced, banned+(e,))
+        b, j, v = visit(right, forced+(e,), banned)
+        return min(a, b), i+j, 1+max(u, v)
+
+    return visit(proof, (), ())
 
 
 def apply(groups, sequence, rows, partial, answer):
@@ -120,14 +149,18 @@ def verify(control, rows, partial, answer, plan, record):
     total = sum(degrees)
     unit = lattice(degrees, pairs)
     value = lower_bound(degrees, pairs, record["price"], record.get("odd", ()))
-    lower = round_up(value, total, unit)
+    base = round_up(value, total, unit)
+    lower, leaves, depth = base, 0, 0
+    if "branches" in record:
+        branch, leaves, depth = branch_bound(degrees, pairs, record["branches"])
+        lower = max(base, round_up(branch, total, unit))
     upper, starts = apply(groups, record["seq"], rows, partial, answer)
     previous_low, previous_high = int(plan["lower"]), int(plan["free"])
     lo, hi = lower, upper
     require(previous_low <= lo <= hi <= previous_high, name+": inconsistent or weaker bounds")
     return dict(case=name, groups=len(groups), edges=len(pairs), unit=unit,
                 independent=total, go_lower=previous_low, go_upper=previous_high,
-                tree_scaled=value, proof_lower=lower, witness_upper=upper, starts=starts,
+                tree_scaled=value, tree_lower=base, leaves=leaves, depth=depth, starts=starts,
                 lower=lo, upper=hi, gap=hi-lo, saved_min=previous_high-hi, saved_max=previous_high-lo)
 
 

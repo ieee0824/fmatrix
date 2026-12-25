@@ -93,16 +93,39 @@ def mincut_sets(n, weights, limit):
 def fractional(n, weights):
     # Add 2 - degree at each vertex as a link to a dummy sink. Then
     # capacity(S) = 2|S| - 2 x(E[S]), so a cut <2 violates the path constraint.
-    network = dict(weights)
-    unused = [2.]*n
+    # An edge of weight one can be contracted. Extending a violating
+    # subset across that edge adds at least one unit of internal weight.
+    parent = list(range(n))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
     for (i, j), v in weights.items():
-        unused[i] -= v
-        unused[j] -= v
+        if v >= 1.-EPS:
+            parent[find(i)] = find(j)
+    grouped = defaultdict(list)
+    for i in range(n):
+        grouped[find(i)].append(i)
+    parts = list(grouped.values())
+    a = {i: k for k, nodes in enumerate(parts) for i in nodes}
+    m = len(parts)
+    network = defaultdict(float)
+    unused = [2.*len(nodes) for nodes in parts]
+    for (i, j), v in weights.items():
+        x, y = a[i], a[j]
+        if x != y:
+            network[min(x, y), max(x, y)] += v
+        unused[x] -= v
+        unused[y] -= v
     for i, v in enumerate(unused):
-        network[i, n] = max(0., v)
-    for subset in set(mincut_sets(n, network, 2.)):
-        if len(subset) >= 2:
-            yield subset
+        network[i, m] = max(0., v)
+    for subset in set(mincut_sets(m, network, 2.)):
+        nodes = tuple(sorted(i for k in subset for i in parts[k]))
+        if len(nodes) >= 2:
+            yield nodes
 
 
 def blossoms(n, weights):
