@@ -17,31 +17,35 @@ type fourWaySupport struct {
 	n    int
 }
 
-func checkFourPrices(t *testing.T, rows [4]uint8, c int) (int, int, int) {
+type smallDeal struct {
+	base, raw, steps, cuts int
+	direct                 [4]int
+}
+
+func smallSchedules(rows [4]uint8, c, width int) ([]int8, []smallDeal, [4]int, [4]uint8, int, int) {
 	var legal [4]uint8
-	type deal struct{ base, raw int }
-	plans := make([]deal, 0, 24)
+	plans := make([]smallDeal, 0, 24)
 	best, full := math.MaxInt, math.MaxInt
 	sizes := [4]int{}
-	a := make([]int8, 4*4*c)
+	a := make([]int8, width*4*c)
 	for i, row := range rows {
 		sizes[i] = bits.OnesCount8(row)
 		for j := range c {
-			for x := range 4 {
-				a[4*(i*c+j)+x] = int8((row >> x) & 1)
+			for x := range width {
+				a[width*(i*c+j)+x] = int8((row >> x) & 1)
 			}
 		}
 	}
-	for cuts := range 8 {
-		var class [8]fourWaySupport
+	for cuts := range 1 << (width - 1) {
+		var class [12]fourWaySupport
 		d := 0
 		start := 0
-		for end := 1; end <= 4; end++ {
-			if end < 4 && cuts>>(end-1)&1 == 0 {
+		for end := 1; end <= width; end++ {
+			if end < width && cuts>>(end-1)&1 == 0 {
 				continue
 			}
 			mask := uint8(1<<end-1) ^ uint8(1<<start-1)
-			var sets [16]uint8
+			var sets [64]uint8
 			for g, x := range rows {
 				sets[x&mask] |= 1 << g
 			}
@@ -71,7 +75,7 @@ func checkFourPrices(t *testing.T, rows [4]uint8, c int) (int, int, int) {
 				if use>>i&1 == 0 {
 					continue
 				}
-				build := [5]int{0, 0, 14, 20, 28}[x.n]
+				build := [7]int{0, 0, 14, 20, 28, 32, 38}[x.n]
 				steps += build
 				base += 16 * build
 				for j := range 4 {
@@ -95,9 +99,14 @@ func checkFourPrices(t *testing.T, rows [4]uint8, c int) (int, int, int) {
 			if use == 0 {
 				full = min(full, steps)
 			}
-			plans = append(plans, deal{base, raw})
+			plans = append(plans, smallDeal{base, raw, steps, cuts, direct})
 		}
 	}
+	return a, plans, sizes, legal, best, full
+}
+
+func checkFourPrices(t *testing.T, rows [4]uint8, c int) (int, int, int) {
+	a, plans, sizes, legal, best, full := smallSchedules(rows, c, 4)
 	lower := 0
 	for extra := 0; extra <= 128; extra++ {
 		line := math.MaxInt
