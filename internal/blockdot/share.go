@@ -4,8 +4,8 @@ package blockdot
 
 import "math"
 
-// ShareRule selects where to split columns. At each boundary a set
-// earns a table entry only if it reduces total storage, including work.
+// ShareRule selects how to split columns and price the table entries.
+// The two traffic rules minimize array traffic, the others price storage.
 type ShareRule uint8
 
 const (
