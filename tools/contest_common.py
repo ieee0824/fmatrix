@@ -30,7 +30,7 @@ def cohort(s):
     return s if s in {"heldout", "redesign", "mixed", "freshgraph", "revalue", "bursts", "rawedge",
                       "blends", "jointedge", "prior6", "occupancy", "scaleedge",
                       "newhb", "variable", "cutedge", "cutwide", "shareedge", "conflict", "loopedge",
-                      "offerhb", "frontier"} else "known66"
+                      "offerhb", "frontier", "bagmix", "bagedge"} else "known66"
 
 
 def median_ratio(pairs):
