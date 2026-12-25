@@ -7,6 +7,11 @@ import (
 	"fmatrix/tools/armprobe/wire"
 )
 
+const rightStudy = 4096
+const countdownStudy = 8192
+const entryStudy = 16384
+const directStudy = 32768
+
 // The timing excludes geometry checks and the stream checksum.
 // There is no extra transformed matrix in the right setup.
 func octetProduct(a, b []int8, want []int32, m, k int, reverse bool, flags uint32) bool {
@@ -23,13 +28,27 @@ func octetProduct(a, b []int8, want []int32, m, k int, reverse bool, flags uint3
 		}
 		reset()
 		put(uint32(mode))
-		if flags == 2048 {
+		if flags == directStudy {
+			mode = [...]int{blockdot.JumpWords, blockdot.DirectAll, blockdot.DirectLocal, blockdot.DirectBudget}[mode]
+		} else if flags == entryStudy {
+			mode = [...]int{blockdot.Words8, blockdot.Walk8, blockdot.JumpWords, blockdot.JumpWalk}[mode]
+		} else if flags == countdownStudy {
+			mode = [...]int{blockdot.Words8, blockdot.Paired8, blockdot.Raw8, blockdot.Walk8}[mode]
+		} else if flags == rightStudy {
+			mode = [...]int{blockdot.Words8, blockdot.Base8, blockdot.Paired8, blockdot.RightPaired8}[mode]
+		} else if flags == 2048 {
 			mode = [...]int{blockdot.Index12, blockdot.FrameEight, blockdot.Split12, blockdot.Base8}[mode]
 		} else if flags == 1024 {
 			mode = [...]int{blockdot.Words8, blockdot.Index12, blockdot.FrameFour, blockdot.FrameEight}[mode]
 		}
 		start()
-		q, err := blockdot.PackOctets4(a, m, k, mode)
+		var q *blockdot.Octets4
+		var err error
+		if flags == entryStudy || flags == directStudy {
+			q, err = blockdot.PackEntry4(a, m, k, mode)
+		} else {
+			q, err = blockdot.PackOctets4(a, m, k, mode)
+		}
 		end()
 		if err != nil {
 			return false
@@ -45,12 +64,19 @@ func octetProduct(a, b []int8, want []int32, m, k int, reverse bool, flags uint3
 		put(uint32(words * 4))
 		put(allocated())
 		put(q.Checksum())
-		if flags == 2048 {
+		if flags == 2048 || flags == rightStudy || flags == countdownStudy || flags == entryStudy || flags == directStudy {
 			s, h, r, u := q.OctetCounts()
 			put(uint32(s))
 			put(uint32(h))
 			put(uint32(r))
 			put(uint32(u))
+			if flags == entryStudy || flags == directStudy {
+				for _, n := range q.EntryCounts() {
+					put(uint32(n))
+				}
+			} else if flags == countdownStudy {
+				put(uint32(q.FourRemainders()))
+			}
 		} else if flags == 1024 {
 			s, f, r, h := q.FrameCounts()
 			put(uint32(s))

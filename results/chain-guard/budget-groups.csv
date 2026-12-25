@@ -1,0 +1,11 @@
+suite,method,cases,under_all,ratio_to_smallest,open_cases,open_ratio,open_win,capped_cases,capped_ratio,capped_win
+freshgraph,guard-choice,3,0,1.00148035,3,0.84492943,0,3,1.00000000,0
+freshgraph,share-guard,3,0,1.00029607,3,0.84443558,0,3,1.00080392,2
+guardblocks,guard-choice,6,0,1.01612903,6,0.86950350,0,6,0.95556908,0
+guardblocks,share-guard,6,0,1.01612903,6,0.86950350,0,6,0.95556908,0
+guardedge,guard-choice,12,0,1.00000000,12,0.92720348,0,12,0.92720348,0
+guardedge,share-guard,12,0,1.00000000,12,0.92720348,0,12,0.92720348,0
+heldout,guard-choice,4,0,1.04791335,4,0.97469624,0,4,0.99911276,0
+heldout,share-guard,4,0,1.00646216,4,0.95309584,0,4,1.00186697,3
+prior6,guard-choice,6,0,1.06987746,6,1.00000000,0,6,1.00000000,0
+prior6,share-guard,6,0,1.00560161,6,0.97860780,0,6,1.00249282,4

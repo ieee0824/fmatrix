@@ -1,0 +1,85 @@
+//go:build chainbench && !purego
+
+package main
+
+import (
+	"fmatrix/internal/blockdot"
+	"fmatrix/internal/method4"
+	"fmatrix/internal/single"
+)
+
+// Keep the three-byte CSR assembly control on the M2.
+type threeByte struct{ *blockdot.CSR3 }
+
+func (t threeByte) WorkLen4() int { return 0 }
+func (t threeByte) Mul4(dst []int32, b []int8, _ []uint32) error {
+	return t.CSR3.Mul4(dst, b)
+}
+
+func contestMethods(p *problem, dst []int32, mode string) []trial {
+	if p.count != 1 || p.n != 4 || p.k%4 != 0 {
+		panic("contest requires one aligned four-column product")
+	}
+	var trials []trial
+	add := func(name string, q method4.Plan, err error) {
+		if err != nil {
+			panic(name + ": " + err.Error())
+		}
+		words := q.WorkLen4()
+		w := make([]uint32, words+1)
+		run := func() {
+			if err := q.Mul4(dst, p.b, w[:words:words]); err != nil {
+				panic(err)
+			}
+		}
+		check := func() {
+			for i, v := range p.want {
+				dst[i] = ^v
+			}
+			for i := range w {
+				w[i] = 0x761ede33
+			}
+			run()
+			if w[words] != 0x761ede33 {
+				panic(name + " work buffer overrun")
+			}
+			verify(p, dst, 0, name)
+		}
+		trials = append(trials, trial{method: single.Method{Name: name, Run: run}, check: check, left: q.Bytes(), work: 4 * int64(words)})
+	}
+	names := method4.Names[:]
+	if mode == "scans" {
+		names = method4.ScanNames[:]
+	} else if mode == "rebase" {
+		names = method4.RebaseNames[:]
+	} else if mode == "raw" {
+		names = method4.RawNames[:]
+	} else if mode == "joint" {
+		names = method4.JointNames[:]
+	} else if mode == "scale" {
+		names = method4.ScaleNames[:]
+	} else if mode == "cut" {
+		names = method4.CutNames[:]
+	} else if mode == "share" {
+		names = method4.ShareNames[:]
+	} else if mode == "price" {
+		names = method4.PriceNames[:]
+	} else if mode == "offers" {
+		names = method4.OfferNames[:]
+	} else if mode == "bag" {
+		names = method4.BagNames[:]
+	} else if mode == "mixbag" {
+		names = method4.MixBagNames[:]
+	} else if mode == "guard" {
+		names = method4.GuardNames[:]
+	} else if mode == "cursor" {
+		names = append(append([]string{}, method4.CursorNames[:method4.CursorCommonCount]...), "base-8", "local-chain")
+	}
+	for _, name := range names {
+		q, err := method4.Prepare(name, p.a, p.m, p.k)
+		add(name, q, err)
+	}
+	t, err := blockdot.PackCSR3(p.a, p.m, p.k)
+	add("csr3", threeByte{t}, err)
+	return trials
+}

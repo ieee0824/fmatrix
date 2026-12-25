@@ -100,6 +100,55 @@ TEXT ·octetSplit12(SB),NOSPLIT,$32-32
 TEXT ·octetBase8(SB),NOSPLIT,$32-32
 #include "stream_rows_arm.h"
 #undef PREFIX8
+
+#include "paired_ops_arm.h"
+
+// Paired8 uses the same absolute suffix as Base8. Word 0 contains
+// u0:12, d1:6, d3:7, d2:7 from the most significant end.
+// Supply weights for slots 1 and 0 in the LDM that reads word 0.
+// Do slots 7..4 next, then 3 and 2, so that the final byte load
+// advances the stream. Restore the segment's base after each octet.
+#define PAIRED8 \
+    MOVM.IA (R1),[R7,R14]; \
+    MOVW R7>>20,R12; ADD R12<<4,R0; \
+    AND $0xfc000,R7,R12; ADD R12>>10,R0,R12; \
+    MOVM.IA (R12),[R7-R9,R11]; ODD_HELD; \
+    MOVM.IA (R0),[R7-R9,R11]; EVEN_PAIR; \
+    AT_BYTE(23); ODD_PAIR(16); AT_BYTE(22); EVEN_PAIR; \
+    AT_BYTE(21); ODD_PAIR(12); AT_BYTE(20); EVEN_PAIR; \
+    MOVHU (R1),R12; AND $0x3f80,R12; ADD R12>>3,R0,R12; \
+    MOVM.IA (R12),[R7-R9,R11]; ODD_PAIR(8); \
+    MOVBU.P 24(R1),R12; AND $127,R12; ADD R12<<4,R0,R12; \
+    MOVM.IA (R12),[R7-R9,R11]; EVEN_PAIR
+#define PREFIX8 PAIRED8; MOVW base-28(SP),R0
+TEXT ·octetPaired8(SB),NOSPLIT,$32-32
+#include "stream_rows_arm.h"
+#undef PREFIX8
 #undef OCTET8
+
+#define COUNTDOWN
+TEXT ·octetRaw8(SB),NOSPLIT,$32-32
+#include "stream_rows_arm.h"
+
+#define WALK_ANCHORS
+TEXT ·octetWalk8(SB),NOSPLIT,$32-32
+#include "stream_rows_arm.h"
+#undef WALK_ANCHORS
+#undef COUNTDOWN
+
+#define JUMP_REMAINDER
+#define DIRECT_WORDS
+TEXT ·octetJumpWords(SB),NOSPLIT,$32-32
+#include "stream_rows_arm.h"
+#undef DIRECT_WORDS
+
+TEXT ·octetJumpWalk(SB),NOSPLIT,$32-32
+#include "stream_rows_arm.h"
+
+#define DIRECT_CHOICE
+TEXT ·octetDirectChoice(SB),NOSPLIT,$32-32
+#include "stream_rows_arm.h"
+#undef DIRECT_CHOICE
+#undef JUMP_REMAINDER
 
 #include "frame_groups_arm.h"

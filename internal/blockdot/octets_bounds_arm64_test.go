@@ -34,7 +34,7 @@ func TestOctetReadBounds(t *testing.T) {
 				}
 				want := oracle4(a, b, m, k)
 				dst := zipBounded(t, make([]int32, m*4))
-				for mode := Words4; mode <= Base8; mode++ {
+				for mode := Words4; mode <= Walk8; mode++ {
 					q, err := PackOctets4(a, m, k, mode)
 					if err != nil {
 						t.Fatal(err)
@@ -78,7 +78,7 @@ func TestFrameTerminalQuartets(t *testing.T) {
 			}
 			dst := zipBounded(t, make([]int32, 4))
 			want := oracle4(a, b, 1, k)
-			for _, mode := range []int{FrameFour, FrameEight, Split12, Base8} {
+			for _, mode := range []int{FrameFour, FrameEight, Split12, Base8, Right8, Paired8, RightPaired8, Raw8, Walk8} {
 				q, err := PackOctets4(a, 1, k, mode)
 				if err != nil {
 					t.Fatal(err)
@@ -101,5 +101,38 @@ func TestFrameTerminalQuartets(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestRightTerminalAndMixed(t *testing.T) {
+	if !cpu.ARM64.HasASIMDDP {
+		t.Skip("no SDOT")
+	}
+	for _, k := range []int{509, 510, 511, 512, 8192, 8192 + 509, 16384} {
+		b := zipBounded(t, make([]int8, 4*k))
+		for i := range b {
+			b[i] = int8(71*i + 33)
+		}
+		for d := 0; d < 3; d++ {
+			for _, tail := range []int{0, 7, 8, 15} {
+				a := pairsOfOctets(k, d, tail)
+				want := oracle4(a, b, 64, k)
+				for _, mode := range []int{Right8, Paired8, RightPaired8, Raw8, Walk8} {
+					q, err := PackOctets4(a, 64, k, mode)
+					if err != nil {
+						t.Fatal(err)
+					}
+					q.p.sparse = zipBounded(t, q.p.sparse)
+					q.p.dense = zipBounded(t, q.p.dense)
+					q.p.desc = zipBounded(t, q.p.desc)
+					q.p.outside = zipBounded(t, q.p.outside)
+					dst := zipBounded(t, make([]int32, len(want)))
+					w := zipBounded(t, make([]uint32, q.WorkLen4()))
+					if err := q.Mul4(dst, b, w); err != nil || !slices.Equal(dst, want) {
+						t.Fatal(k, d, tail, mode, err)
+					}
+				}
+			}
+		}
 	}
 }

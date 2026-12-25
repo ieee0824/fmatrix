@@ -1,0 +1,27 @@
+// R4=references, R6=work, R11=count. V5 holds the signed coefficient.
+	SUBS $4, R11
+	BLT rest
+four:
+	MOVHU 2(R4), R13
+	MOVHU 4(R4), R14
+	MOVHU 6(R4), R15
+	MOVHU.P 8(R4), R12
+	FMOVD (R6)(R12<<3), F24
+	FMOVD (R6)(R13<<3), F25
+	FMOVD (R6)(R14<<3), F26
+	FMOVD (R6)(R15<<3), F27
+	SUBS $4, R11
+	WORD $0x0e658300 // SMLAL V0.4S, V24.4H, V5.4H
+	WORD $0x0e658321 // SMLAL V1.4S, V25.4H, V5.4H
+	WORD $0x0e658340 // SMLAL V0.4S, V26.4H, V5.4H
+	WORD $0x0e658361 // SMLAL V1.4S, V27.4H, V5.4H
+	BGE four
+rest:
+	ADDS $4, R11
+	BEQ done
+one:
+	MOVHU.P 2(R4), R12
+	FMOVD (R6)(R12<<3), F24
+	SUBS $1, R11
+	WORD $0x0e658300
+	BNE one

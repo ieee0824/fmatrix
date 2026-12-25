@@ -7,7 +7,9 @@ cd "$(dirname "$0")/../.."
 verify=
 if [ "$#" -eq 1 ] && [ "$1" = --verify-inputs ]; then
     verify=--verify-inputs
-    for file in build/t10k-images-idx3-ubyte.gz build/kr-vs-kp.data build/tworange-networkx-3.5.txt; do
+    for file in build/t10k-images-idx3-ubyte.gz build/kr-vs-kp.data build/tworange-networkx-3.5.txt \
+        build/rightmost-inputs/lock_700.tar.gz build/rightmost-inputs/can_1072.tar.gz \
+        build/rightmost-inputs/email-Eu-core.txt.gz build/rightmost-inputs/soc-sign-bitcoinalpha.csv.gz; do
         if [ ! -f "$file" ]; then
             printf 'Missing %s. See tools/armprobe/README.md.\n' "$file" >&2
             exit 1
@@ -128,6 +130,13 @@ audit_summary frame_report $verify
 audit_summary frame_report --dir results/chain-frames-direct $verify
 audit_summary frame_packing
 audit_summary base8_report $verify
+audit_summary right_report $verify
+audit_summary countdown_report $verify
+audit_summary entry_report $verify
+audit_summary direct_report $verify
+audit_summary factor_report $verify
+audit_summary gather_report $verify
+sh tools/study_check.sh $verify
 if [ -n "$verify" ]; then
     audit_summary chain_ablation --dir results/chain-stream
 fi

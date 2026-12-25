@@ -1,0 +1,8 @@
+suite,method,reference,cases,retained_B_wins,retained_B_ties,retained_B_ratio,left_work_B_wins,left_work_B_ties,left_work_B_ratio,arena_B_wins,arena_B_ties,arena_B_ratio,left_insns_wins,left_insns_ties,left_insns_ratio,fresh_insns_wins,fresh_insns_ties,fresh_insns_ratio,first_insns_wins,first_insns_ties,first_insns_ratio,read_B_wins,read_B_ties,read_B_ratio,cold_B_wins,cold_B_ties,cold_B_ratio
+rebase,route-compact,csr,4,4,0,0.15659811,4,0,0.16688089,4,0,0.17683447,0,0,43.45234749,0,0,2.66277489,0,0,42.18212766,0,0,3.15598613,4,0,0.38574504
+rebase,route-compact,dense,4,3,0,0.00764974,4,0,0.00611007,0,0,46.05555556,0,0,204165.05785124,3,0,0.08083743,0,0,65.94691946,3,0,0.03451558,4,0,0.00279374
+rebase,route-compact,right-paired-8,4,3,0,0.56404321,4,0,0.03211534,3,0,0.62803030,0,0,82.04578000,2,0,1.07851322,0,0,58.05160467,2,0,0.87271404,4,0,0.02832423
+rebase,route-rebase,csr,4,4,0,0.15659811,4,0,0.15659811,4,0,0.17683447,0,0,43.45235753,0,0,2.62942376,0,0,42.18010252,0,0,3.13089282,4,0,0.37740491
+rebase,route-rebase,dense,4,3,0,0.00764974,4,0,0.00567424,0,0,46.05555556,0,0,204165.13429752,3,0,0.07956547,0,0,65.94602818,3,0,0.03422261,4,0,0.00273276
+rebase,route-rebase,right-paired-8,4,3,0,0.56404321,4,0,0.02967939,3,0,0.62803030,0,0,82.04581072,2,0,1.04904479,0,0,58.04962297,2,0,0.86322067,4,0,0.02629151
+rebase,route-rebase,route-compact,4,0,4,1.00000000,4,0,0.93825791,0,4,1.00000000,0,0,1.00000037,3,0,0.97819665,3,0,0.99996911,3,0,0.98885651,4,0,0.97800448

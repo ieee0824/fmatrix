@@ -28,10 +28,10 @@ def octet_row(r,ref):
             and r["arena_B"]>=r["retained_B"] and r["checksum"]<=0xffffffff,"storage or checksum")
 
 
-def read_rows(stream,refs,study,fields,check_row):
+def read_rows(stream,refs,study,fields,check_row,additional=()):
     data = defaultdict(lambda:defaultdict(dict))
     reader = csv.DictReader(stream)
-    require(reader.fieldnames==list(fields)+cr.hr.COUNTERS,"columns")
+    require(reader.fieldnames==list(fields)+cr.hr.COUNTERS+list(additional),"columns")
     for i,r in enumerate(reader,2):
         try:
             require(None not in r and all(r.values()),"missing field")

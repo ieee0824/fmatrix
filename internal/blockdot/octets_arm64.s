@@ -22,11 +22,23 @@ TEXT ·dotZipSplit12(SB),NOSPLIT,$0-64
 #define TIGHT_PREFIX
 TEXT ·dotZipBase8(SB),NOSPLIT,$0-64
 #include "dot_rows_arm64.h"
-#undef TIGHT_PREFIX
-#undef OCTET_PREFIX
-
+#define PAIRED_PREFIX
+TEXT ·dotZipPaired8(SB),NOSPLIT,$0-64
+#include "dot_rows_arm64.h"
 #undef ZIP_12
 #undef ZIP_OCTETS
+
+#define COUNTDOWN
+TEXT ·dotZipRaw8(SB),NOSPLIT,$0-64
+#include "dot_rows_arm64.h"
+#define WALK_ANCHORS
+TEXT ·dotZipWalk8(SB),NOSPLIT,$0-64
+#include "dot_rows_arm64.h"
+#undef WALK_ANCHORS
+#undef COUNTDOWN
+#undef PAIRED_PREFIX
+#undef TIGHT_PREFIX
+#undef OCTET_PREFIX
 #undef ZIP_WORDS
 #undef ZIP_EIGHT
 #define FRAME_ROWS
