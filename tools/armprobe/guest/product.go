@@ -11,9 +11,13 @@ import (
 // No transposed copy of the right or result is provided.
 const productMagic = 0x314d4d50
 
+// Select a small fixed subset of public methods. In this mode only,
+// v[5] in the local frame is the additional offset of B in bytes.
+const pairStudy = 256
+
 func products(h []uint32) bool {
 	flags := h[3] &^ 1
-	if h[1] < 32 || h[1] > wire.MaxInput || (flags != 0 && flags != 2 && flags != 6 && flags != 10 && flags != 26 && flags != 58 && flags != 64 && flags != 128) {
+	if h[1] < 32 || h[1] > wire.MaxInput || (flags != 0 && flags != 2 && flags != 6 && flags != 10 && flags != 26 && flags != 58 && flags != 64 && flags != 128 && flags != pairStudy) {
 		return false
 	}
 	calibrateBranches()
@@ -32,6 +36,12 @@ func products(h []uint32) bool {
 			return false
 		}
 		b0 := (32 + off + m*k + 31) &^ 31
+		if flags == pairStudy {
+			if v[5] > 3 || off != 0 {
+				return false
+			}
+			b0 += int(v[5])
+		}
 		c0 := (b0 + k*n + 31) &^ 31
 		size := (c0 + m*n*4 + 31) &^ 31
 		if int(v[0]) != size || pos+uintptr(size) > limit {
@@ -41,6 +51,21 @@ func products(h []uint32) bool {
 		b := region[int8](pos+uintptr(b0), k*n)
 		want := region[int32](pos+uintptr(c0), m*n)
 		put(idx + 1)
+		if flags == pairStudy {
+			methods := [...]panel.Format{panel.Dense, panel.CSR, panel.LocalChain, panel.LocalPairs}
+			for i := range methods {
+				j := i
+				if h[3]&1 != 0 {
+					j = len(methods) - 1 - i
+				}
+				put(uint32(methods[j]))
+				if !productPanel(a, b, want, m, k, n, methods[j], pairStudy|26) {
+					return false
+				}
+			}
+			pos += uintptr(size)
+			continue
+		}
 		if flags == 128 {
 			if n != 4 || off != 0 || !cellProduct(a, b, want, m, k, h[3]&1 != 0) {
 				return false
@@ -152,6 +177,9 @@ func productPanel(a, b []int8, want []int32, m, k, n int, kind panel.Format, fla
 	}
 	if flags&16 != 0 {
 		put(uint32(ss.ExtraRanges))
+	}
+	if flags&pairStudy != 0 {
+		put(uint32(ss.OrderBytes))
 	}
 	// Keep all three scratch areas and the result individually guarded.
 	tableBase := uintptr(workAddr) + uintptr((s.Right+32)&^31)
