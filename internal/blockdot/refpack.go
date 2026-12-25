@@ -6,11 +6,13 @@ package blockdot
 // the same packed T, but never retains the original reference table as
 // well as a new stream. See docs/REFPACK.md for the recurrences.
 type RefPack4 struct {
-	left        Factors4
-	program     []byte
-	format      byte
-	width       int
-	reads, adds int
+	left    Factors4
+	program []byte
+	format  byte
+	width   uint8
+	// Neither count can exceed the number of input pairs. PackFactors4
+	// admits no more than MaxUint32 input coefficients.
+	reads, adds uint32
 }
 
 const (
@@ -314,7 +316,7 @@ func (q *Factors4) PackReferences() *RefPack4 {
 	if q.Classes() <= 256 {
 		w = 1
 	}
-	p := &RefPack4{left: *q, width: w}
+	p := &RefPack4{left: *q, width: uint8(w)}
 	plan := make([]refDecision, q.m)
 	compact, raw := refPlan(q, w, plan)
 	if w == 1 && q.ends == nil && len(q.ids) > 0 {
@@ -327,9 +329,9 @@ func (q *Factors4) PackReferences() *RefPack4 {
 		if len(p.program) != compact.size {
 			panic("blockdot: reference program size")
 		}
-		p.reads, p.adds = compact.reads, compact.adds
+		p.reads, p.adds = uint32(compact.reads), uint32(compact.adds)
 	} else {
-		p.reads, p.adds = raw.reads, raw.adds
+		p.reads, p.adds = uint32(raw.reads), uint32(raw.adds)
 		if p.format == refByteRows {
 			p.program = make([]byte, len(q.ids))
 			for i, id := range q.ids {
@@ -348,6 +350,6 @@ func (p *RefPack4) WorkLen4() int       { return p.left.WorkLen4() }
 func (p *RefPack4) Classes() int        { return p.left.Classes() }
 func (p *RefPack4) Groups() int         { return p.left.Groups() }
 func (p *RefPack4) Records() int        { return p.left.Records() }
-func (p *RefPack4) PartialReads() int   { return p.reads }
-func (p *RefPack4) VectorAdds() int     { return p.adds }
+func (p *RefPack4) PartialReads() int   { return int(p.reads) }
+func (p *RefPack4) VectorAdds() int     { return int(p.adds) }
 func (p *RefPack4) ReferenceBytes() int { return p.Bytes() - p.left.parts.Bytes() }

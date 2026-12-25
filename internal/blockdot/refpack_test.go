@@ -7,7 +7,20 @@ import (
 	"math/rand/v2"
 	"slices"
 	"testing"
+	"unsafe"
 )
+
+func TestRefPackOverhead(t *testing.T) {
+	extra := unsafe.Sizeof(RefPack4{}) - unsafe.Sizeof(Factors4{})
+	limit := uintptr(24)
+	if unsafe.Sizeof(uintptr(0)) == 8 {
+		limit = 40
+	}
+	if extra > limit || unsafe.Sizeof(refDecision{}) > 4 {
+		t.Fatal("planner overhead", extra, unsafe.Sizeof(refDecision{}))
+	}
+	t.Log("additional plan bytes", extra)
+}
 
 func refExample(rows [][]uint16, classes int) *Factors4 {
 	q := &Factors4{m: len(rows), degree: len(rows[0]), parts: &Octets4{p: &Patch4{Slice4: Slice4{m: classes}}}}

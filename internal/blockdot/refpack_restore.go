@@ -79,7 +79,7 @@ func (p *RefPack4) restore(dst, partial []int32) {
 		return
 	}
 
-	w := p.width
+	w := int(p.width)
 	var sum refVec
 	for len(src) != 0 {
 		op := src[0] & 7
