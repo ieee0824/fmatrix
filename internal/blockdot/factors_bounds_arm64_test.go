@@ -36,6 +36,12 @@ func guardFactors(t *testing.T, a []int8, m, k int) {
 		if err := q.Mul4(dst, b, w); err != nil || !slices.Equal(dst, expected) {
 			t.Fatal(m, k, mode, err, dst, expected)
 		}
+		for i, v := range expected {
+			dst[i] = ^v
+		}
+		if err := q.MulFast4(dst, b, w); err != nil || !slices.Equal(dst, expected) {
+			t.Fatal("vector gather", m, k, mode, err, dst, expected)
+		}
 		if len(w) > 0 && q.Mul4(dst, b, w[1:]) != ErrShape || q.Mul4(dst, b[1:], w) != ErrShape ||
 			q.Mul4(dst[1:], b, w) != ErrShape {
 			t.Fatal("shape not rejected")
