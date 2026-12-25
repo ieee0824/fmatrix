@@ -84,7 +84,8 @@ def individual(cases, refs, names):
 
 
 def compare(blocks, method, ref):
-    row = report.measure(blocks, method, ref, include_thread=True)
+    decide = blocks[0][0, 0][method]["mode"] == "row-order"
+    row = report.measure(blocks, method, ref, include_thread=True, decide=decide)
     del row["groups"]
     a, b = (sum(int(row[p+k]) for k in ("left_B", "work_B")) for p in ("", "ref_"))
     row.update(total_B=a, ref_total_B=b, total_ratio=cm.median_ratio([(a, b)]))
@@ -93,6 +94,9 @@ def compare(blocks, method, ref):
 
 def combine(rows):
     out = report.aggregate(rows, include_thread=True)
+    if "decision" in rows[0]:
+        for key in ("faster", "slower", "inconclusive", "insufficient"):
+            out[key] = sum(r["decision"] == key for r in rows)
     out.update(total_wins=sum(r["total_B"] < r["ref_total_B"] for r in rows),
                left_wins=sum(int(r["left_B"]) < int(r["ref_left_B"]) for r in rows),
                total_ratio=cm.median_ratio((r["total_B"], r["ref_total_B"]) for r in rows),
@@ -130,7 +134,15 @@ def summarize(cases, refs, names, pairs, cohort=cm.cohort):
 def render(folder, mode="contest"):
     refs = bench.archive(mode)
     pairs = bench.comparisons(mode)
-    return summarize(load(folder, refs, mode), refs, bench.names(mode), pairs, sc.cohort)
+    report_files = {}
+    if mode == "row-order":
+        from timing_windows import summarize as check_times
+        count = 2*bench.WINDOWS*bench.PAIRS*len(refs)*len(bench.names(mode))
+        with gzip.open(folder/"raw.csv.gz", "rt", newline="") as f:
+            row, _ = check_times(mode, csv.DictReader(f), count)
+        report_files["clock.csv"] = cn.csv_text([row])
+    report_files.update(summarize(load(folder, refs, mode), refs, bench.names(mode), pairs, sc.cohort))
+    return report_files
 
 
 def main():
