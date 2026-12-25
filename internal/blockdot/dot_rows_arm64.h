@@ -36,6 +36,9 @@ segment:
 	TBZ $30, R10, dense
 	MOVWU.P 4(R5), R11
 sparse:
+#ifdef FRAME_ROWS
+#include "frame_loop_arm64.h"
+#else
 	SUBS $4, R11, R11
 	BLT rest
 #ifdef ZIP_PAIRS
@@ -78,6 +81,7 @@ loop1:
 	WORD $0x4f90e300 // SDOT V0.4S, V24.16B, V16.4B[0]
 	SUBS $1, R11, R11
 	BNE loop1
+#endif
 seen:
 	TBZ $31, R10, emit
 dense:

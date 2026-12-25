@@ -13,3 +13,15 @@ TEXT ·dotZipIndex16x4(SB),NOSPLIT,$0-64
 #define ZIP_12
 TEXT ·dotZipIndex12x4(SB),NOSPLIT,$0-64
 #include "dot_rows_arm64.h"
+
+#undef ZIP_12
+#undef ZIP_OCTETS
+#undef ZIP_WORDS
+#undef ZIP_EIGHT
+#define FRAME_ROWS
+TEXT ·dotZipFrameFour(SB),NOSPLIT,$0-64
+#include "dot_rows_arm64.h"
+
+#define FRAME_DOUBLE
+TEXT ·dotZipFrameEight(SB),NOSPLIT,$0-64
+#include "dot_rows_arm64.h"
