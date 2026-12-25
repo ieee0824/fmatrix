@@ -23,6 +23,7 @@ func TestContest(t *testing.T) {
 	checkContest(t, "bag", len(method4.BagNames))
 	checkContest(t, "mixbag", len(method4.MixBagNames))
 	checkContest(t, "guard", len(method4.GuardNames))
+	checkContest(t, "cursor", method4.CursorCommonCount+2)
 }
 
 func checkContest(t *testing.T, mode string, count int) {

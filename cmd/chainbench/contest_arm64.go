@@ -72,6 +72,8 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 		names = method4.MixBagNames[:]
 	} else if mode == "guard" {
 		names = method4.GuardNames[:]
+	} else if mode == "cursor" {
+		names = append(append([]string{}, method4.CursorNames[:method4.CursorCommonCount]...), "base-8", "local-chain")
 	}
 	for _, name := range names {
 		q, err := method4.Prepare(name, p.a, p.m, p.k)

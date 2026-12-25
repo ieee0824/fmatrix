@@ -95,6 +95,13 @@ var PriceNames = [...]string{
 
 const PriceGuestCount = 17
 
+var CursorNames = [...]string{
+	"dense", "csr", "ones-or-csr", "scale-pos", "right-paired-8", "share-direct", "prune-choice",
+	"cursor-merge", "cursor-reg", "cursor-reg-raw",
+}
+
+const CursorCommonCount = 8
+
 var GuardNames = [...]string{
 	"dense", "csr", "ones-or-csr", "words-8", "right-paired-8", "scale-pos",
 	"share-direct", "share-256", "share-traffic", "share-balanced", "share-a32", "prune-choice",
@@ -298,6 +305,21 @@ func Prepare(name string, a []int8, m, k int) (Plan, error) {
 			return p, nil
 		}
 		return Prepare("csr", a, m, k)
+	case "cursor-merge", "cursor-reg", "cursor-reg-raw":
+		var original *blockdot.Share4
+		if name == "cursor-reg-raw" {
+			original = blockdot.TryShare4(a, m, k, blockdot.ShareDirect)
+		} else {
+			original, _ = blockdot.PickPrunedShare4(a, m, k)
+		}
+		if original == nil {
+			return Prepare("csr", a, m, k)
+		}
+		p := blockdot.NewCursor4(original)
+		if name == "cursor-merge" {
+			return p, nil
+		}
+		return registerCursor(p)
 	case "share-guard":
 		if p := blockdot.TryPrunedShare4(a, m, k, blockdot.ShareGuarded); p != nil {
 			return p, nil
