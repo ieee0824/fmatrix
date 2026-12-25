@@ -14,18 +14,22 @@ import (
 
 // Sweep 256-bit suffix masks instead of refining prefix classes. Charge
 // every class at its full price before and after each change in population.
-type supportScores [4]int
+type supportScores [5]int
 
 func classPrices(f, t, build, point int) supportScores {
 	arm := point * f * t
 	if t >= 2 && f >= 2 {
 		arm = min(arm, 144*f+16*build)
 	}
+	guard := 13 * f * t
+	if guardFeasible(f, t) {
+		guard = 7*(f+t+5) + 2*(5*f+3*t+5)
+	}
 	return supportScores{
 		min(f*t, f+t+5),
 		min(3*f*t, 5*f+3*t+5),
 		min(13*f*t, 17*f+13*t+45),
-		arm,
+		arm, guard,
 	}
 }
 
@@ -89,7 +93,7 @@ func groupResidue(n int) int {
 	return v
 }
 
-func priceArchiveRow(t *testing.T, name string, a []int8, m, k int) {
+func priceArchiveRow(t *testing.T, name string, a []int8, m, k int, guard bool) {
 	t.Helper()
 	cols, groups := maskColumns(a, m, k)
 	counts := make([]int, groups)
@@ -113,14 +117,24 @@ func priceArchiveRow(t *testing.T, name string, a []int8, m, k int) {
 		fmt.Printf(",%d,%d,%d,%d", x.pieces, x.d, x.terms, x.refs)
 	}
 	exact := priceOptima(cols, groups, 73)
-	var best *Share4
-	winner := -1
-	for i, r := range []ShareRule{ShareDirect, Share256, ShareTraffic, ShareBalanced, ShareA32} {
+	rules := []ShareRule{ShareDirect, Share256, ShareTraffic, ShareBalanced, ShareA32}
+	if guard {
+		rules = append(rules, ShareGuarded)
+	}
+	var plans []*Share4
+	for i, r := range rules {
 		p := TryShare4(a, m, k, r)
 		if p == nil {
 			t.Fatal(name, "unexpected fallback", r)
 		}
+		plans = append(plans, p)
 		checkShareStream(t, p, a, r)
+		if r == ShareGuarded || r == ShareA32 {
+			checkShareTerms(t, p, a, guardFeasible)
+		}
+		if r == ShareGuarded && !reflect.DeepEqual(TryPrunedShare4(a, m, k, r), p) {
+			t.Fatal(name, "different guarded layout")
+		}
 		q := &p.table
 		if len(q.headers) != slots {
 			t.Fatal(name, "headers")
@@ -147,28 +161,55 @@ func priceArchiveRow(t *testing.T, name string, a []int8, m, k int) {
 			}
 		}
 		c, aCost := 5*d+x+y+u, 5*(d+y)+3*(x+u)
-		prices := supportScores{c, aCost, 7*c + 2*aCost, 73*u + 144*y + 16*build}
+		prices := supportScores{c, aCost, 7*c + 2*aCost, 73*u + 144*y + 16*build, 7*c + 2*aCost}
 		if i > 0 && prices[i-1] != exact[i-1] {
 			t.Fatal(name, r, prices, exact)
 		}
 		if r == ShareBalanced && !reflect.DeepEqual(TryLatticeShare4(a, m, k, r), p) {
 			t.Fatal("different balanced layout")
 		}
-		if best == nil || p.StepsA32() < best.StepsA32() || p.StepsA32() == best.StepsA32() && p.Bytes()+4*p.WorkLen4() < best.Bytes()+4*best.WorkLen4() {
-			best, winner = p, i
-		}
 		fmt.Printf(",%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", d, x, y, u, build, hRef, hRaw, chunks, tail, p.StepsA32())
 	}
+	best := func(indices ...int) int {
+		winner := indices[0]
+		for _, i := range indices[1:] {
+			p, q := plans[i], plans[winner]
+			if p.StepsA32() < q.StepsA32() || p.StepsA32() == q.StepsA32() && p.Bytes()+4*p.WorkLen4() < q.Bytes()+4*q.WorkLen4() {
+				winner = i
+			}
+		}
+		return winner
+	}
+	winner := best(0, 1, 2, 3, 4)
 	actual, choice := PickShare4(a, m, k)
-	if !reflect.DeepEqual(actual, best) || choice != []ShareRule{ShareDirect, Share256, ShareTraffic, ShareBalanced, ShareA32}[winner] {
+	if !reflect.DeepEqual(actual, plans[winner]) || choice != rules[winner] {
 		t.Fatal(name, "menu")
 	}
-	fmt.Printf(",%d\n", winner)
+	fmt.Printf(",%d", winner)
+	if guard {
+		actual, choice = PickPrunedShare4(a, m, k)
+		if !reflect.DeepEqual(actual, plans[winner]) || choice != rules[winner] {
+			t.Fatal(name, "pruned menu")
+		}
+		next := best(0, 5, 4)
+		actual, choice = PickGuardedShare4(a, m, k)
+		if !reflect.DeepEqual(actual, plans[next]) || choice != rules[next] {
+			t.Fatal(name, "guarded menu")
+		}
+		fmt.Printf(",%d", next)
+	}
+	fmt.Println()
+}
+
+func TestGuardArchive(t *testing.T) {
+	visitSupportInputs(t, "FMATRIX_GUARD_MANIFEST", 31, func(name string, a []int8, m, k int, _ []byte) {
+		priceArchiveRow(t, name, a, m, k, true)
+	})
 }
 
 func TestPriceArchive(t *testing.T) {
 	visitPriceInputs(t, "FMATRIX_PRICE_MANIFEST", func(name string, a []int8, m, k int, buf []byte) {
-		priceArchiveRow(t, name, a, m, k)
+		priceArchiveRow(t, name, a, m, k, false)
 	})
 }
 
