@@ -115,15 +115,28 @@ func TestBase8Bytes(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if !slices.Equal(q.p.dense, p.dense) || len(q.p.desc) != len(p.desc) || !slices.EqualFunc(q.p.outside, p.outside, func(x, y uint32) bool { return x == y || int(x>>16)*8+int(x&65535) == int(y) }) {
+				if !slices.Equal(q.p.dense, p.dense) || len(q.p.desc) != len(p.desc) || len(q.p.outside) != len(p.outside) {
 					t.Fatal("dense geometry", mode, k)
 				}
 				orig, extra, in, ext := p.sparse, p.outside, q.p.sparse, q.p.outside
-				compressed, octets := 0, 0
+				compressed, octets, sections, quartets := 0, 0, 0, 0
 				var current []uint32
 				for h, d := range p.desc {
 					n, rest := nextCount(d, extra)
 					tag, remain := nextCount(q.p.desc[h], ext)
+					if n != 0 {
+						sections++
+						quartets += n / 4
+					}
+					if d&denseFlag != 0 {
+						start := 0
+						if d&mixedFlag != 0 {
+							start = 1
+						}
+						if q.p.desc[h] != d || !slices.Equal(extra[start:len(extra)-len(rest)], ext[start:len(ext)-len(remain)]) {
+							t.Fatal("changed dense continuation", h, mode, k)
+						}
+					}
 					extra, ext = rest, remain
 					c, loose := tag>>16, tag&65535
 					if c*8+loose != n || c != bestOctets(orig[:n]) {
@@ -144,6 +157,13 @@ func TestBase8Bytes(t *testing.T) {
 					order = current
 				} else if !slices.Equal(current, order) {
 					t.Fatal("absolute control changed order")
+				}
+				s, g, active, doubles := q.FrameCounts()
+				if s != sections || g != quartets || active != 0 || doubles != 0 {
+					t.Fatal("absolute counts for split data", mode, k)
+				}
+				if ns, ng, _, _ := q.OctetCounts(); ns != sections || ng != octets {
+					t.Fatal("octet metadata", mode, k)
 				}
 				want := p.Bytes() - 4*octets
 				if mode == Base8 {

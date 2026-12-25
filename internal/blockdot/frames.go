@@ -57,8 +57,9 @@ func drainFrames(dst, src []uint32, threshold int) (int, []uint32) {
 }
 
 // FrameCounts is probe metadata, reconstructed outside timed regions.
-// The nonempty section and raw quartet counts also describe Words8.
+// For non-frame layouts report the raw counts without reading payloads.
 func (q *Octets4) FrameCounts() (sections, quartets, active, doubles int) {
+	framed := q.mode == FrameFour || q.mode == FrameEight
 	in, extra := q.p.sparse, q.p.outside
 	for _, d := range q.p.desc {
 		n, rest := nextCount(d, extra)
@@ -66,9 +67,12 @@ func (q *Octets4) FrameCounts() (sections, quartets, active, doubles int) {
 		if n == 0 {
 			continue
 		}
+		if q.mode >= Split12 {
+			n = 8*(n>>16) + (n & 65535)
+		}
 		sections++
 		quartets += n / 4
-		if q.mode < FrameFour {
+		if !framed {
 			continue
 		}
 		for n > 0 {
@@ -84,7 +88,7 @@ func (q *Octets4) FrameCounts() (sections, quartets, active, doubles int) {
 			panic("blockdot: frame crossed segment")
 		}
 	}
-	if q.mode >= FrameFour && len(in) != 0 {
+	if framed && len(in) != 0 {
 		panic("blockdot: excess frame data")
 	}
 	return
