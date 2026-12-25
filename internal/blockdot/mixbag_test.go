@@ -17,7 +17,7 @@ func mixBagCases(visit func([]int8, []int8, int, int)) {
 		for i := range b {
 			b[i] = int8(rng.Uint32())
 		}
-		lengths := []int{0, 1, 2, 3, 8, 9, 103, 247, 248, 249, 255, 256, 257, 512, 1535, 1536, 1537, k - 1, k}
+		lengths := []int{0, 1, 2, 3, 8, 9, 103, 247, 248, 249, 255, 256, 257, 512, 1279, 1280, 1281, 1535, 1536, 1537, k - 1, k}
 		if k == 260 {
 			lengths = nil
 			for n := 0; n <= k; n++ {
@@ -72,20 +72,27 @@ func verifyMixBag(t *testing.T, src []int8, p *MixBag4, rule MixBagRule) {
 		f, c := int(h>>16)+1, int(uint16(h))
 		var v []int8
 		switch {
-		case c < 0xf800:
+		case c < 0xf700:
 			v = slices.Repeat([]int8{int8(c)}, 1+c/256)
-		case c < 0xfe00:
-			n := c - 0xf800 + 1
+		case c < 0xfc00:
+			n := c - 0xf700 + 1
 			v = p.values[x : x+n]
 			x += n
 		default:
-			r := c - 0xfe00 + 1
+			r, l := c-0xfe00+1, 0
+			if c < 0xfe00 {
+				r = c - 0xfc00 + 1
+				l = int(p.runs[y])
+				y++
+			}
 			for _, w := range p.runs[y : y+r] {
 				for range 1 + int(w>>8) {
 					v = append(v, int8(w))
 				}
 			}
 			y += r
+			v = append(v, p.values[x:x+l]...)
+			x += l
 		}
 		var count [256]int
 		for _, b := range v {
@@ -105,9 +112,10 @@ func verifyMixBag(t *testing.T, src []int8, p *MixBag4, rule MixBagRule) {
 				runs++
 			}
 		}
-		inline := runs == 1 && n <= 248
-		wantRun := n > 1536 || rule == MixBagRuns || rule == MixBagBytes && 2*runs < n || rule == MixBagSteps && grouped <= flat
-		if (c < 0xf800) != inline || !inline && (c >= 0xfe00) != wantRun || n > 1536 && (grouped >= flat || 2*runs >= n) {
+		inline := runs == 1 && n <= 247
+		pure := rule != MixBagBytes && rule != MixBagSplit
+		wantRun := n > 1280 || rule == MixBagRuns || rule == MixBagSteps && (grouped-flat)*f+2 <= 0
+		if (c < 0xf700) != inline || pure && !inline && (c >= 0xfe00) != wantRun || n > 1280 && (grouped >= flat || 2*runs >= n) {
 			t.Fatalf("bad encoding rule=%d count=%d symbols=%d code=%04x", rule, n, runs, c)
 		}
 		for _, r := range p.rows[i : i+f] {
@@ -131,7 +139,7 @@ func TestMixBag(t *testing.T) {
 	mixBagCases(func(a, b []int8, m, k int) {
 		want := jointReference(a, b, m, k)
 		best := 0
-		for rule := MixBagBytes; rule <= MixBagRuns; rule++ {
+		for rule := MixBagBytes; rule <= MixBagSplit; rule++ {
 			p := TryMixBag4(a, m, k, rule)
 			if p == nil {
 				t.Fatal("fallback", m, k, rule)
@@ -162,7 +170,83 @@ func TestMixBag(t *testing.T) {
 			t.Fatal("dimensions")
 		}
 	}
-	if TryMixBag4(nil, 1, 1, MixBagBytes) != nil || TryMixBag4([]int8{1}, 1, 1, MixBagRuns+1) != nil {
+	if TryMixBag4(nil, 1, 1, MixBagBytes) != nil || TryMixBag4([]int8{1}, 1, 1, MixBagSplit+1) != nil {
 		t.Fatal("shape")
 	}
+}
+
+// Consider every allocation of the occurrences of each coefficient to
+// the two streams. Costs count the extra dispatches of the mixed kernel.
+func TestMixBagOptimal(t *testing.T) {
+	type score struct{ steps, bytes int }
+	checks, assignments, partial, adjust := 0, 0, 0, 0
+	for a := 1; a <= 14; a++ {
+		for b := 1; b <= a; b++ {
+			for c := 0; c <= b; c++ {
+				h := []int{a, b, c}
+				var word []int8
+				for j, n := range h {
+					word = append(word, slices.Repeat([]int8{int8(j + 1)}, n)...)
+				}
+				for _, f := range []int{1, 2, 5, 65536} {
+					scoreFor := func(x [3]int) score {
+						r, l, cost := 0, 0, 0
+						for i, q := range x {
+							l += h[i] - q
+							if q > 0 {
+								r++
+								cost += 16 + 4*q + 2*(q/4+q%4)
+							}
+						}
+						cost += 9*l + 2*(l/4+l%4)
+						switch {
+						case r == 0:
+							return score{f * (16 + cost), l}
+						case l == 0:
+							return score{2 + f*(12+cost), 2 * r}
+						default:
+							return score{6 + f*(18+cost), 2 + 2*r + l}
+						}
+					}
+					best := score{1 << 30, 1 << 30}
+					small := 1 << 30
+					for x := 0; x <= a; x++ {
+						for y := 0; y <= b; y++ {
+							for z := 0; z <= c; z++ {
+								s := scoreFor([3]int{x, y, z})
+								assignments++
+								if s.steps < best.steps || s.steps == best.steps && s.bytes < best.bytes {
+									best = s
+								}
+								small = min(small, s.bytes)
+							}
+						}
+					}
+					for _, rule := range []MixBagRule{MixBagBytes, MixBagSplit} {
+						q := mixBagCode(word, f, rule)
+						var used [3]int
+						switch {
+						case q.code >= 0xfe00:
+							copy(used[:], h)
+						case q.code >= 0xfc00:
+							mixBagVisit(word, rule, q.drop, func(i, m, j int) { used[word[i]-1] = m - i })
+							partial++
+							if q.drop != 0 {
+								adjust++
+							}
+						}
+						got := scoreFor(used)
+						if rule == MixBagBytes && got.bytes != small || rule == MixBagSplit && got != best {
+							t.Fatalf("h=%v f=%d rule=%d result=%v want %v (min %d)", h, f, rule, got, best, small)
+						}
+						checks++
+					}
+				}
+			}
+		}
+	}
+	if adjust == 0 || partial == 0 {
+		t.Fatal("missing path")
+	}
+	t.Log(checks, assignments, partial, adjust)
 }
