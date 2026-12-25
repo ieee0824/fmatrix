@@ -51,49 +51,53 @@ func rowReceipt(t *testing.T, s *pricedColumns, q *RowQuote, rule RowRule) (int,
 
 func TestRowQuoteArchive(t *testing.T) {
 	visitPriceInputs(t, "FMATRIX_ROW_MANIFEST", func(name string, a []int8, m, k int, buf []byte) {
-		s := newPricedColumns(a, m, k)
-		start := 64 + ((m*k + 31) &^ 31)
-		answer := start + ((4*k + 31) &^ 31)
-		b := make([]int8, 4*k)
-		for i := range b {
-			b[i] = int8(buf[start+i])
-		}
-		y := make([]int32, 4*m)
-		match := shareDisjoint(s.ptr, s.ids, len(s.hdr))
-		dup, _ := s.rowPrices(RowDuplicate)
-		var whole, covered, disjoint, items int
-		for g, r := range s.sizes {
-			if dup[g] != 0 {
-				whole++
-			}
-			if r.count > 0 && r.covered == r.count {
-				covered++
-			}
-			if r.count > 0 && match[g].best == r.count {
-				disjoint++
-			}
-			items += match[g].best
-		}
-		fmt.Printf("group,%s,%d,%d,%d,%d", name, whole, covered, disjoint, items)
-		for r := RowDuplicate; r <= RowDisjoint; r++ {
-			q := s.rowQuote(r)
-			if q == nil {
-				t.Fatal(name, r, "unrepresentable")
-			}
-			p := q.Plan
-			build, loops := rowReceipt(t, s, q, r)
-			checkShareTerms(t, p, a, func(f, n int) bool { return f >= 2 && n >= 2 })
-			if err := p.MulGo4(y, b, make([]uint32, p.WorkLen4())); err != nil {
-				t.Fatal(err)
-			}
-			for i, x := range y {
-				if x != int32(binary.LittleEndian.Uint32(buf[answer+4*i:])) {
-					t.Fatal(name, r, i)
-				}
-			}
-			fmt.Printf(",%d,%d,%d,%d,%d,%d,%d,%d,%d", len(p.table.size), len(p.table.positions), len(p.table.refs), len(p.direct),
-				build, loops, q.Score, q.Lower, q.Steps)
-		}
-		fmt.Println()
+		testRowInputs(t, name, a, m, k, buf)
 	})
+}
+
+func testRowInputs(t *testing.T, name string, a []int8, m, k int, buf []byte) {
+	s := newPricedColumns(a, m, k)
+	start := 64 + ((m*k + 31) &^ 31)
+	answer := start + ((4*k + 31) &^ 31)
+	b := make([]int8, 4*k)
+	for i := range b {
+		b[i] = int8(buf[start+i])
+	}
+	y := make([]int32, 4*m)
+	match := shareDisjoint(s.ptr, s.ids, len(s.hdr))
+	dup, _ := s.rowPrices(RowDuplicate)
+	var whole, covered, disjoint, items int
+	for g, r := range s.sizes {
+		if dup[g] != 0 {
+			whole++
+		}
+		if r.count > 0 && r.covered == r.count {
+			covered++
+		}
+		if r.count > 0 && match[g].best == r.count {
+			disjoint++
+		}
+		items += match[g].best
+	}
+	fmt.Printf("group,%s,%d,%d,%d,%d", name, whole, covered, disjoint, items)
+	for r := RowDuplicate; r <= RowDisjoint; r++ {
+		q := s.rowQuote(r)
+		if q == nil {
+			t.Fatal(name, r, "unrepresentable")
+		}
+		p := q.Plan
+		build, loops := rowReceipt(t, s, q, r)
+		checkShareTerms(t, p, a, func(f, n int) bool { return f >= 2 && n >= 2 })
+		if err := p.MulGo4(y, b, make([]uint32, p.WorkLen4())); err != nil {
+			t.Fatal(err)
+		}
+		for i, x := range y {
+			if x != int32(binary.LittleEndian.Uint32(buf[answer+4*i:])) {
+				t.Fatal(name, r, i)
+			}
+		}
+		fmt.Printf(",%d,%d,%d,%d,%d,%d,%d,%d,%d", len(p.table.size), len(p.table.positions), len(p.table.refs), len(p.direct),
+			build, loops, q.Score, q.Lower, q.Steps)
+	}
+	fmt.Println()
 }

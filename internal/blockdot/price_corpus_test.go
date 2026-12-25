@@ -174,6 +174,11 @@ func TestPriceArchive(t *testing.T) {
 
 func visitPriceInputs(t *testing.T, env string, visit func(string, []int8, int, int, []byte)) {
 	t.Helper()
+	visitSupportInputs(t, env, 60, visit)
+}
+
+func visitSupportInputs(t *testing.T, env string, count int, visit func(string, []int8, int, int, []byte)) {
+	t.Helper()
 	manifest := os.Getenv(env)
 	if manifest == "" {
 		t.Skip("optional local PMM1 fixtures")
@@ -184,13 +189,13 @@ func visitPriceInputs(t *testing.T, env string, visit func(string, []int8, int, 
 	}
 	defer f.Close()
 	items, err := csv.NewReader(f).ReadAll()
-	if err != nil || len(items) != 61 {
+	if err != nil || len(items) != count+1 {
 		t.Fatal(err, len(items))
 	}
 	seen := map[string]bool{}
 	for _, line := range items[1:] {
 		name := line[1]
-		if name != filepath.Base(name) || seen[name] {
+		if name != filepath.Base(name) || name == "" || seen[name] {
 			t.Fatal("bad case")
 		}
 		seen[name] = true
