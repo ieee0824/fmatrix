@@ -18,7 +18,7 @@ const (
 )
 
 func PackOctets4(src []int8, m, k, mode int) (*Octets4, error) {
-	if mode < Words4 || mode > Right8 {
+	if mode < Words4 || mode > RightPaired8 {
 		return nil, ErrShape
 	}
 	if mode >= FrameFour {

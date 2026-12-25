@@ -74,6 +74,7 @@ func rightScan(mask *slotMask, ranges []rowspan.Run, width int, dst *rightSink) 
 type rightSink struct {
 	row  []int8
 	fast []uint32
+	mode int
 }
 
 func slotRecord(row []int8, u uint32) uint32 {
@@ -94,7 +95,7 @@ func (s *rightSink) put(mask *slotMask, group *[8]uint32) {
 		mask[u>>5] &^= 1 << (u & 31)
 	}
 	end := len(s.fast) - 6
-	putOctet(s.fast[end:], records[:], true)
+	putShort(s.fast[end:], records[:], s.mode)
 	s.fast = s.fast[:end]
 }
 
@@ -115,7 +116,7 @@ func excludeDense(m *slotMask, start, end int) {
 // The spare input buffer serves as a 4096-bit mask. After selecting
 // the groups, its remaining set bits give a sorted absolute stream.
 func (buf *frameBuffer) writeRight(row []int8, m *slotMask) {
-	w := rightSink{row: row, fast: buf.fast}
+	w := rightSink{row: row, fast: buf.fast, mode: buf.mode}
 	width := naturalSlots(len(row))
 	rightScan(m, nil, width, &w)
 	if len(w.fast) != 0 {

@@ -113,7 +113,7 @@ func (buf *frameBuffer) emitOctets(final bool) {
 	pending := buf.input[248:]
 	for len(src) >= 8 || final && len(src) > 0 {
 		if len(src) >= 8 && canBase(src[0]>>20, src[1]>>20, src[3]>>20, src[7]>>20) {
-			buf.fast = putOctet(buf.fast, src, buf.mode >= Base8)
+			buf.fast = putShort(buf.fast, src, buf.mode)
 			src = src[8:]
 		} else {
 			pending[buf.pending] = src[0]

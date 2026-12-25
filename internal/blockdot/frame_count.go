@@ -61,9 +61,9 @@ func (s *sparseEncoding) measure(mask *slotMask, ranges []rowspan.Run, width, n 
 	switch s.mode {
 	case Split12:
 		return splitLength(mask, ranges, width, n)
-	case Right8:
+	case Right8, RightPaired8:
 		return rightLength(mask, ranges, width, n)
-	case Base8:
+	case Base8, Paired8:
 		return baseLength(mask, ranges, width, n)
 	}
 	g := 0

@@ -22,6 +22,10 @@ TEXT ·dotZipSplit12(SB),NOSPLIT,$0-64
 #define TIGHT_PREFIX
 TEXT ·dotZipBase8(SB),NOSPLIT,$0-64
 #include "dot_rows_arm64.h"
+#define PAIRED_PREFIX
+TEXT ·dotZipPaired8(SB),NOSPLIT,$0-64
+#include "dot_rows_arm64.h"
+#undef PAIRED_PREFIX
 #undef TIGHT_PREFIX
 #undef OCTET_PREFIX
 
