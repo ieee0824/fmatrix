@@ -52,6 +52,8 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 		names = method4.ScanNames[:]
 	} else if mode == "rebase" {
 		names = method4.RebaseNames[:]
+	} else if mode == "raw" {
+		names = method4.RawNames[:]
 	}
 	for _, name := range names {
 		q, err := method4.Prepare(name, p.a, p.m, p.k)

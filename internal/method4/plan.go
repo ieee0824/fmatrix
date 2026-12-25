@@ -33,6 +33,24 @@ var ScanNames = [...]string{
 }
 var RebaseNames = [...]string{"dense", "csr", "right-paired-8", "route-compact", "route-rebase"}
 
+var RawNames = [...]string{
+	"dense", "csr", "ones-or-csr", "words-8", "right-paired-8",
+	"gather-paired", "scan-both", "palette",
+	"modal-direct", "modal-min", "modal-four", "modal-go",
+	"flex-single", "flex-fixed", "flex-four", "flex-run", "flex-go",
+	"base-8", "local-chain",
+}
+
+const RawGuestCount = 17
+
+type goModal struct{ *blockdot.Modal4 }
+
+func (p goModal) Mul4(dst []int32, b []int8, w []uint32) error { return p.MulGo4(dst, b, w) }
+
+type goFlex struct{ *blockdot.FlexSpan4 }
+
+func (p goFlex) Mul4(dst []int32, b []int8, w []uint32) error { return p.MulGo4(dst, b, w) }
+
 type goScan struct{ *blockdot.ScanRefs4 }
 
 func (p goScan) Mul4(dst []int32, b []int8, w []uint32) error { return p.MulGo4(dst, b, w) }
@@ -76,6 +94,48 @@ func Prepare(name string, a []int8, m, k int) (Plan, error) {
 			return nil, err
 		}
 		return published{p}, nil
+	case "ones-or-csr":
+		if p := blockdot.TryOnes4(a, m, k); p != nil {
+			return p, nil
+		}
+		p, err := panel.Prepare(a, m, k, panel.CSR)
+		if err != nil {
+			return nil, err
+		}
+		return published{p}, nil
+	case "modal-direct", "modal-min", "modal-four", "modal-go":
+		mode := blockdot.ModalBytes
+		if name == "modal-direct" {
+			mode = blockdot.ModalDirect
+		} else if name == "modal-four" {
+			mode = blockdot.ModalFour
+		}
+		p, err := blockdot.PackModal4(a, m, k, mode)
+		if err != nil {
+			return nil, err
+		}
+		if name == "modal-go" {
+			return goModal{p}, nil
+		}
+		return p, nil
+	case "flex-single", "flex-fixed", "flex-four", "flex-run", "flex-go":
+		mode := blockdot.FlexFreeRun
+		switch name {
+		case "flex-single":
+			mode = blockdot.FlexSingles
+		case "flex-fixed":
+			mode = blockdot.FlexFixed4
+		case "flex-four":
+			mode = blockdot.FlexFree4
+		}
+		p, err := blockdot.PackFlexSpan4(a, m, k, mode)
+		if err != nil {
+			return nil, err
+		}
+		if name == "flex-go" {
+			return goFlex{p}, nil
+		}
+		return p, nil
 	case "words-8":
 		return blockdot.PackOctets4(a, m, k, blockdot.Words8)
 	case "base-8":
