@@ -68,6 +68,8 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 		names = method4.OfferNames[:]
 	} else if mode == "bag" {
 		names = method4.BagNames[:]
+	} else if mode == "mixbag" {
+		names = method4.MixBagNames[:]
 	}
 	for _, name := range names {
 		q, err := method4.Prepare(name, p.a, p.m, p.k)

@@ -22,6 +22,7 @@ const (
 	screenStudy  = 536870912
 	offerStudy   = 1073741824
 	bagStudy     = 2147483648
+	mixBagStudy  = bagStudy | 2
 )
 
 // Time preparation and a complete fresh-right product for all families.
@@ -35,6 +36,8 @@ func contestProduct(a, b []int8, want []int32, m, k int, reverse bool, study uin
 	switch study {
 	case scansStudy:
 		names = method4.ScanNames[:]
+	case mixBagStudy:
+		names = method4.MixBagNames[:method4.MixBagGuestCount]
 	case bagStudy:
 		names = method4.BagNames[:method4.BagGuestCount]
 	case offerStudy:

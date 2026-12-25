@@ -95,6 +95,14 @@ var PriceNames = [...]string{
 
 const PriceGuestCount = 17
 
+var MixBagNames = [...]string{
+	"dense", "csr", "ones-or-csr", "words-8", "right-paired-8", "scale-pos", "modal-min", "share-direct",
+	"bag-sorted", "bag-runs", "mix-inline", "mix-literal", "mix-steps", "mix-split", "mix-bytes",
+	"cut-dp256", "prune-choice", "base-8", "local-chain",
+}
+
+const MixBagGuestCount = 15
+
 var BagNames = [...]string{
 	"dense", "csr", "ones-or-csr", "words-8", "right-paired-8", "scale-pos", "modal-min", "share-direct",
 	"bag-input", "bag-degree", "bag-sequence", "bag-sorted", "bag-runs",
@@ -217,6 +225,22 @@ func Prepare(name string, a []int8, m, k int) (Plan, error) {
 			p = blockdot.TryCut4(a, m, k, limit, name == "cut-dp64" || name == "cut-dp256")
 		}
 		if p != nil {
+			return p, nil
+		}
+		return Prepare("csr", a, m, k)
+	case "mix-inline", "mix-literal", "mix-steps", "mix-split", "mix-bytes":
+		rule := blockdot.MixBagBytes
+		switch name {
+		case "mix-inline":
+			rule = blockdot.MixBagRuns
+		case "mix-literal":
+			rule = blockdot.MixBagLiteral
+		case "mix-steps":
+			rule = blockdot.MixBagSteps
+		case "mix-split":
+			rule = blockdot.MixBagSplit
+		}
+		if p := blockdot.TryMixBag4(a, m, k, rule); p != nil {
 			return p, nil
 		}
 		return Prepare("csr", a, m, k)
