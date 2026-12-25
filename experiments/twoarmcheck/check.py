@@ -16,16 +16,19 @@ sys.path.insert(0, str(ROOT / "tools/armprobe"))
 import probe
 
 
-def build(out, kernel):
+def build(out, kernel, segments):
     probe.compile_plugin(out)
     (out / "main.go").write_text("package main\nfunc main() {}\n")
     shutil.copy(probe.HERE / "guest/boot_arm.s", out)
     shutil.copy(HERE / "driver_arm.s", out)
     shutil.copy(kernel, out / "panel_arm.s")
+    if 'include "stream_rows_arm.h"' in kernel.read_text():
+        shutil.copy(kernel.with_name("stream_rows_arm.h"), out)
     elf = out / "bench.elf"
     env = dict(os.environ, GO111MODULE="off", GOOS="linux", GOARCH="arm",
                GOARM="6", CGO_ENABLED="0")
-    subprocess.run(["go", "build", "-trimpath", "-tags=armprobe",
+    extra = [f"-asmflags=-D GROUPS={segments} -D TABLE_WORDS={segments*16384}"] if segments > 1 else []
+    subprocess.run(["go", "build", "-trimpath", "-tags=armprobe", *extra,
                     "-ldflags=-E main.boot -T 0x101000", "-o", elf, "."],
                    cwd=out, env=env, check=True)
     syms = {f[2]: int(f[0], 16) for line in probe.command("go", "tool", "nm", elf).splitlines()
@@ -35,7 +38,7 @@ def build(out, kernel):
     return syms["main.start"], syms["main.end"]
 
 
-def cases(single):
+def cases(single, chains, segments):
     # Each interval is (start, number of slots), with 16 bytes per right slot.
     rows = [((), 0), ((), 4096), (((0, 4096),), 0), (((4088, 8),), 4088),
             (((0, 8), (4088, 8)), 4080), (((0, 8), (8, 4088)), 0),
@@ -45,12 +48,18 @@ def cases(single):
                      (((6, 16), (65, 8)), e)])
     if single:
         rows = [(spans, e) for spans, e in rows if len(spans) < 2]
-    return [[row] for row in rows] + [rows, rows[::-1]]
+    if chains:
+        rows.extend([(tuple((16*j, 8) for j in range(h)), e)
+                     for h in (3, 4, 7, 16, 51, 255, 256) for e in (0, 1, 7)])
+        rows.extend([(tuple((8*j, 8) for j in range(512)), 0),
+                     (((0, 8), (4064, 16), (4088, 8)), 3)])
+    rows.extend([((), 0)]*(-len(rows) % segments))
+    return [rows[i:i+segments] for i in range(0, len(rows), segments)] + [rows, rows[::-1]]
 
 
 def row_cost(spans, e, single):
     d = sum(n // 8 for _, n in spans)
-    k, h, s = int(len(spans) == 2), int(d > 0), int(e > 0)
+    k, h, s = max(0, len(spans)-1), int(d > 0), int(e > 0)
     j = h * s
     common = (16 if not (s or h) else 27 - h + 13*j) + 7*k
     stack = 4 + 2*s + h + j + k
@@ -66,15 +75,28 @@ def row_cost(spans, e, single):
                    bcc=branches + k + d + e//4 + e%4)
 
 
-def inputs(path, single):
+def segment_adjustment(g):
+    # Compare one g-segment row with g separate calls to the original
+    # per-row body. Only the first initializes, only the last stores.
+    skipped = g-1
+    loads = 1 + g + skipped - 3*skipped
+    stack_stores = 2 + 2*skipped - skipped
+    stores = stack_stores - 4*skipped
+    return Counter(insns=3+3*g+5*skipped-11*skipped, bcc=g-skipped,
+                   loads=loads, read_B=4*loads, stack_read_B=4*loads,
+                   stores=stores, write_B=4*stores, stack_write_B=4*stack_stores,
+                   dst_write_B=-16*skipped)
+
+
+def inputs(path, single, chains, segments):
     rng = random.Random(4096)
 
     def pair():
         return rng.randrange(-128, 128), rng.randrange(-128, 128)
 
-    table = [[pair() for _ in range(4)] for _ in range(4096)]
+    table = [[pair() for _ in range(4)] for _ in range(4096*segments)]
     payload = bytearray(b"".join(pack("<hh", *p) for slot in table for p in slot))
-    jobs = cases(single)
+    jobs = cases(single, chains, segments)
     payload += pack("<I", len(jobs))
     directory = len(payload)
     payload += bytes(20 * len(jobs))
@@ -84,15 +106,21 @@ def inputs(path, single):
         # Two calls inside the measurement window and 15 setup/return instructions.
         costs = Counter(insns=17, loads=7, stores=7, read_B=28, write_B=28,
                         stack_read_B=28, stack_write_B=28)
-        for spans, e in rows:
+        for index, (spans, e) in enumerate(rows):
+            base = (index % segments)*4096
+            if not base:
+                sums = [0]*4
+                if segments > 1:
+                    costs.update(segment_adjustment(segments))
             costs.update(row_cost(spans, e, single))
             occupied = {p for start, n in spans for p in range(start, start+n)}
             outside = sorted(rng.sample([p for p in range(4096) if p not in occupied], e))
             weights = {p: pair() for p in sorted(occupied.union(outside))}
             for lane in range(4):
-                total = sum(a*table[p][lane][0] + b*table[p][lane][1]
-                            for p, (a, b) in weights.items())
-                expected.append(total & 0xffffffff)
+                sums[lane] += sum(a*table[base+p][lane][0] + b*table[base+p][lane][1]
+                                  for p, (a, b) in weights.items())
+            if (index+1) % segments == 0:
+                expected.extend(v & 0xffffffff for v in sums)
             for p in outside:
                 a, b = weights[p]
                 items += pack("<bbH", a, b, p*16)
@@ -100,12 +128,13 @@ def inputs(path, single):
                 desc += pack("<I", e)
                 continue
             first, n = spans[0]
-            desc += pack("<I", 1<<31 | (e > 0)<<30 | first<<16 | (n - (len(spans) == 2)))
+            desc += pack("<I", 1<<31 | (e > 0)<<30 | first<<16 | (n - (len(spans) > 1)))
             if e:
                 extras += pack("<I", e)
-            if len(spans) == 2:
-                second, length = spans[1]
-                extras += pack("<HH", length, 16*(second-first-n))
+            prev = first+n
+            for i, (start, length) in enumerate(spans[1:], 2):
+                extras += pack("<HH", length-(i<len(spans)), 16*(start-prev))
+                prev = start+length
             for start, n in spans:
                 for p in range(start, start+n, 2):
                     a, b = weights[p]
@@ -115,7 +144,7 @@ def inputs(path, single):
             payload[directory:directory+4] = pack("<I", 0x06000000+len(payload) if block else 0)
             directory += 4
             payload += block
-        payload[directory:directory+4] = pack("<I", len(rows))
+        payload[directory:directory+4] = pack("<I", len(rows)//segments)
         directory += 4
         metrics.append(costs)
     path.write_bytes(payload)
@@ -126,15 +155,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("kernel", type=Path, nargs="?", default=ROOT / "internal/blockdot/panel_arm.s")
     parser.add_argument("--single", action="store_true", help="verify the earlier one-range kernel")
+    parser.add_argument("--chains", action="store_true", help="also exercise up to 512 consecutive ranges")
+    parser.add_argument("--segments", type=int, choices=range(1, 17), default=1)
     args = parser.parse_args()
+    if args.single and (args.chains or args.segments != 1):
+        parser.error("--single requires a single table with no chained intervals")
     stream = args.kernel.read_text().split("TEXT ·streamRows4(SB)")[1].split("\nTEXT ")[0]
     if "MOVW R2>>19, R2" in stream and not args.single:
         parser.error("the old kernel cannot read two intervals. Pass --single or a two-range kernel")
     with tempfile.TemporaryDirectory(prefix="twoarmcheck-") as folder:
         out = Path(folder)
-        markers = build(out, args.kernel)
+        markers = build(out, args.kernel, args.segments)
         path = out / "data.bin"
-        expected, metrics = inputs(path, args.single)
+        expected, metrics = inputs(path, args.single, args.chains, args.segments)
 
         def receive(words):
             for i, (got, want) in enumerate(zip(words(len(expected)), expected, strict=True)):

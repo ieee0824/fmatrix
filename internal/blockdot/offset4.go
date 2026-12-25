@@ -33,12 +33,12 @@ func BindDense4(src []int8, m, k int) (*Dense4, error) {
 }
 
 func (a *Dense4) Bytes() int    { return len(a.data) }
-func (a *Dense4) WorkLen4() int { return 2 * a.stride }
+func (a *Dense4) WorkLen4() int { return naturalWords4(a.stride) }
 func (a *Dense4) Right4(b []int8, buf []uint32) error {
 	if a == nil || a.k == 0 || len(b) != 4*a.k || len(buf) < a.WorkLen4() {
 		return ErrShape
 	}
-	denseRight4(b, buf[:a.WorkLen4()])
+	naturalRight4(b, buf[:a.WorkLen4()], false)
 	return nil
 }
 func (a *Dense4) Mul4(dst []int32, buf []uint32) error {

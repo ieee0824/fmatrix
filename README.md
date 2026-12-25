@@ -2,8 +2,15 @@
 
 一般の長方形の行列積 **C = AB** で、入力を圧縮したまま計算するGoライブラリと実験記録です。FP32の差分、整数の混合差分、桁を詰めた整数の積を扱います。入力は行優先で渡すか、変化点から直接作れます。対応する方式では結果を1行ずつ受け取れます。
 
+[12月25日の研究記録](experiments/2026-12-25-checkpoint.md)では、整数の位置計算とSIMDの内積を1スレッドの中でどう分担できるかを検証しました。Apple M2で同じ38命令の順番を変えただけでは1.040倍。位置が散った同一の12入力で、取り出し方と命令数も変えた圧縮行列の積は、右の準備込みで従来の圧縮版の1.813倍、密な整数内積の0.345倍です。左が大きく、値が固まった4入力では密な内積の1.319倍でした。いずれも入力別の速度比の中央値です。
+
+[レジスタだけの追加費用](results/chain-capacity/README.md) · [M2での実時間と負荷検査](results/chain-native/README.md) · [ARMv6の命令とメモリ](results/chain-stream/README.md) · [関連する先行研究](docs/literature/BASE8.md)
+
 | 用途 | 実装と導出 | 判断の材料 |
 |---|---|---|
+| 各行に3本以上の密な区間がある | [任意の区間数を選ぶ計算](docs/ROW_CHAINS.md)・[LocalChain](docs/PANEL.md) | [2本制限との比較](results/chain-stream/README.md)・[M2での実測](results/chain-native/README.md) |
+| 4列の中で非ゼロが対になって現れる | [組み方を選ぶ原理](docs/CELL_PAIRS.md)・[LocalPairsの使用例](panel/example_test.go) | [初回と再利用](results/chain-native/pairs/reuse.csv)・[準備のメモリ](results/chain-pairs-aligned/README.md) |
+| 位置を詰めたまま内積を取る実験 | [8件の位置を64ビットに](docs/BASE8.md)・[4件組を続ける方法](docs/FRAMES.md) | [ARMv6の命令差](results/chain-base8/README.md)・[M2での実測](results/chain-native/base8/groups.csv) |
 | 各行の値が離れた位置に集まる整数行列 | [Goで4列ずつ計算](docs/PANEL.md)・[密区間を2本まで選ぶ理論](docs/TWO_RANGE_THEORY.md) | [同じ表での21方式](results/product-final/README.md)・[入力先頭のずれ](results/product-carry/README.md) |
 | FP32で縦・横に同じ値が続く | [残差の外積](docs/GENERAL.md)・[Goの例](residual/example_test.go) | [値を正確に戻せる条件](docs/RUNS.md)・[実測](docs/SINGLE.md) |
 | 基準値の周囲に例外がある | [状態と補正](docs/STATES.md) | [例外の数と速度の関係](docs/STATES_RESULTS.md) |

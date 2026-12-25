@@ -81,3 +81,142 @@ done
 ```
 
 選択の未使用64入力は `a054b43` で `python3 -B tools/armprobe/product.py --select build/picks.csv --holdout >build/unified.csv`。検算は `python3 -B tools/armprobe/select_report.py --holdout --dir build`。開発版との違いは[選択の結果](../../results/product-holdout/README.md)に記載した。過去の結果は記録した各版で再生する。別のコンパイラや版を使えば、呼び出し命令数やキャッシュ上の配置も変わり得る。
+
+## 3本以上の密区間を使う25方式
+
+`PMM1` のbit 4は区間数を固定しない4方式を追加する。`--chain` 単独で新規72入力、`--prior` で従来の56入力、`--development` で既知の107入力。下の測定コマンドは [測定版](../../results/chain-stream/README.md) `b51c2bc` で実行し、集計コマンドは `414b44c` 以降で実行する。`build` 内の公開データを用意し、両版で同じ作業ディレクトリを使う。
+
+```sh
+for stage in chain-stream chain-stream-prior chain-stream-known; do
+    opt=
+    case "$stage" in
+        chain-stream-prior) opt=--prior ;;
+        chain-stream-known) opt=--development ;;
+    esac
+    mkdir -p "build/$stage"
+    python3 -B tools/armprobe/product.py --chain $opt >"build/$stage/unified.csv"
+done
+```
+
+```sh
+for stage in chain-stream chain-stream-prior chain-stream-known; do
+    opt=
+    case "$stage" in
+        chain-stream-prior) opt=--prior ;;
+        chain-stream-known) opt=--development ;;
+    esac
+    cmp "build/$stage/unified.csv" "results/$stage/unified.csv"
+    python3 -B tools/armprobe/chain_report.py --dir "results/$stage" --segmented $opt --check --verify-inputs
+done
+python3 -B tools/armprobe/chain_ablation.py --dir results/chain-stream --check
+python3 -B tools/armprobe/chain_delta.py --check
+for count in 1 2 3 4 8 16; do
+    python3 -B experiments/twoarmcheck/check.py --chains --segments "$count"
+done
+```
+
+区画別の費用を計算し、最後の行まで合計した命令数・読み書き量の**差**を検証する。単独ループの検査は準備した記述語列を直接渡し、正解とカウンタの**絶対値**を照合する。[費用式](../../docs/ROW_CHAINS.md)の範囲を参照。
+
+## 例外を使わず全てを覆う26番目の方式
+
+`PMM1` のbit 5で `local-cover` を追加する。[被覆の費用式](../../docs/BLOCK_COVER.md)と、末尾から空セルを1つ飛ばすか4セルを取るか選ぶ[別解](cover_cases.py)を照合する。最初の72入力、公開由来の6入力、大きな8入力の順に、各系列で昇順と降順の2回起動する。公開入力にはMNISTとChessのファイルが必要。最初の2行はゲストを測った版 `829a0c5` で、残りは[結果](../../results/chain-cover/README.md)を収録した版で同じ `build` を使う。
+
+```sh
+mkdir -p build/chain-cover
+python3 -B tools/armprobe/product.py --cover >build/chain-cover/unified.csv
+cmp build/chain-cover/unified.csv results/chain-cover/unified.csv
+python3 -B tools/armprobe/cover_report.py --check --verify-inputs
+```
+
+25方式から引き継いだ78入力は、入力・正解のハッシュと圧縮形式の内訳を前回と照合する。計数値は今回の同一バイナリ内で比較する。38入力については同じデータを使った[M2の実時間](../../results/chain-native/README.md)も別に記録する。
+
+同じ4列の中で位置を交換する[追加12入力](../../results/chain-slots/README.md)は、`7f566d6` のゲストで次のように測定した。1組の左右で答えと全被覆の区間構成が一致することも確認する。同じ方法で過去のCSVを再生する場合は測定時の版で最初の2行を実行し、収録版で比較と検算を行う。
+
+```sh
+mkdir -p build/chain-slots
+python3 -B tools/armprobe/product.py --cover zipcase >build/chain-slots/unified.csv
+cmp build/chain-slots/unified.csv results/chain-slots/unified.csv
+python3 -B tools/armprobe/cover_report.py --zip --check --verify-inputs
+```
+
+## 右の表に使う領域を変える
+
+`PMM1` のbit 6で同じ左に右の3方式を適用する。ビット0で方式と表の配置の順序を反転する。内積長は16の倍数、出力は4列。個別のフレームの6番目の語が1のときだけ作業表の位置を追加で変える。[計測版](../../results/chain-half/README.md) は `df1f85f`。MNISTとChessを用意して最初の2行を実行する。検算では元の左を別の分割法で作り直し、既知の48入力を過去の測定とも照合する。
+
+```sh
+mkdir -p build/chain-half
+python3 -B tools/armprobe/half.py >build/chain-half/unified.csv
+cmp build/chain-half/unified.csv results/chain-half/unified.csv
+python3 -B tools/armprobe/half_report.py --check --verify-inputs
+```
+
+## セル内の組を選ぶ
+
+[16件の追加対照](../../results/chain-votes/README.md)は `ab2c0ca` の26方式。左の配置を決める種、係数と右の種を共通にし、同じセル内でどの2個を使うかを変える。4種類の相関で全被覆の形状を照合する。測定版で最初の2行、結果を収録した版で残りを実行する。
+
+```sh
+mkdir -p build/chain-votes
+python3 -B tools/armprobe/product.py --cover vote-high vote-low >build/chain-votes/unified.csv
+cmp build/chain-votes/unified.csv results/chain-votes/unified.csv
+python3 -B tools/armprobe/cover_report.py --votes --check --verify-inputs
+```
+
+[66入力の測定](../../results/chain-cells/README.md)は `54bcab9` の `PMM1` bit 7を用いる。全列共通、16列単位、4列単位の3通りを自然順の記録と比べる。MNISTとChessを使用する。準備、右を作る積、積だけの順で計数する。右4列、内積長が4の倍数、両入力は整列済みである。セル単位の選択結果を2ビットに詰めて計数対象外でホストに返し、CSVの `codes` に展開して保存する。
+
+```sh
+mkdir -p build/chain-cells
+python3 -B tools/armprobe/cells.py >build/chain-cells/unified.csv
+cmp build/chain-cells/unified.csv results/chain-cells/unified.csv
+python3 -B tools/armprobe/cell_report.py --check --verify-inputs
+```
+
+## 右の整列、固定長の位置、相対位置
+
+[公開APIの費用](../../results/chain-pairs-aligned/README.md)・[位置を12ビットに固定した場合](../../results/chain-octets/README.md)・[基準位置から1バイトの範囲で束ねる場合](../../results/chain-frames/README.md)
+
+以下の4方式の比較はいずれも1 vCPUの `raspi0` で実行した。各系列を2回起動して実行順を逆にし、仮想時計の設定も変える。全出力、左右の保持量と作業領域、計数値を突き合わせる。計測用のゲストが1回の起動で処理するのは1系列である。系列を足した件数を1巡として記録している。
+
+| flags の反転ビットを除いた値 | 試験 | 測る処理 |
+|---:|---|---|
+| 256 | `local_pairs.py` | 左の準備、右の整形を含む1積。Dense、CSR、LocalChain、LocalPairs |
+| 512 | `octets.py` | 左の準備、右の整形を含む積、右を再利用する積。元の語の4・8件展開、16・12ビットの位置 |
+| 1024 | `frames.py` | 同じ3区間。元の語の8件展開、12ビットの位置、相対位置の4・8件展開 |
+| 2048 | `base8.py` | 同じ3区間。12ビット、相対位置の8件展開、2つの12ビット列、前半の位置を8件64ビットにする版 |
+
+固定した版ごとにソースを別の場所へ取り出す。公開データはこのページの手順で `build` に準備する。下の例はリポジトリ直下で新しい作業ディレクトリを作り、計測したCSVをそのまま保存する。別のGoやQEMUを使った場合には命令数などが変わり得る。
+
+```sh
+set -e
+root="$PWD"
+mkdir -p build
+work=$(mktemp -d "$root/build/replay-XXXXXX")
+measure_at() {
+    version=$1
+    folder=$2
+    driver=$3
+    shift 3
+    mkdir -p "$work/$folder/build"
+    git archive "$version" -- '*.go' '*.s' '*.h' '*.c' '*.py' '*.json' go.mod go.sum | tar -x -C "$work/$folder"
+    for f in t10k-images-idx3-ubyte.gz kr-vs-kp.data; do
+        ln -s "$root/build/$f" "$work/$folder/build/$f"
+    done
+    (cd "$work/$folder" && python3 -B "tools/armprobe/$driver.py" "$@") >"$work/$folder/unified.csv"
+    cmp "$work/$folder/unified.csv" "results/chain-$folder/unified.csv"
+}
+measure_at dcdd51a pairs local_pairs
+measure_at 041d407 pairs-direct local_pairs
+measure_at 041d407 pairs-tiny local_pairs tiny
+measure_at 8751998 pairs-aligned local_pairs
+measure_at 8751998 pairs-tiny-aligned local_pairs tiny
+measure_at 773b78e pairs-one local_pairs
+measure_at 773b78e pairs-tiny-one local_pairs tiny
+measure_at 77bd103 pairs-single local_pairs
+measure_at 77bd103 pairs-tiny-single local_pairs tiny
+measure_at b670bb7 octets octets
+measure_at 4ea21ef frames frames
+measure_at 14d4b52 frames-direct frames
+measure_at 6c0754c base8 base8
+sh tools/armprobe/check.sh --verify-inputs
+```
+
+`pairs_delta.py` は最初に左の準備だけを変え、次に右の整列だけを変えた差を計算する。`one_cell.py` は小さい条件を別に比較する。`octet_report.py`、`frame_report.py`、[`base8_report.py`](base8_report.py) は1組当たりの命令と読み書きの差も検算する。`frame_packing.py` は圧縮後の語と積のカウンタを照合し、準備中に確保した累計を比較する。上の最後のコマンドは記録済みの生データと入力データからの照合だけを行い、QEMUを再起動しない。

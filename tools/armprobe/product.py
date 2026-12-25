@@ -17,10 +17,11 @@ else:
 HORIZONS = (1, 2, 10, 100, 1000, 0)
 
 
-def run(out, markers, name, payload, tests, reverse, timeout, formats=pc.NAMES, choose=False, two=False):
+def run(out, markers, name, payload, tests, reverse, timeout, formats=pc.NAMES, choose=False, two=False,
+        chain=False, cover=False):
     path = out/f"{name}-{int(reverse)}.bin"
     extended = formats != pc.NAMES
-    struct.pack_into("<I", payload, 12, int(reverse)+2*extended+4*choose+8*two)
+    struct.pack_into("<I", payload, 12, int(reverse)+2*extended+4*choose+8*two+16*chain+32*cover)
     path.write_bytes(payload)
     rows = []
 
@@ -48,6 +49,9 @@ def run(out, markers, name, payload, tests, reverse, timeout, formats=pc.NAMES, 
                 if two:
                     second, = read(1)
                     require(second == tables[method]["second"], f"wrong second range count {tag}")
+                if chain:
+                    extra, = read(1)
+                    require(extra == tables[method]["extra"], f"wrong continuation count {tag}")
                 error, = read(1)
                 if error:
                     x, y = read(2)
@@ -76,12 +80,15 @@ def main():
     kind = p.add_mutually_exclusive_group()
     kind.add_argument("--patch", action="store_true")
     kind.add_argument("--two", action="store_true")
+    kind.add_argument("--chain", action="store_true")
+    kind.add_argument("--cover", action="store_true")
     kind.add_argument("--align", action="store_true")
     kind.add_argument("--select", type=Path, metavar="PICKS_CSV")
     p.add_argument("--holdout", action="store_true")
     family = p.add_mutually_exclusive_group()
     family.add_argument("--development", action="store_true", help="use the original 107 inputs for --two")
     family.add_argument("--addresses", action="store_true", help="repeat --two with four left offsets")
+    family.add_argument("--prior", action="store_true", help="repeat --chain on the earlier 56 inputs")
     args = p.parse_args()
     cases = pc
     if args.align:
@@ -106,15 +113,32 @@ def main():
             from . import two_cases as cases
         else:
             import two_cases as cases
-    if (args.development or args.addresses) and not args.two:
-        p.error("--development and --addresses require --two")
+    if args.chain:
+        if __package__:
+            from . import chain_cases as cases
+        else:
+            import chain_cases as cases
+    if args.cover:
+        if __package__:
+            from . import cover_cases as cases
+        else:
+            import cover_cases as cases
+    if args.development and not (args.two or args.chain or args.cover):
+        p.error("--development requires --two, --chain or --cover")
+    if args.addresses and not args.two:
+        p.error("--addresses requires --two")
+    if args.prior and not (args.chain or args.cover):
+        p.error("--prior requires --chain or --cover")
     out, markers = probe.build()
     writer = None
     picks = []
     suites = cases.DEVELOPMENT if args.development else cases.ADDRESSES if args.addresses else cases.TOTALS
+    if args.prior:
+        suites = cases.PRIOR
     for suite in args.suites or suites:
         data, tests = cases.series(suite)
-        a, b = (run(out, markers, suite, data, tests, rev, args.timeout, cases.NAMES, bool(args.select), args.two)
+        a, b = (run(out, markers, suite, data, tests, rev, args.timeout, cases.NAMES, bool(args.select),
+                    args.two or args.chain or args.cover, args.chain or args.cover, args.cover)
                 for rev in (False, True))
         if a != b:
             x, y = next((x, y) for x, y in zip(a, b, strict=True) if x != y)

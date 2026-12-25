@@ -3,7 +3,7 @@
 #include "textflag.h"
 
 // One invocation per matrix. boot_arm.s supplies the UART and markers.
-TEXT ·run(SB),NOSPLIT,$36-0
+TEXT ·run(SB),NOSPLIT,$40-0
 	MOVW $0x31504d46, R0
 	MOVW R0, 4(R13)
 	BL ·put(SB)
@@ -11,10 +11,16 @@ TEXT ·run(SB),NOSPLIT,$36-0
 	BL ·end(SB)
 	BL ·calibrate(SB)
 
-	// Put the one 4,096-slot table in the plugin's work region.
+	// Put all 4,096-slot segments in the plugin's work region.
 	MOVW $0x06000000, R0
 	MOVW $0x0e000000, R1
+#ifdef GROUPS
+	MOVW $TABLE_WORDS, R2
+	MOVW $GROUPS, R3
+	MOVW R3, 32(R13)
+#else
 	MOVW $16384, R2
+#endif
 copytable:
 	MOVW.P 4(R0), R3
 	MOVW.P R3, 4(R1)
@@ -33,7 +39,11 @@ matrix:
 	MOVW $0x0c000000, R0
 	MOVW R0, 8(R13)
 	BL ·start(SB)
+#ifdef GROUPS
+	BL ·streamSegments4(SB)
+#else
 	BL ·streamRows4(SB)
+#endif
 	BL ·end(SB)
 
 	// put uses only R0-R3. Verify all four lanes in Python.

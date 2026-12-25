@@ -11,9 +11,13 @@ import (
 // No transposed copy of the right or result is provided.
 const productMagic = 0x314d4d50
 
+// Select a small fixed subset of public methods. In this mode only,
+// v[5] in the local frame is the additional offset of B in bytes.
+const pairStudy = 256
+
 func products(h []uint32) bool {
 	flags := h[3] &^ 1
-	if h[1] < 32 || h[1] > wire.MaxInput || (flags != 0 && flags != 2 && flags != 6 && flags != 10) {
+	if h[1] < 32 || h[1] > wire.MaxInput || (flags != 0 && flags != 2 && flags != 6 && flags != 10 && flags != 26 && flags != 58 && flags != 64 && flags != 128 && flags != pairStudy && flags != 512 && flags != 1024 && flags != 2048) {
 		return false
 	}
 	calibrateBranches()
@@ -32,6 +36,12 @@ func products(h []uint32) bool {
 			return false
 		}
 		b0 := (32 + off + m*k + 31) &^ 31
+		if flags == pairStudy {
+			if v[5] > 3 || off != 0 {
+				return false
+			}
+			b0 += int(v[5])
+		}
 		c0 := (b0 + k*n + 31) &^ 31
 		size := (c0 + m*n*4 + 31) &^ 31
 		if int(v[0]) != size || pos+uintptr(size) > limit {
@@ -41,6 +51,54 @@ func products(h []uint32) bool {
 		b := region[int8](pos+uintptr(b0), k*n)
 		want := region[int32](pos+uintptr(c0), m*n)
 		put(idx + 1)
+		if flags == pairStudy {
+			methods := [...]panel.Format{panel.Dense, panel.CSR, panel.LocalChain, panel.LocalPairs}
+			for i := range methods {
+				j := i
+				if h[3]&1 != 0 {
+					j = len(methods) - 1 - i
+				}
+				put(uint32(methods[j]))
+				if !productPanel(a, b, want, m, k, n, methods[j], pairStudy|26) {
+					return false
+				}
+			}
+			pos += uintptr(size)
+			continue
+		}
+		if flags == 512 || flags == 1024 || flags == 2048 {
+			if n != 4 || off != 0 || !octetProduct(a, b, want, m, k, h[3]&1 != 0, flags) {
+				return false
+			}
+			pos += uintptr(size)
+			continue
+		}
+		if flags == 128 {
+			if n != 4 || off != 0 || !cellProduct(a, b, want, m, k, h[3]&1 != 0) {
+				return false
+			}
+			pos += uintptr(size)
+			continue
+		}
+		if flags == 64 {
+			if n != 4 || off != 0 || v[5] > 1 {
+				return false
+			}
+			shifts := [...]int{0, 32, 1024, 2048}
+			count := 1 + 3*int(v[5])
+			for t := range count {
+				j := t
+				if h[3]&1 != 0 {
+					j = count - 1 - t
+				}
+				put(uint32(shifts[j]))
+				if !halfProduct(a, b, want, m, k, shifts[j], h[3]&1 != 0) {
+					return false
+				}
+			}
+			pos += uintptr(size)
+			continue
+		}
 		count := int(panel.WideShared) + 1
 		patch := h[3]&2 != 0
 		if patch {
@@ -48,6 +106,12 @@ func products(h []uint32) bool {
 		}
 		if flags == 10 {
 			count = int(panel.SharedTwoBytes) + 1
+		}
+		if flags == 26 {
+			count = int(panel.SharedChainBytes) + 1
+		}
+		if flags == 58 {
+			count = int(panel.LocalCover) + 1
 		}
 		if h[3]&4 != 0 && !choosePanels(a, m, k, n, h[3]&1 != 0) {
 			return false
@@ -117,6 +181,12 @@ func productPanel(a, b []int8, want []int32, m, k, n int, kind panel.Format, fla
 	}
 	if flags&8 != 0 {
 		put(uint32(ss.SecondSegments))
+	}
+	if flags&16 != 0 {
+		put(uint32(ss.ExtraRanges))
+	}
+	if flags&pairStudy != 0 {
+		put(uint32(ss.OrderBytes))
 	}
 	// Keep all three scratch areas and the result individually guarded.
 	tableBase := uintptr(workAddr) + uintptr((s.Right+32)&^31)

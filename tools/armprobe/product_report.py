@@ -26,9 +26,13 @@ MIXED = pc.NAMES[7:11]
 FIXED = tuple(x for x in pc.NAMES if x not in MIXED)
 TWO = tuple(x.replace("-patch", "-two") for x in patch_cases.PATCHES)
 RANGES = patch_cases.PATCHES+TWO
+CHAIN = tuple(x.replace("-two", "-chain") for x in TWO)
+COVER = ("local-cover",)
 
 
 def extension(names):
+    if names in (patch_cases.NAMES+TWO+CHAIN, patch_cases.NAMES+TWO+CHAIN+COVER):
+        return ["mixed", "second", "extra"]
     if names == patch_cases.NAMES+TWO:
         return ["mixed", "second"]
     return ["mixed"] if names == patch_cases.NAMES else []
@@ -83,9 +87,12 @@ def geometry(r):
     require(count <= z <= 2*(count+dense), "coefficient coverage")
     mixed = r.get("mixed", 0)
     second = r.get("second", 0)
-    require(not mixed or (name in RANGES and mixed <= min(pieces, count)), "split count")
-    require(not second or (name in TWO and second <= pieces and pieces+second <= dense//8),
+    extra = r.get("extra", second)
+    require(not mixed or (name in RANGES+CHAIN and mixed <= min(pieces, count)), "split count")
+    require(not second or (name in TWO+CHAIN+COVER and second <= pieces and pieces+second <= dense//8),
             "second range count")
+    require(second <= extra and (extra == second or name in CHAIN+COVER and second > 0)
+            and pieces+extra <= dense//8, "extension word count")
     table, size = 0, 0
     if name == "dense":
         stride = 16*((k+15)//16)
@@ -101,23 +108,25 @@ def geometry(r):
         cap = 4096 if name == "shared" else 16384
         size = 8*slots+4*(count+m*((slots+cap-1)//cap))
         table = 16*slots
-    elif name in MIXED+RANGES:
+    elif name in MIXED+RANGES+CHAIN+COVER:
+        require(name not in COVER or not count and not mixed, "exceptions in whole cover")
         local = name.startswith("local-")
         slots = 2*((k+3)//4) if local else (active+1)//2
         capacity = m*((slots+4095)//4096)
-        size = (0 if local else 8*slots)+4*(capacity+count+mixed+second)+2*dense
+        size = (0 if local else 8*slots)+4*(capacity+count+mixed+extra)+2*dense
         table = 128*((slots+7)//8) if z else 0
         require(pieces <= capacity and dense <= 8*m*((slots+7)//8), "mixed extent")
-        cost = r["loop_insns"]-54*(dense//8)-12*mixed-10*second
+        cost = r["loop_insns"]-54*(dense//8)-12*mixed-10*extra
         require(38*count <= 4*cost <= 44*count and (11*count-cost) % 6 == 0,
                 "mixed loop estimate")
-        require(r["insns"] >= ((n+3)//4)*r["loop_insns"], "loop count exceeds full cost")
+        bound = r["loop_insns"]-3*extra if name in CHAIN+COVER else r["loop_insns"]
+        require(r["insns"] >= ((n+3)//4)*bound, "loop count exceeds full cost")
     else:
         radius = 2 if name == "near2" else 1
         span = (4096 if name in ("near1", "near2") else 16384)//radius
         size = 4*(count+m*((k+span-1)//span))
         table = 16*k*radius if name != "direct" and z else 0
-    require(name in MIXED+RANGES or not r["loop_insns"] and (not dense or name == "dense"), "not mixed")
+    require(name in MIXED+RANGES+CHAIN+COVER or not r["loop_insns"] and (not dense or name == "dense"), "not mixed")
     require((r["retained_B"], r["table_B"]) == (size, table), "left or table size")
     if n == 4:
         reads = 0 if not table else (8*count if name == "indexed" else 16*(count+dense))

@@ -1,0 +1,145 @@
+//go:build !purego
+
+#include "textflag.h"
+
+// 4x4 transpose. The second mask puts rows 0,2 and 1,3 together
+// so a single exception occupies one halfword of a four-byte lane.
+DATA ·columnOrder<>+0(SB)/8, $0x0d0905010c080400
+DATA ·columnOrder<>+8(SB)/8, $0x0f0b07030e0a0602
+DATA ·columnOrder<>+16(SB)/8, $0x0d0509010c040800
+DATA ·columnOrder<>+24(SB)/8, $0x0f070b030e060a02
+// Two independent 8-byte pairs, each covering all four columns.
+DATA ·columnOrder<>+32(SB)/8, $0x0b030a0209010800
+DATA ·columnOrder<>+40(SB)/8, $0x0f070e060d050c04
+GLOBL ·columnOrder<>(SB), RODATA|NOPTR, $48
+
+TEXT ·transpose4(SB),NOSPLIT,$0-32
+	MOVD b+0(FP), R0
+	MOVD buf+8(FP), R1
+	MOVD groups+16(FP), R2
+	MOVD paired+24(FP), R3
+	MOVD $·columnOrder<>(SB), R4
+	ADD R3<<4, R4, R4
+	VLD1 (R4), [V31.B16]
+	SUBS $4, R2, R2
+	BLT tt
+tb:
+	VLD1.P 64(R0), [V0.B16, V1.B16, V2.B16, V3.B16]
+	VTBL V31.B16, [V0.B16], V4.B16
+	VTBL V31.B16, [V1.B16], V5.B16
+	VTBL V31.B16, [V2.B16], V6.B16
+	VTBL V31.B16, [V3.B16], V7.B16
+	VST1.P [V4.B16, V5.B16, V6.B16, V7.B16], 64(R1)
+	SUBS $4, R2, R2
+	BGE tb
+tt:
+	ADDS $4, R2, R2
+	BEQ te
+tl:
+	VLD1.P 16(R0), [V0.B16]
+	VTBL V31.B16, [V0.B16], V4.B16
+	VST1.P [V4.B16], 16(R1)
+	SUBS $1, R2, R2
+	BNE tl
+te:
+	RET
+
+// Four rows share each 64-byte read from B. Four accumulators per
+// row remove the dependency between the four SDOT lanes.
+TEXT ·dotDenseRows4(SB),NOSPLIT,$0-40
+	MOVD b+0(FP), R0
+	MOVD dst+8(FP), R1
+	MOVD row+16(FP), R2
+	MOVD width+24(FP), R3
+	MOVD m+32(FP), R4
+	CMP $4, R4
+	BLT single
+block:
+	ADD R3, R2, R5
+	ADD R3, R5, R6
+	ADD R3, R6, R7
+	MOVD R0, R8
+	MOVD R3, R9
+	VEOR V0.B16, V0.B16, V0.B16
+	VEOR V1.B16, V1.B16, V1.B16
+	VEOR V2.B16, V2.B16, V2.B16
+	VEOR V3.B16, V3.B16, V3.B16
+	VEOR V4.B16, V4.B16, V4.B16
+	VEOR V5.B16, V5.B16, V5.B16
+	VEOR V6.B16, V6.B16, V6.B16
+	VEOR V7.B16, V7.B16, V7.B16
+	VEOR V8.B16, V8.B16, V8.B16
+	VEOR V9.B16, V9.B16, V9.B16
+	VEOR V10.B16, V10.B16, V10.B16
+	VEOR V11.B16, V11.B16, V11.B16
+	VEOR V12.B16, V12.B16, V12.B16
+	VEOR V13.B16, V13.B16, V13.B16
+	VEOR V14.B16, V14.B16, V14.B16
+	VEOR V15.B16, V15.B16, V15.B16
+inner:
+	VLD1.P 64(R8), [V24.B16, V25.B16, V26.B16, V27.B16]
+	VLD1.P 16(R2), [V16.B16]
+	VLD1.P 16(R5), [V17.B16]
+	VLD1.P 16(R6), [V18.B16]
+	VLD1.P 16(R7), [V19.B16]
+	WORD $0x4f90e300 // SDOT V0.4S, V24.16B, V16.4B[0]
+	WORD $0x4f91e304 // SDOT V4.4S, V24.16B, V17.4B[0]
+	WORD $0x4f92e308 // SDOT V8.4S, V24.16B, V18.4B[0]
+	WORD $0x4f93e30c // SDOT V12.4S, V24.16B, V19.4B[0]
+	WORD $0x4fb0e321 // SDOT V1.4S, V25.16B, V16.4B[1]
+	WORD $0x4fb1e325 // SDOT V5.4S, V25.16B, V17.4B[1]
+	WORD $0x4fb2e329 // SDOT V9.4S, V25.16B, V18.4B[1]
+	WORD $0x4fb3e32d // SDOT V13.4S, V25.16B, V19.4B[1]
+	WORD $0x4f90eb42 // SDOT V2.4S, V26.16B, V16.4B[2]
+	WORD $0x4f91eb46 // SDOT V6.4S, V26.16B, V17.4B[2]
+	WORD $0x4f92eb4a // SDOT V10.4S, V26.16B, V18.4B[2]
+	WORD $0x4f93eb4e // SDOT V14.4S, V26.16B, V19.4B[2]
+	WORD $0x4fb0eb63 // SDOT V3.4S, V27.16B, V16.4B[3]
+	WORD $0x4fb1eb67 // SDOT V7.4S, V27.16B, V17.4B[3]
+	WORD $0x4fb2eb6b // SDOT V11.4S, V27.16B, V18.4B[3]
+	WORD $0x4fb3eb6f // SDOT V15.4S, V27.16B, V19.4B[3]
+	SUBS $16, R9, R9
+	BNE inner
+	VADD V1.S4, V0.S4, V0.S4
+	VADD V3.S4, V2.S4, V2.S4
+	VADD V5.S4, V4.S4, V4.S4
+	VADD V7.S4, V6.S4, V6.S4
+	VADD V9.S4, V8.S4, V8.S4
+	VADD V11.S4, V10.S4, V10.S4
+	VADD V13.S4, V12.S4, V12.S4
+	VADD V15.S4, V14.S4, V14.S4
+	VADD V2.S4, V0.S4, V0.S4
+	VADD V6.S4, V4.S4, V1.S4
+	VADD V10.S4, V8.S4, V2.S4
+	VADD V14.S4, V12.S4, V3.S4
+	VST1.P [V0.S4, V1.S4, V2.S4, V3.S4], 64(R1)
+	MOVD R7, R2
+	SUB $4, R4, R4
+	CMP $4, R4
+	BGE block
+single:
+	CBZ R4, done
+rowloop:
+	MOVD R0, R8
+	MOVD R3, R9
+	VEOR V0.B16, V0.B16, V0.B16
+	VEOR V1.B16, V1.B16, V1.B16
+	VEOR V2.B16, V2.B16, V2.B16
+	VEOR V3.B16, V3.B16, V3.B16
+tail:
+	VLD1.P 64(R8), [V24.B16, V25.B16, V26.B16, V27.B16]
+	VLD1.P 16(R2), [V16.B16]
+	WORD $0x4f90e300 // SDOT V0.4S, V24.16B, V16.4B[0]
+	WORD $0x4fb0e321 // SDOT V1.4S, V25.16B, V16.4B[1]
+	WORD $0x4f90eb42 // SDOT V2.4S, V26.16B, V16.4B[2]
+	WORD $0x4fb0eb63 // SDOT V3.4S, V27.16B, V16.4B[3]
+	SUBS $16, R9, R9
+	BNE tail
+	VADD V1.S4, V0.S4, V0.S4
+	VADD V3.S4, V2.S4, V2.S4
+	VADD V2.S4, V0.S4, V0.S4
+	VST1.P [V0.S4], 16(R1)
+	SUBS $1, R4, R4
+	BNE rowloop
+done:
+	RET

@@ -62,12 +62,32 @@ func densePanel(row []int8, buf []uint32) (out lanes) {
 	dotDense4(&buf[0], &row[0], len(row)/16, &out)
 	return
 }
+
+// alignedCells takes exactly n complete four-row cells. Their 16*n
+// input bytes fit in the second half of the 32*n-byte output table.
+// At cell i the gap between read and write cursors is 16*(n-i).
+// Both ARM readers store only 16 bytes before loading their other two
+// rows. The second store ends no later than the next unread cell.
+func alignedCells(b []int8, buf []uint32) []int8 {
+	if wordAligned(b) {
+		return b
+	}
+	tail := buf[len(b)/4 : len(b)/2]
+	scratch := unsafe.Slice((*int8)(unsafe.Pointer(&tail[0])), len(b))
+	copy(scratch, b)
+	return scratch
+}
+
+//go:noescape
+func tableSingle4(src *int8, dst *uint32)
+
 func denseTable(b []int8, buf []uint32) {
-	if !wordAligned(b) {
-		scalarDenseTable(b, buf)
+	if len(b) == 16 && !wordAligned(b) {
+		tableSingle4(&b[0], &buf[0])
 		return
 	}
-	tableDense4(&b[0], &buf[0], len(b)/16)
+	src := alignedCells(b, buf)
+	tableDense4(&src[0], &buf[0], len(b)/16)
 }
 func formPanel(x, y []int8, buf []uint32) {
 	if !wordAligned(x) || !wordAligned(y) {
@@ -137,13 +157,21 @@ func patchPanel(row []int8, items, buf []uint32, first int) (out lanes) {
 //go:noescape
 func streamRows4(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m int)
 
+//go:noescape
+func streamSegments4(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int)
+
 func (a *Slice4) stream(dst []int32, buf, extras []uint32) bool {
 	row := unsafe.SliceData(a.dense)
 	if uintptr(unsafe.Pointer(row))&3 != 0 {
 		return false
 	}
-	streamRows4(&buf[0], &dst[0], &a.desc[0], unsafe.SliceData(a.sparse),
-		row, unsafe.SliceData(extras), a.m)
+	if len(a.desc) == a.m {
+		streamRows4(&buf[0], &dst[0], &a.desc[0], unsafe.SliceData(a.sparse),
+			row, unsafe.SliceData(extras), a.m)
+	} else {
+		streamSegments4(&buf[0], &dst[0], &a.desc[0], unsafe.SliceData(a.sparse),
+			row, unsafe.SliceData(extras), a.m, len(a.desc)/a.m)
+	}
 	return true
 }
 

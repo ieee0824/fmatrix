@@ -101,6 +101,36 @@ audit_summary two_report --development --dir results/product-final-known $verify
 audit_summary two_report --addresses --dir results/product-address
 audit_summary two_report --addresses --dir results/product-carry $verify
 audit_summary two_delta
+for stage in scan cuts runs; do
+    audit_summary chain_report --dir "results/chain-$stage"
+done
+audit_summary chain_report --segmented --dir results/chain-stream $verify
+audit_summary chain_report --segmented --prior --dir results/chain-stream-prior $verify
+audit_summary chain_report --segmented --development --dir results/chain-stream-known $verify
+audit_summary chain_delta
+audit_summary cover_report $verify
+audit_summary cover_report --zip $verify
+audit_summary cover_report --votes $verify
+audit_summary half_report $verify
+audit_summary cell_report $verify
+audit_summary pairs_report $verify
+for step in direct aligned one single; do
+    audit_summary pairs_report --dir "results/chain-pairs-$step" $verify
+done
+for step in tiny tiny-aligned tiny-one tiny-single; do
+    audit_summary pairs_report --tiny --dir "results/chain-pairs-$step" $verify
+done
+audit_summary pairs_delta
+audit_summary one_cell
+audit_summary one_cell --target single
+audit_summary octet_report $verify
+audit_summary frame_report $verify
+audit_summary frame_report --dir results/chain-frames-direct $verify
+audit_summary frame_packing
+audit_summary base8_report $verify
+if [ -n "$verify" ]; then
+    audit_summary chain_ablation --dir results/chain-stream
+fi
 audit_summary radius_report $verify
 audit_summary radius_report --compact $verify
 audit_summary periodic_report $verify

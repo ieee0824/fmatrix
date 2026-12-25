@@ -26,7 +26,7 @@ $m,k,n$ は正、$k\le131071$、左と右は `int8`、答えは `int32`。最悪
 - 残りの列は最大3列で、0を補って4列を掛け、必要な列だけ書き戻す。1列を渡しても答えは正しいが空いた3列分も処理する。[1列用カーネルの測定](../results/near-words/README.md)とは区別する。
 - 4列ずつ順に入力でき、出力も4列ずつ受け取れる場合は `p.Mul4(dst4, b4, table)` を使える。`table` は `p.TableLen()` 個以上の `uint32`。この場合は $4k+16m$ B のコピー用領域や行列全体を格納する領域を用意しなくてよい。
 
-| 形式 | 左の配列 | 新しい4列を掛けるための表 |
+| 形式 | 左の配列 | 新しい4列を掛けるための表（ARMv6と移植版） |
 |---|---|---|
 | `Dense` | 16要素の倍数まで補う | 補った幅の8倍 B |
 | `CSR` | 位置と値を1語にまとめる | なし |
@@ -41,8 +41,16 @@ $m,k,n$ は正、$k\le131071$、左と右は `int8`、答えは `int32`。最悪
 | `SharedPatch`、`SharedPatchBytes` | 全行で組を決めてから区間外の位置を記録 | `SharedOps` と同じ |
 | `LocalTwo`、`LocalTwoBytes` | 元の列順で密区間を最大2本、例外は1列にまとめる | `LocalOps` と同じ |
 | `SharedTwo`、`SharedTwoBytes` | 列の組を全行で共有してから最大2本を選ぶ | `SharedOps` と同じ |
+| `LocalChain`、`LocalChainBytes` | 元の列順で区間を何本でも使い、例外を1列にまとめる | `LocalOps` と同じ |
+| `SharedChain`、`SharedChainBytes` | 列の組を共有してから本数の制限を外す | `SharedOps` と同じ |
+| `LocalCover` | 元の列順のまま全ての非ゼロを密区間で覆う | `LocalOps` と同じ |
+| `LocalPairs` | `LocalChain` の区間を残し、4列内の組み合わせを保持量で選ぶ | `LocalOps` と同じ |
+
+ARM64で符号付き8ビットの内積命令 `SDOT` が使える場合、`Dense` と `Local` で始まる全方式の表が上記の半分、補った幅の4倍 Bになる。`CSR` は表を持たず、4つの位置にある右行列の値をベクトルレジスタで並べ替える。空の表を省略する方式もある。実際に確保する長さは常に `Sizes` や `TableLen` から取得する。`-tags purego` で移植版を使える。
 
 非ゼロのない左行列は `Dense` を除き右表を省く。`Wide` では積の内部で位置をもう一度シフトする。その分、幅の大きな入力で区間の端を減らせる。[位置の比較](../results/panel4-offsets/README.md)と[左の格納処理](../results/panel4-fused/README.md)を参照。
+
+[`LocalPairs` の選択式](CELL_PAIRS.md)では、対応を記録する費用まで含めて左の保持量が `LocalChain` 以下になる。上の例の `panel.LocalOps` を `panel.LocalPairs` に変えると使える。`p.Storage().OrderBytes` は対応の選択に使ったバイト数で、`p.Storage().Bytes` に含まれる。0なら既定順を使っている。準備で一時的に使う量は別で、実行時間の最小化は保証しない。
 
 ## 右表は何を共有するか
 
@@ -84,5 +92,13 @@ $$
 `panel.Prepare(a,m,k,panel.LocalTwo)` なら、1行の4,096組ごとに0〜2本の密区間を選ぶ。上の例と同じ `Sizes`、`Mul`、`Mul4` が使える。2本を採用した行区間だけが間隔と長さの1語を追加し、`p.Storage().SecondSegments` がその個数を返す。`DenseSegments` は密区間が1本以上ある行区間の個数なので、密区間の総数は両者の和。`MixedSegments` は例外もある行区間を数える。一度準備した後の右表と出力の作業領域は1本の場合と同じ。
 
 `LocalTwo` と `SharedTwo` は[ループ費を優先](TWO_RANGE_THEORY.md)し、`Bytes` を付けた版は左の保持量を優先する。[離れた部分の長さを2通りに絞る](../experiments/2026-12-24-separated.md)条件を満たさないときも、[前後8組を調べる](../experiments/2026-12-24-mask-cuts.md)ことで候補を絞れる。1本版にも同じ判定を適用した。[21方式での実行](../results/product-final/README.md)で、2本が一律に有利になることはなかった。
+
+## 3本以上と、例外を作らない場合
+
+3か所以上に値が固まった行では `panel.Prepare(a,m,k,panel.LocalChain)` を試せる。行区画ごとに、密区間にして間の0ごと保持する部分と、個別の位置を残す部分を決める。追加の区間に1語ずつ使う。`Storage().ExtraRanges` は2本目以降の総数、`SecondSegments` は複数の区間を使った行区画の個数である。密区間の総数は `DenseSegments + ExtraRanges` となる。
+
+[`LocalChain` の目的関数](ROW_CHAINS.md)はARMv6の全行ループの命令数。`LocalChainBytes` は左の配列サイズを優先する。どちらも列順を固定する。`SharedChain` と `SharedChainBytes` は共有の列順を先に決める。最適性の対象に列順の探索、圧縮準備の時間、CPUごとの実行時間は含まれない。[QEMUでの対照](../results/chain-stream/README.md)では、非ゼロ数を保った置換だけでも有利な方法が変わった。
+
+[`LocalCover` の4状態の計算](BLOCK_COVER.md)は個別に位置を持つ例外を許さず、区間だけで左の保持量を最小化する。孤立した値が多いと、0を余分に格納して密行列より大きくなる場合がある。ARM64では例外がないことを利用して、重みの並べ替えも省く。`panel.Select` は従来の17方式を使う規則のままなので、これらの方式を使うには明示的に指定する。
 
 `panel.Select(a,m,k,n,uses)` は実際に準備する前に左の標本から形式を1つ返す。`uses` は左の使用回数、0は準備済みの極限。この推定は[17方式の時点で固定した規則](../results/product-holdout/README.md)で、2本の4方式は候補外。2本までを許すには上記のように明示的に指定する。
