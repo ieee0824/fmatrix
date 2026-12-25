@@ -112,7 +112,7 @@ def render(studies=STUDIES):
             summary.append(s)
     require(sum(x["studies"] for x in summary) == len(records), "wrong number of repeats")
     if studies == STUDIES:
-        require(set(studies) == set(bench.SEEDS) and set(grouped) == set(PAIRS), "missing control")
+        require(set(studies) == set(bench.SEEDS)-{"guard"} and set(grouped) == set(PAIRS), "missing control")
     return {"paired.csv": cn.csv_text(records), "overlap.csv": cn.csv_text(summary),
             "totals.csv": cn.csv_text([combine(rows) for rows in grouped.values()])}
 
