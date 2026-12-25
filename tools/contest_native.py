@@ -15,18 +15,41 @@ import chain_native as cn
 import contest_common as cm
 import factor_inputs
 import single
+import scan_common as sc
 
 PROGRAM = cm.ROOT/"build"/"contest"
-DRAFT = cm.ROOT/"build"/"contest-native"
+SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601}
 PAIRS, WINDOWS = 6, 4
 HEADER = ("start pair pass position method reps wall_ns cpu_ns probe_reps pre_ns post_ns thread_ns "
           "case mode order_seed m k n products inputs answer left_B work_B groups cap goarch").split()
 
 
-def schedule(refs):
+def names(mode):
+    return cm.NAMES if mode == "contest" else sc.names(mode, True)
+
+
+def archive(mode, write=False):
+    return cm.archive(write) if mode == "contest" else sc.archive(mode, write)
+
+
+def check_plans(mode, refs, plans):
+    expected = cm.expected(refs) if mode == "contest" else sc.read_controls() if mode == "scans" else None
+    for name, plan in plans.items():
+        m, k = int(refs[name]["m"]), int(refs[name]["k"])
+        require(plan["dense"] == (m*((k+15) & ~15), 4*((k+15) & ~15)), "dense layout")
+        if mode == "contest":
+            cm.check_sizes(plan, expected[name], name)
+            require(plan["factor-paired"] == plan["gather-paired"], "different dictionary")
+            z = int(refs[name]["nnz"])
+            require(plan["csr"] == (4*(z+m), 0) and plan["csr3"] == (3*z+4*m, 0), "CSR layout")
+        else:
+            sc.check_plan(mode, name, plan, refs[name], expected)
+
+
+def schedule(refs, mode="contest"):
     jobs = []
     for window in range(WINDOWS):
-        rng = random.Random(26214401+window)
+        rng = random.Random(SEEDS[mode]+window)
         cases = sorted(refs)
         rng.shuffle(cases)
         for name in cases:
@@ -35,42 +58,42 @@ def schedule(refs):
     return jobs
 
 
-def command(program, name):
-    return [program, "-mode", "contest", "-input", cm.FIXTURES/(name+".pmm1")]
+def command(program, name, mode):
+    return [program, "-mode", mode, "-input", cm.FIXTURES/(name+".pmm1")]
 
 
-def preflight(program):
-    refs = cm.archive(write_extra=True)
-    expected = cm.expected(refs)
+def preflight(program, mode="contest"):
+    refs = archive(mode, write=True)
+    methods = names(mode)
     plans = {}
     for name, r in sorted(refs.items()):
         raw = (cm.FIXTURES/(name+".pmm1")).read_bytes()
         factor_inputs.check(raw, r)
-        text = subprocess.check_output(command(program, name)+["-check"], text=True)
+        text = subprocess.check_output(command(program, name, mode)+["-check"], text=True)
         header, *detail = text.splitlines()
-        require(header.split() == [name, "contest", str(r["m"]), str(r["k"]), "4",
-                                   str(len(cm.NAMES)), r["inputs"], r["answer"]], "incorrect product")
+        require(header.split() == [name, mode, str(r["m"]), str(r["k"]), "4",
+                                   str(len(methods)), r["inputs"], r["answer"]], "incorrect product")
         plan = {}
-        for mode, line in zip(cm.NAMES, detail, strict=True):
+        for label, line in zip(methods, detail, strict=True):
             method, left, work, reserved, checksum = line.split()
-            require(method == mode and reserved == checksum == "0", "wrong native methods")
+            require(method == label and reserved == checksum == "0", "wrong native methods")
             plan[method] = int(left), int(work)
-        cm.check_sizes(plan, expected[name], name)
-        require(plan["factor-paired"] == plan["gather-paired"], "different dictionary")
         plans[name] = plan
-    print(f"checked {len(plans)} cases, {len(plans)*len(cm.NAMES)} products, "
-          f"{len(cm.NAMES)*sum(4*int(r['m']) for r in refs.values())} outputs", file=sys.stderr, flush=True)
+    check_plans(mode, refs, plans)
+    print(f"checked {len(plans)} cases, {len(plans)*len(methods)} products, "
+          f"{len(methods)*sum(4*int(r['m']) for r in refs.values())} outputs", file=sys.stderr, flush=True)
     return refs, plans
 
 
-def validate(job, rows, r, plans=None):
-    require(len(rows) == 2*PAIRS*len(cm.NAMES), "batch length")
+def validate(job, rows, r, plans=None, mode="contest"):
+    methods = names(mode)
+    require(len(rows) == 2*PAIRS*len(methods), "batch length")
     name = job["case"]
     for row in rows:
         require(list(row) == HEADER and all(row.values()) and row["case"] == name and
-                row["mode"] == "contest" and row["goarch"] == "arm64" and
+                row["mode"] == mode and row["goarch"] == "arm64" and
                 int(row["order_seed"]) == job["order_seed"] and row["products"] == "1" and
-                row["cap"] == row["groups"] == "0" and row["method"] in cm.NAMES and
+                row["cap"] == row["groups"] == "0" and row["method"] in methods and
                 all(row[k] == str(r[k]) for k in ("m", "k", "n", "inputs", "answer")),
                 "wrong trial: "+name)
         if plans is not None:
@@ -78,18 +101,18 @@ def validate(job, rows, r, plans=None):
                     "plan differs from preflight")
     groups = single.collect(rows)
     key = (name, "", str(job["order_seed"]), "", "")
-    require(set(groups) == {key} and set(groups[key][0, 0]) == set(cm.NAMES)
+    require(set(groups) == {key} and set(groups[key][0, 0]) == set(methods)
             and len(groups[key]) == 2*PAIRS, "missing group")
     return groups[key]
 
 
-def run(program, folder):
-    refs, plans = preflight(program)
-    jobs = schedule(refs)
+def run(program, folder, mode="contest"):
+    refs, plans = preflight(program, mode)
+    jobs = schedule(refs, mode)
     folder.mkdir(parents=True, exist_ok=False)
     (folder/"plan.csv").write_text(cn.csv_text(jobs))
     sha = hashlib.sha256(program.read_bytes()).hexdigest()
-    (folder/"program.sha256").write_text(sha+"  contest\n")
+    (folder/"program.sha256").write_text(sha+"  "+program.name+"\n")
     print("executable", sha, file=sys.stderr, flush=True)
     with (folder/"raw.csv.gz").open("xb") as raw, gzip.GzipFile(
             filename="", fileobj=raw, mode="wb", mtime=0) as zipped, io.TextIOWrapper(
@@ -98,11 +121,11 @@ def run(program, folder):
         writer.writeheader()
         for i, job in enumerate(jobs, 1):
             name = job["case"]
-            args = command(program, name)+["-order", str(job["order_seed"]), "-pairs", str(PAIRS),
+            args = command(program, name, mode)+["-order", str(job["order_seed"]), "-pairs", str(PAIRS),
                                            "-target", "5ms", "-probe", "2ms"]
             text = subprocess.check_output(args, env=dict(os.environ, GOMAXPROCS="1"), text=True)
             rows = list(csv.DictReader(io.StringIO(text)))
-            validate(job, rows, refs[name], plans)
+            validate(job, rows, refs[name], plans, mode)
             writer.writerows(dict(window=job["window"], **r) for r in rows)
             stream.flush()
             if i % 5 == 0:
@@ -113,16 +136,17 @@ def run(program, folder):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--program", type=Path, default=PROGRAM)
-    p.add_argument("--dir", type=Path, default=DRAFT)
+    p.add_argument("--dir", type=Path)
+    p.add_argument("--mode", choices=SEEDS, default="contest")
     p.add_argument("--prepare", action="store_true", help="also regenerate the 82 earlier fixtures")
     p.add_argument("--run", action="store_true", help="time all four windows in a new directory")
     args = p.parse_args()
     if args.prepare:
         factor_inputs.write()
     if args.run:
-        run(args.program, args.dir)
+        run(args.program, args.dir or cm.ROOT/"build"/(args.mode+"-native"), args.mode)
     else:
-        preflight(args.program)
+        preflight(args.program, args.mode)
 
 
 if __name__ == "__main__":

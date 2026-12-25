@@ -15,6 +15,7 @@ import chain_sensitivity as sensitivity
 import contest_common as cm
 import contest_native as bench
 import single
+import scan_common as sc
 
 
 def check_block(rows, job, names, prev, plans):
@@ -35,13 +36,14 @@ def check_block(rows, job, names, prev, plans):
     return prev
 
 
-def load(folder, refs, runner=bench, names=cm.NAMES, check_sizes=True):
-    jobs = runner.schedule(refs)
+def load(folder, refs, mode="contest", check_sizes=True):
+    names = bench.names(mode)
+    jobs = bench.schedule(refs, mode)
     require((folder/"plan.csv").read_text() == cn.csv_text(jobs), "changed schedule")
-    require(runner.PAIRS == cn.PAIRS and runner.WINDOWS == cn.WINDOWS, "wrong sample design")
+    require(bench.PAIRS == cn.PAIRS and bench.WINDOWS == cn.WINDOWS, "wrong sample design")
     cases, plans = defaultdict(list), defaultdict(dict)
     prev = None
-    size = 2*runner.PAIRS*len(names)
+    size = 2*bench.PAIRS*len(names)
     with gzip.open(folder/"raw.csv.gz", "rt", newline="") as stream:
         reader = csv.DictReader(stream)
         require(reader.fieldnames == ["window"]+bench.HEADER, "columns")
@@ -50,7 +52,7 @@ def load(folder, refs, runner=bench, names=cm.NAMES, check_sizes=True):
             rows = list(islice(reader, size))
             require(len(rows) == size and len(cases[name]) == job["window"], "incomplete block")
             prev = check_block(rows, job, names, prev, plans[name])
-            block = runner.validate(job, rows, refs[name])
+            block = bench.validate(job, rows, refs[name], mode=mode)
             # The join keys have already been checked. Discard duplicates
             # in memory only, retaining the complete archived raw data.
             for r in rows:
@@ -61,14 +63,7 @@ def load(folder, refs, runner=bench, names=cm.NAMES, check_sizes=True):
     require(cases.keys() == refs.keys() and all(len(v) == cn.WINDOWS for v in cases.values()),
             "missing windows")
     if check_sizes:
-        expected = cm.expected(refs)
-        for name, plan in plans.items():
-            cm.check_sizes(plan, expected[name], name)
-            k, m, nnz = (int(refs[name][k]) for k in ("k", "m", "nnz"))
-            pad = (k+15) & ~15
-            require(plan["dense"] == (m*pad, 4*pad) and plan["csr"] == (4*(nnz+m), 0)
-                    and plan["csr3"] == (3*nnz+4*m, 0), "native control sizes")
-            require(plan["factor-paired"] == plan["gather-paired"], "different gather layout")
+        bench.check_plans(mode, refs, plans)
     return cases
 
 
@@ -129,18 +124,21 @@ def summarize(cases, refs, names, pairs, cohort=cm.cohort):
             (("timings", timings), ("comparisons", details), ("totals", totals), ("sensitivity", stability))}
 
 
-def render(folder):
-    refs = cm.archive()
-    return summarize(load(folder, refs), refs, cm.NAMES, cm.comparisons(True))
+def render(folder, mode="contest"):
+    refs = bench.archive(mode)
+    pairs = cm.comparisons(True) if mode == "contest" else sc.comparisons(mode, True)
+    return summarize(load(folder, refs, mode), refs, bench.names(mode), pairs, sc.cohort)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--dir", type=Path, default=cm.HOST)
+    p.add_argument("--dir", type=Path)
+    p.add_argument("--mode", choices=bench.SEEDS, default="contest")
     p.add_argument("--check", action="store_true")
     args = p.parse_args()
-    for key, text in render(args.dir).items():
-        path = args.dir/key
+    folder = args.dir or sc.folder(args.mode, True)
+    for key, text in render(folder, args.mode).items():
+        path = folder/key
         if args.check:
             require(path.read_text() == text, "differs: "+str(path))
         else:
