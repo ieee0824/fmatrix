@@ -19,13 +19,13 @@ type Plan interface {
 // The shorter guest sweep still includes controls for all five ideas.
 var Names = [...]string{
 	"dense", "csr", "words-8", "right-paired-8", "gather-paired",
-	"partial", "refpack", "route-star", "route-hamming", "route-bytes", "route-compact",
+	"partial", "refpack", "route-star", "route-hamming", "route-bytes", "route-compact-hamming", "route-compact",
 	"palette", "palette-direct", "spacing-control", "spacing-min",
 	"local-chain", "base-8", "paired-8", "walk-8", "factor-paired",
 	"gather-words", "spacing-390", "spacing-1030",
 }
 
-const GuestCount = 15
+const GuestCount = 16
 
 type published struct{ *panel.Plan }
 
@@ -99,6 +99,8 @@ func Prepare(id int, a []int8, m, k int) (Plan, error) {
 		return blockdot.PackRowRoute4(a, m, k, 4, blockdot.RowRouteHamming)
 	case "route-bytes":
 		return blockdot.PackRowRoute4(a, m, k, 4, blockdot.RowRouteBytes)
+	case "route-compact-hamming":
+		return blockdot.PackCompactRoute4(a, m, k, 4, blockdot.RowRouteHamming)
 	case "route-compact":
 		return blockdot.PackCompactRoute4(a, m, k, 4, blockdot.RowRouteBytes)
 	case "palette", "palette-direct":

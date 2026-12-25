@@ -41,7 +41,8 @@ def series(suite):
     return data,meta
 
 
-def run(out,markers,suite,data,cases,reverse,timeout,*,names=NAMES,info=INFO,flag=512,entries=None):
+def run(out,markers,suite,data,cases,reverse,timeout,*,names=NAMES,info=INFO,flag=512,entries=None,
+        phases=PHASES,traffic=None):
     label = f"octets-{flag}-{suite}-{int(reverse)}"
     path = out/(label+".bin")
     struct.pack_into("<I",data,12,flag+int(reverse))
@@ -57,7 +58,7 @@ def run(out,markers,suite,data,cases,reverse,timeout,*,names=NAMES,info=INFO,fla
                 method = names[j]
                 require(read(1)==(j,),f"wrong mode {case} {method}")
                 fields = dict(zip(info,read(len(info)),strict=True))
-                for phase in PHASES:
+                for phase in phases:
                     if phase!="left":
                         err, = read(1)
                         if err:
@@ -68,8 +69,11 @@ def run(out,markers,suite,data,cases,reverse,timeout,*,names=NAMES,info=INFO,fla
     probe.validate_branches(traces[3])
     for r,c in zip(rows,traces[4:],strict=True):
         h.counts(c)
-        require(c["dst_write_B"]==(0 if r["phase"]=="left" else 16*r["m"]) and
-                not c["dst_read_B"],"output traffic")
+        if traffic is None:
+            require(c["dst_write_B"]==(0 if r["phase"]=="left" else 16*r["m"]) and
+                    not c["dst_read_B"],"output traffic")
+        else:
+            traffic(r,c)
         r.update(c)
     return sorted(rows,key=lambda r:(r["case"],r["method"],r["phase"]))
 
