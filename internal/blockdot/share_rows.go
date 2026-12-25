@@ -11,6 +11,31 @@ type disjointReach struct {
 	best, lag, lag2 int
 }
 
+// PickRowShare4 replaces two of the four searches in PickPrunedShare4.
+// Both have the direct plan and use the total working footprint as
+// secondary key. No right operand or timing changes the choice.
+func PickRowShare4(src []int8, m, k int) *Share4 {
+	s := newPricedColumns(src, m, k)
+	if s == nil {
+		return nil
+	}
+	est := s.estimator()
+	best := s.unshared()
+	offer := func(q supportQuote) {
+		if q.sets <= 65536 && (q.steps < best.steps || q.steps == best.steps && q.bytes < best.bytes) {
+			best = q
+		}
+	}
+	offer(est.estimate(shareAccess()))
+	offer(est.estimate(shareInstructions()))
+	for _, rule := range []RowRule{RowPair, RowDisjoint} {
+		points, _ := s.rowPrices(rule)
+		ends, score := s.rowPlan(points)
+		offer(est.tally(ends, score, sharePrice{}, points))
+	}
+	return s.emit(best)
+}
+
 // pair returns zero for an ineligible gap. Positive triple IDs pack
 // (span,final gap) into 1..32385 without a hash table.
 func (r *disjointReach) keys(j int) (int, int) {

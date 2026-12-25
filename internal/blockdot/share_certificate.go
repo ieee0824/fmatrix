@@ -120,6 +120,7 @@ type supportQuote struct {
 	cost, steps, bytes int64
 	direct, sets       int
 	price              sharePrice
+	points             []uint16
 }
 
 type shareEstimator struct {
@@ -145,8 +146,16 @@ func (s *shareEstimator) estimate(price sharePrice) supportQuote {
 		q.cost = cost
 		return q
 	}
+	return s.tally(ends, cost, price, nil)
+}
+
+func (s *shareEstimator) tally(ends []int, cost int64, price sharePrice, points []uint16) supportQuote {
 	clear(s.groups)
-	q := supportQuote{ends: ends, cost: cost, price: price,
+	var sum []int64
+	if points != nil {
+		sum = make([]int64, len(s.nodes))
+	}
+	q := supportQuote{ends: ends, cost: cost, price: price, points: points,
 		steps: 16 * int64(s.slots), bytes: 4 * int64(s.slots)}
 	start := 0
 	for _, end := range ends {
@@ -154,7 +163,17 @@ func (s *shareEstimator) estimate(price sharePrice) supportQuote {
 		for j := start; j < end; j++ {
 			w.extend(s.ids[s.ptr[j]:s.ptr[j+1]], uint16(j-start+1))
 		}
-		for _, g := range s.ids[s.ptr[start]:s.ptr[end]] {
+		active := s.ids[s.ptr[start]:s.ptr[end]]
+		if points != nil {
+			clear(sum[:w.used+1])
+			for _, g := range active {
+				if s.groups[g].items != end {
+					s.groups[g].items = end
+					sum[w.owner[g]] += int64(points[g])
+				}
+			}
+		}
+		for _, g := range active {
 			id := w.owner[g]
 			if id == 0 {
 				continue
@@ -163,7 +182,13 @@ func (s *shareEstimator) estimate(price sharePrice) supportQuote {
 			row, class := &s.groups[g], &w.nodes[id]
 			n, m := int(class.positions), class.members
 			if m > 0 {
-				if price.gain(m, n) <= 0 {
+				direct := false
+				if points != nil {
+					direct = classAmount(m, n, sum[id]) == int64(n)*sum[id]
+				} else {
+					direct = price.gain(m, n) <= 0
+				}
+				if direct {
 					row.direct += n
 					continue
 				}
@@ -176,7 +201,9 @@ func (s *shareEstimator) estimate(price sharePrice) supportQuote {
 		}
 		start = end
 	}
-	q.steps += 4
+	if q.sets > 0 {
+		q.steps += 4
+	}
 	for _, row := range s.groups {
 		r, u := row.refs, row.direct
 		q.direct += u
@@ -193,6 +220,10 @@ func (s *pricedColumns) emit(q supportQuote) *Share4 {
 	p := &Share4{table: Cut4{m: s.m, k: s.k}}
 	if q.sets == 0 {
 		p.encodeDirect(s.ptr, s.ids, s.hdr, s.groups)
+	} else if q.points != nil {
+		if !p.encodeSelected(s.ptr, s.ids, q.ends, s.hdr, s.groups, q.price, rowChooser(q.points)) {
+			return nil
+		}
 	} else if !p.encode(s.ptr, s.ids, q.ends, s.hdr, s.groups, q.price) {
 		return nil
 	}
