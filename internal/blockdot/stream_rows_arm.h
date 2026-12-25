@@ -35,6 +35,22 @@ segment:
 	MOVW R1, counts-24(SP)
 positions:
 	MOVW sparse-16(SP), R1
+#ifdef OCTET8
+    SUB.S $8, R2
+    BLT check4
+many8:
+    OCTET8
+    SUB.S $8, R2
+    BGE many8
+check4:
+    ADD.S $4, R2
+    BLT rest
+    OFFSET4
+    OFFSET4
+    OFFSET4
+    OFFSET4
+    SUB.S $4, R2
+#else
 	SUB.S $4, R2
 	BLT rest
 many:
@@ -44,6 +60,7 @@ many:
 	OFFSET4
 	SUB.S $4, R2
 	BGE many
+#endif
 rest:
 	ADD.S $4, R2
 	BEQ seen
