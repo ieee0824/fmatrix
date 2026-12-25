@@ -160,9 +160,9 @@ def validate(r, ref, aux, names, oracle, mode="contest"):
             and r["arena_rmiss"]+r["work_rmiss"] <= r["l1_rmiss"], "counter consistency")
     if mode == "lattice":
         lc.check_traffic(r, ref)
-    elif mode in ("cut", "share") and r["method"].startswith("cut-"):
+    elif mode in ("cut", "share", "price") and r["method"].startswith("cut-"):
         plans4.DIRECT["cut"].check_traffic(r, ref)
-    elif mode == "share" and r["method"].startswith("share-"):
+    elif mode in ("share", "price") and r["method"].startswith("share-"):
         plans4.DIRECT[mode].check_traffic(r, ref)
     elif mode in plans4.DIRECT or mode == "state":
         rc.check_traffic(r)

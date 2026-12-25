@@ -107,8 +107,12 @@ def check_plan(plan, r):
 
 
 def check_traffic(r, ref):
-    share.c.traffic(r, r)
     _, d, t, v, u = bill(ref, r["method"])
+    check_arrays(r, ref, d, t, v, u)
+
+
+def check_arrays(r, ref, d, t, v, u):
+    share.c.traffic(r, r)
     use = d <= 65536 and r["phase"] == "fresh"
     require(r["work_read_B"] == (8*v if use else 0), "mixed support table traffic")
     if use:
