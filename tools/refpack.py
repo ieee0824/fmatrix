@@ -3,7 +3,9 @@ import argparse
 import csv
 from io import StringIO
 import os
+from pathlib import Path
 import subprocess
+from tempfile import TemporaryDirectory
 
 import factor_inputs as fi
 from armprobe.report import require
@@ -19,12 +21,17 @@ def run():
     with (fi.ROOT/"results"/"chain-factors"/"summary.csv").open() as fh:
         old = {r["case"]: r for r in csv.DictReader(fh) if r["method"] == "factor-paired"}
     require(old.keys() == refs.keys(), "missing reference plans")
-    for name, meta in refs.items():
-        fi.check((fi.DIRECTORY/(name+".pmm1")).read_bytes(), meta)
-    proc = subprocess.run(["go", "test", "-count=1", "-tags=chainbench", "-v", "-run",
-                           "^TestRefPackCorpus$", "./internal/blockdot"],
-                          cwd=fi.ROOT, capture_output=True, text=True,
-                          env=dict(os.environ, FMATRIX_REFPACK_DIR=str(fi.DIRECTORY)))
+    # Subsequent studies add PMM1 cases to the shared cache. Expose
+    # exactly the checked manifest to the Go glob, including on reruns.
+    with TemporaryDirectory(dir=fi.ROOT/"build", prefix="refpack-") as tmp:
+        for name, meta in refs.items():
+            path = fi.DIRECTORY/(name+".pmm1")
+            fi.check(path.read_bytes(), meta)
+            (Path(tmp)/path.name).symlink_to(path)
+        proc = subprocess.run(["go", "test", "-count=1", "-tags=chainbench", "-v", "-run",
+                               "^TestRefPackCorpus$", "./internal/blockdot"],
+                              cwd=fi.ROOT, capture_output=True, text=True,
+                              env=dict(os.environ, FMATRIX_REFPACK_DIR=tmp))
     if proc.returncode:
         raise SystemExit(proc.stdout+proc.stderr)
     rows = []
