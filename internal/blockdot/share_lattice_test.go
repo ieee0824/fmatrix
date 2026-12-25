@@ -31,6 +31,25 @@ func (a latticeCase) pick(l, mode int, thin bool) ([]int, int64) {
 	return sharePlan(a.ptr, a.ids, a.groups, l, p)
 }
 
+// Check the mathematical boundary even when adjacent lists are
+// permutations, which the planner may keep as an extra candidate.
+func (a latticeCase) boundary(x int) bool {
+	if x == 0 || x == len(a.ptr)-1 {
+		return true
+	}
+	left := a.ids[a.ptr[x-1]:a.ptr[x]]
+	right := a.ids[a.ptr[x]:a.ptr[x+1]]
+	if len(left) != len(right) {
+		return true
+	}
+	for _, v := range left {
+		if !slices.Contains(right, v) {
+			return true
+		}
+	}
+	return false
+}
+
 func (a latticeCase) check(t *testing.T, limit, mode int) ([]int, int64) {
 	got, cost := a.pick(limit, mode, true)
 	want, ref := a.pick(limit, mode, false)
@@ -39,7 +58,6 @@ func (a latticeCase) check(t *testing.T, limit, mode int) ([]int, int64) {
 	}
 	// A stronger condition than matching residues. Every maximal chain
 	// joined by full-width blocks must include a real boundary.
-	k := len(a.ptr) - 1
 	anchored, last := true, 0
 	for _, x := range got {
 		if x-last != limit {
@@ -48,7 +66,7 @@ func (a latticeCase) check(t *testing.T, limit, mode int) ([]int, int64) {
 			}
 			anchored = false
 		}
-		anchored = anchored || x == k || !slices.Equal(a.ids[a.ptr[x-1]:a.ptr[x]], a.ids[a.ptr[x]:a.ptr[x+1]])
+		anchored = anchored || a.boundary(x)
 		last = x
 	}
 	return got, cost
@@ -187,7 +205,7 @@ func TestCutLatticeExhaustive(t *testing.T) {
 	}
 	t.Logf("%+v", c)
 	if c.inputs != 110644 || c.partitions != 5367980 || c.checks != 1920660 ||
-		3*(c.one+c.dense+c.sparse) != c.checks {
+		c.one != 111073 || c.dense != 387497 || c.sparse != 141650 {
 		t.Fatal(c)
 	}
 }
@@ -281,14 +299,10 @@ func TestCutLatticeSpace(t *testing.T) {
 	for _, h := range []int{1, 4, 64} {
 		a := latticeCase{ptr: make([]int, 4097), groups: 256}
 		for j := range len(a.ptr) - 1 {
-			if j%64 < h && j%2 == 0 {
-				a.ids = append(a.ids, 0, 1, 2, 3)
-			}
-			if h == 1 && j%64 == 0 {
-				a.ids = a.ids[:len(a.ids)-4]
-			}
 			if h == 1 {
 				a.ids = append(a.ids, 9)
+			} else if j%64 < h && j%2 == 0 {
+				a.ids = append(a.ids, 0, 1, 2, 3, 4, 5, 6, 7)
 			}
 			a.ptr[j+1] = len(a.ids)
 		}

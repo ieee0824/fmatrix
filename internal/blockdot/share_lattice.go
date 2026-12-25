@@ -16,6 +16,8 @@ type cutLatticeGrid struct {
 	n, last int
 }
 
+// Prepare a zero-initialized grid. Once a residue has been admitted
+// no later change at that same residue can add another candidate.
 func (g *cutLatticeGrid) prepare(ptr, ids []int, limit int) {
 	k := len(ptr) - 1
 	tail := k % limit
@@ -188,7 +190,12 @@ func latticePlan(ptr, ids []int, groups, limit int, p cutLatticePrice) ([]int, i
 		}
 		return sharePlan(ptr, ids, groups, limit, p.sharePrice)
 	}
+	return grid.solve(ptr, ids, groups, limit, p)
+}
 
+// Keep the rolling DP tables out of the fallback's stack frame.
+func (grid *cutLatticeGrid) solve(ptr, ids []int, groups, limit int, p cutLatticePrice) ([]int, int64) {
+	k := len(ptr) - 1
 	// One byte per candidate interval. Initially record the starts of
 	// real runs. Retired entries will hold predecessor distances instead.
 	history := make([]uint8, grid.last)
@@ -201,7 +208,7 @@ func latticePlan(ptr, ids []int, groups, limit int, p cutLatticePrice) ([]int, i
 		peak = max(peak, ptr[min(k, x+limit)]-ptr[x])
 		x, phase = grid.next(x, phase)
 	}
-	if !p.all && (peak < p.minimum || groups <= (p.point*limit+5)/(p.point*limit-p.reference)) || peak == 0 {
+	if peak == 0 || !p.all && (peak < p.minimum || groups <= (p.point*limit+5)/(p.point*limit-p.reference)) {
 		ends := make([]int, (k+limit-1)/limit)
 		for i := range ends {
 			ends[i] = k - (len(ends)-1-i)*limit
