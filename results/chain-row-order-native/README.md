@@ -68,10 +68,10 @@ CSR3 は係数と列番号を3バイトの本体にした実装、dense は密�
 python3 -B tools/row_repeat.py --check
 ```
 
-同じ Apple Silicon 環境で新たに測る場合は、既存の結果を上書きしないディレクトリを指定する。
+同じ Apple Silicon 環境で新たに測る場合は、既存の結果を上書きしないディレクトリを指定する。測定したバイナリはコミット `d1238ce` のソースを以下のフラグで再ビルドして [SHA-256](program.sha256) の一致を確認した。以後の版は同じコマンドでもハッシュが変わり得る。
 
 ```sh
-go build -tags chainbench -o build/order-native ./cmd/chainbench
+go build -trimpath -buildvcs=false -tags chainbench -o build/order-native ./cmd/chainbench
 python3 -B tools/contest_native.py --mode row-order --program build/order-native --prepare
 python3 -B tools/contest_native.py --mode row-order --program build/order-native --dir build/order-new --run
 python3 -B tools/contest_native_report.py --mode row-order --dir build/order-new

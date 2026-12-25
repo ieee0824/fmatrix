@@ -162,6 +162,7 @@ def output(dest, rows, check):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--dir", type=Path, default=REPORT, help="directory for both result files")
     parser.add_argument("--case", action="append", default=[], help="smoke test only, no output files")
     parser.add_argument("--plans-only", action="store_true")
     args = parser.parse_args()
@@ -175,9 +176,9 @@ def main():
         for key, v in observed.items():
             require(v == other[key], f"order dependence at {key}: {v} vs {other[key]}")
         if not args.case:
-            output(REPORT/"qemu.csv", observed.values(), args.check)
+            output(args.dir/"qemu.csv", observed.values(), args.check)
     if not args.case:
-        output(REPORT/"plans.csv", (x[0] for x in prepared), args.check)
+        output(args.dir/"plans.csv", (x[0] for x in prepared), args.check)
 
 
 if __name__ == "__main__":

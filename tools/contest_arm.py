@@ -317,7 +317,8 @@ def render(stream, mode="contest"):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dir", type=Path)
-    p.add_argument("--mode", choices=plans4.SEEDS, default="contest")
+    # Row order uses separate restore/full products, not the unified left/fresh format.
+    p.add_argument("--mode", choices=[s for s in plans4.SEEDS if s != "row-order"], default="contest")
     p.add_argument("--check", action="store_true")
     args = p.parse_args()
     folder = args.dir or sc.folder(args.mode)
