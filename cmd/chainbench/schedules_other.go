@@ -6,4 +6,4 @@ func schedules(*problem, []int32, bool) []trial { panic("core requires arm64 wit
 
 func confirmation(*problem, []int32) []trial { panic("confirm requires arm64 with -tags chainbench") }
 
-func zipMethods(*problem, []int32, bool) []trial { panic("zip requires arm64 with -tags chainbench") }
+func zipMethods(*problem, []int32, string) []trial { panic("zip requires arm64 with -tags chainbench") }

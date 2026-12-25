@@ -18,8 +18,10 @@ FIXTURES = ROOT/"build"/"chain-native-inputs"
 PROGRAM = ROOT/"build"/"chainbench"
 OUT = ROOT/"results"/"chain-native"
 MODES = ("core", "fresh", "first", "rotate", "issue")
-ALL_MODES = MODES+("confirm","zip","cells")
-LONG = ("issue","confirm","zip","cells")
+ALL_MODES = MODES+("confirm","zip","cells","pairs")
+LONG = ("issue","confirm","zip","cells","pairs")
+PANEL = ("dense","csr","local-chain","local-pairs")
+PUBLIC = PANEL+tuple("first-"+t for t in PANEL)+("csr3","zip-words8")
 CELLS = ("dense","local-chain","csr3","zip-words","zip-four","zip-eight","zip-words8","vote-one","vote-16","vote-4")
 ZIP = ("dense","csr","local-chain","local-cover","csr3","zip-words","zip-four","zip-eight")
 CONFIRM = ("dense","csr","local-two","local-chain","local-cover",
@@ -31,6 +33,8 @@ METHODS = ("dense", "csr", "local-ops", "local-patch", "local-two", "local-chain
 
 
 def methods(mode):
+    if mode=="pairs":
+        return PUBLIC
     if mode=="cells":
         return CELLS
     if mode == "zip":
@@ -47,6 +51,8 @@ def pairs(mode):
 
 
 def suites(mode):
+    if mode=="pairs":
+        return suites("cells")
     out = ("chain","shuffle")
     if mode in ("confirm","zip","cells"):
         out += ("public","coverwide")
@@ -58,6 +64,25 @@ def suites(mode):
 
 
 def archive(mode=None):
+    if mode=="pairs":
+        controls = archive("cells")
+        with (ROOT/"results"/"chain-pairs-aligned"/"summary.csv").open() as stream:
+            for r in csv.DictReader(stream):
+                case = r["case"]
+                if case not in controls:
+                    continue
+                group = controls[case]
+                if r["method"]=="local-pairs":
+                    require("local-pairs" not in group,"duplicate QEMU pair plan")
+                    group["local-pairs"] = r
+                else:
+                    base = group[r["method"]]
+                    require(all(r[k]==base[k] for k in ("suite","inputs","answer","retained_B","work_B")),
+                            "QEMU control changed")
+        require(all("local-pairs" in g and g["local-pairs"]["inputs"]==g["dense"]["inputs"] and
+                    g["local-pairs"]["answer"]==g["dense"]["answer"] for g in controls.values()),
+                "incomplete pair reference")
+        return controls
     out = {}
     confirm = mode in ("confirm","zip","cells")
     folders = ["chain-cover" if confirm else "chain-stream"]
@@ -104,6 +129,20 @@ def check_cells(lines,data,name):
                                r["codes"]],f"{name}: {method} differs from ARMv6")
 
 
+def panel_reference(group,method):
+    name = method.removeprefix("first-")
+    base = group[{"zip-words8":"local-chain","csr3":"csr"}.get(name,name)]
+    left = int(base["retained_B"])-(int(base["nnz"]) if name=="csr3" else 0)
+    return left,int(base["work_B"])//2,int(base.get("tag_B",0))
+
+
+def check_public(lines,group):
+    require(len(lines)==len(PUBLIC),"wrong number of public plans")
+    for line,method in zip(lines,PUBLIC,strict=True):
+        info = panel_reference(group,method)
+        require(line.split()==[method,*map(str,info)],"different ARMv6 plan: "+method)
+
+
 def schedule(mode):
     idx = ALL_MODES.index(mode)
     cases = sorted(archive(mode))
@@ -125,8 +164,8 @@ def command(program, name, mode, seed):
 
 def prepare(program,study=None):
     chain_opcodes.audit(program, extended=True)
-    if study in ("zip","cells"):
-        chain_opcodes.audit_zip(program,study=="cells")
+    if study in ("zip","cells","pairs"):
+        chain_opcodes.audit_zip(program,study in ("cells","pairs"))
     choices = cell_reference() if study=="cells" else None
     known, seen = archive(study), set()
     FIXTURES.mkdir(parents=True, exist_ok=True)
@@ -142,6 +181,8 @@ def prepare(program,study=None):
                         f"incorrect operand or result {mode} {p.case}")
                 if mode=="cells":
                     check_cells(details,choices,p.case)
+                elif mode=="pairs":
+                    check_public(details,known[p.case])
                 else:
                     require(not details,"unexpected preflight details")
             seen.add(p.case)
@@ -189,6 +230,7 @@ def main():
     p.add_argument("--prepare-confirm", action="store_true")
     p.add_argument("--prepare-zip", action="store_true")
     p.add_argument("--prepare-cells", action="store_true")
+    p.add_argument("--prepare-pairs", action="store_true")
     p.add_argument("--run", choices=ALL_MODES, nargs="+", default=[])
     args = p.parse_args()
     if args.prepare:
@@ -199,10 +241,12 @@ def main():
         prepare(args.program, "zip")
     if args.prepare_cells:
         prepare(args.program, "cells")
+    if args.prepare_pairs:
+        prepare(args.program,"pairs")
     if args.run:
         chain_opcodes.audit(args.program, extended=any(x in LONG for x in args.run))
-        if "zip" in args.run or "cells" in args.run:
-            chain_opcodes.audit_zip(args.program,"cells" in args.run)
+        if set(args.run)&{"zip","cells","pairs"}:
+            chain_opcodes.audit_zip(args.program,bool(set(args.run)&{"cells","pairs"}))
     for mode in args.run:
         run(args.program, args.dir, mode)
 

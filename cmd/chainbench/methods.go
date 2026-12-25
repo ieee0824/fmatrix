@@ -15,6 +15,7 @@ type trial struct {
 	left   int
 	work   int64
 	groups int
+	tags   int
 	codes  func() string
 }
 
@@ -70,7 +71,8 @@ func integer(p *problem, first bool, dst []int32, name string, format panel.Form
 		runtime.ReadMemStats(&b)
 		f.Cap = max(1, int((16<<20)/max(1, b.TotalAlloc-a.TotalAlloc)))
 	}
-	return trial{method: f, check: check, left: q.Storage().Bytes, work: s.Bytes()}
+	storage := q.Storage()
+	return trial{method: f, check: check, left: storage.Bytes, work: s.Bytes(), tags: storage.OrderBytes}
 }
 
 func blas(p *problem) trial {
@@ -111,8 +113,8 @@ func methods(p *problem, mode string, accelerate bool) []trial {
 	if mode == "core" || mode == "issue" {
 		return schedules(p, dst, mode == "issue")
 	}
-	if mode == "zip" || mode == "cells" {
-		return zipMethods(p, dst, mode == "cells")
+	if mode == "zip" || mode == "cells" || mode == "pairs" {
+		return zipMethods(p, dst, mode)
 	}
 	if mode == "confirm" {
 		out := confirmation(p, dst)

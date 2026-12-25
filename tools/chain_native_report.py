@@ -16,6 +16,10 @@ COMPARISONS = (("renamed", "serial"), ("staged", "renamed"), ("paired", "staged"
 
 
 def references(mode):
+    if mode=="pairs":
+        return (tuple(("local-pairs",ref) for ref in ("dense","csr","csr3","local-chain","zip-words8"))+
+                tuple(("first-local-pairs","first-"+ref) for ref in cn.PANEL[:-1])+
+                (("local-chain","dense"),("zip-words8","local-chain")))
     if mode=="cells":
         return tuple((a,b) for a in ("vote-one","vote-16","vote-4")
                      for b in ("zip-four","local-chain","dense","csr3","zip-words","zip-eight","zip-words8")) + (
@@ -79,6 +83,8 @@ def load(folder, mode):
             previous = stamp
             template = {"sgemm":"dense","serial-chain":"local-chain","serial-two":"local-two",
                         "cover-generic":"local-cover","csr3":"csr"}.get(method,method)
+            if mode=="pairs":
+                template = template.removeprefix("first-")
             if method.startswith(("zip-","vote-")):
                 template = "local-chain"
             base = known[name]["local-chain" if mode in ("core","issue") else template]
@@ -88,6 +94,8 @@ def load(folder, mode):
             if method == "csr3":
                 left -= int(base["nnz"])
             work = -1 if method=="sgemm" else int(base["work_B"])//2
+            if mode=="pairs":
+                left,work,_ = cn.panel_reference(known[name],method)
             if orders is not None:
                 expected = 0
                 if method in cn.CELLS[3:]:
@@ -101,8 +109,9 @@ def load(folder, mode):
             require(int(r["cpu_ns"]) > 0 and int(r["thread_ns"]) > 0 and
                     r["probe_reps"]==block[0,0][method]["probe_reps"], "CPU or probe missing")
             cap = int(r["cap"])
-            require((mode=="first" and cap>=int(r["reps"])) or
-                    (mode!="first" and cap==0), "invalid allocation cap")
+            allocating = mode=="first" or method.startswith("first-")
+            require((allocating and cap>=int(r["reps"])) or
+                    (not allocating and cap==0), "invalid allocation cap")
             counts.add(0 if orders is not None else int(r["groups"]))
         require(len(counts)==1, "different exception counts")
         count = counts.pop()
@@ -232,6 +241,38 @@ def zip_policy(rows, traffic):
                                         f"{(stable if use_zip else 1):.8f}"))
 
 
+def reuse_costs(rows):
+    """Compare first + (n-1)*fresh using separate marginal medians.
+
+    This is an estimate for repetitions of the same input, not a timed
+    series. A zero first/last pair denotes no strict win. Zero last
+    alone denotes a win for every subsequent positive n.
+    """
+    data = {(r["case"],r["method"],r["reference"]):r for r in rows}
+    for r in rows:
+        if r["method"]!="first-local-pairs":
+            continue
+        base = r["reference"].removeprefix("first-")
+        fresh = data[r["case"],"local-pairs",base]
+        def ps(v):
+            # Input strings contain exactly three decimal places in ns.
+            return int(v.replace(".",""))
+        extra = ps(r["time_ns"])-ps(r["ref_ns"])
+        saving = ps(fresh["ref_ns"])-ps(fresh["time_ns"])
+        if saving>0:
+            lo,hi = max(1,2+extra//saving),0
+        elif extra>=0:
+            lo,hi = 0,0
+        elif saving==0:
+            lo,hi = 1,0
+        else:
+            lo,hi = 1,1+(extra+1)//saving
+        yield dict(suite=r["suite"],case=r["case"],reference=base,
+                   first_ns=r["time_ns"],first_ref_ns=r["ref_ns"],fresh_ns=fresh["time_ns"],
+                   fresh_ref_ns=fresh["ref_ns"],first_speed=r["speed"],fresh_speed=fresh["speed"],
+                   first_win=lo,last_win=hi,both_supported=int(int(r["enough"]) and int(fresh["enough"])))
+
+
 def render(folder, mode):
     cases = load(folder, mode)
     known = cn.archive(mode)
@@ -247,6 +288,8 @@ def render(folder, mode):
             rows.extend(selected)
             grouped.append(dict(suite=suite,method=method,reference=ref,**aggregate(selected,mode)))
     files = {"paired.csv":cn.csv_text(rows),"groups.csv":cn.csv_text(grouped)}
+    if mode=="pairs":
+        files["reuse.csv"] = cn.csv_text(list(reuse_costs(rows)))
     if mode=="zip":
         traffic = list(zip_traffic(known))
         files["traffic.csv"] = cn.csv_text(traffic)

@@ -36,7 +36,7 @@ class Native(unittest.TestCase):
 
     def test_independent_seeds(self):
         jobs=[job for mode in cn.ALL_MODES for job in cn.schedule(mode)]
-        self.assertEqual(len(jobs), 480+38*4+50*4+66*4)
+        self.assertEqual(len(jobs), 480+38*4+50*4+2*66*4)
         self.assertEqual(len(set(job["order_seed"] for job in jobs)),len(jobs))
         for mode in cn.ALL_MODES:
             for w in range(cn.WINDOWS):
@@ -115,3 +115,23 @@ class Native(unittest.TestCase):
         self.assertEqual(len(main),1)
         self.assertEqual((int(main[0]["cases"]),int(main[0]["total_pairs"])),(8,576))
         self.assertEqual({r["method"] for r in groups}|{r["reference"] for r in groups},set(cn.CELLS))
+
+    def test_public_preflight(self):
+        for g in cn.archive("pairs").values():
+            lines = [" ".join(map(str,[t,*cn.panel_reference(g,t)])) for t in cn.PUBLIC]
+            cn.check_public(lines,g)
+            with self.assertRaises(ValueError):
+                cn.check_public(lines[::-1],g)
+            self.assertLessEqual(int(g["local-pairs"]["retained_B"]),int(g["local-chain"]["retained_B"]))
+
+    def test_first_reuse(self):
+        # Build a range of ties, finite winning intervals and no-win cases.
+        for extra in range(-5,6):
+            for saving in range(-5,6):
+                common = dict(suite="x",case="x",ref_ns="10.000",speed="1",enough=1)
+                fresh = dict(**common,method="local-pairs",reference="dense",time_ns=f"{10-saving}.000")
+                first = dict(**common,method="first-local-pairs",reference="first-dense",time_ns=f"{10+extra}.000")
+                out, = report.reuse_costs([fresh,first])
+                lo,hi = out["first_win"],out["last_win"]
+                for n in (*range(1,10),100000):
+                    self.assertEqual(bool(lo and lo<=n and (not hi or n<=hi)),extra<(n-1)*saving)
