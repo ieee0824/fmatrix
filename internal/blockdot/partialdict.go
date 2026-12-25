@@ -4,7 +4,6 @@ package blockdot
 
 import (
 	"math"
-	"slices"
 	"unsafe"
 )
 
@@ -106,14 +105,15 @@ func (q *PartialDict4) schedule(dict []incidenceClass) {
 		total += partialEvents(c.rows, q.m, func(i int, _ uint16) { count[i]++ })
 	}
 	q.events = make([]uint16, total)
-	cursor := make([]int, q.m)
+	// There are at most 2^16 rows times 2^14 selected classes.
+	cursor := make([]uint32, q.m)
 	degree := int(count[0])
 	n := 0
 	for i, v := range count {
 		if int(v) != degree {
 			degree = -1
 		}
-		cursor[i] = n
+		cursor[i] = uint32(n)
 		n += int(v)
 	}
 	if degree < 0 {
@@ -127,36 +127,6 @@ func (q *PartialDict4) schedule(dict []incidenceClass) {
 			cursor[i]++
 		})
 	}
-}
-
-// Form the unshared row lists without a dense copy of the input.
-// The source row is also the representative row used by Factors4.pack.
-func partialRemainders(unshared []incidenceClass, m int) []incidenceClass {
-	lengths := make([]int, m)
-	total := 0
-	for _, c := range unshared {
-		for _, i := range c.rows {
-			lengths[i] += len(c.slots)
-		}
-		total += len(c.rows) * len(c.slots)
-	}
-	slots := make([]uint16, total)
-	ids := make([]uint16, m)
-	out := make([]incidenceClass, m)
-	for i, n := range lengths {
-		ids[i] = uint16(i)
-		out[i] = incidenceClass{rows: ids[i : i+1], slots: slots[:0:n]}
-		slots = slots[n:]
-	}
-	for _, c := range unshared {
-		for _, i := range c.rows {
-			out[i].slots = append(out[i].slots, c.slots...)
-		}
-	}
-	for _, row := range out {
-		slices.Sort(row.slots)
-	}
-	return out
 }
 
 func partialDirect(a []int8, m, k int) (*PartialDict4, error) {
@@ -187,7 +157,7 @@ func PackPartialDict4(a []int8, m, k int) (*PartialDict4, error) {
 		return partialDirect(a, m, k)
 	}
 
-	// Stable for dictionary IDs. Local slots will be sorted per row.
+	// Stable for dictionary IDs. Local slot order does not matter.
 	originalPairs, d := 0, 0
 	for i, c := range cs {
 		originalPairs += len(c.rows) * len(c.slots)
@@ -203,8 +173,7 @@ func PackPartialDict4(a []int8, m, k int) (*PartialDict4, error) {
 	pack.pack(a, dict, RightPaired8)
 	q.dictionary = pack.parts
 	if len(local) > 0 {
-		pack.pack(a, partialRemainders(local, m), RightPaired8)
-		q.local = pack.parts
+		q.local = packPartialResidual(a, local, m, k)
 	}
 
 	// Even dense runs store two bytes per occupied pair. Descriptors

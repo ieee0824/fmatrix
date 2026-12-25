@@ -16,7 +16,7 @@ func (q *PartialDict4) Mul4(dst []int32, b []int8, w []uint32) error {
 		return err
 	}
 	if q.local != nil {
-		// Residual rows are sparse subsets packed by Factors4.pack.
+		// Residual rows are sparse subsets in the same packed format.
 		// The dictionary already generated this right table.
 		p := q.local.p
 		dotZipPaired8(&table[0], &dst[0], &p.desc[0], unsafe.SliceData(p.sparse), nil, nil, p.m, len(p.desc)/p.m)
