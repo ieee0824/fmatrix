@@ -194,6 +194,10 @@ func checkSharePrice(t *testing.T, rows []uint16, k int, rule ShareRule) int {
 		price := rule.price()
 		got, n := sharePlan(ptr, ids, len(rows), l, price)
 		if rule == ShareGuarded {
+			sparse, total := shareLattice(ptr, ids, len(rows), l, price)
+			if n != total || !slices.Equal(got, sparse) {
+				t.Fatal("guard lattice changed answer", rows, k, l, got, n, sparse, total)
+			}
 			pruned, score := sharePruned(ptr, ids, len(rows), l, price)
 			if n != score || !slices.Equal(got, pruned) {
 				t.Fatal("screening changed answer", rows, k, l, got, n, pruned, score)

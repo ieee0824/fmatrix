@@ -37,6 +37,53 @@ func (g *cutLatticeGrid) prepare(ptr, ids []int, limit int) {
 			g.n++
 		}
 	}
+	g.finish(k, limit)
+}
+
+// The no-growth constraint removes the usual concavity at three
+// positions for 8..10 users. Keep both ends of each run and at most
+// seven interior coordinates before closing the grid modulo limit.
+// See docs/GUARD_LATTICE.md for the two-sided shift and tie proof.
+func (g *cutLatticeGrid) prepareGuard(ptr, ids []int, limit int) {
+	k := len(ptr) - 1
+	if limit <= 4 {
+		g.n, g.last = limit, k
+		for i := 1; i <= limit; i++ {
+			g.offsets[i] = uint16(i)
+		}
+		return
+	}
+	g.n = 1
+	mark := func(x int) {
+		if r := x % limit; r != 0 && g.offsets[r] == 0 {
+			g.offsets[r] = 1
+			g.n++
+		}
+	}
+	mark(k)
+	for a := 0; a < k && g.n < limit; {
+		col := ids[ptr[a]:ptr[a+1]]
+		b := a + 1
+		for b < k && slices.Equal(col, ids[ptr[b]:ptr[b+1]]) {
+			b++
+		}
+		mark(b)
+		if len(col) >= 8 {
+			for i := 1; i <= 3 && i < b-a; i++ {
+				mark(a + i)
+				mark(b - i)
+			}
+			if len(col) <= 10 && a+4 < b {
+				mark(a + 4)
+			}
+		}
+		a = b
+	}
+	g.finish(k, limit)
+}
+
+func (g *cutLatticeGrid) finish(k, limit int) {
+	tail := k % limit
 	g.last = (k / limit) * g.n
 	at := 1
 	for r := 1; r < limit; r++ {
@@ -60,7 +107,7 @@ func (g *cutLatticeGrid) next(x, phase int) (int, int) {
 	return x, phase
 }
 
-// all selects the original Cut4 objective. The two Share4 objectives
+// all selects the original Cut4 objective. The Share4 objectives
 // instead choose the cheaper of explicit points and a dictionary.
 type cutLatticePrice struct {
 	sharePrice
@@ -75,6 +122,9 @@ func (p cutLatticePrice) amount(f, t int) int64 {
 		return int64(f) + int64(t) + 5
 	}
 	unit := int64(p.point) * int64(t)
+	if p.guard && t == 2 && f < 11 {
+		return int64(f) * unit
+	}
 	return min(int64(f)*unit, int64(f)*int64(p.reference)+unit+int64(p.fixed))
 }
 
@@ -161,9 +211,8 @@ func cutLattice(ptr, ids []int, groups, limit int) ([]int, int64) {
 }
 
 func shareLattice(ptr, ids []int, groups, limit int, price sharePrice) ([]int, int64) {
-	if price.arm || price.guard {
-		// Neither pair-unrolled costs nor the two-position guard
-		// preserve concavity. Retain all candidate boundaries.
+	if price.arm {
+		// The pair-unrolled builder has different parity costs.
 		return sharePlan(ptr, ids, groups, limit, price)
 	}
 	return latticePlan(ptr, ids, groups, limit, cutLatticePrice{price, false})
@@ -176,7 +225,11 @@ func latticePlan(ptr, ids []int, groups, limit int, p cutLatticePrice) ([]int, i
 	}
 	limit = min(limit, k)
 	var grid cutLatticeGrid
-	grid.prepare(ptr, ids, limit)
+	if p.guard {
+		grid.prepareGuard(ptr, ids, limit)
+	} else {
+		grid.prepare(ptr, ids, limit)
+	}
 	if grid.n == 1 {
 		// Only one possible path through the candidates.
 		ends := make([]int, grid.last)

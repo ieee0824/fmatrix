@@ -165,8 +165,8 @@ func priceArchiveRow(t *testing.T, name string, a []int8, m, k int, guard bool) 
 		if i > 0 && prices[i-1] != exact[i-1] {
 			t.Fatal(name, r, prices, exact)
 		}
-		if r == ShareBalanced && !reflect.DeepEqual(TryLatticeShare4(a, m, k, r), p) {
-			t.Fatal("different balanced layout")
+		if (r == ShareBalanced || r == ShareGuarded) && !reflect.DeepEqual(TryLatticeShare4(a, m, k, r), p) {
+			t.Fatal(name, "different lattice layout", r)
 		}
 		fmt.Printf(",%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", d, x, y, u, build, hRef, hRaw, chunks, tail, p.StepsA32())
 	}

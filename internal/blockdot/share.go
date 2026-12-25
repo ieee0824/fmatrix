@@ -169,9 +169,9 @@ func TryShare4(src []int8, m, k int, rule ShareRule) *Share4 {
 }
 
 // TryLatticeShare4 keeps the original representation and tie order
-// for the four storage and traffic objectives with variable width 256.
+// for storage and traffic objectives, including guarded sharing.
 func TryLatticeShare4(src []int8, m, k int, rule ShareRule) *Share4 {
-	if rule < Share256 || rule > ShareBalanced {
+	if rule < Share256 || rule > ShareBalanced && rule != ShareGuarded {
 		return nil
 	}
 	return packShare4(src, m, k, rule, true, false)
