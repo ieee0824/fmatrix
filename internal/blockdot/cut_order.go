@@ -4,14 +4,8 @@ package blockdot
 
 import "slices"
 
-// TryOrderedCut4 puts identical column incidences next to each other.
-// Reference numbers index the partial sums. All terminal coordinates
-// in p.positions point directly into the original right operand.
-func TryOrderedCut4(src []int8, m, k int, optimize bool) *Cut4 {
-	if !cutShape(src, m, k) {
-		return nil
-	}
-	ptr, ids, headers := cutColumns(src, m, k)
+func cutPermute(ptr, ids []int) ([]int, []int, []int) {
+	k := len(ptr) - 1
 	order := make([]int, 0, k)
 	for j := range k {
 		if ptr[j] != ptr[j+1] {
@@ -30,6 +24,20 @@ func TryOrderedCut4(src []int8, m, k int, optimize bool) *Cut4 {
 	for i, j := range order {
 		prefix[i+1] = prefix[i] + copy(cols[prefix[i]:], post(j))
 	}
+
+	return prefix, cols, order
+}
+
+// TryOrderedCut4 puts identical column incidences next to each other.
+// Reference numbers index the partial sums. All terminal coordinates
+// in p.positions point directly into the original right operand.
+func TryOrderedCut4(src []int8, m, k int, optimize bool) *Cut4 {
+	if !cutShape(src, m, k) {
+		return nil
+	}
+	ptr, ids, headers := cutColumns(src, m, k)
+	prefix, cols, order := cutPermute(ptr, ids)
+	post := func(j int) []int { return ids[ptr[j]:ptr[j+1]] }
 	var ends []int
 	var cost int64
 	if optimize {

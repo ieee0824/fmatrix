@@ -87,6 +87,30 @@ type cutNode struct {
 // One node per distinct nonempty prefix. Every extension appends a
 // strictly increasing column, so the last child of a node suffices
 // to find all extensions by this column. No hash equality is used.
+func cutPaths(pool []cutNode, path, active, ptr, ids []int, start, end int) []int {
+	n := 0
+	pool[0] = cutNode{}
+	active = active[:0]
+	for j := start; j < end; j++ {
+		for _, g := range ids[ptr[j]:ptr[j+1]] {
+			from := path[g]
+			if from == 0 {
+				active = append(active, g)
+			}
+			to := pool[from].child
+			if to == 0 || pool[to].column != j {
+				n++
+				to = n
+				pool[to] = cutNode{parent: from, column: j, terms: pool[from].terms + 1}
+				pool[from].child = to
+			}
+			path[g] = to
+		}
+	}
+
+	return active
+}
+
 func (p *Cut4) encode(ptr, ids, ends []int) bool {
 	peak, start := 0, 0
 	for _, end := range ends {
@@ -120,25 +144,7 @@ func (p *Cut4) encode(ptr, ids, ends []int) bool {
 		}
 		start, d, terms, refs = 0, 0, 0, 0
 		for _, end := range ends {
-			n := 0
-			pool[0] = cutNode{}
-			active = active[:0]
-			for j := start; j < end; j++ {
-				for _, g := range ids[ptr[j]:ptr[j+1]] {
-					from := path[g]
-					if from == 0 {
-						active = append(active, g)
-					}
-					to := pool[from].child
-					if to == 0 || pool[to].column != j {
-						n++
-						to = n
-						pool[to] = cutNode{parent: from, column: j, terms: pool[from].terms + 1}
-						pool[from].child = to
-					}
-					path[g] = to
-				}
-			}
+			active = cutPaths(pool, path, active, ptr, ids, start, end)
 			for _, g := range active {
 				node := path[g]
 				path[g] = 0
@@ -207,12 +213,7 @@ func (p *Cut4) valid(dst []int32, b []int8, w []uint32) bool {
 	return p != nil && p.m > 0 && p.k > 0 && len(dst) == 4*p.m && len(b) == 4*p.k && len(w) >= p.WorkLen4()
 }
 
-// MulGo4 stores four signed 16-bit sums per set. At most 256
-// contributors per set, including up to 256 copies of -128.
-func (p *Cut4) MulGo4(dst []int32, b []int8, w []uint32) error {
-	if !p.valid(dst, b, w) {
-		return ErrShape
-	}
+func (p *Cut4) makeSums(b []int8, w []uint32) {
 	at := 0
 	for i, n := range p.size {
 		var acc [4]int32
@@ -224,6 +225,17 @@ func (p *Cut4) MulGo4(dst []int32, b []int8, w []uint32) error {
 			w[2*i+c] = uint32(uint16(acc[c])) | uint32(acc[c+2])<<16
 		}
 	}
+
+}
+
+// MulGo4 stores four signed 16-bit sums per set. At most 256
+// contributors per set, including up to 256 copies of -128.
+func (p *Cut4) MulGo4(dst []int32, b []int8, w []uint32) error {
+	if !p.valid(dst, b, w) {
+		return ErrShape
+	}
+	p.makeSums(b, w)
+	at := 0
 	var y [4]int32
 	at, out := 0, 0
 	for _, h := range p.headers {
