@@ -1,4 +1,4 @@
-"""Reconstruct the 16-method ARMv6 study from both phases of every input."""
+"""Reconstruct the fixed ARMv6 studies from both phases of every input."""
 import argparse
 from collections import defaultdict
 import csv
@@ -10,6 +10,7 @@ from armprobe.half_report import COUNTERS
 from armprobe.report import counts, require
 from chain_native import csv_text
 import contest_common as cm
+import scan_common as sc
 
 HEADER = list(c.BASE+("method", "phase")+c.INFO)+COUNTERS
 TEXT = {"suite", "case", "method", "phase", "inputs", "answer"}
@@ -88,9 +89,65 @@ def check_traffic(r, aux):
     require((w, read) == expect, f"scratch {(w, read)} != {expect}")
 
 
-def validate(r, ref, aux):
+def extra_traffic(r, oracle):
+    c.traffic(r, r)
+    work, read = r["work_B"], r["work_read_B"]
+    if r["phase"] == "left":
+        require(read == 0, "left read scratch")
+        return
+    method, name, m, k = (r[k] for k in ("method", "case", "m", "k"))
+    table = 8*((k+15) & ~15)
+    if method == "dense":
+        require((work, read) == (table, m*table), "dense traffic")
+    elif method == "csr":
+        require(work == read == 0, "CSR scratch")
+    elif method.startswith("route-"):
+        slabs = (k+8191)//8192
+        base = m*16*(slabs-1)
+        require(r["dst_read_B"] >= base and r["dst_write_B"] >= base+m*16, "slab sums")
+        if method == "route-rebase":
+            require(work == read == 0, "rebase scratch")
+            # Each tree add or subtract loads a parent and a child
+            # and writes one child. Every slab also writes m rows.
+            require(r["dst_read_B"]-base == 2*(r["dst_write_B"]-base-m*16), "tree transforms")
+        else:
+            require(work in (0, m*16), "slab scratch")
+    elif method == "right-paired-8":
+        require(work == table and read % 16 == 0, "right table")
+    elif method.startswith(("spacing-", "inline-")):
+        require(work == 4*k and read % 4 == 0, "spacing table")
+    elif method == "partial":
+        require(work >= table and read % 16 == 0, "correction scratch")
+    else:
+        q = oracle[name]
+        require(work == table+16*int(q["classes"]), "partial array")
+        if method == "refpack":
+            require(read % 16 == 0 and 0 <= read//16-int(q["records"]) <= int(q["references"]),
+                    "packed reference reads")
+            return
+        key = {"gather-paired": "references", "scan-forward": "forward_reads",
+               "scan-both": "both_reads", "scan-go": "both_reads"}[method]
+        require(read == 16*(int(q["records"])+int(q[key])), "independent scan read count")
+
+
+def check_extra(mode, trials, plans, ref, oracle):
+    name = ref["case"]
+    sc.check_plan(mode, name, plans, ref, oracle)
+    if mode == "rebase":
+        return
+    require(all(str(oracle[name][k]) == str(ref[k]) for k in c.BASE), "different scan operands")
+    spacing = ("spacing-control", "spacing-min", "inline-262", "inline-1030")
+    require(len({trials[m]["fresh"]["work_read_B"] for m in spacing}) == 1,
+            "right visits differ across widths")
+    for method in ("scan-both", "scan-forward"):
+        require(trials[method]["fresh"]["dst_read_B"] == 0, "scan read previous output")
+    require(trials["scan-both"]["fresh"]["work_read_B"] == trials["scan-go"]["fresh"]["work_read_B"],
+            "Go control reads")
+
+
+def validate(r, ref, aux, names, oracle):
     require(all(str(r[k]) == str(ref[k]) for k in c.BASE), "wrong operand")
-    require(r["phase"] in c.PHASES and r["method"] in c.NAMES, "unknown trial")
+    require(r["phase"] in c.PHASES and r["method"] in names, "unknown trial")
     # Dense can borrow the existing input when no right padding is needed.
     borrowed = r["method"] == "dense" and r["k"] % 16 == 0
     require(r["arena_B"] > 0 and r["retained_B"] > 0 and r["work_B"] % 4 == 0
@@ -98,11 +155,16 @@ def validate(r, ref, aux):
     require(max(r[k] for k in ("taken", "flips", "model_mispredict")) <= r["bcc"] <= r["insns"]
             and r["arena_read_B"]+r["stack_read_B"]+r["work_read_B"]+r["dst_read_B"] <= r["read_B"]
             and r["arena_rmiss"]+r["work_rmiss"] <= r["l1_rmiss"], "counter consistency")
-    check_traffic(r, aux)
+    if r["method"] in c.NAMES and r["suite"] not in ("scanedge", "rebase"):
+        check_traffic(r, aux)
+    else:
+        extra_traffic(r, oracle)
     r.update(counts(r))
 
 
-def read(stream, refs):
+def read(stream, refs, mode="contest"):
+    names = c.NAMES if mode == "contest" else sc.names(mode, False)
+    oracle = sc.read_controls() if mode == "scans" else None
     reader = csv.DictReader(stream)
     require(reader.fieldnames == HEADER, "unexpected columns")
     data = defaultdict(lambda: defaultdict(dict))
@@ -115,7 +177,7 @@ def read(stream, refs):
                 r[k] = int(r[k])
             name, method, phase = r["case"], r["method"], r["phase"]
             require(name in refs, "unexpected case")
-            validate(r, refs[name], aux)
+            validate(r, refs[name], aux, names, oracle)
             item = data[name][method]
             require(phase not in item, "duplicate phase")
             if item:
@@ -126,10 +188,13 @@ def read(stream, refs):
             raise ValueError(f"line {i}, {r.get('case')}, {r.get('method')}: {e}") from e
     require(data.keys() == refs.keys(), "incomplete cases")
     for name, trials in data.items():
-        require(set(trials) == set(c.NAMES) and all(set(t) == set(c.PHASES)
+        require(set(trials) == set(names) and all(set(t) == set(c.PHASES)
                                                     for t in trials.values()), "incomplete trials")
         plans = {k: (t["fresh"]["retained_B"], t["fresh"]["work_B"]) for k, t in trials.items()}
-        cm.check_sizes(plans, expected[name], name)
+        if mode == "contest":
+            cm.check_sizes(plans, expected[name], name)
+        else:
+            check_extra(mode, trials, plans, refs[name], oracle)
     return data
 
 
@@ -142,11 +207,11 @@ def payback(extra, gain):
     return (extra+gain-1)//gain
 
 
-def summarize(data, pairs):
+def summarize(data, pairs, names=c.NAMES):
     rows, costs, by = [], [], defaultdict(list)
     for name, trials in sorted(data.items()):
         values = {}
-        for method in c.NAMES:
+        for method in names:
             left, r = (trials[method][p] for p in c.PHASES)
             row = {k: r[k] for k in c.BASE+("method",)+c.INFO}
             row.update(left_work_B=r["retained_B"]+r["work_B"], left_insns=left["insns"],
@@ -165,7 +230,7 @@ def summarize(data, pairs):
                               left_work_B_saved=y["left_work_B"]-x["left_work_B"],
                               left_insns_extra=extra, fresh_insns_saved=gain,
                               first_insns_saved=gain-extra, sustained_from=payback(extra, gain)))
-            for group in sorted({x["suite"], cm.cohort(x["suite"])}):
+            for group in sorted({x["suite"], sc.cohort(x["suite"])}):
                 by[group, method, ref].append((x, y))
     totals = []
     for (group, method, ref), cases in sorted(by.items()):
@@ -180,19 +245,23 @@ def summarize(data, pairs):
     return {"summary.csv": csv_text(rows), "reuse.csv": csv_text(costs), "totals.csv": csv_text(totals)}
 
 
-def render(stream):
-    return summarize(read(stream, cm.archive()), cm.comparisons())
+def render(stream, mode="contest"):
+    if mode == "contest":
+        return summarize(read(stream, cm.archive()), cm.comparisons())
+    return summarize(read(stream, sc.archive(mode), mode), sc.comparisons(mode), sc.names(mode, False))
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--dir", type=Path, default=cm.ARM)
+    p.add_argument("--dir", type=Path)
+    p.add_argument("--mode", choices=("contest", "scans", "rebase"), default="contest")
     p.add_argument("--check", action="store_true")
     args = p.parse_args()
-    with (args.dir/"unified.csv").open() as f:
-        files = render(f)
+    folder = args.dir or sc.folder(args.mode)
+    with (folder/"unified.csv").open() as f:
+        files = render(f, args.mode)
     for key, text in files.items():
-        path = args.dir/key
+        path = folder/key
         if args.check:
             require(path.read_text() == text, "differs: "+str(path))
         else:
