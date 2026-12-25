@@ -75,9 +75,47 @@ func shareTestAssignments(raw, dict []int, n int) int {
 }
 
 func shareTestScore(rows []uint16, first, end int) int {
-	return shareTestPrice(rows, first, end, 1, 1)
+	return shareTestPrice(rows, first, end, Share256)
 }
-func shareTestPrice(rows []uint16, first, end, point, reference int) int {
+
+// Count the path through the two-at-a-time build loop directly.
+func shareTestBuild(t int) int {
+	if t < 2 {
+		return 0
+	}
+	steps := 11 + 3
+	left := t - 2
+	if left > 0 {
+		steps += 2
+		if left >= 2 {
+			for left >= 2 {
+				steps += 10
+				left -= 2
+			}
+			steps += 2
+		}
+		steps += left * 4
+	}
+	return steps
+}
+
+func testShareRates(rule ShareRule) (int, int) {
+	switch rule {
+	case Share256:
+		return 1, 1
+	case ShareTraffic:
+		return 3, 5
+	case ShareBalanced:
+		return 13, 17
+	case ShareA32:
+		return 73, 144
+	default:
+		panic("unexpected rule")
+	}
+}
+
+func shareTestPrice(rows []uint16, first, end int, rule ShareRule) int {
+	point, reference := testShareRates(rule)
 	var sets [12]uint16
 	var raw, dict [12]int
 	n := 0
@@ -90,7 +128,14 @@ func shareTestPrice(rows []uint16, first, end, point, reference int) int {
 		if id < 0 {
 			id = n
 			sets[n] = v
-			dict[n] = 5 + point*bits.OnesCount16(v)
+			terms := bits.OnesCount16(v)
+			dict[n] = 5 + point*terms
+			switch rule {
+			case ShareBalanced:
+				dict[n] = 45 + 13*terms
+			case ShareA32:
+				dict[n] = 16 * shareTestBuild(terms)
+			}
 			n++
 		}
 		raw[id] += point * bits.OnesCount16(v)
@@ -103,18 +148,15 @@ func shareTestPrice(rows []uint16, first, end, point, reference int) int {
 // cuts the smaller mask prefers the longer block at the last difference:
 // its highest differing bit is zero. No prefix DP is used here.
 func checkShareSearch(t *testing.T, rows []uint16, k int) int {
-	return checkSharePrice(t, rows, k, false)
+	return checkSharePrice(t, rows, k, Share256)
 }
-func checkSharePrice(t *testing.T, rows []uint16, k int, traffic bool) int {
-	point, reference := 1, 1
-	if traffic {
-		point, reference = 3, 5
-	}
+func checkSharePrice(t *testing.T, rows []uint16, k int, rule ShareRule) int {
+	point, _ := testShareRates(rule)
 	t.Helper()
 	var score [11][11]int
 	for i := range k {
 		for j := i + 1; j <= k; j++ {
-			score[i][j] = shareTestPrice(rows, i, j, point, reference)
+			score[i][j] = shareTestPrice(rows, i, j, rule)
 		}
 	}
 	var best [11]struct{ value, pieces, mask int }
@@ -140,10 +182,7 @@ func checkSharePrice(t *testing.T, rows []uint16, k int, traffic bool) int {
 	strict := 0
 	for l := 1; l <= k; l++ {
 		want := best[l]
-		price := shareStorage()
-		if traffic {
-			price = shareAccess()
-		}
+		price := rule.price()
 		got, n := sharePlan(ptr, ids, len(rows), l, price)
 		if len(got) != want.pieces || got[len(got)-1] != k || n != int64(want.value) {
 			t.Fatal(rows, k, l, got, n, want)
@@ -172,6 +211,7 @@ func TestShareSearchExhaustive(t *testing.T) {
 	// Row permutations preserve the objective. Enumerate all multisets
 	// of binary rows in the six shapes, without merging equal rows.
 	inputs, partitions, searches, strict, fewerBytes := 0, 0, 0, 0, 0
+	blend, steps := 0, 0
 	for _, shape := range [][2]int{{2, 8}, {3, 6}, {4, 5}, {5, 4}, {8, 3}, {12, 3}} {
 		m, k := shape[0], shape[1]
 		rows := make([]uint16, m)
@@ -179,7 +219,9 @@ func TestShareSearchExhaustive(t *testing.T) {
 		visit = func(i int, lower uint16) {
 			if i == m {
 				strict += checkShareSearch(t, rows, k)
-				fewerBytes += checkSharePrice(t, rows, k, true)
+				fewerBytes += checkSharePrice(t, rows, k, ShareTraffic)
+				blend += checkSharePrice(t, rows, k, ShareBalanced)
+				steps += checkSharePrice(t, rows, k, ShareA32)
 				inputs++
 				partitions += 1 << (k - 1)
 				searches += k
@@ -192,8 +234,8 @@ func TestShareSearchExhaustive(t *testing.T) {
 		}
 		visit(0, 0)
 	}
-	t.Log(inputs, partitions, searches, strict, fewerBytes)
-	if inputs != 203343 || partitions != 6864092 || searches != 1032013 || strict != 9685 || fewerBytes != 8350 {
+	t.Log(inputs, partitions, searches, strict, fewerBytes, blend, steps)
+	if inputs != 203343 || partitions != 6864092 || searches != 1032013 || strict != 9685 || fewerBytes != 8350 || blend != 13746 || steps != 3673 {
 		t.Fatal("coverage")
 	}
 }
@@ -210,7 +252,9 @@ func TestShareSearchRandom(t *testing.T) {
 			}
 		}
 		checkShareSearch(t, rows, k)
-		checkSharePrice(t, rows, k, true)
+		checkSharePrice(t, rows, k, ShareTraffic)
+		checkSharePrice(t, rows, k, ShareBalanced)
+		checkSharePrice(t, rows, k, ShareA32)
 	}
 }
 
