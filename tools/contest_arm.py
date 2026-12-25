@@ -165,6 +165,8 @@ def validate(r, ref, aux, names, oracle, mode="contest"):
         lc.check_traffic(r, ref)
     elif mode in ("cut", "share", "price", "offers") and r["method"].startswith("cut-"):
         plans4.DIRECT["cut"].check_traffic(r, ref)
+    elif mode == "cursor" and r["method"] in plans4.DIRECT[mode].MATCHED:
+        plans4.DIRECT[mode].check_traffic(r, ref)
     elif mode == "guard" and r["method"].startswith(("share-", "prune-", "guard-")):
         plans4.DIRECT[mode].check_traffic(r, ref)
     elif mode == "mixbag" and r["method"].startswith(("bag-", "mix-")):

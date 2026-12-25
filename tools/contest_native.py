@@ -26,14 +26,15 @@ import offer_common as oc
 import bag_common as bg
 import mixbag_common as mb
 import guard_common as gd
+import cursor_common as cu
 
 PROGRAM = cm.ROOT/"build"/"contest"
 SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209715201,
          "joint": 419430401, "scale": 838860801, "cut": 3355443201, "share": 6710886401,
          "price": 26843545601, "offers": 107374182401, "bag": 214748364801, "mixbag": 214748365001,
-         "guard": 214748365201}
+         "guard": 214748365201, "cursor": 214748365601}
 DIRECT = {"raw": rc, "joint": jc, "scale": sg, "cut": cc, "share": sh, "price": pr, "offers": oc, "bag": bg,
-          "mixbag": mb, "guard": gd}
+          "mixbag": mb, "guard": gd, "cursor": cu}
 PAIRS, WINDOWS = 6, 4
 HEADER = ("start pair pass position method reps wall_ns cpu_ns probe_reps pre_ns post_ns thread_ns "
           "case mode order_seed m k n products inputs answer left_B work_B groups cap goarch").split()
@@ -44,7 +45,8 @@ def names(mode, native=True):
         guest = {"raw": rc.raw.NAMES, "joint": jc.joint.NAMES, "scale": sg.scale.NAMES,
                  "cut": cc.cut.NAMES, "share": sh.share.NAMES, "price": pr.price.NAMES,
                  "offers": oc.offers.NAMES, "bag": bg.bag.NAMES, "mixbag": mb.mixbag.NAMES,
-                 "guard": gd.guard.NAMES}[mode]
+                 "guard": gd.guard.NAMES,
+                 "cursor": cu.cursor.COMMON if native else cu.cursor.NAMES}[mode]
         if native and mode == "mixbag":
             guest += mb.ADDED
         return guest+(rc.EXTRA if native else ())

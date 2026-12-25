@@ -31,7 +31,7 @@ def cohort(s):
                       "blends", "jointedge", "prior6", "occupancy", "scaleedge",
                       "newhb", "variable", "cutedge", "cutwide", "shareedge", "conflict", "loopedge",
                       "offerhb", "frontier", "bagmix", "bagedge", "ucifeat", "mixedges",
-                      "guardedge", "guardblocks"} else "known66"
+                      "guardedge", "guardblocks", "cursoredge"} else "known66"
 
 
 def median_ratio(pairs):

@@ -39,7 +39,7 @@ PAIRS = {
 
 def inventory():
     totals = []
-    require(set(PAIRS) == set(bench.SEEDS)-{"guard"} and sum(map(len, PAIRS.values())) == 32, "comparison count")
+    require(set(PAIRS) == set(bench.SEEDS)-{"guard", "cursor"} and sum(map(len, PAIRS.values())) == 32, "comparison count")
     for study, pairs in PAIRS.items():
         shared = set(bench.names(study, False)) & set(bench.names(study))
         require(len(set(pairs)) == len(pairs) and all(a != b and {a, b} <= shared for a, b in pairs),

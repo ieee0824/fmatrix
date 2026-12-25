@@ -106,7 +106,8 @@ def render(folder, is_native, extended=False, mode="contest"):
             samples = native(host.load(folder, refs, mode), module.controls(True), module.TRIALS)
         else:
             with (folder/"unified.csv").open() as f:
-                samples = guest(arm.read(f, refs, mode), module.controls(), module.TRIALS)
+                trials = module.GUEST_TRIALS if mode == "cursor" else module.TRIALS
+                samples = guest(arm.read(f, refs, mode), module.controls(), trials)
         return summarize(refs, samples)
     refs = cm.archive()
     if is_native:
