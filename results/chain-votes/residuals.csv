@@ -1,0 +1,17 @@
+suite,case,measured_delta,stream_delta,wrapper_delta,panels
+vote-high,vote-0032-09,128828,128765,63,1
+vote-high,vote-0032-12,128236,128173,63,1
+vote-high,vote-0128-09,422703,422640,63,1
+vote-high,vote-0128-12,422596,422533,63,1
+vote-high,vote-0512-09,838958,838895,63,1
+vote-high,vote-0512-12,835672,835609,63,1
+vote-high,vote-1024-09,704400,704337,63,1
+vote-high,vote-1024-12,702997,702934,63,1
+vote-low,vote-0032-04,128822,128759,63,1
+vote-low,vote-0032-06,128872,128809,63,1
+vote-low,vote-0128-04,423364,423301,63,1
+vote-low,vote-0128-06,423257,423194,63,1
+vote-low,vote-0512-04,844850,844787,63,1
+vote-low,vote-0512-06,843987,843924,63,1
+vote-low,vote-1024-04,708481,708418,63,1
+vote-low,vote-1024-06,707750,707687,63,1
