@@ -16,6 +16,7 @@
 | [rotate](rotate/groups.csv) | 左 | 16通りの右を順に掛け、1積に換算 | 24 | 24 |
 | [issue](issue/groups.csv) | 左と右表 | 9種類の命令列で出力まで | 24 | 72 |
 | [confirm](confirm/groups.csv) | 左 | 新旧の展開、全被覆、密行列など9方式で右表作成と1積 | 38 | 72 |
+| [zip](zip/groups.csv) | 左 | 右を読む幅と左の並べ方を含む8方式で右の準備と1積 | 50 | 72 |
 
 固まりを保った `chain` 12件と、左右を同時に置換した `shuffle` 12件は49行、内積長1,536。右を取り替える試験では4列の置換のうち辞書順の先頭16通りを別の場所に置く。16個の独立した行列や冷たいキャッシュとは扱わない。38件の組には、公開データから作った512行の3件とその置換、非ゼロだけでも128 KiBを超える257行の4件とその置換を含める。入力と正解のSHA-256を、同じ符号付き整数の[ARMv6側の記録](../chain-cover/summary.csv)と照合した。
 
@@ -80,29 +81,60 @@
 
 [主評価](confirm/sensitivity.csv)の2本版に対する速度比は、基準処理で割ると1.646倍、4巡のうちどれか1巡を除くと1.649〜1.653倍、1件の入力を除くと1.616〜1.688倍。置換群の旧展開に対する速度比では順に1.810倍、1.805〜1.816倍、1.645〜1.981倍だった。時刻の影響に比べ、どの入力を選ぶかで幅が大きい。[右表を作成済みの実験](issue/sensitivity.csv)も同様に確認できる。
 
+## 8 Bの読み出しを2回つないで4係数の内積を取る
+
+[事前の比較](../../experiments/2026-12-25-zip.md)・[配列の並びと費用式](../../docs/HALF_TABLE.md)・[全57,600バッチ](zip/raw.csv)・[入力別](zip/paired.csv)・[群別](zip/groups.csv)・[感度分析](zip/sensitivity.csv)
+
+左を準備した後の時間で、Bの加工を含めた。元の38入力に[4列の中だけを交換する12入力](../chain-slots/README.md)を加えた。下表の最初の3列は同じ左の区間と同じ右表の容量を使う `local-chain` を基準にした速度比。右2列は `zip-four` を密行列と3 BのCSRそれぞれに対して比べた値。全組の中央値を使う。段ごとの中央値同士を掛けたり割ったりして他の速度比を推測しない。
+
+| 配置 | 件数 | zip-four | zip-words | zip-eight | four 対密 | four 対CSR3 |
+|---|---:|---:|---:|---:|---:|---:|
+| 固まりを保つ | 12 | 1.006 | 1.006 | 1.025 | 0.836 | 3.384 |
+| 同時置換 | 12 | **1.070** | 1.097 | 1.146 | 0.374 | 1.437 |
+| 大きい左 | 4 | 1.000 | 0.998 | 1.014 | 1.336 | 3.847 |
+| 大きい左の置換 | 4 | 1.026 | 1.171 | 1.030 | 0.374 | 1.081 |
+| 公開データ由来 | 3 | 1.063 | 1.079 | 1.101 | 0.740 | 1.730 |
+| 公開データ由来の置換 | 3 | 1.116 | 1.159 | 1.169 | 0.452 | 1.056 |
+| 位置を共有できる組 | 6 | 1.031 | 1.080 | 1.094 | 3.738 | 1.809 |
+| 同じセル内の交換後 | 6 | 1.026 | 1.121 | 1.059 | 1.863 | 0.907 |
+
+主要比較は同時置換の12件。位置番号と係数を別々に読む `zip-four` が直前の通常版に対して1.021〜1.132倍で全12件とも全4巡で上回った。負荷検査を通った663/864組で1.071倍、必要数を満たした12件全てで改善した。厳しい条件の366組、スレッド時間でもそれぞれ1.071倍。1巡除外は1.069〜1.072倍、1入力除外は1.034〜1.106倍。事前の目標は達成したが、どの入力を重視するかで改善幅が変わる。
+
+[右表に要求した読み幅と内積命令](zip/traffic.csv)はこの12件でそれぞれ中央値36.6%、36.5%減った。経過時間の減少幅はこれより小さい。同じ左の語を整数とベクトルの両方で読む `zip-words` に対しては `zip-four` が0.981倍、4件処理を8件に広げた `zip-eight` は `zip-four` に対して1.061倍だった。命令数の少ない配列が必ずしも速くないことが大きい左の置換で特にはっきりした。4件のまま左を2回読む `zip-words` が通常版の1.171倍、`zip-four` は1.026倍だった。
+
+密なSDOTと比べると、同時置換の12件では全て負けた。左が193×4,096で位置を共有できる6件は、1行の非ゼロが32個のとき13.512倍、512個で1.265倍、1,024個では0.660倍。32個の左は790,528 Bから13,124 Bに減る。3 BのCSRとの比較では同じ32個の入力で1.214倍、位置の共有を崩した対応入力では0.776倍だった。CSR3は右の作業表も使わないため、非ゼロが散っている場合には重要な対照になる。
+
+### 命令数で先に決めたときの損失
+
+全行分の位置付きの組数を E、密な16係数のブロック数を D とし、E > 2D のときだけ `zip-four` を使うと決めた。[入力別の選択](zip/policy.csv)では50件中34件で8 Bを選んだ。両方式を測って速い方と一致したのは36件。誤り14件の内11件は固まりのある主評価で、全50件で最大の時間超過は交換後のChessの1.174%。2方式に限った選択であり、密行列、CSR3、8件ずつの方法は含めない。両実装の測定記録に規則を適用しており、選択処理自体の時間を含む測定は行っていない。
+
 ## 再現手順
 
 生の観測値から再集計するには専用のCPUは必要ない。
 
 ```sh
 python3 -B tools/chain_native_report.py --check
+python3 -B tools/chain_sensitivity.py --check
 ```
 
 同じ実験を再実行する場合はmacOS/arm64とSDOT、Accelerateが必要。結果の入ったディレクトリは上書きしない。次の `build/again` は未使用の出力先を指定する。[公開入力](../../tools/armprobe/README.md)を準備した上で、リポジトリのルートで実行する。
 
 ```sh
 mkdir -p build
-for rev in c7e351f 627cad8 87b5b17; do
+for rev in c7e351f 627cad8 87b5b17 6fd1a92; do
     dir="build/bench-$rev"
     mkdir -p "$dir"
     git archive "$rev" -- '*.go' '*.s' '*.h' '*.c' '*.json' go.mod go.sum | tar -x -C "$dir"
     (cd "$dir" && go build -buildvcs=false -tags 'chainbench accelerate' -o ../chainbench-"$rev" ./cmd/chainbench)
 done
 python3 -B tools/chain_native.py --program build/chainbench-87b5b17 --prepare --prepare-confirm
+python3 -B tools/chain_native.py --program build/chainbench-6fd1a92 --prepare-zip
 python3 -B tools/chain_native.py --program build/chainbench-c7e351f --dir build/again --run core fresh first rotate
 python3 -B tools/chain_native.py --program build/chainbench-627cad8 --dir build/again --run issue
 python3 -B tools/chain_native.py --program build/chainbench-87b5b17 --dir build/again --run confirm
-python3 -B tools/chain_native_report.py --dir build/again --modes core fresh first rotate issue confirm
+python3 -B tools/chain_native.py --program build/chainbench-6fd1a92 --dir build/again --run zip
+python3 -B tools/chain_native_report.py --dir build/again --modes core fresh first rotate issue confirm zip
+python3 -B tools/chain_sensitivity.py --dir build/again --modes issue confirm zip
 ```
 
 測定時の実行ファイルのSHA-256を記す。ビルドパスなどで変わるため、再ビルドでハッシュの一致は要求しない。実際の命令語とループ先頭の位置は[検査プログラム](../../tools/chain_opcodes.py)で確認する。
@@ -112,3 +144,4 @@ python3 -B tools/chain_native_report.py --dir build/again --modes core fresh fir
 | `c7e351f` | `0f4aabdb45cdb26375dd93b363b7e13e0d9f6df12a97ae54b049a566442f5fda` |
 | `627cad8` | `f24f322a72889ce284497e6015780afdbdd4fabd133216eeae3cc23157fe4ebd` |
 | `87b5b17` | `6a6bc7d0fb0ad063c7e3f7dcbb0833c1915502164ead0bdd78deeb2cc18181c7` |
+| `6fd1a92` | `ec9b3451b727e043991f11d9ad7dfede5532413255d86690401da1bd77560df6` |
