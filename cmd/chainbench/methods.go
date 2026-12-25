@@ -10,13 +10,14 @@ import (
 )
 
 type trial struct {
-	method single.Method
-	check  func()
-	left   int
-	work   int64
-	groups int
-	tags   int
-	codes  func() string
+	checksum uint32
+	method   single.Method
+	check    func()
+	left     int
+	work     int64
+	groups   int
+	tags     int
+	codes    func() string
 }
 
 func verify(p *problem, dst []int32, i int, name string) {
@@ -110,6 +111,9 @@ func blas(p *problem) trial {
 
 func methods(p *problem, mode string, accelerate bool) []trial {
 	dst := make([]int32, p.m*p.n)
+	if mode == "octets" {
+		return octetMethods(p, dst)
+	}
 	if mode == "core" || mode == "issue" {
 		return schedules(p, dst, mode == "issue")
 	}

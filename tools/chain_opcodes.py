@@ -104,13 +104,50 @@ def audit_zip(program,long_words=False):
         raise ValueError("misaligned loops with the same group width")
 
 
+def audit_octets(program):
+    """Check the access widths and all bit positions in both layouts."""
+    suffixes = set()
+    alignment = set()
+    for bits in (16,12):
+        output = subprocess.check_output(
+            ["go","tool","objdump","-s",f"blockdot.dotZipIndex{bits}x4.abi0",str(program)],text=True)
+        body = [line.split() for line in output.splitlines()[1:] if line.strip()]
+        if not body or int(body[0][1],16)%64:
+            raise ValueError("missing octet kernel")
+        end = next(i for i,r in enumerate(body) if r[3]=="BGE")
+        address = branch_target(body[end])
+        start = next(i for i,r in enumerate(body) if int(r[1],16)==address)
+        alignment.add(address%64)
+        words = [int(r[2],16) for r in body[start:end+1]]
+        # LDR X21 at +16, LDUR X22 at +20 or LDR X22 at +24,
+        # followed by LDR Q16 with 28- or 32-byte post-increment.
+        prefix = [0xf9400875,0xf8414076 if bits==12 else 0xf9400c76,
+                  0x3cc00470+((16+bits)<<12)]
+        for i,dst in enumerate((12,13,14,15,16,17,19,20)):
+            shift = bits*i-(8*bits-64) if i>=4 else bits*i
+            src = 21+int(i>=4)
+            prefix.append(0xd3400000+(shift<<16)+((shift+bits-1)<<10)+(src<<5)+dst)
+        if len(words)!=29 or words[:11]!=prefix:
+            raise ValueError(f"wrong {bits}-bit loads or fields: {[hex(w) for w in words[:11]]}")
+        if sum((op&0xffe0ffe0)==0xfc607900 for op in words)!=8 or words[-6:-2]!=[
+                0x4f90e300,0x4fb0e321,0x4f90eb42,0x4fb0eb63]:
+            raise ValueError("right lookup or arithmetic")
+        suffixes.add(tuple(words[11:]))
+        print(f"Index{bits}: 29 instructions, 8 indexed reads, 4 SDOT")
+    if len(alignment)!=1 or len(suffixes)!=1:
+        raise ValueError("unmatched octet inner loops")
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("program")
     p.add_argument("--extended",action="store_true")
     p.add_argument("--zip",action="store_true")
     p.add_argument("--cells",action="store_true")
+    p.add_argument("--octets",action="store_true")
     args = p.parse_args()
     audit(args.program,args.extended)
+    if args.octets:
+        audit_octets(args.program)
     if args.zip or args.cells:
         audit_zip(args.program,args.cells)

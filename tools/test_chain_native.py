@@ -36,7 +36,7 @@ class Native(unittest.TestCase):
 
     def test_independent_seeds(self):
         jobs=[job for mode in cn.ALL_MODES for job in cn.schedule(mode)]
-        self.assertEqual(len(jobs), 480+38*4+50*4+2*66*4)
+        self.assertEqual(len(jobs), 480+38*4+50*4+3*66*4)
         self.assertEqual(len(set(job["order_seed"] for job in jobs)),len(jobs))
         for mode in cn.ALL_MODES:
             for w in range(cn.WINDOWS):
@@ -135,3 +135,13 @@ class Native(unittest.TestCase):
                 lo,hi = out["first_win"],out["last_win"]
                 for n in (*range(1,10),100000):
                     self.assertEqual(bool(lo and lo<=n and (not hi or n<=hi)),extra<(n-1)*saving)
+
+    def test_octet_preflight(self):
+        for g in cn.archive("octets").values():
+            lines = [" ".join(map(str,[name,g[name]["retained_B"],int(g[name]["work_B"])//2,
+                                        g[name]["groups8"],g[name]["checksum"]])) for name in cn.OCTETS]
+            cn.check_octets(lines,g)
+            with self.assertRaises(ValueError):
+                cn.check_octets(lines[:-1]+[lines[-1]+"0"],g)
+            self.assertEqual(int(g["index-16"]["retained_B"])-int(g["index-12"]["retained_B"]),
+                             4*int(g["index-12"]["groups8"]))

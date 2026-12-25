@@ -16,6 +16,9 @@ COMPARISONS = (("renamed", "serial"), ("staged", "renamed"), ("paired", "staged"
 
 
 def references(mode):
+    if mode=="octets":
+        return (("index-12","index-16"),("words-8","words-4"),("index-16","words-8"),
+                ("index-12","words-8"),("index-12","words-4"))
     if mode=="pairs":
         return (tuple(("local-pairs",ref) for ref in ("dense","csr","csr3","local-chain","zip-words8"))+
                 tuple(("first-local-pairs","first-"+ref) for ref in cn.PANEL[:-1])+
@@ -96,6 +99,8 @@ def load(folder, mode):
             work = -1 if method=="sgemm" else int(base["work_B"])//2
             if mode=="pairs":
                 left,work,_ = cn.panel_reference(known[name],method)
+            if mode=="octets":
+                require(int(r["groups"])==int(base["groups8"]),"changed octet group count")
             if orders is not None:
                 expected = 0
                 if method in cn.CELLS[3:]:
@@ -115,7 +120,9 @@ def load(folder, mode):
             counts.add(0 if orders is not None else int(r["groups"]))
         require(len(counts)==1, "different exception counts")
         count = counts.pop()
-        if mode in ("core","issue"):
+        if mode=="octets":
+            require(count==int(base["groups8"]),"wrong octet count")
+        elif mode in ("core","issue"):
             # Every row has at most three leftovers in one segment.
             require(0 <= int(known[name]["local-chain"]["records"])-4*count <= 3*int(base["m"]),
                     "impossible number of sparse groups")
