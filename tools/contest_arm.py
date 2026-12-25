@@ -12,6 +12,7 @@ import contest_common as cm
 import scan_common as sc
 import raw_common as rc
 import contest_native as plans4
+import lattice_common as lc
 
 HEADER = list(c.BASE+("method", "phase")+c.INFO)+COUNTERS
 TEXT = {"suite", "case", "method", "phase", "inputs", "answer"}
@@ -157,7 +158,9 @@ def validate(r, ref, aux, names, oracle, mode="contest"):
     require(max(r[k] for k in ("taken", "flips", "model_mispredict")) <= r["bcc"] <= r["insns"]
             and r["arena_read_B"]+r["stack_read_B"]+r["work_read_B"]+r["dst_read_B"] <= r["read_B"]
             and r["arena_rmiss"]+r["work_rmiss"] <= r["l1_rmiss"], "counter consistency")
-    if mode in ("cut", "share") and r["method"].startswith("cut-"):
+    if mode == "lattice":
+        lc.check_traffic(r, ref)
+    elif mode in ("cut", "share") and r["method"].startswith("cut-"):
         plans4.DIRECT["cut"].check_traffic(r, ref)
     elif mode == "share" and r["method"].startswith("share-"):
         plans4.DIRECT[mode].check_traffic(r, ref)
@@ -173,13 +176,16 @@ def validate(r, ref, aux, names, oracle, mode="contest"):
 
 
 def read(stream, refs, mode="contest"):
-    names = state.NAMES if mode == "state" else plans4.names(mode, False)
+    if mode == "lattice":
+        names = lc.lat.NAMES
+    else:
+        names = state.NAMES if mode == "state" else plans4.names(mode, False)
     oracle = sc.read_controls() if mode == "scans" else None
     reader = csv.DictReader(stream)
     require(reader.fieldnames == HEADER, "unexpected columns")
     data = defaultdict(lambda: defaultdict(dict))
     expected = cm.expected(refs) if mode == "contest" else None
-    aux = predictions() if mode != "state" else None
+    aux = predictions() if mode not in ("state", "lattice") else None
     for i, r in enumerate(reader, 2):
         try:
             require(None not in r and all(r.values()), "fields")
@@ -204,6 +210,16 @@ def read(stream, refs, mode="contest"):
         plans = {k: (t["fresh"]["retained_B"], t["fresh"]["work_B"]) for k, t in trials.items()}
         if mode == "contest":
             cm.check_sizes(plans, expected[name], name)
+        elif mode == "lattice":
+            lc.check_plan(plans, refs[name])
+            # Different scratch allocations can shift the final arrays.
+            # Keep the memory reference counts fixed, allowing cache events to vary.
+            for a, b in lc.lat.PAIRS:
+                for field in COUNTERS:
+                    if field.startswith("l1_") or field.endswith("_rmiss"):
+                        continue
+                    require(trials[a]["fresh"][field] == trials[b]["fresh"][field],
+                            "different product "+name+" "+a+" "+field)
         elif mode == "state":
             require(set(plans.values()) == {(int(refs[name]["exact_B"]), 0)}, "changed state layout")
             require(len({t["left"]["arena_B"] for t in trials.values()}) == 1, "changed arena")

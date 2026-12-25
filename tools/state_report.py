@@ -35,10 +35,15 @@ def render(stream, refs):
         for suite in sorted({"all", ref["suite"], cm.cohort(ref["suite"])}):
             for candidate, baseline in PAIRS:
                 groups[suite, candidate, baseline].append((records[candidate], records[baseline]))
+    return aggregate(rows, groups, FIELDS)
+
+
+def aggregate(rows, groups, fields):
+    """Report wins, ties and equal-weight median ratios for each pair of plans."""
     totals = []
     for (suite, candidate, baseline), group in sorted(groups.items()):
         row = dict(suite=suite, method=candidate, reference=baseline, cases=len(group))
-        for field in FIELDS:
+        for field in fields:
             row[field+"_wins"] = sum(x[field] < y[field] for x, y in group)
             row[field+"_ties"] = sum(x[field] == y[field] for x, y in group)
             row[field+"_ratio"] = cm.median_ratio((x[field], y[field]) for x, y in group)
