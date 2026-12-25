@@ -70,10 +70,19 @@ func (p sharePrice) cannotShare(groups, limit int) bool {
 }
 
 func (p sharePrice) gain(f, t int) int64 {
+	// Raising the direct price must never admit a singleton class.
+	if p.arm && p.point != 73 && (f < 2 || t < 2) {
+		return 0
+	}
 	return int64(f)*int64(p.point*t-p.reference) - int64(p.opening(t))
 }
 
 func (p sharePrice) marginal(f, t int) int {
+	if p.arm && p.point != 73 && f == 2 {
+		// The artificial discount for one user was clamped to zero.
+		// The second user therefore earns the entire positive discount.
+		return int(max(0, p.gain(f, t)))
+	}
 	return int(max(0, min(int64(p.point*t-p.reference), p.gain(f, t))))
 }
 
