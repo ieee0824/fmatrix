@@ -214,6 +214,24 @@ func budgetChooser(moves [][3]int) shareDecisions {
 // a selected plan that does not fit the 16-bit dictionary. traceBytes
 // limits only the extra DP table and queue, not all preparation memory.
 func TryBudgetShare4(src []int8, m, k, limitBytes, traceBytes int) *Share4 {
+	return budgetShare4(src, m, k, limitBytes, traceBytes, 0)
+}
+
+// TryTradeShare4 targets either minimum storage, or the last capacity
+// before the global access minimum. Round down when the caller's table
+// budget is tight. traceCells counts native-width ints, not bytes.
+func TryTradeShare4(src []int8, m, k, traceCells int, near bool) *Share4 {
+	if traceCells < 0 || traceCells > math.MaxInt/(bits.UintSize/8) {
+		return nil
+	}
+	target := 1
+	if near {
+		target = 2
+	}
+	return budgetShare4(src, m, k, math.MaxInt, traceCells*(bits.UintSize/8), target)
+}
+
+func budgetShare4(src []int8, m, k, limitBytes, traceBytes, target int) *Share4 {
 	if !cutShape(src, m, k) || limitBytes < 4*m || traceBytes < 0 {
 		return nil
 	}
@@ -230,6 +248,13 @@ func TryBudgetShare4(src []int8, m, k, limitBytes, traceBytes int) *Share4 {
 		return nil
 	}
 	path := newBudgetPath(ptr, ids, len(hdr))
+	if target != 0 {
+		extra := 0
+		if target == 2 {
+			extra = max(0, min(path.maxExtra-1, traceBytes/(bits.UintSize/8)/(k+2)-1))
+		}
+		limitBytes = 4*slots + 2*(path.cap[k]+extra)
+	}
 	if !path.fill((limitBytes-4*slots)/2-path.cap[k], traceBytes) {
 		return nil
 	}
