@@ -20,6 +20,7 @@ const (
 	latticeStudy = 134217728
 	priceStudy   = 268435456
 	screenStudy  = 536870912
+	offerStudy   = 1073741824
 )
 
 // Time preparation and a complete fresh-right product for all families.
@@ -33,6 +34,8 @@ func contestProduct(a, b []int8, want []int32, m, k int, reverse bool, study uin
 	switch study {
 	case scansStudy:
 		names = method4.ScanNames[:]
+	case offerStudy:
+		names = method4.OfferNames[:method4.OfferGuestCount]
 	case screenStudy:
 		names = method4.ScreenNames[:]
 	case priceStudy:
