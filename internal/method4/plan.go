@@ -95,6 +95,14 @@ var PriceNames = [...]string{
 
 const PriceGuestCount = 17
 
+var GuardNames = [...]string{
+	"dense", "csr", "ones-or-csr", "words-8", "right-paired-8", "scale-pos",
+	"share-direct", "share-256", "share-traffic", "share-balanced", "share-a32", "prune-choice",
+	"share-guard", "guard-choice", "base-8", "local-chain",
+}
+
+const GuardGuestCount = 14
+
 var MixBagNames = [...]string{
 	"dense", "csr", "ones-or-csr", "words-8", "right-paired-8", "scale-pos", "modal-min", "share-direct",
 	"bag-sorted", "bag-runs", "mix-inline", "mix-literal", "mix-steps", "mix-split", "mix-bytes",
@@ -287,6 +295,16 @@ func Prepare(name string, a []int8, m, k int) (Plan, error) {
 			r = blockdot.ShareA32
 		}
 		if p := blockdot.TryPrunedShare4(a, m, k, r); p != nil {
+			return p, nil
+		}
+		return Prepare("csr", a, m, k)
+	case "share-guard":
+		if p := blockdot.TryPrunedShare4(a, m, k, blockdot.ShareGuarded); p != nil {
+			return p, nil
+		}
+		return Prepare("csr", a, m, k)
+	case "guard-choice":
+		if p, _ := blockdot.PickGuardedShare4(a, m, k); p != nil {
 			return p, nil
 		}
 		return Prepare("csr", a, m, k)
