@@ -220,13 +220,25 @@ func (s *shareEstimator) eval(a int) (supportQuote, int64, int) {
 // [0,128]. The slope is available even for an oversized dictionary.
 // Candidates with more than 65536 sets cannot become the winner.
 func CertifyShare4(src []int8, m, k int) *Dual4 {
+	return selectShare4(src, m, k, true)
+}
+
+// PickPrunedShare4 leaves PickShare4's menu and tie order unchanged.
+func PickPrunedShare4(src []int8, m, k int) (*Share4, ShareRule) {
+	if d := selectShare4(src, m, k, false); d != nil {
+		return d.Plan, d.Rule
+	}
+	return nil, ShareDirect
+}
+
+func selectShare4(src []int8, m, k int, full bool) *Dual4 {
 	cols := newPricedColumns(src, m, k)
 	if cols == nil {
 		return nil
 	}
 	s := cols.estimator()
 	best := s.unshared()
-	opt := &Dual4{Complete: true, Steps: best.steps, Rule: ShareDirect}
+	opt := &Dual4{Complete: full, Steps: best.steps, Rule: ShareDirect}
 	offer := func(q supportQuote, rule ShareRule, a int) {
 		if q.sets <= 65536 && (q.steps < best.steps || q.steps == best.steps && q.bytes < best.bytes) {
 			best, opt.Steps, opt.Rule, opt.Adjustment = q, q.steps, rule, a
@@ -239,7 +251,7 @@ func CertifyShare4(src []int8, m, k int) *Dual4 {
 	offer(p, ShareA32, 0)
 	opt.Lower, opt.BaseLower, opt.BaseSteps, opt.Queries = lo, lo, opt.Steps, 1
 	left, right := 1, 128
-	for left <= right && opt.Lower < opt.Steps {
+	for full && left <= right && opt.Lower < opt.Steps {
 		a := (left + right) / 2
 		q, l, slope := s.eval(a)
 		opt.Queries++

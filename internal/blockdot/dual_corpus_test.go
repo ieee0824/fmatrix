@@ -5,6 +5,7 @@ package blockdot
 import (
 	"encoding/binary"
 	"fmt"
+	"reflect"
 	"testing"
 )
 
@@ -13,6 +14,16 @@ func TestDualArchive(t *testing.T) {
 		trial := CertifyShare4(a, m, k)
 		if trial == nil || !trial.Complete || trial.Queries > 9 {
 			t.Fatal(name, "incomplete")
+		}
+		for _, rule := range []ShareRule{Share256, ShareA32} {
+			if !reflect.DeepEqual(TryShare4(a, m, k, rule), TryPrunedShare4(a, m, k, rule)) {
+				t.Fatal(name, "prune changed arrays", rule)
+			}
+		}
+		original, rule := PickShare4(a, m, k)
+		pruned, actual := PickPrunedShare4(a, m, k)
+		if actual != rule || !reflect.DeepEqual(original, pruned) || original.StepsA32() != trial.BaseSteps {
+			t.Fatal(name, "pruned menu")
 		}
 		layout := trial.Plan
 		price := trial.Rule.price()

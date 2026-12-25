@@ -32,6 +32,11 @@ func TestEstimateShare4(t *testing.T) {
 			return
 		}
 		s := newPricedColumns(a, m, k).estimator()
+		baseline, oldRule := PickShare4(a, m, k)
+		short, rule := PickPrunedShare4(a, m, k)
+		if oldRule != rule || !reflect.DeepEqual(short, baseline) {
+			t.Fatal("different menu", k)
+		}
 		for _, r := range []ShareRule{Share256, ShareTraffic, ShareBalanced, ShareA32} {
 			old := TryShare4(a, m, k, r)
 			if !reflect.DeepEqual(old, TryPrunedShare4(a, m, k, r)) {
