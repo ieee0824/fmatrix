@@ -62,12 +62,25 @@ func densePanel(row []int8, buf []uint32) (out lanes) {
 	dotDense4(&buf[0], &row[0], len(row)/16, &out)
 	return
 }
-func denseTable(b []int8, buf []uint32) {
-	if !wordAligned(b) {
-		scalarDenseTable(b, buf)
-		return
+
+// alignedCells takes exactly n complete four-row cells. Their 16*n
+// input bytes fit in the second half of the 32*n-byte output table.
+// At cell i the gap between read and write cursors is 16*(n-i).
+// Both ARM readers store only 16 bytes before loading their other two
+// rows. The second store ends no later than the next unread cell.
+func alignedCells(b []int8, buf []uint32) []int8 {
+	if wordAligned(b) {
+		return b
 	}
-	tableDense4(&b[0], &buf[0], len(b)/16)
+	tail := buf[len(b)/4 : len(b)/2]
+	scratch := unsafe.Slice((*int8)(unsafe.Pointer(&tail[0])), len(b))
+	copy(scratch, b)
+	return scratch
+}
+
+func denseTable(b []int8, buf []uint32) {
+	src := alignedCells(b, buf)
+	tableDense4(&src[0], &buf[0], len(b)/16)
 }
 func formPanel(x, y []int8, buf []uint32) {
 	if !wordAligned(x) || !wordAligned(y) {
