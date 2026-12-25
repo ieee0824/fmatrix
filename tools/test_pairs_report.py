@@ -68,3 +68,22 @@ class PairPanel(unittest.TestCase):
                 if count>0:
                     self.assertEqual(cost(x,count)<min(cost(y,count) for y in others),
                                      bool(first and count>=first and (last==0 or count<=last)))
+
+    def test_one_cell(self):
+        import csv
+        from armprobe import one_cell
+        root = pr.DEFAULT.parent
+        for target in ("one","single"):
+            for name,text in one_cell.render(root,target).items():
+                self.assertEqual((root/("chain-pairs-"+target)/name).read_text(),text)
+        with (root/"chain-pairs-single"/"copy.csv").open() as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual(len(rows),4*(80+152))
+        for method in ("dense","local-chain","local-pairs"):
+            shifted = [r for r in rows if r["method"]==method and int(r["shift"])]
+            one = [r for r in shifted if r["bucket"]=="one"]
+            self.assertEqual(len(one),18)
+            self.assertTrue(all(int(r["current"])<=int(r["scalar"]) for r in one))
+            long = [r for r in shifted if r["bucket"]=="long"]
+            self.assertEqual(len(long),45)
+            self.assertTrue(all(100*int(r["current"])<=101*int(r["copy"]) for r in long))
