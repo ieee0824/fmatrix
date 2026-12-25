@@ -299,3 +299,25 @@ func TestRefPackLimits(t *testing.T) {
 	verifyRefRows(t, rows, limit)
 	verifyRefRows(t, [][]uint16{{0, 65535}, {0, 5000}, {0, 4000}, {0, 3000}, {0, 2000}, {0, 1000}}, limit)
 }
+
+func TestRefPackLongEdits(t *testing.T) {
+	if (*Factors4)(nil).PackReferences() != nil || (&Factors4{}).PackReferences() != nil {
+		t.Fatal("accepted invalid factorization")
+	}
+	// Make the 31-value count escape compulsory on both halves of one
+	// edit. Large gaps prevent the literal gap format from winning.
+	var a, b []uint16
+	for i := range 200 {
+		if i < 160 {
+			a = append(a, uint16(i*300))
+		}
+		if i >= 40 {
+			b = append(b, uint16(i*300))
+		}
+	}
+	p := verifyRefRows(t, [][]uint16{a, b}, 65536)
+	if p.ReferenceBytes() != 3+2*160+6+2*80 || p.PartialReads() != 240 ||
+		p.VectorAdds() != 239 || p.program[3+2*160]&7 != refEdit {
+		t.Fatal("long escaped edit", p.ReferenceBytes(), p.PartialReads(), p.VectorAdds())
+	}
+}

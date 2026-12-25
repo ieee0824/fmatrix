@@ -32,7 +32,8 @@ func verifyRefProduct(t *testing.T, a, b []int8, m, k int, want []int32, mode in
 	out, work := dst[:len(want):len(want)], w[:len(w)-1:len(w)-1]
 	err = p.Mul4(out, b, work)
 	if err != nil || dst[len(want)] != 0x458713af || w[len(work)] != 0xc3107b4e ||
-		!slices.Equal(out, want) || p.Bytes() > q.Bytes() || p.WorkLen4() != q.WorkLen4() {
+		!slices.Equal(out, want) || p.Bytes() > q.Bytes() || p.WorkLen4() != q.WorkLen4() ||
+		p.Groups() != q.Groups() || p.Records() != q.Records() || p.Classes() != q.Classes() {
 		t.Fatal("inconsistent packed product", m, k, mode, err)
 	}
 	if p.Mul4(out[1:], b, work) != ErrShape || p.Mul4(out, b[1:], work) != ErrShape ||
