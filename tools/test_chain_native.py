@@ -1,3 +1,5 @@
+import csv
+from io import StringIO
 import unittest
 
 import chain_native as cn
@@ -62,3 +64,31 @@ class Native(unittest.TestCase):
         self.assertAlmostEqual(float(a["overhead_pct"]),25)
         self.assertAlmostEqual(float(b["overhead_pct"]),20)
         self.assertEqual((a["stable_choice_speed"],b["stable_choice_speed"]),("NA","NA"))
+
+    def test_replay_zip_and_check_traffic(self):
+        folder = cn.OUT/"zip"
+        results = report.render(folder,"zip")
+        for name,text in results.items():
+            self.assertEqual((folder/name).read_text(), text)
+        def rows(file):
+            return list(csv.DictReader(StringIO(results[file+".csv"])))
+        archive = cn.archive("zip")
+        traffic = {r["case"]:r for r in rows("traffic")}
+        policy = {r["case"]:r for r in rows("policy")}
+        self.assertEqual(archive.keys(), traffic.keys())
+        self.assertEqual(archive.keys(), policy.keys())
+        for name,record in traffic.items():
+            z,g,e,d = (int(record[k]) for k in ("nnz","groups_of_four","exceptions","dense_blocks"))
+            self.assertEqual(int(record["old_sdot"])-int(record["zip_sdot"]), 2*g)
+            self.assertEqual(int(record["old_rhs_load_B"])-int(record["zip_rhs_load_B"]), 8*e)
+            self.assertEqual(int(record["csr3_rhs_load_B"]), 4*z)
+            self.assertEqual(int(record["csr3_left_B"]), int(archive[name]["csr"]["retained_B"])-z)
+            self.assertEqual(policy[name]["choice"], "zip-four" if e>2*d else "local-chain")
+            if name.startswith("slots-") and not name.endswith("-shuffle"):
+                twin = archive[name+"-shuffle"]["local-chain"]
+                old = archive[name]["local-chain"]
+                self.assertEqual(old["answer"],twin["answer"])
+                self.assertNotEqual(old["inputs"],twin["inputs"])
+                self.assertEqual(old["nnz"],twin["nnz"])
+                self.assertEqual(archive[name]["local-cover"]["retained_B"],
+                                 archive[name+"-shuffle"]["local-cover"]["retained_B"])
