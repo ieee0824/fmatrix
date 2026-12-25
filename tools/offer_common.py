@@ -120,6 +120,10 @@ def check_plan(plan, r):
 
 
 def check_traffic(r, ref):
+    if r["method"] in offers.SHARED:
+        method = pc.choice(ref) if r["method"] == "prune-choice" else r["method"]
+        pc.check_traffic(r | {"method": method}, ref)
+        return
     d, t, v, u, steps = detail(ref, r["method"])
     sh.check_arrays(r, ref, d, t, v, u)
     if r["phase"] == "fresh":

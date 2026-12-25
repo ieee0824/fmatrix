@@ -151,12 +151,28 @@ def check_plan(plan, r):
         require(plan[method] == memory(r, method), "share storage "+method)
 
 
+def fresh_counters(ref, method):
+    """Share4 on the pinned A32 guest, including stack, metadata and output."""
+    h, m = int(ref["slots"]), int(ref["m"])
+    d, t, v, u, _, hr, hd, j, _, steps = detail(ref, method)
+    sr = 100+4*h+8*hr+4*hd+16*bool(d)
+    sw = 108+4*hr
+    read = sr+44+4*h+2*d+6*(t+u)+10*v+hr+j
+    write = sw+16*m+8*d
+    return dict(insns=FIXED+steps, read_B=read, write_B=write, stack_read_B=sr, stack_write_B=sw)
+
+
+def check_counters(r, expected):
+    for key, value in expected.items():
+        require(r[key] == value, f"{r['case']} {r['method']} {key}: {r[key]} != {value}")
+
+
 def check_traffic(r, ref):
     method = r["method"]
-    d, t, v, u, *_, steps = detail(ref, method)
+    d, t, v, u = detail(ref, method)[:4]
     sh.check_arrays(r, ref, d, t, v, u)
     if r["phase"] == "fresh":
-        require(r["insns"] == FIXED+steps, "different instruction prediction")
+        check_counters(r, fresh_counters(ref, method))
 
 
 def merge(refs, output, fields=FIELDS, validate_rows=index):

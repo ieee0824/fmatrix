@@ -102,11 +102,7 @@ def check_plan(plan, r):
 
 
 def check_traffic(r, ref):
-    method = resolve(ref, r["method"])
-    d, t, v, u, *_, steps = pc.detail(ref, method)
-    pc.sh.check_arrays(r, ref, d, t, v, u)
-    if r["phase"] == "fresh":
-        require(r["insns"] == pc.FIXED+steps, "different instruction prediction")
+    pc.check_traffic(r | {"method": resolve(ref, r["method"])}, ref)
 
 
 def main():
