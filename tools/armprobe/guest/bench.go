@@ -391,6 +391,9 @@ func cases() bool {
 	if header[0] == boundMagic {
 		return boundCases(header)
 	}
+	if header[0] == orderMagic {
+		return orderCases(header)
+	}
 	if header[0] == cycleMagic {
 		return cycleCases(header)
 	}
