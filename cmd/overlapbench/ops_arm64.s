@@ -166,3 +166,5 @@ TEXT ·vecMix(SB),NOSPLIT,$0-24
 #define FIRST FULL_VX
 #define SECOND FULL_VX
 #include "loop_arm64.h"
+
+#include "capacity_arm64.h"

@@ -76,29 +76,30 @@ func vecHalf(dst *sums, src *operands, n int)
 func vecMix(dst *sums, src *operands, n int)
 
 type test struct {
-	name string
-	fn   action
-	kind byte
-	dot  bool
+	name   string
+	fn     action
+	kind   byte
+	scalar int // integer operations per iteration (over both loops)
+	width  int // destinations for the first set of 128 SDOTs, or zero
 }
 
 var tests = []test{
-	{"dotOnly", dotOnly, 'B', true},
-	{"macOnly", macOnly, 'M', false},
-	{"addOnly", addOnly, 'A', false},
-	{"vecOnly", vecOnly, 'V', false},
-	{"macThenDot", macThenDot, 'M', true},
-	{"dotThenMac", dotThenMac, 'M', true},
-	{"macHalf", macHalf, 'M', true},
-	{"macMix", macMix, 'M', true},
-	{"addThenDot", addThenDot, 'A', true},
-	{"dotThenAdd", dotThenAdd, 'A', true},
-	{"addHalf", addHalf, 'A', true},
-	{"addMix", addMix, 'A', true},
-	{"vecThenDot", vecThenDot, 'V', true},
-	{"dotThenVec", dotThenVec, 'V', true},
-	{"vecHalf", vecHalf, 'V', true},
-	{"vecMix", vecMix, 'V', true},
+	{"dotOnly", dotOnly, 'B', 0, 8},
+	{"macOnly", macOnly, 'M', 128, 0},
+	{"addOnly", addOnly, 'A', 128, 0},
+	{"vecOnly", vecOnly, 'V', 0, 0},
+	{"macThenDot", macThenDot, 'M', 128, 8},
+	{"dotThenMac", dotThenMac, 'M', 128, 8},
+	{"macHalf", macHalf, 'M', 128, 8},
+	{"macMix", macMix, 'M', 128, 8},
+	{"addThenDot", addThenDot, 'A', 128, 8},
+	{"dotThenAdd", dotThenAdd, 'A', 128, 8},
+	{"addHalf", addHalf, 'A', 128, 8},
+	{"addMix", addMix, 'A', 128, 8},
+	{"vecThenDot", vecThenDot, 'V', 0, 8},
+	{"dotThenVec", dotThenVec, 'V', 0, 8},
+	{"vecHalf", vecHalf, 'V', 0, 8},
+	{"vecMix", vecMix, 'V', 0, 8},
 }
 
 var input = operands{
@@ -119,9 +120,8 @@ func (t test) check(n int) {
 	}
 	src := input
 	t.fn(&got, &src, n)
-	// 128 operations per loop iteration, divided equally among 8
-	// independent destinations. Each side occurs exactly n*128 times.
-	reps := int32(n * 16)
+	// Integer operations are split equally over eight registers.
+	reps := int32(n * t.scalar / len(want.ints))
 	for j := range want.ints {
 		switch t.kind {
 		case 'M':
@@ -131,12 +131,17 @@ func (t test) check(n int) {
 		}
 	}
 	for j := range want.vec {
-		if j < 8 && !t.dot || j >= 8 && t.kind != 'V' {
-			continue
+		var count int
+		if j < t.width {
+			count = n * 128 / t.width
+		}
+		// The vector-only control needs another 128 SDOTs, into V8..V15.
+		if t.kind == 'V' && j >= 8 {
+			count += n * 16
 		}
 		for i := range 4 {
 			for k := range 4 {
-				want.vec[j][i] += reps * int32(input.vector[i*4+k]) * int32(input.lanes[k])
+				want.vec[j][i] += int32(count) * int32(input.vector[i*4+k]) * int32(input.lanes[k])
 			}
 		}
 	}
@@ -149,6 +154,7 @@ func main() {
 	order := flag.Uint64("order", 1, "permutation seed")
 	n := flag.Int("n", 4096, "iterations in each of the two loops")
 	pairs := flag.Int("pairs", 24, "forward/reverse pairs")
+	capacity := flag.Bool("capacity", false, "vary independent sums and the number of scalar operations")
 	check := flag.Bool("check", false, "check every output without timing")
 	flag.Parse()
 	if (*n != 4096 && *n != 128) || *pairs < 1 || flag.NArg() != 0 {
@@ -159,22 +165,26 @@ func main() {
 		panic("ASIMDDP required")
 	}
 	defer single.Start()()
+	set, field := tests, "ops_per_side"
+	if *capacity {
+		set, field = capacityTests, "base_ops"
+	}
 	var dst sums
 	var trials []single.Method
-	for _, t := range tests {
+	for _, t := range set {
 		for _, v := range []int{1, 7, *n} {
 			t.check(v)
 		}
 		trials = append(trials, single.Method{Name: t.name, Run: func() { t.fn(&dst, &input, *n) }})
 	}
 	if *check {
-		fmt.Println(len(tests), *n)
+		fmt.Println(len(set), *n)
 		return
 	}
-	out := single.NewOutput(os.Stdout, "case", "order_seed", "loops", "ops_per_side")
+	out := single.NewOutput(os.Stdout, "case", "order_seed", "loops", field)
 	s := single.Schedule{Pairs: *pairs, Target: 8 * time.Millisecond, Probe: 5 * time.Millisecond, Seed: *order}
 	s.Run(trials, func(r single.Sample) { out.Add(r, *n, *order, *n, 128*(*n)) })
-	for _, t := range tests {
+	for _, t := range set {
 		t.check(*n)
 	}
 	out.Flush()

@@ -1,6 +1,7 @@
 """Validate and measure interleaved scalar and SIMD arithmetic on AArch64."""
 import argparse
 import csv
+from dataclasses import dataclass
 from datetime import datetime
 import hashlib
 import io
@@ -66,7 +67,7 @@ def extract(body):
     groups = []
     for j,i in enumerate(ends):
         start = branch_target(body[i])
-        require(start in index and start%64==0 and i-index[start]==129,"alignment or body length")
+        require(start in index and start%64==0 and i-index[start]>1,"alignment or body length")
         ops = [int(r[2],16) for r in body[index[start]:i+1]]
         reg = 2+j
         require(ops[-2]==0xf1000400+33*reg and ops[-1]&15==1,"loop control")
@@ -74,9 +75,36 @@ def extract(body):
     return groups
 
 
-def audit(program):
+def schedule():
+    return [dict(window=w,loops=n,order_seed=3094200+w*8+i)
+            for w in range(WINDOWS) for i,n in enumerate(COUNTS[::1 if w%2==0 else -1])]
+
+
+@dataclass(frozen=True)
+class Study:
+    # Immutable descriptions keep the extra controls separate from
+    # the original 16 methods, order seeds, and raw CSVs.
+    code: tuple
+    permutations: tuple
+    plan: tuple
+    flags: tuple = ()
+    count_label: str = "ops_per_side"
+
+    @property
+    def names(self):
+        return tuple(k for k,_ in self.code)
+
+    @property
+    def counts(self):
+        return tuple(dict.fromkeys(r["loops"] for r in self.plan))
+
+
+ORIGINAL = Study(tuple(expected()), tuple(methods(k) for k in KINDS), tuple(schedule()))
+
+
+def audit(program,study=ORIGINAL):
     records = []
-    for name,want in expected():
+    for name,want in study.code:
         output = subprocess.check_output(["go","tool","objdump","-s","^main[.]"+name+"[.]abi0$",
                                           str(program)],text=True)
         body = [row.split() for row in output.splitlines()[1:] if row.strip()]
@@ -87,47 +115,44 @@ def audit(program):
             return hashlib.sha256(b"".join(x.to_bytes(4,"little") for x in words)).hexdigest()
         records.append(dict(method=name,loops=len(actual),arithmetic=len(ops),
                             sorted_sha256=digest(sorted(ops)),in_order_sha256=digest(ops)))
-    for kind in KINDS:
-        group = [r for r in records if r["method"] in methods(kind)]
-        require(len({r["sorted_sha256"] for r in group})==1 and
-                len({r["in_order_sha256"] for r in group})==4,"permutation audit")
+    for names in study.permutations:
+        group = [r for r in records if r["method"] in names]
+        require(len(group)==len(names) and len({r["sorted_sha256"] for r in group})==1 and
+                len({r["in_order_sha256"] for r in group})==len(names),"permutation audit")
     return records
 
 
-def schedule():
-    return [dict(window=w,loops=n,order_seed=3094200+w*8+i)
-            for w in range(WINDOWS) for i,n in enumerate(COUNTS[::1 if w%2==0 else -1])]
-
-
-def run(program,folder):
+def run(program,folder,study=ORIGINAL):
+    names = study.names
     binary = str(program.resolve())
-    records = audit(program)
-    for n in COUNTS:
-        text = subprocess.check_output([binary,"-n",str(n),"-check"],text=True)
-        require(text.split()==[str(len(NAMES)),str(n)],"incorrect preflight")
+    records = audit(program,study)
+    for n in study.counts:
+        text = subprocess.check_output([binary,*study.flags,"-n",str(n),"-check"],text=True)
+        require(text.split()==[str(len(names)),str(n)],"incorrect preflight")
     folder.mkdir(parents=True,exist_ok=False)
     (folder/"opcodes.csv").write_text(cn.csv_text(records))
-    (folder/"plan.csv").write_text(cn.csv_text(schedule()))
+    (folder/"plan.csv").write_text(cn.csv_text(study.plan))
     print("program SHA256",hashlib.sha256(program.read_bytes()).hexdigest(),file=sys.stderr,flush=True)
     with (folder/"raw.csv").open("x",newline="") as stream:
-        writer = csv.DictWriter(stream,HEADER,lineterminator="\n")
+        writer = csv.DictWriter(stream,HEADER[:-1]+[study.count_label],lineterminator="\n")
         writer.writeheader()
-        for job in schedule():
-            text = subprocess.check_output([binary,"-n",str(job["loops"]),"-pairs",str(PAIRS),
+        for job in study.plan:
+            text = subprocess.check_output([binary,*study.flags,"-n",str(job["loops"]),"-pairs",str(PAIRS),
                                             "-order",str(job["order_seed"])],text=True)
             sample = list(csv.DictReader(io.StringIO(text)))
-            require(len(sample)==2*PAIRS*len(NAMES),"sample count")
+            require(len(sample)==2*PAIRS*len(names),"sample count")
             writer.writerows(dict(window=job["window"],**r) for r in sample)
             stream.flush()
             print(job,file=sys.stderr,flush=True)
 
 
-def read(folder):
-    require((folder/"plan.csv").read_text()==cn.csv_text(schedule()),"changed schedule")
+def read(folder,study=ORIGINAL):
+    names = study.names
+    require((folder/"plan.csv").read_text()==cn.csv_text(study.plan),"changed schedule")
     with (folder/"opcodes.csv").open() as f:
         records = list(csv.DictReader(f))
-    require(len(records)==len(NAMES),"missing opcodes")
-    for r,(name,want) in zip(records,expected(),strict=True):
+    require(len(records)==len(names),"missing opcodes")
+    for r,(name,want) in zip(records,study.code,strict=True):
         words = [x for loop in want for x in loop]
         require(r["method"]==name and int(r["loops"])==len(want) and
                 int(r["arithmetic"])==len(words),"bad loop metadata")
@@ -136,18 +161,18 @@ def read(folder):
                     "changed opcode digest")
     with (folder/"raw.csv").open() as f:
         reader = csv.DictReader(f)
-        require(reader.fieldnames==HEADER,"raw header")
+        require(reader.fieldnames==HEADER[:-1]+[study.count_label],"raw header")
         rows = list(reader)
-    size = PAIRS*2*len(NAMES)
-    require(len(rows)==size*len(schedule()),"row count")
-    times,blocks = [],{n:[] for n in COUNTS}
-    for j,job in enumerate(schedule()):
+    size = PAIRS*2*len(names)
+    require(len(rows)==size*len(study.plan),"row count")
+    times,blocks = [],{n:[] for n in study.counts}
+    for j,job in enumerate(study.plan):
         n = job["loops"]
         current = rows[size*j:size*(j+1)]
         for i,r in enumerate(current):
             require(all(str(v)==r[k] for k,v in job.items()) and int(r["case"])==n and
-                    int(r["ops_per_side"])==128*n and r["method"] in NAMES,"wrong batch")
-            group,position = divmod(i,len(NAMES))
+                    int(r[study.count_label])==128*n and r["method"] in names,"wrong batch")
+            group,position = divmod(i,len(names))
             require(tuple(int(r[k]) for k in ("pair","pass","position"))==(*divmod(group,2),position),
                     "wrong order")
             require(int(r["cpu_ns"])>0 and int(r["thread_ns"])>0 and
