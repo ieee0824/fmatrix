@@ -50,7 +50,13 @@ func TestDualArchive(t *testing.T) {
 			v, _ := r.relax(0)
 			baseResidue += int64(v)
 		}
-		_, score := s.pack(adjustedPrice(trial.LowerAt))
+		// Independently price the reported supporting line. This uses
+		// suffix masks and full-class costs in place of prefix updates.
+		cols, groups := maskColumns(a, m, k)
+		score := priceOptima(cols, groups, 73+trial.LowerAt)[3]
+		if _, want := s.pack(adjustedPrice(trial.LowerAt)); int64(score) != want {
+			t.Fatal(name, "supporting line", score, want)
+		}
 		x := &layout.table
 		build, header := 0, 0
 		for _, n := range x.size {

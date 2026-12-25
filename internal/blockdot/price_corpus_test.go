@@ -16,16 +16,20 @@ import (
 // every class at its full price before and after each change in population.
 type supportScores [4]int
 
-func classPrices(f, t, build int) supportScores {
+func classPrices(f, t, build, point int) supportScores {
+	arm := point * f * t
+	if t >= 2 && f >= 2 {
+		arm = min(arm, 144*f+16*build)
+	}
 	return supportScores{
 		min(f*t, f+t+5),
 		min(3*f*t, 5*f+3*t+5),
 		min(13*f*t, 17*f+13*t+45),
-		min(73*f*t, 144*f+16*build),
+		arm,
 	}
 }
 
-func priceOptima(cols [][]int, groups int) supportScores {
+func priceOptima(cols [][]int, groups, point int) supportScores {
 	var build [257]int
 	for i := 2; i <= 256; i++ {
 		build[i] = shareTestBuild(i)
@@ -45,7 +49,7 @@ func priceOptima(cols [][]int, groups int) supportScores {
 					key = keys[g]
 					n = key.weight()
 					f := freq[key]
-					a, b := classPrices(f, n, build[n]), classPrices(f-1, n, build[n])
+					a, b := classPrices(f, n, build[n], point), classPrices(f-1, n, build[n], point)
 					for q := range cost {
 						cost[q] += b[q] - a[q]
 					}
@@ -54,7 +58,7 @@ func priceOptima(cols [][]int, groups int) supportScores {
 				key[bit/64] |= uint64(1) << (bit % 64)
 				n++
 				f := freq[key]
-				a, b := classPrices(f, n, build[n]), classPrices(f+1, n, build[n])
+				a, b := classPrices(f, n, build[n], point), classPrices(f+1, n, build[n], point)
 				for q := range cost {
 					cost[q] += b[q] - a[q]
 				}
@@ -108,7 +112,7 @@ func priceArchiveRow(t *testing.T, name string, a []int8, m, k int) {
 	for _, x := range []maskBill{maskFixed(cols, 16), maskFixed(cols, 256), opt} {
 		fmt.Printf(",%d,%d,%d,%d", x.pieces, x.d, x.terms, x.refs)
 	}
-	exact := priceOptima(cols, groups)
+	exact := priceOptima(cols, groups, 73)
 	var best *Share4
 	winner := -1
 	for i, r := range []ShareRule{ShareDirect, Share256, ShareTraffic, ShareBalanced, ShareA32} {
