@@ -305,7 +305,7 @@ func Prepare(name string, a []int8, m, k int) (Plan, error) {
 			return p, nil
 		}
 		return Prepare("csr", a, m, k)
-	case "cursor-merge", "cursor-reg", "cursor-reg-raw":
+	case "cursor-merge", "cursor-reg", "cursor-reg-raw", "cursor-auto":
 		var original *blockdot.Share4
 		if name == "cursor-reg-raw" {
 			original = blockdot.TryShare4(a, m, k, blockdot.ShareDirect)
@@ -318,6 +318,9 @@ func Prepare(name string, a []int8, m, k int) (Plan, error) {
 		p := blockdot.NewCursor4(original)
 		if name == "cursor-merge" {
 			return p, nil
+		}
+		if name == "cursor-auto" {
+			return autoCursor(p)
 		}
 		return registerCursor(p)
 	case "share-guard":

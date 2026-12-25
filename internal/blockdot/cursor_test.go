@@ -49,6 +49,69 @@ func TestCursorPacking(t *testing.T) {
 	}
 }
 
+// Charge actual loop groups. The common gathers, multiplies and tail
+// body cancel, but the two tail tests still count for every chunk.
+func cursorCounterCost(headers []uint32, packed bool) (steps, bytes int) {
+	if !packed {
+		steps++ // save end
+		bytes += 4
+	}
+	for _, h := range headers {
+		if !packed {
+			steps++ // reload end
+			bytes += 4
+		}
+		u := int(h >> 8 & 4095)
+		if u == 0 {
+			continue
+		}
+		if packed {
+			steps += 2 // test the high nibble, branch
+			if u < 256 {
+				steps += 2 + 2 + 2 + 5 + 1 // clear, four test, tail test, scale, done
+				continue
+			}
+			steps += 3 // save, extract, restore
+			bytes += 8
+		}
+		for u > 0 {
+			steps += 3 + 2 + 2 + 2 + 5 + 2 // limit, clear, four test, tail test, scale, repeat
+			u -= min(u, 256)
+		}
+	}
+	return steps, bytes
+}
+
+func TestCursorCounter(t *testing.T) {
+	check := func(h []uint32) {
+		a, x := cursorCounterCost(h, false)
+		b, y := cursorCounterCost(h, true)
+		p := Cursor4{Cut4{headers: h}}
+		if p.PreferRegisterA32() != (b <= a) || b <= a && y >= x {
+			t.Fatal("counter choice", h, a, b, x, y)
+		}
+	}
+	for u := range 4095 {
+		check([]uint32{cutLast | 2047<<20 | uint32(u)<<8 | 128})
+	}
+	for short := range 33 {
+		for long := range 33 {
+			for empty := range 17 {
+				h := make([]uint32, empty+short+long)
+				for i := range short {
+					h[i] = 255 << 8
+				}
+				for i := range long {
+					h[short+i] = 256 << 8
+				}
+				if len(h) > 0 {
+					check(h)
+				}
+			}
+		}
+	}
+}
+
 // One header can consume IDs and direct positions at both extrema.
 // A synthetic table avoids allocating a multi-gigabyte dense matrix.
 func cursorExtrema() *Cursor4 {

@@ -36,6 +36,23 @@ func NewCursor4(p *Share4) *Cursor4 {
 	return &Cursor4{q}
 }
 
+// PreferRegisterA32 compares two A32 loops over this same cursor.
+// Saving the end-pointer store and reloads yields 1+h instructions.
+// Each short direct loop saves two, each long header costs five.
+// The result also guarantees fewer data bytes than the merged cursor
+// when true. It is a prediction for this kernel, not a wall-clock rule.
+func (p *Cursor4) PreferRegisterA32() bool {
+	gain := 1 + len(p.table.headers)
+	for _, h := range p.table.headers {
+		if u := h >> 8 & 4095; u >= 256 {
+			gain -= 5
+		} else if u > 0 {
+			gain += 2
+		}
+	}
+	return gain >= 0
+}
+
 func (p *Cursor4) Bytes() int    { return p.table.Bytes() }
 func (p *Cursor4) WorkLen4() int { return p.table.WorkLen4() }
 

@@ -214,6 +214,11 @@ func priceArchiveRow(t *testing.T, name string, a []int8, m, k int, study archiv
 			}
 			fmt.Printf(",%d,%d", large, mixed)
 			c := NewCursor4(p)
+			x, _ := cursorCounterCost(p.table.headers, false)
+			y, _ := cursorCounterCost(p.table.headers, true)
+			if c.PreferRegisterA32() != (y <= x) {
+				t.Fatal(name, "different cursor counter")
+			}
 			if p.Bytes() != c.Bytes() || p.WorkLen4() != c.WorkLen4() {
 				t.Fatal(name, "different cursor size")
 			}
