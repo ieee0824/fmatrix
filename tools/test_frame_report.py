@@ -66,3 +66,19 @@ class Frames(unittest.TestCase):
                 self.assertEqual(report.best_tag_cost(g,a),slow)
                 self.assertEqual(slow,cost)
             best = curr
+
+    def test_direct(self):
+        from armprobe import frame_packing as packing
+        folder = packing.DEFAULT
+        with (folder/"unified.csv").open() as f:
+            for name,text in report.render(f).items():
+                self.assertEqual((folder/name).read_text(),text)
+        for name,text in packing.render(folder).items():
+            self.assertEqual((folder/name).read_text(),text)
+        with (folder/"packing.csv").open() as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual(len(rows),122)
+        for r in rows:
+            self.assertLessEqual(int(r["direct_B"]),int(r["words_B"]),r["case"])
+            self.assertLessEqual(int(r["direct_B"]),int(r["previous_B"]),r["case"])
+            self.assertEqual(int(r["original_B"])-int(r["retained_B"]),4*int(r["groups"]))
