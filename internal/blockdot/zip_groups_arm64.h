@@ -5,6 +5,35 @@
 	BLT zip4test
 zip8:
 #ifdef ZIP_WORDS
+#ifdef ZIP_OCTETS
+    // First 16 bytes: all eight pairs of coefficients. The two loads
+    // for indices overlap by 4 bytes for 12-bit positions, and by 0
+    // for 16-bit positions. All three loads stay inside this group.
+    MOVD 16(R3), R21
+#ifdef ZIP_12
+    MOVD 20(R3), R22
+    FMOVQ.P 28(R3), F16
+    UBFX $0, R21, $12, R12
+    UBFX $12, R21, $12, R13
+    UBFX $24, R21, $12, R14
+    UBFX $36, R21, $12, R15
+    UBFX $16, R22, $12, R16
+    UBFX $28, R22, $12, R17
+    UBFX $40, R22, $12, R19
+    UBFX $52, R22, $12, R20
+#else
+    MOVD 24(R3), R22
+    FMOVQ.P 32(R3), F16
+    UBFX $0, R21, $16, R12
+    UBFX $16, R21, $16, R13
+    UBFX $32, R21, $16, R14
+    UBFX $48, R21, $16, R15
+    UBFX $0, R22, $16, R16
+    UBFX $16, R22, $16, R17
+    UBFX $32, R22, $16, R19
+    UBFX $48, R22, $16, R20
+#endif
+#else
 	// Eight word indices travel through integer registers. One
 	// vector unzip takes the low half of all eight words for SDOT.
 	LDPW (R3), (R12, R13)
@@ -21,6 +50,7 @@ zip8:
 	LSR $20, R19, R19
 	LSR $20, R20, R20
 	VUZP1 V19.H8, V18.H8, V16.H8
+#endif
 #else
 	MOVHU 8(R3), R12
 	MOVHU 10(R3), R13
