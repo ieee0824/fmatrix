@@ -123,11 +123,11 @@ def check_plan(plan, r):
             require(plan[method] == pc.memory(r, resolve(r, method)), "cursor storage "+method)
 
 
-def check_traffic(r, ref):
+def check_traffic(r, ref, *, adapter=False):
     name = resolve(ref, r["method"])
     pc.sh.check_arrays(r, ref, *pc.detail(ref, name)[:4])
     if r["phase"] == "fresh":
-        pc.check_counters(r, counters(ref, r["method"]))
+        pc.check_counters(r, counters(ref, r["method"], adapter))
 
 
 def main():

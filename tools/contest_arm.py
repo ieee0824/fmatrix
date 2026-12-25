@@ -148,7 +148,7 @@ def check_extra(mode, trials, plans, ref, oracle):
             "Go control reads")
 
 
-def validate(r, ref, aux, names, oracle, mode="contest"):
+def validate(r, ref, aux, names, oracle, mode="contest", *, cursor_adapter=False):
     require(all(str(r[k]) == str(ref[k]) for k in c.BASE), "wrong operand")
     require(r["phase"] in c.PHASES and r["method"] in names, "unknown trial")
     # Dense can borrow the existing input when no right padding is needed.
@@ -166,7 +166,7 @@ def validate(r, ref, aux, names, oracle, mode="contest"):
     elif mode in ("cut", "share", "price", "offers") and r["method"].startswith("cut-"):
         plans4.DIRECT["cut"].check_traffic(r, ref)
     elif mode == "cursor" and r["method"] in plans4.DIRECT[mode].MATCHED:
-        plans4.DIRECT[mode].check_traffic(r, ref)
+        plans4.DIRECT[mode].check_traffic(r, ref, adapter=cursor_adapter)
     elif mode == "guard" and r["method"].startswith(("share-", "prune-", "guard-")):
         plans4.DIRECT[mode].check_traffic(r, ref)
     elif mode == "mixbag" and r["method"].startswith(("bag-", "mix-")):
@@ -188,7 +188,8 @@ def validate(r, ref, aux, names, oracle, mode="contest"):
     r.update(counts(r))
 
 
-def read(stream, refs, mode="contest"):
+def read(stream, refs, mode="contest", *, cursor_adapter=False):
+    require(not cursor_adapter or mode == "cursor", "unexpected adapter")
     if mode == "screen":
         names = pruning.screen.NAMES
     elif mode == "lattice":
@@ -209,7 +210,7 @@ def read(stream, refs, mode="contest"):
                 r[k] = int(r[k])
             name, method, phase = r["case"], r["method"], r["phase"]
             require(name in refs, "unexpected case")
-            validate(r, refs[name], aux, names, oracle, mode)
+            validate(r, refs[name], aux, names, oracle, mode, cursor_adapter=cursor_adapter)
             item = data[name][method]
             require(phase not in item, "duplicate phase")
             if item:
@@ -243,8 +244,9 @@ def read(stream, refs, mode="contest"):
                         "different products "+name+" "+key)
         elif mode in plans4.DIRECT:
             plans4.DIRECT[mode].check_plan(plans, refs[name])
-            require(trials["words-8"]["fresh"]["work_read_B"] ==
-                    trials["right-paired-8"]["fresh"]["work_read_B"], "octet read count")
+            if "words-8" in names:
+                require(trials["words-8"]["fresh"]["work_read_B"] ==
+                        trials["right-paired-8"]["fresh"]["work_read_B"], "octet read count")
         else:
             check_extra(mode, trials, plans, refs[name], oracle)
     return data
