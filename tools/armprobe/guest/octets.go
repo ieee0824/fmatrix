@@ -7,6 +7,8 @@ import (
 	"fmatrix/tools/armprobe/wire"
 )
 
+const rightStudy = 4096
+
 // The timing excludes geometry checks and the stream checksum.
 // There is no extra transformed matrix in the right setup.
 func octetProduct(a, b []int8, want []int32, m, k int, reverse bool, flags uint32) bool {
@@ -23,7 +25,9 @@ func octetProduct(a, b []int8, want []int32, m, k int, reverse bool, flags uint3
 		}
 		reset()
 		put(uint32(mode))
-		if flags == 2048 {
+		if flags == rightStudy {
+			mode = [...]int{blockdot.Words8, blockdot.Base8, blockdot.Paired8, blockdot.RightPaired8}[mode]
+		} else if flags == 2048 {
 			mode = [...]int{blockdot.Index12, blockdot.FrameEight, blockdot.Split12, blockdot.Base8}[mode]
 		} else if flags == 1024 {
 			mode = [...]int{blockdot.Words8, blockdot.Index12, blockdot.FrameFour, blockdot.FrameEight}[mode]
@@ -45,7 +49,7 @@ func octetProduct(a, b []int8, want []int32, m, k int, reverse bool, flags uint3
 		put(uint32(words * 4))
 		put(allocated())
 		put(q.Checksum())
-		if flags == 2048 {
+		if flags == 2048 || flags == rightStudy {
 			s, h, r, u := q.OctetCounts()
 			put(uint32(s))
 			put(uint32(h))
