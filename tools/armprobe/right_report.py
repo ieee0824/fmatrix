@@ -116,14 +116,11 @@ def reuse(prepare, saving):
     return 1 if prepare < 0 else 1+prepare//saving
 
 
-def render(stream, verify=False):
-    data = read(stream, verify)
-    w, b, a, r = s.NAMES
-    comparisons = ((b, w), (a, b), (a, w), (r, a), (r, w))
+def summarize(data, study, fields, comparisons):
     def counts(x):
-        c = 0 if x["method"] == w else x["groups"]
+        c = 0 if x["method"] == "words-8" else x["groups"]
         return dict(tails=x["records"]-8*x["octets"], residual=x["records"]-8*c)
-    results = base.summarize(data, s, FIELDS, comparisons, counts)
+    results = base.summarize(data, study, fields, comparisons, counts)
     ledger = []
     for (suite, case), trials in sorted(data.items()):
         for method, reference in comparisons:
@@ -137,6 +134,11 @@ def render(stream, verify=False):
                                sustained_after_products=reuse(prep, saved)))
     results["reuse.csv"] = ENCODE(ledger)
     return results
+
+
+def render(stream, verify=False):
+    w, b, a, r = s.NAMES
+    return summarize(read(stream, verify), s, FIELDS, ((b, w), (a, b), (a, w), (r, a), (r, w)))
 
 
 if __name__ == "__main__":
