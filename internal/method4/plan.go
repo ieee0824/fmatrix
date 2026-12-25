@@ -86,6 +86,12 @@ var ShareNames = [...]string{
 
 const ShareGuestCount = 33
 
+var LatticeNames = [...]string{
+	"lattice-cut", "cut-dp256", "lattice-cut-sorted", "cut-sorted",
+	"lattice-store", "share-256", "lattice-sorted", "share-sorted",
+	"lattice-traffic", "share-traffic", "lattice-ordered-traffic", "share-ordered-traffic",
+}
+
 var StateNames = [...]string{"joint-exact", "joint-state", "joint-auto"}
 
 type goJoint struct{ *blockdot.Joint4 }
@@ -143,6 +149,25 @@ func Prepare(name string, a []int8, m, k int) (Plan, error) {
 			return nil, err
 		}
 		return published{p}, nil
+	case "lattice-cut", "lattice-cut-sorted":
+		if p := blockdot.TryLatticeCut4(a, m, k, name == "lattice-cut-sorted"); p != nil {
+			return p, nil
+		}
+		return Prepare("csr", a, m, k)
+	case "lattice-store", "lattice-sorted", "lattice-traffic", "lattice-ordered-traffic":
+		rule := blockdot.Share256
+		switch name {
+		case "lattice-sorted":
+			rule = blockdot.ShareSorted
+		case "lattice-traffic":
+			rule = blockdot.ShareTraffic
+		case "lattice-ordered-traffic":
+			rule = blockdot.ShareOrderedTraffic
+		}
+		if p := blockdot.TryLatticeShare4(a, m, k, rule); p != nil {
+			return p, nil
+		}
+		return Prepare("csr", a, m, k)
 	case "cut-inc", "cut-4", "cut-16", "cut-64", "cut-256", "cut-dp64", "cut-dp256", "cut-sorted":
 		var p *blockdot.Cut4
 		switch name {

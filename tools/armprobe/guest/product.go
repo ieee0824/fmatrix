@@ -17,7 +17,7 @@ const pairStudy = 256
 
 func products(h []uint32) bool {
 	flags := h[3] &^ 1
-	if h[1] < 32 || h[1] > wire.MaxInput || (flags != 0 && flags != 2 && flags != 6 && flags != 10 && flags != 26 && flags != 58 && flags != 64 && flags != 128 && flags != pairStudy && flags != 512 && flags != 1024 && flags != 2048 && flags != rightStudy && flags != countdownStudy && flags != entryStudy && flags != directStudy && flags != factorStudy && flags != gatherStudy && flags != contestStudy && flags != scansStudy && flags != rebaseStudy && flags != rawStudy && flags != jointStudy && flags != scaleStudy && flags != stateStudy && flags != cutStudy && flags != shareStudy) {
+	if h[1] < 32 || h[1] > wire.MaxInput || (flags != 0 && flags != 2 && flags != 6 && flags != 10 && flags != 26 && flags != 58 && flags != 64 && flags != 128 && flags != pairStudy && flags != 512 && flags != 1024 && flags != 2048 && flags != rightStudy && flags != countdownStudy && flags != entryStudy && flags != directStudy && flags != factorStudy && flags != gatherStudy && flags != contestStudy && flags != scansStudy && flags != rebaseStudy && flags != rawStudy && flags != jointStudy && flags != scaleStudy && flags != stateStudy && flags != cutStudy && flags != shareStudy && flags != latticeStudy) {
 		return false
 	}
 	calibrateBranches()
@@ -51,7 +51,7 @@ func products(h []uint32) bool {
 		b := region[int8](pos+uintptr(b0), k*n)
 		want := region[int32](pos+uintptr(c0), m*n)
 		put(idx + 1)
-		if flags == contestStudy || flags == scansStudy || flags == rebaseStudy || flags == rawStudy || flags == jointStudy || flags == scaleStudy || flags == stateStudy || flags == cutStudy || flags == shareStudy {
+		if flags == contestStudy || flags == scansStudy || flags == rebaseStudy || flags == rawStudy || flags == jointStudy || flags == scaleStudy || flags == stateStudy || flags == cutStudy || flags == shareStudy || flags == latticeStudy {
 			if n != 4 || off != 0 || !contestProduct(a, b, want, m, k, h[3]&1 != 0, flags) {
 				return false
 			}

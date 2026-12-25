@@ -17,6 +17,7 @@ const (
 	stateStudy   = 16777216
 	cutStudy     = 33554432
 	shareStudy   = 67108864
+	latticeStudy = 134217728
 )
 
 // Time preparation and a complete fresh-right product for all families.
@@ -30,6 +31,8 @@ func contestProduct(a, b []int8, want []int32, m, k int, reverse bool, study uin
 	switch study {
 	case scansStudy:
 		names = method4.ScanNames[:]
+	case latticeStudy:
+		names = method4.LatticeNames[:]
 	case shareStudy:
 		names = method4.ShareNames[:method4.ShareGuestCount]
 	case cutStudy:
