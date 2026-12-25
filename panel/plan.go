@@ -48,6 +48,7 @@ const (
 	SharedChain                    // Same as LocalChain after pairing active columns.
 	SharedChainBytes               // Same, favoring left storage.
 	LocalCover                     // Cover every nonzero with whole dense blocks, minimizing left bytes.
+	LocalPairs                     // Keep LocalChain cuts and choose the smallest of four cell pair layouts.
 )
 
 // Plan is a read-only left operand. Concurrent calls can share a plan
@@ -63,6 +64,7 @@ type Plan struct {
 	near   *blockdot.Near
 	shared *blockdot.Shared
 	patch  *blockdot.Patch4
+	cells  *blockdot.Cell4
 }
 
 // Prepare consumes a row-major m by k matrix, with m,k > 0 and k <=
@@ -106,6 +108,8 @@ func Prepare(src []int8, m, k int, format Format) (*Plan, error) {
 		p.format = LocalPatch + (format - LocalChain)
 	case LocalCover:
 		p.patch, err = blockdot.PackCover4(src, m, k)
+	case LocalPairs:
+		p.cells, err = blockdot.PackCell4(src, m, k)
 	case WideNear:
 		p.near, err = blockdot.PackNear(src, m, k, 1)
 	case WideShared:
@@ -131,6 +135,7 @@ type Storage struct {
 	MixedSegments  int // Segments containing dense data and indexed exceptions.
 	SecondSegments int // Segments with a second dense interval.
 	ExtraRanges    int // Total intervals after the first, including second intervals.
+	OrderBytes     int // Cell matching codes in LocalPairs, already included in Bytes.
 }
 
 // Storage returns the plan's representation. For mixed formats it
@@ -154,6 +159,11 @@ func (p *Plan) Storage() Storage {
 		return Storage{Bytes: p.shared.Bytes(), Records: p.shared.Records()}
 	case LocalPatch, LocalPatchBytes, SharedPatch, SharedPatchBytes, LocalCover:
 		return Storage{Bytes: p.patch.Bytes(), Records: p.patch.SparseRecords(), DensePairs: p.patch.DensePairs(), DenseSegments: p.patch.DenseSegments(), MixedSegments: p.patch.MixedSegments(), SecondSegments: p.patch.SecondSegments(), ExtraRanges: p.patch.ExtraRanges()}
+	case LocalPairs:
+		c := p.cells
+		return Storage{Bytes: c.Bytes(), Records: c.SparseRecords(), DensePairs: c.DensePairs(),
+			DenseSegments: c.DenseSegments(), MixedSegments: c.MixedSegments(), SecondSegments: c.SecondSegments(),
+			ExtraRanges: c.ExtraRanges(), OrderBytes: c.OrderBytes()}
 	default:
 		return Storage{Bytes: p.slice.Bytes(), Records: p.slice.SparseRecords(), DensePairs: p.slice.DensePairs(), DenseSegments: p.slice.DenseSegments()}
 	}
@@ -177,6 +187,8 @@ func (p *Plan) TableLen() int {
 		return p.shared.WorkLen4()
 	case LocalPatch, LocalPatchBytes, SharedPatch, SharedPatchBytes, LocalCover:
 		return p.patch.WorkLen4()
+	case LocalPairs:
+		return p.cells.WorkLen4()
 	default:
 		return p.slice.WorkLen4()
 	}
@@ -216,6 +228,8 @@ func (p *Plan) Mul4(dst []int32, b []int8, table []uint32) error {
 		return p.shared.Mul4(dst, table)
 	case LocalCover:
 		return p.patch.MulCover4(dst, b, table)
+	case LocalPairs:
+		return p.cells.Mul4(dst, b, table)
 	case LocalPatch, LocalPatchBytes, SharedPatch, SharedPatchBytes:
 		if err := p.patch.Right4(b, table); err != nil {
 			return err

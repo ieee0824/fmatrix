@@ -52,7 +52,7 @@ func TestPanels(t *testing.T) {
 		orig := slices.Clone(a)
 		right := slices.Clone(b)
 		want := reference(a, b, m, k, n)
-		for kind := Dense; kind <= LocalCover; kind++ {
+		for kind := Dense; kind <= LocalPairs; kind++ {
 			copy(a, orig)
 			p, err := Prepare(a, m, k, kind)
 			if err != nil || !slices.Equal(orig, a) {
@@ -102,7 +102,7 @@ func TestPanels(t *testing.T) {
 }
 
 func TestZeroAndShortWorkspace(t *testing.T) {
-	for kind := Dense; kind <= LocalCover; kind++ {
+	for kind := Dense; kind <= LocalPairs; kind++ {
 		for _, v := range []int8{0, 1} {
 			a := make([]int8, 18)
 			a[17] = v
@@ -183,7 +183,7 @@ func TestConcurrent(t *testing.T) {
 	for i := range a {
 		a[i] = int8(i)
 	}
-	for kind := Dense; kind <= LocalCover; kind++ {
+	for kind := Dense; kind <= LocalPairs; kind++ {
 		p, err := Prepare(a, 3, 100, kind)
 		if err != nil {
 			t.Fatal(err)
