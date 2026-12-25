@@ -95,6 +95,14 @@ var PriceNames = [...]string{
 
 const PriceGuestCount = 17
 
+var BagNames = [...]string{
+	"dense", "csr", "ones-or-csr", "words-8", "right-paired-8", "scale-pos", "modal-min", "share-direct",
+	"bag-input", "bag-degree", "bag-sequence", "bag-sorted", "bag-runs",
+	"base-8", "local-chain",
+}
+
+const BagGuestCount = 13
+
 var OfferNames = [...]string{
 	"dense", "csr", "ones-or-csr", "words-8", "right-paired-8", "scale-pos", "cut-dp256",
 	"share-direct", "share-256", "share-traffic", "share-balanced", "share-a32", "prune-choice",
@@ -209,6 +217,22 @@ func Prepare(name string, a []int8, m, k int) (Plan, error) {
 			p = blockdot.TryCut4(a, m, k, limit, name == "cut-dp64" || name == "cut-dp256")
 		}
 		if p != nil {
+			return p, nil
+		}
+		return Prepare("csr", a, m, k)
+	case "bag-input", "bag-degree", "bag-sequence", "bag-sorted", "bag-runs":
+		rule := blockdot.BagInput
+		switch name {
+		case "bag-degree":
+			rule = blockdot.BagDegree
+		case "bag-sequence":
+			rule = blockdot.BagSequence
+		case "bag-sorted":
+			rule = blockdot.BagSorted
+		case "bag-runs":
+			rule = blockdot.BagRuns
+		}
+		if p := blockdot.TryBag4(a, m, k, rule); p != nil {
 			return p, nil
 		}
 		return Prepare("csr", a, m, k)
