@@ -43,6 +43,20 @@ var RawNames = [...]string{
 
 const RawGuestCount = 17
 
+var JointNames = [...]string{
+	"dense", "csr", "ones-or-csr", "words-8", "right-paired-8",
+	"gather-paired", "scan-both", "palette",
+	"modal-min", "modal-four", "flex-four", "flex-run",
+	"joint-windows", "joint-mode", "joint-rest", "joint-exact", "joint-go",
+	"base-8", "local-chain",
+}
+
+const JointGuestCount = 17
+
+type goJoint struct{ *blockdot.Joint4 }
+
+func (p goJoint) Mul4(dst []int32, b []int8, w []uint32) error { return p.MulGo4(dst, b, w) }
+
 type goModal struct{ *blockdot.Modal4 }
 
 func (p goModal) Mul4(dst []int32, b []int8, w []uint32) error { return p.MulGo4(dst, b, w) }
@@ -103,6 +117,24 @@ func Prepare(name string, a []int8, m, k int) (Plan, error) {
 			return nil, err
 		}
 		return published{p}, nil
+	case "joint-windows", "joint-mode", "joint-rest", "joint-exact", "joint-go":
+		rule := blockdot.JointExact
+		switch name {
+		case "joint-windows":
+			rule = blockdot.JointWindows
+		case "joint-mode":
+			rule = blockdot.JointMode
+		case "joint-rest":
+			rule = blockdot.JointResidual
+		}
+		p, err := blockdot.PackJoint4(a, m, k, rule)
+		if err != nil {
+			return nil, err
+		}
+		if name == "joint-go" {
+			return goJoint{p}, nil
+		}
+		return p, nil
 	case "modal-direct", "modal-min", "modal-four", "modal-go":
 		mode := blockdot.ModalBytes
 		if name == "modal-direct" {
