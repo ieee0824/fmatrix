@@ -136,6 +136,15 @@ audit_summary entry_report $verify
 audit_summary direct_report $verify
 audit_summary factor_report $verify
 audit_summary gather_report $verify
+for study in contest scans rebase; do
+    printf 'Checking %s\n' "$study"
+    python3 -B tools/contest_arm.py --mode "$study" --check
+done
+python3 -B tools/contest_budget.py --check
+if [ -n "$verify" ]; then
+    python3 -B tools/factor_inputs.py
+    python3 -B tools/scan_oracle.py --check
+fi
 if [ -n "$verify" ]; then
     audit_summary chain_ablation --dir results/chain-stream
 fi
