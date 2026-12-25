@@ -10,7 +10,7 @@ import chain_native_report as paired
 import contest_arm as arm
 import contest_common as cm
 import contest_native_report as host
-import raw_common as rc
+from contest_native import DIRECT
 import scan_common as sc
 import single
 
@@ -99,13 +99,14 @@ def summarize(refs, samples):
 
 
 def render(folder, is_native, extended=False, mode="contest"):
-    if mode == "raw":
-        refs = rc.archive()
+    if mode in DIRECT:
+        module = DIRECT[mode]
+        refs = module.archive()
         if is_native:
-            samples = native(host.load(folder, refs, mode), rc.controls(True), rc.TRIALS)
+            samples = native(host.load(folder, refs, mode), module.controls(True), module.TRIALS)
         else:
             with (folder/"unified.csv").open() as f:
-                samples = guest(arm.read(f, refs, mode), rc.controls(), rc.TRIALS)
+                samples = guest(arm.read(f, refs, mode), module.controls(), module.TRIALS)
         return summarize(refs, samples)
     refs = cm.archive()
     if is_native:
@@ -124,7 +125,7 @@ def main():
     p.add_argument("--native", action="store_true")
     p.add_argument("--extended", action="store_true", help="post hoc check with three extra M2 controls")
     p.add_argument("--dir", type=Path)
-    p.add_argument("--mode", choices=("contest", "raw"), default="contest")
+    p.add_argument("--mode", choices=("contest", *DIRECT), default="contest")
     p.add_argument("--check", action="store_true")
     args = p.parse_args()
     if args.extended and (not args.native or args.mode != "contest"):

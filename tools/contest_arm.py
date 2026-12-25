@@ -11,6 +11,7 @@ from chain_native import csv_text
 import contest_common as cm
 import scan_common as sc
 import raw_common as rc
+import contest_native as plans4
 
 HEADER = list(c.BASE+("method", "phase")+c.INFO)+COUNTERS
 TEXT = {"suite", "case", "method", "phase", "inputs", "answer"}
@@ -150,13 +151,13 @@ def validate(r, ref, aux, names, oracle, mode="contest"):
     require(r["phase"] in c.PHASES and r["method"] in names, "unknown trial")
     # Dense can borrow the existing input when no right padding is needed.
     borrowed = r["method"] == "dense" and r["k"] % 16 == 0
-    empty = mode == "raw" and not r["nnz"] and r["method"] in rc.BLANK
+    empty = mode in plans4.DIRECT and not r["nnz"] and r["method"] in rc.BLANK
     require(r["arena_B"] > 0 and (empty or r["retained_B"] > 0) and r["work_B"] % 4 == 0
             and (borrowed or r["arena_B"] >= r["retained_B"]), "byte count")
     require(max(r[k] for k in ("taken", "flips", "model_mispredict")) <= r["bcc"] <= r["insns"]
             and r["arena_read_B"]+r["stack_read_B"]+r["work_read_B"]+r["dst_read_B"] <= r["read_B"]
             and r["arena_rmiss"]+r["work_rmiss"] <= r["l1_rmiss"], "counter consistency")
-    if mode == "raw":
+    if mode in plans4.DIRECT:
         rc.check_traffic(r)
         if r["method"] in c.NAMES and r["suite"] in c.SUITES:
             check_traffic(r, aux)
@@ -168,7 +169,7 @@ def validate(r, ref, aux, names, oracle, mode="contest"):
 
 
 def read(stream, refs, mode="contest"):
-    names = rc.raw.NAMES if mode == "raw" else c.NAMES if mode == "contest" else sc.names(mode, False)
+    names = plans4.names(mode, False)
     oracle = sc.read_controls() if mode == "scans" else None
     reader = csv.DictReader(stream)
     require(reader.fieldnames == HEADER, "unexpected columns")
@@ -198,8 +199,8 @@ def read(stream, refs, mode="contest"):
         plans = {k: (t["fresh"]["retained_B"], t["fresh"]["work_B"]) for k, t in trials.items()}
         if mode == "contest":
             cm.check_sizes(plans, expected[name], name)
-        elif mode == "raw":
-            rc.check_plan(plans, refs[name])
+        elif mode in plans4.DIRECT:
+            plans4.DIRECT[mode].check_plan(plans, refs[name])
             require(trials["words-8"]["fresh"]["work_read_B"] ==
                     trials["right-paired-8"]["fresh"]["work_read_B"], "octet read count")
         else:
@@ -254,17 +255,14 @@ def summarize(data, pairs, names=c.NAMES):
 
 
 def render(stream, mode="contest"):
-    if mode == "contest":
-        return summarize(read(stream, cm.archive()), cm.comparisons())
-    if mode == "raw":
-        return summarize(read(stream, rc.archive(), mode), rc.comparisons(), rc.raw.NAMES)
-    return summarize(read(stream, sc.archive(mode), mode), sc.comparisons(mode), sc.names(mode, False))
+    return summarize(read(stream, plans4.archive(mode), mode), plans4.comparisons(mode, False),
+                     plans4.names(mode, False))
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dir", type=Path)
-    p.add_argument("--mode", choices=("contest", "scans", "rebase", "raw"), default="contest")
+    p.add_argument("--mode", choices=plans4.SEEDS, default="contest")
     p.add_argument("--check", action="store_true")
     args = p.parse_args()
     folder = args.dir or sc.folder(args.mode)

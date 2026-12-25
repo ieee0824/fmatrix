@@ -27,7 +27,8 @@ def archive(write_extra=False):
 
 
 def cohort(s):
-    return s if s in {"heldout", "redesign", "mixed", "freshgraph", "revalue", "bursts", "rawedge"} else "known66"
+    return s if s in {"heldout", "redesign", "mixed", "freshgraph", "revalue", "bursts", "rawedge",
+                      "blends", "jointedge"} else "known66"
 
 
 def median_ratio(pairs):

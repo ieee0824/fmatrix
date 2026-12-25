@@ -32,7 +32,7 @@ def check_block(rows, job, names, prev, plans):
         require(r["probe_reps"] == probes and int(r["cpu_ns"]) > 0 and int(r["thread_ns"]) > 0,
                 "counter or probe missing")
         size = int(r["left_B"]), int(r["work_B"])
-        empty = r["mode"] == "raw" and job["case"] == "raw-empty" and r["method"] in rc.BLANK
+        empty = r["mode"] in bench.DIRECT and job["case"] == "raw-empty" and r["method"] in rc.BLANK
         require((size[0] > 0 or empty and size[0] == 0) and size[1] >= 0 and
                 plans.setdefault(r["method"], size) == size,
                 "inconsistent storage")
