@@ -15,6 +15,9 @@ func (need *sharePruneNeed) prepare(limit int, p sharePrice) {
 		if rate := p.point*t - p.reference; rate > 0 {
 			x = min(x, max(2, 1+p.opening(t)/rate))
 		}
+		if p.guard && t == 2 {
+			x = 11
+		}
 		need[t] = x
 	}
 }

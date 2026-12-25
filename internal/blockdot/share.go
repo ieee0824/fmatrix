@@ -19,6 +19,7 @@ const (
 	ShareOrderedTraffic
 	ShareBalanced // 7 times storage plus 2 times logical array traffic
 	ShareA32      // instruction model for the ARMv6 kernel
+	ShareGuarded  // minimize 7C+2A without increasing either cost within any class
 )
 
 // Share4 uses Cut4's dictionary and index arrays but different headers.
@@ -180,7 +181,7 @@ func TryLatticeShare4(src []int8, m, k int, rule ShareRule) *Share4 {
 // whole virtual rows just for the fixed-order boundary search.
 func TryPrunedShare4(src []int8, m, k int, rule ShareRule) *Share4 {
 	switch rule {
-	case Share256, ShareTraffic, ShareBalanced, ShareA32:
+	case Share256, ShareTraffic, ShareBalanced, ShareA32, ShareGuarded:
 		return packShare4(src, m, k, rule, false, true)
 	default:
 		return nil
@@ -188,7 +189,7 @@ func TryPrunedShare4(src []int8, m, k int, rule ShareRule) *Share4 {
 }
 
 func packShare4(src []int8, m, k int, rule ShareRule, lattice, prune bool) *Share4 {
-	if rule > ShareA32 || !cutShape(src, m, k) {
+	if rule > ShareGuarded || !cutShape(src, m, k) {
 		return nil
 	}
 	ptr, ids, headers := cutColumns(src, m, k)

@@ -168,7 +168,7 @@ func TestSharePacking(t *testing.T) {
 		}
 	})
 	if (*Share4)(nil).MulGo4(nil, nil, nil) != ErrShape || TryShare4(nil, 1, 0, Share256) != nil ||
-		TryShare4([]int8{1}, 1, 1, ShareA32+1) != nil {
+		TryShare4([]int8{1}, 1, 1, ShareGuarded+1) != nil {
 		t.Fatal("invalid plan")
 	}
 }

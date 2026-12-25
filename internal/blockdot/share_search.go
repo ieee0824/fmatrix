@@ -31,20 +31,24 @@ func shareMarginal(f int, t uint16) int {
 // are in halfwords, or a weighted sum of them.
 type sharePrice struct {
 	point, reference, fixed, minimum int
-	arm                              bool
+	arm, guard                       bool
 }
 
-func shareStorage() sharePrice      { return sharePrice{1, 1, 5, 15, false} }
-func shareAccess() sharePrice       { return sharePrice{3, 5, 5, 12, false} }
-func shareBalance() sharePrice      { return sharePrice{13, 17, 45, 12, false} }
-func shareInstructions() sharePrice { return sharePrice{73, 144, 0, 14, true} }
+func shareStorage() sharePrice { return sharePrice{point: 1, reference: 1, fixed: 5, minimum: 15} }
+func shareAccess() sharePrice  { return sharePrice{point: 3, reference: 5, fixed: 5, minimum: 12} }
+func shareBalance() sharePrice { return sharePrice{point: 13, reference: 17, fixed: 45, minimum: 12} }
+func shareInstructions() sharePrice {
+	return sharePrice{point: 73, reference: 144, minimum: 14, arm: true}
+}
 
 func (r ShareRule) price() sharePrice {
 	switch r {
 	case ShareTraffic, ShareOrderedTraffic:
 		return shareAccess()
-	case ShareBalanced:
-		return shareBalance()
+	case ShareBalanced, ShareGuarded:
+		p := shareBalance()
+		p.guard = r == ShareGuarded
+		return p
 	case ShareA32:
 		return shareInstructions()
 	}
@@ -70,6 +74,11 @@ func (p sharePrice) cannotShare(groups, limit int) bool {
 }
 
 func (p sharePrice) gain(f, t int) int64 {
+	// For 7C+2A, only t=2 with 8..10 users can increase either
+	// resource relative to direct. Eleven users tie on traffic.
+	if p.guard && t == 2 && f < 11 {
+		return 0
+	}
 	// Raising the direct price must never admit a singleton class.
 	if p.arm && p.point != 73 && (f < 2 || t < 2) {
 		return 0
@@ -78,6 +87,11 @@ func (p sharePrice) gain(f, t int) int64 {
 }
 
 func (p sharePrice) marginal(f, t int) int {
+	if p.guard && t == 2 && f == 11 {
+		// The previous discount was zero. Apply 9*11-71, not
+		// the unconstrained per-user increment of nine.
+		return int(p.gain(f, t))
+	}
 	if p.arm && p.point != 73 && f == 2 {
 		// The artificial discount for one user was clamped to zero.
 		// The second user therefore earns the entire positive discount.

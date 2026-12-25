@@ -161,9 +161,9 @@ func cutLattice(ptr, ids []int, groups, limit int) ([]int, int64) {
 }
 
 func shareLattice(ptr, ids []int, groups, limit int, price sharePrice) ([]int, int64) {
-	if price.arm {
-		// The proof relies on a concave class cost. Pair-unrolled loops
-		// have non-concave plateaus, so retain all candidate boundaries.
+	if price.arm || price.guard {
+		// Neither pair-unrolled costs nor the two-position guard
+		// preserve concavity. Retain all candidate boundaries.
 		return sharePlan(ptr, ids, groups, limit, price)
 	}
 	return latticePlan(ptr, ids, groups, limit, cutLatticePrice{price, false})
