@@ -63,6 +63,17 @@ var ScaleNames = [...]string{
 
 const ScaleGuestCount = 17
 
+var CutNames = [...]string{
+	"dense", "csr", "ones-or-csr", "words-8", "right-paired-8",
+	"gather-paired", "scan-both", "palette",
+	"modal-min", "modal-four", "flex-four", "flex-run",
+	"joint-mode", "joint-exact", "scale-pos", "scale-lut", "scale-gpr",
+	"cut-inc", "cut-4", "cut-16", "cut-64", "cut-256", "cut-dp64", "cut-dp256", "cut-sorted",
+	"base-8", "local-chain",
+}
+
+const CutGuestCount = 25
+
 var StateNames = [...]string{"joint-exact", "joint-state", "joint-auto"}
 
 type goJoint struct{ *blockdot.Joint4 }
@@ -120,6 +131,27 @@ func Prepare(name string, a []int8, m, k int) (Plan, error) {
 			return nil, err
 		}
 		return published{p}, nil
+	case "cut-inc", "cut-4", "cut-16", "cut-64", "cut-256", "cut-dp64", "cut-dp256", "cut-sorted":
+		var p *blockdot.Cut4
+		switch name {
+		case "cut-inc", "cut-sorted":
+			p = blockdot.TryOrderedCut4(a, m, k, name == "cut-sorted")
+		default:
+			limit := 256
+			switch name {
+			case "cut-4":
+				limit = 4
+			case "cut-16":
+				limit = 16
+			case "cut-64", "cut-dp64":
+				limit = 64
+			}
+			p = blockdot.TryCut4(a, m, k, limit, name == "cut-dp64" || name == "cut-dp256")
+		}
+		if p != nil {
+			return p, nil
+		}
+		return Prepare("csr", a, m, k)
 	case "scale-pos", "scale-lut", "scale-gpr":
 		rule := blockdot.ScalePositions
 		if name == "scale-lut" {

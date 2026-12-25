@@ -58,6 +58,8 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 		names = method4.JointNames[:]
 	} else if mode == "scale" {
 		names = method4.ScaleNames[:]
+	} else if mode == "cut" {
+		names = method4.CutNames[:]
 	}
 	for _, name := range names {
 		q, err := method4.Prepare(name, p.a, p.m, p.k)

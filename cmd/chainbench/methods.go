@@ -111,7 +111,7 @@ func blas(p *problem) trial {
 
 func methods(p *problem, mode string, accelerate bool) []trial {
 	dst := make([]int32, p.m*p.n)
-	if mode == "contest" || mode == "scans" || mode == "rebase" || mode == "raw" || mode == "joint" || mode == "scale" {
+	if mode == "contest" || mode == "scans" || mode == "rebase" || mode == "raw" || mode == "joint" || mode == "scale" || mode == "cut" {
 		return contestMethods(p, dst, mode)
 	}
 	if mode == "octets" || mode == "frames" || mode == "base8" {
