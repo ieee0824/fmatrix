@@ -11,6 +11,7 @@ type Report struct {
 	Components, Largest, Cycles, Exact, Rounds int
 	Tree, Priced, Assignment, Lower            int64
 	Original, Greedy, Cut, Forward             int64
+	BeforeRefine, AfterRefine                  int64
 }
 
 func (g *Graph) components() []Graph {
@@ -67,6 +68,8 @@ func (g *Graph) Optimize(rows [][]uint16, rounds, exactSize int) Report {
 			report.Greedy += d
 			report.Cut += d
 			report.Forward += d
+			report.BeforeRefine += d
+			report.AfterRefine += d
 			report.Exact++
 			continue
 		}
@@ -94,6 +97,14 @@ func (g *Graph) Optimize(rows [][]uint16, rounds, exactSize int) Report {
 		report.Cut += consider(m.join(match))
 		forward, _ := m.assignment(true)
 		report.Forward += consider(m.join(forward))
+		report.BeforeRefine += best.Reads
+		if lb < best.Reads && n > exactSize && rounds > 0 {
+			v, cost := m.refine(best, lb, 4*rounds)
+			if consider(v) > cost {
+				panic("roworder: inconsistent move delta")
+			}
+		}
+		report.AfterRefine += best.Reads
 		iters := rounds
 		if lb == best.Reads {
 			iters = 0

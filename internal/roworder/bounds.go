@@ -81,7 +81,7 @@ func (g *Graph) bound(upper int64, rounds int) Bound {
 		}
 		// A projected supergradient step. This affects search quality
 		// only. Validity follows from the tree bound at each trial.
-		step := max(int64(1), (upper*scale-dual)/norm)
+		step := max(int64(1), (upper*scale-dual)/norm/(1+int64(trial/4)))
 		for i := range n {
 			price[i] = max(0, min(int64(len(g.Groups[i].IDs))*scale, price[i]+step*(degree[i]-2)))
 		}

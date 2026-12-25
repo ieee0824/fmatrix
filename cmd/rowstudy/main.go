@@ -26,7 +26,7 @@ type output struct {
 }
 
 func main() {
-	rounds := flag.Int("rounds", 32, "rounds of degree pricing")
+	rounds := flag.Int("rounds", 96, "rounds of degree pricing")
 	size := flag.Int("exact", 14, "largest component for subset DP")
 	flag.Parse()
 	runtime.GOMAXPROCS(1)

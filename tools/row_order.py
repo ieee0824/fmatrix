@@ -18,7 +18,8 @@ NAMES = ("csr", "right-paired-8", "gather", "span", "replay", "fixed", "free")
 REPORT = probe.ROOT/"results"/"row-order"
 BUILD = probe.ROOT/"build"
 FIELDS = ("Components", "Largest", "Cycles", "Exact", "Rounds", "Tree",
-          "Priced", "Assignment", "Lower", "Original", "Greedy", "Cut", "Forward")
+          "Priced", "Assignment", "Lower", "Original", "Greedy", "Cut", "Forward",
+          "BeforeRefine", "AfterRefine")
 
 
 def visits(sets, plan):
