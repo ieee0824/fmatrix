@@ -188,6 +188,9 @@ python3 -B tools/armprobe/cell_report.py --check --verify-inputs
 | 32768 | [direct_entry.py](direct_entry.py) | 同じ3区間。先頭で2形式を選択。保持量、命令数、命令数に上限を設けた保持量を順に最適化 |
 | 65536 | [factors.py](factors.py) | 右4列。各行の積と、同じ係数対が現れる行集合から作った部分和の積を2形式で比較 |
 | 131072 | [gather.py](gather.py) | 右4列。上の4方式にA32で複数語をまとめて取り出して足す2方式を追加 |
+| 262144 | [contest.py](contest.py) | 右4列、85入力。左の準備と右の変換を含む積を別々に測定。共有、参照の圧縮、行差、係数の種類、位置の符号を含む16方式 |
+| 524288 | [scans.py](scans.py) | 右4列、90入力、13方式。連続する行の部分和を両方向にたどる方式と、位置の例外を符号内に入れる方式を検査 |
+| 1048576 | [rebase.py](rebase.py) | 右4列、4入力、5方式。内積を複数区画に分けたときの行差の復元を比較 |
 
 [離れた8件の検証](../../results/chain-rightmost/README.md)と入力の再生成では `python3 -B tools/armprobe/right_corpus.py --download` を事前に実行する。原ファイル4件を `build/rightmost-inputs` に置き、読み込む前にSHA-256を検査する。入力を使わない通常の `sh tools/armprobe/check.sh` には不要。
 
@@ -209,7 +212,7 @@ measure_at() {
         ln -s "$root/build/$f" "$work/$folder/build/$f"
     done
     case "$driver" in
-        rightmost|countdown|entry|direct_entry|factors|gather)
+        rightmost|countdown|entry|direct_entry|factors|gather|contest|scans|rebase)
             ln -s "$root/build/rightmost-inputs" "$work/$folder/build/rightmost-inputs" ;;
     esac
     (cd "$work/$folder" && python3 -B "tools/armprobe/$driver.py" "$@") >"$work/$folder/unified.csv"
@@ -234,6 +237,9 @@ measure_at d7fcde4 entry entry
 measure_at 0c15964 direct-entry direct_entry
 measure_at c796eb4 factors factors
 measure_at e8505fc gather gather
+measure_at fa58b31 contest contest --timeout 5400
+measure_at 39ec02d scans scans --timeout 5400
+measure_at 39ec02d rebase rebase --timeout 600
 sh tools/armprobe/check.sh --verify-inputs
 ```
 
