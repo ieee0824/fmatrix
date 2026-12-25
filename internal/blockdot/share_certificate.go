@@ -1,4 +1,4 @@
-//go:build chainbench
+//go:build armprobe || chainbench
 
 package blockdot
 
@@ -92,18 +92,6 @@ func newPricedColumns(src []int8, m, k int) *pricedColumns {
 	return s
 }
 
-func (s *pricedColumns) pack(price sharePrice) (*Share4, int64) {
-	for i, row := range s.sizes {
-		s.groups[i] = shareGroup{items: row.count}
-	}
-	ends, cost := sharePlan(s.ptr, s.ids, len(s.hdr), 256, price)
-	p := &Share4{table: Cut4{m: s.m, k: s.k}}
-	if !p.encode(s.ptr, s.ids, ends, s.hdr, s.groups, price) {
-		return nil, cost
-	}
-	return p, cost
-}
-
 func adjustedPrice(a int) sharePrice {
 	p := shareInstructions()
 	if a != 0 {
@@ -111,24 +99,6 @@ func adjustedPrice(a int) sharePrice {
 		p.point += a
 	}
 	return p
-}
-
-// All counts exclude the same caller and prologue. If a relaxed
-// optimum overflows the table we can still use its lower bound,
-// but it is not a candidate and gives us no encoded slope.
-func (s *pricedColumns) evaluation(a int) (*Share4, int64, int) {
-	p, cost := s.pack(adjustedPrice(a))
-	slope := 0
-	for _, r := range s.sizes {
-		correction, u := r.relax(a)
-		cost += int64(correction)
-		slope -= u
-	}
-	if p != nil {
-		slope += len(p.direct)
-	}
-	lower := min(s.direct, 16*int64(s.slots)+((cost+64+15)>>4))
-	return p, lower, slope
 }
 
 // Dual4 keeps an executable Share4 plan and a lower bound for the
@@ -143,46 +113,139 @@ type Dual4 struct {
 	Complete                           bool
 }
 
-func (d *Dual4) offer(p *Share4, rule ShareRule, a int) {
-	if p == nil {
-		return
-	}
-	steps := p.StepsA32()
-	footprint := func(q *Share4) int64 { return int64(q.Bytes()) + 4*int64(q.WorkLen4()) }
-	if d.Plan == nil || steps < d.Steps || steps == d.Steps && footprint(p) < footprint(d.Plan) {
-		d.Plan, d.Steps, d.Rule, d.Adjustment = p, steps, rule, a
-	}
+// A candidate only needs group counts. Delay allocating the actual
+// dictionary, references, headers and positions until the winner is known.
+type supportQuote struct {
+	ends               []int
+	cost, steps, bytes int64
+	direct, sets       int
+	price              sharePrice
 }
 
-// CertifyShare4 includes every member of PickShare4's menu. At most
-// eight further adjusted searches are needed to maximize the integer
-// lower bound on [0,128]. No right operand or measurements are used.
-func CertifyShare4(src []int8, m, k int) *Dual4 {
-	s := newPricedColumns(src, m, k)
-	if s == nil {
+type shareEstimator struct {
+	*pricedColumns
+	owner []int
+	nodes []cutClass
+}
+
+func (s *pricedColumns) estimator() *shareEstimator {
+	return &shareEstimator{s, make([]int, len(s.hdr)), make([]cutClass, len(s.hdr)+1)}
+}
+
+func (s *pricedColumns) unshared() supportQuote {
+	return supportQuote{steps: s.direct, bytes: 4*int64(s.slots) + 2*int64(len(s.ids)), direct: len(s.ids)}
+}
+
+// class.members is negated once the build charge has been paid. A class
+// covers every group with the same support in the current interval.
+func (s *shareEstimator) estimate(price sharePrice) supportQuote {
+	ends, cost := sharePruned(s.ptr, s.ids, len(s.hdr), 256, price)
+	if cost == int64(len(s.ids))*int64(price.point) {
+		q := s.unshared()
+		q.cost = cost
+		return q
+	}
+	clear(s.groups)
+	q := supportQuote{ends: ends, cost: cost, price: price,
+		steps: 16 * int64(s.slots), bytes: 4 * int64(s.slots)}
+	start := 0
+	for _, end := range ends {
+		w := cutWindow{owner: s.owner, nodes: s.nodes}
+		for j := start; j < end; j++ {
+			w.extend(s.ids[s.ptr[j]:s.ptr[j+1]], uint16(j-start+1))
+		}
+		for _, g := range s.ids[s.ptr[start]:s.ptr[end]] {
+			id := w.owner[g]
+			if id == 0 {
+				continue
+			}
+			w.owner[g] = 0
+			row, class := &s.groups[g], &w.nodes[id]
+			n, m := int(class.positions), class.members
+			if m > 0 {
+				if price.gain(m, n) <= 0 {
+					row.direct += n
+					continue
+				}
+				q.sets++
+				q.steps += int64(shareBuildA32(n))
+				q.bytes += 2 * int64(n+5)
+				class.members = -m
+			}
+			row.refs++
+		}
+		start = end
+	}
+	q.steps += 4
+	for _, row := range s.groups {
+		r, u := row.refs, row.direct
+		q.direct += u
+		q.steps += int64(9*r + 4*((r+2046)/2047) + (73*u+directRemainder(u))/16)
+		q.bytes += 2 * int64(u+r)
+	}
+	return q
+}
+
+func (s *pricedColumns) emit(q supportQuote) *Share4 {
+	for i, row := range s.sizes {
+		s.groups[i] = shareGroup{items: row.count}
+	}
+	p := &Share4{table: Cut4{m: s.m, k: s.k}}
+	if q.sets == 0 {
+		p.encodeDirect(s.ptr, s.ids, s.hdr, s.groups)
+	} else if !p.encode(s.ptr, s.ids, q.ends, s.hdr, s.groups, q.price) {
 		return nil
 	}
-	opt := &Dual4{Complete: true}
-	opt.offer(TryShare4(src, m, k, ShareDirect), ShareDirect, 0)
-	for _, rule := range []ShareRule{Share256, ShareTraffic, ShareBalanced} {
-		p, _ := s.pack(rule.price())
-		opt.offer(p, rule, 0)
+	if p.StepsA32() != q.steps || int64(p.Bytes())+4*int64(p.WorkLen4()) != q.bytes ||
+		len(p.direct) != q.direct || len(p.table.size) != q.sets {
+		panic("blockdot: selected schedule changed")
 	}
-	p, lo, _ := s.evaluation(0)
-	opt.offer(p, ShareA32, 0)
+	return p
+}
+
+func (s *shareEstimator) eval(a int) (supportQuote, int64, int) {
+	q := s.estimate(adjustedPrice(a))
+	cost, slope := q.cost, q.direct
+	for _, r := range s.sizes {
+		correction, u := r.relax(a)
+		cost += int64(correction)
+		slope -= u
+	}
+	lower := min(s.direct, 16*int64(s.slots)+((cost+64+15)>>4))
+	return q, lower, slope
+}
+
+// CertifyShare4 retains the five candidates of PickShare4. It searches
+// at most eight further prices to maximize the integer lower bound on
+// [0,128]. The slope is available even for an oversized dictionary.
+// Candidates with more than 65536 sets cannot become the winner.
+func CertifyShare4(src []int8, m, k int) *Dual4 {
+	cols := newPricedColumns(src, m, k)
+	if cols == nil {
+		return nil
+	}
+	s := cols.estimator()
+	best := s.unshared()
+	opt := &Dual4{Complete: true, Steps: best.steps, Rule: ShareDirect}
+	offer := func(q supportQuote, rule ShareRule, a int) {
+		if q.sets <= 65536 && (q.steps < best.steps || q.steps == best.steps && q.bytes < best.bytes) {
+			best, opt.Steps, opt.Rule, opt.Adjustment = q, q.steps, rule, a
+		}
+	}
+	for _, rule := range []ShareRule{Share256, ShareTraffic, ShareBalanced} {
+		offer(s.estimate(rule.price()), rule, 0)
+	}
+	p, lo, _ := s.eval(0)
+	offer(p, ShareA32, 0)
 	opt.Lower, opt.BaseLower, opt.BaseSteps, opt.Queries = lo, lo, opt.Steps, 1
 	left, right := 1, 128
 	for left <= right && opt.Lower < opt.Steps {
 		a := (left + right) / 2
-		q, l, slope := s.evaluation(a)
+		q, l, slope := s.eval(a)
 		opt.Queries++
-		opt.offer(q, ShareA32, a)
+		offer(q, ShareA32, a)
 		if l > opt.Lower {
 			opt.Lower, opt.LowerAt = l, a
-		}
-		if q == nil {
-			opt.Complete = opt.Lower == opt.Steps
-			break
 		}
 		if slope == 0 {
 			break
@@ -195,6 +258,10 @@ func CertifyShare4(src []int8, m, k int) *Dual4 {
 	}
 	if opt.Lower > opt.Steps {
 		panic("blockdot: invalid dual bound")
+	}
+	opt.Plan = s.emit(best)
+	if opt.Plan == nil {
+		return nil
 	}
 	return opt
 }
