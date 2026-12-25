@@ -67,6 +67,7 @@ func (q *Octets4) FrameCounts() (sections, quartets, active, doubles int) {
 		if n == 0 {
 			continue
 		}
+		n = q.unpackCount(n)
 		if q.mode >= Split12 {
 			n = 8*(n>>16) + (n & 65535)
 		}

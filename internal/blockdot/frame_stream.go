@@ -3,7 +3,7 @@
 package blockdot
 
 // Only the final, already sized coefficient streams are allocated.
-// With no savings the ordinary stream is already the right encoding.
+// Countdown modes still have to transform their counts with no savings.
 func prepareFrameStream(src []int8, m, k, mode int) (*Octets4, error) {
 	sizing := sparseEncoding{mode: mode}
 	p, err := allocateChain4(src, m, k, false, false, nil, &sizing)
@@ -12,7 +12,7 @@ func prepareFrameStream(src []int8, m, k, mode int) (*Octets4, error) {
 	}
 	if p.stride != 0 {
 		segments := len(p.desc) / p.m
-		if sizing.saved == 0 {
+		if sizing.saved == 0 && mode < Raw8 {
 			p.writeChain(src, segments)
 		} else {
 			p.writeFrameStream(src, segments, mode)
@@ -30,9 +30,14 @@ type frameBuffer struct {
 	mode           int
 	fast           []uint32
 	pending, after int
+	anchor         uint32
 }
 
 func (buf *frameBuffer) drain(threshold int) {
+	if buf.mode >= Raw8 {
+		buf.emitRaw(threshold == 1)
+		return
+	}
 	if buf.mode >= Split12 {
 		buf.emitOctets(threshold == 1)
 		return
@@ -74,7 +79,9 @@ func (a *Patch4) writeFrameStream(src []int8, segments, mode int) {
 					out.writeRight(part, out.rightMask(part))
 					continue
 				}
-				if mode >= Split12 {
+				if mode >= Raw8 {
+					a.desc[i*segments+h] = out.beginRaw(d)
+				} else if mode >= Split12 {
 					out.beginOctets(d)
 				}
 				out.gap(part, 0, width)
@@ -88,7 +95,9 @@ func (a *Patch4) writeFrameStream(src []int8, segments, mode int) {
 					ext[0] &^= rearrange
 					right = out.rightMask(part)
 				}
-				if mode >= Split12 {
+				if mode >= Raw8 {
+					ext[0] = out.beginRaw(ext[0])
+				} else if mode >= Split12 {
 					out.beginOctets(ext[0])
 				}
 				ext = ext[1:]

@@ -34,7 +34,7 @@ func TestOctetReadBounds(t *testing.T) {
 				}
 				want := oracle4(a, b, m, k)
 				dst := zipBounded(t, make([]int32, m*4))
-				for mode := Words4; mode <= RightPaired8; mode++ {
+				for mode := Words4; mode <= Walk8; mode++ {
 					q, err := PackOctets4(a, m, k, mode)
 					if err != nil {
 						t.Fatal(err)
@@ -78,7 +78,7 @@ func TestFrameTerminalQuartets(t *testing.T) {
 			}
 			dst := zipBounded(t, make([]int32, 4))
 			want := oracle4(a, b, 1, k)
-			for _, mode := range []int{FrameFour, FrameEight, Split12, Base8, Right8, Paired8, RightPaired8} {
+			for _, mode := range []int{FrameFour, FrameEight, Split12, Base8, Right8, Paired8, RightPaired8, Raw8, Walk8} {
 				q, err := PackOctets4(a, 1, k, mode)
 				if err != nil {
 					t.Fatal(err)
@@ -117,7 +117,7 @@ func TestRightTerminalAndMixed(t *testing.T) {
 			for _, tail := range []int{0, 7, 8, 15} {
 				a := pairsOfOctets(k, d, tail)
 				want := oracle4(a, b, 64, k)
-				for _, mode := range []int{Right8, Paired8, RightPaired8} {
+				for _, mode := range []int{Right8, Paired8, RightPaired8, Raw8, Walk8} {
 					q, err := PackOctets4(a, 64, k, mode)
 					if err != nil {
 						t.Fatal(err)

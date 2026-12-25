@@ -28,6 +28,12 @@ func octetBase8(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *u
 //go:noescape
 func octetPaired8(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int)
 
+//go:noescape
+func octetRaw8(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int)
+
+//go:noescape
+func octetWalk8(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int)
+
 func (q *Octets4) Ranges() (int, int, int, int) {
 	return q.p.DensePairs(), q.p.DenseSegments(), q.p.MixedSegments(), q.p.ExtraRanges()
 }
@@ -47,7 +53,7 @@ func (q *Octets4) Run(b []int8, w []uint32, dst []int32, fresh bool) bool {
 	}
 	functions := [...]func(b *uint32, dst *int32, desc, items *uint32, row *int8, extras *uint32, m, segments int){
 		streamSegments4, octetWords4, octetIndex16, octetIndex12, frameFour, frameEight,
-		octetSplit12, octetBase8, octetBase8, octetPaired8, octetPaired8,
+		octetSplit12, octetBase8, octetBase8, octetPaired8, octetPaired8, octetRaw8, octetWalk8,
 	}
 	functions[q.mode](&w[0], &dst[0], &p.desc[0], unsafe.SliceData(p.sparse),
 		unsafe.SliceData(p.dense), unsafe.SliceData(p.outside), p.m, len(p.desc)/p.m)

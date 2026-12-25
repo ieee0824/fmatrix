@@ -147,6 +147,7 @@ func (q *Octets4) OctetCounts() (sections, octets, prefix, only int) {
 			continue
 		}
 		sections++
+		n = q.unpackCount(n)
 		if q.mode >= Split12 && n>>16 > 0 {
 			prefix++
 			if n&65535 == 0 {
