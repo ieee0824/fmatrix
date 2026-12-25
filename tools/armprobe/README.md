@@ -187,6 +187,7 @@ python3 -B tools/armprobe/cell_report.py --check --verify-inputs
 | 16384 | [entry.py](entry.py) | 同じ3区間。端数を扱う命令列の途中へ直接入る2方式。着地点を計測 |
 | 32768 | [direct_entry.py](direct_entry.py) | 同じ3区間。先頭で2形式を選択。保持量、命令数、命令数に上限を設けた保持量を順に最適化 |
 | 65536 | [factors.py](factors.py) | 右4列。各行の積と、同じ係数対が現れる行集合から作った部分和の積を2形式で比較 |
+| 131072 | [gather.py](gather.py) | 右4列。上の4方式にA32で複数語をまとめて取り出して足す2方式を追加 |
 
 [離れた8件の検証](../../results/chain-rightmost/README.md)と入力の再生成では `python3 -B tools/armprobe/right_corpus.py --download` を事前に実行する。原ファイル4件を `build/rightmost-inputs` に置き、読み込む前にSHA-256を検査する。入力を使わない通常の `sh tools/armprobe/check.sh` には不要。
 
@@ -208,7 +209,7 @@ measure_at() {
         ln -s "$root/build/$f" "$work/$folder/build/$f"
     done
     case "$driver" in
-        rightmost|countdown|entry|direct_entry|factors)
+        rightmost|countdown|entry|direct_entry|factors|gather)
             ln -s "$root/build/rightmost-inputs" "$work/$folder/build/rightmost-inputs" ;;
     esac
     (cd "$work/$folder" && python3 -B "tools/armprobe/$driver.py" "$@") >"$work/$folder/unified.csv"
@@ -232,6 +233,7 @@ measure_at 2f21968 countdown countdown
 measure_at d7fcde4 entry entry
 measure_at 0c15964 direct-entry direct_entry
 measure_at c796eb4 factors factors
+measure_at e8505fc gather gather
 sh tools/armprobe/check.sh --verify-inputs
 ```
 

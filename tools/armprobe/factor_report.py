@@ -50,7 +50,7 @@ def validate(r, ref):
                 "unexpected dense interval")
         require(all(str(r[k]) == ref[k] for k in
                     ("records", "sections", "octets", "classes", "references", "end_words")), "classes")
-        compact = name == "factor-paired"
+        compact = name in ("factor-paired", "gather-paired")
         h, g = r["octets"], int(ref["groups"])
         v = r["records"]
         require(0 < d <= v <= int(ref["original_pairs"]) <= r["nnz"] and
@@ -71,7 +71,7 @@ def validate(r, ref):
     r.update(f.o.h.counts(r))
 
 
-def read(stream, verify=False, folder=DEFAULT):
+def read(stream, verify=False, folder=DEFAULT, study=f):
     data = defaultdict(lambda: defaultdict(dict))
     refs = references(verify, folder)
     reader = csv.DictReader(stream)
@@ -84,7 +84,7 @@ def read(stream, verify=False, folder=DEFAULT):
                 row[k] = int(row[k])
             key = row["suite"], row["case"]
             name, phase = row["method"], row["phase"]
-            require(key in refs and name in f.NAMES and phase in f.PHASES, "unknown trial")
+            require(key in refs and name in study.NAMES and phase in f.PHASES, "unknown trial")
             validate(row, refs[key])
             phases = data[key][name]
             require(phase not in phases, "duplicate trial")
@@ -93,20 +93,23 @@ def read(stream, verify=False, folder=DEFAULT):
             phases[phase] = row
         except ValueError as err:
             raise ValueError(f"line {line}: {err}") from err
-    require(data.keys() == refs.keys() and all(set(trials) == set(f.NAMES) and
+    require(data.keys() == refs.keys() and all(set(trials) == set(study.NAMES) and
             all(set(p) == set(f.PHASES) for p in trials.values()) for trials in data.values()), "incomplete")
     for key, trials in data.items():
         for phase in ("fresh", "core"):
-            w, p, x, y = (trials[name][phase] for name in f.NAMES)
-            for raw, paired in ((w, p), (x, y)):
+            for i in range(0, len(study.NAMES), 2):
+                raw, paired = (trials[name][phase] for name in study.NAMES[i:i+2])
                 cd.difference(key, phase, paired, raw, old.predicted(paired))
+            for a, b in zip(study.NAMES[2:4], study.NAMES[4:]):
+                x, y = trials[a][phase], trials[b][phase]
+                require(all(x[k] == y[k] for k in f.INFO+("work_read_B",)), "gather operands changed")
     return data
 
 
-def render(stream, verify=False, folder=DEFAULT):
-    data = read(stream, verify, folder)
-    pairs = [(f.NAMES[a], f.NAMES[b]) for a, b in COMPARISONS]
-    files = base.summarize(data, f, FIELDS, pairs, lambda r: {
+def render(stream, verify=False, folder=DEFAULT, study=f, comparisons=COMPARISONS):
+    data = read(stream, verify, folder, study)
+    pairs = [(study.NAMES[a], study.NAMES[b]) for a, b in comparisons]
+    files = base.summarize(data, study, FIELDS, pairs, lambda r: {
         "left_work_B": r["retained_B"]+r["work_B"],
         "pair_visits": r["records"]+r["dense_pairs"],
         "partial_reads": r["references"]})
