@@ -76,6 +76,11 @@ func checkShareStream(t *testing.T, p *Share4, a []int8, rule ShareRule) {
 
 func checkSharePriceStream(t *testing.T, p *Share4, a []int8, price sharePrice) {
 	t.Helper()
+	checkShareTerms(t, p, a, func(f, n int) bool { return price.gain(f, n) > 0 })
+}
+
+func checkShareTerms(t *testing.T, p *Share4, a []int8, eligible func(int, int) bool) {
+	t.Helper()
 	q := &p.table
 	got := make([]int8, len(a))
 	uses := make([]int, len(q.size))
@@ -115,7 +120,7 @@ func checkSharePriceStream(t *testing.T, p *Share4, a []int8, price sharePrice) 
 		}
 	}
 	for i, n := range q.size {
-		if price.gain(uses[i], int(n)) <= 0 || n > 256 {
+		if !eligible(uses[i], int(n)) || n > 256 {
 			t.Fatal("unprofitable entry", i, n, uses[i])
 		}
 	}
