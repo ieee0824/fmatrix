@@ -76,7 +76,16 @@ func sharePositions(dst []uint16, pool []cutNode, node int) {
 	}
 }
 
+// A selector may turn a whole terminal class into direct entries by
+// setting its negative slot count to zero. It sees the same traversal
+// in both passes. Nil uses the original uniform price.
+type shareDecisions func(block int, pool []cutNode, path, active []int)
+
 func (p *Share4) encode(ptr, ids, ends []int, src []uint32, groups []shareGroup, price sharePrice) bool {
+	return p.encodeSelected(ptr, ids, ends, src, groups, price, nil)
+}
+
+func (p *Share4) encodeSelected(ptr, ids, ends []int, src []uint32, groups []shareGroup, price sharePrice, choose shareDecisions) bool {
 	peak, start := 0, 0
 	for _, end := range ends {
 		peak = max(peak, ptr[end]-ptr[start])
@@ -95,12 +104,15 @@ func (p *Share4) encode(ptr, ids, ends []int, src []uint32, groups []shareGroup,
 			p.allocate(src, groups, d, terms)
 		}
 		start, d, terms = 0, 0, 0
-		for _, end := range ends {
+		for block, end := range ends {
 			active = cutPaths(pool, path, active, ptr, ids, start, end)
 			// Negative slots count occurrences. The trie is complete:
 			// no further edges are needed before the next cut.
 			for _, g := range active {
 				pool[path[g]].slot--
+			}
+			if choose != nil {
+				choose(block, pool, path, active)
 			}
 			for _, g := range active {
 				node := path[g]
@@ -108,7 +120,7 @@ func (p *Share4) encode(ptr, ids, ends []int, src []uint32, groups []shareGroup,
 				x := &pool[node]
 				n := x.terms
 				s := &groups[g]
-				if x.slot < 0 && price.gain(-x.slot, n) <= 0 {
+				if x.slot == 0 || (choose == nil && x.slot < 0 && price.gain(-x.slot, n) <= 0) {
 					if pass == 1 {
 						sharePositions(p.direct[s.direct:s.direct+n], pool, node)
 					}
