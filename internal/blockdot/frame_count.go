@@ -59,6 +59,8 @@ func countFrameGroups(mask *slotMask, ranges []rowspan.Run, width int) int {
 // Static dispatch keeps the mask and the range solver on the stack.
 func (s *sparseEncoding) measure(mask *slotMask, ranges []rowspan.Run, width, n int) (uint32, int, int) {
 	switch s.mode {
+	case DirectAll, DirectLocal, DirectBudget:
+		return s.directLength(mask, ranges, width, n)
 	case Raw8, Walk8:
 		tag, _, c := splitLength(mask, ranges, width, n)
 		return tag, 2 * c, c

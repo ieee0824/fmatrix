@@ -122,6 +122,23 @@ func (buf *frameBuffer) writeRight(row []int8, m *slotMask) {
 	if len(w.fast) != 0 {
 		panic("blockdot: short prefix size")
 	}
+	if buf.mode >= DirectAll {
+		// Once all anchors are known, difference them from the back.
+		for i := len(buf.fast) - 6; i > 0; i -= 6 {
+			buf.fast[i] -= buf.fast[i-6] & 0xfff00000
+		}
+		buf.fast = nil
+		for i, b := range m[:(width+31)/32] {
+			for ; b != 0; b &= b - 1 {
+				buf.out[0] = slotRecord(row, uint32(32*i+bits.TrailingZeros32(b)))
+				buf.out = buf.out[1:]
+			}
+		}
+		if len(buf.out) != buf.after {
+			panic("blockdot: regrouped suffix size")
+		}
+		return
+	}
 	buf.fast = nil
 	var spare [8]uint32
 	n := 0

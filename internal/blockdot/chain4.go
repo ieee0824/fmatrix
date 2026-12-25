@@ -35,6 +35,8 @@ func packChain4(src []int8, m, k int, refine, space bool, order *cellOrder) (*Pa
 type sparseEncoding struct {
 	mode          int
 	saved, groups int
+	credit        int
+	quota         [2]int
 }
 
 // Keep the allocation step independent of emission.
@@ -127,6 +129,7 @@ func allocateChain4(src []int8, m, k int, refine, space bool, order *cellOrder, 
 		sparse -= saved
 	}
 	if encoding != nil {
+		encoding.finish()
 		sparse -= encoding.saved
 	}
 	a.sparse = make([]uint32, sparse)

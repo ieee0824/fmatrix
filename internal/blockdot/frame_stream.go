@@ -15,7 +15,7 @@ func prepareFrameStream(src []int8, m, k, mode int) (*Octets4, error) {
 		if sizing.saved == 0 && mode < Raw8 {
 			p.writeChain(src, segments)
 		} else {
-			p.writeFrameStream(src, segments, mode)
+			p.writeFrameStream(src, segments, &sizing)
 		}
 	}
 	return &Octets4{p: p, mode: mode, records: len(p.sparse) + sizing.saved, groups: sizing.groups}, nil
@@ -60,7 +60,30 @@ func (buf *frameBuffer) gap(row []int8, first, end int) {
 	}
 }
 
-func (a *Patch4) writeFrameStream(src []int8, segments, mode int) {
+// Consume sizing hints only while writing the stream. An active
+// reverse mask is used only where it increases the prefix count.
+func (buf *frameBuffer) startSplit(sizing *sparseEncoding, word *uint32, row []int8) *slotMask {
+	if buf.mode < Split12 {
+		return nil
+	}
+	if buf.mode >= DirectAll {
+		*word = sizing.choose(*word)
+	}
+	var right *slotMask
+	if *word&rearrange != 0 {
+		*word &^= rearrange
+		right = buf.rightMask(row)
+	}
+	if buf.mode >= Raw8 {
+		*word = buf.beginRaw(*word)
+	} else {
+		buf.beginOctets(*word)
+	}
+	return right
+}
+
+func (a *Patch4) writeFrameStream(src []int8, segments int, sizing *sparseEncoding) {
+	mode := sizing.mode
 	out := frameBuffer{out: a.sparse, mode: mode}
 	ext, dense := a.outside, a.dense
 	for i := range a.m {
@@ -72,34 +95,18 @@ func (a *Patch4) writeFrameStream(src []int8, segments, mode int) {
 			part, _ := a.segment(row, h)
 			width := naturalSlots(len(part))
 			if d&denseFlag == 0 {
-				if d&rearrange != 0 {
-					d &^= rearrange
-					a.desc[i*segments+h] = d
-					out.beginOctets(d)
-					out.writeRight(part, out.rightMask(part))
-					continue
+				if right := out.startSplit(sizing, &a.desc[i*segments+h], part); right != nil {
+					out.writeRight(part, right)
+				} else {
+					out.gap(part, 0, width)
+					out.drain(1)
 				}
-				if mode >= Raw8 {
-					a.desc[i*segments+h] = out.beginRaw(d)
-				} else if mode >= Split12 {
-					out.beginOctets(d)
-				}
-				out.gap(part, 0, width)
-				out.drain(1)
 				continue
 			}
 			mixed := d&mixedFlag != 0
 			var right *slotMask
 			if mixed {
-				if ext[0]&rearrange != 0 {
-					ext[0] &^= rearrange
-					right = out.rightMask(part)
-				}
-				if mode >= Raw8 {
-					ext[0] = out.beginRaw(ext[0])
-				} else if mode >= Split12 {
-					out.beginOctets(ext[0])
-				}
+				right = out.startSplit(sizing, &ext[0], part)
 				ext = ext[1:]
 			}
 			prev, first := 0, int((d&positionMask)>>16)
@@ -128,7 +135,7 @@ func (a *Patch4) writeFrameStream(src []int8, segments, mode int) {
 			}
 		}
 	}
-	if len(out.out)+out.used+len(ext)+len(dense) != 0 {
+	if len(out.out)+out.used+len(ext)+len(dense)+sizing.quota[0]+sizing.quota[1] != 0 {
 		panic("blockdot: unfinished frame stream")
 	}
 }

@@ -23,6 +23,9 @@ func countdown(groups, loose int) uint32 {
 // Convert the bounded descriptors back to the former split for
 // bookkeeping. The product never needs this conversion.
 func (q *Octets4) unpackCount(tag int) int {
+	if q.mode >= DirectAll {
+		return directSplit(tag)
+	}
 	if q.mode == JumpWords || q.mode == JumpWalk {
 		return entrySplit(tag, q.mode == JumpWords)
 	}
@@ -37,6 +40,9 @@ func (buf *frameBuffer) beginRaw(split uint32) uint32 {
 	buf.fast, buf.out = buf.out[:6*g], buf.out[6*g:]
 	buf.after = len(buf.out) - n
 	buf.anchor = 0
+	if buf.mode >= DirectAll {
+		return directCode(g, n)
+	}
 	return countdown(g, n)
 }
 
@@ -45,11 +51,20 @@ func (buf *frameBuffer) beginRaw(split uint32) uint32 {
 // seven displacements are still independent of one another.
 func (buf *frameBuffer) emitRaw(final bool) {
 	src := buf.input[:buf.used]
+	if buf.mode >= DirectAll && len(buf.fast) == 0 {
+		copy(buf.out[:len(src)], src)
+		buf.out = buf.out[len(src):]
+		buf.used = 0
+		if final && len(buf.out) != buf.after {
+			panic("blockdot: direct suffix size")
+		}
+		return
+	}
 	for len(src) >= 8 {
 		if canBase(src[0]>>20, src[1]>>20, src[3]>>20, src[7]>>20) {
 			dst := buf.fast
 			buf.fast = putShort(dst, src, buf.mode)
-			if buf.mode == Walk8 {
+			if buf.mode == Walk8 || buf.mode >= DirectAll {
 				next := src[0] & 0xfff00000
 				dst[0] -= buf.anchor
 				buf.anchor = next
