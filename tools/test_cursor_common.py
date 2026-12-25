@@ -3,6 +3,7 @@ import unittest
 
 import contest_native as runner
 import cursor_common as cu
+import cursor_report as cr
 import price_common as pc
 import guard_common as gd
 
@@ -35,6 +36,28 @@ class CursorTests(unittest.TestCase):
             for field in result:
                 with self.subTest(field=field), self.assertRaises(ValueError):
                     pc.check_counters(row | {field: row[field]+1}, result)
+
+    def test_selection_and_adapter(self):
+        def predicted(r, adapter):
+            plans = {}
+            for m in cu.cursor.NAMES:
+                fresh = dict.fromkeys(("retained_B", "work_B", "dst_read_B", "dst_write_B", "work_read_B"), 0)
+                if m in cu.MATCHED:
+                    fresh.update(cu.counters(r, m, adapter))
+                else:
+                    fresh.update(dict.fromkeys(cr.FIELDS, 1))
+                plans[m] = {"fresh": fresh | {"method": m, "case": r["case"]}}
+            return plans
+
+        for r in self.refs.values():
+            new, old = predicted(r, False), predicted(r, True)
+            cr.verify_adapter(new, old)
+            out = cr.inspect(r, new)
+            self.assertLessEqual(out["selected_insns"], out["merge_insns"])
+            self.assertLessEqual(out["selected_B"], out["merge_B"])
+            old["cursor-reg"]["fresh"]["insns"] -= 1
+            with self.assertRaises(ValueError):
+                cr.verify_adapter(new, old)
 
     def test_limits(self):
         for r in self.refs.values():
