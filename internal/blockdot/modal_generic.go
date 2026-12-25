@@ -1,4 +1,4 @@
-//go:build chainbench || armprobe
+//go:build (chainbench || armprobe) && (purego || !((arm64 && chainbench) || (arm && arm.6 && armprobe)))
 
 package blockdot
 
