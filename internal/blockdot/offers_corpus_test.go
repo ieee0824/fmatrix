@@ -21,7 +21,7 @@ func offerRecord(t *testing.T, p *Share4, a []int8) {
 // names for mixed prices are resolved using the earlier receipts.
 func TestOffersArchive(t *testing.T) {
 	visitSupportInputs(t, "FMATRIX_OFFER_MANIFEST", 41, func(name string, a []int8, m, k int, buf []byte) {
-		priceArchiveRow(t, name, a, m, k, false)
+		priceArchiveRow(t, name, a, m, k, regularArchive)
 		testRowInputs(t, name, a, m, k, buf)
 		ptr, ids, headers := cutColumns(a, m, k)
 		path := newBudgetPath(ptr, ids, len(headers))

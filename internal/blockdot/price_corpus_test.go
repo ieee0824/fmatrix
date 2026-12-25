@@ -93,7 +93,15 @@ func groupResidue(n int) int {
 	return v
 }
 
-func priceArchiveRow(t *testing.T, name string, a []int8, m, k int, guard bool) {
+type archiveStudy int
+
+const (
+	regularArchive archiveStudy = iota
+	guardArchive
+	cursorArchive
+)
+
+func priceArchiveRow(t *testing.T, name string, a []int8, m, k int, study archiveStudy) {
 	t.Helper()
 	cols, groups := maskColumns(a, m, k)
 	counts := make([]int, groups)
@@ -118,7 +126,7 @@ func priceArchiveRow(t *testing.T, name string, a []int8, m, k int, guard bool) 
 	}
 	exact := priceOptima(cols, groups, 73)
 	rules := []ShareRule{ShareDirect, Share256, ShareTraffic, ShareBalanced, ShareA32}
-	if guard {
+	if study == guardArchive {
 		rules = append(rules, ShareGuarded)
 	}
 	var plans []*Share4
@@ -186,11 +194,32 @@ func priceArchiveRow(t *testing.T, name string, a []int8, m, k int, guard bool) 
 		t.Fatal(name, "menu")
 	}
 	fmt.Printf(",%d", winner)
-	if guard {
+	if study != regularArchive {
 		actual, choice = PickPrunedShare4(a, m, k)
 		if !reflect.DeepEqual(actual, plans[winner]) || choice != rules[winner] {
 			t.Fatal(name, "pruned menu")
 		}
+	}
+	if study == cursorArchive {
+		for _, p := range []*Share4{plans[0], actual} {
+			large, mixed := 0, 0
+			for _, h := range p.table.headers {
+				u, r := (h>>8)&4095, (h>>20)&2047
+				if u >= 256 {
+					large++
+				}
+				if u != 0 && r != 0 {
+					mixed++
+				}
+			}
+			fmt.Printf(",%d,%d", large, mixed)
+			c := NewCursor4(p)
+			if p.Bytes() != c.Bytes() || p.WorkLen4() != c.WorkLen4() {
+				t.Fatal(name, "different cursor size")
+			}
+		}
+	}
+	if study == guardArchive {
 		next := best(0, 5, 4)
 		actual, choice = PickGuardedShare4(a, m, k)
 		if !reflect.DeepEqual(actual, plans[next]) || choice != rules[next] {
@@ -201,15 +230,21 @@ func priceArchiveRow(t *testing.T, name string, a []int8, m, k int, guard bool) 
 	fmt.Println()
 }
 
+func TestCursorArchive(t *testing.T) {
+	visitSupportInputs(t, "FMATRIX_CURSOR_MANIFEST", 24, func(name string, a []int8, m, k int, _ []byte) {
+		priceArchiveRow(t, name, a, m, k, cursorArchive)
+	})
+}
+
 func TestGuardArchive(t *testing.T) {
 	visitSupportInputs(t, "FMATRIX_GUARD_MANIFEST", 31, func(name string, a []int8, m, k int, _ []byte) {
-		priceArchiveRow(t, name, a, m, k, true)
+		priceArchiveRow(t, name, a, m, k, guardArchive)
 	})
 }
 
 func TestPriceArchive(t *testing.T) {
 	visitPriceInputs(t, "FMATRIX_PRICE_MANIFEST", func(name string, a []int8, m, k int, buf []byte) {
-		priceArchiveRow(t, name, a, m, k, false)
+		priceArchiveRow(t, name, a, m, k, regularArchive)
 	})
 }
 
