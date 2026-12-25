@@ -14,6 +14,7 @@ import single
 
 BASE = ("dense", "csr", "words-8", "right-paired-8")
 HOST = BASE+("local-chain", "csr3")
+EXTENDED = HOST+("base-8", "paired-8", "walk-8")
 TRIALS = ("gather-paired", "partial", "refpack", "route-compact",
           "palette", "palette-direct", "spacing-min")
 
@@ -49,14 +50,14 @@ def compare(method, base, prices, time, blocks=None):
     return r
 
 
-def native(cases):
+def native(cases, base=HOST):
     for name, blocks in sorted(cases.items()):
         plans = blocks[0][0, 0]
         size = {k: int(r["work_B"])+int(r["left_B"]) for k, r in plans.items()}
         time = {k: median(single.pair_time(w, i, k) for w in blocks
                           for i in range(len(w)//2)) for k in plans}
         for method in TRIALS:
-            yield name, compare(method, HOST, size, time, blocks)
+            yield name, compare(method, base, size, time, blocks)
 
 
 def guest(cases):
@@ -95,24 +96,30 @@ def summarize(refs, samples):
     return {"budget.csv": csv_text(rows), "budget-groups.csv": csv_text(totals)}
 
 
-def render(folder, is_native):
+def render(folder, is_native, extended=False):
     refs = cm.archive()
     if is_native:
-        samples = native(host.load(folder, refs))
+        samples = native(host.load(folder, refs), EXTENDED if extended else HOST)
     else:
         with (folder/"unified.csv").open() as f:
             samples = guest(arm.read(f, refs))
-    return summarize(refs, samples)
+    files = summarize(refs, samples)
+    if extended:
+        return {k.replace("budget", "extended"): v for k,v in files.items()}
+    return files
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--native", action="store_true")
+    p.add_argument("--extended", action="store_true", help="post hoc check with three extra M2 controls")
     p.add_argument("--dir", type=Path)
     p.add_argument("--check", action="store_true")
     args = p.parse_args()
+    if args.extended and not args.native:
+        p.error("--extended requires --native")
     folder = args.dir or (cm.HOST if args.native else cm.ARM)
-    for key, text in render(folder, args.native).items():
+    for key, text in render(folder, args.native, args.extended).items():
         path = folder/key
         if args.check:
             require(path.read_text() == text, "differs: "+str(path))
