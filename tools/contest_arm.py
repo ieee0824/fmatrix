@@ -163,8 +163,10 @@ def validate(r, ref, aux, names, oracle, mode="contest"):
         pruning.check_traffic(r, ref)
     elif mode == "lattice":
         lc.check_traffic(r, ref)
-    elif mode in ("cut", "share", "price") and r["method"].startswith("cut-"):
+    elif mode in ("cut", "share", "price", "offers") and r["method"].startswith("cut-"):
         plans4.DIRECT["cut"].check_traffic(r, ref)
+    elif mode == "offers" and r["method"].startswith(("share-", "prune-", "row-", "cap-")):
+        plans4.DIRECT[mode].check_traffic(r, ref)
     elif mode in ("share", "price") and r["method"].startswith("share-"):
         plans4.DIRECT[mode].check_traffic(r, ref)
     elif mode in plans4.DIRECT or mode == "state":
