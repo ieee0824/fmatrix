@@ -3,6 +3,7 @@
 package blockdot
 
 import (
+	"math"
 	"slices"
 	"unsafe"
 )
@@ -158,38 +159,44 @@ func partialRemainders(unshared []incidenceClass, m int) []incidenceClass {
 	return out
 }
 
-// PackPartialDict4 minimizes a transfer proxy over fixed incidence
-// classes, then enforces a non-increasing retained-plus-work byte cap.
-// A negative decision reuses the original row-local plan. The cap is
-// for a prepared product; it does not constrain temporary planning space.
-func PackPartialDict4(a []int8, m, k int) (*PartialDict4, error) {
-	if m > 1<<16 || k%4 != 0 {
-		return nil, ErrShape
-	}
+func partialDirect(a []int8, m, k int) (*PartialDict4, error) {
 	base, err := PackOctets4(a, m, k, RightPaired8)
 	if err != nil {
 		return nil, err
 	}
-	original := &PartialDict4{m: m, k: k, local: base}
-	if m == 1 || base.p.stride == 0 {
-		return original, nil
+	return &PartialDict4{m: m, k: k, local: base}, nil
+}
+
+// PackPartialDict4 minimizes a transfer proxy over fixed incidence
+// classes, then enforces a non-increasing retained-plus-work byte cap.
+// The cap is for a prepared product, not temporary planning space.
+func PackPartialDict4(a []int8, m, k int) (*PartialDict4, error) {
+	if !validShared(a, m, k) || !panelShape(m, k) || m > 1<<16 || k%4 != 0 || m > (math.MaxInt/4-k-1)/(k+32) {
+		return nil, ErrShape
+	}
+	if m == 1 {
+		return partialDirect(a, m, k)
 	}
 	cs, err := findIncidences(a, m, k)
 	if err != nil {
-		return original, nil
-	} // the incidence table outgrew 16-bit IDs
+		// The incidence table outgrew its 16-bit ID space.
+		return partialDirect(a, m, k)
+	}
 	chosen, _ := selectPartial(cs, m, partialLimit)
 	if chosen == nil {
-		return original, nil
+		return partialDirect(a, m, k)
 	}
-	var local, dict []incidenceClass
+
+	// Stable for dictionary IDs. Local slots will be sorted per row.
+	originalPairs, d := 0, 0
 	for i, c := range cs {
+		originalPairs += len(c.rows) * len(c.slots)
 		if chosen[i] {
-			dict = append(dict, c)
-		} else {
-			local = append(local, c)
+			cs[d], cs[i] = cs[i], cs[d]
+			d++
 		}
 	}
+	dict, local := cs[:d], cs[d:]
 	q := &PartialDict4{m: m, k: k}
 	q.schedule(dict)
 	pack := Factors4{k: k}
@@ -199,8 +206,19 @@ func PackPartialDict4(a []int8, m, k int) (*PartialDict4, error) {
 		pack.pack(a, partialRemainders(local, m), RightPaired8)
 		q.local = pack.parts
 	}
-	if q.Bytes()+4*q.WorkLen4() > base.Bytes()+4*base.WorkLen4() {
-		return original, nil
+
+	// Even dense runs store two bytes per occupied pair. Descriptors
+	// cost four bytes per row and segment. If this lower bound suffices,
+	// avoid constructing a second packed matrix just to price the cap.
+	segments := (k/2 + sliceSlots - 1) / sliceSlots
+	lower := 4*m*segments + 2*originalPairs
+	needed := q.Bytes() + 16*d // both candidates have the same right table
+	if needed <= lower {
+		return q, nil
+	}
+	baseline, err := partialDirect(a, m, k)
+	if err != nil || needed > baseline.Bytes() {
+		return baseline, err
 	}
 	return q, nil
 }
