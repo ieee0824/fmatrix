@@ -17,3 +17,5 @@ func (q *Factors4) Run(b []int8, w []uint32, dst []int32, fresh bool) bool {
 	q.restore(dst, tmp)
 	return true
 }
+
+func (q *Factors4) OctetCounts() (int, int, int, int) { return q.parts.OctetCounts() }
