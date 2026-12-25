@@ -24,9 +24,7 @@ PAIRS = (("right-paired-8", "csr"), ("right-paired-8", "dense"), ("csr3", "csr")
           "bag-sorted", "bag-runs"))+(("bag-runs", "bag-sorted"), ("share-256", "share-direct"))
 
 
-def keys(mode, refs):
-    names = set(bench.names(mode))
-    included = [(a, b) for a, b in PAIRS if a in names and b in names]
+def unique(refs):
     seen = {}
     for name, r in sorted(refs.items()):
         problem = tuple(str(r[k]) for k in DATA)
@@ -35,6 +33,13 @@ def keys(mode, refs):
                     "unplanned within-study duplicate")
             continue
         seen[problem] = name
+        yield problem, name
+
+
+def keys(mode, refs):
+    names = set(bench.names(mode))
+    included = [(a, b) for a, b in PAIRS if a in names and b in names]
+    for problem, name in unique(refs):
         for a, b in included:
             yield (a, b)+problem, name
 
