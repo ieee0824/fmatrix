@@ -204,8 +204,9 @@ python3 -B tools/armprobe/cell_report.py --check --verify-inputs
 | 2147483648 | [bag.py](bag.py)、[bagdelta.py](bagdelta.py) | 50入力と端数10入力、各13方式。行内の係数順をそろえて共有 |
 | 2147483650 | [mixbag.py](mixbag.py) | 60入力、15方式。部分和を使う項をグループごとに選択 |
 | 2147483652 | [guard.py](guard.py) | 31入力、14方式。共有によって直接読む場合より容量や読み書きが増えるのを防ぐ |
+| 2147483656 | [cursor.py](cursor.py) | 24入力、10方式。16ビット列の1本化と見出しの減算カウンタを分ける |
 
-識別子は最下位ビットだけを除外し、残りの値全体で比較する。最後の3行は符号なし32ビットの上限側を使う。末尾に近い実験の `--timeout` は1回の起動ごとの実時間の上限であり、測定値には使わない。負荷が高く時間切れになれば上限を延ばして同じプログラムを再実行できる。
+識別子は最下位ビットだけを除外し、残りの値全体で比較する。最後の4行は符号なし32ビットの上限側を使う。末尾に近い実験の `--timeout` は1回の起動ごとの実時間の上限であり、測定値には使わない。負荷が高く時間切れになれば上限を延ばして同じプログラムを再実行できる。
 
 [離れた8件の検証](../../results/chain-rightmost/README.md)と入力の再生成では `python3 -B tools/armprobe/right_corpus.py --download` を事前に実行する。原ファイル4件を `build/rightmost-inputs` に置き、読み込む前にSHA-256を検査する。入力を使わない通常の `sh tools/armprobe/check.sh` には不要。
 
@@ -238,12 +239,13 @@ measure_at() {
         ln -s "$root/build/$f" "$work/$folder/build/$f"
     done
     case "$driver" in
-        rightmost|countdown|entry|direct_entry|factors|gather|contest|scans|rebase|raw|joint|scale|state|cut|share|lattice|price|screen|offers|bag|bagdelta|mixbag|guard)
+        rightmost|countdown|entry|direct_entry|factors|gather|contest|scans|rebase|raw|joint|scale|state|cut|share|lattice|price|screen|offers|bag|bagdelta|mixbag|guard|cursor)
             ln -s "$root/build/rightmost-inputs" "$work/$folder/build/rightmost-inputs" ;;
     esac
     (cd "$work/$folder" && python3 -B "tools/armprobe/$driver.py" "$@") >"$work/$folder/unified.csv"
     case "$folder" in
         bagdelta) cmp "$work/$folder/unified.csv" results/chain-bag/delta.csv ;;
+        cursor-adapter) cmp "$work/$folder/unified.csv" results/chain-cursor/adapter.csv ;;
         *) cmp "$work/$folder/unified.csv" "results/chain-$folder/unified.csv" ;;
     esac
 }
@@ -283,6 +285,8 @@ measure_at 498e20a bag bag --timeout 14400
 measure_at b3e29c0 bagdelta bagdelta --timeout 5400
 measure_at 11ed358 mixbag mixbag --timeout 14400
 measure_at 569aeec guard guard --timeout 14400
+measure_at 560ae43 cursor-adapter cursor --timeout 14400
+measure_at ee16393 cursor cursor --timeout 14400
 sh tools/armprobe/check.sh --verify-inputs
 ```
 
