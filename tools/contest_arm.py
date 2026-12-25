@@ -157,7 +157,9 @@ def validate(r, ref, aux, names, oracle, mode="contest"):
     require(max(r[k] for k in ("taken", "flips", "model_mispredict")) <= r["bcc"] <= r["insns"]
             and r["arena_read_B"]+r["stack_read_B"]+r["work_read_B"]+r["dst_read_B"] <= r["read_B"]
             and r["arena_rmiss"]+r["work_rmiss"] <= r["l1_rmiss"], "counter consistency")
-    if mode == "cut" and r["method"].startswith("cut-"):
+    if mode in ("cut", "share") and r["method"].startswith("cut-"):
+        plans4.DIRECT["cut"].check_traffic(r, ref)
+    elif mode == "share" and r["method"].startswith("share-"):
         plans4.DIRECT[mode].check_traffic(r, ref)
     elif mode in plans4.DIRECT or mode == "state":
         rc.check_traffic(r)

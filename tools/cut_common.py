@@ -34,8 +34,11 @@ def comparisons(native=False):
 
 
 def fixtures():
-    refs = sg.archive(True)
-    for r in rc.fixtures(True, cut.series, [s for s in cut.SUITES if s not in sg.scale.SUITES]):
+    return add_fixtures(sg.archive(True), cut.series, [s for s in cut.SUITES if s not in sg.scale.SUITES])
+
+
+def add_fixtures(refs, generate, suites):
+    for r in rc.fixtures(True, generate, suites):
         name = r["case"]
         require(name not in refs, "duplicate case")
         m, k, z = r["m"], r["k"], r["nnz"]
@@ -66,6 +69,19 @@ def index(rows):
     for name, parent in sg.archive().items():
         require(name in refs and all(str(refs[name][k]) == v for k, v in parent.items()),
                 "prior operands or costs changed")
+    validate_costs(refs)
+    for kind in ("row", "two", "random"):
+        a, b = (refs["width-"+kind+suffix] for suffix in ("", "-shuffle"))
+        require(a["answer"] == b["answer"] and a["inputs"] != b["inputs"] and
+                a["nnz"] == b["nnz"], "different permuted result")
+    for name in cut.cut_sources.FILES:
+        a, b = (refs[name.replace("_", "-")+label] for label in ("-binary", "-sign"))
+        require(int(a["nnz"]) == int(b["nnz"]) == cut.cut_sources.FILES[name][1]
+                and int(a["binary"]) == 1 and int(b["binary"]) == 0, "bad projections")
+    return refs
+
+
+def validate_costs(refs):
     for name, r in refs.items():
         m, k, n, z, h = (int(r[f]) for f in ("m", "k", "n", "nnz", "groups"))
         require(m > 0 and m <= h <= min(m+z, 255*m) and 0 < k <= 65536 and k % 4 == 0 and n == 4 and
@@ -93,15 +109,6 @@ def index(rows):
                 prices["cut-sorted"] <= prices["cut-inc"] and
                 prices["cut-dp64"] <= min(prices[method] for method in cut.CUT[1:4]) and
                 prices["cut-dp256"] <= min(prices["cut-dp64"], prices["cut-256"]), "partition bound")
-    for kind in ("row", "two", "random"):
-        a, b = (refs["width-"+kind+suffix] for suffix in ("", "-shuffle"))
-        require(a["answer"] == b["answer"] and a["inputs"] != b["inputs"] and
-                a["nnz"] == b["nnz"], "different permuted result")
-    for name in cut.cut_sources.FILES:
-        a, b = (refs[name.replace("_", "-")+label] for label in ("-binary", "-sign"))
-        require(int(a["nnz"]) == int(b["nnz"]) == cut.cut_sources.FILES[name][1]
-                and int(a["binary"]) == 1 and int(b["binary"]) == 0, "bad projections")
-    return refs
 
 
 def archive(write=False):
