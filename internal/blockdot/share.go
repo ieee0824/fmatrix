@@ -138,8 +138,21 @@ func (p *Share4) encode(ptr, ids, ends []int, src []uint32, groups []shareGroup,
 	return true
 }
 
+func (p *Share4) encodeDirect(ptr, ids []int, headers []uint32, groups []shareGroup) {
+	for i := range groups {
+		groups[i].direct = groups[i].items
+	}
+	p.allocate(headers, groups, 0, 0)
+	for j := range p.table.k {
+		for _, g := range ids[ptr[j]:ptr[j+1]] {
+			p.direct[groups[g].direct] = uint16(j)
+			groups[g].direct++
+		}
+	}
+}
+
 func TryShare4(src []int8, m, k int, rule ShareRule) *Share4 {
-	return packShare4(src, m, k, rule, false)
+	return packShare4(src, m, k, rule, false, false)
 }
 
 // TryLatticeShare4 keeps the original representation and tie order
@@ -148,10 +161,21 @@ func TryLatticeShare4(src []int8, m, k int, rule ShareRule) *Share4 {
 	if rule < Share256 || rule > ShareBalanced {
 		return nil
 	}
-	return packShare4(src, m, k, rule, true)
+	return packShare4(src, m, k, rule, true, false)
 }
 
-func packShare4(src []int8, m, k int, rule ShareRule, lattice bool) *Share4 {
+// TryPrunedShare4 leaves every output array and tie unchanged, screening
+// whole virtual rows just for the fixed-order boundary search.
+func TryPrunedShare4(src []int8, m, k int, rule ShareRule) *Share4 {
+	switch rule {
+	case Share256, ShareTraffic, ShareBalanced, ShareA32:
+		return packShare4(src, m, k, rule, false, true)
+	default:
+		return nil
+	}
+}
+
+func packShare4(src []int8, m, k int, rule ShareRule, lattice, prune bool) *Share4 {
 	if rule > ShareA32 || !cutShape(src, m, k) {
 		return nil
 	}
@@ -162,16 +186,7 @@ func packShare4(src []int8, m, k int, rule ShareRule, lattice bool) *Share4 {
 		groups[g].items++
 	}
 	if rule == ShareDirect {
-		for i := range groups {
-			groups[i].direct = groups[i].items
-		}
-		p.allocate(headers, groups, 0, 0)
-		for j := range k {
-			for _, g := range ids[ptr[j]:ptr[j+1]] {
-				p.direct[groups[g].direct] = uint16(j)
-				groups[g].direct++
-			}
-		}
+		p.encodeDirect(ptr, ids, headers, groups)
 		return p
 	}
 	var ends, order []int
@@ -192,7 +207,9 @@ func packShare4(src []int8, m, k int, rule ShareRule, lattice bool) *Share4 {
 		} else if rule == Share64 {
 			limit = 64
 		}
-		if lattice {
+		if prune {
+			ends, cost = sharePruned(ptr, ids, len(headers), limit, price)
+		} else if lattice {
 			ends, cost = shareLattice(ptr, ids, len(headers), limit, price)
 		} else {
 			ends, cost = sharePlan(ptr, ids, len(headers), limit, price)
