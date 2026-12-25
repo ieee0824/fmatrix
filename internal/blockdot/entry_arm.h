@@ -1,3 +1,6 @@
+#ifdef DIRECT_CHOICE
+#include "direct_entry_arm.h"
+#else
 // ADD R12<<2,PC,PC uses the current A32 address plus eight.
 // Exactly nine instructions per OFFSET4. tools/armprobe/entry.py
 // checks the linked words before boot, then each observed target.
@@ -35,4 +38,5 @@ jumpEight:
 #else
     ADD.S $64,R2
     BLT jumpEight
+#endif
 #endif

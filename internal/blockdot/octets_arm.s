@@ -144,6 +144,11 @@ TEXT ·octetJumpWords(SB),NOSPLIT,$32-32
 
 TEXT ·octetJumpWalk(SB),NOSPLIT,$32-32
 #include "stream_rows_arm.h"
+
+#define DIRECT_CHOICE
+TEXT ·octetDirectChoice(SB),NOSPLIT,$32-32
+#include "stream_rows_arm.h"
+#undef DIRECT_CHOICE
 #undef JUMP_REMAINDER
 
 #include "frame_groups_arm.h"
