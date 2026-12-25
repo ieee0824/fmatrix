@@ -63,14 +63,6 @@ func densePanel(row []int8, buf []uint32) (out lanes) {
 	return
 }
 
-// Read only bytes of this unaligned four-byte row. In the one-cell case
-// a call to the general ARM memmove costs more than packing four words.
-func rightWord(row []int8) uint32 {
-	_ = row[3]
-	return uint32(uint8(row[0])) | uint32(uint8(row[1]))<<8 |
-		uint32(uint8(row[2]))<<16 | uint32(uint8(row[3]))<<24
-}
-
 // alignedCells takes exactly n complete four-row cells. Their 16*n
 // input bytes fit in the second half of the 32*n-byte output table.
 // At cell i the gap between read and write cursors is 16*(n-i).
@@ -82,17 +74,18 @@ func alignedCells(b []int8, buf []uint32) []int8 {
 	}
 	tail := buf[len(b)/4 : len(b)/2]
 	scratch := unsafe.Slice((*int8)(unsafe.Pointer(&tail[0])), len(b))
-	if len(b) == 16 {
-		_ = tail[3]
-		tail[0], tail[1] = rightWord(b), rightWord(b[4:])
-		tail[2], tail[3] = rightWord(b[8:]), rightWord(b[12:])
-	} else {
-		copy(scratch, b)
-	}
+	copy(scratch, b)
 	return scratch
 }
 
+//go:noescape
+func tableSingle4(src *int8, dst *uint32)
+
 func denseTable(b []int8, buf []uint32) {
+	if len(b) == 16 && !wordAligned(b) {
+		tableSingle4(&b[0], &buf[0])
+		return
+	}
 	src := alignedCells(b, buf)
 	tableDense4(&src[0], &buf[0], len(b)/16)
 }

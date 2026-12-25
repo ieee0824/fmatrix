@@ -88,3 +88,37 @@ again:
     MOVBU.P 1(R1),R6
     CHOOSE
     REPEAT
+
+// A single skewed natural-order cell: load signed bytes, combine
+// the two halves with PKHBT and write the eight table entries once.
+// No read before or after the sixteen-byte input is needed.
+TEXT ·tableSingle4(SB),NOSPLIT|NOFRAME,$0-8
+    MOVW src+0(FP),R0
+    MOVW dst+4(FP),R2
+    MOVB 0(R0),R4
+    MOVB 8(R0),R5
+    WORD $0xe6848815
+    MOVB 1(R0),R4
+    MOVB 9(R0),R5
+    WORD $0xe6849815
+    MOVB 2(R0),R4
+    MOVB 10(R0),R5
+    WORD $0xe684b815
+    MOVB 3(R0),R4
+    MOVB 11(R0),R5
+    WORD $0xe684c815
+    MOVM.IA.W [R8,R9,R11,R12],(R2)
+    MOVB 4(R0),R4
+    MOVB 12(R0),R5
+    WORD $0xe6848815
+    MOVB 5(R0),R4
+    MOVB 13(R0),R5
+    WORD $0xe6849815
+    MOVB 6(R0),R4
+    MOVB 14(R0),R5
+    WORD $0xe684b815
+    MOVB 7(R0),R4
+    MOVB 15(R0),R5
+    WORD $0xe684c815
+    MOVM.IA.W [R8,R9,R11,R12],(R2)
+    RET

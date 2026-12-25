@@ -12,9 +12,9 @@ else:
 DEFAULT = p.DEFAULT.parent/"chain-pairs-one"
 
 
-def render(root):
+def render(root,target='one'):
     results = []
-    for tiny,names in ((False,("direct","aligned","one")),(True,("tiny","tiny-aligned","tiny-one"))):
+    for tiny,names in ((False,("direct","aligned",target)),(True,("tiny","tiny-aligned","tiny-"+target))):
         before,previous,after = (p.load(root/("chain-pairs-"+s),tiny) for s in names)
         p.equal(before,after)
         p.equal(previous,after)
@@ -48,10 +48,13 @@ def render(root):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--dir",type=Path,default=DEFAULT)
+    ap.add_argument("--dir",type=Path)
+    ap.add_argument("--target",choices=("one","single"),default="one")
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
-    for name,text in render(args.dir.parent).items():
+    if args.dir is None:
+        args.dir = DEFAULT.parent/("chain-pairs-"+args.target)
+    for name,text in render(args.dir.parent,args.target).items():
         if args.check:
             p.require((args.dir/name).read_text()==text,"stale "+name)
         else:
