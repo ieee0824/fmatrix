@@ -49,3 +49,5 @@
 [全列挙と全係数の再読](../internal/blockdot/base8_test.go)では、位置の候補16個からの全選択を3種類、計196,608列について調べ、前半の組数を後ろ向きの動的計画法と比較する。区間の整列、先頭からの差、代表以外の例外を別に置くという一般の原理には先行研究がある。[Lemire と Boytsov の比較](https://onlinelibrary.wiley.com/doi/10.1002/spe.2203)はブロック単位のビット詰めや例外の扱いを、[CSXの2.2節](https://www.cslab.ntua.gr/~kkourt/papers/ppopp11-spmv-kkourt.pdf#page=2)は疎行列の位置を単位ごとに符号化する方法を扱う。ここで検討したのは、上のビット配置と2列分の係数、同じ区画内の2種類の固定長ループを一緒に使った場合の性質である。
 
 [測定前の条件](../experiments/2026-12-25-base8.md)
+
+[固定幅と異なる幅の使い分けを扱う先行研究](literature/BASE8.md)・[ARMv6のカウンタと形式ごとの差](../results/chain-base8/README.md)・[M2の実時間](../results/chain-native/README.md)

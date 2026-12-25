@@ -181,6 +181,7 @@ python3 -B tools/armprobe/cell_report.py --check --verify-inputs
 | 256 | `local_pairs.py` | 左の準備、右の整形を含む1積。Dense、CSR、LocalChain、LocalPairs |
 | 512 | `octets.py` | 左の準備、右の整形を含む積、右を再利用する積。元の語の4・8件展開、16・12ビットの位置 |
 | 1024 | `frames.py` | 同じ3区間。元の語の8件展開、12ビットの位置、相対位置の4・8件展開 |
+| 2048 | `base8.py` | 同じ3区間。12ビット、相対位置の8件展開、2つの12ビット列、前半の位置を8件64ビットにする版 |
 
 固定した版ごとにソースを別の場所へ取り出す。公開データはこのページの手順で `build` に準備する。下の例はリポジトリ直下で新しい作業ディレクトリを作り、計測したCSVをそのまま保存する。別のGoやQEMUを使った場合には命令数などが変わり得る。
 
@@ -214,7 +215,8 @@ measure_at 77bd103 pairs-tiny-single local_pairs tiny
 measure_at b670bb7 octets octets
 measure_at 4ea21ef frames frames
 measure_at 14d4b52 frames-direct frames
+measure_at 6c0754c base8 base8
 sh tools/armprobe/check.sh --verify-inputs
 ```
 
-`pairs_delta.py` は最初に左の準備だけを変え、次に右の整列だけを変えた差を計算する。`one_cell.py` は小さい条件を別に比較する。`octet_report.py` と `frame_report.py` は1組当たりの命令と読み書きの差も検算する。`frame_packing.py` は圧縮後の語と積のカウンタを照合し、準備中に確保した累計を比較する。上の最後のコマンドは記録済みの生データと入力データからの照合だけを行い、QEMUを再起動しない。
+`pairs_delta.py` は最初に左の準備だけを変え、次に右の整列だけを変えた差を計算する。`one_cell.py` は小さい条件を別に比較する。`octet_report.py`、`frame_report.py`、[`base8_report.py`](base8_report.py) は1組当たりの命令と読み書きの差も検算する。`frame_packing.py` は圧縮後の語と積のカウンタを照合し、準備中に確保した累計を比較する。上の最後のコマンドは記録済みの生データと入力データからの照合だけを行い、QEMUを再起動しない。

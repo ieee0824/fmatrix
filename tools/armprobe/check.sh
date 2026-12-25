@@ -127,6 +127,7 @@ audit_summary octet_report $verify
 audit_summary frame_report $verify
 audit_summary frame_report --dir results/chain-frames-direct $verify
 audit_summary frame_packing
+audit_summary base8_report $verify
 if [ -n "$verify" ]; then
     audit_summary chain_ablation --dir results/chain-stream
 fi
