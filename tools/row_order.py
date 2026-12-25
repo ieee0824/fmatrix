@@ -95,7 +95,7 @@ def prepare(selected=()):
         yield info, data, check
 
 
-def run(out, markers, prepared, reverse):
+def run(out, markers, prepared, reverse, lines=None):
     record = bytearray(32)
     for _, frame, _ in prepared:
         record.extend(frame)
@@ -130,7 +130,7 @@ def run(out, markers, prepared, reverse):
 
     label = "reverse" if reverse else "forward"
     stats = probe.boot(out, markers, label, path, receive, timeout=240,
-                       shift=1 if reverse else 3, detail=True)
+                       shift=1 if reverse else 3, detail=True, lines=lines)
     expected = {r["case"]: check for r, _, check in prepared}
     overhead = set()
     for row, stat in zip(measured.values(), stats[3:], strict=True):

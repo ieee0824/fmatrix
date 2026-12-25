@@ -15,6 +15,16 @@ QEMU_PLUGIN_EXPORT int qemu_plugin_version = QEMU_PLUGIN_VERSION;
 static qemu_plugin_u64 instructions;
 static uint64_t begin_pc, end_pc, pause_pc, resume_pc;
 static FILE *output;
+static FILE *lines;
+static uint32_t prior_line;
+
+// Optional trace for alternate set placements. Only the first touch in
+// a run of the same line can miss with write allocation. Keep its type.
+// The ordinary counters below continue to see all reads and writes.
+static void put_line(uint32_t value) {
+    uint8_t bytes[4] = {value, value >> 8, value >> 16, value >> 24};
+    if (fwrite(bytes, 1, sizeof bytes, lines) != sizeof bytes) abort();
+}
 static bool active, suspended;
 static uint64_t saved;
 static bool detail;
@@ -138,8 +148,13 @@ static void memory(unsigned cpu, qemu_plugin_meminfo_t info, uint64_t addr, void
         else t.dst_read += size;
     }
     uint64_t misses = t.read_miss;
-    for (uint32_t line = addr >> 5; line <= (addr + size - 1) >> 5; ++line)
+    for (uint32_t line = addr >> 5; line <= (addr + size - 1) >> 5; ++line) {
+        if (lines && line != prior_line) {
+            put_line(line | ((uint32_t)store << 31));
+            prior_line = line;
+        }
         touch(line, store);
+    }
     if (detail && !store) {
         if (addr >= 0x02000000 && addr < 0x06000000) {
             d.arena_read += size;
@@ -156,6 +171,7 @@ static void marker(unsigned cpu, void *begin) {
     if (suspended) abort();
     if (begin) {
         if (active) abort();
+        prior_line = UINT32_MAX;
         if (detail) {
             if (++epoch >= (1u << 29)) abort();
             memset(&d, 0, sizeof d);
@@ -189,6 +205,10 @@ static void marker(unsigned cpu, void *begin) {
                 fprintf(output, ",%" PRIu64, targets[i]);
         fputc('\n', output);
         fflush(output);
+        if (lines) {
+            put_line(UINT32_MAX);
+            if (fflush(lines)) abort();
+        }
     }
 }
 
@@ -244,6 +264,11 @@ static void translate(struct qemu_plugin_tb *tb, void *data) {
 QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id,
                                             const qemu_info_t *info,
                                             int argc, char **argv) {
+    if (argc && !strncmp(argv[argc-1], "lines=", 6)) {
+        lines = fopen(argv[argc-1]+6, "wbx");
+        if (!lines) return -1;
+        --argc;
+    }
     if (argc && !strncmp(argv[argc-1], "entries=", 8)) {
         const char *arg = argv[argc-1]+8;
         int end = 0;

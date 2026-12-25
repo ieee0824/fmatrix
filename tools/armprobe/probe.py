@@ -107,7 +107,8 @@ def validate(rows):
         raise ValueError("no Go product")
 
 
-def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3, detail=False, entries=None):
+def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3, detail=False, entries=None,
+         lines=None):
     start, end = markers[:2]
     stats = out / (name + ".csv")
     args = ["qemu-system-arm", "-M", "raspi0", "-accel", "tcg,thread=single",
@@ -123,6 +124,10 @@ def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3, d
         if len(entries) not in (2, 3):
             raise ValueError("expected two or three A32 jump sites")
         args[-1] += ",entries="+":".join(f"{pc:x}" for pc in entries)
+    if lines is not None:
+        if "," in str(lines):
+            raise ValueError("trace path contains a comma")
+        args[-1] += ",lines="+str(lines)
     if payload is not None:
         args += ["-device", f"loader,file={payload},addr=0x06000000,force-raw=on"]
     with (out / (name+".log")).open("wb") as log, subprocess.Popen(
