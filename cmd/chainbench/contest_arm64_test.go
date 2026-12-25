@@ -10,6 +10,12 @@ import (
 // The hot path must not allocate. Use two right operands to detect
 // accidental reuse of the previous right table, including dense rows.
 func TestContest(t *testing.T) {
+	checkContest(t, "contest", len(method4.Names))
+	checkContest(t, "scans", len(method4.ScanNames))
+	checkContest(t, "rebase", len(method4.RebaseNames))
+}
+
+func checkContest(t *testing.T, mode string, count int) {
 	for _, k := range []int{4, 256, 512, 8200} {
 		const m = 18
 		p := &problem{m: m, k: k, n: 4, count: 1, a: make([]int8, m*k), b: make([]int8, k*4), want: make([]int32, 4*m)}
@@ -21,8 +27,8 @@ func TestContest(t *testing.T) {
 			}
 		}
 		dst := make([]int32, len(p.want))
-		plans := contestMethods(p, dst)
-		if len(plans) != len(method4.Names)+1 {
+		plans := contestMethods(p, dst, mode)
+		if len(plans) != count+1 {
 			t.Fatal("missing control")
 		}
 		names := map[string]bool{}

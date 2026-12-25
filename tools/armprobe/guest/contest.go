@@ -7,24 +7,35 @@ import (
 	"fmatrix/tools/armprobe/wire"
 )
 
-const contestStudy = 262144
+const (
+	contestStudy = 262144
+	scansStudy   = 524288
+	rebaseStudy  = 1048576
+)
 
 // Time preparation and a complete fresh-right product for all families.
 // Walks and edits may read already written entries in the destination.
-func contestProduct(a, b []int8, want []int32, m, k int, reverse bool) bool {
+func contestProduct(a, b []int8, want []int32, m, k int, reverse bool, study uint32) bool {
 	if k%4 != 0 {
 		return false
 	}
 	dst := region[int32](outputAddr, len(want)+1)
-	for i := range method4.GuestCount {
+	names := method4.Names[:method4.GuestCount]
+	switch study {
+	case scansStudy:
+		names = method4.ScanNames[:]
+	case rebaseStudy:
+		names = method4.RebaseNames[:]
+	}
+	for i := range names {
 		id := i
 		if reverse {
-			id = method4.GuestCount - 1 - i
+			id = len(names) - 1 - i
 		}
 		reset()
 		put(uint32(id))
 		start()
-		p, err := method4.Prepare(id, a, m, k)
+		p, err := method4.Prepare(names[id], a, m, k)
 		end()
 		if err != nil {
 			return false

@@ -27,6 +27,21 @@ var Names = [...]string{
 
 const GuestCount = 16
 
+var ScanNames = [...]string{
+	"dense", "csr", "right-paired-8", "gather-paired", "partial", "refpack",
+	"scan-forward", "scan-both", "scan-go", "spacing-control", "spacing-min", "inline-262", "inline-1030",
+}
+var RebaseNames = [...]string{"dense", "csr", "right-paired-8", "route-compact", "route-rebase"}
+
+type goScan struct{ *blockdot.ScanRefs4 }
+
+func (p goScan) Mul4(dst []int32, b []int8, w []uint32) error { return p.MulGo4(dst, b, w) }
+
+type rebase struct{ *blockdot.CompactRoute4 }
+
+func (p rebase) WorkLen4() int                                { return 0 }
+func (p rebase) Mul4(dst []int32, b []int8, _ []uint32) error { return p.MulRebased4(dst, b) }
+
 type published struct{ *panel.Plan }
 
 func (p published) Bytes() int    { return p.Storage().Bytes }
@@ -47,11 +62,7 @@ func (p directPalette) Mul4(dst []int32, b []int8, work []uint32) error {
 
 // Prepare builds just one representation. Plans used by the two
 // machines have identical operand semantics; their right tables differ.
-func Prepare(id int, a []int8, m, k int) (Plan, error) {
-	if id < 0 || id >= len(Names) {
-		return nil, blockdot.ErrShape
-	}
-	name := Names[id]
+func Prepare(name string, a []int8, m, k int) (Plan, error) {
 	switch name {
 	case "dense", "csr", "local-chain":
 		mode := panel.Dense
@@ -91,6 +102,27 @@ func Prepare(id int, a []int8, m, k int) (Plan, error) {
 			return p, nil
 		}
 		return gather{p}, nil
+	case "scan-forward", "scan-both", "scan-go":
+		q, err := blockdot.PackFactors4(a, m, k, blockdot.RightPaired8)
+		if err != nil {
+			return nil, err
+		}
+		p, err := q.ScanReferences(name != "scan-forward")
+		if err != nil {
+			return nil, err
+		}
+		if name == "scan-go" {
+			return goScan{p}, nil
+		}
+		return p, nil
+	case "route-rebase":
+		q, err := blockdot.PackCompactRoute4(a, m, k, 4, blockdot.RowRouteBytes)
+		if err != nil {
+			return nil, err
+		}
+		return rebase{q}, nil
+	case "inline-262", "inline-1030":
+		return blockdot.PackSpacingInline4(a, m, k, name == "inline-1030")
 	case "partial":
 		return blockdot.PackPartialDict4(a, m, k)
 	case "route-star":

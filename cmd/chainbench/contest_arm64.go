@@ -16,7 +16,7 @@ func (t threeByte) Mul4(dst []int32, b []int8, _ []uint32) error {
 	return t.CSR3.Mul4(dst, b)
 }
 
-func contestMethods(p *problem, dst []int32) []trial {
+func contestMethods(p *problem, dst []int32, mode string) []trial {
 	if p.count != 1 || p.n != 4 || p.k%4 != 0 {
 		panic("contest requires one aligned four-column product")
 	}
@@ -47,8 +47,14 @@ func contestMethods(p *problem, dst []int32) []trial {
 		}
 		trials = append(trials, trial{method: single.Method{Name: name, Run: run}, check: check, left: q.Bytes(), work: 4 * int64(words)})
 	}
-	for i, name := range method4.Names {
-		q, err := method4.Prepare(i, p.a, p.m, p.k)
+	names := method4.Names[:]
+	if mode == "scans" {
+		names = method4.ScanNames[:]
+	} else if mode == "rebase" {
+		names = method4.RebaseNames[:]
+	}
+	for _, name := range names {
+		q, err := method4.Prepare(name, p.a, p.m, p.k)
 		add(name, q, err)
 	}
 	t, err := blockdot.PackCSR3(p.a, p.m, p.k)

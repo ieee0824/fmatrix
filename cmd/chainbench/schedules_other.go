@@ -2,7 +2,9 @@
 
 package main
 
-func contestMethods(*problem, []int32) []trial { panic("contest requires arm64 with -tags chainbench") }
+func contestMethods(*problem, []int32, string) []trial {
+	panic("contest requires arm64 with -tags chainbench")
+}
 
 func octetMethods(*problem, []int32, string) []trial {
 	panic("octets requires arm64 with -tags chainbench")
