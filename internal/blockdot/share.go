@@ -15,6 +15,8 @@ const (
 	Share64
 	Share256
 	ShareSorted
+	ShareTraffic
+	ShareOrderedTraffic
 )
 
 // Share4 uses Cut4's dictionary and index arrays but different headers.
@@ -72,7 +74,7 @@ func sharePositions(dst []uint16, pool []cutNode, node int) {
 	}
 }
 
-func (p *Share4) encode(ptr, ids, ends []int, src []uint32, groups []shareGroup) bool {
+func (p *Share4) encode(ptr, ids, ends []int, src []uint32, groups []shareGroup, price sharePrice) bool {
 	peak, start := 0, 0
 	for _, end := range ends {
 		peak = max(peak, ptr[end]-ptr[start])
@@ -104,7 +106,7 @@ func (p *Share4) encode(ptr, ids, ends []int, src []uint32, groups []shareGroup)
 				x := &pool[node]
 				n := x.terms
 				s := &groups[g]
-				if x.slot < 0 && (-x.slot-1)*(n-1) <= 6 {
+				if x.slot < 0 && price.gain(-x.slot, n) <= 0 {
 					if pass == 1 {
 						sharePositions(p.direct[s.direct:s.direct+n], pool, node)
 					}
@@ -135,7 +137,7 @@ func (p *Share4) encode(ptr, ids, ends []int, src []uint32, groups []shareGroup)
 }
 
 func TryShare4(src []int8, m, k int, rule ShareRule) *Share4 {
-	if rule > ShareSorted || !cutShape(src, m, k) {
+	if rule > ShareOrderedTraffic || !cutShape(src, m, k) {
 		return nil
 	}
 	ptr, ids, headers := cutColumns(src, m, k)
@@ -159,6 +161,10 @@ func TryShare4(src []int8, m, k int, rule ShareRule) *Share4 {
 	}
 	var ends, order []int
 	var cost int64
+	price := shareStorage()
+	if rule == ShareTraffic || rule == ShareOrderedTraffic {
+		price = shareAccess()
+	}
 	switch rule {
 	case ShareFixed4:
 		ends = make([]int, (k+3)/4)
@@ -169,14 +175,14 @@ func TryShare4(src []int8, m, k int, rule ShareRule) *Share4 {
 		ends, _ = cutSearch(ptr, ids, len(headers), 256)
 	default:
 		limit := 256
-		if rule == ShareSorted {
+		if rule == ShareSorted || rule == ShareOrderedTraffic {
 			ptr, ids, order = cutPermute(ptr, ids)
 		} else if rule == Share64 {
 			limit = 64
 		}
-		ends, cost = shareSearch(ptr, ids, len(headers), limit)
+		ends, cost = sharePlan(ptr, ids, len(headers), limit, price)
 	}
-	if !p.encode(ptr, ids, ends, headers, groups) {
+	if !p.encode(ptr, ids, ends, headers, groups, price) {
 		return nil
 	}
 	if order != nil {
@@ -187,8 +193,9 @@ func TryShare4(src []int8, m, k int, rule ShareRule) *Share4 {
 			p.table.positions[i] = uint16(order[j])
 		}
 	}
-	actual := int64(p.Bytes()) + 4*int64(p.WorkLen4()) - 4*int64(len(p.table.headers))
-	if actual > 2*int64(len(ids)) || rule >= Share64 && actual != 2*cost {
+	actual := int64(price.point)*int64(len(p.direct)+len(p.table.positions)) +
+		int64(price.reference)*int64(len(p.table.refs)) + 5*int64(len(p.table.size))
+	if actual > int64(price.point)*int64(len(ids)) || rule >= Share64 && actual != cost {
 		panic("blockdot: shared price")
 	}
 	return p

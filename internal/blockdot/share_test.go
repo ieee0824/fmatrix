@@ -9,7 +9,7 @@ import (
 )
 
 func shareCases(f func([]int8, []int8, int, int, []ShareRule)) {
-	all := []ShareRule{ShareDirect, ShareFixed4, ShareAfter, Share64, Share256, ShareSorted}
+	all := []ShareRule{ShareDirect, ShareFixed4, ShareAfter, Share64, Share256, ShareSorted, ShareTraffic, ShareOrderedTraffic}
 	rng := rand.New(rand.NewPCG(99178, 546))
 	for _, k := range []int{1, 2, 3, 4, 5, 7, 8, 16, 27, 64, 127, 129, 255, 256, 257, 259, 512, 517} {
 		m := 24
@@ -69,7 +69,7 @@ func shareCases(f func([]int8, []int8, int, int, []ShareRule)) {
 	}
 }
 
-func checkShareStream(t *testing.T, p *Share4, a []int8) {
+func checkShareStream(t *testing.T, p *Share4, a []int8, rule ShareRule) {
 	t.Helper()
 	q := &p.table
 	got := make([]int8, len(a))
@@ -110,7 +110,11 @@ func checkShareStream(t *testing.T, p *Share4, a []int8) {
 		}
 	}
 	for i, n := range q.size {
-		if (uses[i]-1)*(int(n)-1) <= 6 || n > 256 {
+		price := shareStorage()
+		if rule >= ShareTraffic {
+			price = shareAccess()
+		}
+		if price.gain(uses[i], int(n)) <= 0 || n > 256 {
 			t.Fatal("unprofitable entry", i, n, uses[i])
 		}
 	}
@@ -128,7 +132,7 @@ func TestSharePacking(t *testing.T) {
 			if p == nil {
 				t.Fatal("valid operands", m, k, rule)
 			}
-			checkShareStream(t, p, a)
+			checkShareStream(t, p, a, rule)
 			w := make([]uint32, p.WorkLen4()+1)
 			y := make([]int32, len(want)+1)
 			for j := range w {
@@ -151,14 +155,14 @@ func TestSharePacking(t *testing.T) {
 				t.Fatal("header split")
 			}
 		}
-		if len(price) == 6 && (price[Share256] > min(price[Share64], price[ShareAfter]) ||
+		if len(price) == 8 && (price[Share256] > min(price[Share64], price[ShareAfter]) ||
 			price[Share64] > price[ShareFixed4] || price[ShareFixed4] > price[ShareDirect] ||
 			price[ShareSorted] > price[ShareDirect]) {
 			t.Fatal("dominance", k, price)
 		}
 	})
 	if (*Share4)(nil).MulGo4(nil, nil, nil) != ErrShape || TryShare4(nil, 1, 0, Share256) != nil ||
-		TryShare4([]int8{1}, 1, 1, ShareSorted+1) != nil {
+		TryShare4([]int8{1}, 1, 1, ShareOrderedTraffic+1) != nil {
 		t.Fatal("invalid plan")
 	}
 }

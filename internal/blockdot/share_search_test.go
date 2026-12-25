@@ -75,6 +75,9 @@ func shareTestAssignments(raw, dict []int, n int) int {
 }
 
 func shareTestScore(rows []uint16, first, end int) int {
+	return shareTestPrice(rows, first, end, 1, 1)
+}
+func shareTestPrice(rows []uint16, first, end, point, reference int) int {
 	var sets [12]uint16
 	var raw, dict [12]int
 	n := 0
@@ -87,11 +90,11 @@ func shareTestScore(rows []uint16, first, end int) int {
 		if id < 0 {
 			id = n
 			sets[n] = v
-			dict[n] = 5 + bits.OnesCount16(v)
+			dict[n] = 5 + point*bits.OnesCount16(v)
 			n++
 		}
-		raw[id] += bits.OnesCount16(v)
-		dict[id]++
+		raw[id] += point * bits.OnesCount16(v)
+		dict[id] += reference
 	}
 	return shareTestAssignments(raw[:], dict[:], n)
 }
@@ -100,11 +103,18 @@ func shareTestScore(rows []uint16, first, end int) int {
 // cuts the smaller mask prefers the longer block at the last difference:
 // its highest differing bit is zero. No prefix DP is used here.
 func checkShareSearch(t *testing.T, rows []uint16, k int) int {
+	return checkSharePrice(t, rows, k, false)
+}
+func checkSharePrice(t *testing.T, rows []uint16, k int, traffic bool) int {
+	point, reference := 1, 1
+	if traffic {
+		point, reference = 3, 5
+	}
 	t.Helper()
 	var score [11][11]int
 	for i := range k {
 		for j := i + 1; j <= k; j++ {
-			score[i][j] = shareTestScore(rows, i, j)
+			score[i][j] = shareTestPrice(rows, i, j, point, reference)
 		}
 	}
 	var best [11]struct{ value, pieces, mask int }
@@ -130,7 +140,11 @@ func checkShareSearch(t *testing.T, rows []uint16, k int) int {
 	strict := 0
 	for l := 1; l <= k; l++ {
 		want := best[l]
-		got, n := shareSearch(ptr, ids, len(rows), l)
+		price := shareStorage()
+		if traffic {
+			price = shareAccess()
+		}
+		got, n := sharePlan(ptr, ids, len(rows), l, price)
 		if len(got) != want.pieces || got[len(got)-1] != k || n != int64(want.value) {
 			t.Fatal(rows, k, l, got, n, want)
 		}
@@ -147,7 +161,7 @@ func checkShareSearch(t *testing.T, rows []uint16, k int) int {
 		if mask != want.mask {
 			t.Fatal("boundary order", rows, k, l, mask, want)
 		}
-		if want.value < len(ids) {
+		if want.value < point*len(ids) {
 			strict++
 		}
 	}
@@ -157,7 +171,7 @@ func checkShareSearch(t *testing.T, rows []uint16, k int) int {
 func TestShareSearchExhaustive(t *testing.T) {
 	// Row permutations preserve the objective. Enumerate all multisets
 	// of binary rows in the six shapes, without merging equal rows.
-	inputs, partitions, searches, strict := 0, 0, 0, 0
+	inputs, partitions, searches, strict, fewerBytes := 0, 0, 0, 0, 0
 	for _, shape := range [][2]int{{2, 8}, {3, 6}, {4, 5}, {5, 4}, {8, 3}, {12, 3}} {
 		m, k := shape[0], shape[1]
 		rows := make([]uint16, m)
@@ -165,6 +179,7 @@ func TestShareSearchExhaustive(t *testing.T) {
 		visit = func(i int, lower uint16) {
 			if i == m {
 				strict += checkShareSearch(t, rows, k)
+				fewerBytes += checkSharePrice(t, rows, k, true)
 				inputs++
 				partitions += 1 << (k - 1)
 				searches += k
@@ -177,8 +192,8 @@ func TestShareSearchExhaustive(t *testing.T) {
 		}
 		visit(0, 0)
 	}
-	t.Log(inputs, partitions, searches, strict)
-	if inputs != 203343 || partitions != 6864092 || searches != 1032013 || strict != 9685 {
+	t.Log(inputs, partitions, searches, strict, fewerBytes)
+	if inputs != 203343 || partitions != 6864092 || searches != 1032013 || strict != 9685 || fewerBytes != 8350 {
 		t.Fatal("coverage")
 	}
 }
@@ -195,6 +210,7 @@ func TestShareSearchRandom(t *testing.T) {
 			}
 		}
 		checkShareSearch(t, rows, k)
+		checkSharePrice(t, rows, k, true)
 	}
 }
 
@@ -239,6 +255,41 @@ func TestShareSearchBounds(t *testing.T) {
 		for i, v := range got {
 			if v != k-256*(len(got)-i-1) {
 				t.Fatal(k, got)
+			}
+		}
+	}
+}
+
+func TestShareSearchTraffic(t *testing.T) {
+	p := shareAccess()
+	least := 1 << 30
+	for width := 1; width <= 256; width++ {
+		prior := 0
+		for uses := 1; uses <= 512; uses++ {
+			gain := max(0, 3*uses*width-(3*width+5+5*uses))
+			if p.marginal(uses, width) != gain-prior {
+				t.Fatal(uses, width, gain)
+			}
+			if gain > 0 {
+				least = min(least, uses*width)
+			}
+			prior = gain
+		}
+	}
+	if least != p.minimum {
+		t.Fatal("minimum number of terms", least)
+	}
+	// Repeating two positions eight times saves storage but
+	// increases traffic, whereas two uses of six positions do the reverse.
+	for _, c := range [][4]int{{8, 2, 1, 0}, {2, 6, 0, 1}} {
+		a := make([]int8, c[0]*c[1])
+		for i := range a {
+			a[i] = 1
+		}
+		for j, r := range []ShareRule{Share256, ShareTraffic} {
+			p := TryShare4(a, c[0], c[1], r)
+			if p == nil || len(p.table.size) != c[2+j] {
+				t.Fatal("different objectives", c, r)
 			}
 		}
 	}

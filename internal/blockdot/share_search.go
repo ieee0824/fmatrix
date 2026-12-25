@@ -22,12 +22,28 @@ func (w *shareWindow) create(positions uint16) int {
 // S(f,t)-S(f-1,t), where S(f,t) = max(0,(f-1)*(t-1)-6).
 // f*t counts actual entries of a class, so it fits in int.
 func shareMarginal(f int, t uint16) int {
-	d := int(t) - 1
-	return min(d, max(0, (f-1)*d-6))
+	return shareStorage().marginal(f, int(t))
 }
 
-func (w *shareWindow) extend(column []int, stamp uint16) {
-	w.cost += int64(len(column))
+type sharePrice struct {
+	point, reference, minimum int
+}
+
+// Costs in pairs of bytes. A stored or fetched table entry needs
+// one count and four halfwords in both models.
+func shareStorage() sharePrice { return sharePrice{1, 1, 15} }
+func shareAccess() sharePrice  { return sharePrice{3, 5, 12} }
+
+func (p sharePrice) gain(f, t int) int {
+	return f*(p.point*t-p.reference) - p.point*t - 5
+}
+
+func (p sharePrice) marginal(f, t int) int {
+	return max(0, min(p.point*t-p.reference, p.gain(f, t)))
+}
+
+func (w *shareWindow) extend(column []int, stamp uint16, price sharePrice) {
+	w.cost += int64(len(column)) * int64(price.point)
 	first := 0
 	for _, row := range column {
 		id := w.owner[row]
@@ -53,7 +69,7 @@ func (w *shareWindow) extend(column []int, stamp uint16) {
 		w.owner[row] = p.link
 		child := &w.nodes[p.link]
 		child.members++
-		w.cost += int64(shareMarginal(p.members, p.positions) - shareMarginal(child.members, child.positions))
+		w.cost += int64(price.marginal(p.members, int(p.positions)) - price.marginal(child.members, int(child.positions)))
 		p.members--
 		if p.members == 0 {
 			p.link, w.free = w.free, id
@@ -65,6 +81,10 @@ func (w *shareWindow) extend(column []int, stamp uint16) {
 // and tie rule as cutSearch. Only a strict saving warrants a shared set.
 // The fixed header per virtual row is independent of the partition.
 func shareSearch(ptr, ids []int, groups, limit int) (ends []int, cost int64) {
+	return sharePlan(ptr, ids, groups, limit, shareStorage())
+}
+
+func sharePlan(ptr, ids []int, groups, limit int, price sharePrice) (ends []int, cost int64) {
 	k := len(ptr) - 1
 	if k == 0 {
 		return nil, 0
@@ -74,14 +94,14 @@ func shareSearch(ptr, ids []int, groups, limit int) (ends []int, cost int64) {
 	for i := range k {
 		peak = max(peak, ptr[min(k, i+limit)]-ptr[i])
 	}
-	// The cheapest strictly profitable shape contains 15 entries.
-	// The equivalent test on f avoids a potentially large product.
-	if peak < 15 || limit == 1 || groups < 2+6/(limit-1) {
+	// Even a maximal set cannot pay for itself if there are too
+	// few groups. Divide the threshold only once to avoid overflow.
+	if peak < price.minimum || limit == 1 || groups <= (price.point*limit+5)/(price.point*limit-price.reference) {
 		ends = make([]int, (k+limit-1)/limit)
 		for i := range ends {
 			ends[i] = k - (len(ends)-1-i)*limit
 		}
-		return ends, int64(len(ids))
+		return ends, int64(len(ids)) * int64(price.point)
 	}
 	peak = min(peak, groups)
 	if limit < 31 {
@@ -99,10 +119,10 @@ func shareSearch(ptr, ids []int, groups, limit int) (ends []int, cost int64) {
 		best[uint8(i)] = cutPrefix{}
 		pieces := base.pieces + 1
 		for j := i; j < stop; j++ {
-			if len(touched) < 15 {
-				w.cost = int64(ptr[j+1] - ptr[i])
+			if len(touched) < price.minimum {
+				w.cost = int64(ptr[j+1]-ptr[i]) * int64(price.point)
 			} else {
-				w.extend(ids[ptr[j]:ptr[j+1]], uint16(j-i+1))
+				w.extend(ids[ptr[j]:ptr[j+1]], uint16(j-i+1), price)
 			}
 			candidate := base.cost + w.cost
 			p := &best[uint8(j+1)]
@@ -111,7 +131,7 @@ func shareSearch(ptr, ids []int, groups, limit int) (ends []int, cost int64) {
 				width[j] = uint8(j - i)
 			}
 		}
-		if len(touched) < 15 {
+		if len(touched) < price.minimum {
 			continue
 		}
 		if len(touched) >= groups {
