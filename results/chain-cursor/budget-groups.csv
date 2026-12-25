@@ -1,0 +1,11 @@
+suite,method,cases,under_all,ratio_to_smallest,open_cases,open_ratio,open_win,capped_cases,capped_ratio,capped_win
+cursoredge,cursor-merge,5,0,1.00000000,5,1.00037436,5,5,1.00037436,5
+cursoredge,cursor-reg,5,0,1.00000000,5,1.00084270,4,5,1.00084270,4
+freshgraph,cursor-merge,3,0,1.00000000,3,0.84508618,0,3,1.00001384,2
+freshgraph,cursor-reg,3,0,1.00000000,3,0.89814826,0,3,1.06131615,2
+guardblocks,cursor-merge,6,0,1.00000000,6,1.06131809,6,6,1.06131809,6
+guardblocks,cursor-reg,6,0,1.00000000,6,1.10697281,6,6,1.10697281,6
+heldout,cursor-merge,4,0,1.00000000,4,0.97728108,2,4,1.00263622,3
+heldout,cursor-reg,4,0,1.00000000,4,1.00401468,2,4,1.03560750,3
+prior6,cursor-merge,6,0,1.00000000,6,1.00487616,6,6,1.00487616,6
+prior6,cursor-reg,6,0,1.00000000,6,1.02951526,6,6,1.02951526,6
