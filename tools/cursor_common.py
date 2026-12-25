@@ -40,6 +40,21 @@ def resolve(r, method):
     return "share-direct" if method in ("share-direct", "cursor-reg-raw") else pc.choice(r)
 
 
+def automatic(r):
+    direct = pc.detail(r, pc.choice(r))[6]
+    if 7*int(r["selected_large"]) <= 1+int(r["slots"])+2*direct:
+        return "cursor-reg"
+    return "cursor-merge"
+
+
+def auto_pairs(r, plans, trials):
+    selected = automatic(r)
+    require(set(plans.values()) == {pc.memory(r, pc.choice(r))}, "cursor size")
+    require(trials["cursor-auto"]["left"]["arena_B"] == trials[selected]["left"]["arena_B"],
+            "unexpected allocation in selector")
+    return [("cursor-auto", selected)]
+
+
 def counters(r, method, adapter=False):
     name = resolve(r, method)
     result = pc.fresh_counters(r, name)

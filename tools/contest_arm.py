@@ -4,7 +4,7 @@ from collections import defaultdict
 import csv
 from pathlib import Path
 
-from armprobe import contest as c, state
+from armprobe import contest as c, cursorauto, state
 from armprobe.half_report import COUNTERS
 from armprobe.report import counts, require
 from chain_native import csv_text
@@ -14,6 +14,7 @@ import raw_common as rc
 import contest_native as plans4
 import lattice_common as lc
 import screen_common as pruning
+import cursor_common as cu
 
 HEADER = list(c.BASE+("method", "phase")+c.INFO)+COUNTERS
 TEXT = {"suite", "case", "method", "phase", "inputs", "answer"}
@@ -159,7 +160,10 @@ def validate(r, ref, aux, names, oracle, mode="contest", *, cursor_adapter=False
     require(max(r[k] for k in ("taken", "flips", "model_mispredict")) <= r["bcc"] <= r["insns"]
             and r["arena_read_B"]+r["stack_read_B"]+r["work_read_B"]+r["dst_read_B"] <= r["read_B"]
             and r["arena_rmiss"]+r["work_rmiss"] <= r["l1_rmiss"], "counter consistency")
-    if mode == "screen":
+    if mode == "cursorauto":
+        method = cu.automatic(ref) if r["method"] == "cursor-auto" else r["method"]
+        cu.check_traffic(r | {"method": method}, ref)
+    elif mode == "screen":
         pruning.check_traffic(r, ref)
     elif mode == "lattice":
         lc.check_traffic(r, ref)
@@ -190,7 +194,9 @@ def validate(r, ref, aux, names, oracle, mode="contest", *, cursor_adapter=False
 
 def read(stream, refs, mode="contest", *, cursor_adapter=False):
     require(not cursor_adapter or mode == "cursor", "unexpected adapter")
-    if mode == "screen":
+    if mode == "cursorauto":
+        names = cursorauto.NAMES
+    elif mode == "screen":
         names = pruning.screen.NAMES
     elif mode == "lattice":
         names = lc.lat.NAMES
@@ -201,7 +207,7 @@ def read(stream, refs, mode="contest", *, cursor_adapter=False):
     require(reader.fieldnames == HEADER, "unexpected columns")
     data = defaultdict(lambda: defaultdict(dict))
     expected = cm.expected(refs) if mode == "contest" else None
-    aux = predictions() if mode not in ("state", "lattice", "screen") else None
+    aux = predictions() if mode not in ("state", "lattice", "screen", "cursorauto") else None
     for i, r in enumerate(reader, 2):
         try:
             require(None not in r and all(r.values()), "fields")
@@ -226,11 +232,16 @@ def read(stream, refs, mode="contest", *, cursor_adapter=False):
         plans = {k: (t["fresh"]["retained_B"], t["fresh"]["work_B"]) for k, t in trials.items()}
         if mode == "contest":
             cm.check_sizes(plans, expected[name], name)
-        elif mode in ("lattice", "screen"):
-            (lc if mode == "lattice" else pruning).check_plan(plans, refs[name])
+        elif mode in ("lattice", "screen", "cursorauto"):
+            if mode == "cursorauto":
+                pairs = cu.auto_pairs(refs[name], plans, trials)
+            else:
+                study = lc if mode == "lattice" else pruning
+                study.check_plan(plans, refs[name])
+                pairs = (lc.lat if mode == "lattice" else pruning.screen).PAIRS
             # Different scratch allocations can shift the final arrays.
             # Keep the memory reference counts fixed, allowing cache events to vary.
-            for a, b in (lc.lat if mode == "lattice" else pruning.screen).PAIRS:
+            for a, b in pairs:
                 for field in COUNTERS:
                     if field.startswith("l1_") or field.endswith("_rmiss"):
                         continue
