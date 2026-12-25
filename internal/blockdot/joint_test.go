@@ -70,6 +70,7 @@ func TestJointCover(t *testing.T) {
 				}
 			}
 			var got [4]int
+			var exact jointChoice
 			for rule := JointWindows; rule <= JointExact; rule++ {
 				choice := s.choose(row, rule)
 				var size jointSize
@@ -78,6 +79,14 @@ func TestJointCover(t *testing.T) {
 					t.Fatal("path", row, rule, choice, size)
 				}
 				got[rule] = choice.cost
+				if rule == JointExact {
+					exact = choice
+				}
+			}
+			for _, rule := range [...]JointRule{JointState, JointAuto} {
+				if alternative := s.choose(row, rule); alternative != exact {
+					t.Fatal("different optimal choice", row, rule, alternative, exact)
+				}
 			}
 			opt := min(costs[0], costs[1], costs[2])
 			if got[JointWindows] != costs[0] || got[JointExact] != opt ||
@@ -159,6 +168,17 @@ func jointCases(t *testing.T, f func([]int8, []int8, int, int)) {
 	}
 }
 
+func checkJointRepack(t *testing.T, a []int8, p *Joint4) {
+	t.Helper()
+	for _, rule := range [...]JointRule{JointState, JointAuto} {
+		q, err := PackJoint4(a, p.m, p.k, rule)
+		if err != nil || !slices.Equal(q.headers, p.headers) || !slices.Equal(q.spans, p.spans) ||
+			!slices.Equal(q.quads, p.quads) || !slices.Equal(q.col, p.col) || !slices.Equal(q.val, p.val) {
+			t.Fatal("changed joint stream", p.m, p.k, rule, err)
+		}
+	}
+}
+
 func TestJointProducts(t *testing.T) {
 	jointCases(t, func(a, b []int8, m, k int) {
 		want := jointReference(a, b, m, k)
@@ -178,6 +198,9 @@ func TestJointProducts(t *testing.T) {
 				t.Fatal("product", k, rule, err, dst, want)
 			}
 			sizes[rule] = p.Bytes()
+			if rule == JointExact {
+				checkJointRepack(t, a, p)
+			}
 		}
 		if sizes[JointWindows] != ref.Bytes() || sizes[JointMode] > group.Bytes() || sizes[JointExact] > min(sizes[0], sizes[1], sizes[2]) {
 			t.Fatal(k, sizes, ref.Bytes(), group.Bytes())
@@ -229,7 +252,7 @@ func TestJointErrors(t *testing.T) {
 			t.Fatal(shape, err)
 		}
 	}
-	if _, err := PackJoint4(make([]int8, 16), 1, 16, JointExact+1); err != ErrShape {
+	if _, err := PackJoint4(make([]int8, 16), 1, 16, JointAuto+1); err != ErrShape {
 		t.Fatal(err)
 	}
 	q, _ := PackJoint4(make([]int8, 16), 1, 16, JointExact)

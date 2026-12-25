@@ -186,6 +186,7 @@ func TestJointArchive(t *testing.T) {
 			}
 			if rule == JointExact {
 				z.verify(t, name, a, p)
+				checkJointRepack(t, a, p)
 				l, u = len(p.spans), len(p.quads)
 			}
 		}

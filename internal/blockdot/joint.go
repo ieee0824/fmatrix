@@ -87,7 +87,7 @@ func (q *Joint4) emit(s *jointScratch, row []int8, common int8, start, end joint
 }
 
 func PackJoint4(src []int8, m, k int, rule JointRule) (*Joint4, error) {
-	if !panelShape(m, k) || k > math.MaxInt32/(128*128) || len(src)/k != m || len(src)%k != 0 || rule > JointExact {
+	if !panelShape(m, k) || k > math.MaxInt32/(128*128) || len(src)/k != m || len(src)%k != 0 || rule > JointAuto {
 		return nil, ErrShape
 	}
 	g := 1 + (k-1)/csrWidth

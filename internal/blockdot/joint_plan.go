@@ -11,6 +11,8 @@ const (
 	JointMode                      // try the most frequent nonzero in the original segment
 	JointResidual                  // first find the windows, then choose a value among remaining singles
 	JointExact                     // optimize windows and choice of value together
+	JointState                     // evaluate all values in one finite-state scan
+	JointAuto                      // switch to states for at least eight initial candidates
 )
 
 type jointScratch struct {
@@ -138,6 +140,38 @@ func (s *jointScratch) choose(row []int8, rule JointRule) jointChoice {
 	if rule == JointResidual {
 		return opt
 	}
+	// Both paths keep the exact rule's tie order. The provisional
+	// remaining-singles path wins every tie. With a strict improvement
+	// the first minimizing unsigned byte wins, including in the DFA.
+	if len(row)%4 == 0 && (rule == JointState || rule == JointAuto) {
+		if rule == JointState {
+			return s.fromStates(row, opt)
+		}
+		var candidates [8]uint8
+		n := 0
+		for b, z := range bound {
+			if z <= gain {
+				continue
+			}
+			candidates[n] = uint8(b)
+			n++
+			if n == len(candidates) {
+				return s.fromStates(row, opt)
+			}
+		}
+		for _, b := range candidates[:n] {
+			if bound[b] <= base-opt.cost {
+				continue
+			}
+			if price := jointDP(row, s.pos, nil, int8(b), nil); price < opt.cost {
+				opt = jointChoice{int8(b), int8(b), price}
+			}
+		}
+		if opt.price != 0 {
+			jointDP(row, s.pos, s.use, opt.price, nil)
+		}
+		return opt
+	}
 	// Fix the original path and discount its most common remaining
 	// value: this supplies an attainable upper bound. Conversely, a
 	// value cannot save more than the number of its zero-slack single
@@ -154,4 +188,18 @@ func (s *jointScratch) choose(row []int8, rule JointRule) jointChoice {
 		jointDP(row, s.pos, s.use, opt.price, nil)
 	}
 	return opt
+}
+
+func (s *jointScratch) fromStates(row []int8, opt jointChoice) jointChoice {
+	v, cost := jointStatePick(row, s.pos)
+	if cost > opt.cost {
+		panic("blockdot: state cost exceeds attainable joint cost")
+	}
+	if cost == opt.cost {
+		return opt
+	}
+	if jointDP(row, s.pos, s.use, v, nil) != cost {
+		panic("blockdot: state cost differs from recovered path")
+	}
+	return jointChoice{v, v, cost}
 }
