@@ -8,18 +8,23 @@ import (
 )
 
 const factorStudy = 65536
+const gatherStudy = 131072
 
 // Both layouts run the same octet kernel on either the original left
 // operand or its incidence classes. All gathers and sums are timed.
-func factorProduct(a, b []int8, want []int32, m, k int, reverse bool) bool {
+func factorProduct(a, b []int8, want []int32, m, k int, reverse, gather bool) bool {
 	if k%4 != 0 {
 		return false
 	}
 	dst := region[int32](outputAddr, len(want)+1)
-	for i := range 4 {
+	methods := 4
+	if gather {
+		methods = 6
+	}
+	for i := range methods {
 		method := i
 		if reverse {
-			method = 3 - i
+			method = methods - 1 - i
 		}
 		mode := blockdot.Words8
 		if method&1 != 0 {
@@ -72,7 +77,7 @@ func factorProduct(a, b []int8, want []int32, m, k int, reverse bool) bool {
 			var ok bool
 			start()
 			if method >= 2 {
-				ok = f.Run(b, work[:words:words], dst[:len(want):len(want)], phase == 0)
+				ok = f.RunWithGather(b, work[:words:words], dst[:len(want):len(want)], phase == 0, method >= 4)
 			} else {
 				ok = q.Run(b, work[:words:words], dst[:len(want):len(want)], phase == 0)
 			}
