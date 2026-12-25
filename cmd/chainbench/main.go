@@ -15,7 +15,7 @@ import (
 
 func main() {
 	input := flag.String("input", "", "single aligned PMM1 file")
-	mode := flag.String("mode", "fresh", "fresh, first, rotate, core, issue, confirm or zip")
+	mode := flag.String("mode", "fresh", "fresh, first, rotate, core, issue, confirm, zip or cells")
 	order := flag.Uint64("order", 1, "permutation seed")
 	pairs := flag.Int("pairs", 6, "forward/reverse pairs")
 	target := flag.Duration("target", 8*time.Millisecond, "batch target")
@@ -24,7 +24,7 @@ func main() {
 	check := flag.Bool("check", false, "verify all answers without timing")
 	flag.Parse()
 	if *input == "" || flag.NArg() != 0 || *pairs < 1 || *target <= 0 || *probe <= 0 ||
-		(*mode != "fresh" && *mode != "first" && *mode != "rotate" && *mode != "core" && *mode != "issue" && *mode != "confirm" && *mode != "zip") {
+		(*mode != "fresh" && *mode != "first" && *mode != "rotate" && *mode != "core" && *mode != "issue" && *mode != "confirm" && *mode != "zip" && *mode != "cells") {
 		flag.Usage()
 		os.Exit(2)
 	}
@@ -48,6 +48,13 @@ func main() {
 	}
 	if *check {
 		fmt.Printf("%s %s %d %d %d %d %s %s\n", name, *mode, p.m, p.k, p.n, len(all), p.inputs, p.answer)
+		if *mode == "cells" {
+			for _, t := range trials {
+				if t.codes != nil {
+					fmt.Println(t.method.Name, t.groups, t.left, t.work, t.codes())
+				}
+			}
+		}
 		return
 	}
 	out := single.NewOutput(os.Stdout, "case", "mode", "order_seed", "m", "k", "n", "products",

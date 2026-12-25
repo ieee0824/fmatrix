@@ -1,4 +1,4 @@
-"""Verify and run the pre-registered M2 studies on 24, 38 or 50 PMM1 inputs."""
+"""Verify and run the pre-registered M2 studies on up to 66 PMM1 inputs."""
 import argparse
 import csv
 import hashlib
@@ -18,8 +18,9 @@ FIXTURES = ROOT/"build"/"chain-native-inputs"
 PROGRAM = ROOT/"build"/"chainbench"
 OUT = ROOT/"results"/"chain-native"
 MODES = ("core", "fresh", "first", "rotate", "issue")
-ALL_MODES = MODES+("confirm","zip")
-LONG = ("issue","confirm","zip")
+ALL_MODES = MODES+("confirm","zip","cells")
+LONG = ("issue","confirm","zip","cells")
+CELLS = ("dense","local-chain","csr3","zip-words","zip-four","zip-eight","vote-one","vote-16","vote-4")
 ZIP = ("dense","csr","local-chain","local-cover","csr3","zip-words","zip-four","zip-eight")
 CONFIRM = ("dense","csr","local-two","local-chain","local-cover",
            "serial-two","serial-chain","cover-generic","sgemm")
@@ -30,6 +31,8 @@ METHODS = ("dense", "csr", "local-ops", "local-patch", "local-two", "local-chain
 
 
 def methods(mode):
+    if mode=="cells":
+        return CELLS
     if mode == "zip":
         return ZIP
     if mode == "confirm":
@@ -45,19 +48,23 @@ def pairs(mode):
 
 def suites(mode):
     out = ("chain","shuffle")
-    if mode in ("confirm","zip"):
+    if mode in ("confirm","zip","cells"):
         out += ("public","coverwide")
-    if mode == "zip":
+    if mode in ("zip","cells"):
         out += ("zipcase",)
+    if mode=="cells":
+        out += tuple(cover_cases.VOTES)
     return out
 
 
 def archive(mode=None):
     out = {}
-    confirm = mode in ("confirm","zip")
+    confirm = mode in ("confirm","zip","cells")
     folders = ["chain-cover" if confirm else "chain-stream"]
-    if mode=="zip":
+    if mode in ("zip","cells"):
         folders.append("chain-slots")
+    if mode=="cells":
+        folders.append("chain-votes")
     wanted = suites(mode)
     for folder in folders:
         with (ROOT/"results"/folder/"summary.csv").open() as stream:
@@ -66,9 +73,35 @@ def archive(mode=None):
                     group = out.setdefault(r["case"], {})
                     require(r["method"] not in group, "repeated method in archive")
                     group[r["method"]] = r
-    count = {"confirm":38, "zip":50}.get(mode,24)
+    count = {"confirm":38, "zip":50,"cells":66}.get(mode,24)
     require(len(out)==count and all(len(g)==25+confirm for g in out.values()), "archived controls")
     return out
+
+
+def cell_reference():
+    """Exact per-case geometry and every matching used by the ARMv6 guest."""
+    data = {}
+    with (ROOT/"results"/"chain-cells"/"summary.csv").open() as f:
+        for r in csv.DictReader(f):
+            k = r["case"],r["method"]
+            require(k not in data,"duplicate choice reference")
+            data[k] = r
+    expected = {(case,method) for case in archive("cells")
+                for method in ("natural","vote-one","vote-16","vote-4")}
+    require(data.keys()==expected,"missing ARMv6 cell choices")
+    return data
+
+
+def cell_record(data,name,method):
+    return data[name,"natural" if method.startswith("zip-") else method]
+
+
+def check_cells(lines,data,name):
+    require(len(lines)==len(CELLS[3:]),"wrong number of matchings")
+    for line,method in zip(lines,CELLS[3:],strict=True):
+        r = cell_record(data,name,method)
+        require(line.split()==[method,r["groups"],r["retained_B"],str(int(r["work_B"])//2),
+                               r["codes"]],f"{name}: {method} differs from ARMv6")
 
 
 def schedule(mode):
@@ -92,8 +125,9 @@ def command(program, name, mode, seed):
 
 def prepare(program,study=None):
     chain_opcodes.audit(program, extended=True)
-    if study=="zip":
+    if study in ("zip","cells"):
         chain_opcodes.audit_zip(program)
+    choices = cell_reference() if study=="cells" else None
     known, seen = archive(study), set()
     FIXTURES.mkdir(parents=True, exist_ok=True)
     for suite in suites(study):
@@ -102,9 +136,14 @@ def prepare(program,study=None):
             ref = known[p.case]["dense"]
             for mode in ((study,) if study else MODES):
                 row = subprocess.check_output(command(program, p.case, mode, 0)+["-check"], text=True)
-                require(row.split() == [p.case, mode, ref["m"], ref["k"], ref["n"],
+                first,*details = row.splitlines()
+                require(first.split() == [p.case, mode, ref["m"], ref["k"], ref["n"],
                                         str(len(methods(mode))), ref["inputs"], ref["answer"]],
                         f"incorrect operand or result {mode} {p.case}")
+                if mode=="cells":
+                    check_cells(details,choices,p.case)
+                else:
+                    require(not details,"unexpected preflight details")
             seen.add(p.case)
     require(seen == set(known), "missing preflight")
     print(f"Verified {len(seen)} inputs and every expected answer.")
@@ -149,6 +188,7 @@ def main():
     p.add_argument("--prepare", action="store_true")
     p.add_argument("--prepare-confirm", action="store_true")
     p.add_argument("--prepare-zip", action="store_true")
+    p.add_argument("--prepare-cells", action="store_true")
     p.add_argument("--run", choices=ALL_MODES, nargs="+", default=[])
     args = p.parse_args()
     if args.prepare:
@@ -157,9 +197,11 @@ def main():
         prepare(args.program, "confirm")
     if args.prepare_zip:
         prepare(args.program, "zip")
+    if args.prepare_cells:
+        prepare(args.program, "cells")
     if args.run:
         chain_opcodes.audit(args.program, extended=any(x in LONG for x in args.run))
-        if "zip" in args.run:
+        if "zip" in args.run or "cells" in args.run:
             chain_opcodes.audit_zip(args.program)
     for mode in args.run:
         run(args.program, args.dir, mode)

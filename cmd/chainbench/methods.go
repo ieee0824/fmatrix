@@ -15,6 +15,7 @@ type trial struct {
 	left   int
 	work   int64
 	groups int
+	codes  func() string
 }
 
 func verify(p *problem, dst []int32, i int, name string) {
@@ -110,8 +111,8 @@ func methods(p *problem, mode string, accelerate bool) []trial {
 	if mode == "core" || mode == "issue" {
 		return schedules(p, dst, mode == "issue")
 	}
-	if mode == "zip" {
-		return zipMethods(p, dst)
+	if mode == "zip" || mode == "cells" {
+		return zipMethods(p, dst, mode == "cells")
 	}
 	if mode == "confirm" {
 		out := confirmation(p, dst)

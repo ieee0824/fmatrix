@@ -103,6 +103,18 @@ func (q *Zip4) Bytes() int    { return q.p.Bytes() + len(q.order.codes) }
 func (q *Zip4) WorkLen4() int { return q.p.WorkLen4() }
 func (q *Zip4) Groups() int   { return q.p.cellGroups() }
 
+// Choices is used only for cross-checking the order before a benchmark.
+func (q *Zip4) Choices() string {
+	if len(q.order.codes) == 0 {
+		return "-"
+	}
+	v := make([]byte, len(q.order.codes))
+	for i, t := range q.order.codes {
+		v[i] = '0' + t
+	}
+	return string(v)
+}
+
 func zipRight4(b []int8, w []uint32) {
 	n := len(b) / 16
 	if n != 0 {

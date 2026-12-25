@@ -16,6 +16,12 @@ COMPARISONS = (("renamed", "serial"), ("staged", "renamed"), ("paired", "staged"
 
 
 def references(mode):
+    if mode=="cells":
+        return tuple((a,b) for a in ("vote-one","vote-16","vote-4")
+                     for b in ("zip-four","local-chain","dense","csr3","zip-words","zip-eight")) + (
+            ("vote-4","vote-16"),("vote-4","vote-one"),("vote-16","vote-one"),
+            ("zip-four","local-chain"),("zip-eight","zip-four"),("zip-words","zip-four"),
+            ("zip-four","dense"),("zip-four","csr3"),("csr3","dense"))
     if mode == "zip":
         return (("zip-four","local-chain"),("zip-words","local-chain"),
                 ("zip-four","zip-words"),("zip-eight","zip-four"),("zip-eight","local-chain"),
@@ -43,6 +49,7 @@ def load(folder, mode):
     jobs = cn.schedule(mode)
     require((folder/"plan.csv").read_text() == cn.csv_text(jobs), "changed process schedule")
     known = cn.archive(mode)
+    orders = cn.cell_reference() if mode=="cells" else None
     with (folder/"raw.csv").open() as stream:
         data = list(csv.DictReader(stream))
     group = single.collect(data)
@@ -70,7 +77,7 @@ def load(folder, mode):
             previous = stamp
             template = {"sgemm":"dense","serial-chain":"local-chain","serial-two":"local-two",
                         "cover-generic":"local-cover","csr3":"csr"}.get(method,method)
-            if method.startswith("zip-"):
+            if method.startswith(("zip-","vote-")):
                 template = "local-chain"
             base = known[name]["local-chain" if mode in ("core","issue") else template]
             require(all(r[k]==base[k] for k in ("m","k","n","inputs","answer")), "guest input identity")
@@ -79,13 +86,22 @@ def load(folder, mode):
             if method == "csr3":
                 left -= int(base["nnz"])
             work = -1 if method=="sgemm" else int(base["work_B"])//2
+            if orders is not None:
+                expected = 0
+                if method in cn.CELLS[3:]:
+                    cell = cn.cell_record(orders,name,method)
+                    require(cell["inputs"]==base["inputs"] and cell["answer"]==base["answer"],
+                            "cell trial identity")
+                    expected = int(cell["groups"])
+                    left = int(cell["retained_B"])
+                require(int(r["groups"])==expected,"wrong per-format group count")
             require((int(r["left_B"]),int(r["work_B"]))==(left,work), "wrong plan or workspace")
             require(int(r["cpu_ns"]) > 0 and int(r["thread_ns"]) > 0 and
                     r["probe_reps"]==block[0,0][method]["probe_reps"], "CPU or probe missing")
             cap = int(r["cap"])
             require((mode=="first" and cap>=int(r["reps"])) or
                     (mode!="first" and cap==0), "invalid allocation cap")
-            counts.add(int(r["groups"]))
+            counts.add(0 if orders is not None else int(r["groups"]))
         require(len(counts)==1, "different exception counts")
         count = counts.pop()
         if mode in ("core","issue"):

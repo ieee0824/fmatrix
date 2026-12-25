@@ -37,7 +37,7 @@ func schedules(p *problem, dst []int32, extended bool) []trial {
 			f()
 			verify(p, dst, 0, name)
 		}
-		ts = append(ts, trial{single.Method{Name: name, Run: f}, check, q.Bytes(), int64(4 * len(w)), groups})
+		ts = append(ts, trial{method: single.Method{Name: name, Run: f}, check: check, left: q.Bytes(), work: int64(4 * len(w)), groups: groups})
 	}
 	return ts
 }

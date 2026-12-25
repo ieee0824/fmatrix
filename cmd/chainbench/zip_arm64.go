@@ -8,15 +8,17 @@ import (
 	"fmatrix/panel"
 )
 
-func zipMethods(p *problem, dst []int32) []trial {
+func zipMethods(p *problem, dst []int32, cells bool) []trial {
 	if p.n != 4 || p.count != 1 {
 		panic("zip requires a single four-column panel")
 	}
-	out := []trial{
-		integer(p, false, dst, "dense", panel.Dense),
-		integer(p, false, dst, "csr", panel.CSR),
-		integer(p, false, dst, "local-chain", panel.LocalChain),
-		integer(p, false, dst, "local-cover", panel.LocalCover),
+	out := []trial{integer(p, false, dst, "dense", panel.Dense)}
+	if !cells {
+		out = append(out, integer(p, false, dst, "csr", panel.CSR))
+	}
+	out = append(out, integer(p, false, dst, "local-chain", panel.LocalChain))
+	if !cells {
+		out = append(out, integer(p, false, dst, "local-cover", panel.LocalCover))
 	}
 	record := func(name string, left, work int, run func() error) {
 		f := func() {
@@ -38,13 +40,21 @@ func zipMethods(p *problem, dst []int32) []trial {
 		panic(err)
 	}
 	record("csr3", x.Bytes(), 0, func() error { return x.Mul4(dst, p.b) })
-	for _, name := range []string{"zip-words", "zip-four", "zip-eight"} {
+	modes := []string{"zip-words", "zip-four", "zip-eight"}
+	if cells {
+		modes = append(modes, "vote-one", "vote-16", "vote-4")
+	}
+	for _, name := range modes {
 		q, err := blockdot.PackZip4(p.a, p.m, p.k, name)
 		if err != nil {
 			panic(err)
 		}
 		w := make([]uint32, q.WorkLen4())
 		record(name, q.Bytes(), len(w)*4, func() error { return q.Mul4(dst, p.b, w) })
+		if cells {
+			out[len(out)-1].groups = q.Groups()
+			out[len(out)-1].codes = q.Choices
+		}
 	}
 	return out
 }
