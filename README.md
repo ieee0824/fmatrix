@@ -4,10 +4,13 @@
 
 [12月25日の研究記録](experiments/2026-12-25-checkpoint.md)では、整数の位置計算とSIMDの内積を1スレッドの中でどう分担できるかを検証しました。Apple M2で同じ38命令の順番を変えただけでは1.040倍。位置が散った同一の12入力で、取り出し方と命令数も変えた圧縮行列の積は、右の準備込みで従来の圧縮版の1.813倍、密な整数内積の0.345倍です。左が大きく、値が固まった4入力では密な内積の1.319倍でした。いずれも入力別の速度比の中央値です。
 
-[レジスタだけの追加費用](results/chain-capacity/README.md) · [M2での実時間と負荷検査](results/chain-native/README.md) · [ARMv6の命令とメモリ](results/chain-stream/README.md) · [関連する先行研究](docs/literature/BASE8.md)
+[レジスタだけの追加費用](results/chain-capacity/README.md) · [M2での実時間と負荷検査](results/chain-native/README.md) · [ARMv6の命令とメモリ](results/chain-stream/README.md) · [位置の圧縮の先行研究](docs/literature/BASE8.md) · [行差・部分和・左右の木を扱う三つの論文](docs/PAPER_CONNECTIONS.md)
 
 | 用途 | 実装と導出 | 判断の材料 |
 |---|---|---|
+| 行の間で同じ位置と係数を使う | [行集合から作る部分和](docs/INCIDENCE.md)・[共有の範囲を選ぶ](docs/PARTIAL_DICT.md) | [全共有の費用](results/chain-factors/README.md)・[4列をまとめて復元](results/chain-gather/README.md) |
+| 隣り合う行で一部だけ値が変わる | [木をたどる順番の表を省く](docs/ROW_ROUTE.md)・[部分和の参照表を圧縮する](docs/REFPACK.md) | [木の費用と順序](results/rowroute/summary.csv)・[走査方向の上限](experiments/2026-12-25-reference-scans.md) |
+| 位置が広く散っている、または同じ値が多い | [8件の選び方](docs/RIGHTMOST.md)・[幅262と幅1030](docs/SPACING_CODE.md)・[係数をまとめる](docs/PALETTE4.md) | [命令数に上限を設けた比較](results/chain-direct-entry/README.md)・[共通比較の条件](experiments/2026-12-25-contest.md) |
 | 各行に3本以上の密な区間がある | [任意の区間数を選ぶ計算](docs/ROW_CHAINS.md)・[LocalChain](docs/PANEL.md) | [2本制限との比較](results/chain-stream/README.md)・[M2での実測](results/chain-native/README.md) |
 | 4列の中で非ゼロが対になって現れる | [組み方を選ぶ原理](docs/CELL_PAIRS.md)・[LocalPairsの使用例](panel/example_test.go) | [初回と再利用](results/chain-native/pairs/reuse.csv)・[準備のメモリ](results/chain-pairs-aligned/README.md) |
 | 位置を詰めたまま内積を取る実験 | [8件の位置を64ビットに](docs/BASE8.md)・[4件組を続ける方法](docs/FRAMES.md) | [ARMv6の命令差](results/chain-base8/README.md)・[M2での実測](results/chain-native/base8/groups.csv) |
