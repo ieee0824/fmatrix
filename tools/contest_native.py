@@ -27,12 +27,13 @@ import bag_common as bg
 import mixbag_common as mb
 import guard_common as gd
 import cursor_common as cu
+import row_order
 
 PROGRAM = cm.ROOT/"build"/"contest"
 SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209715201,
          "joint": 419430401, "scale": 838860801, "cut": 3355443201, "share": 6710886401,
          "price": 26843545601, "offers": 107374182401, "bag": 214748364801, "mixbag": 214748365001,
-         "guard": 214748365201, "cursor": 214748365601}
+         "guard": 214748365201, "cursor": 214748365601, "row-order": 214748366001}
 DIRECT = {"raw": rc, "joint": jc, "scale": sg, "cut": cc, "share": sh, "price": pr, "offers": oc, "bag": bg,
           "mixbag": mb, "guard": gd, "cursor": cu}
 PAIRS, WINDOWS = 6, 4
@@ -41,6 +42,11 @@ HEADER = ("start pair pass position method reps wall_ns cpu_ns probe_reps pre_ns
 
 
 def names(mode, native=True):
+    if mode == "row-order":
+        if not native:
+            return row_order.NAMES
+        return (("dense",)+row_order.NAMES+("csr3",)
+                +tuple("restore-"+key for key in row_order.NAMES[2:]))
     if mode in DIRECT:
         guest = {"raw": rc.raw.NAMES, "joint": jc.joint.NAMES, "scale": sg.scale.NAMES,
                  "cut": cc.cut.NAMES, "share": sh.share.NAMES, "price": pr.price.NAMES,
@@ -56,6 +62,12 @@ def names(mode, native=True):
 
 
 def comparisons(mode, native=True):
+    if mode == "row-order":
+        pairs = [("tuned", key) for key in ("span", "natural", "free", "gather", "replay")]
+        pairs += [("free", "fixed"), ("replay", "span"), ("natural", "span"), ("fixed", "span")]
+        controls = ("csr", "right-paired-8")+(("dense", "csr3") if native else ())
+        return (pairs + [("restore-"+a, "restore-"+b) for a, b in pairs]
+                + [("tuned", key) for key in controls])
     if mode in DIRECT:
         return DIRECT[mode].comparisons(native)
     if mode == "contest":
@@ -64,12 +76,35 @@ def comparisons(mode, native=True):
 
 
 def archive(mode, write=False):
+    if mode == "row-order":
+        if write:
+            sc.archive("scans", True)
+        return sc.read_controls()
     if mode in DIRECT:
         return DIRECT[mode].archive(write)
     return cm.archive(write) if mode == "contest" else sc.archive(mode, write)
 
 
 def check_plans(mode, refs, plans):
+    if mode == "row-order":
+        with (row_order.REPORT/"qemu.csv").open() as stream:
+            layouts = {(r["case"], r["method"]): r for r in csv.DictReader(stream)
+                       if r["phase"] == "full"}
+        for name, plan in plans.items():
+            r = refs[name]
+            m, k, nnz, classes = (int(r[key]) for key in ("m", "k", "nnz", "classes"))
+            stride = (k+15) & ~15
+            require(plan["dense"] == (m*stride, 4*stride), "row-order dense")
+            require(plan["csr3"] == (3*nnz+4*m*((k+65535)//65536), 0), "row-order CSR3")
+            for key in row_order.NAMES:
+                x = layouts[name, key]
+                work = 0 if key == "csr" else 4*stride
+                if key in row_order.NAMES[2:]:
+                    work += 16*classes
+                    require(plan["restore-"+key] == (int(x["ref_B"]), 16*classes),
+                            name+": different "+key+" reference plan")
+                require(plan[key] == (int(x["bytes"]), work), name+": different "+key+" layout")
+        return
     expected = cm.expected(refs) if mode == "contest" else sc.read_controls() if mode == "scans" else None
     for name, plan in plans.items():
         m, k = int(refs[name]["m"]), int(refs[name]["k"])

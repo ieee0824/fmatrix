@@ -47,8 +47,12 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 		}
 		trials = append(trials, trial{method: single.Method{Name: name, Run: run}, check: check, left: q.Bytes(), work: 4 * int64(words)})
 	}
+	var parts []trial
 	names := method4.Names[:]
-	if mode == "scans" {
+	if mode == "row-order" {
+		parts = orderTrials(p, dst, add)
+		names = nil
+	} else if mode == "scans" {
 		names = method4.ScanNames[:]
 	} else if mode == "rebase" {
 		names = method4.RebaseNames[:]
@@ -81,5 +85,5 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 	}
 	t, err := blockdot.PackCSR3(p.a, p.m, p.k)
 	add("csr3", threeByte{t}, err)
-	return trials
+	return append(trials, parts...)
 }
