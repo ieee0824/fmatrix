@@ -30,6 +30,7 @@ func TestGapSubsets(t *testing.T) {
 		points[s] = append([]uint32{uint32(bits.TrailingZeros(uint(s)))}, points[s&(s-1)]...)
 	}
 	cases, certified := 0, 0
+	var machine GapMachine
 	for k := 2; k <= 6; k++ {
 		d := make([]uint32, k-1)
 		var visit func(int, uint32)
@@ -42,6 +43,10 @@ func TestGapSubsets(t *testing.T) {
 				return
 			}
 			cases++
+			cycle, proven := machine.Analyze(d, 256)
+			if !proven {
+				t.Fatalf("no periodic law for %v", d)
+			}
 			var legal [n][]int
 			var optimum [1 << n]int
 			var atWidth [n]int
@@ -86,6 +91,9 @@ func TestGapSubsets(t *testing.T) {
 					atWidth[w] = max(atWidth[w], atWidth[w-1])
 				}
 				b, ok := ConsecutiveGapPeriods(d, uint32(w))
+				if got := cycle.At(uint64(w + 1)); got != uint64(atWidth[w]) {
+					t.Fatalf("automaton d=%v w=%d got %v want %d", d, w, got, atWidth[w])
+				}
 				if ok && (b != uint64(atWidth[w])) {
 					t.Fatalf("d=%v w=%d got %v want %d", d, w, b, atWidth[w])
 				}
