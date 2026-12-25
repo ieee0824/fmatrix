@@ -3,7 +3,9 @@ package residual
 // Search configures the joint optimization. Each residual product costs
 // one unit. Optional costs apply per stored nonzero and per scalar restore
 // addition. Sweeps bounds alternating improvements from each start.
-// ExactLimit caps a finite weight search (zero disables it).
+// ExactLimit caps a finite weight search (zero disables it). If no
+// such enumeration fits, it also caps the number of oriented edge
+// pairs for a separate proof of independent optimality.
 //
 // Full graphs take quadratic edge space and O(k) bits per edge. For large
 // inputs use bounded radii or Prepare's linear predecessor path.
@@ -176,6 +178,12 @@ func (p *problem) solve(s Search) (forest, forest, Certificate) {
 			return update(x, p.right(x.count))
 		})
 		c.Optimal = b.count > 0 && c.WeightsTried == b.count
+		if b.count == 0 {
+			if x, y, ok := p.separated(s.ExactLimit); ok {
+				update(x, y)
+				c.LowerBound = c.Score
+			}
+		}
 	}
 	c.Optimal = c.Optimal || c.Score == c.LowerBound
 	return bestX.forest, bestY.forest, c
