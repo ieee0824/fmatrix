@@ -6,37 +6,45 @@ import (
 )
 
 // Keep wide A32 charges and the relaxed objective separate. Evaluate every
-// order independently, minimizing each of the three costs at every step.
+// order independently, minimizing each of the four costs at every step.
 // The direct optimizer uses neither the positive-edge graph nor its DP.
 func checkBalancedWide(t *testing.T, rows [][]uint16) (int, int) {
 	t.Helper()
-	type weight struct{ refs, cmd, joint int64 }
+	type weight struct{ refs, cmd, joint, words int64 }
+	more := func(test bool) int64 {
+		if test {
+			return 1
+		}
+		return 0
+	}
 	n := len(rows)
 	tab := make([][]weight, n+1)
 	for i := range tab {
 		tab[i] = make([]weight, n)
 		for j, b := range rows {
 			d := int64(len(b))
-			step := weight{d, int64(ARMStart(len(b))), 2*d + max(d-1, 0)}
+			step := weight{d, int64(ARMStart(len(b))), 2*d + max(d-1, 0), 2 + d + more(d >= 32768)}
 			if i != n {
 				x, y := Changes(rows[i], b)
 				delta := int64(x + y)
-				step = weight{min(step.refs, delta), min(step.cmd, int64(ARMChange(x, y))), min(step.joint, 3*delta)}
+				marker := x >= 128 || y >= 256 || x == 127 && y >= 254
+				step = weight{min(step.refs, delta), min(step.cmd, int64(ARMChange(x, y))),
+					min(step.joint, 3*delta), min(step.words, 2+delta+2*more(marker))}
 			}
 			tab[i][j] = step
 		}
 	}
-	best := weight{1 << 60, 1 << 60, 1 << 60}
+	best := weight{1 << 60, 1 << 60, 1 << 60, 1 << 60}
 	var visit func(int, int, weight)
 	visit = func(mask, prev int, v weight) {
 		if mask == (1<<n)-1 {
-			best = weight{min(best.refs, v.refs), min(best.cmd, v.cmd), min(best.joint, v.joint)}
+			best = weight{min(best.refs, v.refs), min(best.cmd, v.cmd), min(best.joint, v.joint), min(best.words, v.words)}
 			return
 		}
 		for i := range rows {
 			if mask&(1<<i) == 0 {
 				w := tab[prev][i]
-				visit(mask|1<<i, i, weight{v.refs + w.refs, v.cmd + w.cmd, v.joint + w.joint})
+				visit(mask|1<<i, i, weight{v.refs + w.refs, v.cmd + w.cmd, v.joint + w.joint, v.words + w.words})
 			}
 		}
 	}
@@ -74,7 +82,9 @@ func checkBalancedWide(t *testing.T, rows [][]uint16) (int, int) {
 		}
 		last = row
 	}
-	if v.refs != p.Reads || v.joint != best.joint || 8*v.refs > 9*best.refs || 8*v.cmd > 9*best.cmd {
+	v.words = int64(2*n+starts+2*changes) + v.refs
+	if v.refs != p.Reads || v.joint != best.joint || 8*v.refs > 9*best.refs || 8*v.cmd > 9*best.cmd ||
+		20*v.words > 21*best.words || 20*v.words > 21*(int64(2*n)+best.refs) {
 		t.Fatalf("got %+v, separate optima %+v, visits %v", v, best, p.Visits)
 	}
 	return starts, changes

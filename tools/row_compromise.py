@@ -17,13 +17,10 @@ import row_order as bench
 REPORT = cert.REPORT/"balanced"
 
 
-def short_dp(rows):
-    # Independent of the positive-edge graph. Empty starts cost zero.
-    n = len(rows)
+def short_dp(begin, cost):
+    # Independent of the positive-edge graph. Each step can restart.
+    n = len(begin)
     require(1 <= n <= 16, "subset size")
-    sets = list(map(set, rows))
-    begin = [max(0, 3*len(v)-1) for v in rows]
-    cost = [[min(begin[j], 3*len(a ^ b)) for j, b in enumerate(sets)] for a in sets]
     dp = [{} for _ in range(1 << n)]
     for i in range(n):
         dp[1 << i][i] = begin[i]
@@ -33,8 +30,22 @@ def short_dp(rows):
                 if mask >> j & 1:
                     continue
                 tail = dp[mask | (1 << j)]
-                tail[j] = min(tail.get(j, 1 << 60), value+cost[last][j])
+                tail[j] = min(tail.get(j, 1 << 60), value+min(begin[j], cost[last][j]))
     return min(dp[-1].values())
+
+
+def wide_optima(rows):
+    sets = list(map(set, rows))
+    joint_begin = [max(0, 3*len(v)-1) for v in rows]
+    joint_step = [[3*len(a ^ b) for b in sets] for a in sets]
+    # Count in 16-bit words. The descriptor always costs two words.
+    def words(a, b):
+        x, y = len(a-b), len(b-a)
+        wide = x >= 128 or y >= 256 or (x == 127 and y >= 254)
+        return 2+x+y+2*wide
+    word_begin = [2+len(v)+(len(v) >= 32768) for v in rows]
+    word_step = [[words(a, b) for b in sets] for a in sets]
+    return short_dp(joint_begin, joint_step), 2*short_dp(word_begin, word_step)
 
 
 def go_plans(inputs):
@@ -86,7 +97,7 @@ def prepare():
         require(extra >= 0, name+": negative surcharge")
         if max(map(len, rows)) > 256:
             proof = "subset"
-            lower = short_dp(rows)
+            lower, least = wide_optima(rows)
         else:
             # If min R and min L are incompatible, 2R+L loses at least
             # one integer unit. Equality at that bound certifies our plan.
@@ -94,12 +105,15 @@ def prepare():
             base, rem = divmod(cmd-15*m-singles, 9)
             require(rem == extra == 0, name+": not a short count")
             lower = 2*ref+base+int(not int(advice["joint"]))
+            least = 4*m+2*ref
         require(value == lower, f"{name}: 2R+L={value}, lower={lower}")
         require(ref <= reads and cmd <= cost and 8*reads <= 9*ref and 8*cost <= 9*cmd,
                 name+": cost bound")
+        require(4*m+2*ref <= least <= size and 20*size <= 21*(4*m+2*ref), name+": storage")
         info = dict(suite=r["suite"], case=name, method=how, proof=proof, objective=value,
                     refs=reads, min_refs=ref, insns=cost, min_insns=cmd, surcharge=extra,
-                    extra_refs=reads-ref, extra_insns=cost-cmd, starts=starts, ref_B=size)
+                    extra_refs=reads-ref, extra_insns=cost-cmd, starts=starts, ref_B=size,
+                    min_ref_B=least, extra_B=size-least)
         # Keep the independently optimal A32 schedule in the second guest slot.
         at = len(frame)-((8*m+31) & ~31)
         struct.pack_into("<I", frame, 12, reads)
@@ -117,7 +131,7 @@ def main():
     jobs = list(prepare())
     require(len(jobs) == 90, "missing jobs")
     print(Counter(v["method"] for v, _, _ in jobs), flush=True)
-    print(Counter((v["extra_refs"], v["extra_insns"]) for v, _, _ in jobs), flush=True)
+    print(Counter((v["extra_refs"], v["extra_insns"], v["extra_B"]) for v, _, _ in jobs), flush=True)
     if not args.plans_only:
         out, markers = probe.build()
         a = bench.run(out, markers, jobs, False)
