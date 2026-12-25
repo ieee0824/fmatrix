@@ -120,7 +120,9 @@ def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3, d
     if detail:
         args[-1] += ",detail=1"
     if entries:
-        args[-1] += f",entries={entries[0]:x}:{entries[1]:x}"
+        if len(entries) not in (2, 3):
+            raise ValueError("expected two or three A32 jump sites")
+        args[-1] += ",entries="+":".join(f"{pc:x}" for pc in entries)
     if payload is not None:
         args += ["-device", f"loader,file={payload},addr=0x06000000,force-raw=on"]
     with (out / (name+".log")).open("wb") as log, subprocess.Popen(
@@ -156,7 +158,8 @@ def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3, d
     with stats.open(newline="") as fh:
         rows = [{k: int(v) for k, v in row.items()} for row in csv.DictReader(fh)]
     if entries:
-        extra = [{k:r.pop(k) for k in ENTRIES} for r in rows]
+        columns = ENTRIES + (("jump8",) if len(entries) == 3 else ())
+        extra = [{k:r.pop(k) for k in columns} for r in rows]
         if any(any(r.values()) for r in extra[:4]):
             raise ValueError("indirect jump in calibration")
     if detail:

@@ -34,14 +34,16 @@ def linked(body, plain):
     return pc
 
 
+def words(elf, name):
+    text = o.probe.command("go", "tool", "objdump", "-s", r"blockdot\."+name+"$", Path(elf))
+    return {int(addr, 16): int(op, 16) for addr, op in
+            re.findall(r"\s(0x[0-9a-f]+)\s+([0-9a-f]{8})\s", text)}
+
+
 def audit(elf):
-    def words(name):
-        text = o.probe.command("go", "tool", "objdump", "-s", r"blockdot\."+name+"$", Path(elf))
-        return {int(addr, 16): int(op, 16) for addr, op in
-                re.findall(r"\s(0x[0-9a-f]+)\s+([0-9a-f]{8})\s", text)}
-    control = tuple(words("octetWords4").values())
+    control = tuple(words(elf, "octetWords4").values())
     require(any(control[i:i+72] == SLOT*8 for i in range(len(control))), "baseline slot changed")
-    return linked(words("octetJumpWords"), True), linked(words("octetJumpWalk"), False)
+    return linked(words(elf, "octetJumpWords"), True), linked(words(elf, "octetJumpWalk"), False)
 
 
 if __name__ == "__main__":
