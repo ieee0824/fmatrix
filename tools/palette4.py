@@ -46,7 +46,7 @@ def render():
                    palette_B=d["LeftB"], work_B=d["WorkB"], left_work_B=d["LeftB"]+d["WorkB"],
                    csr_mult=4*d["NNZ"], palette_mult=d["Multiplies"], direct=d["Direct"],
                    pivots=d["Pivots"], groups=d["Groups"], masks=d["Masks"], selected=d["Selected"],
-                   csr_rhs_B=4*d["NNZ"], rhs_B=d["BRead"], table_read_B=d["TableRead"],
+                   csr_rhs_B=4*d["NNZ"], direct_rhs_B=d["DirectRead"], rhs_B=d["BRead"], table_read_B=d["TableRead"],
                    table_write_B=d["TableWrite"], tiles=d["Tiles"], dense_rows=d["DenseRows"],
                    direct_rows=d["DirectRows"], palette_rows=d["PaletteRows"], skip_rows=d["SkipRows"],
                    right_paired_B="", factor_paired_B="")
@@ -77,4 +77,4 @@ if __name__ == "__main__":
     else:
         OUT.parent.mkdir(exist_ok=True, parents=True)
         OUT.write_text(text)
-    print("Verified the full int32 output of Palette4 and CSR on 90 inputs.")
+    print("Verified the full int32 output of both Palette4 variants and CSR on 90 inputs.")

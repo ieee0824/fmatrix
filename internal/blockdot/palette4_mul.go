@@ -59,7 +59,10 @@ func palScale(out *[4]int32, z [4]int32, d int32) {
 	}
 }
 
-func palGroup(out *[4]int32, data []byte, w []uint32, width, n int, d int32) []byte {
+func palGroup(out *[4]int32, data []byte, w []uint32, b []int8, width, n int, d int32) []byte {
+	if len(w) == 0 {
+		return palDirectGroup(out, data, b, width, n, d)
+	}
 	var x, y uint32
 	if n < width {
 		for _, j := range data[:n] {
@@ -94,7 +97,11 @@ func palMAC(out *[4]int32, b []int8, v int32) {
 // the m-by-4 output are row-major. The caller supplies private scratch.
 // No intermediate dense matrix or right-side subset sums are needed.
 func (p *Palette4) Mul4(dst []int32, b []int8, w []uint32) error {
-	if p == nil || p.k == 0 || len(dst) != 4*p.m || len(b) != 4*p.k || len(w) < p.words {
+	return p.multiply(dst, b, w, false)
+}
+
+func (p *Palette4) multiply(dst []int32, b []int8, w []uint32, direct bool) error {
+	if p == nil || p.k == 0 || len(dst) != 4*p.m || len(b) != 4*p.k || (!direct && len(w) < p.words) {
 		return ErrShape
 	}
 	clear(dst)
@@ -114,6 +121,9 @@ func (p *Palette4) Mul4(dst []int32, b []int8, w []uint32) error {
 		n := min(paletteSection, p.k-base)
 		width := (n + 7) / 8
 		panel := b[4*base : 4*(base+n)]
+		if direct {
+			flags &= palTotal
+		}
 		all := palPrepare(panel, w, flags)
 		for i := 0; i < p.m; {
 			tag := code[0]
@@ -142,7 +152,7 @@ func (p *Palette4) Mul4(dst []int32, b []int8, w []uint32) error {
 					if pivot != 0 {
 						palScale(out, all, pivot)
 					}
-					data = palGroup(out, data, w, width, lo, int32(unit[1])-pivot)
+					data = palGroup(out, data, w, panel, width, lo, int32(unit[1])-pivot)
 				} else {
 					pivot := int32(int8(lo))
 					if pivot != 0 {
@@ -150,7 +160,7 @@ func (p *Palette4) Mul4(dst []int32, b []int8, w []uint32) error {
 					}
 					for _, v := range code[:g] {
 						value := int32(int8(v >> 8))
-						data = palGroup(out, data, w, width, int(byte(v)), value-pivot)
+						data = palGroup(out, data, w, panel, width, int(byte(v)), value-pivot)
 					}
 					code = code[g:]
 				}

@@ -138,6 +138,13 @@ func checkPalette4(t *testing.T, a, b []int8, m, k int, want []int32) *Palette4 
 		}
 		t.Fatal("output length")
 	}
+	for i, v := range want {
+		dst[i+1] = ^v
+	}
+	if p.MulDirect4(dst[1:len(dst)-1], b) != nil || !slices.Equal(dst[1:len(dst)-1], want) ||
+		dst[0] != 739 || dst[len(dst)-1] != 715 {
+		t.Fatal("direct output or guard", m, k)
+	}
 	return p
 }
 
@@ -230,10 +237,11 @@ func TestPalette4Bounds(t *testing.T) {
 	if len(w) != 512 || p.Mul4(out, b, w) != nil || !slices.Equal(out, want) {
 		t.Fatal("plan borrowed input")
 	}
-	if testing.AllocsPerRun(2, func() { _ = p.Mul4(out, b, w) }) != 0 {
+	if testing.AllocsPerRun(2, func() { _ = p.Mul4(out, b, w); _ = p.MulDirect4(out, b) }) != 0 {
 		t.Fatal("product allocation")
 	}
 	if p.Mul4(out, b[1:], w) != ErrShape || p.Mul4(out[1:], b, w) != ErrShape || p.Mul4(out, b, w[1:]) != ErrShape ||
+		p.MulDirect4(out, b[1:]) != ErrShape || p.MulDirect4(out[1:], b) != ErrShape ||
 		(*Palette4)(nil).Mul4(nil, nil, nil) != ErrShape || (&Palette4{}).Mul4(nil, nil, nil) != ErrShape {
 		t.Fatal("bounds")
 	}

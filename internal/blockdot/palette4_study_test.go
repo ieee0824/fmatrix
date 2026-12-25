@@ -23,7 +23,7 @@ type palMeasurement struct {
 	DenseB, CSRB, CSR3B, LeftB, WorkB                   int
 	Tiles, DenseRows, DirectRows, PaletteRows, SkipRows int
 	Pivots, Groups, Masks, Selected, Direct, Multiplies int
-	BRead, TableRead, TableWrite                        int
+	BRead, DirectRead, TableRead, TableWrite            int
 }
 
 func palAudit(t *testing.T, p *Palette4, z *palMeasurement) {
@@ -34,6 +34,7 @@ func palAudit(t *testing.T, p *Palette4, z *palMeasurement) {
 		z.Tiles = 1
 		z.Direct = len(p.raw)
 		z.BRead = z.Direct * 4
+		z.DirectRead = z.BRead
 		z.Multiplies = z.Direct * 4
 		return
 	}
@@ -52,6 +53,9 @@ func palAudit(t *testing.T, p *Palette4, z *palMeasurement) {
 		width := (n + 7) / 8
 		if f != 0 {
 			z.BRead += 4 * n
+		}
+		if f&palTotal != 0 {
+			z.DirectRead += 4 * n
 		}
 		if f&palTable != 0 {
 			z.TableWrite += 8 * n
@@ -122,6 +126,7 @@ func palAudit(t *testing.T, p *Palette4, z *palMeasurement) {
 	z.Multiplies += 4 * z.Direct
 	z.TableRead = 8 * z.Selected
 	z.BRead += 4 * z.Direct
+	z.DirectRead += 4 * (z.Direct + z.Selected)
 }
 
 func palVerifyStudy(t *testing.T, name string, a, b []int8, m, k int, want []int32, report bool) {
