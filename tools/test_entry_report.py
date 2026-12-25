@@ -26,6 +26,10 @@ class EntryTest(unittest.TestCase):
             self.assertEqual((er.DEFAULT/name).read_text(), text)
         with (er.DEFAULT/"targets.csv").open() as f:
             rows = list(csv.DictReader(f))
+        with (er.DEFAULT/"summary.csv").open() as f:
+            for row in csv.DictReader(f):
+                c = int(row["groups"]) if row["method"] in ("walk-8", "jump-walk") else 0
+                self.assertEqual(int(row["residual"]), int(row["records"])-8*c)
         self.assertEqual(len(rows), 550)
         self.assertEqual(sum(int(r["target_count"]) for r in rows), 37656)
 

@@ -118,7 +118,7 @@ def reuse(prepare, saving):
 
 def summarize(data, study, fields, comparisons):
     def counts(x):
-        c = 0 if x["method"] == "words-8" else x["groups"]
+        c = 0 if x["method"] in ("words-8", "jump-words") else x["groups"]
         return dict(tails=x["records"]-8*x["octets"], residual=x["records"]-8*c)
     results = base.summarize(data, study, fields, comparisons, counts)
     ledger = []
