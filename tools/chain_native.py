@@ -18,8 +18,9 @@ FIXTURES = ROOT/"build"/"chain-native-inputs"
 PROGRAM = ROOT/"build"/"chainbench"
 OUT = ROOT/"results"/"chain-native"
 MODES = ("core", "fresh", "first", "rotate", "issue")
-ALL_MODES = MODES+("confirm","zip","cells","pairs","octets","frames")
-LONG = ("issue","confirm","zip","cells","pairs","octets","frames")
+ALL_MODES = MODES+("confirm","zip","cells","pairs","octets","frames","base8")
+LONG = ("issue","confirm","zip","cells","pairs","octets","frames","base8")
+BASE8 = ("index-12","frame-8","split-12","base-8")
 FRAMES = ("words-8","index-12","frame-4","frame-8")
 OCTETS = ("words-4","words-8","index-16","index-12")
 PANEL = ("dense","csr","local-chain","local-pairs")
@@ -35,6 +36,8 @@ METHODS = ("dense", "csr", "local-ops", "local-patch", "local-two", "local-chain
 
 
 def methods(mode):
+    if mode=="base8":
+        return BASE8
     if mode=="frames":
         return FRAMES
     if mode=="octets":
@@ -57,7 +60,7 @@ def pairs(mode):
 
 
 def suites(mode):
-    if mode in ("pairs","octets","frames"):
+    if mode in ("pairs","octets","frames","base8"):
         return suites("cells")
     out = ("chain","shuffle")
     if mode in ("confirm","zip","cells"):
@@ -70,13 +73,13 @@ def suites(mode):
 
 
 def archive(mode=None):
-    if mode in ("octets","frames"):
+    if mode in ("octets","frames","base8"):
         names = methods(mode)
         controls = archive("cells")
         data = {name:{"dense":g["dense"]} for name,g in controls.items()}
         with (ROOT/"results"/("chain-"+mode)/"summary.csv").open() as f:
             for r in csv.DictReader(f):
-                if r["suite"] in ("octetedge","frameedge"):
+                if r["suite"] in ("octetedge","frameedge","baseedge"):
                     continue
                 g = data[r["case"]]
                 require(r["method"] not in g and r["method"] in names and
@@ -165,7 +168,7 @@ def check_public(lines,group):
 
 def check_octets(lines,group,mode="octets"):
     names = methods(mode)
-    field = "groups" if mode=="frames" else "groups8"
+    field = "groups" if mode in ("frames","base8") else "groups8"
     require(len(lines)==len(names),"missing octet result")
     for line,method in zip(lines,names,strict=True):
         r = group[method]
@@ -196,9 +199,11 @@ def prepare(program,study=None):
     chain_opcodes.audit(program, extended=True)
     if study in ("zip","cells","pairs"):
         chain_opcodes.audit_zip(program,study in ("cells","pairs"))
-    if study in ("octets","frames"):
+    if study in ("octets","frames","base8"):
         chain_opcodes.audit_octets(program)
-    if study=="frames":
+    if study=="base8":
+        chain_opcodes.audit_base8(program)
+    if study in ("frames","base8"):
         chain_opcodes.audit_frames(program)
     choices = cell_reference() if study=="cells" else None
     known, seen = archive(study), set()
@@ -217,7 +222,7 @@ def prepare(program,study=None):
                     check_cells(details,choices,p.case)
                 elif mode=="pairs":
                     check_public(details,known[p.case])
-                elif mode in ("octets","frames"):
+                elif mode in ("octets","frames","base8"):
                     check_octets(details,known[p.case],mode)
                 else:
                     require(not details,"unexpected preflight details")
@@ -267,6 +272,7 @@ def main():
     p.add_argument("--prepare-zip", action="store_true")
     p.add_argument("--prepare-cells", action="store_true")
     p.add_argument("--prepare-pairs", action="store_true")
+    p.add_argument("--prepare-base8",action="store_true")
     p.add_argument("--prepare-frames",action="store_true")
     p.add_argument("--prepare-octets", action="store_true")
     p.add_argument("--run", choices=ALL_MODES, nargs="+", default=[])
@@ -281,14 +287,18 @@ def main():
         prepare(args.program, "cells")
     if args.prepare_pairs:
         prepare(args.program,"pairs")
+    if args.prepare_base8:
+        prepare(args.program,"base8")
     if args.prepare_frames:
         prepare(args.program,"frames")
     if args.prepare_octets:
         prepare(args.program,"octets")
     if args.run:
-        if "frames" in args.run:
+        if "base8" in args.run:
+            chain_opcodes.audit_base8(args.program)
+        if "frames" in args.run or "base8" in args.run:
             chain_opcodes.audit_frames(args.program)
-        if set(args.run)&{"octets","frames"}:
+        if set(args.run)&{"octets","frames","base8"}:
             chain_opcodes.audit_octets(args.program)
         chain_opcodes.audit(args.program, extended=any(x in LONG for x in args.run))
         if set(args.run)&{"zip","cells","pairs"}:

@@ -2,7 +2,7 @@
 
 package main
 
-func octetMethods(*problem, []int32, bool) []trial {
+func octetMethods(*problem, []int32, string) []trial {
 	panic("octets requires arm64 with -tags chainbench")
 }
 

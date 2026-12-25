@@ -36,7 +36,7 @@ class Native(unittest.TestCase):
 
     def test_independent_seeds(self):
         jobs=[job for mode in cn.ALL_MODES for job in cn.schedule(mode)]
-        self.assertEqual(len(jobs), 480+38*4+50*4+4*66*4)
+        self.assertEqual(len(jobs), 480+38*4+50*4+5*66*4)
         self.assertEqual(len(set(job["order_seed"] for job in jobs)),len(jobs))
         for mode in cn.ALL_MODES:
             for w in range(cn.WINDOWS):
@@ -156,3 +156,17 @@ class Native(unittest.TestCase):
             self.assertEqual(int(g["words-8"]["retained_B"])-int(g["frame-4"]["retained_B"]),
                              4*int(g["frame-4"]["groups"]))
             self.assertEqual(g["frame-4"]["checksum"],g["frame-8"]["checksum"])
+
+    def test_base8_preflight(self):
+        data = cn.archive("base8")
+        self.assertEqual(len(data),66)
+        for g in data.values():
+            lines = [" ".join(map(str,[name,g[name]["retained_B"],int(g[name]["work_B"])//2,
+                                        g[name]["groups"],g[name]["checksum"]])) for name in cn.BASE8]
+            cn.check_octets(lines,g,"base8")
+            with self.assertRaises(ValueError):
+                cn.check_octets(lines[1:]+lines[:1],g,"base8")
+            self.assertEqual(g["split-12"]["groups"],g["base-8"]["groups"])
+            self.assertEqual(g["index-12"]["retained_B"],g["split-12"]["retained_B"])
+            self.assertEqual(int(g["index-12"]["retained_B"])-int(g["base-8"]["retained_B"]),
+                             4*int(g["base-8"]["groups"]))

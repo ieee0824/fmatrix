@@ -111,8 +111,8 @@ func blas(p *problem) trial {
 
 func methods(p *problem, mode string, accelerate bool) []trial {
 	dst := make([]int32, p.m*p.n)
-	if mode == "octets" || mode == "frames" {
-		return octetMethods(p, dst, mode == "frames")
+	if mode == "octets" || mode == "frames" || mode == "base8" {
+		return octetMethods(p, dst, mode)
 	}
 	if mode == "core" || mode == "issue" {
 		return schedules(p, dst, mode == "issue")

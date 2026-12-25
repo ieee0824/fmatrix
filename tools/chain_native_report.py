@@ -16,6 +16,9 @@ COMPARISONS = (("renamed", "serial"), ("staged", "renamed"), ("paired", "staged"
 
 
 def references(mode):
+    if mode=="base8":
+        return (("base-8","index-12"),("base-8","split-12"),("base-8","frame-8"),
+                ("split-12","index-12"),("frame-8","index-12"))
     if mode=="frames":
         return (("frame-4","index-12"),("frame-4","words-8"),("frame-8","index-12"),
                 ("frame-8","words-8"),("frame-8","frame-4"),("index-12","words-8"))
@@ -102,7 +105,7 @@ def load(folder, mode):
             work = -1 if method=="sgemm" else int(base["work_B"])//2
             if mode=="pairs":
                 left,work,_ = cn.panel_reference(known[name],method)
-            if mode in ("octets","frames"):
+            if mode in ("octets","frames","base8"):
                 require(int(r["groups"])==int(base["groups8" if mode=="octets" else "groups"]),
                         "incorrect group count")
             if orders is not None:
@@ -121,7 +124,7 @@ def load(folder, mode):
             allocating = mode=="first" or method.startswith("first-")
             require((allocating and cap>=int(r["reps"])) or
                     (not allocating and cap==0), "invalid allocation cap")
-            counts.add(0 if orders is not None or mode=="frames" else int(r["groups"]))
+            counts.add(0 if orders is not None or mode in ("frames","base8") else int(r["groups"]))
         require(len(counts)==1, "different exception counts")
         count = counts.pop()
         if mode=="octets":

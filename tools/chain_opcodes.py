@@ -168,6 +168,42 @@ def audit_frames(program):
                   f"{width} table rows, {width//2} SDOT")
 
 
+def audit_base8(program):
+    """Require the same aligned 29 instructions, including 4 matching dots."""
+    def field(dst,src,lo,width):
+        return 0xd3400000+(lo<<16)+((lo+width-1)<<10)+(src<<5)+dst
+    destinations = (12,13,14,15,16,17,19,20)
+    lanes = (24,25,26,27,4,5,6,7)
+    indices = [0xf9400875,0xf8414076,0x3cc1c470]
+    indices += [field(d,21+(i>=4),12*i-32*(i>=4),12) for i,d in enumerate(destinations)]
+    compact = [0xf9400875,0x3cc18470,field(12,21,0,12),0x8b0c0d16]
+    compact += [field(d,21,s,w) for d,s,w in
+                zip(destinations[1:],(26,19,12,32,40,48,56),(6,7,7,8,8,8,8),strict=True)]
+    def loads(reg):
+        return [0xfc607800+(ix<<16)+(reg<<5)+lane for ix,lane in zip(destinations,lanes)]
+    indices += loads(8)
+    compact += [0xfd4002d8]+loads(22)[1:]
+    common = [0x4e593b18,0x4e5b3b59,0x4e45389a,0x4e4738db,
+              0x4f90e300,0x4fb0e321,0x4f90eb42,0x4fb0eb63,0xf10006f7,0x54fffc81]
+    offsets,rest = set(),set()
+    for name,expected in (("Split12",indices),("Base8",compact)):
+        output = subprocess.check_output(
+            ["go","tool","objdump","-s",f"blockdot.dotZip{name}.abi0",str(program)],text=True)
+        body = [r.split() for r in output.splitlines()[1:] if r.strip()]
+        ops = [int(r[2],16) for r in body]
+        if not ops or int(body[0][1],16)%64:
+            raise ValueError("missing or misaligned "+name)
+        i = ops.index(0xf9400875)
+        if ops[i-3:i]!=[0xd350fd77,0x92403d6b,0xb40003d7] or ops[i:i+29]!=expected+common:
+            raise ValueError(f"wrong {name} prefix: {list(map(hex,ops[i:i+29]))}")
+        offsets.add(int(body[i][1],16)%64)
+        # No changes to the descriptor loop or the absolute suffix.
+        rest.add(tuple(ops[:i]+ops[i+29:]))
+        print(f"{name}: {24 if name=='Base8' else 28} bytes, 29 instructions, 8 table rows, 4 SDOT")
+    if len(offsets)!=1 or len(rest)!=1:
+        raise ValueError("changed control, residual loop or alignment")
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("program")
@@ -175,9 +211,12 @@ if __name__ == "__main__":
     p.add_argument("--zip",action="store_true")
     p.add_argument("--cells",action="store_true")
     p.add_argument("--octets",action="store_true")
+    p.add_argument("--base8",action="store_true")
     p.add_argument("--frames",action="store_true")
     args = p.parse_args()
     audit(args.program,args.extended)
+    if args.base8:
+        audit_base8(args.program)
     if args.frames:
         audit_frames(args.program)
     if args.octets:
