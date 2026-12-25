@@ -72,3 +72,5 @@ Goで `panel.LocalPairs` を選ぶと、まず元の組み合わせで `LocalCha
 これにより、元の位置付き配列と新しい配列を同時に置く必要がなくなる。投票のために増える領域は最大で2C個のGoの `int`。各共有範囲の決定に O(C) 時間、行列を読む部分には全体で O(mk) 時間がかかる。これは区間決定のための領域とは別に必要である。非ゼロが数個しかない横長の行列では、保持する記録よりも得票差の配列の方が大きくなり得る。左を作るときの一時領域、完成後に保持し続ける配列、積ごとの右表は分けて比較する。
 
 [小さな全列挙と反例の検査](../internal/blockdot/cell_pairs_test.go)・[3通りを別々に作った結果との配列単位の照合](../internal/blockdot/cell4_test.go)・[入力バイトと区間境界の検査](../internal/blockdot/cell_pack_test.go)・[公開APIのテスト](../panel/pairs_test.go)。
+
+[公開APIの計測](../results/chain-native/README.md)では、4列ごとに組み方を選ぶ効果と、採用した形式で積を実行する全体の効果を分けた。左の準備を含めると勝敗が変わる。[再利用した回数による推定](../results/chain-native/pairs/reuse.csv)と[ARMv6での準備と保持量](../results/chain-pairs-aligned/README.md)も参照。

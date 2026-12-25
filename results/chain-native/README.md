@@ -17,6 +17,10 @@
 | [issue](issue/groups.csv) | 左と右表 | 9種類の命令列で出力まで | 24 | 72 |
 | [confirm](confirm/groups.csv) | 左 | 新旧の展開、全被覆、密行列など9方式で右表作成と1積 | 38 | 72 |
 | [zip](zip/groups.csv) | 左 | 右を読む幅と左の並べ方を含む8方式で右の準備と1積 | 50 | 72 |
+| [cells](cells/groups.csv) | 左 | 同じ内積で組み方と8件の読み方を比較 | 66 | 72 |
+| [pairs](pairs/groups.csv) | 左または入力行列 | 公開APIで左の準備を含む場合と含まない場合 | 66 | 72 |
+| [octets](octets/groups.csv) | 左 | 8件分の位置を16ビットまたは12ビットで読む | 66 | 72 |
+| [frames](frames/groups.csv) | 左 | 基準位置からの1バイトの差を使い、4件と8件の展開を比較 | 66 | 72 |
 
 固まりを保った `chain` 12件と、左右を同時に置換した `shuffle` 12件は49行、内積長1,536。右を取り替える試験では4列の置換のうち辞書順の先頭16通りを別の場所に置く。16個の独立した行列や冷たいキャッシュとは扱わない。38件の組には、公開データから作った512行の3件とその置換、非ゼロだけでも128 KiBを超える257行の4件とその置換を含める。入力と正解のSHA-256を、同じ符号付き整数の[ARMv6側の記録](../chain-cover/summary.csv)と照合した。
 
@@ -108,6 +112,92 @@
 
 全行分の位置付きの組数を E、密な16係数のブロック数を D とし、E > 2D のときだけ `zip-four` を使うと決めた。[入力別の選択](zip/policy.csv)では50件中34件で8 Bを選んだ。両方式を測って速い方と一致したのは36件。誤り14件の内11件は固まりのある主評価で、全50件で最大の時間超過は交換後のChessの1.174%。2方式に限った選択であり、密行列、CSR3、8件ずつの方法は含めない。両実装の測定記録に規則を適用しており、選択処理自体の時間を含む測定は行っていない。
 
+## 一緒に持つ2個の係数を選ぶ
+
+[固定した順番との比較](../../experiments/2026-12-25-cell-pairs.md)で重みを係数2個ずつにまとめた。ある4列のセルについて、どの組み方なら2個の非ゼロを同じ位置番号で表せるか、そのセルが現れる行を数えて決める。右の並べ替えを含む。4件を同じ内積で処理する版同士を比べた。
+
+193×4,096の左に対して各行の非ゼロを32、128、512、1,024個と変え、組み方への偏りを4段階に設定した。上の2段階8件が `vote-high`、下の2段階8件が `vote-low`。入力ごとに最速の粒度を選ぶ操作は行っていない。速度比の比較元を `zip-four` に固定する。
+
+| 係数の組み方 | 偏りが強い8件 | 検査後 | 偏りが弱い8件 | 検査後 |
+|---|---:|---:|---:|---:|
+| 行列全体で1個 | 1.005 | 1.005 | 1.000 | 1.000 |
+| 16列に1個 | 1.116 | 1.116 | 1.028 | 1.028 |
+| 4列に1個 | **1.349** | **1.350** | 1.049 | 1.048 |
+
+強い8件の4列版は1.100〜1.666倍、8件全てで4巡とも速かった。負荷検査後は519/576組、厳しい検査の312組でも1.348倍。比較元を密行列の整数内積に変えると、中央値は2.485倍でも速いのは5/8件で、各入力では0.493〜11.751倍に広がった。1件3 BのCSRには中央値1.420倍、7/8件で速い。元の順番の公開入力3件では `zip-four` に対し1.114倍、2/3件で速い。
+
+### 同じ記録を整数側とベクトル側で読む
+
+この試験に入れたもう一つの比較では、左の組み方を変えずに、8件を1回で処理する。位置と係数を分けて格納する `zip-eight` と、同じ32 Bの記録を整数レジスタとベクトルレジスタの両方に読む `zip-words8` を比べた。後者は左のロード量を増やすが、1件ずつ係数を組み直す処理を必要としない。
+
+位置を散らした12件では `zip-words8` が1.168倍、負荷検査後754/864組で1.169倍。12件とも全巡で速い。左の読み方が同じで4件展開の `zip-words` と比べると1.219倍、通常の `local-chain` と比べると1.330倍。これらは同じ計測の中で直接比較した比であり、別の日の実測値との掛け合わせをしていない。
+
+[95,040バッチ](cells/raw.csv)・[入力ごとの推定値](cells/paired.csv)・[系列別](cells/groups.csv)・[右表の変更](../../docs/HALF_TABLE.md)・[圧縮形式の選択](../../docs/CELL_PAIRS.md)
+
+
+## 公開APIでは最初の積の費用を取り戻せるか
+
+[公開APIの比較](../../experiments/2026-12-25-local-pairs.md)では、実時間を知らない段階で、選択に必要なバイト数も含めて左が最小になる粒度を選んだ。両方式で用いる内積の実装が異なるので、対応だけを変える効果は前節を参照する。
+
+| 8件の強い偏りで `LocalPairs` と比較 | 全組 | 検査後 | 勝った数 / 8 | 左の準備を含む速度比 |
+|---|---:|---:|---:|---:|
+| `LocalChain` | 1.787 | 1.788 | 8 | 0.802 |
+| 密な整数内積 | 3.202 | 3.207 | 6 | 0.0065 |
+| 4 BのCSR | 1.849 | 1.850 | 8 | 0.334 |
+| 3 BのCSR | 1.789 | 1.790 | 8 | — |
+| 既定順の `zip-words8` | 1.307 | 1.308 | 8 | — |
+
+主比較の対 `LocalChain` は1.399〜2.364倍で、全8件が4巡とも速い。通常の負荷検査で505/576組が残り、厳しい条件の375組で1.789倍。1巡ずつ外しても1.785〜1.789倍。事前の条件を満たした。偏りの弱い8件では1.319倍、元の固まり12件では1.004倍、位置を散らした12件では1.365倍。最後の12件で密な整数内積に勝ったものは0件だった。
+
+左の準備と最初の積を合わせると、主比較で勝ったのは2/8件。特に密な方式は幅が整えば左を借りるため、初回に圧縮を行う側との時間差が大きい。利用回数 r に対する時間を「初回の中央値 + (r−1) × 左を再利用した1積の中央値」として見積もった。
+
+| 各行の非ゼロ数 | 偏り3/4・対LocalChain | 偏り1・対LocalChain | 偏り3/4・対密 | 偏り1・対密 |
+|---:|---:|---:|---:|---:|
+| 32 | 初回 | 初回 | 64回 | 63回 |
+| 128 | 78回 | 56回 | 143回 | 135回 |
+| 512 | 121回 | 85回 | 2,173回 | 778回 |
+| 1,024 | 149回 | 105回 | 逆転なし | 逆転なし |
+
+これは**初めて相手を下回る推定回数**。例えば `vote-0128-09` の対 `LocalChain` では、初回に約236 µs余計にかかるが、次からは約3.09 µsずつ短い。78回連続の測定値とは異なる。差が小さいと交点の推定は大きく動くので、実際の利用回数での確認が必要である。
+
+[95,040バッチ](pairs/raw.csv)・[入力別](pairs/paired.csv)・[負荷検査](pairs/groups.csv)・[推定回数](pairs/reuse.csv)・[感度](pairs/sensitivity.csv)
+
+
+## 8件分の位置を12ビットにそろえる
+
+[計画](../../experiments/2026-12-25-octets.md)どおり、係数16 Bの横に位置だけを並べた。16ビット位置は16 B、12ビット位置は12 Bを使う。後者は4 B重なる2回のロードで、組の外を読まずに8個の位置を取り出す。[逆アセンブルの検査](../../tools/chain_opcodes.py)では、どちらも8件に29命令、右表の読み出し8回、内積4命令だった。
+
+| 位置が分散した12件 | 全組 | 検査後 | 速い入力 / 12 |
+|---|---:|---:|---:|
+| 従来の記録のまま4件から8件展開へ | 1.224 | 1.225 | 12 |
+| 従来の8件展開から、位置と係数を分けた16ビット版へ | 1.129 | 1.129 | 12 |
+| 位置を16ビットから12ビットに | 0.999 | 0.999 | 5 |
+| 従来の8件展開から12ビット版へ | 1.131 | 1.131 | 12 |
+
+12ビット化だけによる左の削減は中央値8.77%。速度比は0.994〜1.015、負荷検査後805/864組で0.993〜1.014。全12件で事前の下限0.95を満たした。厳しい条件の643組では0.998倍。今回の範囲では、位置の幅を詰める費用を小さく保てた。高速化の主因を12ビット化に帰すことはできない。
+
+[ARMv6の対照試験](../chain-octets/README.md)では同じ位置の短縮で命令数が10.75%増えた。1語に入る位置の数と取り出し方が異なる。[形式](../../docs/OCTETS.md)・[38,016バッチ](octets/raw.csv)・[入力別](octets/paired.csv)・[系列別](octets/groups.csv)・[感度](octets/sensitivity.csv)
+
+
+## 先頭からの差を1バイトで持つ
+
+[事前の比較条件](../../experiments/2026-12-25-frames.md)では、位置を散らした12件で、12ビットの位置より左を小さくし、速度比0.95以上を維持できるかを調べた。後続4件分の位置を4バイトに収め、係数8バイトを合わせる。先頭から位置が255以内の4件組を最大15組続けられる。[最長の区切り](../../docs/FRAMES.md)は、この形式での保持量を最小にする。
+
+| 変更 | 速度比 | 負荷検査後 | 速い入力 / 12 | 左の削減率 |
+|---|---:|---:|---:|---:|
+| 12ビットから4件展開へ | 0.727 | 0.727 | 0 | 9.47% |
+| 12ビットから8件展開へ | 0.759 | 0.759 | 0 | 9.47% |
+| 1件4 Bの8件展開から新しい8件展開へ | 0.861 | 0.861 | 0 | 17.32% |
+| 新しい4件展開から同じデータの8件展開へ | 1.042 | 1.042 | 12 | 0% |
+
+主比較の4件展開は、12件全てで容量目標を達成したが、速度比は0.665〜0.781で全12件が下限を割った。通常の負荷検査で819/864組、厳しい条件で638組が残り、ともに中央値は0.727倍。4巡のうち1つずつを外しても0.727〜0.729倍だった。例えば `main-08-0384-00-shuffle` では57,416 Bから50,120 Bに縮小し、1積の時間は2.595 µsから3.875 µsに延びた。
+
+同じバイト列で8件展開に変更すると、4件展開には12件全てで勝てた。4巡とも勝てたのは10件。全66件に広げると、12ビットに対して保持量が減ったのは55件でも、速くなったのは4件展開で4件、8件展開で3件だった。最小保存量を選ぶ規則を実行時間の予測には使えない。
+
+ARM64の[4件組の処理](../../internal/blockdot/frame_loop_arm64.h)は、ループ制御を除いて13命令。8件なら26命令になるが、別に先頭の係数を処理して右表の基準番地を作り、組数に従ってループを切り替える。12ビットは8件ごとに同じ手順を繰り返せる。短い繰り返しの影響や発行の内訳はこの測定だけでは分離できない。[ARMv6の命令数](../chain-frames/README.md)では同じ12ビットとの比較で4件展開でも減少し、今回の実時間の順序とは異なった。
+
+[38,016バッチ](frames/raw.csv)・[入力別](frames/paired.csv)・[系列別](frames/groups.csv)・[感度](frames/sensitivity.csv)
+
 ## 再現手順
 
 生の観測値から再集計するには専用のCPUは必要ない。
@@ -121,7 +211,7 @@ python3 -B tools/chain_sensitivity.py --check
 
 ```sh
 mkdir -p build
-for rev in c7e351f 627cad8 87b5b17 6fd1a92; do
+for rev in c7e351f 627cad8 87b5b17 6fd1a92 edfc942 aeea2a2 cb98446; do
     dir="build/bench-$rev"
     mkdir -p "$dir"
     git archive "$rev" -- '*.go' '*.s' '*.h' '*.c' '*.json' go.mod go.sum | tar -x -C "$dir"
@@ -129,12 +219,19 @@ for rev in c7e351f 627cad8 87b5b17 6fd1a92; do
 done
 python3 -B tools/chain_native.py --program build/chainbench-87b5b17 --prepare --prepare-confirm
 python3 -B tools/chain_native.py --program build/chainbench-6fd1a92 --prepare-zip
+python3 -B tools/chain_native.py --program build/chainbench-edfc942 --prepare-cells
+python3 -B tools/chain_native.py --program build/chainbench-aeea2a2 --prepare-pairs --prepare-octets
+python3 -B tools/chain_native.py --program build/chainbench-cb98446 --prepare-frames
 python3 -B tools/chain_native.py --program build/chainbench-c7e351f --dir build/again --run core fresh first rotate
 python3 -B tools/chain_native.py --program build/chainbench-627cad8 --dir build/again --run issue
 python3 -B tools/chain_native.py --program build/chainbench-87b5b17 --dir build/again --run confirm
 python3 -B tools/chain_native.py --program build/chainbench-6fd1a92 --dir build/again --run zip
-python3 -B tools/chain_native_report.py --dir build/again --modes core fresh first rotate issue confirm zip
-python3 -B tools/chain_sensitivity.py --dir build/again --modes issue confirm zip
+python3 -B tools/chain_native.py --program build/chainbench-edfc942 --dir build/again --run cells
+python3 -B tools/chain_native.py --program build/chainbench-aeea2a2 --dir build/again --run pairs
+python3 -B tools/chain_native.py --program build/chainbench-aeea2a2 --dir build/again --run octets
+python3 -B tools/chain_native.py --program build/chainbench-cb98446 --dir build/again --run frames
+python3 -B tools/chain_native_report.py --dir build/again --modes core fresh first rotate issue confirm zip cells pairs octets frames
+python3 -B tools/chain_sensitivity.py --dir build/again --modes issue confirm zip cells pairs octets frames
 ```
 
 測定時の実行ファイルのSHA-256を記す。ビルドパスなどで変わるため、再ビルドでハッシュの一致は要求しない。実際の命令語とループ先頭の位置は[検査プログラム](../../tools/chain_opcodes.py)で確認する。
@@ -145,3 +242,6 @@ python3 -B tools/chain_sensitivity.py --dir build/again --modes issue confirm zi
 | `627cad8` | `f24f322a72889ce284497e6015780afdbdd4fabd133216eeae3cc23157fe4ebd` |
 | `87b5b17` | `6a6bc7d0fb0ad063c7e3f7dcbb0833c1915502164ead0bdd78deeb2cc18181c7` |
 | `6fd1a92` | `ec9b3451b727e043991f11d9ad7dfede5532413255d86690401da1bd77560df6` |
+| `edfc942` | `46964d3d2e642b8fd724dcad75ba252dc7ae0e7dcf7e48c4470e4024126308de` |
+| `aeea2a2` | `6ec4189a9a60cf6af6f9746ce216e2bd45165c2704b15a9277755b0722ea8371` |
+| `cb98446` | `2bd007b723302b5332849b99eaef2dbe0ca6dfaef6eaead379ae5271e68591e4` |
