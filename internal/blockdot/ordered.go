@@ -115,7 +115,7 @@ func (q *Factors4) OrderReferences(plan roworder.Plan) (*OrderedRefs4, error) {
 		row := refRow(q, v.Row)
 		z := refChanges(prev, row)
 		h, more := orderHeader(v.Start, z)
-		p.desc[i] = uint32(v.Row)<<16 | uint32(h)
+		p.desc[i] = uint32(v.Row) | uint32(h)<<16
 		if more == 2 {
 			data = append(data, uint16(z.minus))
 		}
@@ -146,7 +146,7 @@ func (p *OrderedRefs4) RestoreGo4(dst, partial []int32) error {
 	buf := p.data
 	var sum refVec
 	for _, d := range p.desc {
-		h := uint16(d)
+		h := uint16(d >> 16)
 		drop, add := 0, int(h)
 		switch {
 		case h < 0x8000:
@@ -169,7 +169,7 @@ func (p *OrderedRefs4) RestoreGo4(dst, partial []int32) error {
 			sum = refAdd(sum, refLoad(partial, int(id)))
 		}
 		buf = buf[add:]
-		*(*refVec)(dst[4*int(d>>16):]) = sum
+		*(*refVec)(dst[4*int(uint16(d)):]) = sum
 	}
 	return nil
 }

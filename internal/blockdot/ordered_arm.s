@@ -2,8 +2,8 @@
 
 #include "textflag.h"
 
-// R4-R7 hold the running sum. In the common delta loop the upper byte
-// of R14 is the drop count and the lower byte is the add count.
+// R4-R7 are the live row. A signed halfword load maps the two escape
+// codes to -2 and -1. R14 carries both counts in the small delta loop.
 #define LOAD4 \
 	MOVHU.P 2(R2), R8; ADD R8<<4, R1, R8; MOVM.IA (R8), [R8,R9,R11,R12]
 #define DROP4 \
@@ -18,21 +18,20 @@ TEXT ·restoreOrdered4(SB),NOSPLIT,$8-20
 	ADD R8<<2, R3, R8
 	MOVW R8, stop-4(SP)
 row:
-	MOVHU (R3), R14
-	CMP $32768, R14
-	BLO seed
-	CMP $65534, R14
+	MOVH 2(R3), R14
+	CMP $0, R14
+	BGE seed
+	CMN $2, R14
 	BHS wide
-	SUB $32768, R14
-	CMP $256, R14
+	// Bias by 0x8000, predecrement drops by 0x100. Carry iff drops>0.
+	ADD.S $32512, R14
 	BLO positive
 subtract:
 	DROP4
-	SUB $256, R14
-	CMP $256, R14
+	SUB.S $256, R14
 	BHS subtract
 positive:
-	CMP $0, R14
+	AND.S $255, R14
 	BEQ store
 add:
 	LOAD4
@@ -43,8 +42,7 @@ add:
 	SUB.S $1, R14
 	BNE add
 store:
-	MOVHU 2(R3), R8
-	ADD $4, R3
+	MOVHU.P 4(R3), R8
 	ADD R8<<4, R0, R8
 	MOVM.IA [R4-R7], (R8)
 	MOVW stop-4(SP), R8
@@ -64,11 +62,13 @@ wideminus:
 	BNE wideminus
 wideplus:
 	MOVW remain-8(SP), R14
-	B positive
+	CMP $0, R14
+	BNE add
+	B store
 wideseed:
 	MOVHU.P 2(R2), R14
-seed:
 	CMP $0, R14
+seed:
 	BEQ zero
 	MOVHU.P 2(R2), R8
 	ADD R8<<4, R1, R8

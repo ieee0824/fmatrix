@@ -45,8 +45,11 @@ func Fixed(rows [][]uint16, perm []int, packed bool) Plan {
 			steps[i].Drop, steps[i].Add = uint16(x), uint16(y)
 		}
 	}
-	spans := scanbound.Solve(steps, packed, scanbound.Endpoints).Spans
-	p := Plan{Visits: make([]Visit, 0, n)}
+	return visitsFor(steps, perm, scanbound.Solve(steps, packed, scanbound.Endpoints).Spans)
+}
+
+func visitsFor(steps []scanbound.Step, perm []int, spans []scanbound.Span) Plan {
+	p := Plan{Visits: make([]Visit, 0, len(perm))}
 	for _, s := range spans {
 		dir := 1
 		if s.Root > s.Lo {

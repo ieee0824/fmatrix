@@ -4,8 +4,9 @@
 
 // R2 and R3 move forward monotonically, independent of the destination.
 // V0 is the only live row. R12 is the first wide opcode.
+// LDR Q1, [X1, X11, LSL #4]. Go asm lacks this indexed FMOVQ form.
 #define LOAD4 \
-	MOVHU.P 2(R2), R11; ADD R11<<4, R1, R11; VLD1 (R11), [V1.S4]
+	MOVHU.P 2(R2), R11; WORD $0x3ceb7821
 
 TEXT ·restoreOrdered4(SB),NOSPLIT,$0-40
 	MOVD dst+0(FP), R0
@@ -16,9 +17,8 @@ TEXT ·restoreOrdered4(SB),NOSPLIT,$0-40
 	MOVD $65534, R12
 row:
 	MOVWU.P 4(R3), R5
-	LSR $16, R5, R6
-	ADD R6<<4, R0, R6
-	AND $65535, R5, R10
+	AND $65535, R5, R6
+	LSR $16, R5, R10
 	TBZ $15, R10, seed
 	CMP R12, R10
 	BHS wide
@@ -39,7 +39,7 @@ add:
 	SUBS $1, R10
 	BNE add
 store:
-	VST1 [V0.S4], (R6)
+	WORD $0x3ca67800 // STR Q0, [X0, X6, LSL #4]
 	SUBS $1, R4
 	BNE row
 	RET
@@ -53,8 +53,7 @@ wideseed:
 seed:
 	CBZ R10, zero
 	MOVHU.P 2(R2), R11
-	ADD R11<<4, R1, R11
-	VLD1 (R11), [V0.S4]
+	WORD $0x3ceb7820 // LDR Q0, [X1, X11, LSL #4]
 	SUBS $1, R10
 	BNE add
 	B store
