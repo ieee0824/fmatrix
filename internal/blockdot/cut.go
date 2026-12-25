@@ -185,6 +185,19 @@ func cutShape(src []int8, m, k int) bool {
 // including the product workspace. A nil result requests the caller's
 // fallback, in particular when a reference cannot fit in 16 bits.
 func TryCut4(src []int8, m, k, limit int, optimize bool) *Cut4 {
+	return packCut4(src, m, k, limit, optimize, false)
+}
+
+// TryLatticeCut4 uses the same packing and arithmetic as the two
+// optimized 256-column plans, restricting the boundary candidates.
+func TryLatticeCut4(src []int8, m, k int, ordered bool) *Cut4 {
+	if ordered {
+		return packOrderedCut4(src, m, k, true, true)
+	}
+	return packCut4(src, m, k, 256, true, true)
+}
+
+func packCut4(src []int8, m, k, limit int, optimize, lattice bool) *Cut4 {
 	if !cutShape(src, m, k) || limit < 1 || limit > 256 {
 		return nil
 	}
@@ -192,7 +205,9 @@ func TryCut4(src []int8, m, k, limit int, optimize bool) *Cut4 {
 	p := &Cut4{m: m, k: k, headers: headers}
 	var ends []int
 	var cost int64
-	if optimize {
+	if lattice {
+		ends, cost = cutLattice(ptr, ids, len(headers), limit)
+	} else if optimize {
 		ends, cost = cutSearch(ptr, ids, len(headers), limit)
 	} else {
 		ends = make([]int, 1+(k-1)/limit)

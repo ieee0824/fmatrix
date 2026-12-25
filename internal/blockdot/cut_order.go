@@ -32,6 +32,10 @@ func cutPermute(ptr, ids []int) ([]int, []int, []int) {
 // Reference numbers index the partial sums. All terminal coordinates
 // in p.positions point directly into the original right operand.
 func TryOrderedCut4(src []int8, m, k int, optimize bool) *Cut4 {
+	return packOrderedCut4(src, m, k, optimize, false)
+}
+
+func packOrderedCut4(src []int8, m, k int, optimize, lattice bool) *Cut4 {
 	if !cutShape(src, m, k) {
 		return nil
 	}
@@ -40,7 +44,9 @@ func TryOrderedCut4(src []int8, m, k int, optimize bool) *Cut4 {
 	post := func(j int) []int { return ids[ptr[j]:ptr[j+1]] }
 	var ends []int
 	var cost int64
-	if optimize {
+	if lattice {
+		ends, cost = cutLattice(prefix, cols, len(headers), 256)
+	} else if optimize {
 		ends, cost = cutSearch(prefix, cols, len(headers), 256)
 	} else {
 		// The incidence baseline lists each nonempty original

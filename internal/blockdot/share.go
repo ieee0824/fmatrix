@@ -137,6 +137,19 @@ func (p *Share4) encode(ptr, ids, ends []int, src []uint32, groups []shareGroup,
 }
 
 func TryShare4(src []int8, m, k int, rule ShareRule) *Share4 {
+	return packShare4(src, m, k, rule, false)
+}
+
+// TryLatticeShare4 keeps the original representation and tie order
+// for the four storage and traffic objectives with variable width 256.
+func TryLatticeShare4(src []int8, m, k int, rule ShareRule) *Share4 {
+	if rule < Share256 {
+		return nil
+	}
+	return packShare4(src, m, k, rule, true)
+}
+
+func packShare4(src []int8, m, k int, rule ShareRule, lattice bool) *Share4 {
 	if rule > ShareOrderedTraffic || !cutShape(src, m, k) {
 		return nil
 	}
@@ -180,7 +193,11 @@ func TryShare4(src []int8, m, k int, rule ShareRule) *Share4 {
 		} else if rule == Share64 {
 			limit = 64
 		}
-		ends, cost = sharePlan(ptr, ids, len(headers), limit, price)
+		if lattice {
+			ends, cost = shareLattice(ptr, ids, len(headers), limit, price)
+		} else {
+			ends, cost = sharePlan(ptr, ids, len(headers), limit, price)
+		}
 	}
 	if !p.encode(ptr, ids, ends, headers, groups, price) {
 		return nil
