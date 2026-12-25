@@ -46,7 +46,8 @@ func TestGapSubsets(t *testing.T) {
 			var optimum [1 << n]int
 			var atWidth [n]int
 			first := n
-			bound, ok := ConsecutiveGapResidues(d, n-1)
+			bound, ok := ConsecutiveGapPeriods(d, n-1)
+			ratio := int(RatioLimit(d))
 			if ok {
 				certified++
 			}
@@ -69,7 +70,7 @@ func TestGapSubsets(t *testing.T) {
 				if r > c {
 					first = min(first, w)
 				}
-				if ok && (r > 2*c || uint64(r-c) > bound) {
+				if r > ratio*c || ok && (r > 2*c || uint64(r-c) > bound) {
 					t.Fatalf("d=%v p=%v R=%d C=%d bound=%v", d, p, r, c, bound)
 				}
 			}
@@ -84,7 +85,7 @@ func TestGapSubsets(t *testing.T) {
 				if w > 0 {
 					atWidth[w] = max(atWidth[w], atWidth[w-1])
 				}
-				b, ok := ConsecutiveGapResidues(d, uint32(w))
+				b, ok := ConsecutiveGapPeriods(d, uint32(w))
 				if ok && (b != uint64(atWidth[w])) {
 					t.Fatalf("d=%v w=%d got %v want %d", d, w, b, atWidth[w])
 				}
@@ -158,7 +159,7 @@ func TestGapLimits(t *testing.T) {
 }
 
 func TestGapSingleHoles(t *testing.T) {
-	profiles, possible, tight, stronger := 0, 0, 0, 0
+	profiles, possible, tight, stronger, spaced, double := 0, 0, 0, 0, 0, 0
 	for k := 2; k <= 7; k++ {
 		d := make([]uint32, k-1)
 		var visit func(int, uint32)
@@ -192,6 +193,9 @@ func TestGapSingleHoles(t *testing.T) {
 			}
 			if ok {
 				possible++
+				if RatioLimit(d) == 2 {
+					double++
+				}
 				checkWitness(t, d, w, 3)
 				period := uint64(k) + w.Skip + 2 + uint64(d[k-2])
 				if _, certified := ConsecutiveGap(d, 1000); certified {
@@ -210,12 +214,16 @@ func TestGapSingleHoles(t *testing.T) {
 							t.Fatalf("d=%v w=%d before=%d at=%d", d, width, before, at)
 						}
 					}
+				} else if _, certified := ConsecutiveGapPeriods(d, 1000); certified {
+					spaced++
+					checkSpaced(t, d, w, 3)
 				}
 			}
 		}
 		visit(0, 1)
 	}
 	t.Logf("%d profiles, %d gaps, %d density, %d residue certificates", profiles, possible, tight, stronger)
+	t.Logf("%d additional spaced periods, %d positive profiles with R<=2C", spaced, double)
 }
 
 func checkWitness(t *testing.T, d []uint32, w GapWitness, repeat int) {
