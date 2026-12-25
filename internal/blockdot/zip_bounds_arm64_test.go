@@ -14,7 +14,7 @@ import (
 
 // Finish a payload exactly at an inaccessible page. Unlike a canary
 // this also detects reads past the end by an assembly load.
-func zipBounded[T int8 | uint16 | uint32 | int32](t *testing.T, data []T) []T {
+func zipBounded[T int8 | uint8 | uint16 | uint32 | int32](t *testing.T, data []T) []T {
 	t.Helper()
 	if len(data) == 0 {
 		return nil
@@ -60,7 +60,7 @@ func TestZipReadBounds(t *testing.T) {
 				}
 				want := oracle4(a, b, m, k)
 				dst := zipBounded(t, make([]int32, 4*m))
-				for _, mode := range []string{"zip-words", "zip-four", "zip-eight"} {
+				for _, mode := range []string{"zip-words", "zip-four", "zip-eight", "vote-one", "vote-16", "vote-4"} {
 					q, err := PackZip4(a, m, k, mode)
 					if err != nil {
 						t.Fatal(err)
@@ -69,6 +69,7 @@ func TestZipReadBounds(t *testing.T) {
 					q.p.sparse = zipBounded(t, q.p.sparse)
 					q.p.dense = zipBounded(t, q.p.dense)
 					q.p.outside = zipBounded(t, q.p.outside)
+					q.order.codes = zipBounded(t, q.order.codes)
 					w := zipBounded(t, make([]uint32, q.WorkLen4()))
 					for i, v := range want {
 						dst[i] = ^v

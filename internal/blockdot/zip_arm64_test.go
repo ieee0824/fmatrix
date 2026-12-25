@@ -129,6 +129,16 @@ func TestZipProducts(t *testing.T) {
 			}
 		}
 		check("csr3", 0, func(y []int32, _ []uint32) error { return x.Mul4(y, b) })
+		for i, mode := range []string{"vote-one", "vote-16", "vote-4"} {
+			z, err := PackZip4(a, m, k, mode)
+			expected := []int{1, (k + 15) / 16, (k + 3) / 4}[i]
+			if err != nil || z.WorkLen4() != std.WorkLen4() || len(z.order.codes) != expected ||
+				z.Bytes() > std.Bytes()+expected || z.p.DensePairs() != std.DensePairs() ||
+				z.p.ExtraRanges() != std.ExtraRanges() || z.p.MixedSegments() != std.MixedSegments() {
+				t.Fatal("choices", mode, k, err)
+			}
+			check(mode, z.WorkLen4(), func(y []int32, w []uint32) error { return z.Mul4(y, b, w) })
+		}
 		for _, mode := range []string{"zip-words", "zip-four", "zip-eight"} {
 			z, err := PackZip4(a, m, k, mode)
 			if err != nil || z.Bytes() != std.Bytes() || z.WorkLen4() != std.WorkLen4() ||

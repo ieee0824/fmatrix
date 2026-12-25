@@ -20,8 +20,9 @@ func dotZipEight4(b *uint32, dst *int32, desc, items *uint32, row *int8, extras 
 // Zip4 owns an unchanged interval stream. The optional in-place change
 // to exception words is private, so it cannot reach the ordinary reader.
 type Zip4 struct {
-	p   *Patch4
-	mul dotKernel
+	p     *Patch4
+	mul   dotKernel
+	order cellOrder
 }
 
 func PackZip4(src []int8, m, k int, mode string) (*Zip4, error) {
@@ -29,13 +30,24 @@ func PackZip4(src []int8, m, k int, mode string) (*Zip4, error) {
 		return nil, ErrShape
 	}
 	var f dotKernel
+	var unit uint
+	reorder := true
 	switch mode {
 	case "zip-words":
 		f = dotZipWords4
+		reorder = false
 	case "zip-four":
 		f = dotZipFour4
+		reorder = false
 	case "zip-eight":
 		f = dotZipEight4
+		reorder = false
+	case "vote-one":
+		f, unit = dotZipFour4, 16
+	case "vote-16":
+		f, unit = dotZipFour4, 2
+	case "vote-4":
+		f, unit = dotZipFour4, 0
 	default:
 		return nil, ErrShape
 	}
@@ -43,10 +55,14 @@ func PackZip4(src []int8, m, k int, mode string) (*Zip4, error) {
 	if err != nil {
 		return nil, err
 	}
+	var order cellOrder
+	if reorder {
+		order = chooseCells(p, unit)
+	}
 	if mode != "zip-words" {
 		planeGroups(p)
 	}
-	return &Zip4{p, f}, nil
+	return &Zip4{p: p, mul: f, order: order}, nil
 }
 
 // Group only within a single row segment. Four old words become four
@@ -83,8 +99,9 @@ func planeGroups(p *Patch4) {
 	}
 }
 
-func (q *Zip4) Bytes() int    { return q.p.Bytes() }
+func (q *Zip4) Bytes() int    { return q.p.Bytes() + len(q.order.codes) }
 func (q *Zip4) WorkLen4() int { return q.p.WorkLen4() }
+func (q *Zip4) Groups() int   { return q.p.cellGroups() }
 
 func zipRight4(b []int8, w []uint32) {
 	n := len(b) / 16
@@ -108,7 +125,11 @@ func (q *Zip4) Mul4(dst []int32, b []int8, w []uint32) error {
 		clear(dst)
 		return nil
 	}
-	zipRight4(b, w[:q.WorkLen4()])
+	if len(q.order.codes) == 0 {
+		zipRight4(b, w[:q.WorkLen4()])
+	} else {
+		q.order.right(b, w[:q.WorkLen4()])
+	}
 	q.mul(&w[0], &dst[0], &p.desc[0], unsafe.SliceData(p.sparse), unsafe.SliceData(p.dense),
 		unsafe.SliceData(p.outside), p.m, len(p.desc)/p.m)
 	return nil
