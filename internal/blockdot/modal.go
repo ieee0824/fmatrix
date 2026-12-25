@@ -63,18 +63,32 @@ func modalTag(v int8, c, e int) uint32 {
 	if c < 128 {
 		return code | uint32(c)<<24 | uint32(e)
 	}
+	if c == 128 {
+		// Reclaim an unused direct tag or a short, non-wrapping arc.
+		b := uint32(uint8(v))
+		if b < 128 {
+			return b<<24 | uint32(e)
+		}
+		return 0x80000000 | (b-128)<<16 | uint32(e-1)
+	}
 	return modalPair(c, e)
 }
 
 // The value in a long header is supplied by the value stream.
 func modalDecode(h uint32) (v int8, c, e int) {
 	if h>>31 != 0 {
+		if h>>16 < 0x8080 && uint16(h) < 65408 {
+			return int8(uint8(h>>16) | 128), 128, 1 + int(uint16(h))
+		}
 		c, e = modalCounts(h)
 		return 0, c, e
 	}
 	v = int8(h >> 16)
 	c, e = int(h>>24), int(uint16(h))
 	if v == 0 {
+		if c > 0 && e > 0 {
+			return int8(c), 128, e
+		}
 		return 0, 0, e + c*csrWidth
 	}
 	if c == 0 {
@@ -128,8 +142,9 @@ func PackModal4(src []int8, m, k int, rule ModalRule) (*Modal4, error) {
 			v, c, e := modalChoose(x, rule)
 			h := modalTag(v, c, e)
 			n, t = n+c+e, t+e
-			if h>>31 != 0 {
-				h = 0x80000000 | uint32(uint8(v))<<16 | uint32(c-1)
+			if c > 128 && e > 0 {
+				// No final short record uses this temporary high byte.
+				h = 0x81000000 | uint32(uint8(v))<<16 | uint32(c-1)
 				t++
 			}
 			p.headers[i*g+j] = h
@@ -145,7 +160,7 @@ func PackModal4(src []int8, m, k int, rule ModalRule) (*Modal4, error) {
 			h := p.headers[i*g+j]
 			var v int8
 			var c int
-			if h>>31 != 0 {
+			if h >= 0x81000000 {
 				v, c = int8(h>>16), int(uint16(h))+1
 				p.val[w] = v
 				w++
@@ -167,7 +182,7 @@ func PackModal4(src []int8, m, k int, rule ModalRule) (*Modal4, error) {
 					w++
 				}
 			}
-			if h>>31 != 0 {
+			if h >= 0x81000000 {
 				p.headers[i*g+j] = modalPair(c, next-u-c)
 			}
 			u = next
@@ -191,7 +206,7 @@ func (p *Modal4) MulGo4(dst []int32, b []int8, _ []uint32) error {
 		for s := range g {
 			h := p.headers[i*g+s]
 			v, c, e := modalDecode(h)
-			if h>>31 != 0 {
+			if c > 0 && v == 0 {
 				v = p.val[j]
 				j++
 			}

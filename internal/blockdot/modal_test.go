@@ -4,6 +4,7 @@ package blockdot
 
 import (
 	"math/rand/v2"
+	"os"
 	"slices"
 	"testing"
 )
@@ -44,15 +45,58 @@ func TestModalHeader(t *testing.T) {
 				c, e := z[0], z[1]
 				h := modalTag(v, c, e)
 				a, x, y := modalDecode(h)
-				if h>>31 != 0 {
+				extra := a == 0 && x > 0
+				if extra {
 					a = v
 				}
-				if x != c || y != e || c != 0 && a != v || c == 0 && a != 0 || (h>>31 != 0) != (c >= 128 && e > 0) {
+				if x != c || y != e || c != 0 && a != v || c == 0 && a != 0 || extra != (c > 128 && e > 0) {
 					t.Fatalf("v=%d c=%d e=%d %08x decoded as %d %d %d", v, c, e, h, a, x, y)
 				}
 			}
 		}
 	}
+}
+
+func TestModalThreshold(t *testing.T) {
+	const k int64 = 65536
+	needed := func(limit int64) int64 {
+		return k + 1 + 255*k + 255*(limit*k-limit*(limit+1)/2) + (k-limit-1)*(k-limit)/2
+	}
+	if needed(128) > 1<<32 || needed(129) <= 1<<32 {
+		t.Fatal("header bound")
+	}
+	// Try every value and every allowed number of explicit entries
+	// for the reclaimed frequency, including both sign boundaries.
+	for b := 1; b <= 255; b++ {
+		for e := 1; e <= 65536-128; e++ {
+			h := modalTag(int8(b), 128, e)
+			v, c, r := modalDecode(h)
+			if v != int8(b) || c != 128 || r != e {
+				t.Fatalf("128: v=%d e=%d h=%08x", b, e, h)
+			}
+		}
+	}
+}
+
+func TestModalAllPairs(t *testing.T) {
+	if os.Getenv("FMATRIX_MODAL_EXHAUSTIVE") != "1" {
+		t.Skip("set FMATRIX_MODAL_EXHAUSTIVE=1 for all positive count pairs")
+	}
+	var n uint64
+	for c := 1; c < 65536; c++ {
+		for e := 1; e <= 65536-c; e++ {
+			h := modalTag(-128, c, e)
+			v, x, y := modalDecode(h)
+			if x != c || y != e || c <= 128 && v != -128 || c > 128 && v != 0 {
+				t.Fatal(c, e, h, v, x, y)
+			}
+			n++
+		}
+	}
+	if n != 65536*65535/2 {
+		t.Fatal(n)
+	}
+	t.Logf("checked %d count pairs", n)
 }
 
 // Try every possible choice of value and every number of omitted
@@ -70,7 +114,7 @@ func modalBest(row []int8) int {
 	for _, n := range hist {
 		for c := 1; c <= n; c++ {
 			size := 4 + 3*z - c
-			if c >= 128 && c < z {
+			if c > 128 && c < z {
 				size++
 			}
 			best = min(best, size)
