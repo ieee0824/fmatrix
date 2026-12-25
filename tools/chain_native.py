@@ -18,8 +18,9 @@ FIXTURES = ROOT/"build"/"chain-native-inputs"
 PROGRAM = ROOT/"build"/"chainbench"
 OUT = ROOT/"results"/"chain-native"
 MODES = ("core", "fresh", "first", "rotate", "issue")
-ALL_MODES = MODES+("confirm","zip","cells","pairs","octets")
-LONG = ("issue","confirm","zip","cells","pairs","octets")
+ALL_MODES = MODES+("confirm","zip","cells","pairs","octets","frames")
+LONG = ("issue","confirm","zip","cells","pairs","octets","frames")
+FRAMES = ("words-8","index-12","frame-4","frame-8")
 OCTETS = ("words-4","words-8","index-16","index-12")
 PANEL = ("dense","csr","local-chain","local-pairs")
 PUBLIC = PANEL+tuple("first-"+t for t in PANEL)+("csr3","zip-words8")
@@ -34,6 +35,8 @@ METHODS = ("dense", "csr", "local-ops", "local-patch", "local-two", "local-chain
 
 
 def methods(mode):
+    if mode=="frames":
+        return FRAMES
     if mode=="octets":
         return OCTETS
     if mode=="pairs":
@@ -54,7 +57,7 @@ def pairs(mode):
 
 
 def suites(mode):
-    if mode in ("pairs","octets"):
+    if mode in ("pairs","octets","frames"):
         return suites("cells")
     out = ("chain","shuffle")
     if mode in ("confirm","zip","cells"):
@@ -67,18 +70,19 @@ def suites(mode):
 
 
 def archive(mode=None):
-    if mode=="octets":
+    if mode in ("octets","frames"):
+        names = methods(mode)
         controls = archive("cells")
         data = {name:{"dense":g["dense"]} for name,g in controls.items()}
-        with (ROOT/"results"/"chain-octets"/"summary.csv").open() as f:
+        with (ROOT/"results"/("chain-"+mode)/"summary.csv").open() as f:
             for r in csv.DictReader(f):
-                if r["suite"]=="octetedge":
+                if r["suite"] in ("octetedge","frameedge"):
                     continue
                 g = data[r["case"]]
-                require(r["method"] not in g and r["method"] in OCTETS and
+                require(r["method"] not in g and r["method"] in names and
                         all(r[t]==g["dense"][t] for t in ("inputs","answer","suite")),"octet baseline")
                 g[r["method"]]=r
-        require(all(set(g)==set(OCTETS+("dense",)) for g in data.values()),"missing octet trials")
+        require(all(set(g)==set(names+("dense",)) for g in data.values()),"missing octet trials")
         return data
     if mode=="pairs":
         controls = archive("cells")
@@ -159,11 +163,13 @@ def check_public(lines,group):
         require(line.split()==[method,*map(str,info)],"different ARMv6 plan: "+method)
 
 
-def check_octets(lines,group):
-    require(len(lines)==len(OCTETS),"missing octet result")
-    for line,method in zip(lines,OCTETS,strict=True):
+def check_octets(lines,group,mode="octets"):
+    names = methods(mode)
+    field = "groups" if mode=="frames" else "groups8"
+    require(len(lines)==len(names),"missing octet result")
+    for line,method in zip(lines,names,strict=True):
         r = group[method]
-        require(line.split()==[method,r["retained_B"],str(int(r["work_B"])//2),r["groups8"],r["checksum"]],
+        require(line.split()==[method,r["retained_B"],str(int(r["work_B"])//2),r[field],r["checksum"]],
                 "different ARMv6 compressed stream "+method)
 
 
@@ -190,8 +196,10 @@ def prepare(program,study=None):
     chain_opcodes.audit(program, extended=True)
     if study in ("zip","cells","pairs"):
         chain_opcodes.audit_zip(program,study in ("cells","pairs"))
-    if study=="octets":
+    if study in ("octets","frames"):
         chain_opcodes.audit_octets(program)
+    if study=="frames":
+        chain_opcodes.audit_frames(program)
     choices = cell_reference() if study=="cells" else None
     known, seen = archive(study), set()
     FIXTURES.mkdir(parents=True, exist_ok=True)
@@ -209,8 +217,8 @@ def prepare(program,study=None):
                     check_cells(details,choices,p.case)
                 elif mode=="pairs":
                     check_public(details,known[p.case])
-                elif mode=="octets":
-                    check_octets(details,known[p.case])
+                elif mode in ("octets","frames"):
+                    check_octets(details,known[p.case],mode)
                 else:
                     require(not details,"unexpected preflight details")
             seen.add(p.case)
@@ -259,6 +267,7 @@ def main():
     p.add_argument("--prepare-zip", action="store_true")
     p.add_argument("--prepare-cells", action="store_true")
     p.add_argument("--prepare-pairs", action="store_true")
+    p.add_argument("--prepare-frames",action="store_true")
     p.add_argument("--prepare-octets", action="store_true")
     p.add_argument("--run", choices=ALL_MODES, nargs="+", default=[])
     args = p.parse_args()
@@ -272,10 +281,14 @@ def main():
         prepare(args.program, "cells")
     if args.prepare_pairs:
         prepare(args.program,"pairs")
+    if args.prepare_frames:
+        prepare(args.program,"frames")
     if args.prepare_octets:
         prepare(args.program,"octets")
     if args.run:
-        if "octets" in args.run:
+        if "frames" in args.run:
+            chain_opcodes.audit_frames(args.program)
+        if set(args.run)&{"octets","frames"}:
             chain_opcodes.audit_octets(args.program)
         chain_opcodes.audit(args.program, extended=any(x in LONG for x in args.run))
         if set(args.run)&{"zip","cells","pairs"}:

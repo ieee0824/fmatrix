@@ -138,6 +138,36 @@ def audit_octets(program):
         raise ValueError("unmatched octet inner loops")
 
 
+def audit_frames(program):
+    """The 12-byte group must stop on its last weight and read four table rows."""
+    for suffix in ("Four","Eight"):
+        output = subprocess.check_output(
+            ["go","tool","objdump","-s",f"blockdot.dotZipFrame{suffix}.abi0",str(program)],text=True)
+        body = [s.split() for s in output.splitlines()[1:] if s.strip()]
+        if not body or int(body[0][1],16)%64:
+            raise ValueError("missing or misaligned frame kernel")
+        ops = [int(r[2],16) for r in body]
+        for width in ((4,8) if suffix=="Eight" else (4,)):
+            # A byte index load at 1(R3), two more, then LDUR D16 at +4.
+            expected = [0x3940046d,0x3940086e,0x39400c6f,0xfc404070]
+            if width==8:
+                expected += [0x39403070,0x39403471,0x39403873,0x39403c74,0xfd400871]
+            expected.append(0x3840046c+((3*width)<<12))
+            offsets = (12,13,14,15,16,17,19,20)[:width]
+            regs = (24,25,26,27,4,5,6,7)[:width]
+            expected += [0xfc607800+(ix<<16)+(21<<5)+reg for ix,reg in zip(offsets,regs)]
+            # ZIP1.16B, not the halfword interleave of the original order.
+            expected += [0x4e003800+((reg+1)<<16)+(reg<<5)+24+i for i,reg in enumerate(regs[::2])]
+            expected += [0x4f90e300,0x4fb0e321,0x4f91e342,0x4fb1e363][:width//2]
+            start = [i for i,v in enumerate(ops) if v==expected[0] and
+                     ops[i:i+len(expected)]==expected]
+            if len(start)!=1:
+                observed = [list(map(hex,ops[i:i+len(expected)])) for i,v in enumerate(ops) if v==expected[0]]
+                raise ValueError(f"incorrect {suffix} frame {width}: {observed}")
+            print(f"Frame{suffix}: {3*width} bytes, {len(expected)} instructions before loop control, "
+                  f"{width} table rows, {width//2} SDOT")
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("program")
@@ -145,8 +175,11 @@ if __name__ == "__main__":
     p.add_argument("--zip",action="store_true")
     p.add_argument("--cells",action="store_true")
     p.add_argument("--octets",action="store_true")
+    p.add_argument("--frames",action="store_true")
     args = p.parse_args()
     audit(args.program,args.extended)
+    if args.frames:
+        audit_frames(args.program)
     if args.octets:
         audit_octets(args.program)
     if args.zip or args.cells:

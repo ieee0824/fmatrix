@@ -2,7 +2,9 @@
 
 package main
 
-func octetMethods(*problem, []int32) []trial { panic("octets requires arm64 with -tags chainbench") }
+func octetMethods(*problem, []int32, bool) []trial {
+	panic("octets requires arm64 with -tags chainbench")
+}
 
 func schedules(*problem, []int32, bool) []trial { panic("core requires arm64 with -tags chainbench") }
 
