@@ -78,3 +78,6 @@ TEXT ·octetIndex16(SB),NOSPLIT,$32-32
     ADD $28,R1
 TEXT ·octetIndex12(SB),NOSPLIT,$32-32
 #include "stream_rows_arm.h"
+#undef OCTET8
+
+#include "frame_groups_arm.h"

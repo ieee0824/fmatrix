@@ -41,10 +41,10 @@ def series(suite):
     return data,meta
 
 
-def run(out,markers,suite,data,cases,reverse,timeout):
-    label = f"octets-{suite}-{int(reverse)}"
+def run(out,markers,suite,data,cases,reverse,timeout,*,names=NAMES,info=INFO,flag=512):
+    label = f"octets-{flag}-{suite}-{int(reverse)}"
     path = out/(label+".bin")
-    struct.pack_into("<I",data,12,512+int(reverse))
+    struct.pack_into("<I",data,12,flag+int(reverse))
     path.write_bytes(data)
     rows = []
 
@@ -52,11 +52,11 @@ def run(out,markers,suite,data,cases,reverse,timeout):
         for i,meta in enumerate(cases,1):
             case = meta["case"]
             require(read(1)==(i,),f"wrong frame {case}")
-            order = range(len(NAMES))
+            order = range(len(names))
             for j in reversed(order) if reverse else order:
-                method = NAMES[j]
+                method = names[j]
                 require(read(1)==(j,),f"wrong mode {case} {method}")
-                fields = dict(zip(INFO,read(len(INFO)),strict=True))
+                fields = dict(zip(info,read(len(info)),strict=True))
                 for phase in PHASES:
                     if phase!="left":
                         err, = read(1)
@@ -74,16 +74,16 @@ def run(out,markers,suite,data,cases,reverse,timeout):
     return sorted(rows,key=lambda r:(r["case"],r["method"],r["phase"]))
 
 
-def main():
+def main(suites=SUITES,generate=series,**options):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("suites",nargs="*")
     ap.add_argument("--timeout",type=float,default=1800)
     args = ap.parse_args()
     out,markers = probe.build()
     writer = None
-    for s in args.suites or SUITES:
-        data,cases = series(s)
-        a,b = (run(out,markers,s,data,cases,rev,args.timeout) for rev in (False,True))
+    for s in args.suites or suites:
+        data,cases = generate(s)
+        a,b = (run(out,markers,s,data,cases,rev,args.timeout,**options) for rev in (False,True))
         if a!=b:
             x,y = next((x,y) for x,y in zip(a,b,strict=True) if x!=y)
             raise ValueError(f"order dependence: {x} {y}")

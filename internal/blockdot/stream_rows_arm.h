@@ -35,6 +35,9 @@ segment:
 	MOVW R1, counts-24(SP)
 positions:
 	MOVW sparse-16(SP), R1
+#ifdef FRAME_ROWS
+#include "frame_loop_arm.h"
+#else
 #ifdef OCTET8
     SUB.S $8, R2
     BLT check4
@@ -68,6 +71,7 @@ one:
 	OFFSET4
 	SUB.S $1, R2
 	BNE one
+#endif
 seen:
 	MOVW R1, sparse-16(SP)
 	MOVW headers-12(SP), R1

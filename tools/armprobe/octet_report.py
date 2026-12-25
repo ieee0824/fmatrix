@@ -17,6 +17,52 @@ INFO = o.BASE+("method","phase")+o.INFO
 HEADER = list(INFO)+cr.hr.COUNTERS
 
 
+def octet_row(r,ref):
+    name = r["method"]
+    n = r["groups8"]
+    if r["suite"]=="octetedge":
+        segments = r["m"]*(r["k"]//8192)
+        require(n==segments*(r["records"]//segments//8),"group crosses segment")
+    require(0<=r["records"]-8*n<=7*r["m"]*((r["k"]+8191)//8192),"group count")
+    require(r["retained_B"]==int(ref["retained_B"])-(4*n if name=="index-12" else 0)
+            and r["arena_B"]>=r["retained_B"] and r["checksum"]<=0xffffffff,"storage or checksum")
+
+
+def read_rows(stream,refs,study,fields,check_row):
+    data = defaultdict(lambda:defaultdict(dict))
+    reader = csv.DictReader(stream)
+    require(reader.fieldnames==list(fields)+cr.hr.COUNTERS,"columns")
+    for i,r in enumerate(reader,2):
+        try:
+            require(None not in r and all(r.values()),"missing field")
+            for t in r.keys()-cr.hr.pr.STR:
+                require(r[t].isascii() and r[t].isdecimal(),"invalid "+t)
+                r[t] = int(r[t])
+            key = r["suite"],r["case"]
+            name,phase = r["method"],r["phase"]
+            require(key in refs and name in study.NAMES and phase in o.PHASES,"wrong case")
+            ref = refs[key]
+            require(all(str(r[k])==ref[k] for k in o.BASE+o.h.LEFT[1:]+("work_B",)),"changed plan")
+            check_row(r,ref)
+            require(not r["dst_read_B"] and r["dst_write_B"]==(0 if phase=="left" else 16*r["m"])
+                    and r["work_read_B"]==(0 if phase=="left" else 16*(r["records"]+r["dense_pairs"])),
+                    "output or right-table traffic")
+            require(max(r[t] for t in ("taken","flips","model_mispredict"))<=r["bcc"]<=r["insns"]
+                    and r["arena_read_B"]+r["stack_read_B"]+r["work_read_B"]<=r["read_B"]
+                    and r["arena_rmiss"]+r["work_rmiss"]<=r["l1_rmiss"],"counter consistency")
+            r.update(o.h.counts(r))
+            parts = data[key][name]
+            require(phase not in parts,"duplicate phase")
+            require(not parts or all(next(iter(parts.values()))[t]==r[t] for t in fields if t!="phase"),
+                    "different left array")
+            parts[phase] = r
+        except ValueError as exc:
+            raise ValueError(f"line {i}: {exc}") from exc
+    require(refs.keys()==data.keys() and all(set(x)==set(study.NAMES) and
+            all(set(v)==set(o.PHASES) for v in x.values()) for x in data.values()),"incomplete")
+    return data
+
+
 def read(stream,verify=False):
     refs = cr.previous()
     for meta in o.series("octetedge")[1]:
@@ -30,43 +76,7 @@ def read(stream,verify=False):
             for meta in o.series(s)[1]:
                 r = refs[s,meta["case"]]
                 require(all(r[k]==str(v) for k,v in meta.items()),"input verification")
-    data = defaultdict(lambda:defaultdict(dict))
-    reader = csv.DictReader(stream)
-    require(reader.fieldnames==HEADER,"columns")
-    for i,r in enumerate(reader,2):
-        try:
-            require(None not in r and all(r.values()),"missing field")
-            for t in r.keys()-cr.hr.pr.STR:
-                require(r[t].isascii() and r[t].isdecimal(),"invalid "+t)
-                r[t] = int(r[t])
-            key = r["suite"],r["case"]
-            name,phase = r["method"],r["phase"]
-            require(key in refs and name in o.NAMES and phase in o.PHASES,"wrong case")
-            ref = refs[key]
-            require(all(str(r[k])==ref[k] for k in o.BASE+o.h.LEFT[1:]+("work_B",)),"changed plan")
-            n = r["groups8"]
-            if r["suite"]=="octetedge":
-                segments = r["m"]*(r["k"]//8192)
-                require(n==segments*(r["records"]//segments//8),"group crosses segment")
-            require(0<=r["records"]-8*n<=7*r["m"]*((r["k"]+8191)//8192),"group count")
-            require(r["retained_B"]==int(ref["retained_B"])-(4*n if name=="index-12" else 0)
-                    and r["arena_B"]>=r["retained_B"] and r["checksum"]<=0xffffffff,"storage or checksum")
-            require(not r["dst_read_B"] and r["dst_write_B"]==(0 if phase=="left" else 16*r["m"])
-                    and r["work_read_B"]==(0 if phase=="left" else 16*(r["records"]+r["dense_pairs"])),
-                    "output or right-table traffic")
-            require(max(r[t] for t in ("taken","flips","model_mispredict"))<=r["bcc"]<=r["insns"]
-                    and r["arena_read_B"]+r["stack_read_B"]+r["work_read_B"]<=r["read_B"]
-                    and r["arena_rmiss"]+r["work_rmiss"]<=r["l1_rmiss"],"counter consistency")
-            r.update(o.h.counts(r))
-            parts = data[key][name]
-            require(phase not in parts,"duplicate phase")
-            require(not parts or all(next(iter(parts.values()))[t]==r[t] for t in INFO if t!="phase"),
-                    "different left array")
-            parts[phase] = r
-        except ValueError as exc:
-            raise ValueError(f"line {i}: {exc}") from exc
-    require(refs.keys()==data.keys() and all(set(x)==set(o.NAMES) and
-            all(set(v)==set(o.PHASES) for v in x.values()) for x in data.values()),"incomplete")
+    data = read_rows(stream,refs,o,INFO,octet_row)
     for key,trials in data.items():
         require(len({g["left"]["groups8"] for g in trials.values()})==1,"different grouping")
         for phase in ("fresh","core"):
@@ -84,14 +94,20 @@ def read(stream,verify=False):
 
 def render(stream,verify=False):
     data = read(stream,verify)
+    comparisons = (("words-8","words-4"),("index-16","words-8"),("index-12","index-16"),
+                   ("index-12","words-8"),("index-12","words-4"))
+    return summarize(data,o,INFO,comparisons,lambda x:{"tails":x["records"]-8*x["groups8"]})
+
+
+def summarize(data,study,fields,comparisons,extra):
     groups,rows = defaultdict(list),[]
     for (suite,name),trials in sorted(data.items()):
         block = {}
-        for method in o.NAMES:
+        for method in study.NAMES:
             parts = trials[method]
             x = parts["fresh"]
-            r = block[method] = {k:x[k] for k in INFO if k!="phase"}
-            r["tails"] = x["records"]-8*x["groups8"]
+            r = block[method] = {k:x[k] for k in fields if k!="phase"}
+            r.update(extra(x))
             for phase in o.PHASES:
                 r[phase+"_insns"] = parts[phase]["insns"]
             for t in ("read_B","write_B","fills","cold_B","bcc","model_mispredict"):
@@ -101,8 +117,7 @@ def render(stream,verify=False):
         groups[label].append(block)
     summaries = []
     for label,group in groups.items():
-        for method,ref in (("words-8","words-4"),("index-16","words-8"),("index-12","index-16"),
-                           ("index-12","words-8"),("index-12","words-4")):
+        for method,ref in comparisons:
             x = dict(suite=label,method=method,reference=ref,cases=len(group))
             for t in ("retained_B","left_insns","fresh_insns","core_insns","read_B","fills","cold_B"):
                 delta = [1-r[method][t]/r[ref][t] for r in group]
@@ -113,14 +128,14 @@ def render(stream,verify=False):
             for name,table in (("summary",rows),("groups",summaries))}
 
 
-def main():
+def main(default=DEFAULT,compile_rows=render):
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--dir",type=Path,default=DEFAULT)
+    ap.add_argument("--dir",type=Path,default=default)
     ap.add_argument("--check",action="store_true")
     ap.add_argument("--verify-inputs",action="store_true")
     args = ap.parse_args()
     with (args.dir/"unified.csv").open() as f:
-        files = render(f,args.verify_inputs)
+        files = compile_rows(f,args.verify_inputs)
     for name,text in files.items():
         if args.check:
             require((args.dir/name).read_text()==text,"stale "+name)

@@ -9,7 +9,7 @@ import (
 
 // The timing excludes geometry checks and the stream checksum.
 // There is no extra transformed matrix in the right setup.
-func octetProduct(a, b []int8, want []int32, m, k int, reverse bool) bool {
+func octetProduct(a, b []int8, want []int32, m, k int, reverse, frames bool) bool {
 	words := 2 * ((k + 15) &^ 15)
 	if k%4 != 0 || 4*(words+1) > wire.MaxWork {
 		return false
@@ -23,6 +23,9 @@ func octetProduct(a, b []int8, want []int32, m, k int, reverse bool) bool {
 		}
 		reset()
 		put(uint32(mode))
+		if frames {
+			mode = [...]int{blockdot.Words8, blockdot.Index12, blockdot.FrameFour, blockdot.FrameEight}[mode]
+		}
 		start()
 		q, err := blockdot.PackOctets4(a, m, k, mode)
 		end()
@@ -40,6 +43,13 @@ func octetProduct(a, b []int8, want []int32, m, k int, reverse bool) bool {
 		put(uint32(words * 4))
 		put(allocated())
 		put(q.Checksum())
+		if frames {
+			s, f, r, h := q.FrameCounts()
+			put(uint32(s))
+			put(uint32(f))
+			put(uint32(r))
+			put(uint32(h))
+		}
 		for i := range work {
 			work[i] = 0x761ede33
 		}
