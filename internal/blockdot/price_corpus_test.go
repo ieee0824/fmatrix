@@ -163,7 +163,14 @@ func priceArchiveRow(t *testing.T, name string, a []int8, m, k int) {
 }
 
 func TestPriceArchive(t *testing.T) {
-	manifest := os.Getenv("FMATRIX_PRICE_MANIFEST")
+	visitPriceInputs(t, "FMATRIX_PRICE_MANIFEST", func(name string, a []int8, m, k int, buf []byte) {
+		priceArchiveRow(t, name, a, m, k)
+	})
+}
+
+func visitPriceInputs(t *testing.T, env string, visit func(string, []int8, int, int, []byte)) {
+	t.Helper()
+	manifest := os.Getenv(env)
 	if manifest == "" {
 		t.Skip("optional local PMM1 fixtures")
 	}
@@ -196,6 +203,6 @@ func TestPriceArchive(t *testing.T) {
 		for i := range a {
 			a[i] = int8(buf[64+i])
 		}
-		priceArchiveRow(t, name, a, m, k)
+		visit(name, a, m, k, buf)
 	}
 }
