@@ -25,6 +25,7 @@ const (
 	mixBagStudy  = bagStudy | 2
 	guardStudy   = bagStudy | 4
 	cursorStudy  = bagStudy | 8
+	autoStudy    = bagStudy | 16
 )
 
 // Time preparation and a complete fresh-right product for all families.
@@ -40,6 +41,8 @@ func contestProduct(a, b []int8, want []int32, m, k int, reverse bool, study uin
 		names = method4.ScanNames[:]
 	case cursorStudy:
 		names = method4.CursorNames[:]
+	case autoStudy:
+		names = []string{"prune-choice", "cursor-merge", "cursor-reg", "cursor-auto"}
 	case guardStudy:
 		names = method4.GuardNames[:method4.GuardGuestCount]
 	case mixBagStudy:
