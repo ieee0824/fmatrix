@@ -129,3 +129,12 @@ python3 -B tools/armprobe/cover_report.py --check --verify-inputs
 ```
 
 25方式から引き継いだ78入力は、入力・正解のハッシュと圧縮形式の内訳を前回と照合する。計数値は今回の同一バイナリ内で比較する。38入力については同じデータを使った[M2の実時間](../../results/chain-native/README.md)も別に記録する。
+
+同じ4列の中で位置を交換する[追加12入力](../../results/chain-slots/README.md)は、`7f566d6` のゲストで次のように測定した。1組の左右で答えと全被覆の区間構成が一致することも確認する。同じ方法で過去のCSVを再生する場合は測定時の版で最初の2行を実行し、収録版で比較と検算を行う。
+
+```sh
+mkdir -p build/chain-slots
+python3 -B tools/armprobe/product.py --cover zipcase >build/chain-slots/unified.csv
+cmp build/chain-slots/unified.csv results/chain-slots/unified.csv
+python3 -B tools/armprobe/cover_report.py --zip --check --verify-inputs
+```
