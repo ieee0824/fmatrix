@@ -8,6 +8,9 @@ import (
 )
 
 func windowTrials(p *problem, dst []int32, cols []byte, dense func() method4.Plan, add func(string, method4.Plan, error), mode string) []trial {
+	if mode == "row-holes" || mode == "row-holes-pack" {
+		return holeTrials(p, dst, cols, dense, add, mode == "row-holes-pack")
+	}
 	if mode == "row-projection" || mode == "row-projection-pack" {
 		return projectionTrials(p, dst, cols, dense, add, mode == "row-projection-pack")
 	}
