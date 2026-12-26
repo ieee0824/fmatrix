@@ -54,7 +54,7 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 		return q
 	}
 	switch mode {
-	case "row-series", "row-locality", "row-adj-short", "row-adj-gap", "row-adj-nine", "row-adj-long", "row-adj-pack", "row-circle-pack", "row-circle-series", "row-circle-ten-pack":
+	case "row-series", "row-locality", "row-adj-short", "row-adj-gap", "row-adj-nine", "row-adj-long", "row-adj-pack", "row-circle-pack", "row-circle-series", "row-circle-ten-pack", "row-quartet-pack":
 		return seriesTrials(p, dst, cols, dense, mode)
 	}
 	direct := func() method4.Plan {
@@ -72,12 +72,23 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 		return q
 	}
 	add("dense", dense(), nil)
-	if mode == "row-transfer" || mode == "row-dual" {
+	if mode == "row-transfer" || mode == "row-dual" || mode == "row-quartet" {
 		match, err := indexpanel.PackMatched(cols, m, k, d, indexpanel.MatchSingle)
 		add("match-one", match, err)
 		circ, err := indexpanel.PackCircle(cols, m, k, d, true)
 		add("circle", circ, err)
 		short, err := indexpanel.PackCircleTen(cols, m, k, d)
+		if mode == "row-quartet" {
+			if err != nil {
+				panic(err)
+			}
+			add("vector", short.Transfer(2), nil)
+			for j, name := range quartetLabels {
+				x, err := indexpanel.PackCircleFour(cols, m, k, d, j&1 != 0, j >= 2)
+				add(name, x, err)
+			}
+			return nil
+		}
 		add("circle10", short, err)
 		if mode == "row-dual" {
 			add("vector", short.Transfer(2), nil)

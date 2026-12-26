@@ -10,6 +10,8 @@ import (
 	"slices"
 )
 
+var quartetLabels = [...]string{"quartet", "overlap", "quartet-wide", "overlap-wide"}
+
 var horizons = [...]int{1, 8, 16, 24, 32, 40, 64}
 
 type seriesPlan struct {
@@ -80,6 +82,16 @@ func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 			{name: "circle-go", build: func() method4.Plan { return must(indexpanel.PackCircle(cols, m, k, 16, false)) }, estimate: est},
 			{name: "circle10", build: func() method4.Plan { return must(indexpanel.PackCircleTen(cols, m, k, 16)) }, estimate: est}}
 	}
+	if mode == "row-quartet-pack" {
+		lengths = []int{1}
+		est := m*16 + (128 << 10)
+		specs = []seriesPlan{
+			{name: "circle", build: func() method4.Plan { return must(indexpanel.PackCircle(cols, m, k, 16, true)) }, estimate: est},
+			{name: "circle10", build: func() method4.Plan { return must(indexpanel.PackCircleTen(cols, m, k, 16)) }, estimate: est}}
+		for j, label := range quartetLabels {
+			specs = append(specs, seriesPlan{name: label, build: func() method4.Plan { return must(indexpanel.PackCircleFour(cols, m, k, 16, j&1 != 0, j >= 2)) }, estimate: est})
+		}
+	}
 	if locality {
 		lengths = []int{1, 4, 8, 16, 24, 32}
 		// Keep the dense, direct and original quota controls.
@@ -129,7 +141,7 @@ func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 		}
 	}
 	var all []trial
-	if mode == "row-adj-pack" || mode == "row-circle-pack" || mode == "row-circle-ten-pack" {
+	if mode == "row-adj-pack" || mode == "row-circle-pack" || mode == "row-circle-ten-pack" || mode == "row-quartet-pack" {
 		return setupSeriesTrials(p, dst, specs)
 	}
 	if locality {

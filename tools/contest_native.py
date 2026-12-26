@@ -45,9 +45,11 @@ import row_horizon
 import row_circle
 import row_circle_ten
 import row_transfer
+import row_four_lookup
 
 HORIZONS = row_horizon.MODES | {"row-circle-pack": row_circle.Pack(), "row-circle-series": row_circle.Series(),
-                               "row-circle-ten-pack": row_circle_ten.Pack()}
+                               "row-circle-ten-pack": row_circle_ten.Pack(),
+                               "row-quartet-pack": row_four_lookup.Pack()}
 
 PROGRAM = cm.ROOT/"build"/"contest"
 SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209715201,
@@ -67,13 +69,16 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-adj-nine": 214748374001, "row-circle": 214748374401,
                        "row-circle-pack": 214748374801, "row-circle-series": 214748375201,
                        "row-circle-ten": 214748375601, "row-circle-ten-pack": 214748376001,
-                       "row-transfer": 214748376401, "row-dual": 214748376801}
-ROW_CUSTOM = {"row-dual": row_transfer.Dual(), "row-transfer": row_transfer, "row-circle-ten": row_circle_ten,
+                       "row-transfer": 214748376401, "row-dual": 214748376801,
+                       "row-quartet": 214748377201, "row-quartet-pack": 214748377601}
+ROW_CUSTOM = {"row-quartet": row_four_lookup,
+              "row-dual": row_transfer.Dual(), "row-transfer": row_transfer, "row-circle-ten": row_circle_ten,
               "row-circle": row_circle, "row-quota": row_quota, "row-series": row_series, "row-locality": row_locality,
               "row-eleven": row_eleven, "row-nested": row_nested, "row-ten": row_ten, "row-adjacent": row_adjacent,
               "row-pack": row_focus.Focus("row-pack"), "row-24": row_focus.Focus("row-24"),
               **HORIZONS}
-ROW_COHORT = {"row-dual": "all15", "row-transfer": "all15", "row-circle-ten": "all15",
+ROW_COHORT = {"row-quartet": "all15",
+              "row-dual": "all15", "row-transfer": "all15", "row-circle-ten": "all15",
               "row-circle": "all15", "row-public": "all24", "row-groups": "all15", "row-compact": "all19",
               "row-spread": "all19", "row-match": "all15", "row-quota": "all15",
               "row-series": "all2", "row-locality": "all15", "row-eleven": "all15", "row-pack": "all2", "row-24": "all2",
@@ -153,7 +158,7 @@ def comparisons(mode, native=True):
 def archive(mode, write=False):
     if mode in ("row-series", "row-pack", "row-24") or mode in HORIZONS:
         return row_series.archive(write)
-    if mode in ("row-match", "row-quota", "row-locality", "row-eleven", "row-nested", "row-ten", "row-adjacent", "row-circle", "row-circle-ten", "row-transfer", "row-dual"):
+    if mode in ("row-match", "row-quota", "row-locality", "row-eleven", "row-nested", "row-ten", "row-adjacent", "row-circle", "row-circle-ten", "row-transfer", "row-dual", "row-quartet"):
         return row_match.archive(write)
     if mode in ("row-compact", "row-spread"):
         return row_compact.archive(write, mode == "row-spread")
