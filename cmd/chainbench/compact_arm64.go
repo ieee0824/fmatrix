@@ -71,13 +71,22 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 		return q
 	}
 	add("dense", dense(), nil)
-	if mode == "row-eleven" {
+	if mode == "row-eleven" || mode == "row-nested" {
 		unrolled, err := indexpanel.DirectPositions16(cols, m, k, d)
 		add("direct16", unrolled, err)
 		match, err := indexpanel.PackMatched(cols, m, k, d, indexpanel.MatchSingle)
 		add("match-one", match, err)
 		local, err := indexpanel.PackQuotaVector(cols, m, k, d)
 		add("local6", local, err)
+		if mode == "row-nested" {
+			for i, label := range []string{"seven", "eight"} {
+				full, err := indexpanel.PackNested(cols, m, k, d, i+7, false)
+				add(label, full, err)
+				short, err := indexpanel.PackNested(cols, m, k, d, i+7, true)
+				add(label+"11", short, err)
+			}
+			return nil
+		}
 		ranked, err := indexpanel.PackEleven(cols, m, k, d)
 		add("eleven", ranked, err)
 		order, err := indexpanel.PackOrderEleven(cols, m, k, d)

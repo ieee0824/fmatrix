@@ -68,7 +68,7 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 		}
 		return trials
 	}
-	if mode == "row-compact" || mode == "row-spread" || mode == "row-match" || mode == "row-quota" || mode == "row-series" || mode == "row-locality" || mode == "row-eleven" {
+	if mode == "row-compact" || mode == "row-spread" || mode == "row-match" || mode == "row-quota" || mode == "row-series" || mode == "row-locality" || mode == "row-eleven" || mode == "row-nested" {
 		extra := compactTrials(p, dst, add, mode)
 		return append(trials, extra...)
 	}
