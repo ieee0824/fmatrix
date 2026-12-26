@@ -64,6 +64,7 @@ def eighteen():
         cost+=18-isolated(s,4)
         if cost<best:
             best,chosen=cost,s
+    assert best == 54
     print("18-stage optimum",best,hex(chosen))
 
 if __name__=="__main__":

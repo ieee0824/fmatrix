@@ -21,7 +21,12 @@ def python_checks():
     # avoids sharing module state (especially between check.py and equal.py).
     for group in ("bits", "columns", "streams", "triples", "windows", "rivals"):
         for path in sorted((ROOT/group).rglob("*.py")):
-            run(path, [sys.executable, "-B", path.name])
+            flags = []
+            if path.relative_to(ROOT).as_posix() == "rivals/fourth/one/audit.py":
+                flags.append("--logs")
+            if path.relative_to(ROOT).as_posix() == "rivals/fourth/codec/check_more.py":
+                flags.append("--18")
+            run(path, [sys.executable, "-B", path.name, *flags])
 
 
 def cpp_checks(where, compiler, all_rotations):
@@ -36,6 +41,15 @@ def cpp_checks(where, compiler, all_rotations):
             log = "survivors.log" if adaptive else "run11.log"
             if result.stdout != source.with_name(log).read_bytes():
                 raise RuntimeError("cycle search differs from recorded output")
+        elif source.parent == ROOT/"rivals/fourth/one":
+            if source.name not in ("pairs.cpp", "verify.cpp"):
+                raise RuntimeError("unregistered cycle search "+str(source))
+            jobs = [([], "pairs.log")] if source.name == "pairs.cpp" else [
+                ([str(e), "0"], f"run{e}.log") for e in (26, 27, 28)]
+            for args, log in jobs:
+                result = run(source, [program, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                if result.stdout != source.with_name(log).read_bytes():
+                    raise RuntimeError(f"cycle search differs from {log}")
         elif source.name == "minplanes.cpp":
             result = run(source, [program], stdout=subprocess.PIPE, text=True)
             for target in ("n=14 normalized=2496144 sum=36 peak=3 ",
