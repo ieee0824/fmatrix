@@ -65,6 +65,25 @@ def first(g, p):
     raise ValueError("book threshold not reached")
 
 
+def unique_at_128():
+    """A non-strict first step, then the strict residual estimates."""
+    for p in range(1, 8):
+        n, g = 128, 17-2*p
+        require(n%g != 0 and n//g > 2*p-2, "first cut at equality")
+        x = n//g
+        require(n-x >= floor_size(n, g, g-1), "first residual too small")
+        degree, cuts = certificate(n, g, p, 4)
+        margin = min((r["spare"] for r in cuts), default=None)
+        require(margin is None or margin > 0, "non-strict bound cannot prove uniqueness")
+        target = balanced(n, g)
+        for i in range(1, x+1):
+            cost = comb(i, 2)+balanced(n-i, g-1)
+            require(cost >= target and (cost > target or i == x), "wrong equality split")
+        yield dict(pairs=p, groups=g, degree_sum_lower=(7232+g-1)//g, optimum=target,
+                   smallest_clique=x, survivors_min=floor_size(n, g, 2), cut_degree=degree,
+                   extra_margin=margin if cuts else "empty")
+
+
 def verify_small():
     checked = 0
     for n in range(3, 7):
@@ -119,6 +138,7 @@ def main():
     print("exhaustive graphs", verify_small())
     row_order.output(ROOT/"book-threshold.csv", summary, args.check)
     row_order.output(ROOT/"book-cuts.csv", details, args.check)
+    row_order.output(ROOT/"book-unique.csv", unique_at_128(), args.check)
 
 
 if __name__ == "__main__":

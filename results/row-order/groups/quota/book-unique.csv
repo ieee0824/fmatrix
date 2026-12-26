@@ -1,0 +1,8 @@
+pairs,groups,degree_sum_lower,optimum,smallest_clique,survivors_min,cut_degree,extra_margin
+1,15,483,484,8,18,0,empty
+2,13,557,567,9,21,0,empty
+3,11,658,682,11,25,0,empty
+4,9,804,847,14,30,4,27
+5,7,1034,1107,18,38,4,7
+6,5,1447,1575,25,52,4,1
+7,3,2411,2667,42,86,0,empty
