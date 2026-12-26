@@ -14,6 +14,7 @@ from chain_native import csv_text
 import row_bands
 import row_fragments
 import row_grid
+import row_intervals
 import row_compact
 import row_compact_arm
 import row_locality_arm as local
@@ -31,6 +32,7 @@ QUARTET = CIRCLE_TEN+("quartet",)
 BANDS = ("local6", "circle", *row_bands.PLANS)
 PARTS = ("local6", "circle", "radius", *row_fragments.PLANS)
 CONTROLS = (*PARTS, "direct16", "dense")
+INTERVALS = ("local6", "circle", "part4", *row_intervals.NEW, "direct16", "dense")
 STATIC_LEFT = {"quartet": 4*336}
 TEN = ORDER+("ten", "direct16", "dense")
 MODES = {"write-lru": 1, "read-lru": 1, "round-victim": 4, "round-fill": 4, "random": 8}
@@ -39,6 +41,9 @@ METRICS = ("read", "write", "work")
 
 def shape(method, items):
     m = int(items[1]["m"])
+    if method in row_intervals.NEW:
+        left, work = row_intervals.sizes(items[1], row_intervals.ledger()[items[1]["case"]])[method]
+        return left, work, 0, 0, 0
     if method in ("radius", *row_fragments.PLANS) and "bands" in items[1]:
         left, work = row_fragments.sizes(items[1], items[1])[method]
         return left, work, 0, 0, 0
@@ -92,7 +97,7 @@ def measure(jobs, names):
     out, markers = probe.build(policy=True, order="order11" in names, nested="seven" in names,
                                ten="ten" in names, adjacent="adjacent" in names, circle="circle" in names,
                                circle_ten="circle10" in names, four="quartet" in names, bands="cover" in names,
-                               fragments="part4" in names, controls=names == CONTROLS)
+                               fragments="part4" in names, controls=names == CONTROLS, intervals=names == INTERVALS)
     exe = out/"readcache"
     subprocess.run(["go", "build", "-o", exe, "./cmd/readcache"], cwd=probe.ROOT, check=True)
     counts, full, samples = {}, {}, []
@@ -179,6 +184,9 @@ def reports(jobs, counts, rows, names):
         comparisons = [(a, b) for i, a in enumerate(names) if i >= 3 for b in names[:i]]
     if names == CONTROLS:
         comparisons = [(a, b) for b in ("direct16", "dense") for a in names if a != b]
+    if names == INTERVALS:
+        comparisons = [(a, b) for i, a in enumerate(names) if a in row_intervals.NEW
+                       for b in (*names[:i], "direct16", "dense")]
     if "cover" in names:
         comparisons = [(a, b) for i, a in enumerate(names) if i >= 2 for b in names[:i]]
     require(len(counts) == 2*len(jobs)*len(names), "ARM roster")
@@ -201,6 +209,7 @@ def reports(jobs, counts, rows, names):
                                                  "eight": 64, "eight11": 64, "adjacent": 64,
                                                  "circle": 64, "circle10": 64, "quartet": 64,
                                                  "trim": 64, "radius": 64, "cover": 64,
+                                                 "free4": 64, "short4": 64, "exact4": 64,
                                                  "part4": 64, "part8": 64, "part16": 64}.get(method, 48)*m), "shape")
             require(data[name, method, "write-lru", 0, 0] ==
                     tuple(int(r[k]) for k in ("l1_rmiss", "l1_wmiss", "work_rmiss")), "plugin replay")
@@ -230,8 +239,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--offline", action="store_true")
     ap.add_argument("--check", action="store_true")
-    ap.add_argument("--controls", action="store_true",
-                    help="add direct16 and dense in a separate --small or --fragments guest")
+    variant = ap.add_mutually_exclusive_group()
+    variant.add_argument("--controls", action="store_true",
+                         help="add direct16 and dense in a separate --small or --fragments guest")
+    variant.add_argument("--intervals", action="store_true",
+                         help="free starts, variable length and controls on --small or --fragments")
     group = ap.add_mutually_exclusive_group()
     group.add_argument("--small", action="store_true", help="24 new small inputs and all start widths")
     group.add_argument("--fragments", action="store_true", help="selected intervals of starts")
@@ -270,6 +282,12 @@ def main():
         if names != PARTS:
             ap.error("--controls requires --small or --fragments")
         names, folder = CONTROLS, folder/"controls"
+    if args.intervals:
+        if names != PARTS:
+            ap.error("--intervals requires --small or --fragments")
+        names, folder = INTERVALS, row_intervals.ROOT
+        if args.small:
+            folder = folder/"small"
     counters = folder/"armv6.csv"
     raw_path = folder/"replay.csv.gz"
     if args.small:
