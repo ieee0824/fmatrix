@@ -21,6 +21,7 @@ import row_windows
 import row_rivals
 import row_offsets
 import row_used
+import row_fresh
 import row_split
 import row_compact
 import row_compact_arm
@@ -363,6 +364,7 @@ def main():
     variant.add_argument("--triples", action="store_true",
                          help="local triples, seven and eight loads, on --fragments")
     group = ap.add_mutually_exclusive_group()
+    group.add_argument("--fresh", action="store_true", help="new local supports and paired arc boundaries")
     group.add_argument("--used", action="store_true", help="active subsets and 16-row streams")
     group.add_argument("--offsets", action="store_true", help="fixed block strides and five-byte direct ranks")
     group.add_argument("--rivals", action="store_true", help="folded subsets and fixed-field window codes")
@@ -378,7 +380,9 @@ def main():
     group.add_argument("--ten", action="store_true", help="six-pair compression including the joint rank")
     group.add_argument("--order", action="store_true", help="the two 11-byte forms and their 12-byte control")
     args = ap.parse_args()
-    if args.used:
+    if args.fresh:
+        names, folder = row_used.ARM, row_fresh.ROOT
+    elif args.used:
         names, folder = row_used.ARM, row_used.ROOT
     elif args.offsets:
         names, folder = row_offsets.ARM, row_offsets.ROOT
@@ -428,7 +432,11 @@ def main():
         names, folder = TRIPLES, row_triples.ROOT
     counters = folder/"armv6.csv"
     raw_path = folder/"replay.csv.gz"
-    if args.windows or args.rivals or args.offsets or args.used:
+    if args.fresh:
+        jobs = {name: (None, r) for name, r in row_fresh.archive(not args.offline).items()
+                if int(r["m"]) in row_fresh.ARM_SIZES}
+        require(len(jobs) == 20, "fresh inventory")
+    elif args.windows or args.rivals or args.offsets or args.used:
         archive = row_used.archive if args.used else row_windows.archive
         jobs = {name: (None, r) for name, r in archive(not args.offline).items() if int(r["m"]) <= 16384}
         require(len(jobs) == 23, "window inventory")
