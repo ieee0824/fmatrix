@@ -63,20 +63,38 @@ func betterArm(a, b arm) bool {
 	return true
 }
 
-// A partial arm can be completed in parallel. At height 0 charge all
-// outside gains (or all losses), except the two poles. At +1 use only
-// outside heights 0 and 1. At -1 use only 0 and -1. The two prescribed
-// poles can each spoil at most one unit of the corresponding score.
+// A partial arm has two distinct poles outside it. Try each possible
+// colour pair once for all heights and target counts. At height 0 allow
+// all nonpoles to choose from {0,1}, or all from {-1,0}. At +1 give
+// height 1 to the right pole and any gained blue nonpoles. At -1 give
+// height -1 to the right pole and any lost red nonpoles. Such potentials
+// extend over every exterior graph, even the complete one.
 func (b *bicycle) possible(k key, x arm) bool {
-	if !b.feasible(k, x.q[0], 2) {
+	u := b.target.sub(k)
+	for l := 0; l <= 1; l++ {
+		for h := 0; h <= 1; h++ {
+			if b.fits(u, x, l, h) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (b *bicycle) fits(u key, x arm, l, h int) bool {
+	red, blue := u.red-l-h, u.blue-(2-l-h)
+	if red < 0 || blue < 0 {
 		return false
 	}
-	u := b.target.sub(k)
-	for i := max(0, b.target.red-u.size()); i < len(x.q[0]); i++ {
-		need := b.target.red - i
-		gain := min(u.blue, need)
-		lost := u.red + gain - need
-		if x.q[2][i]+gain-2 > b.threshold || x.q[1][i]+lost-2 > b.threshold {
+	n := u.size()
+	for i := max(0, b.target.red-n); i < len(x.q[0]); i++ {
+		j := b.target.red - i
+		zero := max(min(j, blue), min(n-j, red))
+		// The right pole contributes one target slot for +1 or
+		// one nontarget slot for -1. Pay its fixed colour offset.
+		pos := min(j, blue+1) - h
+		neg := min(n-j, red+1) - (1 - h)
+		if x.q[0][i]+zero > b.threshold || x.q[2][i]+pos > b.threshold || x.q[1][i]+neg > b.threshold {
 			return false
 		}
 	}
