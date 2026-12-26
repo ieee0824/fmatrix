@@ -22,6 +22,7 @@ NAMES = ("quota6", "local6", "eleven", "direct16", "quota5")
 ORDER = ("order11", "local6", "eleven")
 NESTED = ("local6", "seven", "seven11", "eight", "eight11")
 ADJACENT = ("local6", "eight", "adjacent", "direct16")
+CIRCLE = ("local6", "eight", "adjacent", "circle")
 TEN = ORDER+("ten", "direct16", "dense")
 MODES = {"write-lru": 1, "read-lru": 1, "round-victim": 4, "round-fill": 4, "random": 8}
 METRICS = ("read", "write", "work")
@@ -33,6 +34,8 @@ def shape(method, items):
         return 10*m+3722, 12600, 0, 0, 0
     if method == "dense":
         return 128*m, 1024, 0, 0, 0
+    if method == "circle":
+        return 12*m, 57856, 0, 0, 0
     if method in NESTED[1:] or method == "adjacent":
         return (11 if method.endswith("11") else 12)*m, (21336 if method.startswith("seven") else 65024), 0, 0, 0
     left = {"quota6": 12*m, "local6": 12*m, "eleven": 11*m+1320, "direct16": 16*m, "quota5": 12*m, "order11": 11*m}
@@ -65,7 +68,7 @@ def boot(out, markers, jobs, method, reverse, names):
 
 def measure(jobs, names):
     out, markers = probe.build(policy=True, order="order11" in names, nested="seven" in names,
-                               ten="ten" in names, adjacent="adjacent" in names)
+                               ten="ten" in names, adjacent="adjacent" in names, circle="circle" in names)
     exe = out/"readcache"
     subprocess.run(["go", "build", "-o", exe, "./cmd/readcache"], cwd=probe.ROOT, check=True)
     counts, full, samples = {}, {}, []
@@ -83,7 +86,9 @@ def measure(jobs, names):
         def pair_loads(m):
             return array("I", (x for x in full[m][name] if 0x0e000000//32 <= x < 0x10000000//32))
         if "adjacent" in names:
-            for method in ("eight", "adjacent"):
+            for method in ("eight", "adjacent", "circle"):
+                if method not in names:
+                    continue
                 require(len(pair_loads(method)) == 8*int(jobs[name][1]["m"]), "eight lookups per row")
             continue
         if "seven" in names:
@@ -126,7 +131,8 @@ def reports(jobs, counts, rows, names):
     if "ten" in names:
         comparisons = [("ten", ref) for ref in names if ref != "ten"]
     if "adjacent" in names:
-        comparisons = [("adjacent", ref) for ref in names if ref != "adjacent"]
+        new = "circle" if "circle" in names else "adjacent"
+        comparisons = [(new, ref) for ref in names if ref != new]
     require(len(counts) == 2*len(jobs)*len(names), "ARM roster")
     require(len(rows) == len(jobs)*len(names)*sum(MODES.values())*128, "replay roster")
     data = {(r["case"], r["method"], r["policy"], int(r["seed"]), int(r["shift"])):
@@ -144,7 +150,8 @@ def reports(jobs, counts, rows, names):
                                                 "work_read_B")) == (left, work, 0, 16*m,
                                                 {"direct16": 0, "quota5": 40, "dense": 1024,
                                                  "seven": 56, "seven11": 56,
-                                                 "eight": 64, "eight11": 64, "adjacent": 64}.get(method, 48)*m), "shape")
+                                                 "eight": 64, "eight11": 64, "adjacent": 64,
+                                                 "circle": 64}.get(method, 48)*m), "shape")
             require(data[name, method, "write-lru", 0, 0] ==
                     tuple(int(r[k]) for k in ("l1_rmiss", "l1_wmiss", "work_rmiss")), "plugin replay")
         if "quota6" in names:
@@ -174,12 +181,15 @@ def main():
     ap.add_argument("--offline", action="store_true")
     ap.add_argument("--check", action="store_true")
     group = ap.add_mutually_exclusive_group()
+    group.add_argument("--circle", action="store_true", help="minimum cyclic table and three controls")
     group.add_argument("--adjacent", action="store_true", help="sorted adjacent pairs and three controls")
     group.add_argument("--nested", action="store_true", help="seven, eight, both widths and the six-pair control")
     group.add_argument("--ten", action="store_true", help="six-pair compression including the joint rank")
     group.add_argument("--order", action="store_true", help="the two 11-byte forms and their 12-byte control")
     args = ap.parse_args()
-    if args.adjacent:
+    if args.circle:
+        names, folder = CIRCLE, local.FOLDER.parent/"circle"
+    elif args.adjacent:
         names, folder = ADJACENT, local.FOLDER.parent/"adjacent"
     elif args.ten:
         names, folder = TEN, local.FOLDER.parent/"ten"
