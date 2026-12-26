@@ -75,6 +75,20 @@ func checkProjection(t *testing.T, rows [][]byte, k, rank int) {
 				if err := p.Mul4(out, b, w); err != nil || !slices.Equal(out, ref) {
 					t.Fatal("product", k, m, g, rank, trial, compact, err)
 				}
+				paired := p.Paired()
+				for i := range out {
+					out[i] = ^ref[i]
+				}
+				if paired.Mul4(out, b, w) != nil || !slices.Equal(out, ref) {
+					t.Fatal("paired product", k, m, g, rank, trial, compact)
+				}
+				if trial == 0 && testing.AllocsPerRun(2, func() {
+					if paired.Mul4(out, b, w) != nil {
+						panic("invalid")
+					}
+				}) != 0 {
+					t.Fatal("paired allocation")
+				}
 			}
 			if testing.AllocsPerRun(2, func() {
 				if p.Mul4(out, b, w) != nil {

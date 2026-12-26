@@ -15,6 +15,7 @@ type Projection struct {
 	bits               []byte
 	terms              []projectionTerm
 	offsets            []uint16
+	paired             bool
 }
 type projectionTerm struct {
 	col, scale uint16
@@ -138,6 +139,15 @@ func (a projectionInput) pack(g int, compact bool) (*Projection, error) {
 	return p, nil
 }
 
+// Paired returns an independent view over the same read-only bytes.
+// On supported arm64 widths it extracts table indices for two rows at
+// once, straight from the input. Other widths use the regular scan.
+func (p *Projection) Paired() *Projection {
+	q := *p
+	q.paired = true
+	return &q
+}
+
 func (p *Projection) Dimension() int { return p.rank }
 func (p *Projection) Bytes() int {
 	return 4*len(p.words) + len(p.bits) + 4*len(p.terms) + 2*len(p.offsets)
@@ -220,16 +230,23 @@ func (p *Projection) Mul4(dst []int32, b []int8, w []uint32) error {
 	}
 	var starts, widths [5]int
 	p.tables(b, w, &starts, &widths)
+	done := 0
+	if p.paired {
+		done = p.pairedScan(dst, w)
+		if done == p.m {
+			return nil
+		}
+	}
 	if len(p.words) > 0 {
-		p.mulRows(dst, p.words, w, &starts, &widths)
+		p.mulRows(dst[4*done:], p.words[done:], w, &starts, &widths)
 		return nil
 	}
 	// Consecutive packed rows, including a possible partial final byte.
 	var block [64]uint32
 	mask := uint64(1)<<p.rank - 1
 	var acc uint64
-	available, at := 0, 0
-	for i := 0; i < p.m; i += len(block) {
+	available, at := 0, done*p.rank/8
+	for i := done; i < p.m; i += len(block) {
 		count := min(len(block), p.m-i)
 		for j := range count {
 			for available < p.rank {

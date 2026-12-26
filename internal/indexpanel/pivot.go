@@ -34,6 +34,10 @@ func PackPivot(cols []byte, m, k, d, groups int, mode PivotMode) (*Pivot, error)
 	if err != nil || len(p.positions) < 2*groups {
 		return nil, ErrShape
 	}
+	return pivotFromMask(p, d, mode), nil
+}
+func pivotFromMask(p *Union, d int, mode PivotMode) *Pivot {
+	groups := p.groups
 	n := len(p.positions)
 	keep := uint32(1)<<(n-1) - 1
 	for i, word := range p.words {
@@ -51,7 +55,7 @@ func PackPivot(cols []byte, m, k, d, groups int, mode PivotMode) (*Pivot, error)
 		}
 		p.words[i] = word
 	}
-	return &Pivot{mask: p, degree: d, mode: mode}, nil
+	return &Pivot{mask: p, degree: d, mode: mode}
 }
 
 // PackNativeDigits uses the same bytes as PackPivot, requesting an

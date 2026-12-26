@@ -18,6 +18,10 @@ type Union struct {
 }
 
 func unionMap(cols []byte, m, k, d int) ([]byte, [256]byte, error) {
+	return activeMap(cols, m, k, d, 32)
+}
+
+func activeMap(cols []byte, m, k, d, limit int) ([]byte, [256]byte, error) {
 	var index [256]byte
 	if d < 1 || d > 32 || !validColumns(cols, m, k, d) {
 		return nil, index, ErrShape
@@ -29,7 +33,7 @@ func unionMap(cols []byte, m, k, d int) ([]byte, [256]byte, error) {
 	for _, used := range index[:k] {
 		n += int(used)
 	}
-	if n > 32 {
+	if n > limit {
 		return nil, index, ErrShape
 	}
 	active := make([]byte, 0, n)
@@ -53,6 +57,10 @@ func PackUnion(cols []byte, m, k, d, groups int) (*Union, error) {
 	if err != nil || len(active) < groups {
 		return nil, ErrShape
 	}
+	return mappedUnion(cols, m, k, d, groups, active, &index), nil
+}
+
+func mappedUnion(cols []byte, m, k, d, groups int, active []byte, index *[256]byte) *Union {
 	p := &Union{words: make([]uint32, m), positions: active, k: k, groups: groups}
 	for i := range m {
 		var mask uint32
@@ -61,7 +69,7 @@ func PackUnion(cols []byte, m, k, d, groups int) (*Union, error) {
 		}
 		p.words[i] = mask
 	}
-	return p, nil
+	return p
 }
 
 func (p *Union) Bytes() int { return 4*len(p.words) + len(p.positions) }
@@ -140,6 +148,10 @@ func PackUnionDense(cols []byte, m, k, d int) (*UnionDense, error) {
 	if err != nil {
 		return nil, err
 	}
+	return activeDense(cols, m, k, d, active, &index)
+}
+
+func activeDense(cols []byte, m, k, d int, active []byte, index *[256]byte) (*UnionDense, error) {
 	n := len(active)
 	a := make([]int8, m*n)
 	for i := range m {
