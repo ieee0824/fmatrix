@@ -33,7 +33,10 @@ PROGRAM = cm.ROOT/"build"/"contest"
 SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209715201,
          "joint": 419430401, "scale": 838860801, "cut": 3355443201, "share": 6710886401,
          "price": 26843545601, "offers": 107374182401, "bag": 214748364801, "mixbag": 214748365001,
-         "guard": 214748365201, "cursor": 214748365601, "row-order": 214748366001}
+         "guard": 214748365201, "cursor": 214748365601}
+# SEEDS is also the historical roster used by the joint ARM/native audits.
+# The row-order studies use a different guest format and their own clock audit.
+TIMED_SEEDS = SEEDS | {"row-order": 214748366001}
 DIRECT = {"raw": rc, "joint": jc, "scale": sg, "cut": cc, "share": sh, "price": pr, "offers": oc, "bag": bg,
           "mixbag": mb, "guard": gd, "cursor": cu}
 PAIRS, WINDOWS = 6, 4
@@ -123,7 +126,7 @@ def check_plans(mode, refs, plans):
 def schedule(refs, mode="contest"):
     jobs = []
     for window in range(WINDOWS):
-        rng = random.Random(SEEDS[mode]+window)
+        rng = random.Random(TIMED_SEEDS[mode]+window)
         cases = sorted(refs)
         rng.shuffle(cases)
         for name in cases:
@@ -211,7 +214,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--program", type=Path, default=PROGRAM)
     p.add_argument("--dir", type=Path)
-    p.add_argument("--mode", choices=SEEDS, default="contest")
+    p.add_argument("--mode", choices=TIMED_SEEDS, default="contest")
     p.add_argument("--prepare", action="store_true", help="also regenerate the 82 earlier fixtures")
     p.add_argument("--run", action="store_true", help="time all four windows in a new directory")
     args = p.parse_args()

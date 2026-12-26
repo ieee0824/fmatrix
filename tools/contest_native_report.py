@@ -148,7 +148,7 @@ def render(folder, mode="contest"):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dir", type=Path)
-    p.add_argument("--mode", choices=bench.SEEDS, default="contest")
+    p.add_argument("--mode", choices=bench.TIMED_SEEDS, default="contest")
     p.add_argument("--check", action="store_true")
     args = p.parse_args()
     folder = args.dir or sc.folder(args.mode, True)
