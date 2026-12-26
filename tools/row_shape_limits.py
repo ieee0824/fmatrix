@@ -69,6 +69,23 @@ def observed(path, ledger):
     print(path.parent.name, len(actual), "guest counts exact")
 
 
+def make_case(key, rows, m, seed):
+    rhs = Random(seed)
+    b = array("b", (rhs.randrange(-128, 128) for _ in range(512)))
+    a = array("b", [0])*(128*m)
+    for i in range(m):
+        for col in rows[i % len(rows)]:
+            a[128*i+col] = 1
+    raw, inputs, answer = row_groups.raw_input(Problem(key, m, 128, 4, a, b))
+    row_match.FIXTURES.mkdir(exist_ok=True, parents=True)
+    (row_match.FIXTURES/(key+".pmm1")).write_bytes(raw)
+    # No matched-plan layout is used for this cohort.
+    ref = dict(case=key, m=m, k=128, n=4, degree=16, inputs=inputs, answer=answer, left_B=0, work_B=0)
+    factor_inputs.check(raw, ref)
+    stat = ri.plan(ref, row_fragments.intervals(raw, ref))
+    return {**ref, **stat}
+
+
 def controls():
     pure = [tuple(range(16))]
     suffix = pure+[tuple(range(1, 17)), (*range(15), 71)]
@@ -77,33 +94,21 @@ def controls():
                                 ("last", full, (17352, 17353))):
         for m in sizes:
             key = f"limit-{label}-{m}"
-            rhs = Random(2026122607+m)
-            b = array("b", (rhs.randrange(-128, 128) for _ in range(512)))
-            a = array("b", [0])*(128*m)
-            for i in range(m):
-                for col in rows[i % len(rows)]:
-                    a[128*i+col] = 1
-            raw, inputs, answer = row_groups.raw_input(Problem(key, m, 128, 4, a, b))
-            row_match.FIXTURES.mkdir(exist_ok=True, parents=True)
-            (row_match.FIXTURES/(key+".pmm1")).write_bytes(raw)
-            # No matched-plan layout is used for this cohort.
-            ref = dict(case=key, m=m, k=128, n=4, degree=16, inputs=inputs, answer=answer, left_B=0, work_B=0)
-            factor_inputs.check(raw, ref)
-            stat = ri.plan(ref, row_fragments.intervals(raw, ref))
+            stat = make_case(key, rows, m, 2026122607+m)
             expect = {"first": (4, 8, 0), "suffix": (4, 16, 1), "last": (1792, 7168, 1)}[label]
             require((stat["Kmin"], stat["U"], stat["last"]) == expect, f"{key} support: {stat}")
-            yield {**ref, **stat}
+            yield stat
 
 
-def run_cases(ledger):
+def run_cases(ledger, names=NAMES, experiment="shape"):
     def layout(method, items):
-        if method in ("dense", "direct16", "local6"):
+        if method not in ("part4", "free4", "short4", "exact4", "shape4"):
             return policy.shape(method, items)
         return (*ri.sizes(items[1], items[1])[method], 0, 0, 0)
     data = []
     jobs = {name: (None, r) for name, r in ledger.items()}
-    out, pcs = probe.build(experiment="shape")
-    for i, method in enumerate(NAMES):
+    out, pcs = probe.build(experiment=experiment)
+    for i, method in enumerate(names):
         def one(reverse):
             return row_compact_arm.evaluate(out, pcs, jobs, reverse, names=(method,), layout=layout,
                                             fixtures=row_match.FIXTURES, variant=i)
