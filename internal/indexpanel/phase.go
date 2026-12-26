@@ -13,6 +13,7 @@ const (
 	Stream6                    // 1,024 entries, phase tag in every word
 	Plane6                     // 1,024 entries, tags transposed in blocks of 32
 	Five6                      // 1,024 entries, two- or three-plane projections
+	Queue6                     // same projections, references in phase order
 )
 
 type Phases struct {
@@ -85,7 +86,7 @@ func phaseOutside(l, r, a, b, k int) int {
 	return (1 << b) + prefix + (l >> (t + 1)) + (r << (h - 1))
 }
 
-func phaseCode(x int, mask uint32, stream bool) uint32 {
+func phaseNumber(x int, stream bool) int {
 	// Starts are [p_i-a_i,p_{i+1}-a_{i+1}). Try a_i=7,
 	// then correct the one possible overstep at a_i=6.
 	at := (x + 7) & 127
@@ -93,6 +94,11 @@ func phaseCode(x int, mask uint32, stream bool) uint32 {
 	if at == 128*i/14 && phaseLeft(i, stream) == 6 {
 		i--
 	}
+	return i
+}
+
+func phaseCode(x int, mask uint32, stream bool) uint32 {
+	i := phaseNumber(x, stream)
 	p := phaseAt(i, stream)
 	// The useful arc starts no earlier than x_i-left.
 	// A ten-start phase may use bit 32 before removing the left end.
@@ -115,10 +121,16 @@ func phaseCode(x int, mask uint32, stream bool) uint32 {
 // PackPhases is for local degree-16 binary rows, sorted in column order.
 // Each encoded word has 28 reference bits and a four-bit phase.
 func PackPhases(cols []byte, m, k, d int, mode PhaseMode) (*Phases, error) {
-	if k != 128 || d != 16 || mode > Five6 || !validColumns(cols, m, k, d) {
+	if k != 128 || d != 16 || mode > Queue6 || !validColumns(cols, m, k, d) {
 		return nil, ErrShape
 	}
 	p := &Phases{data: make([]uint32, m), mode: mode}
+	if mode == Queue6 {
+		if !p.packQueue(cols) {
+			return nil, ErrShape
+		}
+		return p, nil
+	}
 	for i := range m {
 		x, mask, ok := foldMask((*[16]byte)(cols[16*i:]))
 		if !ok {

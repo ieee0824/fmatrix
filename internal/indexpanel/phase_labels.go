@@ -14,14 +14,18 @@ func phaseOmitted(size int) uint32 {
 	return 0x1ffffff
 }
 
-func phaseFive(block *[32]uint32) {
+func phaseLabel(j int) uint32 {
 	// Translate the first code to zero. The codebook is needed only
 	// for packing. Its projections below are fixed instructions.
 	labels := [14]uint32{0, 12, 8, 9, 22, 23, 20, 19, 16, 17, 31, 28, 29, 25}
+	return labels[j]
+}
+
+func phaseFive(block *[32]uint32) {
 	var out [32]uint32
 	for i, v := range block {
 		j := int(v >> 28)
-		label := labels[j]
+		label := phaseLabel(j)
 		for bit := range 5 {
 			out[bit] |= (label >> bit & 1) << i
 		}

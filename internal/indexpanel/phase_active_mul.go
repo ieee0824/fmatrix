@@ -35,11 +35,11 @@ func (p *ActivePhases) stage(w []uint32, b []int8, dst []int32, g *phaseList, i,
 		v := seed + phaseInput(b, x-h)
 		at += phaseGroup(w, b, at, v, x-h+1, h-1, x+layout.size, max(0, k-h), false)
 	}
-	p.rows.output(dst, w, uint32(i), layout)
+	p.rows.output(dst, w, uint32(i), layout, nil)
 	if split {
 		// The same two center tables are still live. Reuse only P.
 		phaseGroup(w, b, layout.outer, seed, 0, 0, x+layout.size, k+s.last(), false)
-		p.rows.output(dst, w, uint32(14+i/7), layout)
+		p.rows.output(dst, w, uint32(14+i/7), layout, nil)
 	}
 }
 

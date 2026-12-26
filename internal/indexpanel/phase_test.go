@@ -100,7 +100,7 @@ func TestPhaseEverySupport(t *testing.T) {
 	for rot := range localRotations() {
 		eachLocalShape(t, rot, func(cols []byte, count int) {
 			m := len(cols) / 16
-			for mode := Resident6; mode <= Five6; mode++ {
+			for mode := Resident6; mode <= Queue6; mode++ {
 				p, err := PackPhases(cols, m, 128, 16, mode)
 				table := 6144
 				if mode == Resident6 {
@@ -125,7 +125,7 @@ func TestPhaseLimits(t *testing.T) {
 		slices.Sort(c)
 		cols = append(cols, c...)
 	}
-	for mode := Resident6; mode <= Five6; mode++ {
+	for mode := Resident6; mode <= Queue6; mode++ {
 		for _, m := range []int{1, 2, 31, 32, 33, 62, 63, 64, 65, 128} {
 			p, err := PackPhases(cols[:m*16], m, 128, 16, mode)
 			if err != nil {
@@ -165,7 +165,7 @@ func TestPhaseLimits(t *testing.T) {
 			t.Fatal("invalid row")
 		}
 	}
-	if _, err := PackPhases(cols[:16], 1, 128, 16, Five6+1); err != ErrShape {
+	if _, err := PackPhases(cols[:16], 1, 128, 16, Queue6+1); err != ErrShape {
 		t.Fatal("invalid mode")
 	}
 }

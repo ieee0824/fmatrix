@@ -45,9 +45,13 @@ func phaseExtract(block *[32]uint32, i int) uint32 {
 	return uint32((uint64(block[at])|uint64(block[at+1])<<32)>>shift) & 0xfffffff
 }
 
-func (p *Phases) output(dst []int32, w []uint32, j uint32, layout phaseLayout) {
+func (p *Phases) output(dst []int32, w []uint32, j uint32, layout phaseLayout, cursor *int) {
 	a, b, c := layout.rowBases()
 	offset := 0
+	if p.mode == Queue6 {
+		*cursor = phaseQueueOutput(dst, w, p.data, j, layout, *cursor)
+		offset = len(p.data) / 32 * 32
+	}
 	if p.mode == Five6 {
 		phaseFiveOutput(dst, w, p.data, j, layout)
 		offset = len(p.data) / 32 * 32
@@ -89,11 +93,12 @@ func (p *Phases) Mul4(dst []int32, b []int8, w []uint32) error {
 		return nil
 	}
 	phaseBuildD(w, b, 0, true)
+	cursor := 0
 	for j := range 14 {
 		phaseBuildD(w, b, (j+1)%14, true)
 		layout := phaseAt(j, true)
 		phaseBuildP(w, b, layout)
-		p.output(dst, w, uint32(j), layout)
+		p.output(dst, w, uint32(j), layout, &cursor)
 	}
 	return nil
 }
