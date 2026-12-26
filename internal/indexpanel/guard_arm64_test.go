@@ -1,0 +1,77 @@
+//go:build !purego && (darwin || linux)
+
+package indexpanel
+
+import (
+	"slices"
+	"testing"
+	"unsafe"
+
+	"golang.org/x/sys/unix"
+)
+
+// Any read past the final table, selector or operand faults on the next
+// page. No Go pointers live inside these allocations.
+func bounded[T byte | int8 | int32 | uint32 | panel](t *testing.T, input []T) []T {
+	t.Helper()
+	n := len(input) * int(unsafe.Sizeof(input[0]))
+	size := unix.Getpagesize()
+	end := (n + size - 1) / size * size
+	mem, err := unix.Mmap(-1, 0, end+size, unix.PROT_READ|unix.PROT_WRITE, unix.MAP_PRIVATE|unix.MAP_ANON)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := unix.Munmap(mem); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := unix.Mprotect(mem[end:], unix.PROT_NONE); err != nil {
+		t.Fatal(err)
+	}
+	out := unsafe.Slice((*T)(unsafe.Pointer(&mem[end-n])), len(input))
+	copy(out, input)
+	return out
+}
+
+func TestEndOfPage(t *testing.T) {
+	for _, k := range []int{1, 2, 3, 4, 5, 8, 15, 16, 17, 31, 32, 128, 255, 256} {
+		const m = 64
+		a := make([]int8, m*k)
+		for i := range m {
+			for j := range k {
+				if i%2 == 0 || j == k-1 {
+					a[i*k+j] = 1
+				}
+			}
+		}
+		b := bounded(t, make([]int8, 4*k))
+		for j := range b {
+			b[j] = int8(71*j - 128)
+		}
+		dst := bounded(t, make([]int32, 4*m))
+		for s := Minimum; s <= Bytes; s++ {
+			p, err := Pack(a, m, k, s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			p.panels = bounded(t, p.panels)
+			p.index = bounded(t, p.index)
+			w := bounded(t, make([]uint32, p.WorkLen4()))
+			if err := p.Mul4(dst, b, w); err != nil || !slices.Equal(dst, reference(a, b, m, k)) {
+				t.Fatal("panel", k, s, err)
+			}
+		}
+		for j := range a {
+			a[j] = 1
+		}
+		p, err := PackDirect(a, m, k)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.columns = bounded(t, p.columns)
+		if err := p.Mul4(dst, b, nil); err != nil || !slices.Equal(dst, reference(a, b, m, k)) {
+			t.Fatal("direct", k, err)
+		}
+	}
+}
