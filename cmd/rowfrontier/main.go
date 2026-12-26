@@ -1,7 +1,8 @@
 //go:build !armprobe
 
-// Rowfrontier computes verifiable lower bounds and chooses between two
-// existing row schedules without reading timings or external certificates.
+// Rowfrontier compares two existing schedules to integer lower bounds.
+// With -reconnect it attempts to improve uncertified orders. Neither
+// timings nor external certificates are supplied to the planner.
 package main
 
 import (
@@ -30,6 +31,12 @@ type record struct {
 	Assignment              roworder.AssignmentBounds
 	Acyclic                 *rowfrontier.Cost `json:"Acyclic,omitempty"`
 	Guided, Random          *rowfrontier.Reconnection
+	Repeat                  []compare `json:"Repeat,omitempty"`
+}
+
+type compare struct {
+	Seed           uint64
+	Guided, Random rowfrontier.Reconnection
 }
 
 func pick(b rowfrontier.Cost, free, tuned rowfrontier.Cost) string {
@@ -43,7 +50,7 @@ func pick(b rowfrontier.Cost, free, tuned rowfrontier.Cost) string {
 	}
 }
 
-func solve(x input, rounds, reconnect int, visits bool) record {
+func solve(x input, rounds, reconnect, seeds int, visits bool) record {
 	g := roworder.Build(x.Rows)
 	free := g.Optimize(x.Rows, 96, 14).Plan
 	_, _, candidate := roworder.TuneARM(x.Rows, free)
@@ -81,6 +88,15 @@ func solve(x input, rounds, reconnect int, visits bool) record {
 			r.Plan = &guided.Plan
 		}
 		r.Guided, r.Random = &guided, &random
+		for i := range seeds {
+			s := compare{Seed: uint64(i)}
+			s.Guided = rowfrontier.Reconnect(x.Rows, free, bounds.Priced, reconnect, true, s.Seed)
+			s.Random = rowfrontier.Reconnect(x.Rows, free, bounds.Priced, reconnect, false, s.Seed)
+			if !visits {
+				s.Guided.Plan, s.Random.Plan = roworder.Plan{}, roworder.Plan{}
+			}
+			r.Repeat = append(r.Repeat, s)
+		}
 	}
 	return r
 }
@@ -88,9 +104,10 @@ func solve(x input, rounds, reconnect int, visits bool) record {
 func main() {
 	rounds := flag.Int("rounds", 32, "additional price sweeps per objective (0..4096)")
 	reconnect := flag.Int("reconnect", 0, "try this many eight-piece rearrangements if uncertified")
+	seeds := flag.Int("seeds", 0, "run an additional paired sensitivity study on seeds 0 through n-1 (0..80)")
 	visits := flag.Bool("visits", false, "include the certified visit stream when a plan qualifies")
 	flag.Parse()
-	if *rounds < 0 || *rounds > 4096 || *reconnect < 0 {
+	if *rounds < 0 || *rounds > 4096 || *reconnect < 0 || *seeds < 0 || *seeds > 80 || (*seeds > 0 && *reconnect == 0) {
 		log.Fatal("invalid search limit")
 	}
 	runtime.GOMAXPROCS(1)
@@ -102,7 +119,7 @@ func main() {
 		} else if err != nil {
 			log.Fatal(err)
 		}
-		if err := enc.Encode(solve(x, *rounds, *reconnect, *visits)); err != nil {
+		if err := enc.Encode(solve(x, *rounds, *reconnect, *seeds, *visits)); err != nil {
 			log.Fatal(err)
 		}
 	}
