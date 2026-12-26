@@ -26,13 +26,25 @@ func windowTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 		{name: "radius", build: func() method4.Plan { return checked(indexpanel.PackRadiusVector(cols, m, k, 16)) }},
 		{name: "shape4", build: func() method4.Plan { return checked(indexpanel.PackShapes(cols, m, k, 16)) }},
 	}
-	if mode == "row-union" || mode == "row-union-pack" {
+	few := mode == "row-few" || mode == "row-few-pack"
+	if mode == "row-union" || mode == "row-union-pack" || few {
 		specs = selectPlans(specs, "shape4")
 		specs = append(specs, seriesPlan{name: "slimdense", build: func() method4.Plan { return checked(indexpanel.PackUnionDense(cols, m, k, 16)) }})
 		for i, name := range []string{"union3", "union4", "union5"} {
 			specs = append(specs, seriesPlan{name: name, build: func() method4.Plan { return checked(indexpanel.PackUnion(cols, m, k, 16, 3+i)) }})
 		}
-		if mode == "row-union-pack" {
+		if few {
+			specs = append(specs,
+				seriesPlan{name: "win6", build: func() method4.Plan { return checked(indexpanel.PackWindow(cols, m, k, 16, 6)) }},
+				seriesPlan{name: "rank6", build: func() method4.Plan { return checked(indexpanel.PackFold(cols, m, k, 16, 4, true)) }},
+				seriesPlan{name: "rank5", build: func() method4.Plan { return checked(indexpanel.PackOffsets(cols, m, k, 16, indexpanel.Rank5)) }},
+				seriesPlan{name: "used5", build: func() method4.Plan { return checked(indexpanel.PackUsedRanks(cols, m, k, 16)) }},
+				seriesPlan{name: "active6", build: func() method4.Plan { return checked(indexpanel.PackActivePhases(cols, m, k, 16)) }})
+			for i, name := range []string{"few1", "few4"} {
+				specs = append(specs, seriesPlan{name: name, build: func() method4.Plan { return checked(indexpanel.PackFewPhases(cols, m, k, 16, 1+3*i)) }})
+			}
+		}
+		if mode == "row-union-pack" || mode == "row-few-pack" {
 			return setupBandTrials(p, dst, specs)
 		}
 		add("dense", dense(), nil)

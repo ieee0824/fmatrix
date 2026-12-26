@@ -24,6 +24,7 @@ import row_used
 import row_fresh
 import row_phases
 import row_union
+import row_few
 import row_split
 import row_compact
 import row_compact_arm
@@ -55,6 +56,8 @@ def shape(method, items):
     m = int(items[1]["m"])
     if "live" in items[1] and method in row_union.NAMES:
         return (*row_union.costs(items[1], arm=True)[method], 0, 0, 0)
+    if "live" in items[1] and method in (*row_few.PREVIOUS, *row_few.NEW):
+        return (*row_few.costs(items[1])[method], 0, 0, 0)
     if method in row_phases.NEW:
         return (*row_phases.costs(items[1])[method], 0, 0, 0)
     if method in row_used.NEW:
@@ -129,7 +132,8 @@ def measure(jobs, names):
                                experiment={SHAPES: "shape", TRIPLES: "triple", row_windows.ARM: "window",
                                            row_rivals.ARM: "rival", row_split.ARM: "split",
                                            row_offsets.ARM: "offset", row_used.ARM: "used",
-                                           row_phases.ARM: "phase", row_union.ARM: "union"}.get(names))
+                                           row_phases.ARM: "phase", row_union.ARM: "union",
+                                           row_few.ARM: "few"}.get(names))
     exe = out/"readcache"
     subprocess.run(["go", "build", "-o", exe, "./cmd/readcache"], cwd=probe.ROOT, check=True)
     counts, full, samples = {}, {}, []
@@ -146,12 +150,20 @@ def measure(jobs, names):
             require(fixed("quota6") == fixed("local6"), "not the same addresses")
         def pair_loads(m):
             return array("I", (x for x in full[m][name] if 0x0e000000//32 <= x < 0x10000000//32))
-        if names == row_union.ARM:
+        if names in (row_union.ARM, row_few.ARM):
             info = jobs[name][1]
             m = int(info["m"])
             require(len(pair_loads("shape4")) == 8*m, "shape work reads")
-            for method in row_union.NEW:
-                init, scan = row_union.guest_reads(method, info)
+            for method in names[1:-2]:
+                if method in row_union.NEW:
+                    init, scan = row_union.guest_reads(method, info)
+                elif method in row_few.NEW:
+                    init, scan = int(info[method+"_init"]), 24
+                elif method == "active6":
+                    init, scan = row_phases.initial_reads(method, info), 24
+                else:
+                    _, init, count = row_used.reads(method, info)
+                    scan = 8*count
                 actual = counts[name, "full", method]["work_read_B"]
                 require(actual == init+scan*m, f"{name} {method}: {actual} vs {init+scan*m} bytes")
             continue
@@ -323,6 +335,8 @@ def reports(jobs, counts, rows, names):
         comparisons = row_phases.PAIRS
     if names == row_union.ARM:
         comparisons = row_union.PAIRS
+    if names == row_few.ARM:
+        comparisons = row_few.PAIRS
     if names == row_windows.ARM:
         comparisons = [(a, b) for i, a in enumerate(names) if a in row_windows.NEW
                        for b in (*names[:i], "direct16", "dense")]
@@ -352,6 +366,8 @@ def reports(jobs, counts, rows, names):
             if method in row_used.NEW:
                 _, extra, q = row_used.reads(method, items[1])
                 scan_size = 8*q
+            if method in row_few.NEW:
+                extra, scan_size = int(items[1][method+"_init"]), 24
             if method in row_union.NEW:
                 extra, scan_size = row_union.guest_reads(method, items[1])
             if method in row_phases.NEW:
@@ -407,6 +423,7 @@ def main():
                          help="local triples, seven and eight loads, on --fragments")
     group = ap.add_mutually_exclusive_group()
     group.add_argument("--fresh", action="store_true", help="new local supports and paired arc boundaries")
+    group.add_argument("--few", action="store_true", help="eight-position blocks and union controls")
     group.add_argument("--union", action="store_true", help="active column and permutation controls")
     group.add_argument("--phases", action="store_true", help="signed half tables, 6 KiB and label projections")
     group.add_argument("--used", action="store_true", help="active subsets and 16-row streams")
@@ -424,7 +441,9 @@ def main():
     group.add_argument("--ten", action="store_true", help="six-pair compression including the joint rank")
     group.add_argument("--order", action="store_true", help="the two 11-byte forms and their 12-byte control")
     args = ap.parse_args()
-    if args.union:
+    if args.few:
+        names, folder = row_few.ARM, row_few.ROOT
+    elif args.union:
         names, folder = row_union.ARM, row_union.ROOT
     elif args.phases:
         names, folder = row_phases.ARM, row_phases.ROOT
@@ -480,10 +499,11 @@ def main():
         names, folder = TRIPLES, row_triples.ROOT
     counters = folder/"armv6.csv"
     raw_path = folder/"replay.csv.gz"
-    if args.union:
-        jobs = {name: (None, r) for name, r in row_union.archive(not args.offline).items()
+    if args.few or args.union:
+        archive = row_few.archive if args.few else row_union.archive
+        jobs = {name: (None, r) for name, r in archive(not args.offline).items()
                 if int(r["m"]) in row_union.SIZES[:4]}
-        require(len(jobs) == 24, "column inventory")
+        require(len(jobs) == (4 if args.few else 24), "column inventory")
     elif args.fresh or args.phases:
         archive = row_phases.archive if args.phases else row_fresh.archive
         jobs = {name: (None, r) for name, r in archive(not args.offline).items()
