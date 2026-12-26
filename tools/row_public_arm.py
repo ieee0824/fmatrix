@@ -87,7 +87,7 @@ def payload():
     return jobs
 
 
-def evaluate(out, markers, jobs, reverse):
+def evaluate(out, markers, jobs, reverse, names=NAMES):
     body = bytearray(32)
     for _, buf, _ in jobs:
         body.extend(buf)
@@ -103,7 +103,7 @@ def evaluate(out, markers, jobs, reverse):
             for method in list(sizes)[::direction]:
                 name = p["case"]
                 idx, left, work = words(3)
-                require(idx == NAMES.index(method) and (left, work) == sizes[method],
+                require(idx == names.index(method) and (left, work) == sizes[method],
                         f"{name}: {method} got {idx}/{left}/{work}, expected {sizes[method]}")
                 bad, = words(1)
                 if bad:

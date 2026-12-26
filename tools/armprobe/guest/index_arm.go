@@ -2,18 +2,7 @@
 
 package main
 
-import (
-	"fmatrix/internal/blockdot"
-	"fmatrix/internal/indexpanel"
-	"fmatrix/internal/roworder"
-	"fmatrix/tools/armprobe/wire"
-)
-
-type binaryPlan interface {
-	Bytes() int
-	WorkLen4() int
-	Mul4([]int32, []int8, []uint32) error
-}
+import "fmatrix/tools/armprobe/wire"
 
 func indexCase(pos uintptr, h []uint32, reverse bool) bool {
 	m, k := int(h[1]), int(h[2])
@@ -34,44 +23,9 @@ func indexCase(pos uintptr, h []uint32, reverse bool) bool {
 	a, b := region[int8](pos+uintptr(a0), m*k), region[int8](pos+uintptr(b0), k*4)
 	want := region[int32](pos+uintptr(c0), m*4)
 	dst := region[int32](outputAddr, len(want)+1)
-	var plans [6]binaryPlan
-	base := blockdot.TryOnes4(a, m, k)
-	if base == nil {
+	plans, ok := prepareIndexPlans(a, m, k, h, (c0+pad(16*m))/4)
+	if !ok {
 		return false
-	}
-	plans[0] = base
-	if h[5] == 1 {
-		p, err := indexpanel.PackDirect(a, m, k)
-		if err != nil {
-			return false
-		}
-		plans[1] = p
-	}
-	for j, rule := range [...]indexpanel.Strategy{indexpanel.Longest, indexpanel.Bytes, indexpanel.Minimum} {
-		p, err := indexpanel.Pack(a, m, k, rule)
-		if err != nil {
-			return false
-		}
-		plans[2+j] = p
-	}
-	if h[4] != 0 {
-		steps := h[(c0+pad(16*m))/4:]
-		ord := roworder.Plan{Reads: int64(h[4]), Visits: make([]roworder.Visit, m)}
-		for i, v := range steps[:m] {
-			if v>>16 > 1 {
-				return false
-			}
-			ord.Visits[i] = roworder.Visit{Row: int(v & 65535), Start: v>>16 != 0}
-		}
-		q, err := blockdot.PackFactors4(a, m, k, blockdot.RightPaired8)
-		if err != nil {
-			return false
-		}
-		p, err := q.OrderReferences(ord)
-		if err != nil {
-			return false
-		}
-		plans[5] = p
 	}
 	for i := range plans {
 		j := i
