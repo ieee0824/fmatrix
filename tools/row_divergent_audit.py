@@ -4,13 +4,28 @@ from pathlib import Path
 
 from armprobe.report import require
 import row_intervals
+import row_compact
 import row_order
 from row_quota_audit import audit
+import scan_common
 
 GROUPS = {"intervals": ("intervals", "interval-grid", "interval-pack"),
           "shapes": ("shapes", "shape-grid", "shape-pack"),
           "triples": ("triples", "triple-pack", "triple-parts", "triple-grid"),
-          "windows": ("windows", "window-pack")}
+          "windows": ("windows", "window-pack"),
+          "rivals": ("rivals", "rival-pack")}
+
+
+def needs_replication(label):
+    # Registered decision before inspecting timings, including the
+    # "at least" case. Only whole products are eligible, not packing.
+    folder = scan_common.folder("row-"+label, True)
+    rows = []
+    for directory in (folder, folder/"repeat"):
+        clock, = row_compact.read(directory/"clock.csv")
+        rows.append(100*int(clock["any_flag"]) >= 15*int(clock["batches"]))
+    require(any(rows) == (folder/"replication").exists(), label+": replication rule")
+    return any(rows)
 
 
 if __name__ == "__main__":
@@ -19,7 +34,8 @@ if __name__ == "__main__":
     parser.add_argument("--binaries", type=Path)
     args = parser.parse_args()
     modes = [label for group in GROUPS.values() for label in group]
-    rows = audit(args.binaries, modes=modes, replicated={"intervals", "windows"})
+    extra = {g for g in GROUPS if g in ("rivals", "split", "offsets") and needs_replication(g)}
+    rows = audit(args.binaries, modes=modes, replicated={"intervals", "windows"} | extra)
     for name, labels in GROUPS.items():
         studies = {"row-"+k for k in labels}
         require(len({r["program_sha256"] for r in rows if r["study"] in studies}) == 1, name+": executable changed")
