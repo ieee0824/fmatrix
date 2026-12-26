@@ -35,6 +35,7 @@ import row_compact
 import row_match
 import row_quota
 import row_series
+import row_locality
 
 PROGRAM = cm.ROOT/"build"/"contest"
 SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209715201,
@@ -45,7 +46,13 @@ SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209
 # The row-order studies use a different guest format and their own clock audit.
 TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "row-public": 214748366801,
                        "row-groups": 214748367201, "row-compact": 214748367601, "row-spread": 214748368001,
-                       "row-match": 214748368401, "row-quota": 214748368801, "row-series": 214748369201}
+                       "row-match": 214748368401, "row-quota": 214748368801, "row-series": 214748369201,
+                       "row-locality": 214748369601}
+ROW_CUSTOM = {"row-quota": row_quota, "row-series": row_series, "row-locality": row_locality}
+ROW_COHORT = {"row-public": "all24", "row-groups": "all15", "row-compact": "all19",
+              "row-spread": "all19", "row-match": "all15", "row-quota": "all15",
+              "row-series": "all2", "row-locality": "all15"}
+ROW_MODES = ("row-order", "row-shared", *ROW_COHORT)
 DIRECT = {"raw": rc, "joint": jc, "scale": sg, "cut": cc, "share": sh, "price": pr, "offers": oc, "bag": bg,
           "mixbag": mb, "guard": gd, "cursor": cu}
 PAIRS, WINDOWS = 6, 4
@@ -54,10 +61,8 @@ HEADER = ("start pair pass position method reps wall_ns cpu_ns probe_reps pre_ns
 
 
 def names(mode, native=True):
-    if mode == "row-series":
-        return row_series.NAMES
-    if mode == "row-quota":
-        return row_quota.NAMES
+    if mode in ROW_CUSTOM:
+        return ROW_CUSTOM[mode].NAMES
     if mode == "row-match":
         return row_match.NAMES
     if mode == "row-spread":
@@ -90,10 +95,8 @@ def names(mode, native=True):
 
 
 def comparisons(mode, native=True):
-    if mode == "row-series":
-        return row_series.PAIRS
-    if mode == "row-quota":
-        return row_quota.PAIRS
+    if mode in ROW_CUSTOM:
+        return ROW_CUSTOM[mode].PAIRS
     if mode == "row-match":
         return row_match.PAIRS
     if mode == "row-spread":
@@ -123,7 +126,7 @@ def comparisons(mode, native=True):
 def archive(mode, write=False):
     if mode == "row-series":
         return row_series.archive(write)
-    if mode in ("row-match", "row-quota"):
+    if mode in ("row-match", "row-quota", "row-locality"):
         return row_match.archive(write)
     if mode in ("row-compact", "row-spread"):
         return row_compact.archive(write, mode == "row-spread")
@@ -144,11 +147,8 @@ def archive(mode, write=False):
 
 
 def check_plans(mode, refs, plans):
-    if mode == "row-series":
-        row_series.check_plans(refs, plans)
-        return
-    if mode == "row-quota":
-        row_quota.check_plans(refs, plans)
+    if mode in ROW_CUSTOM:
+        ROW_CUSTOM[mode].check_plans(refs, plans)
         return
     if mode == "row-match":
         row_match.check_plans(refs, plans)
@@ -224,7 +224,7 @@ def schedule(refs, mode="contest"):
 
 
 def directory(mode):
-    if mode in ("row-match", "row-quota", "row-series"):
+    if mode == "row-match" or mode in ROW_CUSTOM:
         return row_match.FIXTURES
     return {"row-public": row_public.FIXTURES, "row-groups": row_groups.FIXTURES,
             "row-compact": row_compact.FIXTURES, "row-spread": row_compact.FIXTURES}.get(mode, cm.FIXTURES)
@@ -260,9 +260,10 @@ def preflight(program, mode="contest"):
         plans[name] = plan
     check_plans(mode, refs, plans)
     outputs = sum(4*int(r["m"]) for r in refs.values())
-    if mode == "row-series":
-        print(f"checked {len(plans)*len(methods)} series, {len(methods)*outputs} final and "
-              f"{64*len(row_series.CORE)*outputs} individual outputs", file=sys.stderr, flush=True)
+    if mode in ("row-series", "row-locality"):
+        spec = ROW_CUSTOM[mode]
+        print(f"checked {len(plans)*len(methods)} trials, {len(methods)*outputs} final and "
+              f"{max(spec.HORIZONS)*len(spec.CORE)*outputs} individual outputs", file=sys.stderr, flush=True)
     else:
         print(f"checked {len(plans)} cases, {len(plans)*len(methods)} products, "
               f"{len(methods)*outputs} outputs", file=sys.stderr, flush=True)
@@ -276,7 +277,9 @@ def validate(job, rows, r, plans=None, mode="contest"):
     for row in rows:
         cap = row_compact.cap(row["method"], r) if mode in ("row-compact", "row-spread", "row-match", "row-quota") else 0
         products = 1
-        if mode == "row-series":
+        if mode == "row-locality":
+            cap, products = row_locality.meta(row["method"], r)
+        elif mode == "row-series":
             cap = row_series.cap(row["method"], r)
             products = int(row["method"].rsplit("-", 1)[1])
         require(list(row) == HEADER and all(row.values()) and row["case"] == name and

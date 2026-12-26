@@ -20,7 +20,7 @@ type seriesPlan struct {
 	work     []uint32
 }
 
-func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Plan) []trial {
+func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Plan, locality bool) []trial {
 	m, k := p.m, p.k
 	if k != 128 || len(cols) != m*16 || len(p.b) != 512 {
 		panic("series needs 16 of 128")
@@ -37,6 +37,15 @@ func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 		{name: "match-one", build: func() method4.Plan { return must(indexpanel.PackMatched(cols, m, k, 16, indexpanel.MatchSingle)) }, estimate: m*16 + (128 << 10)},
 		{name: "quota6", build: func() method4.Plan { return must(indexpanel.PackQuota(cols, m, k, 16, 6)) }, estimate: m*16 + (128 << 10)},
 	}
+	lengths := horizons[:]
+	if locality {
+		lengths = []int{1, 4, 8, 16, 24, 32}
+		// Keep the dense, direct and original quota controls.
+		specs = []seriesPlan{specs[0], specs[1], specs[3],
+			{name: "local6", build: func() method4.Plan { return must(indexpanel.PackQuotaLocal(cols, m, k, 16)) }, estimate: m*16 + (128 << 10)},
+			{name: "vector6", build: func() method4.Plan { return must(indexpanel.PackQuotaVector(cols, m, k, 16)) }, estimate: m*16 + (128 << 10)},
+		}
+	}
 	for i := range specs {
 		s := &specs[i]
 		s.ready = s.build()
@@ -47,7 +56,7 @@ func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 	var rhs [64][512]int8
 	answers := map[int][]int32{}
 	want := make([]int32, 4*m)
-	for t := range rhs {
+	for t := range lengths[len(lengths)-1] {
 		for j, x := range p.b {
 			rhs[t][j] = x + int8(t*(2*j+1))
 		}
@@ -73,14 +82,20 @@ func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 				panic(fmt.Sprintf("%s intermediate product %d", s.name, t+1))
 			}
 		}
-		if slices.Contains(horizons[:], t+1) {
+		if slices.Contains(lengths, t+1) {
 			answers[t+1] = slices.Clone(want)
 		}
 	}
 	var all []trial
-	for _, count := range horizons {
+	if locality {
+		all = localityTrials(p, dst, specs[2], specs[3], specs[4])
+	}
+	for _, count := range lengths {
 		for _, ready := range []bool{false, true} {
 			for _, s := range specs {
+				if locality && (ready || s.name == "local6" && count != 24) {
+					continue
+				}
 				if ready && count != 64 && s.name != "direct16" {
 					continue
 				}
