@@ -112,7 +112,11 @@ func stateExpand(w []uint32, b []int8, cols, prog []byte) int {
 // cannot target the same parent, so neither loop has a read-after-write
 // dependency within one column.
 func stateAppendGo(w []uint32, b []int8, cols, prog []byte) int {
-	putRoundEntry(w, 0, stateBias(b, cols))
+	return stateAppendSeededGo(w, b, cols, prog, stateBias(b, cols))
+}
+
+func stateAppendSeededGo(w []uint32, b []int8, cols, prog []byte, seed uint64) int {
+	putRoundEntry(w, 0, seed)
 	pos, p := 0, 1
 	for _, col := range cols {
 		ns, ne := int(prog[pos]), int(prog[pos+1])

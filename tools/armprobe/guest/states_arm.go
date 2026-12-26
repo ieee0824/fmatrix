@@ -32,6 +32,11 @@ func prepareIndexPlans(a []int8, m, k int, h []uint32, stepsAt int) ([1]indexpan
 	switch id {
 	case 0:
 		var q *panel.Plan
+		// BindDense4 borrows a full 16-column stride. Keep the retained
+		// dense copy in the same arena as every other guest plan.
+		if k%16 == 0 {
+			a = append([]int8(nil), a...)
+		}
 		q, err = panel.Prepare(a, m, k, panel.Dense)
 		plans[0] = fullPanel{q}
 	case 1:
