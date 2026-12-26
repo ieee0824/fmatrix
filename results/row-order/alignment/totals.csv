@@ -1,0 +1,17 @@
+suite,phase,reference,cases,lower,higher,reversal,equal,lower_or_equal,higher_or_equal,median_ratio
+all90,full,csr,90,28,57,5,0,0,0,0.75606133
+public10,full,csr,10,5,5,0,0,0,0,1.18592202
+all90,full,gather,90,12,22,49,1,3,3,0.99999200
+public10,full,gather,10,6,2,2,0,0,0,1.04159550
+all90,full,natural,90,12,8,58,3,6,3,1.00000000
+public10,full,natural,10,5,3,2,0,0,0,1.02684639
+all90,full,right-paired-8,90,18,70,2,0,0,0,0.90960032
+public10,full,right-paired-8,10,5,5,0,0,0,0,0.80308709
+all90,full,span,90,14,10,65,0,0,1,1.00061878
+public10,full,span,10,5,2,3,0,0,0,1.01903222
+all90,restore,gather,90,12,50,24,0,0,4,0.99204768
+public10,restore,gather,10,6,2,2,0,0,0,1.05614084
+all90,restore,natural,90,23,16,27,18,2,4,1.00000000
+public10,restore,natural,10,5,3,2,0,0,0,1.02808111
+all90,restore,span,90,51,13,24,2,0,0,1.00882375
+public10,restore,span,10,5,2,3,0,0,0,1.02107213

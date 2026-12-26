@@ -46,7 +46,8 @@ def visits(sets, plan):
     return stream, (reads, starts, 4*len(sets)+2*(reads+extra), instructions)
 
 
-def prepare(selected=()):
+def prepare(selected=(), *, first_slot="fixed"):
+    require(first_slot in ("fixed", "natural", "tuned"), "unknown input plan")
     BUILD.mkdir(exist_ok=True)
     tool = BUILD/"rowstudy"
     subprocess.run(["go", "build", "-o", tool, "./cmd/rowstudy"], check=True, cwd=probe.ROOT)
@@ -63,8 +64,8 @@ def prepare(selected=()):
         fixed, cost = visits(sets, result["Fixed"])
         free, routed = visits(sets, report["Plan"])
         natural, ordered = result["Natural"], result["Ordered"]
-        _, nc = visits(sets, natural["Plan"])
-        _, oc = visits(sets, ordered["Plan"])
+        nstream, nc = visits(sets, natural["Plan"])
+        ostream, oc = visits(sets, ordered["Plan"])
         for x, y in ((natural, nc), (ordered, oc)):
             require(y[3] == x["End"] and 3*x["End"] <= 4*x["Interior"] <= 4*x["End"],
                     name+": asymmetric cost bound")
@@ -85,6 +86,13 @@ def prepare(selected=()):
         info.update(fixed=cost[0], free=routed[0])
         info.update(natural=nc[3], natural_inner=natural["Interior"],
                     ordered=oc[3], ordered_inner=ordered["Interior"], tuned=tuned[3])
+        # For matched-placement experiments change only the first input
+        # stream. Keep the second fixed, including the planning allocations
+        # it triggers before the first schedule is encoded.
+        if first_slot != "fixed":
+            fixed, cost = nstream, nc
+            if first_slot == "tuned" and oc[3] < nc[3]:
+                fixed, cost = ostream, oc
         raw = (factor_inputs.DIRECTORY/(name+".pmm1")).read_bytes()
         data = bytearray(32)+raw[64:]+struct.pack(f"<{2*m}I", *fixed, *free)
         data.extend(bytes(-len(data) % 32))
