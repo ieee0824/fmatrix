@@ -26,7 +26,7 @@ func windowTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 		{name: "radius", build: func() method4.Plan { return checked(indexpanel.PackRadiusVector(cols, m, k, 16)) }},
 		{name: "shape4", build: func() method4.Plan { return checked(indexpanel.PackShapes(cols, m, k, 16)) }},
 	}
-	scalar := mode == "row-gpr"
+	scalar := mode == "row-gpr" || mode == "row-wrap"
 	stream := mode == "row-bitstream" || mode == "row-bitstream-pack"
 	pivot := mode == "row-pivot" || mode == "row-pivot-pack"
 	few := mode == "row-few" || mode == "row-few-pack"
@@ -48,6 +48,14 @@ func windowTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 			for i, name := range []string{"gpr3", "gpr4", "gpr5", "inv3", "inv4", "inv5"} {
 				specs = append(specs, seriesPlan{name: name, build: func() method4.Plan {
 					return checked(indexpanel.PackNativeDigits(cols, m, k, 16, 3+i%3, indexpanel.PivotMode(1+i/3)))
+				}})
+			}
+		}
+		if mode == "row-wrap" {
+			specs = selectPlans(specs, "shape4", "slimdense", "pivot3", "pivot4", "pivot5", "half3", "half4", "half5", "inv3", "inv4", "inv5")
+			for i, name := range []string{"wrap3", "wrap4", "wrap5", "center3", "center4", "center5"} {
+				specs = append(specs, seriesPlan{name: name, build: func() method4.Plan {
+					return checked(indexpanel.PackWrapped(cols, m, k, 16, 3+i%3, i >= 3))
 				}})
 			}
 		}
