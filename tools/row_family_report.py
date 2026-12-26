@@ -15,9 +15,11 @@ import row_lineage
 import row_joint
 import row_code16
 import row_suffix
+import row_blockfix
 import scan_common
 
 STUDIES = {
+    "blockfix": (row_blockfix, row_blockfix.PRIMARY),
     "suffix": (row_suffix, row_suffix.PRIMARY),
     "code16": (row_code16, row_code16.PRIMARY),
     "mobility": (row_mobility, """transfer/nomove trimmed/transfer trimmed/grouped grouped/observed
@@ -47,7 +49,7 @@ STUDIES = {
 def strata(key, r):
     yield "all", "all"
     yield "rows", r["m"]
-    if key == "suffix":
+    if key in ("suffix", "blockfix"):
         yield "style", r["suite"]
         m, p = int(r["m"]), int(r["patches"])
         route = "fallback" if p > m//4 else "patched" if p else "exact"

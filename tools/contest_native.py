@@ -56,6 +56,7 @@ import row_rounded
 import row_projection
 import row_holes
 import row_verified
+import row_blockfix
 import row_suffix
 import row_code16
 import row_joint
@@ -137,6 +138,7 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-projection": 214748397201, "row-projection-pack": 214748397601,
                        "row-holes": 214748398001, "row-holes-pack": 214748398401,
                        "row-verified": 214748398801, "row-verified-pack": 214748399201,
+                       "row-blockfix": 214748409201, "row-blockfix-pack": 214748409601,
                        "row-suffix": 214748408401, "row-suffix-pack": 214748408801,
                        "row-code16": 214748407601, "row-code16-pack": 214748408001,
                        "row-joint": 214748406801, "row-joint-pack": 214748407201,
@@ -173,6 +175,7 @@ ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-
               "row-projection": row_projection, "row-projection-pack": row_projection.Pack(),
               "row-holes": row_holes, "row-holes-pack": row_holes.Pack(),
               "row-verified": row_verified, "row-verified-pack": row_verified.Pack(),
+              "row-blockfix": row_blockfix, "row-blockfix-pack": row_blockfix.Pack(),
               "row-suffix": row_suffix, "row-suffix-pack": row_suffix.Pack(),
               "row-code16": row_code16, "row-code16-pack": row_code16.Pack(),
               "row-joint": row_joint, "row-joint-pack": row_joint.Pack(),
@@ -208,6 +211,7 @@ ROW_COHORT = {**dict.fromkeys(HOLDOUT, "all15"), "row-quartet": "all15",
               "row-projection": "all35", "row-projection-pack": "all35",
               "row-holes": "all21", "row-holes-pack": "all21",
               "row-verified": "all35", "row-verified-pack": "all35",
+              "row-blockfix": "all14", "row-blockfix-pack": "all14",
               "row-suffix": "all12", "row-suffix-pack": "all12",
               "row-code16": "all14", "row-code16-pack": "all14",
               "row-joint": "all16", "row-joint-pack": "all16",
@@ -299,6 +303,8 @@ def comparisons(mode, native=True):
 
 
 def archive(mode, write=False):
+    if mode in ("row-blockfix", "row-blockfix-pack"):
+        return row_blockfix.archive(write)
     if mode in ("row-suffix", "row-suffix-pack"):
         return row_suffix.archive(write)
     if mode in ("row-code16", "row-code16-pack"):
@@ -526,6 +532,8 @@ def validate(job, rows, r, plans=None, mode="contest"):
             "row-phase-pack", "row-union-pack", "row-few-pack", "row-pivot-pack", "row-bitstream-pack", "row-rounded-pack", "row-projection-pack", "row-holes-pack", "row-verified-pack") else 0
         if mode == "row-verified-pack":
             cap = row_verified.cap(row["method"], r)
+        if mode == "row-blockfix-pack":
+            cap = row_blockfix.cap(row["method"], r)
         if mode == "row-suffix-pack":
             cap = row_suffix.cap(row["method"], r)
         if mode == "row-code16-pack":
