@@ -39,6 +39,16 @@ def induction():
     assert last == 6*74612
     print('切断式の残候補と表現数の上限', survivors, last//6)
 
+    # 役割を交換し、Bの基準次数を6、Aの件数上限を256とする。
+    assert comb(18, 6) > 60*(2*comb(18, 2)+2//3)
+    assert 170 <= 3*61
+    assert 170*(3*(380-153)+2) < 3*comb(20, 6)
+    assert 256*(2*comb(22, 2)-9*19) == 74496
+    assert 256-3*171 == -257
+    assert max(512*e-257*d for e in range(3) for d in range(1387)
+               if (d-e) % 3 == 0) == 510 < 6*(74613-74496)
+    print('Bの点対次数が6を超える分の下限', 3)
+
 
 def rectangles():
     classes = []
