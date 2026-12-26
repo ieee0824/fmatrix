@@ -113,7 +113,7 @@ func blas(p *problem) trial {
 func contestMode(mode string) bool {
 	switch mode {
 	case "contest", "scans", "rebase", "raw", "joint", "scale", "cut", "share",
-		"price", "offers", "bag", "mixbag", "guard", "cursor", "row-order", "row-shared", "row-public", "row-groups", "row-compact", "row-spread", "row-match", "row-quota", "row-series", "row-locality", "row-eleven", "row-pack", "row-24", "row-nested", "row-ten", "row-adjacent", "row-adj-pack", "row-adj-short", "row-adj-gap", "row-adj-long":
+		"price", "offers", "bag", "mixbag", "guard", "cursor", "row-order", "row-shared", "row-public", "row-groups", "row-compact", "row-spread", "row-match", "row-quota", "row-series", "row-locality", "row-eleven", "row-pack", "row-24", "row-nested", "row-ten", "row-adjacent", "row-adj-pack", "row-adj-short", "row-adj-gap", "row-adj-nine", "row-adj-long":
 		return true
 	}
 	return false

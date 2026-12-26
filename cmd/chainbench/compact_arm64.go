@@ -54,7 +54,7 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 		return q
 	}
 	switch mode {
-	case "row-series", "row-locality", "row-adj-short", "row-adj-gap", "row-adj-long", "row-adj-pack":
+	case "row-series", "row-locality", "row-adj-short", "row-adj-gap", "row-adj-nine", "row-adj-long", "row-adj-pack":
 		return seriesTrials(p, dst, cols, dense, mode)
 	}
 	direct := func() method4.Plan {

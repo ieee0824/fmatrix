@@ -57,7 +57,8 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-pack": 214748370401, "row-24": 214748370801, "row-nested": 214748371201,
                        "row-ten": 214748371601, "row-adjacent": 214748372001,
                        "row-adj-pack": 214748372401, "row-adj-short": 214748372801,
-                       "row-adj-long": 214748373201, "row-adj-gap": 214748373601}
+                       "row-adj-long": 214748373201, "row-adj-gap": 214748373601,
+                       "row-adj-nine": 214748374001}
 ROW_CUSTOM = {"row-quota": row_quota, "row-series": row_series, "row-locality": row_locality,
               "row-eleven": row_eleven, "row-nested": row_nested, "row-ten": row_ten, "row-adjacent": row_adjacent,
               "row-pack": row_focus.Focus("row-pack"), "row-24": row_focus.Focus("row-24"),

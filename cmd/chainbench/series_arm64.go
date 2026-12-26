@@ -23,7 +23,7 @@ type seriesPlan struct {
 func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Plan, mode string) []trial {
 	m, k := p.m, p.k
 	locality := mode == "row-locality"
-	adjacent := mode == "row-adj-short" || mode == "row-adj-long" || mode == "row-adj-pack" || mode == "row-adj-gap"
+	adjacent := mode == "row-adj-short" || mode == "row-adj-long" || mode == "row-adj-pack" || mode == "row-adj-gap" || mode == "row-adj-nine"
 	if k != 128 || len(cols) != m*16 || len(p.b) != 512 {
 		panic("series needs 16 of 128")
 	}
@@ -44,6 +44,8 @@ func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 		lengths = []int{1, 4, 8, 12}
 		if mode == "row-adj-gap" {
 			lengths = []int{2, 3, 5, 6, 7}
+		} else if mode == "row-adj-nine" {
+			lengths = []int{9, 10, 11}
 		} else if mode == "row-adj-long" {
 			lengths = []int{16, 24, 32, 64}
 		}
