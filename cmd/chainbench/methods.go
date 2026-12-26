@@ -125,7 +125,7 @@ var compactModes = []string{
 	"row-triples", "row-triple-pack", "row-triple-parts",
 	"row-split", "row-split-pack",
 	"row-windows", "row-window-pack", "row-rivals", "row-rival-pack", "row-offsets", "row-offset-pack", "row-used", "row-used-pack",
-	"row-phases", "row-phase-pack", "row-union", "row-union-pack", "row-few", "row-few-pack", "row-pivot", "row-pivot-pack", "row-bitstream", "row-bitstream-pack", "row-gpr", "row-wrap", "row-rounded", "row-rounded-pack",
+	"row-phases", "row-phase-pack", "row-union", "row-union-pack", "row-few", "row-few-pack", "row-pivot", "row-pivot-pack", "row-bitstream", "row-bitstream-pack", "row-gpr", "row-wrap", "row-rounded", "row-rounded-pack", "row-projection", "row-projection-pack",
 }
 
 var contestModes = []string{

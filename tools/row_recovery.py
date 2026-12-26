@@ -37,7 +37,7 @@ def first(extra, saving):
     return count
 
 
-def recovery(full_name, pack_name, refs, pairs):
+def recovery(full_name, pack_name, refs, pairs, recipe=lambda m: m):
     run, pack = (scan_common.folder(name, True) for name in (full_name, pack_name))
     require((run/"program.sha256").read_bytes() == (pack/"program.sha256").read_bytes(), "different binaries")
     use, prepare = times(run, ""), times(pack, "setup-")
@@ -45,10 +45,15 @@ def recovery(full_name, pack_name, refs, pairs):
     for name, r in refs.items():
         for a, b in pairs:
             key = (name, a, b)
+            aa, bb = recipe(a), recipe(b)
+            conversion = "same" if aa == bb else pd.get((name, aa, bb))
+            if conversion is None:
+                conversion = {"faster": "slower", "slower": "faster", "unresolved": "unresolved",
+                              "reversal": "reversal"}[pd[name, bb, aa]]
             result = dict(suite=r["suite"], case=name, m=r["m"], method=a, reference=b,
-                          product=ud[key], conversion=pd[key])
+                          product=ud[key], conversion=conversion)
             for i in (1, 2):
-                extra = prepare[name, a, i]-prepare[name, b, i]
+                extra = prepare[name, aa, i]-prepare[name, bb, i]
                 saving = use[name, b, i]-use[name, a, i]
                 result[f"setup_extra_ns{i}"] = f"{Decimal(extra)/1000:.3f}"
                 result[f"saved_ns{i}"] = f"{Decimal(saving)/1000:.3f}"
