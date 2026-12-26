@@ -1,0 +1,143 @@
+//go:build !armprobe && !purego
+
+#include "textflag.h"
+
+// At every stage compare to the partner at i XOR stride. Invert
+// the swap bit on the lanes that need the larger of the two.
+#define SELECT(in,mask,out) \
+	VCMHI V7.H8,in.H8,out.H8; VEOR mask.B16,out.B16,out.B16; VBSL in.B16,V7.B16,out.B16
+
+TEXT ·quartetLookupPack(SB),NOSPLIT,$0-65
+	MOVD low+0(FP),R0
+	MOVD tags+8(FP),R1
+	MOVD cols+16(FP),R2
+	MOVD rows+24(FP),R3
+	MOVD entry+32(FP),R4
+	MOVD perm+40(FP),R5
+	MOVD delta+48(FP),R6
+	MOVD order+56(FP),R7
+	ADD $64,R6,R17
+	ADD $128,R6,R19
+	ADD $192,R6,R20
+	ADD $256,R6,R21
+	ADD $320,R6,R22
+	ADD $384,R6,R23
+	ADD $448,R6,R24
+	MOVD $10660,R25
+	VLD1.P 64(R7),[V14.B16,V15.B16,V16.B16,V17.B16]
+	VLD1 (R7),[V18.B16,V19.B16]
+	MOVD $0x0001020304050607,R8
+	VMOV R8,V24.D[0]
+	VMOVI $28,V25.B8
+	VMOVI $31,V26.B8
+	VEOR V27.B16,V27.B16,V27.B16
+	MOVD $127,R8
+	VDUP R8,V20.H8
+	MOVD $57,R8
+	VDUP R8,V21.H8
+	MOVD $1,R8
+	VDUP R8,V22.H8
+	MOVD $64,R8
+	VDUP R8,V23.H8
+	VMOVI $128,V28.B16
+	VEOR V29.B16,V29.B16,V29.B16
+pack:
+	VLD1.P 16(R2),[V0.B16]
+	VEXT $1,V28.B16,V0.B16,V1.B16
+	VCMHS V1.B16,V0.B16,V2.B16
+	VORR V2.B16,V29.B16,V29.B16
+	// Rotate every position by one for the alternative matching.
+	VEXT $1,V0.B16,V0.B16,V1.B16
+	VSUB V0.H8,V1.H8,V2.H8
+	VAND V20.B16,V2.B16,V2.B16
+	// Penalize an odd start at distance 57. In that case the sum
+	// is at least 64, so rotation is always legal.
+	VCMEQ V21.H8,V2.H8,V3.H8
+	VAND V0.B16,V3.B16,V3.B16
+	VAND V22.B16,V3.B16,V3.B16
+	VADD V2.H8,V3.H8,V3.H8
+	VADDV V3.H8,V3
+	VDUP V3.H[0],V3.H8
+	VCMHI V23.H8,V3.H8,V3.H8
+	VBSL V0.B16,V1.B16,V3.B16
+	// x,y are now consecutive bytes in the selected orientation.
+	VUSHR $8,V3.H8,V4.H8
+	VAND V20.B16,V3.B16,V3.B16
+	VSUB V3.H8,V4.H8,V5.H8
+	VAND V20.B16,V5.B16,V5.B16
+	VCMEQ V21.H8,V5.H8,V9.H8
+	VUSHR $1,V3.H8,V10.H8
+	VBSL V3.B16,V10.B16,V9.B16
+	VSUB V22.H8,V5.H8,V5.H8
+	VSHL $7,V5.H8,V5.H8
+	VORR V9.B16,V5.B16,V13.B16
+	// Bitonic sorting network for eight unsigned ranks.
+	VREV32 V13.H8,V7.H8
+	SELECT(V13,V14,V12)
+	VREV64 V12.S4,V7.S4
+	SELECT(V12,V15,V13)
+	VREV32 V13.H8,V7.H8
+	SELECT(V13,V16,V12)
+	VEXT $8,V12.B16,V12.B16,V7.B16
+	SELECT(V12,V17,V13)
+	VREV64 V13.S4,V7.S4
+	SELECT(V13,V18,V12)
+	VREV32 V12.H8,V7.H8
+	SELECT(V12,V19,V13)
+
+	VUZP1 V27.B16,V13.B16,V0.B16
+	VUZP2 V27.B16,V13.B16,V1.B16
+	// Subtract the inclusive prefix and (7-i) * h[i] from 28.
+	VMUL V24.B8,V1.B8,V2.B8
+	VEXT $7,V1.B8,V27.B8,V3.B8
+	VADD V3.B8,V1.B8,V1.B8
+	VEXT $6,V1.B8,V27.B8,V3.B8
+	VADD V3.B8,V1.B8,V1.B8
+	VEXT $4,V1.B8,V27.B8,V3.B8
+	VADD V3.B8,V1.B8,V1.B8
+	VSUB V2.B8,V25.B8,V2.B8
+	VSUB V1.B8,V2.B8,V2.B8
+	// Even invalid input can only index one of 32 cells per row.
+	VAND V26.B8,V2.B8,V2.B8
+	VMOV V2.D[0],R7
+	AND $255,R7,R8
+	UBFX $8,R7,$8,R9
+	UBFX $16,R7,$8,R10
+	UBFX $24,R7,$8,R11
+	MOVHU (R6)(R8<<1),R8
+	MOVHU (R17)(R9<<1),R9
+	MOVHU (R19)(R10<<1),R10
+	MOVHU (R20)(R11<<1),R11
+	UBFX $32,R7,$8,R12
+	UBFX $40,R7,$8,R13
+	UBFX $48,R7,$8,R14
+	LSR $56,R7,R15
+	MOVHU (R21)(R12<<1),R12
+	MOVHU (R22)(R13<<1),R13
+	MOVHU (R23)(R14<<1),R14
+	MOVHU (R24)(R15<<1),R15
+	ADD R9,R8
+	ADD R11,R10
+	ADD R13,R12
+	ADD R15,R14
+	ADD R10,R8
+	ADD R14,R12
+	ADD R12,R8
+	// Guard the dependent loads too. The comparison is redundant
+	// for a valid row, whose rank is always in [0,10660).
+	CMP R25,R8
+	CSEL LO,R8,ZR,R8
+	MOVWU (R4)(R8<<2),R9
+	LSR $16,R9,R10
+	FMOVD (R5)(R10<<3),F3
+	MOVH.P R9,2(R1)
+	VTBL V3.B16,[V0.B16],V4.B16
+	FMOVD.P F4,8(R0)
+	SUBS $1,R3
+	BNE pack
+	VADDV V29.B16,V29
+	VMOV V29.B[0],R4
+	CMP $0,R4
+	CSET EQ,R4
+	MOVB R4,ok+64(FP)
+	RET
