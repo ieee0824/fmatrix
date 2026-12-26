@@ -288,7 +288,15 @@ func main() {
 	extra := flag.Int("extra", 0, "n = 3r + extra")
 	circumference := flag.Int("length", 0, "fix the unique cycle length")
 	floor := flag.Int("minimum", 0, "smallest red count searched, enables induction")
+	two := flag.Bool("two", false, "test both connected n+1 edge graph types")
 	flag.Parse()
+	if *two {
+		if *floor != 0 || *circumference != 0 {
+			panic("single-cycle options not applicable")
+		}
+		runBicycles(*lo, *hi, *extra)
+		return
+	}
 	if *floor != 0 && (*floor < 2 || *lo < *floor || *extra != 0 || *circumference < 3) {
 		panic("bad induction domain")
 	}
