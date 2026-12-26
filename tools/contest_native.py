@@ -34,6 +34,7 @@ import row_groups
 import row_compact
 import row_match
 import row_quota
+import row_series
 
 PROGRAM = cm.ROOT/"build"/"contest"
 SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209715201,
@@ -44,7 +45,7 @@ SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209
 # The row-order studies use a different guest format and their own clock audit.
 TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "row-public": 214748366801,
                        "row-groups": 214748367201, "row-compact": 214748367601, "row-spread": 214748368001,
-                       "row-match": 214748368401, "row-quota": 214748368801}
+                       "row-match": 214748368401, "row-quota": 214748368801, "row-series": 214748369201}
 DIRECT = {"raw": rc, "joint": jc, "scale": sg, "cut": cc, "share": sh, "price": pr, "offers": oc, "bag": bg,
           "mixbag": mb, "guard": gd, "cursor": cu}
 PAIRS, WINDOWS = 6, 4
@@ -53,6 +54,8 @@ HEADER = ("start pair pass position method reps wall_ns cpu_ns probe_reps pre_ns
 
 
 def names(mode, native=True):
+    if mode == "row-series":
+        return row_series.NAMES
     if mode == "row-quota":
         return row_quota.NAMES
     if mode == "row-match":
@@ -87,6 +90,8 @@ def names(mode, native=True):
 
 
 def comparisons(mode, native=True):
+    if mode == "row-series":
+        return row_series.PAIRS
     if mode == "row-quota":
         return row_quota.PAIRS
     if mode == "row-match":
@@ -116,6 +121,8 @@ def comparisons(mode, native=True):
 
 
 def archive(mode, write=False):
+    if mode == "row-series":
+        return row_series.archive(write)
     if mode in ("row-match", "row-quota"):
         return row_match.archive(write)
     if mode in ("row-compact", "row-spread"):
@@ -137,6 +144,9 @@ def archive(mode, write=False):
 
 
 def check_plans(mode, refs, plans):
+    if mode == "row-series":
+        row_series.check_plans(refs, plans)
+        return
     if mode == "row-quota":
         row_quota.check_plans(refs, plans)
         return
@@ -214,7 +224,7 @@ def schedule(refs, mode="contest"):
 
 
 def directory(mode):
-    if mode in ("row-match", "row-quota"):
+    if mode in ("row-match", "row-quota", "row-series"):
         return row_match.FIXTURES
     return {"row-public": row_public.FIXTURES, "row-groups": row_groups.FIXTURES,
             "row-compact": row_compact.FIXTURES, "row-spread": row_compact.FIXTURES}.get(mode, cm.FIXTURES)
@@ -249,8 +259,13 @@ def preflight(program, mode="contest"):
             plan[method] = int(left), int(work)
         plans[name] = plan
     check_plans(mode, refs, plans)
-    print(f"checked {len(plans)} cases, {len(plans)*len(methods)} products, "
-          f"{len(methods)*sum(4*int(r['m']) for r in refs.values())} outputs", file=sys.stderr, flush=True)
+    outputs = sum(4*int(r["m"]) for r in refs.values())
+    if mode == "row-series":
+        print(f"checked {len(plans)*len(methods)} series, {len(methods)*outputs} final and "
+              f"{64*len(row_series.CORE)*outputs} individual outputs", file=sys.stderr, flush=True)
+    else:
+        print(f"checked {len(plans)} cases, {len(plans)*len(methods)} products, "
+              f"{len(methods)*outputs} outputs", file=sys.stderr, flush=True)
     return refs, plans
 
 
@@ -260,9 +275,13 @@ def validate(job, rows, r, plans=None, mode="contest"):
     name = job["case"]
     for row in rows:
         cap = row_compact.cap(row["method"], r) if mode in ("row-compact", "row-spread", "row-match", "row-quota") else 0
+        products = 1
+        if mode == "row-series":
+            cap = row_series.cap(row["method"], r)
+            products = int(row["method"].rsplit("-", 1)[1])
         require(list(row) == HEADER and all(row.values()) and row["case"] == name and
                 row["mode"] == mode and row["goarch"] == "arm64" and
-                int(row["order_seed"]) == job["order_seed"] and row["products"] == "1" and
+                int(row["order_seed"]) == job["order_seed"] and row["products"] == str(products) and
                 row["cap"] == str(cap) and (not cap or int(row["reps"]) <= cap) and
                 row["groups"] == "0" and row["method"] in methods and
                 all(row[k] == str(r[k]) for k in ("m", "k", "n", "inputs", "answer")),

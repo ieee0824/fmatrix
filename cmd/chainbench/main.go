@@ -18,7 +18,7 @@ var rowPlans string
 func main() {
 	flag.StringVar(&rowPlans, "rowplans", "", "frozen row schedules for shared or public row comparisons")
 	input := flag.String("input", "", "single aligned PMM1 file")
-	mode := flag.String("mode", "fresh", "fresh, first, rotate, core, issue, confirm, zip, cells, pairs, octets, frames, base8, contest, scans, rebase, raw, joint, scale, cut, share, price, offers, bag, mixbag, guard, cursor, row-order, row-shared, row-public, row-groups, row-compact, row-spread, row-match or row-quota")
+	mode := flag.String("mode", "fresh", "fresh, first, rotate, core, issue, confirm, zip, cells, pairs, octets, frames, base8, contest, scans, rebase, raw, joint, scale, cut, share, price, offers, bag, mixbag, guard, cursor, row-order, row-shared, row-public, row-groups, row-compact, row-spread, row-match, row-quota or row-series")
 	order := flag.Uint64("order", 1, "permutation seed")
 	pairs := flag.Int("pairs", 6, "forward/reverse pairs")
 	target := flag.Duration("target", 8*time.Millisecond, "batch target")
@@ -75,7 +75,11 @@ func main() {
 	s := single.Schedule{Pairs: *pairs, Target: *target, Probe: *probe, Seed: *order}
 	s.Run(all, func(r single.Sample) {
 		t := byName[r.Method]
-		out.Add(r, name, *mode, *order, p.m, p.k, p.n, p.count, p.inputs, p.answer, t.left, t.work, t.groups, t.method.Cap, runtime.GOARCH)
+		count := p.count
+		if t.products != 0 {
+			count = t.products
+		}
+		out.Add(r, name, *mode, *order, p.m, p.k, p.n, count, p.inputs, p.answer, t.left, t.work, t.groups, t.method.Cap, runtime.GOARCH)
 	})
 	for _, t := range trials {
 		t.check()
