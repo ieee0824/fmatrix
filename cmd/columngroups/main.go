@@ -1,7 +1,7 @@
 //go:build !armprobe
 
 // Columngroups checks the hidden-column cases in a stream of little-endian
-// PMM1 problem frames. Each plan is prepared from A before reading B.
+// PMM1 problem frames. The planners receive only A and its dimensions.
 package main
 
 import (
@@ -41,6 +41,8 @@ func read(r io.Reader, x any) {
 
 func main() {
 	color := flag.Bool("color", false, "complete unresolved classes by bounded coloring")
+	positions := flag.Bool("positions", false, "check compact conversion from sorted positions in both row orders")
+	heap := flag.Bool("heap", false, "also measure cumulative allocations for the forward conversion")
 	flag.Parse()
 	r := bufio.NewReader(os.Stdin)
 	w := json.NewEncoder(os.Stdout)
@@ -63,6 +65,16 @@ func main() {
 		}
 		a := make([]int8, pad(m*k))
 		read(r, a)
+		b := make([]int8, pad(4*k))
+		want := make([]int32, pad(16*m)/4)
+		if *positions {
+			read(r, b)
+			read(r, want)
+			if err := w.Encode(inspect(a[:m*k], b[:4*k], want[:4*m], m, k, *heap)); err != nil {
+				log.Fatal(err)
+			}
+			continue
+		}
 		var z indexpanel.Alternatives
 		var extra *indexpanel.Completion
 		if *color {
@@ -79,8 +91,6 @@ func main() {
 		stats.GroupPanels = (z.Group4.WorkLen4() - stats.Applied*k) / 16
 		stats.Completion = extra
 		stats.GroupSlots = (z.Group4.Bytes() - 2*stats.GroupPanels - stats.Applied*k) / (16 * ((m + 31) / 32))
-		b := make([]int8, pad(4*k))
-		want := make([]int32, pad(16*m)/4)
 		read(r, b)
 		read(r, want)
 		dst := make([]int32, m*4)
