@@ -36,6 +36,7 @@
 - [4個ずつ上位の桁を引く10 B版](../../../../chain-row-quartet-native/README.md)で、復元表の幅を変えた。[ARM1176のカウンタ](four/armv6.csv)は前節の10 B版と別に記録した。
 - [行列ごとに使う距離を選ぶ方法](../../../../chain-row-bands-native/README.md)では、距離1本につき128ペア分、距離57の場合は64ペア分の和を用意する。[命令数](bands/armv6.csv)と[ミス数](bands/summary.csv)も比較した。
 - [始点を4、8、16件に分ける方法](../../../../chain-row-fragments-native/README.md)では、[19入力](bands/fragments/armv6.csv)で確かめた命令数の式を使い、[別の24入力](../../../../chain-row-grid-native/README.md)で6方式の積を予測した。[予測](bands/fragments/small/predicted.csv)と[計数](bands/fragments/small/armv6.csv)が144件とも一致した。どの幅が命令数を減らすかは、残る区間の数で変わる。
+- [直接加算と密な積を含む8方式](bands/fragments/controls/README.md)では、直接加算から命令数と配列の両方が減る場合でも、読み込みミスが増えることがあった。配置を変えて読み込みミスの差を取り、命令数の節約を打ち消す重みを求めた。
 
 ```sh
 python3 -B tools/row_cache_policy.py --circle --offline --check
