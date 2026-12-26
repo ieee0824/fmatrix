@@ -7,6 +7,8 @@ import io
 from statistics import median
 import subprocess
 import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from armprobe import probe
 from armprobe.report import require
@@ -31,6 +33,7 @@ import row_holes
 import row_width_arm
 import row_join_arm
 import row_quick
+import row_residue_arm
 import row_split
 import row_compact
 import row_compact_arm
@@ -64,6 +67,8 @@ def shape(method, items):
         return (*row_join_arm.sizes(items[1])[method], 0, 0, 0)
     if "narrow" in items[1]:
         return (*row_width_arm.sizes(items[1])[method], 0, 0, 0)
+    if "common_status" in items[1]:
+        return (*row_residue_arm.costs(items[1])[method], 0, 0, 0)
     if "quick_terms" in items[1]:
         return (*row_quick.costs(items[1])[method], 0, 0, 0)
     if "distinct" in items[1] and method in row_holes.ARM and "live" in items[1]:
@@ -119,7 +124,16 @@ def shape(method, items):
 
 
 def boot(out, markers, jobs, method, reverse, names):
-    path = out/(method+("-rev" if reverse else "")+".access")
+    filename = method+("-rev" if reverse else "")+".access"
+    if names == row_residue_arm.ARM:
+        # These conversions have a large trace. Keep one copy in memory
+        # until the forward/reverse check, not all setup traces on disk.
+        with TemporaryDirectory(dir=out) as tmp:
+            return read_trace(out, markers, jobs, method, reverse, names, Path(tmp)/filename)
+    return read_trace(out, markers, jobs, method, reverse, names, out/filename)
+
+
+def read_trace(out, markers, jobs, method, reverse, names, path):
     rows = row_compact_arm.evaluate(out, markers, jobs, reverse, names=(method,), layout=shape,
                                     fixtures=row_match.FIXTURES, variant=names.index(method), lines=path,
                                     every_access=True, static_left=STATIC_LEFT.get(method, 0))
@@ -154,7 +168,7 @@ def measure(jobs, names):
                                            row_few.ARM: "few", row_pivot.ARM: "pivot",
                                            row_bitstream.ARM: "maskstream", row_holes.ARM: "holes",
                                            row_quick.ARM: "quick", row_width_arm.ARM: "width",
-                                           row_join_arm.ARM: "join"}.get(names))
+                                           row_join_arm.ARM: "join", row_residue_arm.ARM: "residue"}.get(names))
     exe = out/"readcache"
     subprocess.run(["go", "build", "-o", exe, "./cmd/readcache"], cwd=probe.ROOT, check=True)
     counts, full, samples = {}, {}, []
@@ -171,7 +185,7 @@ def measure(jobs, names):
             require(fixed("quota6") == fixed("local6"), "not the same addresses")
         def pair_loads(m):
             return array("I", (x for x in full[m][name] if 0x0e000000//32 <= x < 0x10000000//32))
-        if names in (row_union.ARM, row_few.ARM, row_pivot.ARM, row_bitstream.ARM, row_holes.ARM, row_quick.ARM, row_width_arm.ARM, row_join_arm.ARM):
+        if names in (row_union.ARM, row_few.ARM, row_pivot.ARM, row_bitstream.ARM, row_holes.ARM, row_quick.ARM, row_width_arm.ARM, row_join_arm.ARM, row_residue_arm.ARM):
             info = jobs[name][1]
             m = int(info["m"])
             require(len(pair_loads("shape4")) == 8*m, "shape work reads")
@@ -196,6 +210,11 @@ def measure(jobs, names):
                             name+": changing the bit width changed the lookup lines")
                     require(logical["scale7"] == logical["scale6"] and logical["go17"] == logical["orbit17"],
                             name+": different scaled or orbit table lines")
+            if names == row_residue_arm.ARM:
+                for old, new in (("rewrite", "writevec"), ("repair", "vector"),
+                                 ("repairbits", "vecbits"), ("residual", "resvec")):
+                    require(pair_loads(old) == pair_loads(new),
+                            f"{name}: accelerated correction changed table lines for {old}")
             if names == row_quick.ARM:
                 for g in "34":
                     require(pair_loads("quick"+g) == pair_loads("quickbits"+g) == pair_loads("stream"+g),
@@ -207,6 +226,8 @@ def measure(jobs, names):
             for method in names[1:-2]:
                 if method in row_union.NEW:
                     init, scan = row_union.guest_reads(method, info)
+                elif names == row_residue_arm.ARM:
+                    init, scan = row_residue_arm.guest_reads(method, info)
                 elif names == row_quick.ARM:
                     init, scan = row_quick.guest_reads(method, info)
                 elif names == row_join_arm.ARM:
@@ -405,6 +426,8 @@ def reports(jobs, counts, rows, names):
         comparisons = row_width_arm.PAIRS
     if names == row_join_arm.ARM:
         comparisons = row_join_arm.PAIRS
+    if names == row_residue_arm.ARM:
+        comparisons = row_residue_arm.PAIRS
     if names == row_quick.ARM:
         comparisons = row_quick.PAIRS
     if names == row_holes.ARM:
@@ -440,6 +463,11 @@ def reports(jobs, counts, rows, names):
                 scan_size = 8*q
             if method in (*row_pivot.NEW, *row_bitstream.NEW):
                 extra, scan_size = row_pivot.guest_reads(row_bitstream.source(method), items[1])
+            dst_read, dst_write = 0, 16*m
+            if names == row_residue_arm.ARM:
+                dst_read, dst_write = row_residue_arm.destination(method, items[1])
+                if method in row_residue_arm.ARM[2:-2]:
+                    extra, scan_size = row_residue_arm.guest_reads(method, items[1])
             if names == row_quick.ARM and method in row_quick.ARM[2:-2]:
                 extra, scan_size = row_quick.guest_reads(method, items[1])
             if names == row_width_arm.ARM and method in row_width_arm.ARM[2:-2]:
@@ -455,7 +483,7 @@ def reports(jobs, counts, rows, names):
             if method in row_phases.NEW:
                 extra, scan_size = row_phases.initial_reads(method, items[1]), 24
             require(tuple(int(r[k]) for k in ("left_B", "work_B", "dst_read_B", "dst_write_B",
-                                                "work_read_B")) == (left, work, 0, 16*m,
+                                                "work_read_B")) == (left, work, dst_read, dst_write,
                                                 {"direct16": 0, "quota5": 40, "dense": 1024,
                                                  "seven": 56, "seven11": 56,
                                                  "eight": 64, "eight11": 64, "adjacent": 64,
@@ -508,6 +536,7 @@ def main():
                          help="local triples, seven and eight loads, on --fragments")
     group = ap.add_mutually_exclusive_group()
     group.add_argument("--fresh", action="store_true", help="new local supports and paired arc boundaries")
+    group.add_argument("--residue", action="store_true", help="rewrites, swaps and shared differences")
     group.add_argument("--quick", action="store_true", help="verified affine plans without rational fallback")
     group.add_argument("--join", action="store_true", help="shared address fields in two right tables")
     group.add_argument("--width", action="store_true", help="two exact lookups per 17 to 24-bit row")
@@ -532,7 +561,9 @@ def main():
     group.add_argument("--ten", action="store_true", help="six-pair compression including the joint rank")
     group.add_argument("--order", action="store_true", help="the two 11-byte forms and their 12-byte control")
     args = ap.parse_args()
-    if args.join:
+    if args.residue:
+        names, folder = row_residue_arm.ARM, row_residue_arm.ROOT
+    elif args.join:
         names, folder = row_join_arm.ARM, row_join_arm.ROOT
     elif args.width:
         names, folder = row_width_arm.ARM, row_width_arm.ROOT
@@ -602,7 +633,10 @@ def main():
         names, folder = TRIPLES, row_triples.ROOT
     counters = folder/"armv6.csv"
     raw_path = folder/"replay.csv.gz"
-    if args.join:
+    if args.residue:
+        jobs = row_residue_arm.archive(not args.offline)
+        require(len(jobs) == 32, "repair inventory")
+    elif args.join:
         jobs = row_join_arm.archive(not args.offline)
         require(len(jobs) == 4, "shared address inventory")
     elif args.width:

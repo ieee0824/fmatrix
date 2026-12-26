@@ -1,4 +1,4 @@
-//go:build !armprobe
+//go:build !armprobe || repairprobe
 
 package indexpanel
 
@@ -48,7 +48,7 @@ func (p *Repaired) WorkLen4() int {
 	n := p.main.WorkLen4()
 	if p.dict != nil && p.dict.count != 0 {
 		// The main table is dead after the initial scan.
-		n = max(n, 2 * len(p.dict.start))
+		n = max(n, 2*len(p.dict.start))
 	}
 	return n
 }
@@ -117,13 +117,12 @@ func (p *Repaired) Mul4(dst []int32, b []int8, w []uint32) error {
 
 // Each input row is lifted by a final coordinate 1. The maps always
 // cover the union of all columns, including ones absent from the pilot.
-func (a projectionInput) repairChart(active []byte, index *[256]byte, o RepairOptions) (*smallChart, bool) {
-	n := len(active)
+func (common *sampleSpace) sample(a projectionInput, index *[256]byte, o RepairOptions) {
+	n := common.n
 	frames, width := o.Windows, min(a.m, o.RowsPerWindow)
 	if a.m == width {
 		frames = 1
 	}
-	common := sampleSpace{n: n}
 	for block := 0; block < frames; block++ {
 		start := int(uint64(block) * uint64(a.m-width) / uint64(max(1, frames-1)))
 		s := sampleSpace{n: n}
@@ -138,10 +137,16 @@ func (a projectionInput) repairChart(active []byte, index *[256]byte, o RepairOp
 		if !o.Separate {
 			common.constrain(&s)
 		} else if block == 0 || n+1-s.rank > common.rank {
-			common = sampleSpace{n: n}
+			*common = sampleSpace{n: n}
 			common.constrain(&s)
 		}
 	}
+}
+
+func (a projectionInput) repairChart(active []byte, index *[256]byte, o RepairOptions) (*smallChart, bool) {
+	n := len(active)
+	common := sampleSpace{n: n}
+	common.sample(a, index, o)
 	if common.basis[n][n] != 0 || n-common.rank > min(32, 16*o.Groups) {
 		return nil, false
 	}
@@ -215,10 +220,10 @@ func TryRepairProjection(cols []byte, m, k, d int, o RepairOptions) (*Repaired, 
 		return nil, false
 	}
 	p := &Repaired{main: base, degree: d}
-	var codes map[uint64]uint16
+	var codes repairKeys
 	if o.Residual {
 		p.dict = &repairDictionary{start: []uint32{0}}
-		codes = make(map[uint64]uint16)
+		codes = newRepairKeys(o.MaxExceptions)
 	}
 	base.paired = true
 	q := c.q
@@ -249,13 +254,11 @@ func TryRepairProjection(cols []byte, m, k, d int, o RepairOptions) (*Repaired, 
 			if p.dict.count >= o.MaxExceptions {
 				return nil, false
 			}
-			id := codes[sum]
+			id, fresh := codes.intern(sum)
 			if id == 0 {
-				if len(codes) >= math.MaxUint16 {
-					return nil, false
-				}
-				id = uint16(len(codes) + 1)
-				codes[sum] = id
+				return nil, false
+			}
+			if fresh {
 				p.dict.add(c.active, base, mask, row)
 			}
 			p.patch, cursor = appendCorrection(p.patch, cursor, i, id)

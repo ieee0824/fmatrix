@@ -54,7 +54,7 @@ func exerciseResidual(t *testing.T, cols []byte, d int, o RepairOptions, rows, d
 	}
 	work := p.main.WorkLen4()
 	if rows != 0 {
-		work = max(work, 2 * (1 + distinct))
+		work = max(work, 2*(1+distinct))
 	}
 	if p.WorkLen4() != work {
 		t.Fatal("work", work)
