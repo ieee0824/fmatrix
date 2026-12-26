@@ -31,3 +31,11 @@
 ### 再検算の入口
 
 プロジェクト直下で `python3 -B tools/exploration/verify.py` を実行すると、各Python検算を別々のプロセスで順番に実行する。`--cpp` を付けるとC++17による順位の検算と閉路探索、`--all-rotations` では順位の検算を全128開始位置に広げる。コンパイラは `--compiler clang++` などで指定できる。全て実速度を測る作業から分離する。有限個の条件の検算と任意入力での証明の違いは各研究メモに記した。
+
+## 第3段階の共同検討
+
+- [7参照での閉路の分類](rivals/third/one/ADAPTIVE.md)では3項を選び直しても、12小組の制約下で11,977件が最小。[個別のペアを加える試み](rivals/third/build/README.md)はその表を改善するのに必要な変更の条件を示し、[非隣接点による証明](rivals/third/graph/NOTES.md)と[端点の条件](rivals/third/graph/SHORT.md)は6区画の自由なペアに対する下限を11,328件まで上げた。[二つの範囲の違い](../../docs/SPLIT_LIMITS.md)に注意。
+- [使う和だけを作る](rivals/third/table/README.md)担当と[3参照の半表を使い回す](rivals/third/modes/README.md)担当が、隣接する二つの半表の寿命を交換した。[左に保持する作り方を含めた容量](rivals/third/table/VARIANTS.md)、[同時に置く全表の条件付き下限](rivals/third/modes/BOUND.md)、[加算だけでの案](rivals/third/modes/POSITIVE.md)がある。
+- [16行を48 Bか52 Bで保存する](rivals/third/codec/README.md)案は、[14段で順序を戻す情報量](rivals/third/codec/MODES.md)も調べた。選別表と16行符号の[実測用の設定](../../experiments/2026-12-26-used.md)と[追加の40入力](../../experiments/2026-12-26-transfer-local.md)では、左のデコーダや右表のために必要な計画も計上している。
+
+`python3 -B tools/exploration/verify.py --go --all-rotations` はPython、独立したGoの16行符号、全128開始位置のC++検算を実行し、閉路探索のログと保存版の一致も調べる。
