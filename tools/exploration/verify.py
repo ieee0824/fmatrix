@@ -26,6 +26,10 @@ def python_checks():
                 flags.append("--logs")
             if path.relative_to(ROOT).as_posix() == "rivals/fourth/codec/check_more.py":
                 flags.append("--18")
+            if path.relative_to(ROOT).as_posix() == "rivals/twelfth/modes/sparse.py":
+                flags.append("1")
+            if path.relative_to(ROOT).as_posix() == "rivals/twelfth/modes/atlas.py":
+                flags.extend(["1", "4", "1", "120"])
             if path.relative_to(ROOT).as_posix() == "rivals/twelfth/modes/half.py":
                 # Re-run the successful bounded searches. The independent
                 # check.py verifies both frozen witnesses separately.
