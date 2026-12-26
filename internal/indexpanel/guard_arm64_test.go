@@ -254,3 +254,39 @@ func TestMatchedBounds(t *testing.T) {
 		}
 	}
 }
+
+func TestAdjacentEndOfPage(t *testing.T) {
+	for _, m := range []int{1, 2, 3, 4, 7, 16, 63, 64, 65, 1025} {
+		c := bounded(t, quotaColumns(m))
+		p, err := PackAdjacent(c, m, 128, 16, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		words := bounded(t, make([]uint32, m*3))
+		if !vectorAdjacent(words, c) || !slices.Equal(words, p.words) {
+			t.Fatal("adjacent packing", m)
+		}
+		p.words = words
+		b := bounded(t, make([]int8, 512))
+		for j := range b {
+			b[j] = int8(177*j + j/12)
+		}
+		w := bounded(t, make([]uint32, p.WorkLen4()))
+		ref := make([]uint32, len(w))
+		p.fill(ref, b, false)
+		dst := bounded(t, make([]int32, 4*m))
+		want := make([]int32, 4*m)
+		for i, j := range c {
+			for a := range 4 {
+				want[i/16*4+a] += int32(b[4*int(j)+a])
+			}
+		}
+		for s := range 3 {
+			clear(dst)
+			clear(w)
+			if err := p.Schedule(s).Mul4(dst, b, w); err != nil || !slices.Equal(dst, want) || !slices.Equal(w, ref) {
+				t.Fatal(m, s, err)
+			}
+		}
+	}
+}
