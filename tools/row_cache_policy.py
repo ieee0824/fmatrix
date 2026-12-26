@@ -18,23 +18,22 @@ import row_match
 import row_order
 
 ROOT = local.FOLDER/"policy"
-COUNTERS = ROOT/"armv6.csv"
-RAW = ROOT/"replay.csv.gz"
 NAMES = ("quota6", "local6", "eleven", "direct16", "quota5")
+ORDER = ("order11", "local6", "eleven")
 MODES = {"write-lru": 1, "read-lru": 1, "round-victim": 4, "round-fill": 4, "random": 8}
 METRICS = ("read", "write", "work")
 
 
 def shape(method, items):
     m = int(items[1]["m"])
-    left = {"quota6": 12*m, "local6": 12*m, "eleven": 11*m+1320, "direct16": 16*m, "quota5": 12*m}
+    left = {"quota6": 12*m, "local6": 12*m, "eleven": 11*m+1320, "direct16": 16*m, "quota5": 12*m, "order11": 11*m}
     return left[method], {"direct16": 0, "quota5": 8856}.get(method, 12600), 0, 0, 0
 
 
-def boot(out, markers, jobs, method, reverse):
+def boot(out, markers, jobs, method, reverse, names):
     path = out/(method+("-rev" if reverse else "")+".access")
     rows = row_compact_arm.evaluate(out, markers, jobs, reverse, names=(method,), layout=shape,
-                                    fixtures=row_match.FIXTURES, variant=NAMES.index(method), lines=path,
+                                    fixtures=row_match.FIXTURES, variant=names.index(method), lines=path,
                                     every_access=True)
     with path.open("rb") as f:
         data = array("I")
@@ -55,26 +54,33 @@ def boot(out, markers, jobs, method, reverse):
     return rows, blocks
 
 
-def measure(jobs):
-    out, markers = probe.build(policy=True)
+def measure(jobs, names):
+    out, markers = probe.build(policy=True, order="order11" in names)
     exe = out/"readcache"
     subprocess.run(["go", "build", "-o", exe, "./cmd/readcache"], cwd=probe.ROOT, check=True)
     counts, full, samples = {}, {}, []
-    for method in NAMES:
-        rows, blocks = boot(out, markers, jobs, method, False)
-        require((rows, blocks) == boot(out, markers, jobs, method, True), "unstable counts or addresses")
+    for method in names:
+        rows, blocks = boot(out, markers, jobs, method, False, names)
+        require((rows, blocks) == boot(out, markers, jobs, method, True, names), "unstable counts or addresses")
         counts.update(rows)
         full[method] = blocks
     for name in jobs:
         def fixed(m):
             return array("I", (x for x in full[m][name] if (x & 0x7fffffff) < 0x06000000//32
                                or 0x0c000000//32 <= (x & 0x7fffffff) < 0x0e000000//32))
-        require(fixed("quota6") == fixed("local6"), "not the same addresses")
+        if "quota6" in names:
+            require(fixed("quota6") == fixed("local6"), "not the same addresses")
         # The two plans select exactly the same six pairs per row.
         def pair_loads(m):
             return array("I", (x for x in full[m][name] if 0x0e000000//32 <= x < 0x10000000//32))
-        require(pair_loads("local6") == pair_loads("eleven"), "pair stream changed")
-    for method in NAMES:
+        original = pair_loads("local6")
+        require(original == pair_loads("eleven"), "pair stream changed")
+        if "order11" in names:
+            other = pair_loads("order11")
+            require(len(original) == len(other) == 6*int(jobs[name][1]["m"]), "pair loads")
+            for i in range(0, len(other), 6):
+                require(sorted(original[i:i+6]) == sorted(other[i:i+6]), "different pair cache lines")
+    for method in names:
         stream = array("I")
         for name in jobs:
             stream.extend(full[method][name])
@@ -90,16 +96,19 @@ def measure(jobs):
     return counts, samples
 
 
-def reports(jobs, counts, rows):
-    require(len(counts) == 2*len(jobs)*len(NAMES), "ARM roster")
-    require(len(rows) == len(jobs)*len(NAMES)*sum(MODES.values())*128, "replay roster")
+def reports(jobs, counts, rows, names):
+    comparisons = ([("order11", "local6"), ("order11", "eleven"), ("eleven", "local6")]
+                   if "order11" in names else [("local6", "quota6"), ("eleven", "local6"),
+                                               ("local6", "direct16"), ("quota5", "direct16")])
+    require(len(counts) == 2*len(jobs)*len(names), "ARM roster")
+    require(len(rows) == len(jobs)*len(names)*sum(MODES.values())*128, "replay roster")
     data = {(r["case"], r["method"], r["policy"], int(r["seed"]), int(r["shift"])):
             tuple(int(r[k]) for k in METRICS) for r in rows}
     require(len(data) == len(rows), "duplicate replay")
     summary, differences = [], []
     for name, items in jobs.items():
         m = int(items[1]["m"])
-        for method in NAMES:
+        for method in names:
             r = counts[name, "full", method]
             prep = counts[name, "setup", method]
             left, work = shape(method, items)[:2]
@@ -109,19 +118,19 @@ def reports(jobs, counts, rows):
                                                 {"direct16": 0, "quota5": 40}.get(method, 48)*m), "shape")
             require(data[name, method, "write-lru", 0, 0] ==
                     tuple(int(r[k]) for k in ("l1_rmiss", "l1_wmiss", "work_rmiss")), "plugin replay")
-        for k in ("insns", "loads", "stores", "read_B", "write_B", "stack_read_B", "stack_write_B"):
-            require(counts[name, "full", "local6"][k] == counts[name, "full", "quota6"][k], "changed loop")
+        if "quota6" in names:
+            for k in ("insns", "loads", "stores", "read_B", "write_B", "stack_read_B", "stack_write_B"):
+                require(counts[name, "full", "local6"][k] == counts[name, "full", "quota6"][k], "changed loop")
         for policy, seeds in MODES.items():
             observed = {}
-            for method in NAMES:
+            for method in names:
                 values = [data[name, method, policy, seed, shift] for seed in range(seeds) for shift in range(128)]
                 observed[method] = values
                 row = dict(case=name, m=m, method=method, policy=policy, scenarios=len(values))
                 for field, a in zip(METRICS, zip(*values), strict=True):
                     row.update({field+"_min": min(a), field+"_med": median(a), field+"_max": max(a)})
                 summary.append(row)
-            for method, ref in (("local6", "quota6"), ("eleven", "local6"), ("local6", "direct16"),
-                                ("quota5", "direct16")):
+            for method, ref in comparisons:
                 row = dict(case=name, m=m, method=method, reference=ref, policy=policy, scenarios=seeds*128)
                 for j, k in enumerate(METRICS):
                     d = [a[j]-b[j] for a, b in zip(observed[ref], observed[method], strict=True)]
@@ -135,26 +144,31 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--offline", action="store_true")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--order", action="store_true", help="the two 11-byte forms and their 12-byte control")
     args = ap.parse_args()
+    names = ORDER if args.order else NAMES
+    folder = ROOT/"order" if args.order else ROOT
+    counters = folder/"armv6.csv"
+    raw_path = folder/"replay.csv.gz"
     jobs = local.cases(not args.offline)
     if args.offline:
-        records = row_compact.read(COUNTERS)
+        records = row_compact.read(counters)
         counts = {(r["case"], r["phase"], r["method"]): r for r in records}
         require(len(records) == len(counts), "duplicate ARM record")
-        with gzip.open(RAW, "rt", newline="") as f:
+        with gzip.open(raw_path, "rt", newline="") as f:
             samples = list(csv.DictReader(f))
     else:
-        counts, samples = measure(jobs)
-    summary, diff = reports(jobs, counts, samples)
+        counts, samples = measure(jobs, names)
+    summary, diff = reports(jobs, counts, samples, names)
     if not args.offline:
-        row_order.output(COUNTERS, counts.values(), args.check)
+        row_order.output(counters, counts.values(), args.check)
         raw = csv_text(samples).encode()
         if args.check:
-            require(gzip.decompress(RAW.read_bytes()) == raw, "changed replay records")
+            require(gzip.decompress(raw_path.read_bytes()) == raw, "changed replay records")
         else:
-            RAW.write_bytes(gzip.compress(raw, mtime=0))
-    row_order.output(ROOT/"summary.csv", summary, args.check)
-    row_order.output(ROOT/"differences.csv", diff, args.check)
+            raw_path.write_bytes(gzip.compress(raw, mtime=0))
+    row_order.output(folder/"summary.csv", summary, args.check)
+    row_order.output(folder/"differences.csv", diff, args.check)
 
 
 if __name__ == "__main__":

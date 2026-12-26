@@ -44,7 +44,7 @@ def command(*args):
 
 
 def compile_guest(out, columns=False, *, index=False, groups=False, compact=False, match=False, quota=False,
-                  locality=False, policy=False):
+                  locality=False, policy=False, order=False):
     version = command("go", "env", "GOVERSION")
     if version != "go1.27.5":
         raise ValueError(f"this experimental arena requires Go 1.27.5, found {version}")
@@ -60,6 +60,7 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     env = dict(os.environ, GOOS="linux", GOARCH="arm", GOARM="6", CGO_ENABLED="0",
                GOEXPERIMENT="noruntimefreegc,nosizespecializedmalloc")
     # GOOS selects an ELF toolchain, not an OS. Leave 4 KiB for the ELF header.
+    policy = policy or order
     locality = locality or policy
     quota = quota or locality
     match = match or quota
@@ -77,6 +78,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",hotprobe"
     if policy:
         tags += ",elevenprobe"
+    if order:
+        tags += ",orderprobe"
     subprocess.run(["go", "build", "-p=2", "-trimpath", "-buildvcs=false",
                     "-tags="+tags,
                     "-ldflags=-E main.boot -T 0x101000",
@@ -104,7 +107,7 @@ def compile_plugin(out):
 
 
 def build(columns=False, *, index=False, groups=False, compact=False, match=False, quota=False,
-          locality=False, policy=False):
+          locality=False, policy=False, order=False):
     (ROOT / "build").mkdir(exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix="armprobe.", dir=ROOT / "build"))
     if "," in str(out):
@@ -112,7 +115,7 @@ def build(columns=False, *, index=False, groups=False, compact=False, match=Fals
     print(f"armprobe files in {out}", file=sys.stderr)
     compile_plugin(out)
     return out, compile_guest(out, columns, index=index, groups=groups, compact=compact, match=match,
-                              quota=quota, locality=locality, policy=policy)
+                              quota=quota, locality=locality, policy=policy, order=order)
 
 
 def validate(rows):
