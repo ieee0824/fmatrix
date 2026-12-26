@@ -12,6 +12,7 @@ import row_mobility
 import row_spans
 import row_states
 import row_lineage
+import row_joint
 import scan_common
 
 STUDIES = {
@@ -21,6 +22,10 @@ STUDIES = {
     "spans": (row_spans, """orbit/ordorbit orbit/transfer runs/ordruns runs/transfer orbit/runs
         seenruns/observed groupruns/grouped trimruns/trimmed orbit/degree3 orbit/degree4
         orbit/degree5 orbit/vecbits orbit/slimdense orbit/trimmed orbit/grouped orbit/dense"""),
+    "joint": (row_joint, """joint/separate holes/twobias holes/joint twobias/separate holes/natural
+        ring/holes scalar/holes full/holes limited/holes joint/direct16 holes/direct16 ring/direct16
+        holes/quota5 holes/quota6 holes/local6 holes/circle holes/match-one holes/dense
+        joint/natural separate/natural ring/circle ring/match-one"""),
     "lineage": (row_lineage, """short3/go3 go3/sparse3 short3/sparse3 short3/three prefix3/sparse3
         parents3/prefix3 sweeps3/parents3 sweeps3/prefix3 small3/prefix3 small3/sparse3
         smallfew/sparsefew shortfew/few bytesmall/bytes3 fastfew/bytesfew fastfew/panel-byte
@@ -38,6 +43,15 @@ STUDIES = {
 def strata(key, r):
     yield "all", "all"
     yield "rows", r["m"]
+    if key == "joint":
+        yield "family", r["family"]
+        yield "style", r["style"]
+        yield "family-style", r["suite"]
+        errors, m = int(r["joint_errors"]), int(r["m"])
+        yield "route", "direct" if errors > m//4 else "patched" if errors else "exact"
+        yield "support", ("all" if r["family"] != "control" and r["style"] in ("plain", "mixed")
+                          and int(r["distinct"]) == row_joint.SIZES[r["family"]] else "other")
+        return
     if key in ("states", "lineage"):
         source, layout = r["suite"].split("-")
         yield "columns", layout
