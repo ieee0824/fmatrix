@@ -21,12 +21,17 @@ ROOT = local.FOLDER/"policy"
 NAMES = ("quota6", "local6", "eleven", "direct16", "quota5")
 ORDER = ("order11", "local6", "eleven")
 NESTED = ("local6", "seven", "seven11", "eight", "eight11")
+TEN = ORDER+("ten", "direct16", "dense")
 MODES = {"write-lru": 1, "read-lru": 1, "round-victim": 4, "round-fill": 4, "random": 8}
 METRICS = ("read", "write", "work")
 
 
 def shape(method, items):
     m = int(items[1]["m"])
+    if method == "ten":
+        return 10*m+3722, 12600, 0, 0, 0
+    if method == "dense":
+        return 128*m, 1024, 0, 0, 0
     if method in NESTED[1:]:
         return (11 if method.endswith("11") else 12)*m, (21336 if method.startswith("seven") else 65024), 0, 0, 0
     left = {"quota6": 12*m, "local6": 12*m, "eleven": 11*m+1320, "direct16": 16*m, "quota5": 12*m, "order11": 11*m}
@@ -58,7 +63,7 @@ def boot(out, markers, jobs, method, reverse, names):
 
 
 def measure(jobs, names):
-    out, markers = probe.build(policy=True, order="order11" in names, nested="seven" in names)
+    out, markers = probe.build(policy=True, order="order11" in names, nested="seven" in names, ten="ten" in names)
     exe = out/"readcache"
     subprocess.run(["go", "build", "-o", exe, "./cmd/readcache"], cwd=probe.ROOT, check=True)
     counts, full, samples = {}, {}, []
@@ -84,8 +89,10 @@ def measure(jobs, names):
             continue
         original = pair_loads("local6")
         require(original == pair_loads("eleven"), "pair stream changed")
-        if "order11" in names:
-            other = pair_loads("order11")
+        for alternative in ("order11", "ten"):
+            if alternative not in names:
+                continue
+            other = pair_loads(alternative)
             require(len(original) == len(other) == 6*int(jobs[name][1]["m"]), "pair loads")
             for i in range(0, len(other), 6):
                 require(sorted(original[i:i+6]) == sorted(other[i:i+6]), "different pair cache lines")
@@ -111,6 +118,8 @@ def reports(jobs, counts, rows, names):
                                                ("local6", "direct16"), ("quota5", "direct16")])
     if "seven" in names:
         comparisons = [(a, b) for i, a in enumerate(names) for b in names[:i]]
+    if "ten" in names:
+        comparisons = [("ten", ref) for ref in names if ref != "ten"]
     require(len(counts) == 2*len(jobs)*len(names), "ARM roster")
     require(len(rows) == len(jobs)*len(names)*sum(MODES.values())*128, "replay roster")
     data = {(r["case"], r["method"], r["policy"], int(r["seed"]), int(r["shift"])):
@@ -126,7 +135,7 @@ def reports(jobs, counts, rows, names):
             require(int(prep["allocated_B"]) >= left and int(r["allocated_B"]) == 0, "wrong allocation")
             require(tuple(int(r[k]) for k in ("left_B", "work_B", "dst_read_B", "dst_write_B",
                                                 "work_read_B")) == (left, work, 0, 16*m,
-                                                {"direct16": 0, "quota5": 40,
+                                                {"direct16": 0, "quota5": 40, "dense": 1024,
                                                  "seven": 56, "seven11": 56,
                                                  "eight": 64, "eight11": 64}.get(method, 48)*m), "shape")
             require(data[name, method, "write-lru", 0, 0] ==
@@ -159,12 +168,15 @@ def main():
     ap.add_argument("--check", action="store_true")
     group = ap.add_mutually_exclusive_group()
     group.add_argument("--nested", action="store_true", help="seven, eight, both widths and the six-pair control")
+    group.add_argument("--ten", action="store_true", help="six-pair compression including the joint rank")
     group.add_argument("--order", action="store_true", help="the two 11-byte forms and their 12-byte control")
     args = ap.parse_args()
     names = NESTED if args.nested else ORDER if args.order else NAMES
     folder = local.FOLDER.parent/"nested" if args.nested else ROOT/"order" if args.order else ROOT
     counters = folder/"armv6.csv"
     raw_path = folder/"replay.csv.gz"
+    if args.ten:
+        names, folder = TEN, local.FOLDER.parent/"ten"
     jobs = local.cases(not args.offline)
     if args.offline:
         records = row_compact.read(counters)
