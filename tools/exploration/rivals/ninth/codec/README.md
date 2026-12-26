@@ -153,7 +153,7 @@ m=4096,e=16 のとき、ℓ=7 または 8 で Bpos=159。e に 13 ビットを�
 
 ## 8. 再現範囲と相互批評
 
-    python3 -B /private/tmp/fmatrix-rival-codec9/check.py
+    python3 -B tools/exploration/rivals/ninth/codec/check.py
 
 標準ライブラリだけを使う。親担当が実行し、次の検査を全て通過した。分数、65,536 の倍数、符号拡張の反例も併せて検査した。
 
