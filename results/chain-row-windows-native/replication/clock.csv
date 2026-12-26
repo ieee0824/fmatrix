@@ -1,0 +1,2 @@
+study,batches,first_start,last_start,cpu_outside_5,thread_outside_5,probe_over_110,any_flag
+row-windows,12960,2026-12-26T12:40:59.844499Z,2026-12-26T12:43:03.910976Z,388,404,1426,1621
