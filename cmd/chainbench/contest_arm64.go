@@ -20,6 +20,9 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 	if p.count != 1 || p.n != 4 || p.k%4 != 0 {
 		panic("contest requires one aligned four-column product")
 	}
+	if mode == "row-shared" {
+		return sharedTrials(p, dst, rowPlans)
+	}
 	var trials []trial
 	add := func(name string, q method4.Plan, err error) {
 		if err != nil {

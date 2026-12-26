@@ -28,6 +28,7 @@ import mixbag_common as mb
 import guard_common as gd
 import cursor_common as cu
 import row_order
+import row_shared
 
 PROGRAM = cm.ROOT/"build"/"contest"
 SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209715201,
@@ -36,7 +37,7 @@ SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209
          "guard": 214748365201, "cursor": 214748365601}
 # SEEDS is also the historical roster used by the joint ARM/native audits.
 # The row-order studies use a different guest format and their own clock audit.
-TIMED_SEEDS = SEEDS | {"row-order": 214748366001}
+TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401}
 DIRECT = {"raw": rc, "joint": jc, "scale": sg, "cut": cc, "share": sh, "price": pr, "offers": oc, "bag": bg,
           "mixbag": mb, "guard": gd, "cursor": cu}
 PAIRS, WINDOWS = 6, 4
@@ -45,6 +46,8 @@ HEADER = ("start pair pass position method reps wall_ns cpu_ns probe_reps pre_ns
 
 
 def names(mode, native=True):
+    if mode == "row-shared":
+        return row_shared.NAMES+tuple("restore-"+key for key in row_shared.NAMES)
     if mode == "row-order":
         if not native:
             return row_order.NAMES
@@ -65,6 +68,9 @@ def names(mode, native=True):
 
 
 def comparisons(mode, native=True):
+    if mode == "row-shared":
+        pairs = [(x, y) for i, x in enumerate(row_shared.NAMES) for y in row_shared.NAMES[:i]]
+        return pairs+[("restore-"+x, "restore-"+y) for x, y in pairs]
     if mode == "row-order":
         pairs = [("tuned", key) for key in ("span", "natural", "free", "gather", "replay")]
         pairs += [("free", "fixed"), ("replay", "span"), ("natural", "span"), ("fixed", "span")]
@@ -79,16 +85,34 @@ def comparisons(mode, native=True):
 
 
 def archive(mode, write=False):
-    if mode == "row-order":
+    if mode in ("row-order", "row-shared"):
         if write:
             sc.archive("scans", True)
-        return sc.read_controls()
+        refs = sc.read_controls()
+        if write and mode == "row-shared":
+            row_shared.unpack(refs)
+        return refs
     if mode in DIRECT:
         return DIRECT[mode].archive(write)
     return cm.archive(write) if mode == "contest" else sc.archive(mode, write)
 
 
 def check_plans(mode, refs, plans):
+    if mode == "row-shared":
+        layouts = {}
+        for rel in ("qemu.csv", "arm-optimum/qemu.csv", "balanced/qemu.csv"):
+            with (row_order.REPORT/rel).open() as stream:
+                for r in csv.DictReader(stream):
+                    if r["phase"] == "full":
+                        layouts[r["case"], r["method"]] = r
+        for name, plan in plans.items():
+            partial = 16*int(refs[name]["classes"])
+            work = 4*((int(refs[name]["k"])+15) & ~15)+partial
+            for method in row_shared.NAMES:
+                r = layouts[name, method]
+                require(plan[method] == (int(r["bytes"]), work), name+": "+method+" full")
+                require(plan["restore-"+method] == (int(r["ref_B"]), partial), name+": "+method+" restore")
+        return
     if mode == "row-order":
         with (row_order.REPORT/"qemu.csv").open() as stream:
             layouts = {(r["case"], r["method"]): r for r in csv.DictReader(stream)
@@ -136,7 +160,10 @@ def schedule(refs, mode="contest"):
 
 
 def command(program, name, mode):
-    return [program, "-mode", mode, "-input", cm.FIXTURES/(name+".pmm1")]
+    cmd = [program, "-mode", mode, "-input", cm.FIXTURES/(name+".pmm1")]
+    if mode == "row-shared":
+        cmd += ["-rowplans", row_shared.FOLDER/(name+".json")]
+    return cmd
 
 
 def preflight(program, mode="contest"):

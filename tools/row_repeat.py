@@ -13,8 +13,8 @@ import contest_native_report as native
 import scan_common as sc
 
 
-def load(folder):
-    files = native.render(folder, "row-order")
+def load(folder, mode):
+    files = native.render(folder, mode)
     for name, text in files.items():
         require((folder/name).read_text() == text, "different native report "+name)
     clock, = csv.DictReader(io.StringIO(files["clock.csv"]))
@@ -26,11 +26,15 @@ def load(folder):
     return clock, by_key
 
 
-def compare(primary, repeat):
+def compare(primary, repeat, mode="row-order"):
     for name in ("program.sha256", "plan.csv"):
         require((primary/name).read_bytes() == (repeat/name).read_bytes(), "different "+name)
-    first, a = load(primary)
-    last, b = load(repeat)
+    first, a = load(primary, mode)
+    last, b = load(repeat, mode)
+    if mode == "row-shared":
+        with (sc.folder("row-order")/"plans.csv").open() as f:
+            switched = {row["case"]: row["natural"] != row["tuned"] for row in csv.DictReader(f)}
+        require(len(switched) == 90 and sum(switched.values()) == 13, "changed order roster")
     require(datetime.fromisoformat(first["last_start"]) < datetime.fromisoformat(last["first_start"]),
             "overlap between repetitions")
     require(a.keys() == b.keys(), "comparison set changed")
@@ -54,6 +58,8 @@ def compare(primary, repeat):
                  decision1=d1, decision2=d2)
         result.append(r)
         cohorts = ["all90", x["suite"]]
+        if mode == "row-shared":
+            cohorts.append("changed13" if switched[name] else "identical77")
         if x["suite"] in ("public", "heldout"):
             cohorts.append("public10")
         for cohort in cohorts:
@@ -79,10 +85,12 @@ def compare(primary, repeat):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dir", type=Path, default=sc.folder("row-order", True))
+    parser.add_argument("--dir", type=Path)
+    parser.add_argument("--mode", choices=("row-order", "row-shared"), default="row-order")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    for name, text in compare(args.dir, args.dir/"repeat").items():
+    args.dir = args.dir or sc.folder(args.mode, True)
+    for name, text in compare(args.dir, args.dir/"repeat", args.mode).items():
         path = args.dir/name
         if args.check:
             require(path.read_text() == text, "different "+name)
