@@ -110,3 +110,31 @@ func TestSubsetRunBoundary(t *testing.T) {
 		}
 	}
 }
+
+func TestSubsetOrbitBoundary(t *testing.T) {
+	for id, u := range orbitPrograms {
+		w := bounded(t, make([]uint32, 2*u.entries))
+		cols := bounded(t, make([]byte, u.cols))
+		b := bounded(t, make([]int8, 4*256))
+		for j := range cols {
+			cols[j] = byte(254 - j)
+		}
+		for j := range b {
+			b[j] = int8(j*79 + j/7)
+		}
+		bias := 0
+		if id == 0 || id == 2 || id == 4 {
+			bias = 16
+		}
+		if !orbitNative(byte(id), w, b, cols, 255, bias) {
+			t.Fatal("arm64")
+		}
+		ref := make([]uint32, len(w))
+		u.scalar(ref, b, cols, 255, bias)
+		for i, x := range w {
+			if x != ref[i] {
+				t.Fatal(id, i)
+			}
+		}
+	}
+}

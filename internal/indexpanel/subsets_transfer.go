@@ -180,6 +180,19 @@ func TryTransferSubsets(cols []byte, m, k int, o TransferOptions) (*SubsetTables
 	for j := range 3 {
 		table[j] = l.build(j, &p.parts[j], order, &bit)
 	}
+	ids, ok := l.mapAll(a, p, &table, &bit, o.MaxRewrites)
+	if !ok {
+		return nil, false
+	}
+	if o.UsedOnly {
+		p.trim(ids)
+	}
+	p.encode(ids)
+	return p, true
+}
+
+func (l transferLayout) mapAll(a projectionInput, p *SubsetTables, table *[3]transferCodes, bit *[256]uint64, maxRewrites int) ([][3]uint16, bool) {
+	m := p.m
 	ids := make([][3]uint16, m)
 	for i := range m {
 		row := a.row(i)
@@ -187,9 +200,9 @@ func TryTransferSubsets(cols []byte, m, k int, o TransferOptions) (*SubsetTables
 		for _, col := range row {
 			x |= bit[col]
 		}
-		v, ok := l.assign(&table, x)
+		v, ok := l.assign(table, x)
 		if !ok {
-			if len(p.rows) >= o.MaxRewrites {
+			if len(p.rows) >= maxRewrites {
 				return nil, false
 			}
 			p.rows = append(p.rows, uint32(i))
@@ -197,11 +210,7 @@ func TryTransferSubsets(cols []byte, m, k int, o TransferOptions) (*SubsetTables
 		}
 		ids[i] = v
 	}
-	if o.UsedOnly {
-		p.trim(ids)
-	}
-	p.encode(ids)
-	return p, true
+	return ids, true
 }
 
 // TryGroupedSubsets uses the same detected ordering, pivot and cuts as
