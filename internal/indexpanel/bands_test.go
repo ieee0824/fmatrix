@@ -131,7 +131,51 @@ func TestBandProducts(t *testing.T) {
 				t.Fatal("wrong diagonal", p.ds)
 			}
 			checkNarrowProduct(t, m, cols, p)
+			if policy == BandRadius {
+				v, err := PackRadiusVector(cols, m, 128, 16)
+				if err != nil || !slices.Equal(v.ds, p.ds) || !slices.Equal(v.words, p.words) {
+					t.Fatal("different radius stream", m, err)
+				}
+				wide := &WideBands{v}
+				if err := wide.Mul4(make([]int32, 4*m), b, w); err != nil || !slices.Equal(w, ref) {
+					t.Fatal("different wide table", m, err)
+				}
+				checkNarrowProduct(t, m, cols, wide)
+			}
 		}
+	}
+}
+
+func TestBandSelector(t *testing.T) {
+	// Both odd and even starts, including rows where two long gaps
+	// make the lower-maximum orientation incompatible with the code.
+	for _, cols := range [][]byte{quotaColumns(65536), circleBoundary(), allQuartetColumns(t)} {
+		m := len(cols) / 16
+		a, err := PackBands(cols, m, 128, 16, BandRadius)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := PackRadiusVector(cols, m, 128, 16)
+		if err != nil || !slices.Equal(a.ds, b.ds) {
+			t.Fatal("wrong slots", m, err)
+		}
+		for i := range m {
+			if !slices.Equal(a.words[3*i:3*i+3], b.words[3*i:3*i+3]) {
+				t.Fatal("orientation", i, cols[16*i:16*i+16])
+			}
+		}
+	}
+	x := quotaColumns(5)
+	for i := range x {
+		old := x[i]
+		for v := range 256 {
+			x[i] = byte(v)
+			_, err := PackRadiusVector(x, 5, 128, 16)
+			if (err == nil) != validColumns(x, 5, 128, 16) {
+				t.Fatal("validation", i, v, err)
+			}
+		}
+		x[i] = old
 	}
 }
 
