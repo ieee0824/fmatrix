@@ -22,6 +22,7 @@ import row_rivals
 import row_offsets
 import row_used
 import row_fresh
+import row_phases
 import row_split
 import row_compact
 import row_compact_arm
@@ -51,6 +52,8 @@ METRICS = ("read", "write", "work")
 
 def shape(method, items):
     m = int(items[1]["m"])
+    if method in row_phases.NEW:
+        return (*row_phases.costs(items[1])[method], 0, 0, 0)
     if method in row_used.NEW:
         return (*row_used.costs(items[1])[method], 0, 0, 0)
     if method in row_offsets.NEW:
@@ -122,7 +125,8 @@ def measure(jobs, names):
                                fragments="part4" in names, controls=names == CONTROLS, intervals=names == INTERVALS,
                                experiment={SHAPES: "shape", TRIPLES: "triple", row_windows.ARM: "window",
                                            row_rivals.ARM: "rival", row_split.ARM: "split",
-                                           row_offsets.ARM: "offset", row_used.ARM: "used"}.get(names))
+                                           row_offsets.ARM: "offset", row_used.ARM: "used",
+                                           row_phases.ARM: "phase"}.get(names))
     exe = out/"readcache"
     subprocess.run(["go", "build", "-o", exe, "./cmd/readcache"], cwd=probe.ROOT, check=True)
     counts, full, samples = {}, {}, []
@@ -139,6 +143,24 @@ def measure(jobs, names):
             require(fixed("quota6") == fixed("local6"), "not the same addresses")
         def pair_loads(m):
             return array("I", (x for x in full[m][name] if 0x0e000000//32 <= x < 0x10000000//32))
+        if names == row_phases.ARM:
+            info = jobs[name][1]
+            m = int(info["m"])
+            for method in names[:-2]:
+                if method in row_phases.NEW:
+                    initial = row_phases.initial_reads(method, info)
+                    expected = initial+24*m
+                    got = counts[name, "full", method]["work_read_B"]
+                    require(got == expected, f"{name} {method}: {got} vs {expected} bytes of reads")
+                    continue
+                initial, _, q = row_used.reads(method, info)
+                require(len(pair_loads(method)) == initial+q*m, method+": work trace")
+            # Labels, placement of ranks and visit method may change. These
+            # four versions must still request the same cache lines in order.
+            base = pair_loads("stream6")
+            for label in ("plane6", "five6", "queue6"):
+                require(pair_loads(label) == base, name+" "+label+": changed right reads")
+            continue
         if names == row_used.ARM:
             info = jobs[name][1]
             for method in names[:-2]:
@@ -285,6 +307,8 @@ def reports(jobs, counts, rows, names):
         comparisons = row_offsets.PAIRS
     if names == row_used.ARM:
         comparisons = row_used.PAIRS
+    if names == row_phases.ARM:
+        comparisons = row_phases.PAIRS
     if names == row_windows.ARM:
         comparisons = [(a, b) for i, a in enumerate(names) if a in row_windows.NEW
                        for b in (*names[:i], "direct16", "dense")]
@@ -314,6 +338,8 @@ def reports(jobs, counts, rows, names):
             if method in row_used.NEW:
                 _, extra, q = row_used.reads(method, items[1])
                 scan_size = 8*q
+            if method in row_phases.NEW:
+                extra, scan_size = row_phases.initial_reads(method, items[1]), 24
             require(tuple(int(r[k]) for k in ("left_B", "work_B", "dst_read_B", "dst_write_B",
                                                 "work_read_B")) == (left, work, 0, 16*m,
                                                 {"direct16": 0, "quota5": 40, "dense": 1024,
@@ -365,6 +391,7 @@ def main():
                          help="local triples, seven and eight loads, on --fragments")
     group = ap.add_mutually_exclusive_group()
     group.add_argument("--fresh", action="store_true", help="new local supports and paired arc boundaries")
+    group.add_argument("--phases", action="store_true", help="signed half tables, 6 KiB and label projections")
     group.add_argument("--used", action="store_true", help="active subsets and 16-row streams")
     group.add_argument("--offsets", action="store_true", help="fixed block strides and five-byte direct ranks")
     group.add_argument("--rivals", action="store_true", help="folded subsets and fixed-field window codes")
@@ -380,7 +407,9 @@ def main():
     group.add_argument("--ten", action="store_true", help="six-pair compression including the joint rank")
     group.add_argument("--order", action="store_true", help="the two 11-byte forms and their 12-byte control")
     args = ap.parse_args()
-    if args.fresh:
+    if args.phases:
+        names, folder = row_phases.ARM, row_phases.ROOT
+    elif args.fresh:
         names, folder = row_used.ARM, row_fresh.ROOT
     elif args.used:
         names, folder = row_used.ARM, row_used.ROOT
@@ -432,8 +461,9 @@ def main():
         names, folder = TRIPLES, row_triples.ROOT
     counters = folder/"armv6.csv"
     raw_path = folder/"replay.csv.gz"
-    if args.fresh:
-        jobs = {name: (None, r) for name, r in row_fresh.archive(not args.offline).items()
+    if args.fresh or args.phases:
+        archive = row_phases.archive if args.phases else row_fresh.archive
+        jobs = {name: (None, r) for name, r in archive(not args.offline).items()
                 if int(r["m"]) in row_fresh.ARM_SIZES}
         require(len(jobs) == 20, "fresh inventory")
     elif args.windows or args.rivals or args.offsets or args.used:

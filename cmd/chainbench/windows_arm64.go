@@ -31,7 +31,8 @@ func windowTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 			return checked(indexpanel.PackWindow(cols, m, k, 16, 8-2*i))
 		}})
 	}
-	used := mode == "row-used" || mode == "row-used-pack"
+	phases := mode == "row-phases" || mode == "row-phase-pack"
+	used := mode == "row-used" || mode == "row-used-pack" || phases
 	offsets := mode == "row-offsets" || mode == "row-offset-pack" || used
 	if mode == "row-rivals" || mode == "row-rival-pack" || offsets {
 		specs = specs[1:]
@@ -69,7 +70,18 @@ func windowTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 				}})
 			}
 		}
-		if mode == "row-rival-pack" || mode == "row-offset-pack" || mode == "row-used-pack" {
+		if phases {
+			specs = selectPlans(specs, "shape4", "win6", "stride5", "rank6", "rank5", "used5")
+			for i, name := range []string{"resident6", "stream6", "plane6", "five6", "queue6"} {
+				specs = append(specs, seriesPlan{name: name, build: func() method4.Plan {
+					return checked(indexpanel.PackPhases(cols, m, k, 16, indexpanel.PhaseMode(i)))
+				}})
+			}
+			specs = append(specs, seriesPlan{name: "active6", build: func() method4.Plan {
+				return checked(indexpanel.PackActivePhases(cols, m, k, 16))
+			}})
+		}
+		if mode == "row-rival-pack" || mode == "row-offset-pack" || mode == "row-used-pack" || mode == "row-phase-pack" {
 			return setupBandTrials(p, dst, specs)
 		}
 		add("dense", dense(), nil)

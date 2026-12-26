@@ -125,6 +125,7 @@ var compactModes = []string{
 	"row-triples", "row-triple-pack", "row-triple-parts",
 	"row-split", "row-split-pack",
 	"row-windows", "row-window-pack", "row-rivals", "row-rival-pack", "row-offsets", "row-offset-pack", "row-used", "row-used-pack",
+	"row-phases", "row-phase-pack",
 }
 
 var contestModes = []string{
