@@ -1,0 +1,107 @@
+//go:build chainbench && !purego
+
+package main
+
+import (
+	"fmatrix/internal/indexpanel"
+	"fmatrix/internal/method4"
+	"fmatrix/internal/single"
+)
+
+// Convert the PMM1 input to the common, sorted one-byte row representation
+// once, outside all timers. No timed constructor receives a dense matrix.
+func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error)) []trial {
+	m, k := p.m, p.k
+	d := 0
+	for _, x := range p.a[:k] {
+		if x != 0 && x != 1 {
+			panic("binary input required")
+		}
+		d += int(x)
+	}
+	if d == 0 || k > 256 {
+		panic("unsupported compact benchmark")
+	}
+	cols := make([]byte, 0, m*d)
+	for i := range m {
+		for j, x := range p.a[i*k : (i+1)*k] {
+			if x == 1 {
+				cols = append(cols, byte(j))
+			} else if x != 0 {
+				panic("binary input required")
+			}
+		}
+		if len(cols) != (i+1)*d {
+			panic("row degree changed")
+		}
+	}
+	dense := func() method4.Plan {
+		a := make([]int8, m*k)
+		for i := range m {
+			last := -1
+			for _, j := range cols[i*d : (i+1)*d] {
+				if int(j) <= last || int(j) >= k {
+					panic("invalid column")
+				}
+				a[i*k+int(j)] = 1
+				last = int(j)
+			}
+		}
+		q, err := method4.Prepare("dense", a, m, k)
+		if err != nil {
+			panic(err)
+		}
+		return q
+	}
+	direct := func() method4.Plan {
+		q, err := indexpanel.DirectPositions(cols, m, k, d)
+		if err != nil {
+			panic(err)
+		}
+		return q
+	}
+	compact := func() method4.Plan {
+		q, _, err := indexpanel.PackPositions(cols, m, k, d)
+		if err != nil {
+			panic(err)
+		}
+		return q
+	}
+	add("dense", dense(), nil)
+	add("direct8", direct(), nil)
+	x, _, err := indexpanel.CompareColored(p.a, m, k, indexpanel.DefaultBudget)
+	add("panel-four", x.Plain4, err)
+	add("group-four", x.Group4, nil)
+	add("group-byte", x.Group8, nil)
+	add("compact", compact(), nil)
+
+	var setup []trial
+	for _, spec := range []struct {
+		name     string
+		prepare  func() method4.Plan
+		estimate int
+	}{
+		{"setup-dense", dense, 3 * m * k},
+		{"setup-direct8", direct, m * d},
+		{"setup-compact", compact, m*d + (128 << 10)},
+	} {
+		q := spec.prepare()
+		left, words := q.Bytes(), q.WorkLen4()
+		run := func() { q = spec.prepare() }
+		check := func() {
+			if q.Bytes() != left || q.WorkLen4() != words {
+				panic("changed setup layout")
+			}
+			for i, w := range p.want {
+				dst[i] = ^w
+			}
+			if err := q.Mul4(dst, p.b, make([]uint32, words)); err != nil {
+				panic(err)
+			}
+			verify(p, dst, 0, spec.name)
+		}
+		method := single.Method{Name: spec.name, Run: run, Cap: max(1, min(2048, (24<<20)/spec.estimate))}
+		setup = append(setup, trial{method: method, check: check, left: left, work: 4 * int64(words)})
+	}
+	return setup
+}

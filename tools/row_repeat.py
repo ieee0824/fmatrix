@@ -58,7 +58,7 @@ def compare(primary, repeat, mode="row-order"):
                  passed1=x["passed"], passed2=y["passed"], windows1=x["windows"], windows2=y["windows"],
                  decision1=d1, decision2=d2)
         result.append(r)
-        cohorts = [{"row-public": "all24", "row-groups": "all15"}.get(mode, "all90"), x["suite"]]
+        cohorts = [{"row-public": "all24", "row-groups": "all15", "row-compact": "all19"}.get(mode, "all90"), x["suite"]]
         if mode == "row-shared":
             cohorts.append("changed13" if switched[name] else "identical77")
         if x["suite"] in ("public", "heldout"):
@@ -87,7 +87,7 @@ def compare(primary, repeat, mode="row-order"):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dir", type=Path)
-    parser.add_argument("--mode", choices=("row-order", "row-shared", "row-public", "row-groups"), default="row-order")
+    parser.add_argument("--mode", choices=("row-order", "row-shared", "row-public", "row-groups", "row-compact"), default="row-order")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     args.dir = args.dir or sc.folder(args.mode, True)

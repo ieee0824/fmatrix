@@ -31,6 +31,7 @@ import row_order
 import row_shared
 import row_public
 import row_groups
+import row_compact
 
 PROGRAM = cm.ROOT/"build"/"contest"
 SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209715201,
@@ -40,7 +41,7 @@ SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209
 # SEEDS is also the historical roster used by the joint ARM/native audits.
 # The row-order studies use a different guest format and their own clock audit.
 TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "row-public": 214748366801,
-                       "row-groups": 214748367201}
+                       "row-groups": 214748367201, "row-compact": 214748367601}
 DIRECT = {"raw": rc, "joint": jc, "scale": sg, "cut": cc, "share": sh, "price": pr, "offers": oc, "bag": bg,
           "mixbag": mb, "guard": gd, "cursor": cu}
 PAIRS, WINDOWS = 6, 4
@@ -49,6 +50,8 @@ HEADER = ("start pair pass position method reps wall_ns cpu_ns probe_reps pre_ns
 
 
 def names(mode, native=True):
+    if mode == "row-compact":
+        return row_compact.NAMES
     if mode == "row-groups":
         return row_groups.NAMES
     if mode == "row-public":
@@ -75,6 +78,8 @@ def names(mode, native=True):
 
 
 def comparisons(mode, native=True):
+    if mode == "row-compact":
+        return row_compact.PAIRS
     if mode == "row-groups":
         return row_groups.PAIRS
     if mode == "row-public":
@@ -96,6 +101,8 @@ def comparisons(mode, native=True):
 
 
 def archive(mode, write=False):
+    if mode == "row-compact":
+        return row_compact.archive(write)
     if mode == "row-groups":
         return row_groups.archive(write)
     if mode == "row-public":
@@ -113,6 +120,9 @@ def archive(mode, write=False):
 
 
 def check_plans(mode, refs, plans):
+    if mode == "row-compact":
+        row_compact.check_plans(refs, plans)
+        return
     if mode == "row-groups":
         row_groups.check_plans(refs, plans)
         return
@@ -181,7 +191,8 @@ def schedule(refs, mode="contest"):
 
 
 def directory(mode):
-    return {"row-public": row_public.FIXTURES, "row-groups": row_groups.FIXTURES}.get(mode, cm.FIXTURES)
+    return {"row-public": row_public.FIXTURES, "row-groups": row_groups.FIXTURES,
+            "row-compact": row_compact.FIXTURES}.get(mode, cm.FIXTURES)
 
 
 def command(program, name, mode):
@@ -223,10 +234,12 @@ def validate(job, rows, r, plans=None, mode="contest"):
     require(len(rows) == 2*PAIRS*len(methods), "batch length")
     name = job["case"]
     for row in rows:
+        cap = row_compact.cap(row["method"], r) if mode == "row-compact" else 0
         require(list(row) == HEADER and all(row.values()) and row["case"] == name and
                 row["mode"] == mode and row["goarch"] == "arm64" and
                 int(row["order_seed"]) == job["order_seed"] and row["products"] == "1" and
-                row["cap"] == row["groups"] == "0" and row["method"] in methods and
+                row["cap"] == str(cap) and (not cap or int(row["reps"]) <= cap) and
+                row["groups"] == "0" and row["method"] in methods and
                 all(row[k] == str(r[k]) for k in ("m", "k", "n", "inputs", "answer")),
                 "wrong trial: "+name)
         if plans is not None:

@@ -51,6 +51,10 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 		}
 		trials = append(trials, trial{method: single.Method{Name: name, Run: run}, check: check, left: q.Bytes(), work: 4 * int64(words)})
 	}
+	if mode == "row-compact" {
+		extra := compactTrials(p, dst, add)
+		return append(trials, extra...)
+	}
 	if mode == "row-groups" {
 		for _, name := range []string{"dense", "ones-or-csr"} {
 			q, err := method4.Prepare(name, p.a, p.m, p.k)
