@@ -26,6 +26,12 @@ def python_checks():
                 flags.append("--logs")
             if path.relative_to(ROOT).as_posix() == "rivals/fourth/codec/check_more.py":
                 flags.append("--18")
+            if path.relative_to(ROOT).as_posix() == "rivals/thirteenth/table/windows.py":
+                flags.append("--all")
+            if path.relative_to(ROOT).as_posix() == "rivals/thirteenth/build/patch_cost.py":
+                run(path, [sys.executable, "-B", path.name, "--extended"])
+            if path.relative_to(ROOT).as_posix() == "rivals/twelfth/graph/pair_switch.py":
+                flags.extend(["--steps", "1"])
             if path.relative_to(ROOT).as_posix() == "rivals/twelfth/modes/cliques.py":
                 for seed in ("2", "3"):
                     run(path, [sys.executable, "-B", path.name, seed])
