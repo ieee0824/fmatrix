@@ -1,0 +1,6 @@
+r 21 n 62 bound 41 candidates 3613587 cutoff 2319299 dominated 1288509 removed 1923 kept 3857 max_cell 26 pairs 1734 CERTIFIED optimum 41 (star)
+r 22 n 65 bound 43 candidates 4839235 cutoff 3125252 dominated 1707339 removed 2162 kept 4483 max_cell 29 pairs 2011 CERTIFIED optimum 43 (star)
+r 23 n 68 bound 45 candidates 6322624 cutoff 4093652 dominated 2221376 removed 2507 kept 5090 max_cell 30 pairs 2264 CERTIFIED optimum 45 (star)
+r 24 n 71 bound 47 candidates 8267990 cutoff 5385843 dominated 2873524 removed 2792 kept 5832 max_cell 35 pairs 2528 CERTIFIED optimum 47 (star)
+r 25 n 74 bound 49 candidates 10535857 cutoff 6864763 dominated 3661327 removed 3201 kept 6567 max_cell 35 pairs 2897 CERTIFIED optimum 49 (star)
+r 26 n 77 bound 51 candidates 13610229 cutoff 8955909 dominated 4643308 removed 3549 kept 7464 max_cell 36 pairs 3213 CERTIFIED optimum 51 (star)

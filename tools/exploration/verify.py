@@ -81,6 +81,13 @@ def cpp_checks(where, compiler, all_rotations):
                 result = run(source, [program, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 if result.stdout != source.with_name(log).read_bytes():
                     raise RuntimeError(f"cycle search differs from {log}")
+        elif source.name == "tree_frontier.cpp":
+            for name, args in [("default", ["2", "10"]), ("more", ["11", "20"]),
+                               ("larger", ["21", "26"]), ("plain", ["2", "8", "plain"]),
+                               ("exact", ["2", "6", "exact"])]:
+                result = run(source, [program, *args], stdout=subprocess.PIPE)
+                if result.stdout != source.with_name(name+".log").read_bytes():
+                    raise RuntimeError("different tree frontier "+name)
         elif source.name == "minplanes.cpp":
             result = run(source, [program], stdout=subprocess.PIPE, text=True)
             for target in ("n=14 normalized=2496144 sum=36 peak=3 ",
