@@ -25,10 +25,10 @@ def shape(method, specs):
     return tuple(int(r[k]) for k in ("LeftB", "WorkB", "Added", "Panels", "Steps"))
 
 
-def evaluate(out, markers, jobs, reverse):
+def evaluate(out, markers, jobs, reverse, *, names=NAMES, layout=shape, fixtures=compact.FIXTURES):
     body = bytearray(32)
     for key, items in jobs.items():
-        data = bytearray((compact.FIXTURES/(key+".pmm1")).read_bytes()[32:])
+        data = bytearray((fixtures/(key+".pmm1")).read_bytes()[32:])
         struct.pack_into("<I", data, 24, int(items[1]["degree"]))
         body.extend(data)
     require(len(body) <= 96 << 20, "ARM input capacity")
@@ -42,15 +42,15 @@ def evaluate(out, markers, jobs, reverse):
         for key in list(jobs)[::direction]:
             items = jobs[key]
             labels = dict(case=key, m=int(items[1]["m"]), k=int(items[1]["k"]))
-            for idx, method in enumerate(NAMES):
+            for idx, method in enumerate(names):
                 got, allocated, added, panels, steps = words(5)
-                left, work, a, p, s = shape(method, items)
+                left, work, a, p, s = layout(method, items)
                 require(idx == got and (a, p, s) == (added, panels, steps) and allocated >= left, key+": setup")
                 measured[key, "setup", method] = dict(labels, phase="setup", method=method, left_B=left,
                                                    work_B=work, allocated_B=allocated)
-            for method in NAMES[::direction]:
+            for method in names[::direction]:
                 idx, left, work = words(3)
-                require(idx == NAMES.index(method) and (left, work) == shape(method, items)[:2], key+": layout")
+                require(idx == names.index(method) and (left, work) == layout(method, items)[:2], key+": layout")
                 bad, = words(1)
                 if bad:
                     raise ValueError(f"{key}, {method} output {bad-1} got/want {words(2)}")

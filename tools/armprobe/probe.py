@@ -43,7 +43,7 @@ def command(*args):
     return subprocess.check_output(args, text=True, cwd=ROOT).strip()
 
 
-def compile_guest(out, columns=False, *, index=False, groups=False, compact=False):
+def compile_guest(out, columns=False, *, index=False, groups=False, compact=False, match=False):
     version = command("go", "env", "GOVERSION")
     if version != "go1.27.5":
         raise ValueError(f"this experimental arena requires Go 1.27.5, found {version}")
@@ -59,11 +59,14 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     env = dict(os.environ, GOOS="linux", GOARCH="arm", GOARM="6", CGO_ENABLED="0",
                GOEXPERIMENT="noruntimefreegc,nosizespecializedmalloc")
     # GOOS selects an ELF toolchain, not an OS. Leave 4 KiB for the ELF header.
+    compact = compact or match
     tags = "armprobe,columns,indexprobe" if index or groups or compact else "armprobe,columns" if columns else "armprobe"
     if groups or compact:
         tags += ",groupprobe"
     if compact:
         tags += ",colorprobe"
+    if match:
+        tags += ",matchprobe"
     subprocess.run(["go", "build", "-p=2", "-trimpath", "-buildvcs=false",
                     "-tags="+tags,
                     "-ldflags=-E main.boot -T 0x101000",
@@ -90,14 +93,14 @@ def compile_plugin(out):
                     HERE / "trace.c", "-o", out / "trace.so"], check=True)
 
 
-def build(columns=False, *, index=False, groups=False, compact=False):
+def build(columns=False, *, index=False, groups=False, compact=False, match=False):
     (ROOT / "build").mkdir(exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix="armprobe.", dir=ROOT / "build"))
     if "," in str(out):
         raise ValueError("QEMU options require a working path without commas")
     print(f"armprobe files in {out}", file=sys.stderr)
     compile_plugin(out)
-    return out, compile_guest(out, columns, index=index, groups=groups, compact=compact)
+    return out, compile_guest(out, columns, index=index, groups=groups, compact=compact, match=match)
 
 
 def validate(rows):
