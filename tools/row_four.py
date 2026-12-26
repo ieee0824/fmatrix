@@ -60,7 +60,7 @@ if __name__ == "__main__":
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--mode", choices=("row-locality", "row-nested", "row-quartet", "row-fragments", "row-aligned",
                                           "row-intervals", "row-windows", "row-rivals", "row-split", "row-offsets",
-                                          "row-used", "row-fresh", "row-phases", "row-union", "row-few", "row-pivot", "row-bitstream"), default="row-locality")
+                                          "row-used", "row-fresh", "row-phases", "row-union", "row-few", "row-pivot", "row-bitstream", "row-gpr"), default="row-locality")
     args = parser.parse_args()
     folder = sc.folder(args.mode, True)
     data, summary = audit(folder, args.mode)

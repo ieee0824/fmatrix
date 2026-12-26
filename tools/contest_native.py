@@ -50,6 +50,7 @@ import row_union
 import row_few
 import row_pivot
 import row_bitstream
+import row_gpr
 import row_split
 import row_grid
 import row_aligned
@@ -113,7 +114,8 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-union": 214748392401, "row-union-pack": 214748392801,
                        "row-few": 214748393201, "row-few-pack": 214748393601,
                        "row-pivot": 214748394001, "row-pivot-pack": 214748394401,
-                       "row-bitstream": 214748394801, "row-bitstream-pack": 214748395201}
+                       "row-bitstream": 214748394801, "row-bitstream-pack": 214748395201,
+                       "row-gpr": 214748395601}
 HOLDOUT = {"row-holdout": row_holdout, "row-bands": row_bands, "row-bands-pack": row_bands.Pack(),
            "row-fragments": row_fragments, "row-fragments-pack": row_fragments.Pack(),
            "row-intervals": row_intervals, "row-interval-pack": row_intervals.Pack(),
@@ -133,6 +135,7 @@ ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-
               "row-few": row_few, "row-few-pack": row_few.Pack(),
               "row-pivot": row_pivot, "row-pivot-pack": row_pivot.Pack(),
               "row-bitstream": row_bitstream, "row-bitstream-pack": row_bitstream.Pack(),
+              "row-gpr": row_gpr,
               "row-interval-grid": row_intervals, "row-shape-grid": row_shapes,
               "row-dual": row_transfer.Dual(), "row-transfer": row_transfer, "row-circle-ten": row_circle_ten,
               "row-circle": row_circle, "row-quota": row_quota, "row-series": row_series, "row-locality": row_locality,
@@ -151,6 +154,7 @@ ROW_COHORT = {**dict.fromkeys(HOLDOUT, "all15"), "row-quartet": "all15",
               "row-few": "all6", "row-few-pack": "all6",
               "row-pivot": "all36", "row-pivot-pack": "all36",
               "row-bitstream": "all36", "row-bitstream-pack": "all36",
+              "row-gpr": "all36",
               "row-dual": "all15", "row-transfer": "all15", "row-circle-ten": "all15",
               "row-circle": "all15", "row-public": "all24", "row-groups": "all15", "row-compact": "all19",
               "row-spread": "all19", "row-match": "all15", "row-quota": "all15",
@@ -230,6 +234,8 @@ def comparisons(mode, native=True):
 
 
 def archive(mode, write=False):
+    if mode == "row-gpr":
+        return row_gpr.archive(write)
     if mode in ("row-bitstream", "row-bitstream-pack"):
         return row_bitstream.archive(write)
     if mode in ("row-pivot", "row-pivot-pack"):

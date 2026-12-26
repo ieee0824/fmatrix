@@ -26,19 +26,28 @@ func windowTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 		{name: "radius", build: func() method4.Plan { return checked(indexpanel.PackRadiusVector(cols, m, k, 16)) }},
 		{name: "shape4", build: func() method4.Plan { return checked(indexpanel.PackShapes(cols, m, k, 16)) }},
 	}
+	scalar := mode == "row-gpr"
 	stream := mode == "row-bitstream" || mode == "row-bitstream-pack"
 	pivot := mode == "row-pivot" || mode == "row-pivot-pack"
 	few := mode == "row-few" || mode == "row-few-pack"
-	if mode == "row-union" || mode == "row-union-pack" || few || pivot || stream {
+	if mode == "row-union" || mode == "row-union-pack" || few || pivot || stream || scalar {
 		specs = selectPlans(specs, "shape4")
 		specs = append(specs, seriesPlan{name: "slimdense", build: func() method4.Plan { return checked(indexpanel.PackUnionDense(cols, m, k, 16)) }})
 		for i, name := range []string{"union3", "union4", "union5"} {
 			specs = append(specs, seriesPlan{name: name, build: func() method4.Plan { return checked(indexpanel.PackUnion(cols, m, k, 16, 3+i)) }})
 		}
-		if pivot || stream {
+		if pivot || stream || scalar {
 			for i, name := range []string{"pivot3", "pivot4", "pivot5", "digits3", "digits4", "digits5", "half3", "half4", "half5"} {
 				specs = append(specs, seriesPlan{name: name, build: func() method4.Plan {
 					return checked(indexpanel.PackPivot(cols, m, k, 16, 3+i%3, indexpanel.PivotMode(i/3)))
+				}})
+			}
+		}
+		if scalar {
+			specs = selectPlans(specs, "shape4", "slimdense", "pivot3", "pivot4", "pivot5", "digits3", "digits4", "digits5", "half3", "half4", "half5")
+			for i, name := range []string{"gpr3", "gpr4", "gpr5", "inv3", "inv4", "inv5"} {
+				specs = append(specs, seriesPlan{name: name, build: func() method4.Plan {
+					return checked(indexpanel.PackNativeDigits(cols, m, k, 16, 3+i%3, indexpanel.PivotMode(1+i/3)))
 				}})
 			}
 		}
