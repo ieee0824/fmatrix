@@ -1,0 +1,20 @@
+all 512 supports of 3x3 verified
+all-but-matching slots 4032 direct s=64,bytes=2301,reads=2238,blocks=63 forest s=0,bytes=4160,reads=4098,blocks=66 mix4 s=0,bytes=2362,reads=2268,blocks=96
+random-50pct slots 2056 direct s=36,bytes=1886,reads=1618,blocks=268 forest s=0,bytes=2184,reads=2126,blocks=70 mix4 s=0,bytes=1656,reads=1500,blocks=168
+matching slots 64 direct s=64,bytes=128,reads=128,blocks=0 forest s=64,bytes=192,reads=128,blocks=64 mix4 s=64,bytes=192,reads=128,blocks=64
+two-stars slots 4 direct s=2,bytes=8,reads=7,blocks=1 forest s=0,bytes=132,reads=6,blocks=2 mix4 s=0,bytes=132,reads=6,blocks=2
+trim75-32 slots 1804 direct s=74,bytes=1544,reads=1367,blocks=177 forest s=2,bytes=2092,reads=1990,blocks=186 mix4 s=2,bytes=1637,reads=1439,blocks=218
+trim75-36 slots 3622 direct s=90,bytes=2984,reads=2638,blocks=346 forest s=2,bytes=4102,reads=3803,blocks=181 mix4 s=2,bytes=3050,reads=2586,blocks=302
+trim75-40 slots 8484 direct s=176,bytes=6054,reads=5538,blocks=516 forest s=2,bytes=9060,reads=8855,blocks=371 mix4 s=2,bytes=6140,reads=5617,blocks=573
+transfer-eight4-diffuse-4099 slots 3693 direct s=47,bytes=2340,reads=2199,blocks=141 forest s=1,bytes=3917,reads=3828,blocks=135 mix4 s=1,bytes=2486,reads=2303,blocks=193
+transfer-eight4-eighth-4099 slots 2429 direct s=47,bytes=1663,reads=1537,blocks=126 forest s=3,bytes=2653,reads=2563,blocks=134 mix4 s=3,bytes=1782,reads=1641,blocks=173
+transfer-eight4-every-4099 slots 3491 direct s=63,bytes=2344,reads=2176,blocks=168 forest s=1,bytes=3715,reads=3628,blocks=137 mix4 s=1,bytes=2399,reads=2219,blocks=192
+transfer-eight4-library-4099 slots 188 direct s=60,bytes=355,reads=298,blocks=57 forest s=6,bytes=412,reads=279,blocks=91 mix4 s=6,bytes=412,reads=279,blocks=91
+transfer-eight5-diffuse-4099 slots 8699 direct s=195,bytes=7843,reads=6776,blocks=1067 forest s=1,bytes=9275,reads=9102,blocks=403 mix4 s=1,bytes=7012,reads=6430,blocks=790
+transfer-eight5-eighth-4099 slots 8041 direct s=187,bytes=7502,reads=6435,blocks=1067 forest s=3,bytes=8617,reads=8448,blocks=407 mix4 s=3,bytes=6637,reads=6083,blocks=772
+transfer-eight5-every-4099 slots 8237 direct s=203,bytes=7504,reads=6477,blocks=1027 forest s=1,bytes=8813,reads=8639,blocks=402 mix4 s=1,bytes=6689,reads=6134,blocks=761
+transfer-eight5-library-4099 slots 192 direct s=108,bytes=384,reads=342,blocks=42 forest s=38,bytes=768,reads=300,blocks=108 mix4 s=38,bytes=768,reads=300,blocks=108
+transfer-six6-diffuse-4099 slots 6575 direct s=105,bytes=5104,reads=4551,blocks=553 forest s=3,bytes=6927,reads=6777,blocks=202 mix4 s=3,bytes=4843,reads=4415,blocks=440
+transfer-six6-eighth-4099 slots 5341 direct s=99,bytes=4364,reads=3849,blocks=515 forest s=1,bytes=5693,reads=5543,blocks=202 mix4 s=1,bytes=4082,reads=3719,blocks=385
+transfer-six6-every-4099 slots 5883 direct s=97,bytes=4752,reads=4197,blocks=555 forest s=3,bytes=6235,reads=6087,blocks=204 mix4 s=3,bytes=4434,reads=4036,blocks=424
+transfer-six6-library-4099 slots 189 direct s=87,bytes=372,reads=323,blocks=49 forest s=35,bytes=541,reads=292,blocks=103 mix4 s=35,bytes=541,reads=292,blocks=103
