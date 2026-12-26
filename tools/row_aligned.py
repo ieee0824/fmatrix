@@ -73,8 +73,10 @@ def check_plans(refs, actual):
         row_grid.check_plans(subset, {k:actual[k] for k in subset})
 
 
-def report():
+def report(replication=False):
     root = scan_common.folder("row-aligned", True)
+    if replication:
+        root = root/"replication"
     require((root/"program.sha256").read_bytes() == (scan_common.folder("row-grid", True)/"program.sha256").read_bytes(),
             "different executable in tail control")
     cases = archive()
@@ -104,9 +106,12 @@ if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--report", action="store_true")
+    parser.add_argument("--replication", action="store_true", help="also check the replicate pair")
     args = parser.parse_args()
     if args.report:
         output(ROOT/"control.csv", report(), args.check)
+        if args.replication:
+            output(ROOT/"replication.csv", report(True), args.check)
     else:
         output(ROOT/"inputs.csv", generate(), args.check)
         print("verified", len(archive(True)), "cases in 24 pairs")
