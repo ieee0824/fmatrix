@@ -10,6 +10,7 @@ from statistics import median
 from armprobe.report import require
 import chain_native as cn
 import contest_native_report as native
+import row_order
 import scan_common as sc
 
 
@@ -32,7 +33,7 @@ def compare(primary, repeat, mode="row-order"):
     first, a = load(primary, mode)
     last, b = load(repeat, mode)
     if mode == "row-shared":
-        with (sc.folder("row-order")/"plans.csv").open() as f:
+        with (row_order.REPORT/"plans.csv").open() as f:
             switched = {row["case"]: row["natural"] != row["tuned"] for row in csv.DictReader(f)}
         require(len(switched) == 90 and sum(switched.values()) == 13, "changed order roster")
     require(datetime.fromisoformat(first["last_start"]) < datetime.fromisoformat(last["first_start"]),
