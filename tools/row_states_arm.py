@@ -112,7 +112,8 @@ def slices(path, order):
 class Samples:
     """Three uint32 values per shift. No million-row list of Python dicts."""
 
-    def __init__(self, inputs):
+    def __init__(self, inputs, methods=METHODS):
+        self.methods = methods
         self.inputs = list(inputs)
         self.groups = {}
         self.count = 0
@@ -130,7 +131,7 @@ class Samples:
 
     def rows(self):
         yield ("case", "method", "policy", "seed", "shift", *METRICS)
-        for method in METHODS:
+        for method in self.methods:
             for name in self.inputs:
                 for policy, n in MODES.items():
                     buf = self.groups[name, method, policy]
@@ -155,17 +156,17 @@ class Samples:
                     csv.writer(stream, lineterminator="\n").writerows(self.rows())
 
 
-def measure(inputs, methods=METHODS, replay=True):
-    out, markers = probe.build(experiment="states")
-    plans = recipes(inputs)
+def measure(inputs, methods=METHODS, replay=True, *, experiment="states", roster=METHODS, layout=shape):
+    out, markers = probe.build(experiment=experiment)
+    plans = recipes(inputs) if experiment == "states" else None
     exe = out/"readcache"
     if replay:
         subprocess.run(["go", "build", "-o", exe, "./cmd/readcache"], cwd=probe.ROOT, check=True)
-    counts, lines, seen = {}, Samples(inputs), []
+    counts, lines, seen = {}, Samples(inputs, methods), []
     for label in methods:
-        variant = METHODS.index(label)
+        variant = roster.index(label)
         source = row_match.FIXTURES
-        if variant >= 4:
+        if plans is not None and variant >= 4:
             source = out
             for name, (_, r) in inputs.items():
                 attach(out, name, r, plans[name, "three" if variant < 7 else "few"])
@@ -173,7 +174,7 @@ def measure(inputs, methods=METHODS, replay=True):
         for rev in (False, True):
             with TemporaryDirectory(dir=out) as folder:
                 path = Path(folder)/"memory.trace" if replay else None
-                rows = row_compact_arm.evaluate(out, markers, inputs, rev, names=(label,), layout=shape,
+                rows = row_compact_arm.evaluate(out, markers, inputs, rev, names=(label,), layout=layout,
                                                 fixtures=source, variant=variant, lines=path, every_access=replay)
                 traces = slices(path, rows) if replay else {}
                 both.append((rows, traces))
@@ -220,14 +221,14 @@ def verify(inputs, counts, methods=METHODS):
                 require(actual == 8*reads, f"{case} {label} work reads {actual} != {8*reads}")
 
 
-def summarize(inputs, counts, seen, lines):
-    total = len(inputs)*len(METHODS)
+def summarize(inputs, counts, seen, lines, pairs=PAIRS):
+    total = len(inputs)*len(lines.methods)
     require(len(seen) == total and lines.count == total*sum(MODES.values())*128, "ARM cache roster")
     stamp = {(x["case"], x["method"]): x for x in seen}
     grid = lines.groups
     summary, ratios = [], []
     for name in inputs:
-        for method in METHODS:
+        for method in lines.methods:
             r = counts[name, "full", method]
             x = stamp[name, method]
             require(len(x["sha256"]) == 64 and int(x["lines"]) >= int(r["loads"])+int(r["stores"]), "trace")
@@ -243,7 +244,7 @@ def summarize(inputs, counts, seen, lines):
                     values = a[j::3]
                     record.update({key+"_min": min(values), key+"_med": median(values), key+"_max": max(values)})
                 summary.append(record)
-        for pair in PAIRS:
+        for pair in pairs:
             method, ref = pair.split("/")
             a, b = (counts[name, "full", key] for key in (method, ref))
             row = dict(case=name, method=method, reference=ref, insns=int(a["insns"]), versus=int(b["insns"]),
