@@ -9,7 +9,8 @@ from row_quota_audit import audit
 
 GROUPS = {"intervals": ("intervals", "interval-grid", "interval-pack"),
           "shapes": ("shapes", "shape-grid", "shape-pack"),
-          "triples": ("triples", "triple-pack", "triple-parts", "triple-grid")}
+          "triples": ("triples", "triple-pack", "triple-parts", "triple-grid"),
+          "windows": ("windows", "window-pack")}
 
 
 if __name__ == "__main__":
@@ -18,7 +19,7 @@ if __name__ == "__main__":
     parser.add_argument("--binaries", type=Path)
     args = parser.parse_args()
     modes = [label for group in GROUPS.values() for label in group]
-    rows = audit(args.binaries, modes=modes, replicated={"intervals"})
+    rows = audit(args.binaries, modes=modes, replicated={"intervals", "windows"})
     for name, labels in GROUPS.items():
         studies = {"row-"+k for k in labels}
         require(len({r["program_sha256"] for r in rows if r["study"] in studies}) == 1, name+": executable changed")
