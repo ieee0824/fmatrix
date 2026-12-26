@@ -63,9 +63,14 @@ func (p *Degree5) Mul4(dst []int32, b []int8, w []uint32) error {
 	if p == nil || p.m < 1 || len(dst) != 4*p.m || len(b) != 4*p.k || len(w) < p.WorkLen4() {
 		return ErrShape
 	}
-	q, g := len(p.active)-1, p.g
+	return degreeScan(dst, b, w, p.active, p.masks, p.m, p.g, 5)
+}
+
+// The 24-bit and 40-bit controls differ only in left record width.
+func degreeScan(dst []int32, b []int8, w []uint32, active, masks []byte, m, g, stride int) error {
+	q := len(active) - 1
 	var starts, widths [5]int
-	a := 4 * int(p.active[q])
+	a := 4 * int(active[q])
 	at, base := 0, 0
 	for j := range g {
 		width, bias := (q+j)/g, 0
@@ -73,18 +78,21 @@ func (p *Degree5) Mul4(dst []int32, b []int8, w []uint32) error {
 			bias = 16
 		}
 		if quotaNative(b, w) {
-			pivotBlock(&w[2*base], &b[0], &p.active[at], width, &b[a], bias)
+			pivotBlock(&w[2*base], &b[0], &active[at], width, &b[a], bias)
 		} else {
-			pivotBlockGo(w, b, p.active[at:at+width], base, a, bias)
+			pivotBlockGo(w, b, active[at:at+width], base, a, bias)
 		}
 		starts[j], widths[j] = base, width
 		at += width
 		base += 1 << width
 	}
-	done := pairedNative(dst, p.masks, w, p.m, q, g, 40)
-	for i := done; i < p.m; i++ {
-		mask := p.masks[5*i : 5*i+5]
-		x := uint64(binary.LittleEndian.Uint32(mask)) | uint64(mask[4])<<32
+	done := pairedNative(dst, masks, w, m, q, g, 8*stride)
+	for i := done; i < m; i++ {
+		mask := masks[stride*i : stride*(i+1)]
+		x := uint64(mask[0]) | uint64(mask[1])<<8 | uint64(mask[2])<<16
+		if stride == 5 {
+			x |= uint64(binary.LittleEndian.Uint16(mask[3:])) << 24
+		}
 		var sum uint64
 		for j := range g {
 			idx := starts[j] + int(x&(1<<widths[j]-1))

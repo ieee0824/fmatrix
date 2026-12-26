@@ -16,6 +16,12 @@ func (p *Projection) pairedScan(dst []int32, w []uint32) int {
 }
 
 func pairedNative(dst []int32, data []byte, w []uint32, m, q, g, stride int) int {
+	if stride == 24 && q >= 19 && q <= 21 && g >= 2 && g <= 4 {
+		if m >= 4 {
+			pairedRows(&dst[0], &data[0], &w[0], m/4, 75+(q-19)*3+g-2)
+		}
+		return m / 4 * 4
+	}
 	if g < 3 || g > 5 || q < 24 || q > 40 {
 		return 0
 	}

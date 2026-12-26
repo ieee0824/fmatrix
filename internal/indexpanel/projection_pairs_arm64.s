@@ -3,6 +3,21 @@
 
 #include "textflag.h"
 
+#define PAIR2(x,y,a,b,out,w0,w1) \
+	UBFX $(a),x,$w0,R8; \
+	FMOVD (R2)(R8<<3),F0; \
+	UBFX $(b),y,$w0,R13; \
+	FMOVD (R2)(R13<<3),F5; \
+	UBFX $(a+w0),x,$w1,R9; \
+	FMOVD (R4)(R9<<3),F1; \
+	UBFX $(b+w0),y,$w1,R14; \
+	FMOVD (R4)(R14<<3),F6; \
+	VADD V1.H4,V0.H4,V0.H4; \
+	VADD V6.H4,V5.H4,V5.H4; \
+	VSXTL V0.H4,V0.S4; \
+	VSXTL V5.H4,V5.S4; \
+	FSTPQ (F0,F5),out(R0)
+
 #define PAIR3(x,y,a,b,out,w0,w1,w2) \
 	UBFX $(a),x,$w0,R8; \
 	FMOVD (R2)(R8<<3),F0; \
@@ -90,14 +105,14 @@ TEXT ·pairedRows(SB),NOSPLIT,$0-40
 	MOVD table+16(FP),R2
 	MOVD count+24(FP),R3
 	MOVD id+32(FP),R10
-	CMP $37,R10
-	BGE ge37
-	CMP $18,R10
-	BGE ge18
-	CMP $9,R10
-	BGE ge9
-	CMP $4,R10
-	BGE ge4
+	CMP $42,R10
+	BGE ge42
+	CMP $21,R10
+	BGE ge21
+	CMP $10,R10
+	BGE ge10
+	CMP $5,R10
+	BGE ge5
 	CMP $2,R10
 	BGE ge2
 	CMP $1,R10
@@ -110,50 +125,52 @@ ge2:
 	BGE ge3
 	B scan2
 ge3:
+	CMP $4,R10
+	BGE ge4
 	B scan3
 ge4:
-	CMP $6,R10
-	BGE ge6
-	CMP $5,R10
-	BGE ge5
 	B scan4
 ge5:
-	B scan5
-ge6:
 	CMP $7,R10
 	BGE ge7
+	CMP $6,R10
+	BGE ge6
+	B scan5
+ge6:
 	B scan6
 ge7:
 	CMP $8,R10
 	BGE ge8
 	B scan7
 ge8:
+	CMP $9,R10
+	BGE ge9
 	B scan8
 ge9:
-	CMP $13,R10
-	BGE ge13
-	CMP $11,R10
-	BGE ge11
-	CMP $10,R10
-	BGE ge10
 	B scan9
 ge10:
-	B scan10
-ge11:
-	CMP $12,R10
-	BGE ge12
-	B scan11
-ge12:
-	B scan12
-ge13:
 	CMP $15,R10
 	BGE ge15
+	CMP $12,R10
+	BGE ge12
+	CMP $11,R10
+	BGE ge11
+	B scan10
+ge11:
+	B scan11
+ge12:
+	CMP $13,R10
+	BGE ge13
+	B scan12
+ge13:
 	CMP $14,R10
 	BGE ge14
 	B scan13
 ge14:
 	B scan14
 ge15:
+	CMP $18,R10
+	BGE ge18
 	CMP $16,R10
 	BGE ge16
 	B scan15
@@ -164,88 +181,82 @@ ge16:
 ge17:
 	B scan17
 ge18:
-	CMP $27,R10
-	BGE ge27
-	CMP $22,R10
-	BGE ge22
-	CMP $20,R10
-	BGE ge20
 	CMP $19,R10
 	BGE ge19
 	B scan18
 ge19:
+	CMP $20,R10
+	BGE ge20
 	B scan19
 ge20:
-	CMP $21,R10
-	BGE ge21
 	B scan20
 ge21:
-	B scan21
-ge22:
-	CMP $24,R10
-	BGE ge24
+	CMP $31,R10
+	BGE ge31
+	CMP $26,R10
+	BGE ge26
 	CMP $23,R10
 	BGE ge23
+	CMP $22,R10
+	BGE ge22
+	B scan21
+ge22:
 	B scan22
 ge23:
+	CMP $24,R10
+	BGE ge24
 	B scan23
 ge24:
 	CMP $25,R10
 	BGE ge25
 	B scan24
 ge25:
-	CMP $26,R10
-	BGE ge26
 	B scan25
 ge26:
-	B scan26
-ge27:
-	CMP $32,R10
-	BGE ge32
-	CMP $29,R10
-	BGE ge29
 	CMP $28,R10
 	BGE ge28
+	CMP $27,R10
+	BGE ge27
+	B scan26
+ge27:
 	B scan27
 ge28:
+	CMP $29,R10
+	BGE ge29
 	B scan28
 ge29:
 	CMP $30,R10
 	BGE ge30
 	B scan29
 ge30:
-	CMP $31,R10
-	BGE ge31
 	B scan30
 ge31:
-	B scan31
-ge32:
-	CMP $34,R10
-	BGE ge34
+	CMP $36,R10
+	BGE ge36
 	CMP $33,R10
 	BGE ge33
+	CMP $32,R10
+	BGE ge32
+	B scan31
+ge32:
 	B scan32
 ge33:
+	CMP $34,R10
+	BGE ge34
 	B scan33
 ge34:
 	CMP $35,R10
 	BGE ge35
 	B scan34
 ge35:
-	CMP $36,R10
-	BGE ge36
 	B scan35
 ge36:
-	B scan36
-ge37:
-	CMP $56,R10
-	BGE ge56
-	CMP $46,R10
-	BGE ge46
-	CMP $41,R10
-	BGE ge41
 	CMP $39,R10
 	BGE ge39
+	CMP $37,R10
+	BGE ge37
+	B scan36
+ge37:
 	CMP $38,R10
 	BGE ge38
 	B scan37
@@ -256,74 +267,78 @@ ge39:
 	BGE ge40
 	B scan39
 ge40:
+	CMP $41,R10
+	BGE ge41
 	B scan40
 ge41:
-	CMP $43,R10
-	BGE ge43
-	CMP $42,R10
-	BGE ge42
 	B scan41
 ge42:
-	B scan42
-ge43:
+	CMP $63,R10
+	BGE ge63
+	CMP $52,R10
+	BGE ge52
+	CMP $47,R10
+	BGE ge47
 	CMP $44,R10
 	BGE ge44
+	CMP $43,R10
+	BGE ge43
+	B scan42
+ge43:
 	B scan43
 ge44:
 	CMP $45,R10
 	BGE ge45
 	B scan44
 ge45:
+	CMP $46,R10
+	BGE ge46
 	B scan45
 ge46:
-	CMP $51,R10
-	BGE ge51
-	CMP $48,R10
-	BGE ge48
-	CMP $47,R10
-	BGE ge47
 	B scan46
 ge47:
-	B scan47
-ge48:
 	CMP $49,R10
 	BGE ge49
+	CMP $48,R10
+	BGE ge48
+	B scan47
+ge48:
 	B scan48
 ge49:
 	CMP $50,R10
 	BGE ge50
 	B scan49
 ge50:
+	CMP $51,R10
+	BGE ge51
 	B scan50
 ge51:
-	CMP $53,R10
-	BGE ge53
-	CMP $52,R10
-	BGE ge52
 	B scan51
 ge52:
-	B scan52
-ge53:
+	CMP $57,R10
+	BGE ge57
 	CMP $54,R10
 	BGE ge54
+	CMP $53,R10
+	BGE ge53
+	B scan52
+ge53:
 	B scan53
 ge54:
 	CMP $55,R10
 	BGE ge55
 	B scan54
 ge55:
+	CMP $56,R10
+	BGE ge56
 	B scan55
 ge56:
-	CMP $65,R10
-	BGE ge65
+	B scan56
+ge57:
 	CMP $60,R10
 	BGE ge60
 	CMP $58,R10
 	BGE ge58
-	CMP $57,R10
-	BGE ge57
-	B scan56
-ge57:
 	B scan57
 ge58:
 	CMP $59,R10
@@ -332,61 +347,97 @@ ge58:
 ge59:
 	B scan59
 ge60:
-	CMP $62,R10
-	BGE ge62
 	CMP $61,R10
 	BGE ge61
 	B scan60
 ge61:
+	CMP $62,R10
+	BGE ge62
 	B scan61
 ge62:
-	CMP $63,R10
-	BGE ge63
 	B scan62
 ge63:
+	CMP $73,R10
+	BGE ge73
+	CMP $68,R10
+	BGE ge68
+	CMP $65,R10
+	BGE ge65
 	CMP $64,R10
 	BGE ge64
 	B scan63
 ge64:
 	B scan64
 ge65:
-	CMP $70,R10
-	BGE ge70
-	CMP $67,R10
-	BGE ge67
 	CMP $66,R10
 	BGE ge66
 	B scan65
 ge66:
+	CMP $67,R10
+	BGE ge67
 	B scan66
 ge67:
-	CMP $68,R10
-	BGE ge68
 	B scan67
 ge68:
+	CMP $70,R10
+	BGE ge70
 	CMP $69,R10
 	BGE ge69
 	B scan68
 ge69:
 	B scan69
 ge70:
-	CMP $72,R10
-	BGE ge72
 	CMP $71,R10
 	BGE ge71
 	B scan70
 ge71:
+	CMP $72,R10
+	BGE ge72
 	B scan71
 ge72:
-	CMP $73,R10
-	BGE ge73
 	B scan72
 ge73:
+	CMP $78,R10
+	BGE ge78
+	CMP $75,R10
+	BGE ge75
 	CMP $74,R10
 	BGE ge74
 	B scan73
 ge74:
 	B scan74
+ge75:
+	CMP $76,R10
+	BGE ge76
+	B scan75
+ge76:
+	CMP $77,R10
+	BGE ge77
+	B scan76
+ge77:
+	B scan77
+ge78:
+	CMP $81,R10
+	BGE ge81
+	CMP $79,R10
+	BGE ge79
+	B scan78
+ge79:
+	CMP $80,R10
+	BGE ge80
+	B scan79
+ge80:
+	B scan80
+ge81:
+	CMP $82,R10
+	BGE ge82
+	B scan81
+ge82:
+	CMP $83,R10
+	BGE ge83
+	B scan82
+ge83:
+	B scan83
 // q=24, 32 bits per row, 3 groups, 2 rows per block.
 scan0:
 	ADD $2048,R2,R4
@@ -1487,4 +1538,130 @@ loop74:
 	ADD $32,R0
 	SUBS $1,R3
 	BNE loop74
+	RET
+// q=19, 24 bits per row, 2 groups, 4 rows per block.
+scan75:
+	ADD $4096,R2,R4
+loop75:
+	MOVD 0(R1),R19
+	PAIR2(R19,R19,0,24,0,9,10)
+	MOVD 4(R1),R19
+	PAIR2(R19,R19,16,40,32,9,10)
+	ADD $12,R1
+	ADD $64,R0
+	SUBS $1,R3
+	BNE loop75
+	RET
+// q=19, 24 bits per row, 3 groups, 4 rows per block.
+scan76:
+	ADD $512,R2,R4
+	ADD $1024,R2,R5
+loop76:
+	MOVD 0(R1),R19
+	PAIR3(R19,R19,0,24,0,6,6,7)
+	MOVD 4(R1),R19
+	PAIR3(R19,R19,16,40,32,6,6,7)
+	ADD $12,R1
+	ADD $64,R0
+	SUBS $1,R3
+	BNE loop76
+	RET
+// q=19, 24 bits per row, 4 groups, 4 rows per block.
+scan77:
+	ADD $128,R2,R4
+	ADD $384,R2,R5
+	ADD $640,R2,R6
+loop77:
+	MOVD 0(R1),R19
+	PAIR4(R19,R19,0,24,0,4,5,5,5)
+	MOVD 4(R1),R19
+	PAIR4(R19,R19,16,40,32,4,5,5,5)
+	ADD $12,R1
+	ADD $64,R0
+	SUBS $1,R3
+	BNE loop77
+	RET
+// q=20, 24 bits per row, 2 groups, 4 rows per block.
+scan78:
+	ADD $8192,R2,R4
+loop78:
+	MOVD 0(R1),R19
+	PAIR2(R19,R19,0,24,0,10,10)
+	MOVD 4(R1),R19
+	PAIR2(R19,R19,16,40,32,10,10)
+	ADD $12,R1
+	ADD $64,R0
+	SUBS $1,R3
+	BNE loop78
+	RET
+// q=20, 24 bits per row, 3 groups, 4 rows per block.
+scan79:
+	ADD $512,R2,R4
+	ADD $1536,R2,R5
+loop79:
+	MOVD 0(R1),R19
+	PAIR3(R19,R19,0,24,0,6,7,7)
+	MOVD 4(R1),R19
+	PAIR3(R19,R19,16,40,32,6,7,7)
+	ADD $12,R1
+	ADD $64,R0
+	SUBS $1,R3
+	BNE loop79
+	RET
+// q=20, 24 bits per row, 4 groups, 4 rows per block.
+scan80:
+	ADD $256,R2,R4
+	ADD $512,R2,R5
+	ADD $768,R2,R6
+loop80:
+	MOVD 0(R1),R19
+	PAIR4(R19,R19,0,24,0,5,5,5,5)
+	MOVD 4(R1),R19
+	PAIR4(R19,R19,16,40,32,5,5,5,5)
+	ADD $12,R1
+	ADD $64,R0
+	SUBS $1,R3
+	BNE loop80
+	RET
+// q=21, 24 bits per row, 2 groups, 4 rows per block.
+scan81:
+	ADD $8192,R2,R4
+loop81:
+	MOVD 0(R1),R19
+	PAIR2(R19,R19,0,24,0,10,11)
+	MOVD 4(R1),R19
+	PAIR2(R19,R19,16,40,32,10,11)
+	ADD $12,R1
+	ADD $64,R0
+	SUBS $1,R3
+	BNE loop81
+	RET
+// q=21, 24 bits per row, 3 groups, 4 rows per block.
+scan82:
+	ADD $1024,R2,R4
+	ADD $2048,R2,R5
+loop82:
+	MOVD 0(R1),R19
+	PAIR3(R19,R19,0,24,0,7,7,7)
+	MOVD 4(R1),R19
+	PAIR3(R19,R19,16,40,32,7,7,7)
+	ADD $12,R1
+	ADD $64,R0
+	SUBS $1,R3
+	BNE loop82
+	RET
+// q=21, 24 bits per row, 4 groups, 4 rows per block.
+scan83:
+	ADD $256,R2,R4
+	ADD $512,R2,R5
+	ADD $768,R2,R6
+loop83:
+	MOVD 0(R1),R19
+	PAIR4(R19,R19,0,24,0,5,5,5,6)
+	MOVD 4(R1),R19
+	PAIR4(R19,R19,16,40,32,5,5,5,6)
+	ADD $12,R1
+	ADD $64,R0
+	SUBS $1,R3
+	BNE loop83
 	RET

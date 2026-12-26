@@ -14,7 +14,10 @@ import (
 // to force halfword wrap before the final widening.
 func TestProjectionPairedEndOfPage(t *testing.T) {
 	rng := rand.New(rand.NewPCG(8953591, 921733))
-	for q := 24; q <= 40; q++ {
+	for q := 19; q <= 40; q++ {
+		if q == 22 || q == 23 {
+			continue
+		}
 		strides := []int{40}
 		if q <= 32 {
 			strides = []int{32}
@@ -22,8 +25,13 @@ func TestProjectionPairedEndOfPage(t *testing.T) {
 		if q < 32 {
 			strides = append(strides, q)
 		}
+		first := 3
+		if q < 22 {
+			strides = []int{24}
+			first = 2
+		}
 		for _, stride := range strides {
-			for g := 3; g <= 5; g++ {
+			for g := first; g < first+3; g++ {
 				block := 2
 				if stride < 32 {
 					block = 4
