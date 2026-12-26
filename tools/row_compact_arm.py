@@ -26,7 +26,10 @@ def shape(method, specs):
 
 
 def evaluate(out, markers, jobs, reverse, *, names=NAMES, layout=shape, fixtures=compact.FIXTURES,
-             variant=None, lines=None, every_access=False):
+             variant=None, lines=None, every_access=False, static_left=0):
+    # Shared read-only decoder bytes count toward the reported plan
+    # footprint but never come from the guest's allocation arena.
+    require(static_left == 0 or (static_left > 0 and len(names) == 1), "shared decoder")
     body = bytearray(32)
     for key, items in jobs.items():
         data = bytearray((fixtures/(key+".pmm1")).read_bytes()[32:])
@@ -48,7 +51,7 @@ def evaluate(out, markers, jobs, reverse, *, names=NAMES, layout=shape, fixtures
             for idx, method in enumerate(names):
                 got, allocated, added, panels, steps = words(5)
                 left, work, a, p, s = layout(method, items)
-                require(idx == got and (a, p, s) == (added, panels, steps) and allocated >= left, key+": setup")
+                require(idx == got and (a, p, s) == (added, panels, steps) and allocated+static_left >= left, key+": setup")
                 measured[key, "setup", method] = dict(labels, phase="setup", method=method, left_B=left,
                                                    work_B=work, allocated_B=allocated)
             for method in names[::direction]:
