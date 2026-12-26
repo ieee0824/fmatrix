@@ -4,7 +4,6 @@ package indexpanel
 
 import (
 	"math/big"
-	"math/bits"
 )
 
 // The rows of a chart have an identity submatrix on columns free.
@@ -241,13 +240,4 @@ func projectionResidue(r *big.Rat) uint16 {
 	}
 	inv.Mul(&inv, r.Num())
 	return uint16(inv.Mod(&inv, &mod).Uint64())
-}
-
-func projectionBytes(m, width int) int {
-	// The product must fit an int before allocating.
-	hi, lo := bits.Mul(uint(m), uint(width))
-	if hi != 0 || lo > uint(^uint(0)>>1)-7 {
-		return -1
-	}
-	return int((lo + 7) / 8)
 }
