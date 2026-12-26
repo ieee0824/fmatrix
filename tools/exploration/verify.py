@@ -1,5 +1,6 @@
 """Run independent numerical and combinatorial checks outside timing sessions."""
 import argparse
+import csv
 import os
 from pathlib import Path
 import subprocess
@@ -108,13 +109,23 @@ def main():
     p.add_argument("--cpp", action="store_true", help="include C++17 codes and cycle search")
     p.add_argument("--all-rotations", action="store_true", help="include C++17 and test all 128 rotations")
     p.add_argument("--only-cpp", action="store_true", help="skip Python checks, run C++17")
-    p.add_argument("--go", action="store_true", help="also run the stand-alone block decoder checks")
+    p.add_argument("--go", action="store_true", help="also run the block decoder and graph checks")
     p.add_argument("--compiler", default=os.environ.get("CXX", "c++"))
     a = p.parse_args()
     if not a.only_cpp:
         python_checks(a.public)
     if a.go:
         run(ROOT/"rivals/third/codec/check.go", ["go", "run", "."])
+        run(ROOT/"rivals/seventeenth/leaves/main.go", ["go", "run", "."])
+        cycle = ROOT/"rivals/seventeenth/cycle/frontier.go"
+        run(cycle, ["go", "test", "-count=1", "."])
+        high = 10 if a.all_rotations else 7
+        rows = run(cycle, ["go", "run", ".", "-hi", str(high)], stdout=subprocess.PIPE, text=True)
+        got = [dict(kv.split("=") for kv in line.split() if "=" in kv) for line in rows.stdout.splitlines()]
+        with cycle.with_name("checked.csv").open() as f:
+            expected = list(csv.DictReader(f))
+        if len(expected) != 8 or got != expected[:high-2]:
+            raise RuntimeError("different unicyclic frontier")
     if a.cpp or a.all_rotations or a.only_cpp:
         with TemporaryDirectory() as td:
             cpp_checks(Path(td), a.compiler, a.all_rotations)
