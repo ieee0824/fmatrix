@@ -33,6 +33,7 @@ import row_public
 import row_groups
 import row_compact
 import row_match
+import row_quota
 
 PROGRAM = cm.ROOT/"build"/"contest"
 SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209715201,
@@ -43,7 +44,7 @@ SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209
 # The row-order studies use a different guest format and their own clock audit.
 TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "row-public": 214748366801,
                        "row-groups": 214748367201, "row-compact": 214748367601, "row-spread": 214748368001,
-                       "row-match": 214748368401}
+                       "row-match": 214748368401, "row-quota": 214748368801}
 DIRECT = {"raw": rc, "joint": jc, "scale": sg, "cut": cc, "share": sh, "price": pr, "offers": oc, "bag": bg,
           "mixbag": mb, "guard": gd, "cursor": cu}
 PAIRS, WINDOWS = 6, 4
@@ -52,6 +53,8 @@ HEADER = ("start pair pass position method reps wall_ns cpu_ns probe_reps pre_ns
 
 
 def names(mode, native=True):
+    if mode == "row-quota":
+        return row_quota.NAMES
     if mode == "row-match":
         return row_match.NAMES
     if mode == "row-spread":
@@ -84,6 +87,8 @@ def names(mode, native=True):
 
 
 def comparisons(mode, native=True):
+    if mode == "row-quota":
+        return row_quota.PAIRS
     if mode == "row-match":
         return row_match.PAIRS
     if mode == "row-spread":
@@ -111,7 +116,7 @@ def comparisons(mode, native=True):
 
 
 def archive(mode, write=False):
-    if mode == "row-match":
+    if mode in ("row-match", "row-quota"):
         return row_match.archive(write)
     if mode in ("row-compact", "row-spread"):
         return row_compact.archive(write, mode == "row-spread")
@@ -132,6 +137,9 @@ def archive(mode, write=False):
 
 
 def check_plans(mode, refs, plans):
+    if mode == "row-quota":
+        row_quota.check_plans(refs, plans)
+        return
     if mode == "row-match":
         row_match.check_plans(refs, plans)
         return
@@ -206,7 +214,7 @@ def schedule(refs, mode="contest"):
 
 
 def directory(mode):
-    if mode == "row-match":
+    if mode in ("row-match", "row-quota"):
         return row_match.FIXTURES
     return {"row-public": row_public.FIXTURES, "row-groups": row_groups.FIXTURES,
             "row-compact": row_compact.FIXTURES, "row-spread": row_compact.FIXTURES}.get(mode, cm.FIXTURES)
@@ -251,7 +259,7 @@ def validate(job, rows, r, plans=None, mode="contest"):
     require(len(rows) == 2*PAIRS*len(methods), "batch length")
     name = job["case"]
     for row in rows:
-        cap = row_compact.cap(row["method"], r) if mode in ("row-compact", "row-spread", "row-match") else 0
+        cap = row_compact.cap(row["method"], r) if mode in ("row-compact", "row-spread", "row-match", "row-quota") else 0
         require(list(row) == HEADER and all(row.values()) and row["case"] == name and
                 row["mode"] == mode and row["goarch"] == "arm64" and
                 int(row["order_seed"]) == job["order_seed"] and row["products"] == "1" and

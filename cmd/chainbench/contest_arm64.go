@@ -51,7 +51,7 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 		}
 		trials = append(trials, trial{method: single.Method{Name: name, Run: run}, check: check, left: q.Bytes(), work: 4 * int64(words)})
 	}
-	if mode == "row-compact" || mode == "row-spread" || mode == "row-match" {
+	if mode == "row-compact" || mode == "row-spread" || mode == "row-match" || mode == "row-quota" {
 		extra := compactTrials(p, dst, add, mode)
 		return append(trials, extra...)
 	}

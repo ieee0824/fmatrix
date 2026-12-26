@@ -84,7 +84,30 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 		{"setup-dense", dense, 3 * m * k},
 		{"setup-direct8", direct, m * d},
 	}
-	if mode == "row-match" {
+	if mode == "row-quota" {
+		unrolled, err := indexpanel.DirectPositions16(cols, m, k, d)
+		add("direct16", unrolled, err)
+		match := func() method4.Plan {
+			q, err := indexpanel.PackMatched(cols, m, k, d, indexpanel.MatchSingle)
+			if err != nil {
+				panic(err)
+			}
+			return q
+		}
+		add("match-one", match(), nil)
+		specs = append(specs, constructor{"setup-matched", match, m*d + (128 << 10)})
+		for i, name := range []string{"quota5", "quota6"} {
+			f := func() method4.Plan {
+				q, err := indexpanel.PackQuota(cols, m, k, d, i+5)
+				if err != nil {
+					panic(err)
+				}
+				return q
+			}
+			add(name, f(), nil)
+			specs = append(specs, constructor{"setup-" + name, f, m*d + (128 << 10)})
+		}
+	} else if mode == "row-match" {
 		fixed, err := indexpanel.Pack(p.a, m, k, indexpanel.Minimum)
 		add("panel-four", fixed, err)
 		recovered, _, err := indexpanel.PackTiled(cols, m, k, d, indexpanel.Narrow)
