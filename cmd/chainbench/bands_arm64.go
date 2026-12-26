@@ -35,7 +35,23 @@ func bandTrials(p *problem, dst []int32, cols []byte, dense func() method4.Plan,
 			return x
 		}})
 	}
-	if mode == "row-bands-pack" {
+	if mode == "row-band-fast" || mode == "row-band-build" {
+		fast := func() *indexpanel.Bands {
+			q, err := indexpanel.PackRadiusVector(cols, m, k, 16)
+			if err != nil {
+				panic(err)
+			}
+			return q
+		}
+		if mode == "row-band-build" {
+			specs = []seriesPlan{specs[0], specs[2], {name: "radius-neon", build: func() method4.Plan { return fast() }}}
+		} else {
+			q := fast()
+			specs = []seriesPlan{specs[0], {name: "radius", build: func() method4.Plan { return q }},
+				{name: "wide", build: func() method4.Plan { return &indexpanel.WideBands{Bands: q} }}}
+		}
+	}
+	if mode == "row-bands-pack" || mode == "row-band-build" {
 		for i := range specs {
 			s := &specs[i]
 			s.ready = s.build()

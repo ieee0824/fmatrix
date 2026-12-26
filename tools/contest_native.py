@@ -76,15 +76,18 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-transfer": 214748376401, "row-dual": 214748376801,
                        "row-quartet": 214748377201, "row-quartet-pack": 214748377601,
                        "row-lookup-pack": 214748378001, "row-lookup-series": 214748378401, "row-holdout": 214748378801,
-                       "row-bands": 214748379201, "row-bands-pack": 214748379601}
-ROW_CUSTOM = {"row-bands": row_bands, "row-bands-pack": row_bands.Pack(),
+                       "row-bands": 214748379201, "row-bands-pack": 214748379601,
+                       "row-band-fast": 214748380001, "row-band-build": 214748380401}
+ROW_CUSTOM = {"row-band-fast": row_bands.Fast(False), "row-band-build": row_bands.Fast(True),
+              "row-bands": row_bands, "row-bands-pack": row_bands.Pack(),
               "row-holdout": row_holdout, "row-quartet": row_four_lookup,
               "row-dual": row_transfer.Dual(), "row-transfer": row_transfer, "row-circle-ten": row_circle_ten,
               "row-circle": row_circle, "row-quota": row_quota, "row-series": row_series, "row-locality": row_locality,
               "row-eleven": row_eleven, "row-nested": row_nested, "row-ten": row_ten, "row-adjacent": row_adjacent,
               "row-pack": row_focus.Focus("row-pack"), "row-24": row_focus.Focus("row-24"),
               **HORIZONS}
-ROW_COHORT = {"row-bands": "all15", "row-bands-pack": "all15",
+ROW_COHORT = {"row-band-fast": "all15", "row-band-build": "all15",
+              "row-bands": "all15", "row-bands-pack": "all15",
               "row-holdout": "all15", "row-quartet": "all15",
               "row-dual": "all15", "row-transfer": "all15", "row-circle-ten": "all15",
               "row-circle": "all15", "row-public": "all24", "row-groups": "all15", "row-compact": "all19",
@@ -164,7 +167,7 @@ def comparisons(mode, native=True):
 
 
 def archive(mode, write=False):
-    if mode in ("row-holdout", "row-bands", "row-bands-pack"):
+    if mode in ("row-holdout", "row-bands", "row-bands-pack", "row-band-fast", "row-band-build"):
         return row_holdout.archive(write)
     if mode in ("row-series", "row-pack", "row-24") or mode in HORIZONS:
         return row_series.archive(write)
@@ -317,7 +320,7 @@ def validate(job, rows, r, plans=None, mode="contest"):
     require(len(rows) == 2*PAIRS*len(methods), "batch length")
     name = job["case"]
     for row in rows:
-        cap = row_compact.cap(row["method"], r) if mode in ("row-compact", "row-spread", "row-match", "row-quota", "row-bands-pack") else 0
+        cap = row_compact.cap(row["method"], r) if mode in ("row-compact", "row-spread", "row-match", "row-quota", "row-bands-pack", "row-band-build") else 0
         products = 1
         if mode in HORIZONS:
             cap, products = HORIZONS[mode].meta(row["method"], r)

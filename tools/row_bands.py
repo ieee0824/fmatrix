@@ -131,6 +131,23 @@ class Pack:
                     key+": band setup")
 
 
+class Fast:
+    def __init__(self, build):
+        self.NAMES = (("setup-circle", "setup-radius", "setup-radius-neon") if build else
+                      ("dense", "direct16", "local6", "circle2", "radius", "wide"))
+        self.PAIRS = [(new, ref) for i, new in enumerate(self.NAMES)
+                      if i >= (1 if build else 4) for ref in self.NAMES[:i]]
+
+    def check_plans(self, refs, actual):
+        rows = ledger()
+        require(actual.keys() == refs.keys() and len(actual) == 15, "radius inventory")
+        for key, plan in actual.items():
+            expected = sizes(refs[key], rows[key])
+            expected["wide"] = expected["radius-neon"] = expected["radius"]
+            require(plan == {name: expected[name.removeprefix("setup-")] for name in self.NAMES},
+                    key+": vector radius storage")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
