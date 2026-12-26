@@ -23,6 +23,9 @@ func windowTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 	if mode == "row-emit" || mode == "row-emit-pack" {
 		return emitTrials(p, dst, cols, dense, add, mode == "row-emit-pack")
 	}
+	if mode == "row-mobility" || mode == "row-mobility-pack" {
+		return mobilityTrials(p, dst, cols, dense, add, mode == "row-mobility-pack")
+	}
 	if mode == "row-verified" || mode == "row-verified-pack" {
 		return verifiedTrials(p, dst, cols, dense, add, mode == "row-verified-pack")
 	}
