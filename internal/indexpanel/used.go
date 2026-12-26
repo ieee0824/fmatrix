@@ -2,6 +2,8 @@
 
 package indexpanel
 
+import "runtime"
+
 // UsedRanks stores the three direct ranks per row with a dense numbering of
 // just the sums needed by this left matrix. Each right-hand side is fresh.
 type UsedRanks struct {
@@ -108,6 +110,20 @@ func PackUsedRanks(cols []byte, m, k, d int) (*UsedRanks, error) {
 	return p, nil
 }
 
+// ARMv6 SXTB16 creates lanes (0,2) and (1,3). Match that order for
+// the extra point borrowed from the following half, too.
+func usedSpecial(out []uint32, b []int8, x, y int, interleaved bool) {
+	for k := range 2 {
+		a, c := 2*k, 2*k+1
+		if interleaved {
+			a, c = k, k+2
+		}
+		lo := int16(b[x+a]) + int16(b[y+a])
+		hi := int16(b[x+c]) + int16(b[y+c])
+		out[k] = uint32(uint16(lo)) | uint32(uint16(hi))<<16
+	}
+}
+
 func (p *UsedRanks) fill(w []uint32, b []int8, native bool) {
 	// The first 16 entries are retained until closing the cycle.
 	scratch := len(p.pairs) + int(p.count[0]>>15)
@@ -140,11 +156,7 @@ func (p *UsedRanks) fill(w []uint32, b []int8, native bool) {
 					// A 5-bit tail needs a fifth point past a 4-bit
 					// half. Its head is always the last point of i.
 					x, y := 4*(128*(i+1)/14-1), 4*(128*j/14+4)
-					for k := range 2 {
-						lo := int16(b[x+2*k]) + int16(b[y+2*k])
-						hi := int16(b[x+2*k+1]) + int16(b[y+2*k+1])
-						w[2*right+k] = uint32(uint16(lo)) | uint32(uint16(hi))<<16
-					}
+					usedSpecial(w[2*right:], b, x, y, native && runtime.GOARCH == "arm")
 				}
 				a, c = right, left
 			}

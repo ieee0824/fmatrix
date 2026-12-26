@@ -7,6 +7,23 @@ import (
 	"testing"
 )
 
+func TestUsedSpecialLanes(t *testing.T) {
+	b := []int8{-128, 2, -5, 127, -128, -7, 33, 127}
+	// Four distinct sums. The second and third lanes swap on ARM1176.
+	for _, interleaved := range []bool{false, true} {
+		var out [2]uint32
+		usedSpecial(out[:], b, 0, 4, interleaved)
+		got := [4]int16{int16(out[0]), int16(out[0] >> 16), int16(out[1]), int16(out[1] >> 16)}
+		want := [4]int16{-256, -5, 28, 254}
+		if interleaved {
+			want[1], want[2] = want[2], want[1]
+		}
+		if got != want {
+			t.Fatal(interleaved, got, want)
+		}
+	}
+}
+
 // A permutation or a duplicate zero can hide a lost atom. Check each new
 // index against the old support before testing the product.
 func TestUsedEverySupport(t *testing.T) {
