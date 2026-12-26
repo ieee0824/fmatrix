@@ -54,6 +54,8 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 		return q
 	}
 	switch mode {
+	case "row-windows", "row-window-pack":
+		return windowTrials(p, dst, cols, dense, add, mode)
 	case "row-triples", "row-triple-pack", "row-triple-parts":
 		return tripleTrials(p, dst, cols, dense, add, mode)
 	case "row-intervals", "row-interval-grid", "row-interval-pack", "row-shapes", "row-shape-grid", "row-shape-pack":

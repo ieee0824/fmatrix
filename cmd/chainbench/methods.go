@@ -123,6 +123,7 @@ var compactModes = []string{
 	"row-intervals", "row-interval-grid", "row-interval-pack",
 	"row-shapes", "row-shape-grid", "row-shape-pack",
 	"row-triples", "row-triple-pack", "row-triple-parts",
+	"row-windows", "row-window-pack",
 }
 
 var contestModes = []string{
