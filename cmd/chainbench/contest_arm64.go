@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmatrix/internal/blockdot"
+	"fmatrix/internal/indexpanel"
 	"fmatrix/internal/method4"
 	"fmatrix/internal/single"
 )
@@ -21,7 +22,7 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 		panic("contest requires one aligned four-column product")
 	}
 	if mode == "row-shared" {
-		return sharedTrials(p, dst, rowPlans)
+		return sharedTrials(p, dst, rowPlans, []string{"span", "natural", "tuned", "balanced", "min-a32"})
 	}
 	var trials []trial
 	add := func(name string, q method4.Plan, err error) {
@@ -52,7 +53,10 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 	}
 	var parts []trial
 	names := method4.Names[:]
-	if mode == "row-order" {
+	if mode == "row-public" {
+		names = []string{"dense", "csr", "ones-or-csr", "right-paired-8"}
+		parts = sharedTrials(p, dst, rowPlans, []string{"span", "natural", "tuned", "selected"})
+	} else if mode == "row-order" {
 		parts = orderTrials(p, dst, add)
 		names = nil
 	} else if mode == "scans" {
@@ -88,5 +92,18 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 	}
 	t, err := blockdot.PackCSR3(p.a, p.m, p.k)
 	add("csr3", threeByte{t}, err)
+	if mode == "row-public" {
+		d, err := indexpanel.PackDirect(p.a, p.m, p.k)
+		add("direct8", d, err)
+		for _, v := range []struct {
+			name string
+			rule indexpanel.Strategy
+		}{
+			{"panel-longest", indexpanel.Longest}, {"panel-byte", indexpanel.Bytes}, {"panel-four", indexpanel.Minimum},
+		} {
+			q, err := indexpanel.Pack(p.a, p.m, p.k, v.rule)
+			add(v.name, q, err)
+		}
+	}
 	return append(trials, parts...)
 }

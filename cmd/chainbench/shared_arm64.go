@@ -51,8 +51,7 @@ type sharedDecoder interface {
 
 // Only Setup changes the contents of the two encoded arrays. Every full
 // product uses the same T and scratch. Every restore sees the same TB.
-func sharedTrials(p *problem, dst []int32, path string) []trial {
-	names := []string{"span", "natural", "tuned", "balanced", "min-a32"}
+func sharedTrials(p *problem, dst []int32, path string, names []string) []trial {
 	var source struct {
 		Inputs string
 		Plans  []archivedOrder
