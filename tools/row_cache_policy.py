@@ -30,6 +30,7 @@ CIRCLE_TEN = ("local6", "circle", "circle10")
 QUARTET = CIRCLE_TEN+("quartet",)
 BANDS = ("local6", "circle", *row_bands.PLANS)
 PARTS = ("local6", "circle", "radius", *row_fragments.PLANS)
+CONTROLS = (*PARTS, "direct16", "dense")
 STATIC_LEFT = {"quartet": 4*336}
 TEN = ORDER+("ten", "direct16", "dense")
 MODES = {"write-lru": 1, "read-lru": 1, "round-victim": 4, "round-fill": 4, "random": 8}
@@ -91,7 +92,7 @@ def measure(jobs, names):
     out, markers = probe.build(policy=True, order="order11" in names, nested="seven" in names,
                                ten="ten" in names, adjacent="adjacent" in names, circle="circle" in names,
                                circle_ten="circle10" in names, four="quartet" in names, bands="cover" in names,
-                               fragments="part4" in names)
+                               fragments="part4" in names, controls=names == CONTROLS)
     exe = out/"readcache"
     subprocess.run(["go", "build", "-o", exe, "./cmd/readcache"], cwd=probe.ROOT, check=True)
     counts, full, samples = {}, {}, []
@@ -110,6 +111,8 @@ def measure(jobs, names):
             return array("I", (x for x in full[m][name] if 0x0e000000//32 <= x < 0x10000000//32))
         if "cover" in names or "part4" in names:
             for method in names[1:]:
+                if method in ("direct16", "dense"):
+                    continue
                 require(len(pair_loads(method)) == 8*int(jobs[name][1]["m"]), "band lookup count")
             continue
         if "circle10" in names:
@@ -174,6 +177,8 @@ def reports(jobs, counts, rows, names):
         comparisons = [("quartet", ref) for ref in names[:-1]]
     if "part4" in names:
         comparisons = [(a, b) for i, a in enumerate(names) if i >= 3 for b in names[:i]]
+    if names == CONTROLS:
+        comparisons = [(a, b) for b in ("direct16", "dense") for a in names if a != b]
     if "cover" in names:
         comparisons = [(a, b) for i, a in enumerate(names) if i >= 2 for b in names[:i]]
     require(len(counts) == 2*len(jobs)*len(names), "ARM roster")
@@ -225,6 +230,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--offline", action="store_true")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--controls", action="store_true",
+                    help="add direct16 and dense in a separate --small or --fragments guest")
     group = ap.add_mutually_exclusive_group()
     group.add_argument("--small", action="store_true", help="24 new small inputs and all start widths")
     group.add_argument("--fragments", action="store_true", help="selected intervals of starts")
@@ -259,6 +266,10 @@ def main():
         names, folder = ORDER, ROOT/"order"
     else:
         names, folder = NAMES, ROOT
+    if args.controls:
+        if names != PARTS:
+            ap.error("--controls requires --small or --fragments")
+        names, folder = CONTROLS, folder/"controls"
     counters = folder/"armv6.csv"
     raw_path = folder/"replay.csv.gz"
     if args.small:
