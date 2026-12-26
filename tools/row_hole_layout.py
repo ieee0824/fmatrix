@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"tools/exploration/rivals/tenth/joint"))
 import check18
 import templates17
+import direct17
 
 
 def generate():
@@ -28,7 +29,13 @@ package indexpanel
     descriptors = sorted({word for _, word in templates17.records()})
     for i in range(0, len(descriptors), 10):
         s += "\t" + ", ".join(f"{d:#06x}" for d in descriptors[i:i+10]) + ",\n"
-    return subprocess.check_output(["gofmt"], input=(s+"}\n").encode())
+    s += "}\n"
+    for name, data in (("pairHints17", templates17.reference.HELPER), ("directHints17", direct17.H)):
+        s += "\nvar "+name+" = [...]byte{\n"
+        for i in range(0, len(data), 12):
+            s += "\t" + ", ".join(f"{d:#04x}" for d in data[i:i+12]) + ",\n"
+        s += "}\n"
+    return subprocess.check_output(["gofmt"], input=s.encode())
 
 
 if __name__ == "__main__":
