@@ -75,3 +75,29 @@ func TestEndOfPage(t *testing.T) {
 		}
 	}
 }
+
+func TestTiledBounds(t *testing.T) {
+	for _, m := range []int{257, 271, 272, 273, 287} {
+		const k = 64
+		a, cols := groupedInput(m, k, true)
+		for layout := Overlap; layout <= Narrow; layout++ {
+			q, _, err := PackTiled(cols, m, k, len(cols)/m, layout)
+			if err != nil {
+				t.Fatal(err)
+			}
+			p := q.(*tiled)
+			p.p.index = bounded(t, p.p.index)
+			p.p.panels = bounded(t, p.p.panels)
+			p.order = bounded(t, p.order)
+			b := bounded(t, make([]int8, 4*k))
+			for j := range b {
+				b[j] = int8(j*137 - 49)
+			}
+			dst := bounded(t, make([]int32, 4*m))
+			work := bounded(t, make([]uint32, p.WorkLen4()))
+			if err := p.Mul4(dst, b, work); err != nil || !slices.Equal(dst, reference(a, b, m, k)) {
+				t.Fatal(m, layout, err)
+			}
+		}
+	}
+}
