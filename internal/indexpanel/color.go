@@ -90,9 +90,53 @@ func (c *coloring) solve(left int) bool {
 	return false
 }
 
+// A small bit-packed sample can substitute for the dense input. Each
+// matrix has exactly one of these two representations.
+type observations struct {
+	a      []int8
+	sample []vector
+	m, k   int
+}
+
+func (o observations) hits(i int, group atom) int {
+	h := 0
+	if o.sample != nil {
+		x := o.sample[i]
+		for _, j := range group.columns {
+			h += int((x[j/64] >> (j % 64)) & 1)
+		}
+		return h
+	}
+	row := o.a[i*o.k : (i+1)*o.k]
+	for _, j := range group.columns {
+		h += int(row[j])
+	}
+	return h
+}
+
+func (o observations) equal(groups []atom) bool {
+	if o.sample == nil {
+		return balanced(o.a, o.m, o.k, groups)
+	}
+	for i, group := range groups {
+		n := o.hits(0, group)
+		groups[i].ones = n
+		for j := 1; j < o.m; j++ {
+			if o.hits(j, group) != n {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func colorClasses(a []int8, m, k int, g []atom, limit int) ([]atom, Completion) {
+	return observations{a: a, m: m, k: k}.complete(g, limit)
+}
+
 // Each row is a clique of h vertices. With h colors every such clique
 // uses all colors exactly once. Anchor the color names on the first row.
-func colorClasses(a []int8, m, k int, g []atom, limit int) ([]atom, Completion) {
+func (o observations) complete(g []atom, limit int) ([]atom, Completion) {
 	var info Completion
 	var fixed, other []atom
 	for i, group := range g {
@@ -100,7 +144,7 @@ func colorClasses(a []int8, m, k int, g []atom, limit int) ([]atom, Completion) 
 			info.Status = "width"
 			return nil, info
 		}
-		if balanced(a, m, k, g[i:i+1]) {
+		if o.equal(g[i : i+1]) {
 			fixed = append(fixed, g[i])
 		} else {
 			other = append(other, group)
@@ -118,14 +162,10 @@ func colorClasses(a []int8, m, k int, g []atom, limit int) ([]atom, Completion) 
 		c.owner[i] = -1
 	}
 	var first vector
-	for i := range m {
-		row := a[i*k : (i+1)*k]
+	for i := range o.m {
 		var active vector
 		for j, group := range other {
-			hits := 0
-			for _, idx := range group.columns {
-				hits += int(row[idx])
-			}
+			hits := o.hits(i, group)
 			if hits > 1 {
 				info.Status = "multiple"
 				return nil, info
@@ -177,7 +217,7 @@ func colorClasses(a []int8, m, k int, g []atom, limit int) ([]atom, Completion) 
 		pieces[j].columns = append(pieces[j].columns, other[i].columns...)
 	}
 	all := append(fixed, pieces...)
-	if !balanced(a, m, k, all) {
+	if !o.equal(all) {
 		info.Status = "invalid"
 		return nil, info
 	}

@@ -40,18 +40,22 @@ func (e *echelon) add(a []int8, k, from, to int) {
 				v.set(j)
 			}
 		}
-		for {
-			j := v.first()
-			if j == 256 {
-				break
-			}
-			if e.pivots[j] == (vector{}) {
-				e.pivots[j] = v
-				e.rank++
-				break
-			}
-			v.xor(e.pivots[j])
+		e.insert(v)
+	}
+}
+
+func (e *echelon) insert(v vector) {
+	for {
+		j := v.first()
+		if j == 256 {
+			return
 		}
+		if e.pivots[j] == (vector{}) {
+			e.pivots[j] = v
+			e.rank++
+			return
+		}
+		v.xor(e.pivots[j])
 	}
 }
 
