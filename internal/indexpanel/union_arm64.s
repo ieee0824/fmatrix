@@ -1,0 +1,140 @@
+//go:build !armprobe && !purego
+
+#include "textflag.h"
+
+// R2,R4..R7 are the bases of balanced tables. The mask is already in
+// the order expected by the tables, including the last, wider group.
+// SADDL widens the last two signed four-lane sums into four int32s.
+#define FINISH \
+	WORD $0x0e620000; VST1.P [V0.S4],16(R0); SUBS $1,R3
+
+TEXT ·unionRows(SB),NOSPLIT,$0-40
+	MOVD dst+0(FP),R0
+	MOVD masks+8(FP),R1
+	MOVD table+16(FP),R2
+	MOVD rows+24(FP),R3
+	MOVD id+32(FP),R14
+	CMP $0,R14
+	BEQ bits28x3
+	CMP $1,R14
+	BEQ bits28x4
+	CMP $2,R14
+	BEQ bits28x5
+	CMP $3,R14
+	BEQ bits32x3
+	CMP $4,R14
+	BEQ bits32x4
+bits32x5:
+	ADD $512,R2,R4
+	ADD $1024,R2,R5
+	ADD $1536,R2,R6
+	ADD $2560,R2,R7
+bits32x5row:
+	MOVWU.P 4(R1),R8
+	UBFX $0,R8,$6,R9
+	FMOVD (R2)(R9<<3),F0
+	UBFX $6,R8,$6,R10
+	FMOVD (R4)(R10<<3),F1
+	UBFX $12,R8,$6,R11
+	FMOVD (R5)(R11<<3),F2
+	UBFX $18,R8,$7,R12
+	FMOVD (R6)(R12<<3),F3
+	UBFX $25,R8,$7,R13
+	FMOVD (R7)(R13<<3),F4
+	VADD V1.H4,V0.H4,V0.H4
+	VADD V3.H4,V2.H4,V2.H4
+	VADD V4.H4,V0.H4,V0.H4
+	FINISH
+	BNE bits32x5row
+	RET
+bits28x3:
+	ADD $4096,R2,R4
+	ADD $8192,R2,R5
+bits28x3row:
+	MOVWU.P 4(R1),R8
+	UBFX $0,R8,$9,R9
+	FMOVD (R2)(R9<<3),F0
+	UBFX $9,R8,$9,R10
+	FMOVD (R4)(R10<<3),F1
+	UBFX $18,R8,$10,R11
+	FMOVD (R5)(R11<<3),F2
+	VADD V1.H4,V0.H4,V0.H4
+	FINISH
+	BNE bits28x3row
+	RET
+bits28x4:
+	ADD $1024,R2,R4
+	ADD $2048,R2,R5
+	ADD $3072,R2,R6
+bits28x4row:
+	MOVWU.P 4(R1),R8
+	UBFX $0,R8,$7,R9
+	FMOVD (R2)(R9<<3),F0
+	UBFX $7,R8,$7,R10
+	FMOVD (R4)(R10<<3),F1
+	UBFX $14,R8,$7,R11
+	FMOVD (R5)(R11<<3),F2
+	UBFX $21,R8,$7,R12
+	FMOVD (R6)(R12<<3),F3
+	VADD V1.H4,V0.H4,V0.H4
+	VADD V3.H4,V2.H4,V2.H4
+	FINISH
+	BNE bits28x4row
+	RET
+bits28x5:
+	ADD $256,R2,R4
+	ADD $512,R2,R5
+	ADD $1024,R2,R6
+	ADD $1536,R2,R7
+bits28x5row:
+	MOVWU.P 4(R1),R8
+	UBFX $0,R8,$5,R9
+	FMOVD (R2)(R9<<3),F0
+	UBFX $5,R8,$5,R10
+	FMOVD (R4)(R10<<3),F1
+	UBFX $10,R8,$6,R11
+	FMOVD (R5)(R11<<3),F2
+	UBFX $16,R8,$6,R12
+	FMOVD (R6)(R12<<3),F3
+	UBFX $22,R8,$6,R13
+	FMOVD (R7)(R13<<3),F4
+	VADD V1.H4,V0.H4,V0.H4
+	VADD V3.H4,V2.H4,V2.H4
+	VADD V4.H4,V0.H4,V0.H4
+	FINISH
+	BNE bits28x5row
+	RET
+bits32x3:
+	ADD $8192,R2,R4
+	ADD $24576,R2,R5
+bits32x3row:
+	MOVWU.P 4(R1),R8
+	UBFX $0,R8,$10,R9
+	FMOVD (R2)(R9<<3),F0
+	UBFX $10,R8,$11,R10
+	FMOVD (R4)(R10<<3),F1
+	UBFX $21,R8,$11,R11
+	FMOVD (R5)(R11<<3),F2
+	VADD V1.H4,V0.H4,V0.H4
+	FINISH
+	BNE bits32x3row
+	RET
+bits32x4:
+	ADD $2048,R2,R4
+	ADD $4096,R2,R5
+	ADD $6144,R2,R6
+bits32x4row:
+	MOVWU.P 4(R1),R8
+	UBFX $0,R8,$8,R9
+	FMOVD (R2)(R9<<3),F0
+	UBFX $8,R8,$8,R10
+	FMOVD (R4)(R10<<3),F1
+	UBFX $16,R8,$8,R11
+	FMOVD (R5)(R11<<3),F2
+	UBFX $24,R8,$8,R12
+	FMOVD (R6)(R12<<3),F3
+	VADD V1.H4,V0.H4,V0.H4
+	VADD V3.H4,V2.H4,V2.H4
+	FINISH
+	BNE bits32x4row
+	RET

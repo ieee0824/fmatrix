@@ -1,0 +1,146 @@
+//go:build arm.6 && armprobe && unionprobe && !purego
+
+#include "textflag.h"
+
+// Index into the packed pairs of (0,2),(1,3) int16 sums with LDRD,
+// use SADD16, then sign-extend and undo the within-pair permutation.
+#define FIRST \
+	MOVW R5<<3,R5; WORD $0xe18380d5
+#define MORE \
+	MOVW R5<<3,R5; WORD $0xe18360d5; WORD $0xe6188f16; WORD $0xe6199f17
+#define FINISH \
+	WORD $0xe6bf4078; WORD $0xe6bf5079; MOVW R8->16,R6; MOVW R9->16,R7; \
+	MOVM.IA.W [R4-R7],(R0); SUB.S $1,R14
+
+TEXT ·unionRows(SB),NOSPLIT,$4-20
+	MOVW dst+0(FP),R0
+	MOVW masks+4(FP),R2
+	MOVW table+8(FP),R3
+	MOVW rows+12(FP),R14
+	MOVW id+16(FP),R4
+	CMP $0,R4
+	BEQ bits28x3
+	CMP $1,R4
+	BEQ bits28x4
+	CMP $2,R4
+	BEQ bits28x5
+	CMP $3,R4
+	BEQ bits32x3
+	CMP $4,R4
+	BEQ bits32x4
+bits32x5:
+bits32x5row:
+	MOVW.P 4(R2),R4
+	AND $63,R4,R5
+	FIRST
+	MOVW R4>>6,R5
+	AND $63,R5
+	ADD $64,R5
+	MORE
+	MOVW R4>>12,R5
+	AND $63,R5
+	ADD $128,R5
+	MORE
+	MOVW R4>>18,R5
+	AND $127,R5
+	ADD $192,R5
+	MORE
+	MOVW R4>>25,R5
+	ADD $320,R5
+	MORE
+	FINISH
+	BNE bits32x5row
+	RET
+bits28x3:
+bits28x3row:
+	MOVW.P 4(R2),R4
+	MOVW R4<<23,R5
+	MOVW R5>>23,R5
+	FIRST
+	MOVW R4<<14,R5
+	MOVW R5>>23,R5
+	ADD $512,R5
+	MORE
+	MOVW R4>>18,R5
+	ADD $1024,R5
+	MORE
+	FINISH
+	BNE bits28x3row
+	RET
+bits28x4:
+bits28x4row:
+	MOVW.P 4(R2),R4
+	AND $127,R4,R5
+	FIRST
+	MOVW R4>>7,R5
+	AND $127,R5
+	ADD $128,R5
+	MORE
+	MOVW R4>>14,R5
+	AND $127,R5
+	ADD $256,R5
+	MORE
+	MOVW R4>>21,R5
+	ADD $384,R5
+	MORE
+	FINISH
+	BNE bits28x4row
+	RET
+bits28x5:
+bits28x5row:
+	MOVW.P 4(R2),R4
+	AND $31,R4,R5
+	FIRST
+	MOVW R4>>5,R5
+	AND $31,R5
+	ADD $32,R5
+	MORE
+	MOVW R4>>10,R5
+	AND $63,R5
+	ADD $64,R5
+	MORE
+	MOVW R4>>16,R5
+	AND $63,R5
+	ADD $128,R5
+	MORE
+	MOVW R4>>22,R5
+	ADD $192,R5
+	MORE
+	FINISH
+	BNE bits28x5row
+	RET
+bits32x3:
+bits32x3row:
+	MOVW.P 4(R2),R4
+	MOVW R4<<22,R5
+	MOVW R5>>22,R5
+	FIRST
+	MOVW R4<<11,R5
+	MOVW R5>>21,R5
+	ADD $1024,R5
+	MORE
+	MOVW R4>>21,R5
+	ADD $3072,R5
+	MORE
+	FINISH
+	BNE bits32x3row
+	RET
+bits32x4:
+bits32x4row:
+	MOVW.P 4(R2),R4
+	AND $255,R4,R5
+	FIRST
+	MOVW R4>>8,R5
+	AND $255,R5
+	ADD $256,R5
+	MORE
+	MOVW R4>>16,R5
+	AND $255,R5
+	ADD $512,R5
+	MORE
+	MOVW R4>>24,R5
+	ADD $768,R5
+	MORE
+	FINISH
+	BNE bits32x4row
+	RET
