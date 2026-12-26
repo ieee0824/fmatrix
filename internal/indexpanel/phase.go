@@ -74,16 +74,15 @@ func phaseAt(i int, stream bool) phaseLayout {
 }
 
 func phaseOutside(l, r, a, b, k int) int {
-	if r == 0 {
-		return l
-	}
 	if l == 0 {
-		return (1 << a) - 1 + r
+		return r
 	}
 	t := bits.TrailingZeros32(uint32(l))
 	h := a - t
-	prefix := (h-1)*(1<<(k-1)) - (1 << (h - 1)) + 1
-	return (1 << a) + (1 << b) - 1 + prefix + (l>>(t+1))*((1<<(k-h))-1) + r - 1
+	// The first left point is mandatory. A group at distance h
+	// contains 2^max(k-1,h-1) choices for all the remaining points.
+	prefix := min(h-1, k)*(1<<(k-1)) + max(0, (1<<(h-1))-(1<<k))
+	return (1 << b) + prefix + (l >> (t + 1)) + (r << (h - 1))
 }
 
 func phaseCode(x int, mask uint32, stream bool) uint32 {

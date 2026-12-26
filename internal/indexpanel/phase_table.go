@@ -11,51 +11,64 @@ func phaseGet(w []uint32, i int) int64 {
 	return int64(v<<((i&1^1)<<4)) >> 16
 }
 
-// P starts with a biased rounded half of the two complete central
-// sums. Extending the subset by one point adds exactly that input.
-// Ranks: empty, left-only, right-only, crossing in increasing head span.
-func phaseBuildP(w []uint32, b []int8, p phaseLayout) {
-	t := phaseGet(w, p.d0) + phaseGet(w, p.d1)
-	base := p.outer
-	phasePut(w, base, (t+1)>>1+phaseBias)
-	for j := range p.left {
-		x := phaseInput(b, p.x-p.left+j)
-		for m := range 1 << j {
-			phasePut(w, base+(1<<j)+m, phaseGet(w, base+m)+x)
-		}
-	}
-	r0 := base + (1 << p.left) - 1
-	for j := range p.right {
-		x := phaseInput(b, p.x+p.size+j)
-		phasePut(w, r0+(1<<j), phaseGet(w, base)+x)
-		for m := 1; m < 1<<j; m++ {
-			phasePut(w, r0+(1<<j)+m, phaseGet(w, r0+m)+x)
-		}
-	}
-	next := r0 + (1 << p.right)
-	k := 24 - p.size
-	for h := 1; h < k; h++ {
-		for pattern := range 1 << (h - 1) {
-			// Use the right-only value already in P, plus the left
-			// contribution with its biased empty entry subtracted.
-			l := (2*pattern + 1) << (p.left - h)
-			delta := phaseGet(w, base+l) - phaseGet(w, base)
-			for r := 1; r < 1<<(k-h); r++ {
-				phasePut(w, next, phaseGet(w, r0+r)+delta)
-				next++
-			}
-		}
+// Two adjacent 48-bit entries fill three words. A whole pair can be
+// written without reading or masking the beginning of a neighboring entry.
+func phasePair(out *[3]uint32, a, b uint64) {
+	out[0] = uint32(a)
+	out[1] = uint32(a>>32)&65535 | uint32(b)<<16
+	out[2] = uint32(b >> 16)
+}
+
+func phaseDouble(w []uint32, base, n int, delta uint64) {
+	// base and n are even, and every source pair precedes all outputs.
+	start, size := 3*(base/2), 3*(n/2)
+	src, dst := w[start:start+size], w[start+size:start+2*size]
+	for j := 0; j < size; j += 3 {
+		pair := (*[3]uint32)(src[j:])
+		lo, mid, hi := pair[0], pair[1], pair[2]
+		// All additions take place modulo 2^48. Bits shifted into the
+		// upper sixteen places of a cannot affect the stored result.
+		a := uint64(lo) | uint64(mid)<<32
+		b := uint64(mid>>16) | uint64(hi)<<16
+		phasePair((*[3]uint32)(dst[j:]), a+delta, b+delta)
 	}
 }
 
-func phasePut(w []uint32, i int, x int64) {
-	at := i + i/2
-	if i&1 == 0 {
-		w[at] = uint32(x)
-		w[at+1] = w[at+1]&0xffff0000 | uint32(uint16(x>>32))
-	} else {
-		w[at] = w[at]&0xffff | uint32(x)<<16
-		w[at+1] = uint32(x >> 16)
+// Generate the powerset of two successive ranges, in mask order. Every
+// range pair has at least one bit, so even the first two entries are a
+// complete pair. Centers replace each selected input by -2 times itself.
+func phaseGroup(w []uint32, b []int8, base int, seed int64,
+	left, nleft, right, nright int, center bool) int {
+	n := 1
+	for i := 0; i < nleft+nright; i++ {
+		pos := left + i
+		if i >= nleft {
+			pos = right + i - nleft
+		}
+		x := phaseInput(b, pos)
+		if center {
+			x = -2 * x
+		}
+		if i == 0 {
+			phasePair((*[3]uint32)(w[3*(base/2):]), uint64(seed), uint64(seed+x))
+		} else {
+			phaseDouble(w, base, n, uint64(x))
+		}
+		n *= 2
+	}
+	return n
+}
+
+// P starts with a biased rounded half of the two central sums. P
+// contains the right-only group, then one group per first left point.
+func phaseBuildP(w []uint32, b []int8, p phaseLayout) {
+	t := phaseGet(w, p.d0) + phaseGet(w, p.d1)
+	seed := (t+1)>>1 + phaseBias
+	at := p.outer
+	at += phaseGroup(w, b, at, seed, 0, 0, p.x+p.size, p.right, false)
+	for h := 1; h <= p.left; h++ {
+		v := seed + phaseInput(b, p.x-h)
+		at += phaseGroup(w, b, at, v, p.x-h+1, h-1, p.x+p.size, max(0, 24-p.size-h), false)
 	}
 }
 
@@ -74,12 +87,5 @@ func phaseBuildD(w []uint32, b []int8, i int, stream bool) {
 	for j := 1; j < width; j++ {
 		t += phaseInput(b, pos+j)
 	}
-	phasePut(w, base, t)
-	for j := 0; j < width-1; j++ {
-		t = 2 * phaseInput(b, pos+j)
-		n := 1 << j
-		for k := range n {
-			phasePut(w, base+n+k, phaseGet(w, base+k)-t)
-		}
-	}
+	phaseGroup(w, b, base, t, pos, width-1, 0, 0, true)
 }

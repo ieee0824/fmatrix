@@ -13,18 +13,18 @@ func TestPhaseStorage(t *testing.T) {
 		w := make([]uint32, n*3/2)
 		want := make([]int64, n)
 		for i := range n {
-			// Write odd entries first, and test sign extension and truncation.
-			j := i ^ 1
-			x := int64(j+1) * 0x123456789abc
+			x := int64(i+1) * 0x123456789abc
 			if i < 4 {
 				x = []int64{-1 << 47, 1<<47 - 1, -1, 0}[i]
 			}
-			phasePut(w, j, x)
-			want[j] = x << 16 >> 16
-			for _, k := range []int{j, j ^ 1} {
-				if got := phaseGet(w, k); got != want[k] {
-					t.Fatal(n, j, k, got, want[k])
-				}
+			want[i] = x
+		}
+		for i := 0; i < n; i += 2 {
+			phasePair((*[3]uint32)(w[3*i/2:]), uint64(want[i]), uint64(want[i+1]))
+		}
+		for i, x := range want {
+			if got := phaseGet(w, i); got != x<<16>>16 {
+				t.Fatal(n, i, got, x)
 			}
 		}
 	}
