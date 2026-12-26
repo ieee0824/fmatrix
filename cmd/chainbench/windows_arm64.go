@@ -8,6 +8,9 @@ import (
 )
 
 func windowTrials(p *problem, dst []int32, cols []byte, dense func() method4.Plan, add func(string, method4.Plan, error), mode string) []trial {
+	if mode == "row-width" || mode == "row-width-pack" {
+		return widthTrials(p, dst, cols, dense, add, mode == "row-width-pack")
+	}
 	if mode == "row-verified" || mode == "row-verified-pack" {
 		return verifiedTrials(p, dst, cols, dense, add, mode == "row-verified-pack")
 	}

@@ -55,7 +55,7 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 	}
 	switch mode {
 	case "row-windows", "row-window-pack", "row-rivals", "row-rival-pack", "row-offsets", "row-offset-pack", "row-used", "row-used-pack",
-		"row-phases", "row-phase-pack", "row-union", "row-union-pack", "row-few", "row-few-pack", "row-pivot", "row-pivot-pack", "row-bitstream", "row-bitstream-pack", "row-gpr", "row-wrap", "row-rounded", "row-rounded-pack", "row-projection", "row-projection-pack", "row-holes", "row-holes-pack", "row-verified", "row-verified-pack":
+		"row-phases", "row-phase-pack", "row-union", "row-union-pack", "row-few", "row-few-pack", "row-pivot", "row-pivot-pack", "row-bitstream", "row-bitstream-pack", "row-gpr", "row-wrap", "row-rounded", "row-rounded-pack", "row-projection", "row-projection-pack", "row-holes", "row-holes-pack", "row-verified", "row-verified-pack", "row-width", "row-width-pack":
 		return windowTrials(p, dst, cols, dense, add, mode)
 	case "row-triples", "row-triple-pack", "row-triple-parts", "row-split", "row-split-pack":
 		return tripleTrials(p, dst, cols, dense, add, mode)
