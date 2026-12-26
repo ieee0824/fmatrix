@@ -16,9 +16,11 @@ import row_joint
 import row_code16
 import row_suffix
 import row_blockfix
+import row_coltree
 import scan_common
 
 STUDIES = {
+    "coltree": (row_coltree, row_coltree.PRIMARY),
     "blockfix": (row_blockfix, row_blockfix.PRIMARY),
     "suffix": (row_suffix, row_suffix.PRIMARY),
     "code16": (row_code16, row_code16.PRIMARY),
@@ -49,6 +51,13 @@ STUDIES = {
 def strata(key, r):
     yield "all", "all"
     yield "rows", r["m"]
+    if key == "coltree":
+        yield "style", r["suite"]
+        yield "source", "synthetic" if int(r["seed"]) else "public"
+        for method in ("mean2", "mean3", "rescue3", "union3", "blocks3"):
+            yield method+"-fit", "admitted" if int(r[method]) else "fallback"
+        yield "rescue-route", ("fallback", "mean", "radius", "star")[int(r["rescue3"])]
+        return
     if key in ("suffix", "blockfix"):
         yield "style", r["suite"]
         m, p = int(r["m"]), int(r["patches"])

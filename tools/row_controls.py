@@ -14,6 +14,7 @@ from row_order import output
 import scan_common
 
 CONTROLS = {
+    "coltree": "dense ones-or-csr direct panel-byte lut4 lut8",
     "blockfix": "slots wide5 nine16 nine24 gap16 gap24",
     "lineage": "dense direct8 panel-byte panel-four three few sparse3 sparsefew bytes3 bytesfew",
     "joint": "dense direct16 quota5 quota6 local6 circle match-one natural",
