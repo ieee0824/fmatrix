@@ -1,0 +1,58 @@
+//go:build !armprobe && !purego
+
+#include "textflag.h"
+
+#define FIRST_FOUR \
+	MOVWU.P 4(R1),R8; \
+	UBFX $0,R8,$8,R9; UBFX $8,R8,$8,R10; \
+	UBFX $16,R8,$8,R11; UBFX $24,R8,$8,R12; \
+	FMOVD (R2)(R9<<3),F0; FMOVD (R2)(R10<<3),F1; \
+	FMOVD (R2)(R11<<3),F2; FMOVD (R2)(R12<<3),F3
+#define FOUR \
+	VADD V1.H4,V0.H4,V0.H4; VADD V3.H4,V2.H4,V2.H4; \
+	VADD V2.H4,V0.H4,V0.H4
+#define END \
+	VSXTL V0.H4,V0.S4; VST1.P [V0.S4],16(R0); SUBS $1,R3
+
+TEXT ·skipRows(SB),NOSPLIT,$0-48
+	MOVD dst+0(FP),R0
+	MOVD data+8(FP),R1
+	MOVD w+16(FP),R2
+	MOVD rows+24(FP),R3
+	MOVD count+32(FP),R4
+	FMOVD seed+40(FP),F7
+	CMP $4,R4
+	BEQ skip4
+	CMP $5,R4
+	BEQ skip5
+skip6:
+	FIRST_FOUR
+	MOVHU.P 2(R1),R8
+	UBFX $0,R8,$8,R13
+	UBFX $8,R8,$8,R14
+	FMOVD (R2)(R13<<3),F4
+	FMOVD (R2)(R14<<3),F5
+	VADD V7.H4,V4.H4,V4.H4
+	VADD V5.H4,V4.H4,V4.H4
+	FOUR
+	VADD V4.H4,V0.H4,V0.H4
+	END
+	BNE skip6
+	RET
+skip5:
+	FIRST_FOUR
+	MOVBU.P 1(R1),R13
+	FMOVD (R2)(R13<<3),F4
+	VADD V7.H4,V4.H4,V4.H4
+	FOUR
+	VADD V4.H4,V0.H4,V0.H4
+	END
+	BNE skip5
+	RET
+skip4:
+	FIRST_FOUR
+	FOUR
+	VADD V7.H4,V0.H4,V0.H4
+	END
+	BNE skip4
+	RET
