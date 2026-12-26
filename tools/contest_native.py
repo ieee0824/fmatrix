@@ -48,6 +48,7 @@ import row_fresh
 import row_phases
 import row_union
 import row_few
+import row_pivot
 import row_split
 import row_grid
 import row_aligned
@@ -109,7 +110,8 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-fresh": 214748390801, "row-fresh-pack": 214748391201,
                        "row-phases": 214748391601, "row-phase-pack": 214748392001,
                        "row-union": 214748392401, "row-union-pack": 214748392801,
-                       "row-few": 214748393201, "row-few-pack": 214748393601}
+                       "row-few": 214748393201, "row-few-pack": 214748393601,
+                       "row-pivot": 214748394001, "row-pivot-pack": 214748394401}
 HOLDOUT = {"row-holdout": row_holdout, "row-bands": row_bands, "row-bands-pack": row_bands.Pack(),
            "row-fragments": row_fragments, "row-fragments-pack": row_fragments.Pack(),
            "row-intervals": row_intervals, "row-interval-pack": row_intervals.Pack(),
@@ -127,6 +129,7 @@ ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-
               "row-phases": row_phases, "row-phase-pack": row_phases.Pack(),
               "row-union": row_union, "row-union-pack": row_union.Pack(),
               "row-few": row_few, "row-few-pack": row_few.Pack(),
+              "row-pivot": row_pivot, "row-pivot-pack": row_pivot.Pack(),
               "row-interval-grid": row_intervals, "row-shape-grid": row_shapes,
               "row-dual": row_transfer.Dual(), "row-transfer": row_transfer, "row-circle-ten": row_circle_ten,
               "row-circle": row_circle, "row-quota": row_quota, "row-series": row_series, "row-locality": row_locality,
@@ -143,6 +146,7 @@ ROW_COHORT = {**dict.fromkeys(HOLDOUT, "all15"), "row-quartet": "all15",
               "row-phases": "all40", "row-phase-pack": "all40",
               "row-union": "all36", "row-union-pack": "all36",
               "row-few": "all6", "row-few-pack": "all6",
+              "row-pivot": "all36", "row-pivot-pack": "all36",
               "row-dual": "all15", "row-transfer": "all15", "row-circle-ten": "all15",
               "row-circle": "all15", "row-public": "all24", "row-groups": "all15", "row-compact": "all19",
               "row-spread": "all19", "row-match": "all15", "row-quota": "all15",
@@ -222,6 +226,8 @@ def comparisons(mode, native=True):
 
 
 def archive(mode, write=False):
+    if mode in ("row-pivot", "row-pivot-pack"):
+        return row_pivot.archive(write)
     if mode in ("row-few", "row-few-pack"):
         return row_few.archive(write)
     if mode in ("row-union", "row-union-pack"):
@@ -406,7 +412,7 @@ def validate(job, rows, r, plans=None, mode="contest"):
             "row-compact", "row-spread", "row-match", "row-quota", "row-bands-pack", "row-band-build",
             "row-fragments-pack", "row-interval-pack", "row-shape-pack", "row-triple-pack", "row-window-pack",
             "row-rival-pack", "row-split-pack", "row-offset-pack", "row-used-pack", "row-fresh-pack",
-            "row-phase-pack", "row-union-pack", "row-few-pack") else 0
+            "row-phase-pack", "row-union-pack", "row-few-pack", "row-pivot-pack") else 0
         products = 1
         if mode in HORIZONS:
             cap, products = HORIZONS[mode].meta(row["method"], r)

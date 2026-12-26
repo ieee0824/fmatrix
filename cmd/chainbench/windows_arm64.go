@@ -26,12 +26,20 @@ func windowTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 		{name: "radius", build: func() method4.Plan { return checked(indexpanel.PackRadiusVector(cols, m, k, 16)) }},
 		{name: "shape4", build: func() method4.Plan { return checked(indexpanel.PackShapes(cols, m, k, 16)) }},
 	}
+	pivot := mode == "row-pivot" || mode == "row-pivot-pack"
 	few := mode == "row-few" || mode == "row-few-pack"
-	if mode == "row-union" || mode == "row-union-pack" || few {
+	if mode == "row-union" || mode == "row-union-pack" || few || pivot {
 		specs = selectPlans(specs, "shape4")
 		specs = append(specs, seriesPlan{name: "slimdense", build: func() method4.Plan { return checked(indexpanel.PackUnionDense(cols, m, k, 16)) }})
 		for i, name := range []string{"union3", "union4", "union5"} {
 			specs = append(specs, seriesPlan{name: name, build: func() method4.Plan { return checked(indexpanel.PackUnion(cols, m, k, 16, 3+i)) }})
+		}
+		if pivot {
+			for i, name := range []string{"pivot3", "pivot4", "pivot5", "digits3", "digits4", "digits5", "half3", "half4", "half5"} {
+				specs = append(specs, seriesPlan{name: name, build: func() method4.Plan {
+					return checked(indexpanel.PackPivot(cols, m, k, 16, 3+i%3, indexpanel.PivotMode(i/3)))
+				}})
+			}
 		}
 		if few {
 			specs = append(specs,
@@ -44,7 +52,7 @@ func windowTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 				specs = append(specs, seriesPlan{name: name, build: func() method4.Plan { return checked(indexpanel.PackFewPhases(cols, m, k, 16, 1+3*i)) }})
 			}
 		}
-		if mode == "row-union-pack" || mode == "row-few-pack" {
+		if mode == "row-union-pack" || mode == "row-few-pack" || mode == "row-pivot-pack" {
 			return setupBandTrials(p, dst, specs)
 		}
 		add("dense", dense(), nil)

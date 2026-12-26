@@ -25,6 +25,7 @@ import row_fresh
 import row_phases
 import row_union
 import row_few
+import row_pivot
 import row_split
 import row_compact
 import row_compact_arm
@@ -54,6 +55,8 @@ METRICS = ("read", "write", "work")
 
 def shape(method, items):
     m = int(items[1]["m"])
+    if method in row_pivot.NEW:
+        return (*row_pivot.costs(items[1])[method], 0, 0, 0)
     if "live" in items[1] and method in row_union.NAMES:
         return (*row_union.costs(items[1], arm=True)[method], 0, 0, 0)
     if "live" in items[1] and method in (*row_few.PREVIOUS, *row_few.NEW):
@@ -133,7 +136,7 @@ def measure(jobs, names):
                                            row_rivals.ARM: "rival", row_split.ARM: "split",
                                            row_offsets.ARM: "offset", row_used.ARM: "used",
                                            row_phases.ARM: "phase", row_union.ARM: "union",
-                                           row_few.ARM: "few"}.get(names))
+                                           row_few.ARM: "few", row_pivot.ARM: "pivot"}.get(names))
     exe = out/"readcache"
     subprocess.run(["go", "build", "-o", exe, "./cmd/readcache"], cwd=probe.ROOT, check=True)
     counts, full, samples = {}, {}, []
@@ -150,13 +153,15 @@ def measure(jobs, names):
             require(fixed("quota6") == fixed("local6"), "not the same addresses")
         def pair_loads(m):
             return array("I", (x for x in full[m][name] if 0x0e000000//32 <= x < 0x10000000//32))
-        if names in (row_union.ARM, row_few.ARM):
+        if names in (row_union.ARM, row_few.ARM, row_pivot.ARM):
             info = jobs[name][1]
             m = int(info["m"])
             require(len(pair_loads("shape4")) == 8*m, "shape work reads")
             for method in names[1:-2]:
                 if method in row_union.NEW:
                     init, scan = row_union.guest_reads(method, info)
+                elif method in row_pivot.NEW:
+                    init, scan = row_pivot.guest_reads(method, info)
                 elif method in row_few.NEW:
                     init, scan = int(info[method+"_init"]), 24
                 elif method == "active6":
@@ -337,6 +342,8 @@ def reports(jobs, counts, rows, names):
         comparisons = row_union.PAIRS
     if names == row_few.ARM:
         comparisons = row_few.PAIRS
+    if names == row_pivot.ARM:
+        comparisons = row_pivot.PAIRS
     if names == row_windows.ARM:
         comparisons = [(a, b) for i, a in enumerate(names) if a in row_windows.NEW
                        for b in (*names[:i], "direct16", "dense")]
@@ -366,6 +373,8 @@ def reports(jobs, counts, rows, names):
             if method in row_used.NEW:
                 _, extra, q = row_used.reads(method, items[1])
                 scan_size = 8*q
+            if method in row_pivot.NEW:
+                extra, scan_size = row_pivot.guest_reads(method, items[1])
             if method in row_few.NEW:
                 extra, scan_size = int(items[1][method+"_init"]), 24
             if method in row_union.NEW:
@@ -423,6 +432,7 @@ def main():
                          help="local triples, seven and eight loads, on --fragments")
     group = ap.add_mutually_exclusive_group()
     group.add_argument("--fresh", action="store_true", help="new local supports and paired arc boundaries")
+    group.add_argument("--pivot", action="store_true", help="fixed row degree and signed complement sharing")
     group.add_argument("--few", action="store_true", help="eight-position blocks and union controls")
     group.add_argument("--union", action="store_true", help="active column and permutation controls")
     group.add_argument("--phases", action="store_true", help="signed half tables, 6 KiB and label projections")
@@ -441,7 +451,9 @@ def main():
     group.add_argument("--ten", action="store_true", help="six-pair compression including the joint rank")
     group.add_argument("--order", action="store_true", help="the two 11-byte forms and their 12-byte control")
     args = ap.parse_args()
-    if args.few:
+    if args.pivot:
+        names, folder = row_pivot.ARM, row_pivot.ROOT
+    elif args.few:
         names, folder = row_few.ARM, row_few.ROOT
     elif args.union:
         names, folder = row_union.ARM, row_union.ROOT
@@ -499,7 +511,7 @@ def main():
         names, folder = TRIPLES, row_triples.ROOT
     counters = folder/"armv6.csv"
     raw_path = folder/"replay.csv.gz"
-    if args.few or args.union:
+    if args.few or args.union or args.pivot:
         archive = row_few.archive if args.few else row_union.archive
         jobs = {name: (None, r) for name, r in archive(not args.offline).items()
                 if int(r["m"]) in row_union.SIZES[:4]}
