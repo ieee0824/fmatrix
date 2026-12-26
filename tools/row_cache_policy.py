@@ -20,12 +20,15 @@ import row_order
 ROOT = local.FOLDER/"policy"
 NAMES = ("quota6", "local6", "eleven", "direct16", "quota5")
 ORDER = ("order11", "local6", "eleven")
+NESTED = ("local6", "seven", "seven11", "eight", "eight11")
 MODES = {"write-lru": 1, "read-lru": 1, "round-victim": 4, "round-fill": 4, "random": 8}
 METRICS = ("read", "write", "work")
 
 
 def shape(method, items):
     m = int(items[1]["m"])
+    if method in NESTED[1:]:
+        return (11 if method.endswith("11") else 12)*m, (21336 if method.startswith("seven") else 65024), 0, 0, 0
     left = {"quota6": 12*m, "local6": 12*m, "eleven": 11*m+1320, "direct16": 16*m, "quota5": 12*m, "order11": 11*m}
     return left[method], {"direct16": 0, "quota5": 8856}.get(method, 12600), 0, 0, 0
 
@@ -55,7 +58,7 @@ def boot(out, markers, jobs, method, reverse, names):
 
 
 def measure(jobs, names):
-    out, markers = probe.build(policy=True, order="order11" in names)
+    out, markers = probe.build(policy=True, order="order11" in names, nested="seven" in names)
     exe = out/"readcache"
     subprocess.run(["go", "build", "-o", exe, "./cmd/readcache"], cwd=probe.ROOT, check=True)
     counts, full, samples = {}, {}, []
@@ -73,6 +76,12 @@ def measure(jobs, names):
         # The two plans select exactly the same six pairs per row.
         def pair_loads(m):
             return array("I", (x for x in full[m][name] if 0x0e000000//32 <= x < 0x10000000//32))
+        if "seven" in names:
+            for method, depth in (("seven", 7), ("eight", 8)):
+                lines = pair_loads(method)
+                require(lines == pair_loads(method+"11") and len(lines) == depth*int(jobs[name][1]["m"]),
+                        "row packing changed pair loads")
+            continue
         original = pair_loads("local6")
         require(original == pair_loads("eleven"), "pair stream changed")
         if "order11" in names:
@@ -100,6 +109,8 @@ def reports(jobs, counts, rows, names):
     comparisons = ([("order11", "local6"), ("order11", "eleven"), ("eleven", "local6")]
                    if "order11" in names else [("local6", "quota6"), ("eleven", "local6"),
                                                ("local6", "direct16"), ("quota5", "direct16")])
+    if "seven" in names:
+        comparisons = [(a, b) for i, a in enumerate(names) for b in names[:i]]
     require(len(counts) == 2*len(jobs)*len(names), "ARM roster")
     require(len(rows) == len(jobs)*len(names)*sum(MODES.values())*128, "replay roster")
     data = {(r["case"], r["method"], r["policy"], int(r["seed"]), int(r["shift"])):
@@ -115,7 +126,9 @@ def reports(jobs, counts, rows, names):
             require(int(prep["allocated_B"]) >= left and int(r["allocated_B"]) == 0, "wrong allocation")
             require(tuple(int(r[k]) for k in ("left_B", "work_B", "dst_read_B", "dst_write_B",
                                                 "work_read_B")) == (left, work, 0, 16*m,
-                                                {"direct16": 0, "quota5": 40}.get(method, 48)*m), "shape")
+                                                {"direct16": 0, "quota5": 40,
+                                                 "seven": 56, "seven11": 56,
+                                                 "eight": 64, "eight11": 64}.get(method, 48)*m), "shape")
             require(data[name, method, "write-lru", 0, 0] ==
                     tuple(int(r[k]) for k in ("l1_rmiss", "l1_wmiss", "work_rmiss")), "plugin replay")
         if "quota6" in names:
@@ -144,10 +157,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--offline", action="store_true")
     ap.add_argument("--check", action="store_true")
-    ap.add_argument("--order", action="store_true", help="the two 11-byte forms and their 12-byte control")
+    group = ap.add_mutually_exclusive_group()
+    group.add_argument("--nested", action="store_true", help="seven, eight, both widths and the six-pair control")
+    group.add_argument("--order", action="store_true", help="the two 11-byte forms and their 12-byte control")
     args = ap.parse_args()
-    names = ORDER if args.order else NAMES
-    folder = ROOT/"order" if args.order else ROOT
+    names = NESTED if args.nested else ORDER if args.order else NAMES
+    folder = local.FOLDER.parent/"nested" if args.nested else ROOT/"order" if args.order else ROOT
     counters = folder/"armv6.csv"
     raw_path = folder/"replay.csv.gz"
     jobs = local.cases(not args.offline)
