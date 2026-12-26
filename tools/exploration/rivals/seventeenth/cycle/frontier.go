@@ -197,8 +197,10 @@ func (p *problem) extend(k key, x path, u key, b branch) (path, bool) {
 	p.tried++
 	r := p.target.red
 	n := p.target.size()
-	radius := min(x.length, n-k.size()+1)
 	old := (len(x.scores) - 1) / 2
+	// The fixed-length search can discard impossible heights early.
+	// No retained predecessor can move more than one unit.
+	radius := min(x.length, n-k.size()+1, old+1)
 	out := path{length: x.length + 1, largest: x.largest, scores: make([][]int, 2*radius+1)}
 	count := min(r, k.size()) + 1
 	for hi := range out.scores {
@@ -284,19 +286,33 @@ func main() {
 	lo := flag.Int("lo", 3, "first occupied count")
 	hi := flag.Int("hi", 7, "last occupied count")
 	extra := flag.Int("extra", 0, "n = 3r + extra")
+	circumference := flag.Int("length", 0, "fix the unique cycle length")
+	floor := flag.Int("minimum", 0, "smallest red count searched, enables induction")
 	flag.Parse()
+	if *floor != 0 && (*floor < 2 || *lo < *floor || *extra != 0 || *circumference < 3) {
+		panic("bad induction domain")
+	}
 	for r := *lo; r <= *hi; r++ {
 		p := problem{target: key{r, 2*r + *extra}, threshold: 2*r - 2}
-		if r < 2 || r > 64 || p.target.blue < r || p.target.size() > 256 {
+		if r < 2 || r > 84 || p.target.blue < r || p.target.size() > 256 {
 			panic("unsupported range")
 		}
-		got, d := p.solve()
+		var got path
+		var d int
+		if *circumference == 0 {
+			got, d = p.solve()
+		} else {
+			got, d = p.limited(*circumference, *floor)
+		}
 		if d < 0 {
 			got.how = "-"
 		}
+		if *circumference > 0 {
+			fmt.Printf("request=%d minimum=%d ", *circumference, *floor)
+		}
 		fmt.Printf("r=%d n=%d threshold=%d feasible=%t steps=%d tries=%d bound=%d dominated=%d cycle=%d %s\n",
 			r, p.target.size(), p.threshold, d >= 0, d, p.tried, p.cut, p.discarded, got.length, got.how)
-		if *extra == 0 && r >= 3 && r <= 5 && d < 0 {
+		if *circumference == 0 && *extra == 0 && r >= 3 && r <= 5 && d < 0 {
 			panic("missing cycle")
 		}
 	}

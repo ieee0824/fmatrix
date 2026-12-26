@@ -87,6 +87,7 @@ func TestAllSmallGraphs(t *testing.T) {
 		pairs := n * (n - 1) / 2
 		for r := 2; r <= n/2; r++ {
 			best := n * n
+			fixed := map[int]int{}
 			g := make([]int, n)
 			// All simple graphs with n edges, skipping disconnected ones.
 			for mask := 0; mask < 1<<pairs; mask++ {
@@ -107,10 +108,33 @@ func TestAllSmallGraphs(t *testing.T) {
 				d := distance(g, (1<<r)-1)
 				if d >= 0 {
 					best = min(best, d)
+					length := coreSize(g)
+					if fixed[length] == 0 || fixed[length] > d {
+						fixed[length] = d
+					}
 				}
 			}
 			if best == n*n || solveAndCheck(t, n, r, best-1) || !solveAndCheck(t, n, r, best) {
 				t.Fatal(n, r, best)
+			}
+			for length := 3; length <= n; length++ {
+				val := fixed[length]
+				if val == 0 {
+					t.Fatal(length)
+				}
+				for threshold := val - 1; threshold <= val; threshold++ {
+					p := problem{target: key{r, n - r}, threshold: threshold}
+					witness, got := p.limited(length, 0)
+					if (got >= 0) != (threshold == val) {
+						t.Fatal(n, r, length, threshold, val, got)
+					}
+					if got >= 0 {
+						g, a, loop := materialize(witness.how)
+						if len(loop) != length || distance(g, a) != got || got != val {
+							t.Fatal("fixed", n, r, witness)
+						}
+					}
+				}
 			}
 			t.Log(n, r, best)
 		}
