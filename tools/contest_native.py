@@ -37,6 +37,7 @@ import row_holdout
 import row_bands
 import row_fragments
 import row_grid
+import row_aligned
 import row_quota
 import row_series
 import row_locality
@@ -82,11 +83,12 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-bands": 214748379201, "row-bands-pack": 214748379601,
                        "row-band-fast": 214748380001, "row-band-build": 214748380401,
                        "row-fragments": 214748380801, "row-fragments-pack": 214748381201,
-                       "row-grid": 214748381601, "row-part-series": 214748382001}
+                       "row-grid": 214748381601, "row-part-series": 214748382001,
+                       "row-aligned": 214748382401}
 HOLDOUT = {"row-holdout": row_holdout, "row-bands": row_bands, "row-bands-pack": row_bands.Pack(),
            "row-fragments": row_fragments, "row-fragments-pack": row_fragments.Pack(),
            "row-band-fast": row_bands.Fast(False), "row-band-build": row_bands.Fast(True)}
-ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-quartet": row_four_lookup,
+ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-quartet": row_four_lookup,
               "row-dual": row_transfer.Dual(), "row-transfer": row_transfer, "row-circle-ten": row_circle_ten,
               "row-circle": row_circle, "row-quota": row_quota, "row-series": row_series, "row-locality": row_locality,
               "row-eleven": row_eleven, "row-nested": row_nested, "row-ten": row_ten, "row-adjacent": row_adjacent,
@@ -98,7 +100,8 @@ ROW_COHORT = {**dict.fromkeys(HOLDOUT, "all15"), "row-quartet": "all15",
               "row-spread": "all19", "row-match": "all15", "row-quota": "all15",
               "row-series": "all2", "row-locality": "all15", "row-eleven": "all15", "row-pack": "all2", "row-24": "all2",
               "row-nested": "all15", "row-ten": "all15", "row-adjacent": "all15",
-              **dict.fromkeys(HORIZONS, "all2"), "row-part-series": "all3", "row-grid": "all24"}
+              **dict.fromkeys(HORIZONS, "all2"), "row-part-series": "all3", "row-grid": "all24",
+              "row-aligned": "all48"}
 ROW_MODES = ("row-order", "row-shared", *ROW_COHORT)
 DIRECT = {"raw": rc, "joint": jc, "scale": sg, "cut": cc, "share": sh, "price": pr, "offers": oc, "bag": bg,
           "mixbag": mb, "guard": gd, "cursor": cu}
@@ -171,6 +174,8 @@ def comparisons(mode, native=True):
 
 
 def archive(mode, write=False):
+    if mode == "row-aligned":
+        return row_aligned.archive(write)
     if mode == "row-grid":
         return row_grid.archive(write)
     if mode == "row-part-series":
@@ -283,9 +288,14 @@ def directory(mode):
             "row-compact": row_compact.FIXTURES, "row-spread": row_compact.FIXTURES}.get(mode, cm.FIXTURES)
 
 
+def program_mode(mode):
+    # The paired control uses the exact same executable, methods and raw label.
+    return "row-grid" if mode == "row-aligned" else mode
+
+
 def command(program, name, mode):
     source = directory(mode)
-    cmd = [program, "-mode", mode, "-input", source/(name+".pmm1")]
+    cmd = [program, "-mode", program_mode(mode), "-input", source/(name+".pmm1")]
     if mode == "row-public":
         cmd += ["-rowplans", source/(name+".json")]
     if mode == "row-shared":
@@ -303,7 +313,7 @@ def preflight(program, mode="contest"):
         factor_inputs.check(raw, r)
         text = subprocess.check_output(command(program, name, mode)+["-check"], text=True)
         header, *detail = text.splitlines()
-        require(header.split() == [name, mode, str(r["m"]), str(r["k"]), "4",
+        require(header.split() == [name, program_mode(mode), str(r["m"]), str(r["k"]), "4",
                                    str(len(methods)), r["inputs"], r["answer"]], "incorrect product")
         plan = {}
         for label, line in zip(methods, detail, strict=True):
@@ -338,7 +348,7 @@ def validate(job, rows, r, plans=None, mode="contest"):
             cap = row_series.cap(row["method"], r)
             products = int(row["method"].rsplit("-", 1)[1])
         require(list(row) == HEADER and all(row.values()) and row["case"] == name and
-                row["mode"] == mode and row["goarch"] == "arm64" and
+                row["mode"] == program_mode(mode) and row["goarch"] == "arm64" and
                 int(row["order_seed"]) == job["order_seed"] and row["products"] == str(products) and
                 row["cap"] == str(cap) and (not cap or int(row["reps"]) <= cap) and
                 row["groups"] == "0" and row["method"] in methods and
