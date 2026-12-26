@@ -54,6 +54,8 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 		return q
 	}
 	switch mode {
+	case "row-triples", "row-triple-pack", "row-triple-parts":
+		return tripleTrials(p, dst, cols, dense, add, mode)
 	case "row-intervals", "row-interval-grid", "row-interval-pack", "row-shapes", "row-shape-grid", "row-shape-pack":
 		return intervalTrials(p, dst, cols, dense, add, mode)
 	case "row-series", "row-locality", "row-adj-short", "row-adj-gap", "row-adj-nine", "row-adj-long", "row-adj-pack", "row-circle-pack", "row-circle-series", "row-circle-ten-pack", "row-quartet-pack", "row-lookup-pack", "row-lookup-series", "row-part-series":

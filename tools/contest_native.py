@@ -38,6 +38,7 @@ import row_bands
 import row_fragments
 import row_intervals
 import row_shapes
+import row_triples
 import row_grid
 import row_aligned
 import row_quota
@@ -88,11 +89,13 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-grid": 214748381601, "row-part-series": 214748382001,
                        "row-aligned": 214748382401, "row-intervals": 214748382801,
                        "row-interval-grid": 214748383201, "row-interval-pack": 214748383601,
-                       "row-shapes": 214748384001, "row-shape-grid": 214748384401, "row-shape-pack": 214748384801}
+                       "row-shapes": 214748384001, "row-shape-grid": 214748384401, "row-shape-pack": 214748384801,
+                       "row-triples": 214748385201, "row-triple-pack": 214748385601, "row-triple-parts": 214748386001}
 HOLDOUT = {"row-holdout": row_holdout, "row-bands": row_bands, "row-bands-pack": row_bands.Pack(),
            "row-fragments": row_fragments, "row-fragments-pack": row_fragments.Pack(),
            "row-intervals": row_intervals, "row-interval-pack": row_intervals.Pack(),
            "row-shapes": row_shapes, "row-shape-pack": row_shapes.Pack(),
+           "row-triples": row_triples, "row-triple-pack": row_triples.Pack(), "row-triple-parts": row_triples.Parts(),
            "row-band-fast": row_bands.Fast(False), "row-band-build": row_bands.Fast(True)}
 ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-quartet": row_four_lookup,
               "row-interval-grid": row_intervals, "row-shape-grid": row_shapes,
@@ -347,7 +350,7 @@ def validate(job, rows, r, plans=None, mode="contest"):
     for row in rows:
         cap = row_compact.cap(row["method"], r) if mode in (
             "row-compact", "row-spread", "row-match", "row-quota", "row-bands-pack", "row-band-build",
-            "row-fragments-pack", "row-interval-pack", "row-shape-pack") else 0
+            "row-fragments-pack", "row-interval-pack", "row-shape-pack", "row-triple-pack") else 0
         products = 1
         if mode in HORIZONS:
             cap, products = HORIZONS[mode].meta(row["method"], r)
