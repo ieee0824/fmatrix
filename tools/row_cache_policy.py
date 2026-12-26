@@ -27,6 +27,7 @@ import row_union
 import row_few
 import row_pivot
 import row_bitstream
+import row_holes
 import row_split
 import row_compact
 import row_compact_arm
@@ -56,6 +57,8 @@ METRICS = ("read", "write", "work")
 
 def shape(method, items):
     m = int(items[1]["m"])
+    if "distinct" in items[1] and method in row_holes.ARM and "live" in items[1]:
+        return (*row_holes.costs(items[1], arm=True)[method], 0, 0, 0)
     if method in row_bitstream.NEW:
         return (*row_bitstream.footprint(items[1], method), 0, 0, 0)
     if method in row_pivot.NEW:
@@ -140,7 +143,7 @@ def measure(jobs, names):
                                            row_offsets.ARM: "offset", row_used.ARM: "used",
                                            row_phases.ARM: "phase", row_union.ARM: "union",
                                            row_few.ARM: "few", row_pivot.ARM: "pivot",
-                                           row_bitstream.ARM: "maskstream"}.get(names))
+                                           row_bitstream.ARM: "maskstream", row_holes.ARM: "holes"}.get(names))
     exe = out/"readcache"
     subprocess.run(["go", "build", "-o", exe, "./cmd/readcache"], cwd=probe.ROOT, check=True)
     counts, full, samples = {}, {}, []
@@ -157,7 +160,7 @@ def measure(jobs, names):
             require(fixed("quota6") == fixed("local6"), "not the same addresses")
         def pair_loads(m):
             return array("I", (x for x in full[m][name] if 0x0e000000//32 <= x < 0x10000000//32))
-        if names in (row_union.ARM, row_few.ARM, row_pivot.ARM, row_bitstream.ARM):
+        if names in (row_union.ARM, row_few.ARM, row_pivot.ARM, row_bitstream.ARM, row_holes.ARM):
             info = jobs[name][1]
             m = int(info["m"])
             require(len(pair_loads("shape4")) == 8*m, "shape work reads")
@@ -168,6 +171,8 @@ def measure(jobs, names):
             for method in names[1:-2]:
                 if method in row_union.NEW:
                     init, scan = row_union.guest_reads(method, info)
+                elif names == row_holes.ARM:
+                    init, scan = row_holes.guest_reads(method, info)
                 elif method in (*row_pivot.NEW, *row_bitstream.NEW):
                     init, scan = row_pivot.guest_reads(row_bitstream.source(method), info)
                 elif method in row_few.NEW:
@@ -354,6 +359,8 @@ def reports(jobs, counts, rows, names):
         comparisons = row_pivot.PAIRS
     if names == row_bitstream.ARM:
         comparisons = row_bitstream.PAIRS
+    if names == row_holes.ARM:
+        comparisons = [(a, b) for a, b in row_holes.PAIRS if a in names and b in names]
     if names == row_windows.ARM:
         comparisons = [(a, b) for i, a in enumerate(names) if a in row_windows.NEW
                        for b in (*names[:i], "direct16", "dense")]
@@ -385,6 +392,8 @@ def reports(jobs, counts, rows, names):
                 scan_size = 8*q
             if method in (*row_pivot.NEW, *row_bitstream.NEW):
                 extra, scan_size = row_pivot.guest_reads(row_bitstream.source(method), items[1])
+            if names == row_holes.ARM and method in ("skip", *row_holes.SHORT, *row_holes.NEW):
+                extra, scan_size = row_holes.guest_reads(method, items[1])
             if method in row_few.NEW:
                 extra, scan_size = int(items[1][method+"_init"]), 24
             if method in row_union.NEW:
@@ -398,10 +407,13 @@ def reports(jobs, counts, rows, names):
                                                  "eight": 64, "eight11": 64, "adjacent": 64,
                                                  "circle": 64, "circle10": 64, "quartet": 64,
                                                  "trim": 64, "radius": 64, "cover": 64,
-                                                 "free4": 64, "short4": 64, "exact4": 64, "shape4": 64,
+                                                 "free4": 64, "short4": 32 if names == row_holes.ARM else 64,
+                                                 "exact4": 64, "shape4": 64,
                                                  "triple8": 64, "triple7": 56,
                                                  "win4": 40, "win6": 40, "win8": 40,
-                                                 "part4": 64, "part8": 64, "part16": 64}.get(method, scan_size)*m+extra), "shape")
+                                                 "part4": 64, "part8": 64, "part16": 64}.get(method, scan_size)*m+extra),
+                    f"{name}/{method} expected left={left}, work={work}, step={scan_size}, "
+                    f"extra={extra}, got {r}")
             require(data[name, method, "write-lru", 0, 0] ==
                     tuple(int(r[k]) for k in ("l1_rmiss", "l1_wmiss", "work_rmiss")), "plugin replay")
         if "quota6" in names:
@@ -442,6 +454,7 @@ def main():
                          help="local triples, seven and eight loads, on --fragments")
     group = ap.add_mutually_exclusive_group()
     group.add_argument("--fresh", action="store_true", help="new local supports and paired arc boundaries")
+    group.add_argument("--holes", action="store_true", help="two lookups from four to six omitted columns")
     group.add_argument("--bitstream", action="store_true", help="unrolled packed supports")
     group.add_argument("--pivot", action="store_true", help="fixed row degree and signed complement sharing")
     group.add_argument("--few", action="store_true", help="eight-position blocks and union controls")
@@ -462,7 +475,9 @@ def main():
     group.add_argument("--ten", action="store_true", help="six-pair compression including the joint rank")
     group.add_argument("--order", action="store_true", help="the two 11-byte forms and their 12-byte control")
     args = ap.parse_args()
-    if args.bitstream:
+    if args.holes:
+        names, folder = row_holes.ARM, row_holes.ROOT
+    elif args.bitstream:
         names, folder = row_bitstream.ARM, row_bitstream.ROOT
     elif args.pivot:
         names, folder = row_pivot.ARM, row_pivot.ROOT
@@ -524,7 +539,11 @@ def main():
         names, folder = TRIPLES, row_triples.ROOT
     counters = folder/"armv6.csv"
     raw_path = folder/"replay.csv.gz"
-    if args.few or args.union or args.pivot or args.bitstream:
+    if args.holes:
+        jobs = {name: (None, r) for name, r in row_holes.archive(not args.offline).items()
+                if int(r["m"]) in row_holes.SIZES[:4]}
+        require(len(jobs) == 12, "omitted column inventory")
+    elif args.few or args.union or args.pivot or args.bitstream:
         archive = row_few.archive if args.few else row_union.archive
         jobs = {name: (None, r) for name, r in archive(not args.offline).items()
                 if int(r["m"]) in row_union.SIZES[:4]}

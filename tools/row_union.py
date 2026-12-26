@@ -138,7 +138,9 @@ def costs(r, arm=False):
 def guest_reads(method, r):
     n = int(r["live"])
     if method == "slimdense":
-        return 4*n, 256
+        # A final incomplete group in denseRight4 updates four
+        # existing words per leftover column (read-modify-write).
+        return 4*n+16*(n % 4), 8*16*((n+15)//16)
     require(method in NEW, "unknown union method")
     g = int(method[-1])
     # n gathered RHS rows, then one complete atom per non-singleton

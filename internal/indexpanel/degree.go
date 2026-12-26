@@ -1,4 +1,4 @@
-//go:build !armprobe
+//go:build !armprobe || holesprobe || quickprobe
 
 package indexpanel
 
@@ -72,12 +72,13 @@ func degreeScan(dst []int32, b []int8, w []uint32, active, masks []byte, m, g, s
 	var starts, widths [5]int
 	a := 4 * int(active[q])
 	at, base := 0, 0
+	native := degreeBlocks(b, w, q, stride)
 	for j := range g {
 		width, bias := (q+j)/g, 0
 		if j == g-1 {
 			bias = 16
 		}
-		if quotaNative(b, w) {
+		if native {
 			pivotBlock(&w[2*base], &b[0], &active[at], width, &b[a], bias)
 		} else {
 			pivotBlockGo(w, b, active[at:at+width], base, a, bias)
@@ -86,7 +87,10 @@ func degreeScan(dst []int32, b []int8, w []uint32, active, masks []byte, m, g, s
 		at += width
 		base += 1 << width
 	}
-	done := pairedNative(dst, masks, w, m, q, g, 8*stride)
+	done := 0
+	if native {
+		done = pairedNative(dst, masks, w, m, q, g, 8*stride)
+	}
 	for i := done; i < m; i++ {
 		mask := masks[stride*i : stride*(i+1)]
 		x := uint64(mask[0]) | uint64(mask[1])<<8 | uint64(mask[2])<<16
