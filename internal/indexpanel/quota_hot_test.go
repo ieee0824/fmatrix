@@ -30,9 +30,7 @@ func TestLowPairs(t *testing.T) {
 }
 
 // All choices with equal half counts share the same adjacency masks.
-func TestLocalOccupancies(t *testing.T) {
-	var h localRanks
-	h.init()
+func occupancies(t *testing.T, check func(*[16]byte, int)) {
 	var row [16]byte
 	total := 0
 	var visit func(int, int, int, int)
@@ -42,11 +40,7 @@ func TestLocalOccupancies(t *testing.T) {
 				return
 			}
 			total++
-			near, wide := localEdges(h.masks(&row))
-			all := near | wide
-			if bits.OnesCount32(near) != want || all&(all<<1) != 0 || bits.OnesCount32(all) < 6 || all>>15 != 0 {
-				t.Fatal(row, near, wide, want)
-			}
+			check(&row, want)
 			return
 		}
 		width := 13
@@ -65,6 +59,18 @@ func TestLocalOccupancies(t *testing.T) {
 	if total != 2042975-8*55-2*220 {
 		t.Fatal(total)
 	}
+}
+
+func TestLocalOccupancies(t *testing.T) {
+	var h localRanks
+	h.init()
+	occupancies(t, func(row *[16]byte, want int) {
+		near, wide := localEdges(h.masks(row))
+		all := near | wide
+		if bits.OnesCount32(near) != want || all&(all<<1) != 0 || bits.OnesCount32(all) < 6 || all>>15 != 0 {
+			t.Fatal(row, near, wide, want)
+		}
+	})
 }
 
 func TestLocalQuota(t *testing.T) {

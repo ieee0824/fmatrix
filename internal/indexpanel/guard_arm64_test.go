@@ -42,6 +42,16 @@ func TestQuotaEndOfPage(t *testing.T) {
 			t.Fatal(err)
 		}
 		d.columns = bounded(t, d.columns)
+		var h localRanks
+		h.init()
+		words := bounded(t, make([]uint32, 3*m))
+		if !localCodes(&words[0], &d.columns[0], &h.label[0], &h.bias[0], m) {
+			t.Fatal("local encoding", m)
+		}
+		local, err := PackQuotaLocal(cols, m, 128, 16)
+		if err != nil || !slices.Equal(local.words, words) {
+			t.Fatal("local words", m, err)
+		}
 		b := bounded(t, make([]int8, 512))
 		for i := range b {
 			b[i] = int8(131*i + i/7)
