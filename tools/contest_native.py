@@ -37,6 +37,7 @@ import row_quota
 import row_series
 import row_locality
 import row_eleven
+import row_focus
 
 PROGRAM = cm.ROOT/"build"/"contest"
 SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209715201,
@@ -48,12 +49,13 @@ SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209
 TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "row-public": 214748366801,
                        "row-groups": 214748367201, "row-compact": 214748367601, "row-spread": 214748368001,
                        "row-match": 214748368401, "row-quota": 214748368801, "row-series": 214748369201,
-                       "row-locality": 214748369601, "row-eleven": 214748370001}
+                       "row-locality": 214748369601, "row-eleven": 214748370001,
+                       "row-pack": 214748370401, "row-24": 214748370801}
 ROW_CUSTOM = {"row-quota": row_quota, "row-series": row_series, "row-locality": row_locality,
-              "row-eleven": row_eleven}
+              "row-eleven": row_eleven, "row-pack": row_focus.Focus("row-pack"), "row-24": row_focus.Focus("row-24")}
 ROW_COHORT = {"row-public": "all24", "row-groups": "all15", "row-compact": "all19",
               "row-spread": "all19", "row-match": "all15", "row-quota": "all15",
-              "row-series": "all2", "row-locality": "all15", "row-eleven": "all15"}
+              "row-series": "all2", "row-locality": "all15", "row-eleven": "all15", "row-pack": "all2", "row-24": "all2"}
 ROW_MODES = ("row-order", "row-shared", *ROW_COHORT)
 DIRECT = {"raw": rc, "joint": jc, "scale": sg, "cut": cc, "share": sh, "price": pr, "offers": oc, "bag": bg,
           "mixbag": mb, "guard": gd, "cursor": cu}
@@ -126,7 +128,7 @@ def comparisons(mode, native=True):
 
 
 def archive(mode, write=False):
-    if mode == "row-series":
+    if mode in ("row-series", "row-pack", "row-24"):
         return row_series.archive(write)
     if mode in ("row-match", "row-quota", "row-locality", "row-eleven"):
         return row_match.archive(write)
@@ -262,8 +264,8 @@ def preflight(program, mode="contest"):
         plans[name] = plan
     check_plans(mode, refs, plans)
     outputs = sum(4*int(r["m"]) for r in refs.values())
-    if mode in ("row-series", "row-locality"):
-        spec = ROW_CUSTOM[mode]
+    if mode in ("row-series", "row-locality", "row-pack", "row-24"):
+        spec = row_series if mode == "row-series" else row_locality
         print(f"checked {len(plans)*len(methods)} trials, {len(methods)*outputs} final and "
               f"{max(spec.HORIZONS)*len(spec.CORE)*outputs} individual outputs", file=sys.stderr, flush=True)
     else:
@@ -279,7 +281,7 @@ def validate(job, rows, r, plans=None, mode="contest"):
     for row in rows:
         cap = row_compact.cap(row["method"], r) if mode in ("row-compact", "row-spread", "row-match", "row-quota") else 0
         products = 1
-        if mode == "row-locality":
+        if mode in ("row-locality", "row-pack", "row-24"):
             cap, products = row_locality.meta(row["method"], r)
         elif mode == "row-series":
             cap = row_series.cap(row["method"], r)

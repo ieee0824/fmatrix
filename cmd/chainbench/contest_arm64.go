@@ -51,6 +51,23 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 		}
 		trials = append(trials, trial{method: single.Method{Name: name, Run: run}, check: check, left: q.Bytes(), work: 4 * int64(words)})
 	}
+	if mode == "row-pack" || mode == "row-24" {
+		// Reuse exactly the same plans, conversions and run functions as
+		// the longer test, timing just these short groups separately.
+		for _, t := range compactTrials(p, dst, add, "row-locality") {
+			switch t.method.Name {
+			case "setup-quota6", "setup-local6", "setup-vector6":
+				if mode == "row-pack" {
+					trials = append(trials, t)
+				}
+			case "dense-24", "direct16-24", "quota6-24", "vector6-24":
+				if mode == "row-24" {
+					trials = append(trials, t)
+				}
+			}
+		}
+		return trials
+	}
 	if mode == "row-compact" || mode == "row-spread" || mode == "row-match" || mode == "row-quota" || mode == "row-series" || mode == "row-locality" || mode == "row-eleven" {
 		extra := compactTrials(p, dst, add, mode)
 		return append(trials, extra...)
