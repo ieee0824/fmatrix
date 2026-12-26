@@ -72,7 +72,7 @@ func degreeScan(dst []int32, b []int8, w []uint32, active, masks []byte, m, g, s
 	var starts, widths [5]int
 	a := 4 * int(active[q])
 	at, base := 0, 0
-	native := degreeBlocks(b, w, q, stride)
+	native := degreeBlocks(b, w, q, g, stride)
 	for j := range g {
 		width, bias := (q+j)/g, 0
 		if j == g-1 {
