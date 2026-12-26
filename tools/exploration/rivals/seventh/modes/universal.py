@@ -79,9 +79,14 @@ def check_values(n, rng):
               [tuple(rng.randrange(-128, 128) for _ in range(4)) for _ in range(n)]]:
         pivot = pack(b[-1]) if n == 21 else 0
         x = [pack(v) - pivot for v in b]
-        c = sum(map(pack, b)) - (n - 16) * pivot + 2052 * J
+        initial = sum(map(pack, b)) - (n - 16) * pivot
+        c = initial + 2052 * J
         half = (c + (c & 1) * M) // 2
         tab = {k: (half - sum(x[j] for j in k)) % M for k in keys}
+        bit = initial & 1
+        twice = initial + (2048 + bit) * J
+        assert (twice & 1) == 0
+        easy = {k: (twice // 2 - sum(x[j] for j in k)) & M for k in keys}
         for h in holes:
             active = tuple(v for v in h if not (n == 21 and v == 20))
             left, right = split(active, keys.__contains__, 3 if n == 22 else 2)
@@ -90,6 +95,9 @@ def check_values(n, rng):
             got = tuple(((y >> (12 * i)) & 4095) - 2052 for i in range(4))
             want = tuple(sum(v[c] for j, v in enumerate(b) if j not in h) for c in range(4))
             assert got == want
+            raw = easy[left] + easy[right]
+            assert tuple(((raw >> (12 * i)) & 4095) - 2048 - bit
+                         for i in range(4)) == want
     print('universal OK', n, len(keys), 'entries')
 
 
