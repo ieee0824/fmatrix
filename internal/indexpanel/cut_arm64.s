@@ -1,0 +1,394 @@
+//go:build !armprobe && !purego
+
+#include "textflag.h"
+
+// D[v] initially contains (1-2*q[v])*B[v]. Build K0, then reduce
+// the subtrees in reverse order. -D[v] is final as soon as v is read.
+TEXT ·cutBuildAsm(SB),NOSPLIT,$0-40
+    MOVD w+0(FP),R0
+    MOVD b+8(FP),R1
+    MOVD cols+16(FP),R2
+    MOVD parents+24(FP),R3
+    MOVD k+32(FP),R4
+    VEOR V4.B16,V4.B16,V4.B16
+    VEOR V6.B16,V6.B16,V6.B16
+    MOVD ZR,R5
+gather:
+    MOVBU (R2)(R5),R6
+    AND $127,R6,R7
+    FMOVS (R1)(R7<<2),F0
+    ASR $7,R6,R7
+    NEG R7,R7
+    FMOVD R7,F1
+    VSXTL V0.B8,V0.H8
+    VAND V1.B8,V0.B8,V2.B8
+    VSUB V2.H4,V0.H4,V3.H4
+    VSUB V2.H4,V3.H4,V3.H4
+    VADD V2.H4,V6.H4,V6.H4
+    FMOVD F3,(R0)(R5<<3)
+    ADD $1,R5
+    CMP R4,R5
+    BNE gather
+    ADD $1024,R0,R2
+    SUBS $1,R5
+    BEQ constants
+reduce:
+    MOVBU (R3)(R5),R6
+    FMOVD (R0)(R5<<3),F0
+    FMOVD (R0)(R6<<3),F1
+    VSUB V0.H4,V4.H4,V2.H4
+    VADD V0.H4,V1.H4,V1.H4
+    FMOVD F2,(R2)(R5<<3)
+    FMOVD F1,(R0)(R6<<3)
+    SUBS $1,R5
+    BNE reduce
+constants:
+    FMOVD (R0),F0
+    VADD V0.H4,V6.H4,V7.H4
+    FMOVD F6,2048(R0)
+    FMOVD F7,2056(R0)
+    FMOVD F4,(R0)
+    FMOVD F4,(R2)
+    RET
+
+#define TWO \
+    MOVBU 0(R1),R5; MOVBU 1(R1),R6; TST $128,R5; \
+    FMOVD (R2)(R5<<3),F0; FMOVD (R2)(R6<<3),F1; \
+    CSEL NE,R11,R10,R8; FMOVD R8,F2; VADD V1.H4,V0.H4,V0.H4
+#define CUTOUT \
+    VADD V2.H4,V0.H4,V0.H4; VSXTL V0.H4,V0.S4; FMOVQ.P F0,16(R0); SUBS $1,R3
+
+TEXT ·cutRowsAsm(SB),NOSPLIT,$0-40
+    MOVD dst+0(FP),R0
+    MOVD rows+8(FP),R1
+    MOVD w+16(FP),R2
+    MOVD n+24(FP),R3
+    MOVD width+32(FP),R4
+    MOVD 2048(R2),R10
+    MOVD 2056(R2),R11
+    CMP $3,R4
+    BEQ three
+two:
+    TWO
+    ADD $2,R1
+    CUTOUT
+    BNE two
+    RET
+three:
+    TWO
+    MOVBU 2(R1),R7
+    FMOVD (R2)(R7<<3),F3
+    ADD $3,R1
+    VADD V3.H4,V2.H4,V2.H4
+    CUTOUT
+    BNE three
+    RET
+
+#define TRIPLE \
+    MOVBU 0(R1),R5; MOVBU 1(R1),R6; MOVBU 2(R1),R7; ADD $3,R1; \
+    FMOVD (R2)(R5<<3),F0; FMOVD (R2)(R7<<3),F2; \
+    CMP R7,R5; CSETM LO,R8; FMOVD R8,F5
+#define TRIPLEOUT \
+    VADD V0.H4,V29.H4,V1.H4; VSUB V0.H4,V30.H4,V2.H4; \
+    VBSL V1.B8,V2.B8,V5.B8; VSXTL V5.H4,V5.S4; \
+    FMOVQ.P F5,16(R0); SUBS $1,R3
+#define UNTAG(V) \
+    VAND V28.B8,V.B8,V.B8; VEOR V27.B8,V.B8,V.B8; VSUB V27.H4,V.H4,V.H4
+
+TEXT ·cutTripleAsm(SB),NOSPLIT,$0-40
+    MOVD dst+0(FP),R0
+    MOVD rows+8(FP),R1
+    MOVD w+16(FP),R2
+    MOVD n+24(FP),R3
+    MOVD tagged+32(FP),R4
+    FMOVD 2048(R2),F29
+    FMOVD 2056(R2),F30
+    CBNZ R4,taginit
+plain:
+    TRIPLE
+    FMOVD (R2)(R6<<3),F1
+    VADD V2.H4,V0.H4,V0.H4
+    VADD V1.H4,V0.H4,V0.H4
+    TRIPLEOUT
+    BNE plain
+    RET
+taginit:
+    MOVD $0x3fff3fff3fff3fff,R9
+    MOVD $0x2000200020002000,R10
+    MOVD $0x0100040010004000,R11
+    FMOVD R9,F28
+    FMOVD R10,F27
+tagged:
+    TRIPLE
+    MOVD (R2)(R6<<3),R12
+    CSEL LO,R5,R7,R13
+    CSEL LO,R7,R5,R14
+    MUL R11,R14,R14
+    FMOVD R12,F1
+    BIC R9,R12,R12
+    BIC R9,R14,R14
+    CMP R13,R6
+    CSETM HI,R15
+    CSETM LO,R16
+    CMP R14,R12
+    CSEL HS,R16,ZR,R16
+    FMOVD R15,F3
+    FMOVD R16,F4
+    UNTAG(V0)
+    UNTAG(V1)
+    UNTAG(V2)
+    VADD V2.H4,V0.H4,V0.H4
+    VADD V1.H4,V0.H4,V2.H4
+    VSUB V1.H4,V0.H4,V6.H4
+    VSUB V0.H4,V1.H4,V7.H4
+    VBSL V2.B8,V6.B8,V3.B8
+    VBSL V3.B8,V7.B8,V4.B8
+    VMOV V4.B8,V0.B8
+    TRIPLEOUT
+    BNE tagged
+    RET
+
+// The two controls consume the same 16 bytes. Reduce four groups
+// independently, then sign-extend once per row of four outputs.
+TEXT ·cutLUTAsm(SB),NOSPLIT,$0-40
+    MOVD dst+0(FP),R0
+    MOVD rows+8(FP),R1
+    MOVD w+16(FP),R2
+    MOVD n+24(FP),R3
+    MOVD width+32(FP),R4
+    CMP $8,R4
+    BEQ lut8
+lut4:
+    VEOR V20.B16,V20.B16,V20.B16
+    VEOR V21.B16,V21.B16,V21.B16
+    VEOR V22.B16,V22.B16,V22.B16
+    VEOR V23.B16,V23.B16,V23.B16
+    MOVBU 0(R1),R5
+    MOVBU 1(R1),R6
+    MOVBU 2(R1),R7
+    MOVBU 3(R1),R8
+    LSR $4,R5,R9
+    AND $15,R5,R5
+    LSR $4,R6,R10
+    AND $15,R6,R6
+    LSR $4,R7,R11
+    AND $15,R7,R7
+    LSR $4,R8,R12
+    AND $15,R8,R8
+    FMOVD (R2)(R5<<3),F0
+    ADD $32,R6,R6
+    FMOVD (R2)(R6<<3),F1
+    ADD $64,R7,R7
+    FMOVD (R2)(R7<<3),F2
+    ADD $96,R8,R8
+    FMOVD (R2)(R8<<3),F3
+    ADD $16,R9,R9
+    FMOVD (R2)(R9<<3),F4
+    ADD $48,R10,R10
+    FMOVD (R2)(R10<<3),F5
+    ADD $80,R11,R11
+    FMOVD (R2)(R11<<3),F6
+    ADD $112,R12,R12
+    FMOVD (R2)(R12<<3),F7
+    VADD V0.H4,V20.H4,V20.H4
+    VADD V1.H4,V21.H4,V21.H4
+    VADD V2.H4,V22.H4,V22.H4
+    VADD V3.H4,V23.H4,V23.H4
+    VADD V4.H4,V20.H4,V20.H4
+    VADD V5.H4,V21.H4,V21.H4
+    VADD V6.H4,V22.H4,V22.H4
+    VADD V7.H4,V23.H4,V23.H4
+    MOVBU 4(R1),R5
+    MOVBU 5(R1),R6
+    MOVBU 6(R1),R7
+    MOVBU 7(R1),R8
+    LSR $4,R5,R9
+    AND $15,R5,R5
+    LSR $4,R6,R10
+    AND $15,R6,R6
+    LSR $4,R7,R11
+    AND $15,R7,R7
+    LSR $4,R8,R12
+    AND $15,R8,R8
+    ADD $128,R5,R5
+    FMOVD (R2)(R5<<3),F0
+    ADD $160,R6,R6
+    FMOVD (R2)(R6<<3),F1
+    ADD $192,R7,R7
+    FMOVD (R2)(R7<<3),F2
+    ADD $224,R8,R8
+    FMOVD (R2)(R8<<3),F3
+    ADD $144,R9,R9
+    FMOVD (R2)(R9<<3),F4
+    ADD $176,R10,R10
+    FMOVD (R2)(R10<<3),F5
+    ADD $208,R11,R11
+    FMOVD (R2)(R11<<3),F6
+    ADD $240,R12,R12
+    FMOVD (R2)(R12<<3),F7
+    VADD V0.H4,V20.H4,V20.H4
+    VADD V1.H4,V21.H4,V21.H4
+    VADD V2.H4,V22.H4,V22.H4
+    VADD V3.H4,V23.H4,V23.H4
+    VADD V4.H4,V20.H4,V20.H4
+    VADD V5.H4,V21.H4,V21.H4
+    VADD V6.H4,V22.H4,V22.H4
+    VADD V7.H4,V23.H4,V23.H4
+    MOVBU 8(R1),R5
+    MOVBU 9(R1),R6
+    MOVBU 10(R1),R7
+    MOVBU 11(R1),R8
+    LSR $4,R5,R9
+    AND $15,R5,R5
+    LSR $4,R6,R10
+    AND $15,R6,R6
+    LSR $4,R7,R11
+    AND $15,R7,R7
+    LSR $4,R8,R12
+    AND $15,R8,R8
+    ADD $256,R5,R5
+    FMOVD (R2)(R5<<3),F0
+    ADD $288,R6,R6
+    FMOVD (R2)(R6<<3),F1
+    ADD $320,R7,R7
+    FMOVD (R2)(R7<<3),F2
+    ADD $352,R8,R8
+    FMOVD (R2)(R8<<3),F3
+    ADD $272,R9,R9
+    FMOVD (R2)(R9<<3),F4
+    ADD $304,R10,R10
+    FMOVD (R2)(R10<<3),F5
+    ADD $336,R11,R11
+    FMOVD (R2)(R11<<3),F6
+    ADD $368,R12,R12
+    FMOVD (R2)(R12<<3),F7
+    VADD V0.H4,V20.H4,V20.H4
+    VADD V1.H4,V21.H4,V21.H4
+    VADD V2.H4,V22.H4,V22.H4
+    VADD V3.H4,V23.H4,V23.H4
+    VADD V4.H4,V20.H4,V20.H4
+    VADD V5.H4,V21.H4,V21.H4
+    VADD V6.H4,V22.H4,V22.H4
+    VADD V7.H4,V23.H4,V23.H4
+    MOVBU 12(R1),R5
+    MOVBU 13(R1),R6
+    MOVBU 14(R1),R7
+    MOVBU 15(R1),R8
+    LSR $4,R5,R9
+    AND $15,R5,R5
+    LSR $4,R6,R10
+    AND $15,R6,R6
+    LSR $4,R7,R11
+    AND $15,R7,R7
+    LSR $4,R8,R12
+    AND $15,R8,R8
+    ADD $384,R5,R5
+    FMOVD (R2)(R5<<3),F0
+    ADD $416,R6,R6
+    FMOVD (R2)(R6<<3),F1
+    ADD $448,R7,R7
+    FMOVD (R2)(R7<<3),F2
+    ADD $480,R8,R8
+    FMOVD (R2)(R8<<3),F3
+    ADD $400,R9,R9
+    FMOVD (R2)(R9<<3),F4
+    ADD $432,R10,R10
+    FMOVD (R2)(R10<<3),F5
+    ADD $464,R11,R11
+    FMOVD (R2)(R11<<3),F6
+    ADD $496,R12,R12
+    FMOVD (R2)(R12<<3),F7
+    VADD V0.H4,V20.H4,V20.H4
+    VADD V1.H4,V21.H4,V21.H4
+    VADD V2.H4,V22.H4,V22.H4
+    VADD V3.H4,V23.H4,V23.H4
+    VADD V4.H4,V20.H4,V20.H4
+    VADD V5.H4,V21.H4,V21.H4
+    VADD V6.H4,V22.H4,V22.H4
+    VADD V7.H4,V23.H4,V23.H4
+    VADD V21.H4,V20.H4,V20.H4
+    VADD V23.H4,V22.H4,V22.H4
+    VADD V22.H4,V20.H4,V20.H4
+    VSXTL V20.H4,V20.S4
+    FMOVQ.P F20,16(R0)
+    ADD $16,R1
+    SUBS $1,R3
+    BNE lut4
+    RET
+lut8:
+    VEOR V20.B16,V20.B16,V20.B16
+    VEOR V21.B16,V21.B16,V21.B16
+    VEOR V22.B16,V22.B16,V22.B16
+    VEOR V23.B16,V23.B16,V23.B16
+    MOVBU 0(R1),R5
+    MOVBU 1(R1),R6
+    MOVBU 2(R1),R7
+    MOVBU 3(R1),R8
+    FMOVD (R2)(R5<<3),F0
+    ADD $256,R6,R6
+    FMOVD (R2)(R6<<3),F1
+    ADD $512,R7,R7
+    FMOVD (R2)(R7<<3),F2
+    ADD $768,R8,R8
+    FMOVD (R2)(R8<<3),F3
+    VADD V0.H4,V20.H4,V20.H4
+    VADD V1.H4,V21.H4,V21.H4
+    VADD V2.H4,V22.H4,V22.H4
+    VADD V3.H4,V23.H4,V23.H4
+    MOVBU 4(R1),R5
+    MOVBU 5(R1),R6
+    MOVBU 6(R1),R7
+    MOVBU 7(R1),R8
+    ADD $1024,R5,R5
+    FMOVD (R2)(R5<<3),F0
+    ADD $1280,R6,R6
+    FMOVD (R2)(R6<<3),F1
+    ADD $1536,R7,R7
+    FMOVD (R2)(R7<<3),F2
+    ADD $1792,R8,R8
+    FMOVD (R2)(R8<<3),F3
+    VADD V0.H4,V20.H4,V20.H4
+    VADD V1.H4,V21.H4,V21.H4
+    VADD V2.H4,V22.H4,V22.H4
+    VADD V3.H4,V23.H4,V23.H4
+    MOVBU 8(R1),R5
+    MOVBU 9(R1),R6
+    MOVBU 10(R1),R7
+    MOVBU 11(R1),R8
+    ADD $2048,R5,R5
+    FMOVD (R2)(R5<<3),F0
+    ADD $2304,R6,R6
+    FMOVD (R2)(R6<<3),F1
+    ADD $2560,R7,R7
+    FMOVD (R2)(R7<<3),F2
+    ADD $2816,R8,R8
+    FMOVD (R2)(R8<<3),F3
+    VADD V0.H4,V20.H4,V20.H4
+    VADD V1.H4,V21.H4,V21.H4
+    VADD V2.H4,V22.H4,V22.H4
+    VADD V3.H4,V23.H4,V23.H4
+    MOVBU 12(R1),R5
+    MOVBU 13(R1),R6
+    MOVBU 14(R1),R7
+    MOVBU 15(R1),R8
+    ADD $3072,R5,R5
+    FMOVD (R2)(R5<<3),F0
+    ADD $3328,R6,R6
+    FMOVD (R2)(R6<<3),F1
+    ADD $3584,R7,R7
+    FMOVD (R2)(R7<<3),F2
+    ADD $3840,R8,R8
+    FMOVD (R2)(R8<<3),F3
+    VADD V0.H4,V20.H4,V20.H4
+    VADD V1.H4,V21.H4,V21.H4
+    VADD V2.H4,V22.H4,V22.H4
+    VADD V3.H4,V23.H4,V23.H4
+    VADD V21.H4,V20.H4,V20.H4
+    VADD V23.H4,V22.H4,V22.H4
+    VADD V22.H4,V20.H4,V20.H4
+    VSXTL V20.H4,V20.S4
+    FMOVQ.P F20,16(R0)
+    ADD $16,R1
+    SUBS $1,R3
+    BNE lut8
+    RET
