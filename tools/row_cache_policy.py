@@ -147,7 +147,7 @@ def measure(jobs, names):
         if names == row_split.ARM:
             for method in names[:-2]:
                 m = int(jobs[name][1]["m"])
-                triples, reads = (0, 8)
+                triples, reads = 0, (6 if method == "local6" else 8)
                 if method in row_triples.NEW:
                     triples, reads = row_triples.components(method)[1], int(method[-1])
                 if method in row_split.NEW:
