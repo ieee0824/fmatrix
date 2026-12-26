@@ -63,7 +63,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
                GOEXPERIMENT="noruntimefreegc,nosizespecializedmalloc")
     # GOOS selects an ELF toolchain, not an OS. Leave 4 KiB for the ELF header.
     joint = experiment == "joint"
-    states = experiment == "states" or joint
+    code16 = experiment == "code16"
+    states = experiment == "states" or joint or code16
     quota = quota or joint
     if states:
         compact = True
@@ -93,6 +94,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",statesprobe"
     if joint:
         tags += ",jointprobe"
+    if code16:
+        tags += ",code16probe"
     if match:
         tags += ",matchprobe"
     if quota:
