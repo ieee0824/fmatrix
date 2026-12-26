@@ -62,6 +62,17 @@ func TestElevenEndOfPage(t *testing.T) {
 		if !slices.Equal(dst, want) {
 			t.Fatal("guarded product", m)
 		}
+		o, err := PackOrderEleven(c, m, 128, 16)
+		if err != nil {
+			t.Fatal(err)
+		}
+		o.core.words = bounded(t, o.core.words)
+		o.lo = bounded(t, o.lo)
+		o.hi = bounded(t, o.hi)
+		clear(dst)
+		if err := o.Mul4(dst, b, work); err != nil || !slices.Equal(dst, want) {
+			t.Fatal("guarded order", m, err)
+		}
 	}
 }
 
