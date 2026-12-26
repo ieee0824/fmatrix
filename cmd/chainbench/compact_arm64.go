@@ -71,7 +71,7 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 		}
 		return q
 	}
-	if mode == "row-bands" || mode == "row-bands-pack" || mode == "row-band-fast" || mode == "row-band-build" {
+	if mode == "row-bands" || mode == "row-bands-pack" || mode == "row-band-fast" || mode == "row-band-build" || mode == "row-fragments" || mode == "row-fragments-pack" {
 		return bandTrials(p, dst, cols, dense, add, mode)
 	}
 	add("dense", dense(), nil)

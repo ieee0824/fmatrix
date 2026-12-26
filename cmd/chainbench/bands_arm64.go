@@ -51,7 +51,30 @@ func bandTrials(p *problem, dst []int32, cols []byte, dense func() method4.Plan,
 				{name: "wide", build: func() method4.Plan { return &indexpanel.WideBands{Bands: q} }}}
 		}
 	}
-	if mode == "row-bands-pack" || mode == "row-band-build" {
+	if mode == "row-fragments" || mode == "row-fragments-pack" {
+		if mode == "row-fragments" {
+			specs = specs[:1]
+		} else {
+			specs = nil
+		}
+		specs = append(specs, seriesPlan{name: "radius", build: func() method4.Plan {
+			q, err := indexpanel.PackRadiusVector(cols, m, k, 16)
+			if err != nil {
+				panic(err)
+			}
+			return q
+		}})
+		for i, label := range []string{"part4", "part8", "part16"} {
+			specs = append(specs, seriesPlan{name: label, build: func() method4.Plan {
+				q, err := indexpanel.PackFragments(cols, m, k, 16, 4<<i)
+				if err != nil {
+					panic(err)
+				}
+				return q
+			}})
+		}
+	}
+	if mode == "row-bands-pack" || mode == "row-band-build" || mode == "row-fragments-pack" {
 		for i := range specs {
 			s := &specs[i]
 			s.ready = s.build()

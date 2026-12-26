@@ -110,13 +110,26 @@ func blas(p *problem) trial {
 	return trial{method: single.Method{Name: "sgemm", Run: func() { batch(1) }, Batch: batch}, check: check, left: 4 * len(a), work: -1}
 }
 
+// Keep validation, help and dispatch in sync as studies are added.
+var compactModes = []string{
+	"row-compact", "row-spread", "row-match", "row-quota", "row-series",
+	"row-locality", "row-eleven", "row-pack", "row-24", "row-nested",
+	"row-ten", "row-adjacent", "row-adj-pack", "row-adj-short", "row-adj-gap",
+	"row-adj-nine", "row-circle", "row-circle-pack", "row-circle-series", "row-circle-ten",
+	"row-circle-ten-pack", "row-transfer", "row-dual", "row-quartet", "row-quartet-pack",
+	"row-lookup-pack", "row-lookup-series", "row-holdout", "row-bands", "row-bands-pack",
+	"row-band-fast", "row-band-build", "row-adj-long", "row-fragments", "row-fragments-pack",
+}
+
+var contestModes = []string{
+	"contest", "scans", "rebase", "raw", "joint",
+	"scale", "cut", "share", "price", "offers",
+	"bag", "mixbag", "guard", "cursor", "row-order",
+	"row-shared", "row-public", "row-groups",
+}
+
 func contestMode(mode string) bool {
-	switch mode {
-	case "contest", "scans", "rebase", "raw", "joint", "scale", "cut", "share",
-		"price", "offers", "bag", "mixbag", "guard", "cursor", "row-order", "row-shared", "row-public", "row-groups", "row-compact", "row-spread", "row-match", "row-quota", "row-series", "row-locality", "row-eleven", "row-pack", "row-24", "row-nested", "row-ten", "row-adjacent", "row-adj-pack", "row-adj-short", "row-adj-gap", "row-adj-nine", "row-circle", "row-circle-pack", "row-circle-series", "row-circle-ten", "row-circle-ten-pack", "row-transfer", "row-dual", "row-quartet", "row-quartet-pack", "row-lookup-pack", "row-lookup-series", "row-holdout", "row-bands", "row-bands-pack", "row-band-fast", "row-band-build", "row-adj-long":
-		return true
-	}
-	return false
+	return slices.Contains(contestModes, mode) || slices.Contains(compactModes, mode)
 }
 
 func methods(p *problem, mode string, accelerate bool) []trial {
