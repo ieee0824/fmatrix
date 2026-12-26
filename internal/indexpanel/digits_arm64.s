@@ -2,11 +2,8 @@
 
 #include "textflag.h"
 
-// Tables are contiguous six-byte records. The first groups have
-// successors, so their 64-bit loads may contain two extra high bytes.
-// The final base is biased -2. Its last field is read with no overrun.
-#define GET(off,width,base,r) \
-	UBFX $off,R8,$width,r; ADD r<<1,r,r; ADD r<<1,base,r; MOVD (r),r
+#include "digits_arm64.h"
+
 #define INVERT(bit,r) \
 	TST $(1<<bit),R8; CINV NE,r,r
 // Multiply the sign bits requiring +1 by their reflected positions.
@@ -14,11 +11,7 @@
 // 32..34, which hold the count (0..4).
 #define CORRECT \
 	AND R15,R8,R17; MUL R14,R17,R17; UBFX $32,R17,$3,R17; ADD R17,R9,R9
-#define FINISH(last) \
-	ADD last>>16,R9,R9; EOR R16,R9,R9; \
-	SBFX $0,R9,$12,R10; SBFX $12,R9,$12,R11; \
-	SBFX $24,R9,$12,R12; SBFX $36,R9,$12,R13; \
-	STPW (R10,R11),(R0); STPW (R12,R13),8(R0); ADD $16,R0; SUBS $1,R3
+#define FINISH(last) ADD last>>16,R9,R9; OUTPUT48
 
 TEXT ·gprRows(SB),NOSPLIT,$0-48
 	MOVD dst+0(FP),R0
@@ -57,9 +50,9 @@ raw28x3:
 	ADD $6142,R2,R5
 raw28x3row:
 	MOVWU.P 4(R1),R8
-	GET(0,9,R2,R9)
-	GET(9,9,R4,R10)
-	GET(18,9,R5,R11)
+	GET48(0,9,R2,R9)
+	GET48(9,9,R4,R10)
+	GET48(18,9,R5,R11)
 	ADD R10,R9,R9
 	FINISH(R11)
 	BNE raw28x3row
@@ -71,10 +64,10 @@ raw28x4:
 	ADD $2302,R2,R6
 raw28x4row:
 	MOVWU.P 4(R1),R8
-	GET(0,7,R2,R9)
-	GET(7,7,R4,R10)
-	GET(14,7,R5,R11)
-	GET(21,6,R6,R12)
+	GET48(0,7,R2,R9)
+	GET48(7,7,R4,R10)
+	GET48(14,7,R5,R11)
+	GET48(21,6,R6,R12)
 	ADD R10,R9,R9
 	ADD R11,R9,R9
 	FINISH(R12)
@@ -88,11 +81,11 @@ raw28x5:
 	ADD $1150,R2,R7
 raw28x5row:
 	MOVWU.P 4(R1),R8
-	GET(0,5,R2,R9)
-	GET(5,5,R4,R10)
-	GET(10,6,R5,R11)
-	GET(16,6,R6,R12)
-	GET(22,5,R7,R13)
+	GET48(0,5,R2,R9)
+	GET48(5,5,R4,R10)
+	GET48(10,6,R5,R11)
+	GET48(16,6,R6,R12)
+	GET48(22,5,R7,R13)
 	ADD R10,R9,R9
 	ADD R12,R11,R11
 	ADD R11,R9,R9
@@ -105,9 +98,9 @@ raw32x3:
 	ADD $18430,R2,R5
 raw32x3row:
 	MOVWU.P 4(R1),R8
-	GET(0,10,R2,R9)
-	GET(10,11,R4,R10)
-	GET(21,10,R5,R11)
+	GET48(0,10,R2,R9)
+	GET48(10,11,R4,R10)
+	GET48(21,10,R5,R11)
 	ADD R10,R9,R9
 	FINISH(R11)
 	BNE raw32x3row
@@ -119,10 +112,10 @@ raw32x4:
 	ADD $4606,R2,R6
 raw32x4row:
 	MOVWU.P 4(R1),R8
-	GET(0,8,R2,R9)
-	GET(8,8,R4,R10)
-	GET(16,8,R5,R11)
-	GET(24,7,R6,R12)
+	GET48(0,8,R2,R9)
+	GET48(8,8,R4,R10)
+	GET48(16,8,R5,R11)
+	GET48(24,7,R6,R12)
 	ADD R10,R9,R9
 	ADD R11,R9,R9
 	FINISH(R12)
@@ -136,11 +129,11 @@ raw32x5:
 	ADD $1918,R2,R7
 raw32x5row:
 	MOVWU.P 4(R1),R8
-	GET(0,6,R2,R9)
-	GET(6,6,R4,R10)
-	GET(12,6,R5,R11)
-	GET(18,7,R6,R12)
-	GET(25,6,R7,R13)
+	GET48(0,6,R2,R9)
+	GET48(6,6,R4,R10)
+	GET48(12,6,R5,R11)
+	GET48(18,7,R6,R12)
+	GET48(25,6,R7,R13)
 	ADD R10,R9,R9
 	ADD R12,R11,R11
 	ADD R11,R9,R9
@@ -154,9 +147,9 @@ inv28x3:
 	MOVD $0x1008000,R14
 inv28x3row:
 	MOVWU.P 4(R1),R8
-	GET(0,8,R2,R9)
-	GET(9,8,R4,R10)
-	GET(18,9,R5,R11)
+	GET48(0,8,R2,R9)
+	GET48(9,8,R4,R10)
+	GET48(18,9,R5,R11)
 	INVERT(8,R9)
 	INVERT(17,R10)
 	CORRECT
@@ -172,10 +165,10 @@ inv28x4:
 	MOVD $0x4081000,R14
 inv28x4row:
 	MOVWU.P 4(R1),R8
-	GET(0,6,R2,R9)
-	GET(7,6,R4,R10)
-	GET(14,6,R5,R11)
-	GET(21,6,R6,R12)
+	GET48(0,6,R2,R9)
+	GET48(7,6,R4,R10)
+	GET48(14,6,R5,R11)
+	GET48(21,6,R6,R12)
 	INVERT(6,R9)
 	INVERT(13,R10)
 	INVERT(20,R11)
@@ -194,11 +187,11 @@ inv28x5:
 	MOVD $0x10820800,R14
 inv28x5row:
 	MOVWU.P 4(R1),R8
-	GET(0,4,R2,R9)
-	GET(5,4,R4,R10)
-	GET(10,5,R5,R11)
-	GET(16,5,R6,R12)
-	GET(22,5,R7,R13)
+	GET48(0,4,R2,R9)
+	GET48(5,4,R4,R10)
+	GET48(10,5,R5,R11)
+	GET48(16,5,R6,R12)
+	GET48(22,5,R7,R13)
 	INVERT(4,R9)
 	INVERT(9,R10)
 	INVERT(15,R11)
@@ -217,9 +210,9 @@ inv32x3:
 	MOVD $0x801000,R14
 inv32x3row:
 	MOVWU.P 4(R1),R8
-	GET(0,9,R2,R9)
-	GET(10,10,R4,R10)
-	GET(21,10,R5,R11)
+	GET48(0,9,R2,R9)
+	GET48(10,10,R4,R10)
+	GET48(21,10,R5,R11)
 	INVERT(9,R9)
 	INVERT(20,R10)
 	CORRECT
@@ -235,10 +228,10 @@ inv32x4:
 	MOVD $0x2020200,R14
 inv32x4row:
 	MOVWU.P 4(R1),R8
-	GET(0,7,R2,R9)
-	GET(8,7,R4,R10)
-	GET(16,7,R5,R11)
-	GET(24,7,R6,R12)
+	GET48(0,7,R2,R9)
+	GET48(8,7,R4,R10)
+	GET48(16,7,R5,R11)
+	GET48(24,7,R6,R12)
 	INVERT(7,R9)
 	INVERT(15,R10)
 	INVERT(23,R11)
@@ -257,11 +250,11 @@ inv32x5:
 	MOVD $0x8208100,R14
 inv32x5row:
 	MOVWU.P 4(R1),R8
-	GET(0,5,R2,R9)
-	GET(6,5,R4,R10)
-	GET(12,5,R5,R11)
-	GET(18,6,R6,R12)
-	GET(25,6,R7,R13)
+	GET48(0,5,R2,R9)
+	GET48(6,5,R4,R10)
+	GET48(12,5,R5,R11)
+	GET48(18,6,R6,R12)
+	GET48(25,6,R7,R13)
 	INVERT(5,R9)
 	INVERT(11,R10)
 	INVERT(17,R11)
