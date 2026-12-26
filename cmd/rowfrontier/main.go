@@ -29,6 +29,7 @@ type record struct {
 	Plan                    *roworder.Plan `json:"Plan,omitempty"`
 	Assignment              roworder.AssignmentBounds
 	Acyclic                 *rowfrontier.Cost `json:"Acyclic,omitempty"`
+	Guided, Random          *rowfrontier.Reconnection
 }
 
 func pick(b rowfrontier.Cost, free, tuned rowfrontier.Cost) string {
@@ -42,7 +43,7 @@ func pick(b rowfrontier.Cost, free, tuned rowfrontier.Cost) string {
 	}
 }
 
-func solve(x input, rounds int, visits bool) record {
+func solve(x input, rounds, reconnect int, visits bool) record {
 	g := roworder.Build(x.Rows)
 	free := g.Optimize(x.Rows, 96, 14).Plan
 	_, _, candidate := roworder.TuneARM(x.Rows, free)
@@ -71,15 +72,26 @@ func solve(x input, rounds int, visits bool) record {
 			r.Plan = &tuned
 		}
 	}
+	if reconnect > 0 && r.Priced == "unresolved" {
+		guided := rowfrontier.Reconnect(x.Rows, free, bounds.Priced, reconnect, true, 80)
+		random := rowfrontier.Reconnect(x.Rows, free, bounds.Priced, reconnect, false, 80)
+		if !visits {
+			guided.Plan, random.Plan = roworder.Plan{}, roworder.Plan{}
+		} else if guided.Certified {
+			r.Plan = &guided.Plan
+		}
+		r.Guided, r.Random = &guided, &random
+	}
 	return r
 }
 
 func main() {
 	rounds := flag.Int("rounds", 32, "additional price sweeps per objective (0..4096)")
+	reconnect := flag.Int("reconnect", 0, "try this many eight-piece rearrangements if uncertified")
 	visits := flag.Bool("visits", false, "include the certified visit stream when a plan qualifies")
 	flag.Parse()
-	if *rounds < 0 || *rounds > 4096 {
-		log.Fatal("invalid pricing limit")
+	if *rounds < 0 || *rounds > 4096 || *reconnect < 0 {
+		log.Fatal("invalid search limit")
 	}
 	runtime.GOMAXPROCS(1)
 	dec, enc := json.NewDecoder(os.Stdin), json.NewEncoder(os.Stdout)
@@ -90,7 +102,7 @@ func main() {
 		} else if err != nil {
 			log.Fatal(err)
 		}
-		if err := enc.Encode(solve(x, *rounds, *visits)); err != nil {
+		if err := enc.Encode(solve(x, *rounds, *reconnect, *visits)); err != nil {
 			log.Fatal(err)
 		}
 	}
