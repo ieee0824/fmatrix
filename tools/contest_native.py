@@ -37,6 +37,7 @@ import row_holdout
 import row_bands
 import row_fragments
 import row_intervals
+import row_shapes
 import row_grid
 import row_aligned
 import row_quota
@@ -86,13 +87,15 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-fragments": 214748380801, "row-fragments-pack": 214748381201,
                        "row-grid": 214748381601, "row-part-series": 214748382001,
                        "row-aligned": 214748382401, "row-intervals": 214748382801,
-                       "row-interval-grid": 214748383201, "row-interval-pack": 214748383601}
+                       "row-interval-grid": 214748383201, "row-interval-pack": 214748383601,
+                       "row-shapes": 214748384001, "row-shape-grid": 214748384401, "row-shape-pack": 214748384801}
 HOLDOUT = {"row-holdout": row_holdout, "row-bands": row_bands, "row-bands-pack": row_bands.Pack(),
            "row-fragments": row_fragments, "row-fragments-pack": row_fragments.Pack(),
            "row-intervals": row_intervals, "row-interval-pack": row_intervals.Pack(),
+           "row-shapes": row_shapes, "row-shape-pack": row_shapes.Pack(),
            "row-band-fast": row_bands.Fast(False), "row-band-build": row_bands.Fast(True)}
 ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-quartet": row_four_lookup,
-              "row-interval-grid": row_intervals,
+              "row-interval-grid": row_intervals, "row-shape-grid": row_shapes,
               "row-dual": row_transfer.Dual(), "row-transfer": row_transfer, "row-circle-ten": row_circle_ten,
               "row-circle": row_circle, "row-quota": row_quota, "row-series": row_series, "row-locality": row_locality,
               "row-eleven": row_eleven, "row-nested": row_nested, "row-ten": row_ten, "row-adjacent": row_adjacent,
@@ -105,7 +108,7 @@ ROW_COHORT = {**dict.fromkeys(HOLDOUT, "all15"), "row-quartet": "all15",
               "row-series": "all2", "row-locality": "all15", "row-eleven": "all15", "row-pack": "all2", "row-24": "all2",
               "row-nested": "all15", "row-ten": "all15", "row-adjacent": "all15",
               **dict.fromkeys(HORIZONS, "all2"), "row-part-series": "all3", "row-grid": "all24",
-              "row-aligned": "all48", "row-interval-grid": "all24"}
+              "row-aligned": "all48", "row-interval-grid": "all24", "row-shape-grid": "all24"}
 ROW_MODES = ("row-order", "row-shared", *ROW_COHORT)
 DIRECT = {"raw": rc, "joint": jc, "scale": sg, "cut": cc, "share": sh, "price": pr, "offers": oc, "bag": bg,
           "mixbag": mb, "guard": gd, "cursor": cu}
@@ -180,7 +183,7 @@ def comparisons(mode, native=True):
 def archive(mode, write=False):
     if mode == "row-aligned":
         return row_aligned.archive(write)
-    if mode in ("row-grid", "row-interval-grid"):
+    if mode in ("row-grid", "row-interval-grid", "row-shape-grid"):
         return row_grid.archive(write)
     if mode == "row-part-series":
         return row_fragments.Series.archive(write)
@@ -342,7 +345,9 @@ def validate(job, rows, r, plans=None, mode="contest"):
     require(len(rows) == 2*PAIRS*len(methods), "batch length")
     name = job["case"]
     for row in rows:
-        cap = row_compact.cap(row["method"], r) if mode in ("row-compact", "row-spread", "row-match", "row-quota", "row-bands-pack", "row-band-build", "row-fragments-pack", "row-interval-pack") else 0
+        cap = row_compact.cap(row["method"], r) if mode in (
+            "row-compact", "row-spread", "row-match", "row-quota", "row-bands-pack", "row-band-build",
+            "row-fragments-pack", "row-interval-pack", "row-shape-pack") else 0
         products = 1
         if mode in HORIZONS:
             cap, products = HORIZONS[mode].meta(row["method"], r)

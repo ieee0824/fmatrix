@@ -121,6 +121,7 @@ var compactModes = []string{
 	"row-band-fast", "row-band-build", "row-adj-long", "row-fragments", "row-fragments-pack",
 	"row-grid", "row-part-series",
 	"row-intervals", "row-interval-grid", "row-interval-pack",
+	"row-shapes", "row-shape-grid", "row-shape-pack",
 }
 
 var contestModes = []string{

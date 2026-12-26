@@ -117,7 +117,17 @@ func intervalTrials(p *problem, dst []int32, cols []byte, dense func() method4.P
 			return q
 		}})
 	}
-	if mode == "row-interval-pack" {
+	switch mode {
+	case "row-shapes", "row-shape-grid", "row-shape-pack":
+		specs = append(specs, seriesPlan{name: "shape4", build: func() method4.Plan {
+			q, err := indexpanel.PackShapes(cols, m, k, 16)
+			if err != nil {
+				panic(err)
+			}
+			return q
+		}})
+	}
+	if mode == "row-interval-pack" || mode == "row-shape-pack" {
 		return setupBandTrials(p, dst, specs)
 	}
 	add("dense", dense(), nil)

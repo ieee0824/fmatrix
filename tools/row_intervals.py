@@ -170,6 +170,8 @@ def sizes(ref, row):
     result["free4"] = (12*m+2*k+1, 8*(4*k+64*h))
     result["short4"] = (12*m+2*k+1, 8*(length+3+64*h))
     result["exact4"] = (12*m+2*top+1, 8*(u+3+64*h))
+    regions = 1+int(u > 2048)+int(u > 4096)
+    result["shape4"] = (12*m+2*k+1+16*regions, 8*(u+64*h))
     return result
 
 
