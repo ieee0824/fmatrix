@@ -73,6 +73,20 @@ func TestElevenEndOfPage(t *testing.T) {
 		if err := o.Mul4(dst, b, work); err != nil || !slices.Equal(dst, want) {
 			t.Fatal("guarded order", m, err)
 		}
+		a, err := PackTen(c, m, 128, 16)
+		if err != nil {
+			t.Fatal(err)
+		}
+		codes := bounded(t, a.base.core.words)
+		lo := bounded(t, a.base.lo)
+		meta := bounded(t, a.meta[:])
+		left := bounded(t, a.left[:])
+		right := bounded(t, a.right[:])
+		clear(dst)
+		tenRows(&dst[0], &b[0], &codes[0], &work[0], m, &lo[0], &meta[0], &left[0], &right[0], &upper[0])
+		if !slices.Equal(dst, want) {
+			t.Fatal("guarded ten", m)
+		}
 		for _, pairs := range []int{7, 8} {
 			for _, narrow := range []bool{false, true} {
 				q, err := PackNested(c, m, 128, 16, pairs, narrow)
