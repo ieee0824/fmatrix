@@ -1,0 +1,2 @@
+study,batches,first_start,last_start,cpu_outside_5,thread_outside_5,probe_over_110,any_flag
+row-nested,5760,2026-12-26T08:43:29.697437Z,2026-12-26T08:44:36.422076Z,1937,1950,3576,4141
