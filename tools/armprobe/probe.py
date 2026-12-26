@@ -44,7 +44,7 @@ def command(*args):
 
 
 def compile_guest(out, columns=False, *, index=False, groups=False, compact=False, match=False, quota=False,
-                  locality=False, policy=False, order=False, nested=False, ten=False, adjacent=False, circle=False):
+                  locality=False, policy=False, order=False, nested=False, ten=False, adjacent=False, circle=False, circle_ten=False):
     version = command("go", "env", "GOVERSION")
     if version != "go1.27.5":
         raise ValueError(f"this experimental arena requires Go 1.27.5, found {version}")
@@ -61,6 +61,7 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
                GOEXPERIMENT="noruntimefreegc,nosizespecializedmalloc")
     # GOOS selects an ELF toolchain, not an OS. Leave 4 KiB for the ELF header.
     order = order or ten
+    circle = circle or circle_ten
     adjacent = adjacent or circle
     nested = nested or adjacent
     policy = policy or order or nested
@@ -89,6 +90,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",adjacentprobe"
     if circle:
         tags += ",circleprobe"
+    if circle_ten:
+        tags += ",circletenprobe"
     if ten:
         tags += ",tenprobe"
     subprocess.run(["go", "build", "-p=2", "-trimpath", "-buildvcs=false",
@@ -118,7 +121,7 @@ def compile_plugin(out):
 
 
 def build(columns=False, *, index=False, groups=False, compact=False, match=False, quota=False,
-          locality=False, policy=False, order=False, nested=False, ten=False, adjacent=False, circle=False):
+          locality=False, policy=False, order=False, nested=False, ten=False, adjacent=False, circle=False, circle_ten=False):
     (ROOT / "build").mkdir(exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix="armprobe.", dir=ROOT / "build"))
     if "," in str(out):
@@ -127,7 +130,7 @@ def build(columns=False, *, index=False, groups=False, compact=False, match=Fals
     compile_plugin(out)
     return out, compile_guest(out, columns, index=index, groups=groups, compact=compact, match=match,
                               quota=quota, locality=locality, policy=policy, order=order, nested=nested, ten=ten,
-                              adjacent=adjacent, circle=circle)
+                              adjacent=adjacent, circle=circle, circle_ten=circle_ten)
 
 
 def validate(rows):
