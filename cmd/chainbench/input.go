@@ -20,7 +20,10 @@ type problem struct {
 // and the generation of alternate right operands are outside timing.
 func decode(raw []byte, rotate bool) (*problem, error) {
 	bad := errors.New("invalid PMM1 input")
-	if len(raw) < 64 || len(raw) > 96<<20 {
+	// The host's 1,048,583-by-128 join fixture plus its reference is
+	// just over 144 MiB. Keep the smaller bound when sixteen copies
+	// of the output will be made. Guest arena limits are unchanged.
+	if len(raw) < 64 || len(raw) > 160<<20 || rotate && len(raw) > 96<<20 {
 		return nil, bad
 	}
 	word := func(i int) int { return int(binary.LittleEndian.Uint32(raw[i*4:])) }

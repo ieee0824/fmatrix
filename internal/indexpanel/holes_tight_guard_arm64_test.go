@@ -203,7 +203,7 @@ func checkAuxGuard(t *testing.T, p smallPlan17, h Holes, cols []byte) {
 func TestJoinedHolesBoundary(t *testing.T) {
 	cols := allHoleSupports(22)
 	m := len(cols) / 16
-	for _, l := range []JoinLayout{Join8, Join16, JoinCompact, Join18, JoinExpanded} {
+	for _, l := range []JoinLayout{Join8, Join16, JoinCompact, Join18, JoinExpanded, JoinShared} {
 		p, err := PackJoinedHoles(cols, m, 256, l)
 		if err != nil {
 			t.Fatal(err)

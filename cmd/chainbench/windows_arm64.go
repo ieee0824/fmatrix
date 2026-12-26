@@ -14,6 +14,9 @@ func windowTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 	if mode == "row-repair" || mode == "row-repair-pack" {
 		return repairTrials(p, dst, cols, dense, add, mode == "row-repair-pack")
 	}
+	if mode == "row-join" || mode == "row-join-pack" {
+		return joinTrials(p, dst, cols, dense, add, mode == "row-join-pack")
+	}
 	if mode == "row-verified" || mode == "row-verified-pack" {
 		return verifiedTrials(p, dst, cols, dense, add, mode == "row-verified-pack")
 	}

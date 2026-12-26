@@ -39,7 +39,7 @@ func TestJoinedHolesAll(t *testing.T) {
 		slots, width, aux int
 	}{
 		{Join8, 2560, 17, 0}, {Join16, 3072, 17, 0}, {JoinCompact, 836, 17, 1005},
-		{Join18, 826, 18, 0}, {JoinExpanded, 8338, 17, 0},
+		{Join18, 826, 18, 0}, {JoinExpanded, 8338, 17, 0}, {JoinShared, 2048, 17, 0},
 	} {
 		t.Run(fmt.Sprint(test.layout), func(t *testing.T) {
 			raw := slices.Clone(cols)
@@ -123,7 +123,7 @@ func TestJoinedHolesDecline(t *testing.T) {
 		}
 	}
 	cols := allHoleSupports(21)
-	for _, l := range []JoinLayout{Join8, Join16, JoinCompact, Join18, JoinExpanded, 0, 255} {
+	for _, l := range []JoinLayout{Join8, Join16, JoinCompact, Join18, JoinExpanded, JoinShared, 0, 255} {
 		if _, err := PackJoinedHoles(cols, len(cols)/16, 256, l); err != ErrShape {
 			t.Fatal("bad shape")
 		}

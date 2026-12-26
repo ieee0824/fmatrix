@@ -21,7 +21,8 @@ FAMILIES = ("diffuse", "pool", "walk")
 BASE = ("dense", "direct16", "slimdense", "short2", "hole8", "wide24", "fixed18",
         "orbit17", "block17", "lookup17")
 FRESH = {"join8": (17, 2560, 0), "join16": (17, 3072, 0), "expand17": (17, 8338, 0),
-         "compact17": (17, 836, 1005), "join18": (18, 826, 0)}
+         "compact17": (17, 836, 1005), "join18": (18, 826, 0),
+         "overlay17": (17, 2048, 0)}
 NAMES = (*BASE, *FRESH)
 CACHED = tuple(k+"cached" for k in FRESH if k != "expand17")
 SETUP = NAMES[2:]+CACHED

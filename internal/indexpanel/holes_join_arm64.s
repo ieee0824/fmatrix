@@ -34,6 +34,8 @@ TEXT ·joinedLanes(SB),NOSPLIT,$0-48
 	MOVD work+16(FP),R2
 	MOVD rows+24(FP),R3
 	MOVD layout+32(FP),R5
+	CMP $6,R5
+	BEQ onetable
 	CMP $3,R5
 	BEQ selector
 	CMP $4,R5
@@ -67,6 +69,13 @@ eighteen:
 	ADD $18,R1
 	SUBS $8,R3
 	BNE eighteen
+	RET
+onetable:
+	MOVD R2,R4
+overlay:
+	FOUR(6,11,9)
+	SUBS $8,R3
+	BNE overlay
 	RET
 selector:
 	MOVD starts+40(FP),R7

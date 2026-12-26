@@ -18,6 +18,8 @@ const (
 	// JoinExpanded uses exactly PackLookupHoles' codes, materializing
 	// the entire second index table up front in the numerical domain.
 	JoinExpanded
+	// JoinShared places the first 512 entries inside a 2048-entry table.
+	JoinShared
 )
 
 // JoinedHoles never retains its inverse encoding table.
@@ -46,6 +48,8 @@ func (l JoinLayout) recipes() []uint16 {
 		return joinedBlocks[:]
 	case Join18:
 		return joined18[:]
+	case JoinShared:
+		return joinedShared[:]
 	}
 	return nil
 }
@@ -75,6 +79,8 @@ func (l JoinLayout) pair(code int) (int, int) {
 		return code & 511, 315 + (code >> 9)
 	case JoinExpanded:
 		return code >> 8, 512 + (code & 8191)
+	case JoinShared:
+		return code & 511, code >> 6
 	}
 	return -1, -1
 }

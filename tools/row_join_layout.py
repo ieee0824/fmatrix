@@ -15,6 +15,7 @@ sys.path.insert(0, str(RIVALS/"eleventh/codec"))
 import compact5
 sys.path.insert(0, str(RIVALS/"twelfth/modes"))
 import check as halves
+import fixed2048
 
 
 def key(mask):
@@ -28,6 +29,9 @@ def key(mask):
 
 
 def tables():
+    shared = fixed2048.table()
+    assert len(shared) == 2048 and len(fixed2048.verify()) == 74613
+    yield "joinedShared", [key(t or None) for t in shared]
     left, right = check826.windows()
     check838.verify(left, right)
     earlier = sorted(left-right) + sorted(left & right) + sorted(right-left)
