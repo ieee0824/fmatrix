@@ -72,7 +72,7 @@ def constraints(D):
     return pure, options, clash
 
 
-def max_missing(n, options, clash):
+def max_missing(n, options, clash, visit=None, floor=0):
     order = sorted(V, key=lambda i: len(options[i]))
     weight = [[comb(n[i], 2) * sum(n[j] for j in V if m & (1 << j))
                for m in range(128)] for i in V]
@@ -91,7 +91,24 @@ def max_missing(n, options, clash):
             best = max(best, weight[i][m] + go(next_bans))
         return best
 
+    def enumerate_near(bans, chosen, score):
+        if score + go(bans) < floor:
+            return
+        if not bans:
+            visit(tuple(chosen), score)
+            return
+        i = order[-len(bans)]
+        tail = order[len(order) - len(bans) + 1:]
+        for m in options[i]:
+            if m & bans[0]:
+                continue
+            chosen[i] = m
+            next_bans = tuple(ban | (m & clash[i][k]) for k, ban in zip(tail, bans[1:]))
+            enumerate_near(next_bans, chosen, score + weight[i][m])
+
     best = go((0,) * 7)
+    if visit is not None:
+        enumerate_near((0,) * 7, [0] * 7, 0)
     go.cache_clear()
     return best
 
