@@ -13,8 +13,9 @@ import scan_common
 MODES = ("quota", "series", "locality", "eleven", "pack", "24", "nested", "ten", "adjacent",
          "adj-pack", "adj-short", "adj-long", "adj-gap", "adj-nine", "circle", "circle-pack",
          "circle-series", "circle-ten", "circle-ten-pack", "transfer", "dual", "quartet",
-         "quartet-pack", "lookup-pack", "lookup-series", "holdout")
-REPLICATED = {"locality", "nested", "quartet"}
+         "quartet-pack", "lookup-pack", "lookup-series", "holdout", "bands", "bands-pack",
+         "band-build", "band-fast", "fragments", "fragments-pack", "grid", "part-series")
+REPLICATED = {"locality", "nested", "quartet", "fragments"}
 EARLY = frozenset(MODES[:7])
 
 
