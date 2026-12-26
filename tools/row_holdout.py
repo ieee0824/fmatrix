@@ -42,9 +42,9 @@ def boundary(suite):
     return rows
 
 
-def problems(m):
-    for kind, suite in enumerate(SUITES):
-        seed = 2026122601 + 10*m + kind
+def problems(m, base, suites):
+    for kind, suite in enumerate(suites):
+        seed = base + 10*m + kind
         rng = Random(seed)
         a = array("b", [0])*(128*m)
         if suite == "arcperm":
@@ -74,10 +74,10 @@ def problems(m):
         yield suite, seed, Problem(f"{suite}-{m}", m, 128, 4, a, b)
 
 
-def generate():
+def generate(sizes=SIZES, base=2026122601, suites=SUITES):
     row_match.FIXTURES.mkdir(exist_ok=True, parents=True)
-    for m in SIZES:
-        for suite, seed, p in problems(m):
+    for m in sizes:
+        for suite, seed, p in problems(m, base, suites):
             raw, inputs, answer = row_groups.raw_input(p)
             if suite == "arc":
                 arc_answer = answer
