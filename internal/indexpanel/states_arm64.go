@@ -34,3 +34,10 @@ func stateRowsNative(dst []int32, w []uint32, rows []byte, d *stateLayout) int {
 	gatherStates(&dst[0], &rows[0], a, b, c, pairs, d.width[0], d.width[1], d.width[2])
 	return 2 * pairs
 }
+
+//go:noescape
+func appendStateTree(out *uint32, b *int8, cols, prog *byte, count int, seed uint64) int
+
+func stateAppendSeeded(w []uint32, b []int8, cols, prog []byte, seed uint64) int {
+	return appendStateTree(&w[0], &b[0], &cols[0], &prog[0], len(cols), seed)
+}

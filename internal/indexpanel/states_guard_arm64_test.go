@@ -83,3 +83,65 @@ func TestStateGatherWidths(t *testing.T) {
 		}
 	}
 }
+
+func TestStateManyBoundary(t *testing.T) {
+	for g := 4; g <= 8; g++ {
+		for _, m := range []int{1, 2, 3, 7, 17, 255} {
+			out := bounded(t, make([]int32, 4*m))
+			src := bounded(t, make([]byte, g*m))
+			w := bounded(t, make([]uint32, 512*g))
+			for i := range w {
+				w[i] = uint32(1247713*i + 37)
+			}
+			for i := range src {
+				src[i] = byte(87*i + 13)
+			}
+			d := stateLayout{fields: g, rowBits: g * 8}
+			for i := range g {
+				d.base[i], d.width[i], d.mask[i] = 256*i, 8, 255
+			}
+			got := stateManyNative(out, w, src, &d)
+			want := make([]int32, m*4)
+			stateRowsGo(want, w, src, &d, 0)
+			if got != m/2*2 || !slices.Equal(out[:got*4], want[:got*4]) {
+				t.Fatal(g, m, got)
+			}
+		}
+	}
+}
+
+func TestStateTreePageEnd(t *testing.T) {
+	for _, m := range []int{1, 5, 17, 129, 256} {
+		const k = 13
+		a := make([]int8, m*k)
+		b := bounded(t, make([]int8, k*4))
+		for i := range a {
+			a[i] = int8((i/k*617 + 1) >> (i % k % 9) & 1)
+		}
+		for i := range b {
+			b[i] = int8(i*123 - 128)
+		}
+		for _, byteRows := range []bool{true, false} {
+			p, err := PackStates(a, m, k, StateOptions{Sparse: true, ByteRows: byteRows})
+			if err != nil {
+				t.Fatal(err)
+			}
+			dst := bounded(t, make([]int32, m*4))
+			w := bounded(t, make([]uint32, p.WorkLen4()))
+			want := make([]int32, m*4)
+			if err := p.Mul4(want, b, w); err != nil {
+				t.Fatal(err)
+			}
+			for _, policy := range []StateTreePolicy{StatePrefix, StateParents, StateSweeps, StateCheapest, StatePrune, StateTight} {
+				f, err := p.Reparent(policy)
+				if err != nil {
+					t.Fatal(err)
+				}
+				f.data = bounded(t, f.data)
+				if f.Mul4(dst, b, w) != nil || !slices.Equal(dst, want) {
+					t.Fatal(policy, m)
+				}
+			}
+		}
+	}
+}
