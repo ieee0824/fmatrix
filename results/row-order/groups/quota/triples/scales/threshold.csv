@@ -1,0 +1,14 @@
+method,reference,strict_from,point_from,strict_sizes,point_sizes
+triple8,dense,,4096,1,12
+triple8,direct16,,4096,0,12
+triple8,local6,,4096,0,12
+triple8,circle2,,,0,0
+triple8,free4,,,0,0
+triple8,shape4,,,0,0
+triple7,dense,,4096,0,12
+triple7,direct16,,4096,0,12
+triple7,local6,,6656,0,11
+triple7,circle2,,12288,0,7
+triple7,free4,,14336,0,6
+triple7,shape4,,14336,0,6
+triple7,triple8,,12288,0,7

@@ -8,7 +8,8 @@ import row_order
 from row_quota_audit import audit
 
 GROUPS = {"intervals": ("intervals", "interval-grid", "interval-pack"),
-          "shapes": ("shapes", "shape-grid", "shape-pack")}
+          "shapes": ("shapes", "shape-grid", "shape-pack"),
+          "triples": ("triples", "triple-pack", "triple-parts", "triple-grid")}
 
 
 if __name__ == "__main__":
