@@ -1,0 +1,2 @@
+study,batches,first_start,last_start,cpu_outside_5,thread_outside_5,probe_over_110,any_flag
+row-emit-pack,23040,2026-12-26T20:05:10.177052Z,2026-12-26T20:10:20.695965Z,4,5,129,134
