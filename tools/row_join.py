@@ -64,10 +64,10 @@ def holes(rng, m, kind):
             yield tuple(sorted(rng.sample(range(22), 6)))
 
 
-def generate():
+def generate(order=roster, prefix="join"):
     row_match.FIXTURES.mkdir(parents=True, exist_ok=True)
     reference = None
-    for m, kind, seed in roster():
+    for m, kind, seed in order():
         rng = Random(seed)
         b = array("b", (rng.randrange(-128, 128) for _ in range(512)))
         image = sorted(rng.sample(range(128), 22))
@@ -89,7 +89,7 @@ def generate():
             reference = table, b
         if kind == "shuffled":
             require(reference == (table, b), "permutation changed operands")
-        name = f"join-{kind}-{m}"
+        name = f"{prefix}-{kind}-{m}"
         raw, inputs, answer = row_groups.raw_input(Problem(name, m, 128, 4, a, b))
         r = dict(suite=kind, case=name, seed=seed, m=m, k=128, n=4, degree=16, live=22,
                  distinct=len(table), inputs=inputs, answer=answer)

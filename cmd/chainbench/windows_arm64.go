@@ -20,6 +20,9 @@ func windowTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 	if mode == "row-residue" || mode == "row-residue-pack" {
 		return residueTrials(p, dst, cols, dense, add, mode == "row-residue-pack")
 	}
+	if mode == "row-emit" || mode == "row-emit-pack" {
+		return emitTrials(p, dst, cols, dense, add, mode == "row-emit-pack")
+	}
 	if mode == "row-verified" || mode == "row-verified-pack" {
 		return verifiedTrials(p, dst, cols, dense, add, mode == "row-verified-pack")
 	}
