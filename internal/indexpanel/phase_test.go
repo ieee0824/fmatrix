@@ -3,6 +3,7 @@
 package indexpanel
 
 import (
+	"math/bits"
 	"slices"
 	"testing"
 )
@@ -53,11 +54,53 @@ func TestPhaseTranspose(t *testing.T) {
 	}
 }
 
+// Recover the labels from packed data, then try all 31 nonempty projections
+// independently of the hand-written per-phase predicates.
+func TestPhaseFiveWitnesses(t *testing.T) {
+	var labels [14]uint32
+	var masks [14]uint32
+	var block [32]uint32
+	for i := range block {
+		j := i % 14
+		block[i] = uint32(j) << 28
+		masks[j] |= 1 << i
+	}
+	phaseFive(&block)
+	total, peak := 0, 0
+	for j := range labels {
+		for bit := range 5 {
+			labels[j] |= (block[bit] >> j & 1) << bit
+		}
+		if phaseTest(&block, uint32(j)) != masks[j] {
+			t.Fatal("projection", j)
+		}
+	}
+	for i, x := range labels {
+		best := 6
+		for mask := uint32(1); mask < 32; mask++ {
+			ok := true
+			for j, y := range labels {
+				if i != j && (x^y)&mask == 0 {
+					ok = false
+				}
+			}
+			if ok {
+				best = min(best, bits.OnesCount32(mask))
+			}
+		}
+		total += best
+		peak = max(peak, best)
+	}
+	if total != 36 || peak != 3 {
+		t.Fatal(total, peak)
+	}
+}
+
 func TestPhaseEverySupport(t *testing.T) {
 	for rot := range localRotations() {
 		eachLocalShape(t, rot, func(cols []byte, count int) {
 			m := len(cols) / 16
-			for mode := Resident6; mode <= Plane6; mode++ {
+			for mode := Resident6; mode <= Five6; mode++ {
 				p, err := PackPhases(cols, m, 128, 16, mode)
 				table := 6144
 				if mode == Resident6 {
@@ -82,7 +125,7 @@ func TestPhaseLimits(t *testing.T) {
 		slices.Sort(c)
 		cols = append(cols, c...)
 	}
-	for mode := Resident6; mode <= Plane6; mode++ {
+	for mode := Resident6; mode <= Five6; mode++ {
 		for _, m := range []int{1, 2, 31, 32, 33, 62, 63, 64, 65, 128} {
 			p, err := PackPhases(cols[:m*16], m, 128, 16, mode)
 			if err != nil {
@@ -122,7 +165,7 @@ func TestPhaseLimits(t *testing.T) {
 			t.Fatal("invalid row")
 		}
 	}
-	if _, err := PackPhases(cols[:16], 1, 128, 16, Plane6+1); err != ErrShape {
+	if _, err := PackPhases(cols[:16], 1, 128, 16, Five6+1); err != ErrShape {
 		t.Fatal("invalid mode")
 	}
 }

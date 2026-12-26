@@ -12,6 +12,7 @@ const (
 	Resident6 PhaseMode = iota // 9,024 entries, original row order
 	Stream6                    // 1,024 entries, phase tag in every word
 	Plane6                     // 1,024 entries, tags transposed in blocks of 32
+	Five6                      // 1,024 entries, two- or three-plane projections
 )
 
 type Phases struct {
@@ -115,7 +116,7 @@ func phaseCode(x int, mask uint32, stream bool) uint32 {
 // PackPhases is for local degree-16 binary rows, sorted in column order.
 // Each encoded word has 28 reference bits and a four-bit phase.
 func PackPhases(cols []byte, m, k, d int, mode PhaseMode) (*Phases, error) {
-	if k != 128 || d != 16 || mode > Plane6 || !validColumns(cols, m, k, d) {
+	if k != 128 || d != 16 || mode > Five6 || !validColumns(cols, m, k, d) {
 		return nil, ErrShape
 	}
 	p := &Phases{data: make([]uint32, m), mode: mode}
@@ -129,6 +130,10 @@ func PackPhases(cols []byte, m, k, d int, mode PhaseMode) (*Phases, error) {
 	if mode == Plane6 {
 		for i := 0; i+32 <= m; i += 32 {
 			phaseTranspose((*[32]uint32)(p.data[i:]))
+		}
+	} else if mode == Five6 {
+		for i := 0; i+32 <= m; i += 32 {
+			phaseFive((*[32]uint32)(p.data[i:]))
 		}
 	}
 	return p, nil

@@ -48,6 +48,10 @@ func phaseExtract(block *[32]uint32, i int) uint32 {
 func (p *Phases) output(dst []int32, w []uint32, j uint32, layout phaseLayout) {
 	a, b, c := layout.rowBases()
 	offset := 0
+	if p.mode == Five6 {
+		phaseFiveOutput(dst, w, p.data, j, layout)
+		offset = len(p.data) / 32 * 32
+	}
 	if p.mode == Plane6 {
 		for ; offset+32 <= len(p.data); offset += 32 {
 			group := (*[32]uint32)(p.data[offset:])
