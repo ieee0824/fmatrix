@@ -2,14 +2,14 @@ case,method,reference,both_over_one,both_over_one_later_failures,faster,faster_l
 random-4096,adjacent,dense-ready,3,,3,
 random-4096,adjacent,direct16-ready,2,,2,
 random-4096,adjacent,eight,1,,1,
-random-4096,adjacent,match-one-ready,7,,12,
+random-4096,adjacent,match-one-ready,7,,9,
 random-4096,adjacent,vector6,1,,1,
 random-4096,eight,dense-ready,64,,64,
 random-4096,eight,direct16-ready,64,,64,
 random-4096,eight,match-one-ready,NA,NA,NA,NA
 random-4096,eight,vector6,NA,NA,NA,NA
-random-4096,vector6,dense-ready,12,,12,
-random-4096,vector6,direct16-ready,8,,12,
+random-4096,vector6,dense-ready,11,,12,
+random-4096,vector6,direct16-ready,8,,9,
 random-4096,vector6,match-one-ready,32,,64,
 random-65536,adjacent,dense-ready,2,,2,
 random-65536,adjacent,direct16-ready,2,,2,
@@ -20,6 +20,6 @@ random-65536,eight,dense-ready,64,,64,
 random-65536,eight,direct16-ready,64,,64,
 random-65536,eight,match-one-ready,NA,NA,NA,NA
 random-65536,eight,vector6,NA,NA,NA,NA
-random-65536,vector6,dense-ready,12,,12,
-random-65536,vector6,direct16-ready,8,,12,
+random-65536,vector6,dense-ready,10,,11,
+random-65536,vector6,direct16-ready,8,,9,
 random-65536,vector6,match-one-ready,64,,64,

@@ -12,8 +12,8 @@ from row_repeat import compare
 from scan_common import folder
 
 
-ALL = (*range(1, 9), 12, 16, 24, 32, 64)
-GROUPS = ("row-adj-short", "row-adj-long", "row-adj-gap")
+ALL = (*range(1, 13), 16, 24, 32, 64)
+GROUPS = ("row-adj-short", "row-adj-long", "row-adj-gap", "row-adj-nine")
 DEST = folder("row-adjacent", True)
 
 
