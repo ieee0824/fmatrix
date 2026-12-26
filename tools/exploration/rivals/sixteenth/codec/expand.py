@@ -331,7 +331,7 @@ def main():
     rows = list(solve_cases(args.root.resolve(), args.limit, args.cap, args.permute, args.only))
     if not args.only:
         assert sum(r["mode"] == "three" for r in rows) == 24
-    writer = csv.DictWriter(sys.stdout, list(rows[0]))
+    writer = csv.DictWriter(sys.stdout, list(rows[0]), lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)
     for name in ("natural3", "three", "few", "short3", "short"):

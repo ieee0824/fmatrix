@@ -71,7 +71,7 @@ def main():
             assert out[label+"_few"] == out[label+"_short"]
         rows.append(out)
     assert len(rows) == 24
-    w = csv.DictWriter(sys.stdout, list(rows[0]))
+    w = csv.DictWriter(sys.stdout, list(rows[0]), lineterminator="\n")
     w.writeheader()
     w.writerows(rows)
     for label in ("original", "permuted"):
