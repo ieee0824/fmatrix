@@ -170,7 +170,7 @@ def measure(jobs, names):
             require(len(pair_loads("shape4")) == 8*m, "shape work reads")
             if names == row_quick.ARM:
                 for g in "34":
-                    require(pair_loads("quick"+g) == pair_loads("quickbits"+g),
+                    require(pair_loads("quick"+g) == pair_loads("quickbits"+g) == pair_loads("stream"+g),
                             name+" group "+g+": packed stream changed tables")
             if names == row_bitstream.ARM:
                 for g in "345":
@@ -404,7 +404,7 @@ def reports(jobs, counts, rows, names):
                 scan_size = 8*q
             if method in (*row_pivot.NEW, *row_bitstream.NEW):
                 extra, scan_size = row_pivot.guest_reads(row_bitstream.source(method), items[1])
-            if names == row_quick.ARM and method in row_quick.ARM[2:7]:
+            if names == row_quick.ARM and method in row_quick.ARM[2:-2]:
                 extra, scan_size = row_quick.guest_reads(method, items[1])
             if names == row_holes.ARM and method in ("skip", *row_holes.SHORT, *row_holes.NEW):
                 extra, scan_size = row_holes.guest_reads(method, items[1])

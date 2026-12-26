@@ -4,7 +4,7 @@ package main
 
 import "fmatrix/internal/indexpanel"
 
-const experimentMethods = 9
+const experimentMethods = 11
 
 func experimentPlan(cols []byte, m, k int, variant uint32) (indexpanel.Product, error) {
 	switch variant {
@@ -14,16 +14,22 @@ func experimentPlan(cols []byte, m, k int, variant uint32) (indexpanel.Product, 
 		return indexpanel.PackActiveDense(cols, m, k, 16)
 	case 2:
 		return indexpanel.PackDegree16(cols, m, k, 3)
-	case 7:
+	case 9:
 		return indexpanel.DirectPositions16(cols, m, k, 16)
-	case 8:
+	case 10:
 		return experimentDense(cols, m, k)
 	default:
 		// No multiprecision fallback in this bare-metal footprint.
 		g := 3 + (int(variant)-3)/2
-		p, ok := indexpanel.TrySmallProjection(cols, m, k, 16, g, variant%2 == 0)
+		if variant >= 7 {
+			g = int(variant) - 4
+		}
+		p, ok := indexpanel.TrySmallProjection(cols, m, k, 16, g, variant%2 == 0 || variant >= 7)
 		if !ok {
 			return nil, indexpanel.ErrShape
+		}
+		if variant >= 7 {
+			return p.Paired(), nil
 		}
 		return p, nil
 	}

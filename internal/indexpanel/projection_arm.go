@@ -2,10 +2,29 @@
 
 package indexpanel
 
-// The compact guest uses Projection's 64-row decoder, followed by the
-// same aligned scan as the word representation. Do not claim a fused
-// compact scan on this target.
-func (p *Projection) pairedScan([]int32, []uint32) int { return 0 }
+import "unsafe"
+
+//go:noescape
+func projectionStream(dst *int32, src *byte, table *uint32, count, id int)
+
+// 32 rows consume an integral number of aligned words for any q.
+// Keep the incomplete block on the length-checked portable path.
+func (p *Projection) pairedScan(dst []int32, w []uint32) int {
+	if p.groups < 3 || p.groups > 4 || p.rank < 24 || p.rank > 32 ||
+		len(p.bits) == 0 || uintptr(unsafe.Pointer(&p.bits[0]))&3 != 0 {
+		return 0
+	}
+	if p.rank == 32 {
+		projectionWords(&dst[0], (*uint32)(unsafe.Pointer(&p.bits[0])), &w[0],
+			p.m, 9*(p.groups-3)+8)
+		return p.m
+	}
+	done := p.m / 32 * 32
+	if done != 0 {
+		projectionStream(&dst[0], &p.bits[0], &w[0], done, 8*(p.groups-3)+p.rank-24)
+	}
+	return done
+}
 
 //go:noescape
 func projectionBlock(dst *uint32, seed uint64, delta *uint64, width int)
