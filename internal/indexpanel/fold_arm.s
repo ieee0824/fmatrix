@@ -1,0 +1,227 @@
+//go:build arm.6 && armprobe && rivalprobe && !purego
+
+#include "textflag.h"
+
+// SXTB16 puts (0,2),(1,3) in separate registers. Store the
+// singleton directly, then add it to every nonzero prefix mask.
+#define EMIT \
+	MOVM.IA.W (R11),[R6,R7]; WORD $0xe6186f16; WORD $0xe6197f17; \
+	MOVM.IA.W [R6,R7],(R0)
+TEXT ·subsetBlock(SB),NOSPLIT,$0-12
+	MOVW out+0(FP),R0
+	MOVW b+4(FP),R1
+	MOVW width+8(FP),R2
+	MOVW $0,R3
+	MOVW $0,R4
+	MOVM.IA.W [R3,R4],(R0)
+	MOVW R0,R3
+	MOVW $1,R4
+next:
+	MOVW.P 4(R1),R5
+	WORD $0xe68f8075
+	WORD $0xe68f9475
+	MOVM.IA.W [R8,R9],(R0)
+	MOVW R3,R11
+	SUB.S $1,R4,R12
+	BEQ advance
+	EMIT
+	SUB.S $1,R12
+	BEQ advance
+two:
+	EMIT
+	EMIT
+	SUB.S $2,R12
+	BNE two
+advance:
+	MOVW R4<<1,R4
+	SUB.S $1,R2
+	BNE next
+	RET
+
+TEXT ·subsetEnds(SB),NOSPLIT,$4-20
+	MOVW out+0(FP),R0
+	MOVW head+4(FP),R1
+	MOVW tail+8(FP),R2
+	MOVW width+12(FP),R3
+	MOVW k+16(FP),R4
+	MOVW $8,R5
+	MOVW R5<<R3,R3
+	MOVW R5<<R4,R4
+	ADD R1,R3,R14
+extend:
+	MOVW R3>>1,R3
+	MOVW R4>>1,R4
+	ADD R1,R3,R12
+	ADD R2,R4,R5
+head:
+	MOVM.IA (R12),[R8,R9]
+	ADD $8,R2,R11
+tail:
+	EMIT
+	CMP R5,R11
+	BLT tail
+	ADD R3<<1,R12
+	CMP R14,R12
+	BLT head
+	CMP $16,R4
+	BGT extend
+	RET
+
+// Each descriptor contains the bases of all reads, adjusted for
+// the bits above the 25 fixed bits in the code.
+#define DECODE \
+	MOVW.P 4(R2),R4; MOVW desc+12(FP),R5; MOVW R4>>25,R6; \
+	ADD R6<<3,R5; MOVM.IA (R5),[R11,R12]
+#define FIRST WORD $0xe18380d5
+#define PLUS \
+	WORD $0xe18360d5; WORD $0xe6188f16; WORD $0xe6199f17
+#define OUTPUT \
+	WORD $0xe6bf4078; WORD $0xe6bf5079; MOVW R8->16,R6; MOVW R9->16,R7; \
+	MOVM.IA.W [R4-R7],(R0); SUB.S $1,R14
+
+TEXT ·foldRows(SB),NOSPLIT,$4-24
+	MOVW dst+0(FP),R0
+	MOVW codes+4(FP),R2
+	MOVW table+8(FP),R3
+	MOVW rows+16(FP),R14
+	MOVW q+20(FP),R5
+	MOVW $0x7ff8,R1
+	CMP $0,R5
+	BEQ block
+	CMP $6,R5
+	BEQ six
+	CMP $4,R5
+	BLT threeInit
+	BGT fiveInit
+four:
+	DECODE
+	AND $127,R4,R5
+	ADD R11,R5
+	AND R5<<3,R1,R5
+	FIRST
+	MOVW R4>>7,R5
+	AND $127,R5
+	ADD R11>>12,R5
+	AND R5<<3,R1,R5
+	PLUS
+	MOVW R11>>24,R11
+	ORR R12<<8,R11
+	MOVW R4>>14,R5
+	AND $63,R5
+	ADD R11,R5
+	AND R5<<3,R1,R5
+	PLUS
+	MOVW R4>>20,R5
+	AND $31,R5
+	ADD R12>>4,R5
+	MOVW R5<<3,R5
+	PLUS
+	OUTPUT
+	BNE four
+	RET
+threeInit:
+	MOVW $0x1fff8,R1
+three:
+	DECODE
+	MOVW R4<<23,R5
+	ADD R5>>23,R11,R5
+	AND R5<<3,R1,R5
+	FIRST
+	MOVW R4<<14,R5
+	MOVW R5>>23,R5
+	ADD R11>>14,R5
+	AND R5<<3,R1,R5
+	PLUS
+	MOVW R11>>28,R11
+	ORR R12<<4,R11
+	MOVW R4>>18,R5
+	AND $127,R5
+	ADD R11,R5
+	MOVW R5<<3,R5
+	PLUS
+	OUTPUT
+	BNE three
+	RET
+fiveInit:
+	MOVW $0x3ff8,R1
+five:
+	DECODE
+	AND $63,R4,R5
+	ADD R11,R5
+	AND R5<<3,R1,R5
+	FIRST
+	MOVW R4>>6,R5
+	AND $31,R5
+	ADD R11>>11,R5
+	AND R5<<3,R1,R5
+	PLUS
+	MOVW R11>>22,R11
+	ORR R12<<10,R11
+	MOVW R4>>11,R5
+	AND $31,R5
+	ADD R11,R5
+	AND R5<<3,R1,R5
+	PLUS
+	MOVW R4>>16,R5
+	AND $31,R5
+	ADD R12>>1,R5
+	AND R5<<3,R1,R5
+	PLUS
+	MOVW R4>>21,R5
+	AND $15,R5
+	ADD R12>>12,R5
+	MOVW R5<<3,R5
+	PLUS
+	OUTPUT
+	BNE five
+	RET
+six:
+	MOVHU.P 2(R2),R4
+	MOVHU.P 2(R2),R6
+	ORR R6<<16,R4
+	MOVHU.P 2(R2),R11
+	AND R4<<3,R1,R5
+	FIRST
+	AND R4>>9,R1,R5
+	PLUS
+	MOVW R4>>24,R5
+	ORR R11<<8,R5
+	AND R5<<3,R1,R5
+	PLUS
+	MOVW R11>>4,R5
+	MOVW R5<<3,R5
+	PLUS
+	OUTPUT
+	BNE six
+	RET
+block:
+	MOVW.P 4(R2),R4
+	MOVW R4>>24,R11
+	AND $7,R11,R5
+	BIC $0xff000000,R4
+	MOVW R4<<R5,R4
+	MOVW R11>>3,R11
+	AND $255,R4,R5
+	ORR R11<<8,R5
+	MOVW R5<<3,R5
+	FIRST
+	ADD $1,R11
+	MOVW R4>>8,R5
+	AND $255,R5
+	ORR R11<<8,R5
+	AND R5<<3,R1,R5
+	PLUS
+	ADD $1,R11
+	MOVW R4>>16,R5
+	AND $255,R5
+	ORR R11<<8,R5
+	AND R5<<3,R1,R5
+	PLUS
+	ADD $1,R11
+	MOVW R4>>24,R5
+	ORR R11<<8,R5
+	AND R5<<3,R1,R5
+	PLUS
+	OUTPUT
+	BNE block
+	RET

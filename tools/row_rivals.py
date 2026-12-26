@@ -37,6 +37,21 @@ def blocks(q):
     return total, extra, desc
 
 
+def guest_reads(method):
+    """Return 8-byte reads from work for construction and per row."""
+    if method in ("zip4", "carry4", *row_windows.NEW):
+        return 24+4*63, 5
+    if method == "block8":
+        return 16*(256-1-8), 4
+    if method in ("radius", "shape4"):
+        return 0, 8
+    q = 4 if method == "rank6" else int(method[-1])
+    n = {3: 14, 4: 19, 5: 24}[q]
+    total, _, _ = blocks(q)
+    heads = sum((1 << (23-(128*(i+q)//n-128*(i+1)//n)))-1 for i in range(n))
+    return total-n-128+heads, q
+
+
 def costs(r):
     m = int(r["m"])
     previous = row_windows.costs(r)
