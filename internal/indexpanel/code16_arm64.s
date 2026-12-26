@@ -1,0 +1,222 @@
+//go:build !armprobe && !purego
+
+#include "textflag.h"
+
+TEXT ·codeExpandAsm(SB),NOSPLIT,$0-16
+	MOVD out+0(FP),R0
+	MOVD b+8(FP),R1
+	MOVD $32,R2
+expand:
+	FMOVQ.P 16(R1),F0
+	VSXTL V0.B8,V1.H8
+	VSXTL2 V0.B16,V2.H8
+	FSTPQ (F1,F2),0(R0)
+	ADD $32,R0
+	SUBS $1,R2
+	BNE expand
+	RET
+
+#define FIVE \
+	MOVBU 0(R1),R5; MOVBU 1(R1),R6; MOVBU 2(R1),R7; \
+	MOVBU 3(R1),R8; MOVBU 4(R1),R9; ADD $5,R1
+#define FIVEEND \
+	VADD V1.H4,V0.H4,V0.H4; VADD V3.H4,V2.H4,V2.H4; \
+	VADD V4.H4,V0.H4,V0.H4; VADD V2.H4,V0.H4,V0.H4; \
+	VSXTL V0.H4,V0.S4; FMOVQ.P F0,16(R0); SUBS $1,R3
+
+TEXT ·codeDirectAsm(SB),NOSPLIT,$0-40
+	MOVD dst+0(FP),R0
+	MOVD rows+8(FP),R1
+	MOVD src+16(FP),R2
+	MOVD count+24(FP),R3
+	MOVD wide+32(FP),R4
+	CBNZ R4,wide
+flat:
+	FIVE
+	FMOVS (R2)(R5<<2),F0
+	FMOVS (R2)(R6<<2),F1
+	FMOVS (R2)(R7<<2),F2
+	FMOVS (R2)(R8<<2),F3
+	FMOVS (R2)(R9<<2),F4
+	VSXTL V0.B8,V0.H8
+	VSXTL V1.B8,V1.H8
+	VSXTL V2.B8,V2.H8
+	VSXTL V3.B8,V3.H8
+	VSXTL V4.B8,V4.H8
+	FIVEEND
+	BNE flat
+	RET
+wide:
+	FIVE
+	FMOVD (R2)(R5<<3),F0
+	FMOVD (R2)(R6<<3),F1
+	FMOVD (R2)(R7<<3),F2
+	FMOVD (R2)(R8<<3),F3
+	FMOVD (R2)(R9<<3),F4
+	FIVEEND
+	BNE wide
+	RET
+
+TEXT ·codeTriplesAsm(SB),NOSPLIT,$0-24
+	MOVD out+0(FP),R0
+	MOVD b+8(FP),R1
+	MOVD n+16(FP),R2
+triple:
+	FMOVS 0(R1),F0
+	FMOVS 4(R1),F1
+	FMOVS 8(R1),F2
+	VSXTL V0.B8,V0.H8
+	VSXTL V1.B8,V1.H8
+	VSXTL V2.B8,V2.H8
+	VADD V1.H4,V2.H4,V3.H4
+	VADD V0.H4,V2.H4,V4.H4
+	VADD V0.H4,V1.H4,V5.H4
+	FSTPD (F0,F1),0(R0)
+	FSTPD (F2,F3),16(R0)
+	FSTPD (F4,F5),32(R0)
+	ADD $12,R1
+	ADD $48,R0
+	SUBS $1,R2
+	BNE triple
+	RET
+
+// R0 dst, R1 pairs, R2 common table, R3 rows, R4 corner map.
+// R12..R14 hold no bias, Z, X, or their polynomial representations.
+#define PREPARE \
+	MOVD $171,R10; ADD $2048,R2,R16; LDP 0(R16),(R12,R13); MOVD 16(R16),R14
+
+// 171*i>>10 = floor(i/6) throughout [0,255]. The candidate
+// address 247+r reaches a load only if r is in the range 0..5.
+#define PARSE(rare) \
+	MOVBU 0(R1),R5; MOVBU 1(R1),R6; ADD $2,R1; \
+	AND R5,R6,R7; CMP $240,R7; BHS rare; \
+	MUL R5,R10,R7; CMP R6,R5; CSEL HI,R13,R12,R9; \
+	LSR $10,R7,R7; SUB R7<<2,R6,R8; SUB R7<<1,R8,R8; \
+	CMP $6,R8; ADD $247,R8,R8; CSEL LO,R8,R6,R6; CSEL LO,R14,R9,R9
+
+#define SPECIAL \
+	AND $15,R5,R7; AND $15,R6,R8; ORR R7<<4,R8,R7; \
+	AND $1,R7,R8; LSR $1,R7,R7; CMP $117,R7; ADD $2,R8,R11; \
+	CSEL HS,R11,R8,R8; MOVD (R16)(R8<<3),R9; MOVHU (R4)(R7<<1),R8; \
+	AND $255,R8,R5; LSR $8,R8,R6
+
+#define PAIRSUM \
+	FMOVD (R2)(R5<<3),F0; FMOVD (R2)(R6<<3),F1; \
+	FMOVD R9,F2; VADD V1.H4,V0.H4,V0.H4; VADD V2.H4,V0.H4,V0.H4
+#define STORE \
+	VSXTL V0.H4,V0.S4; FMOVQ.P F0,16(R0); SUBS $1,R3
+
+TEXT ·codeRawAsm(SB),NOSPLIT,$0-40
+	MOVD dst+0(FP),R0
+	MOVD rows+8(FP),R1
+	MOVD work+16(FP),R2
+	MOVD count+24(FP),R3
+	MOVD corner+32(FP),R4
+	PREPARE
+raw:
+	PARSE(corner)
+rawadd:
+	PAIRSUM
+	STORE
+	BNE raw
+	RET
+corner:
+	SPECIAL
+	B rawadd
+
+TEXT ·codeLinearAsm(SB),NOSPLIT,$0-40
+	MOVD dst+0(FP),R0
+	MOVD rows+8(FP),R1
+	MOVD work+16(FP),R2
+	MOVD count+24(FP),R3
+	MOVD corner+32(FP),R4
+	PREPARE
+linear:
+	PARSE(edge)
+scalar:
+	MOVD (R2)(R5<<3),R7
+	MOVD (R2)(R6<<3),R8
+	ADD R7,R8,R7
+	ADD R9,R7,R7
+	EOR R12,R7,R7
+	FMOVD R7,F0
+	STORE
+	BNE linear
+	RET
+edge:
+	SPECIAL
+	B scalar
+
+TEXT ·codeOrderAsm(SB),NOSPLIT,$0-32
+	MOVD dst+0(FP),R0
+	MOVD rows+8(FP),R1
+	MOVD work+16(FP),R2
+	MOVD count+24(FP),R3
+	MOVD 2056(R2),R13
+order:
+	MOVBU 0(R1),R5
+	MOVBU 1(R1),R6
+	ADD $2,R1
+	CMP R6,R5
+	CSEL HI,R13,ZR,R9
+	PAIRSUM
+	STORE
+	BNE order
+	RET
+
+TEXT ·codeFlagAsm(SB),NOSPLIT,$0-48
+	MOVD dst+0(FP),R0
+	MOVD rows+8(FP),R1
+	MOVD work+16(FP),R2
+	MOVD count+24(FP),R3
+	MOVD flags+32(FP),R4
+	MOVD bits+40(FP),R10
+	ADD $2048,R2,R16
+	CMP $8,R10
+	BEQ bytes
+	MOVD $0,R12
+	CMP $1,R10
+	BEQ one
+two:
+	MOVBU 0(R1),R5
+	MOVBU 1(R1),R6
+	ADD $2,R1
+	MOVBU (R4),R7
+	LSR R12,R7,R7
+	AND $3,R7
+	ADD $2,R12
+	ADD R12>>3,R4
+	AND $7,R12
+	MOVD (R16)(R7<<3),R9
+	PAIRSUM
+	STORE
+	BNE two
+	RET
+one:
+	MOVBU 0(R1),R5
+	MOVBU 1(R1),R6
+	ADD $2,R1
+	MOVBU (R4),R7
+	LSR R12,R7,R7
+	AND $1,R7
+	CMP R6,R5
+	ADD $2,R7,R8
+	CSEL HI,R8,R7,R7
+	ADD $1,R12
+	ADD R12>>3,R4
+	AND $7,R12
+	MOVD (R16)(R7<<3),R9
+	PAIRSUM
+	STORE
+	BNE one
+	RET
+bytes:
+	MOVBU 0(R1),R5
+	MOVBU 1(R1),R6
+	ADD $2,R1
+	MOVBU.P 1(R4),R7
+	MOVD (R16)(R7<<3),R9
+	PAIRSUM
+	STORE
+	BNE bytes
+	RET
