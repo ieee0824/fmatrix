@@ -1,0 +1,275 @@
+//go:build !purego && !armprobe
+
+#include "textflag.h"
+
+// Tables are contiguous six-byte records. The first groups have
+// successors, so their 64-bit loads may contain two extra high bytes.
+// The final base is biased -2. Its last field is read with no overrun.
+#define GET(off,width,base,r) \
+	UBFX $off,R8,$width,r; ADD r<<1,r,r; ADD r<<1,base,r; MOVD (r),r
+#define INVERT(bit,r) \
+	TST $(1<<bit),R8; CINV NE,r,r
+// Multiply the sign bits requiring +1 by their reflected positions.
+// Signs are at least five bits apart. Cross terms cannot reach bits
+// 32..34, which hold the count (0..4).
+#define CORRECT \
+	AND R15,R8,R17; MUL R14,R17,R17; UBFX $32,R17,$3,R17; ADD R17,R9,R9
+#define FINISH(last) \
+	ADD last>>16,R9,R9; EOR R16,R9,R9; \
+	SBFX $0,R9,$12,R10; SBFX $12,R9,$12,R11; \
+	SBFX $24,R9,$12,R12; SBFX $36,R9,$12,R13; \
+	STPW (R10,R11),(R0); STPW (R12,R13),8(R0); ADD $16,R0; SUBS $1,R3
+
+TEXT ·gprRows(SB),NOSPLIT,$0-48
+	MOVD dst+0(FP),R0
+	MOVD masks+8(FP),R1
+	MOVD table+16(FP),R2
+	MOVD rows+24(FP),R3
+	MOVD id+32(FP),R14
+	MOVD even+40(FP),R15
+	MOVD $0x800800800800,R16
+	CMP $0,R14
+	BEQ raw28x3
+	CMP $1,R14
+	BEQ raw28x4
+	CMP $2,R14
+	BEQ raw28x5
+	CMP $3,R14
+	BEQ raw32x3
+	CMP $4,R14
+	BEQ raw32x4
+	CMP $5,R14
+	BEQ raw32x5
+	CMP $6,R14
+	BEQ inv28x3
+	CMP $7,R14
+	BEQ inv28x4
+	CMP $8,R14
+	BEQ inv28x5
+	CMP $9,R14
+	BEQ inv32x3
+	CMP $10,R14
+	BEQ inv32x4
+	B inv32x5
+
+raw28x3:
+	ADD $3072,R2,R4
+	ADD $6142,R2,R5
+raw28x3row:
+	MOVWU.P 4(R1),R8
+	GET(0,9,R2,R9)
+	GET(9,9,R4,R10)
+	GET(18,9,R5,R11)
+	ADD R10,R9,R9
+	FINISH(R11)
+	BNE raw28x3row
+	RET
+
+raw28x4:
+	ADD $768,R2,R4
+	ADD $1536,R2,R5
+	ADD $2302,R2,R6
+raw28x4row:
+	MOVWU.P 4(R1),R8
+	GET(0,7,R2,R9)
+	GET(7,7,R4,R10)
+	GET(14,7,R5,R11)
+	GET(21,6,R6,R12)
+	ADD R10,R9,R9
+	ADD R11,R9,R9
+	FINISH(R12)
+	BNE raw28x4row
+	RET
+
+raw28x5:
+	ADD $192,R2,R4
+	ADD $384,R2,R5
+	ADD $768,R2,R6
+	ADD $1150,R2,R7
+raw28x5row:
+	MOVWU.P 4(R1),R8
+	GET(0,5,R2,R9)
+	GET(5,5,R4,R10)
+	GET(10,6,R5,R11)
+	GET(16,6,R6,R12)
+	GET(22,5,R7,R13)
+	ADD R10,R9,R9
+	ADD R12,R11,R11
+	ADD R11,R9,R9
+	FINISH(R13)
+	BNE raw28x5row
+	RET
+
+raw32x3:
+	ADD $6144,R2,R4
+	ADD $18430,R2,R5
+raw32x3row:
+	MOVWU.P 4(R1),R8
+	GET(0,10,R2,R9)
+	GET(10,11,R4,R10)
+	GET(21,10,R5,R11)
+	ADD R10,R9,R9
+	FINISH(R11)
+	BNE raw32x3row
+	RET
+
+raw32x4:
+	ADD $1536,R2,R4
+	ADD $3072,R2,R5
+	ADD $4606,R2,R6
+raw32x4row:
+	MOVWU.P 4(R1),R8
+	GET(0,8,R2,R9)
+	GET(8,8,R4,R10)
+	GET(16,8,R5,R11)
+	GET(24,7,R6,R12)
+	ADD R10,R9,R9
+	ADD R11,R9,R9
+	FINISH(R12)
+	BNE raw32x4row
+	RET
+
+raw32x5:
+	ADD $384,R2,R4
+	ADD $768,R2,R5
+	ADD $1152,R2,R6
+	ADD $1918,R2,R7
+raw32x5row:
+	MOVWU.P 4(R1),R8
+	GET(0,6,R2,R9)
+	GET(6,6,R4,R10)
+	GET(12,6,R5,R11)
+	GET(18,7,R6,R12)
+	GET(25,6,R7,R13)
+	ADD R10,R9,R9
+	ADD R12,R11,R11
+	ADD R11,R9,R9
+	FINISH(R13)
+	BNE raw32x5row
+	RET
+
+inv28x3:
+	ADD $1536,R2,R4
+	ADD $3070,R2,R5
+	MOVD $0x1008000,R14
+inv28x3row:
+	MOVWU.P 4(R1),R8
+	GET(0,8,R2,R9)
+	GET(9,8,R4,R10)
+	GET(18,9,R5,R11)
+	INVERT(8,R9)
+	INVERT(17,R10)
+	CORRECT
+	ADD R10,R9,R9
+	FINISH(R11)
+	BNE inv28x3row
+	RET
+
+inv28x4:
+	ADD $384,R2,R4
+	ADD $768,R2,R5
+	ADD $1150,R2,R6
+	MOVD $0x4081000,R14
+inv28x4row:
+	MOVWU.P 4(R1),R8
+	GET(0,6,R2,R9)
+	GET(7,6,R4,R10)
+	GET(14,6,R5,R11)
+	GET(21,6,R6,R12)
+	INVERT(6,R9)
+	INVERT(13,R10)
+	INVERT(20,R11)
+	ADD R10,R9,R9
+	CORRECT
+	ADD R11,R9,R9
+	FINISH(R12)
+	BNE inv28x4row
+	RET
+
+inv28x5:
+	ADD $96,R2,R4
+	ADD $192,R2,R5
+	ADD $384,R2,R6
+	ADD $574,R2,R7
+	MOVD $0x10820800,R14
+inv28x5row:
+	MOVWU.P 4(R1),R8
+	GET(0,4,R2,R9)
+	GET(5,4,R4,R10)
+	GET(10,5,R5,R11)
+	GET(16,5,R6,R12)
+	GET(22,5,R7,R13)
+	INVERT(4,R9)
+	INVERT(9,R10)
+	INVERT(15,R11)
+	INVERT(21,R12)
+	ADD R10,R9,R9
+	ADD R12,R11,R11
+	CORRECT
+	ADD R11,R9,R9
+	FINISH(R13)
+	BNE inv28x5row
+	RET
+
+inv32x3:
+	ADD $3072,R2,R4
+	ADD $9214,R2,R5
+	MOVD $0x801000,R14
+inv32x3row:
+	MOVWU.P 4(R1),R8
+	GET(0,9,R2,R9)
+	GET(10,10,R4,R10)
+	GET(21,10,R5,R11)
+	INVERT(9,R9)
+	INVERT(20,R10)
+	CORRECT
+	ADD R10,R9,R9
+	FINISH(R11)
+	BNE inv32x3row
+	RET
+
+inv32x4:
+	ADD $768,R2,R4
+	ADD $1536,R2,R5
+	ADD $2302,R2,R6
+	MOVD $0x2020200,R14
+inv32x4row:
+	MOVWU.P 4(R1),R8
+	GET(0,7,R2,R9)
+	GET(8,7,R4,R10)
+	GET(16,7,R5,R11)
+	GET(24,7,R6,R12)
+	INVERT(7,R9)
+	INVERT(15,R10)
+	INVERT(23,R11)
+	ADD R10,R9,R9
+	CORRECT
+	ADD R11,R9,R9
+	FINISH(R12)
+	BNE inv32x4row
+	RET
+
+inv32x5:
+	ADD $192,R2,R4
+	ADD $384,R2,R5
+	ADD $576,R2,R6
+	ADD $958,R2,R7
+	MOVD $0x8208100,R14
+inv32x5row:
+	MOVWU.P 4(R1),R8
+	GET(0,5,R2,R9)
+	GET(6,5,R4,R10)
+	GET(12,5,R5,R11)
+	GET(18,6,R6,R12)
+	GET(25,6,R7,R13)
+	INVERT(5,R9)
+	INVERT(11,R10)
+	INVERT(17,R11)
+	INVERT(24,R12)
+	ADD R10,R9,R9
+	ADD R12,R11,R11
+	CORRECT
+	ADD R11,R9,R9
+	FINISH(R13)
+	BNE inv32x5row
+	RET

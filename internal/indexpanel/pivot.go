@@ -19,6 +19,7 @@ type Pivot struct {
 	mask   *Union
 	degree int
 	mode   PivotMode
+	fast   bool
 }
 
 // PackPivot replaces every selected B[j] by B[j]-B[a], using the last
@@ -51,6 +52,20 @@ func PackPivot(cols []byte, m, k, d, groups int, mode PivotMode) (*Pivot, error)
 		p.words[i] = word
 	}
 	return &Pivot{mask: p, degree: d, mode: mode}, nil
+}
+
+// PackNativeDigits uses the same bytes as PackPivot, requesting an
+// optimized 48-bit scan on arm64. Other targets reuse the exact Go scan.
+func PackNativeDigits(cols []byte, m, k, d, groups int, mode PivotMode) (*Pivot, error) {
+	if d != 16 || (mode != Pivot6 && mode != Half6) {
+		return nil, ErrShape
+	}
+	p, err := PackPivot(cols, m, k, d, groups, mode)
+	if err != nil || (len(p.mask.positions) != 28 && len(p.mask.positions) != 32) {
+		return nil, ErrShape
+	}
+	p.fast = true
+	return p, nil
 }
 
 func (p *Pivot) Bytes() int { return p.mask.Bytes() }
@@ -187,6 +202,9 @@ func (p *Pivot) digits(dst []int32, b []int8, w []uint32) {
 		pivotDigits(w, base, b, u.positions[at:at+nbits], a, seed)
 		base += 1 << nbits
 		at += width
+	}
+	if p.fast && nativeDigits(dst, u, w, p.mode, negate) {
+		return
 	}
 	if p.mode == Half6 {
 		for i, word := range u.words {
