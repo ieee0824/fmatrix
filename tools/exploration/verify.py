@@ -42,10 +42,8 @@ def cpp_checks(where, compiler, all_rotations):
             if result.stdout != source.with_name(log).read_bytes():
                 raise RuntimeError("cycle search differs from recorded output")
         elif source.parent == ROOT/"rivals/fourth/one":
-            if source.name not in ("pairs.cpp", "verify.cpp"):
-                raise RuntimeError("unregistered cycle search "+str(source))
-            jobs = [([], "pairs.log")] if source.name == "pairs.cpp" else [
-                ([str(e), "0"], f"run{e}.log") for e in (26, 27, 28)]
+            jobs = {"pairs.cpp": [([], "pairs.log")], "review.cpp": [([], "review.log")],
+                    "verify.cpp": [([str(e), "0"], f"run{e}.log") for e in (26, 27, 28)]}[source.name]
             for args, log in jobs:
                 result = run(source, [program, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 if result.stdout != source.with_name(log).read_bytes():
@@ -56,6 +54,8 @@ def cpp_checks(where, compiler, all_rotations):
                            "n=16 normalized=1307504 sum=46 peak=3 "):
                 if not any(line.startswith(target) for line in result.stdout.splitlines()):
                     raise RuntimeError("different projection minimum for "+target)
+        elif source.parent == ROOT/"rivals/fifth/codec":
+            run(source, [program])
         elif source.parent.name == "codec":
             run(source, [program]+(["all"] if all_rotations else []))
         else:
