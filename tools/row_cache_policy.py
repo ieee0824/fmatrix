@@ -16,6 +16,7 @@ import row_fragments
 import row_grid
 import row_intervals
 import row_shapes
+import row_triples
 import row_compact
 import row_compact_arm
 import row_locality_arm as local
@@ -35,6 +36,7 @@ PARTS = ("local6", "circle", "radius", *row_fragments.PLANS)
 CONTROLS = (*PARTS, "direct16", "dense")
 INTERVALS = ("local6", "circle", "part4", *row_intervals.NEW, "direct16", "dense")
 SHAPES = ("local6", "part4", *row_intervals.NEW, "shape4", "direct16", "dense")
+TRIPLES = ("local6", "circle", "free4", "shape4", *row_triples.NEW, "direct16", "dense")
 STATIC_LEFT = {"quartet": 4*336}
 TEN = ORDER+("ten", "direct16", "dense")
 MODES = {"write-lru": 1, "read-lru": 1, "round-victim": 4, "round-fill": 4, "random": 8}
@@ -43,6 +45,8 @@ METRICS = ("read", "write", "work")
 
 def shape(method, items):
     m = int(items[1]["m"])
+    if method in row_triples.NEW:
+        return (*row_triples.size(method, m), 0, 0, 0)
     if method in (*row_intervals.NEW, "shape4"):
         left, work = row_intervals.sizes(items[1], row_intervals.ledger()[items[1]["case"]])[method]
         return left, work, 0, 0, 0
@@ -100,7 +104,7 @@ def measure(jobs, names):
                                ten="ten" in names, adjacent="adjacent" in names, circle="circle" in names,
                                circle_ten="circle10" in names, four="quartet" in names, bands="cover" in names,
                                fragments="part4" in names, controls=names == CONTROLS, intervals=names == INTERVALS,
-                               experiment="shape" if names == SHAPES else None)
+                               experiment={SHAPES: "shape", TRIPLES: "triple"}.get(names))
     exe = out/"readcache"
     subprocess.run(["go", "build", "-o", exe, "./cmd/readcache"], cwd=probe.ROOT, check=True)
     counts, full, samples = {}, {}, []
@@ -117,6 +121,17 @@ def measure(jobs, names):
             require(fixed("quota6") == fixed("local6"), "not the same addresses")
         def pair_loads(m):
             return array("I", (x for x in full[m][name] if 0x0e000000//32 <= x < 0x10000000//32))
+        if names == TRIPLES:
+            for method in names[1:-2]:
+                # QEMU reports one LDRD per final rank and both word
+                # loads of each LDM when expanding the pair triangle.
+                m = int(jobs[name][1]["m"])
+                expected = 8*m
+                if method in row_triples.NEW:
+                    expected = int(method[-1])*m+2*row_triples.components(method)[1]
+                actual = len(pair_loads(method))
+                require(actual == expected, f"{name} {method}: work accesses {actual} vs {expected}")
+            continue
         if "cover" in names or "part4" in names:
             for method in names[1:]:
                 if method in ("direct16", "dense"):
@@ -192,6 +207,9 @@ def reports(jobs, counts, rows, names):
                        for b in (*names[:i], "direct16", "dense")]
     if names == SHAPES:
         comparisons = [("shape4", ref) for ref in names if ref != "shape4"]
+    if names == TRIPLES:
+        comparisons = [(a, b) for i, a in enumerate(names) if a in row_triples.NEW
+                       for b in (*names[:i], "direct16", "dense")]
     if "cover" in names:
         comparisons = [(a, b) for i, a in enumerate(names) if i >= 2 for b in names[:i]]
     require(len(counts) == 2*len(jobs)*len(names), "ARM roster")
@@ -207,6 +225,7 @@ def reports(jobs, counts, rows, names):
             prep = counts[name, "setup", method]
             left, work = shape(method, items)[:2]
             require(int(prep["allocated_B"])+STATIC_LEFT.get(method, 0) >= left and int(r["allocated_B"]) == 0, "wrong allocation")
+            triple_reads = 8*row_triples.components(method)[1] if method in row_triples.NEW else 0
             require(tuple(int(r[k]) for k in ("left_B", "work_B", "dst_read_B", "dst_write_B",
                                                 "work_read_B")) == (left, work, 0, 16*m,
                                                 {"direct16": 0, "quota5": 40, "dense": 1024,
@@ -215,7 +234,8 @@ def reports(jobs, counts, rows, names):
                                                  "circle": 64, "circle10": 64, "quartet": 64,
                                                  "trim": 64, "radius": 64, "cover": 64,
                                                  "free4": 64, "short4": 64, "exact4": 64, "shape4": 64,
-                                                 "part4": 64, "part8": 64, "part16": 64}.get(method, 48)*m), "shape")
+                                                 "triple8": 64, "triple7": 56,
+                                                 "part4": 64, "part8": 64, "part16": 64}.get(method, 48)*m+triple_reads), "shape")
             require(data[name, method, "write-lru", 0, 0] ==
                     tuple(int(r[k]) for k in ("l1_rmiss", "l1_wmiss", "work_rmiss")), "plugin replay")
         if "quota6" in names:
@@ -251,6 +271,8 @@ def main():
                          help="free starts, variable length and controls on --small or --fragments")
     variant.add_argument("--shapes", action="store_true",
                          help="mask grouping and interval controls on --small or --fragments")
+    variant.add_argument("--triples", action="store_true",
+                         help="local triples, seven and eight loads, on --fragments")
     group = ap.add_mutually_exclusive_group()
     group.add_argument("--small", action="store_true", help="24 new small inputs and all start widths")
     group.add_argument("--fragments", action="store_true", help="selected intervals of starts")
@@ -295,6 +317,10 @@ def main():
         names, folder = (SHAPES, row_shapes.ROOT) if args.shapes else (INTERVALS, row_intervals.ROOT)
         if args.small:
             folder = folder/"small"
+    if args.triples:
+        if not args.fragments:
+            ap.error("--triples requires --fragments")
+        names, folder = TRIPLES, row_triples.ROOT
     counters = folder/"armv6.csv"
     raw_path = folder/"replay.csv.gz"
     if args.small:
