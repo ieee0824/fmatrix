@@ -102,13 +102,12 @@ func pivotBlockGo(w []uint32, b []int8, indices []byte, at, a, bias int) {
 
 // Use the same native scan as the ordinary full-table layout. The
 // final, narrowed field starts at the same offset and its high bit is 0.
-func (p *Pivot) lanes(dst []int32, b []int8, w []uint32) {
+func (p *Pivot) laneTables(b []int8, w []uint32, starts, widths *[5]int) int {
 	u := p.mask
 	n, g := len(u.positions), u.groups
 	a := 4 * int(u.positions[n-1])
 	native := p.degree == 16 && (n == 28 || n == 32) && quotaNative(b, w)
 	at, base := 0, 0
-	var starts, widths [5]int
 	for j := range g {
 		width, bias := (n+j)/g, 0
 		if j == g-1 {
@@ -129,10 +128,19 @@ func (p *Pivot) lanes(dst []int32, b []int8, w []uint32) {
 		if n == 32 {
 			id += 3
 		}
+		return id
+	}
+	return -1
+}
+
+func (p *Pivot) lanes(dst []int32, b []int8, w []uint32) {
+	u := p.mask
+	var starts, widths [5]int
+	if id := p.laneTables(b, w, &starts, &widths); id >= 0 {
 		unionRows(&dst[0], &u.words[0], &w[0], len(u.words), id)
 		return
 	}
-	unionGeneric(dst, u.words, w, g, &starts, &widths)
+	unionGeneric(dst, u.words, w, u.groups, &starts, &widths)
 }
 
 // Build one packed table directly from the original right rows. The
