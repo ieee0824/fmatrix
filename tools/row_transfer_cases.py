@@ -96,7 +96,7 @@ def pattern(n):
     return blocks, pivot, move, plain, live, [start(i) for i in range(3)]
 
 
-def describe(r):
+def describe(r, collect=None):
     n = int(r["live"])
     rows = row_residue.positions(r)
     masks = [sum(1 << j for j in row) for row in rows]
@@ -110,8 +110,10 @@ def describe(r):
         for field in ("status", "q", "terms", "check_bits", "swaps", "rewrites", "gaps"):
             out["fit_"+field] = r["common_"+field]
     sizes = [(n-1+j)//3 for j in range(3)]
-    block_stats(out, "observed", sizes, [{(x >> sum(sizes[:j])) & ((1 << size)-1) for x in masks}
-                                         for j, size in enumerate(sizes)])
+    natural = [{(x >> sum(sizes[:j])) & ((1 << size)-1) for x in masks} for j, size in enumerate(sizes)]
+    block_stats(out, "observed", sizes, natural)
+    if collect is not None:
+        collect["observed"] = list(zip(sizes, natural))
     blocks, pivot, move, plain, tables, dummy = pattern(n)
     local = list(map(len, blocks))
     moved = [size+int(move != 0 and j > 0) for j, size in enumerate(local)]
@@ -145,6 +147,16 @@ def describe(r):
                 require(sum(found) == (found[0] | found[1] | found[2]) == x & ~(1 << pivot), "bad transfer")
             for z, item in zip(used, found):
                 z.add(item)
+        if collect is not None:
+            for key, sets in (("grouped", observed), ("transfer", tables), ("trimmed", used)):
+                collect[key] = []
+                for i, group in enumerate(sets):
+                    axes = blocks[i][:]
+                    if i > 0 and move and key != "grouped":
+                        axes.append(move.bit_length()-1)
+                    local_ids = {sum(((x >> p) & 1) << j for j, p in enumerate(axes)) for x in group}
+                    require(len(local_ids) == len(group), "non-injective compression")
+                    collect[key].append((len(axes), local_ids))
     else:
         # Declines have no per-table costs. Keep a constant schema.
         observed = used = [1, 1, 1]
