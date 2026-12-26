@@ -94,9 +94,9 @@ def report():
             for i, data in enumerate(times, 1):
                 row[f"tail_speed{i}"] = a[f"speed{i}"]
                 row[f"full_speed{i}"] = b[f"speed{i}"]
-                for method in (ref, "part4"):
+                for label, method in (("reference", ref), ("part4", "part4")):
                     ratio = data[name, method]/data[peer, method]
-                    row[f"{method}_tail_over_full{i}"] = f"{ratio:.8f}"
+                    row[f"{label}_tail_over_full{i}"] = f"{ratio:.8f}"
             yield row
 
 
