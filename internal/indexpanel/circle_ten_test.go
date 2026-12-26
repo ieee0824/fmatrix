@@ -7,10 +7,15 @@ import (
 	"testing"
 )
 
+func TestCircleTenProfiles(t *testing.T) {
+	checkCircleProfiles(t, circleTenRows)
+}
+
 // Artificial low digits isolate the decoder even for combinations of
 // tag bits and profiles which cannot occur in a real 16-column row.
 // The synthetic work area spans all 13-bit indices.
-func TestCircleTenProfiles(t *testing.T) {
+func checkCircleProfiles(t *testing.T, kernel func(*int32, *uint64, *uint16, *uint32, *uint32, int)) {
+	t.Helper()
 	p := &CircleTen{}
 	keys := p.profiles()
 	var high [8]uint32
@@ -65,7 +70,7 @@ func TestCircleTenProfiles(t *testing.T) {
 	for j := range table {
 		table[j] = uint32(j) * 0x9e3779b9 & 0x0fff0fff
 	}
-	circleTenRows(&out[0], &p.low[0], &p.tag[0], &p.high[0], &table[0], len(p.low))
+	kernel(&out[0], &p.low[0], &p.tag[0], &p.high[0], &table[0], len(p.low))
 	for i, a := range expected {
 		for lane := range 4 {
 			want := int32(0)
