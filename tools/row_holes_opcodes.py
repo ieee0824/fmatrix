@@ -22,7 +22,7 @@ OPCODES = {
 
 
 def check(compiler):
-    found = {int(word, 16) for name in ("degree_arm.s", "holes_arm.s", "projection_arm.s", "projection_stream_arm.s", "holes_width_arm.h")
+    found = {int(word, 16) for name in ("degree_arm.s", "holes_arm.s", "projection_arm.s", "projection_stream_arm.s", "holes_width_arm.h", "holes_join_arm.s")
              for word in re.findall(r"\bWORD\s+\$(0x[0-9a-fA-F]+)", (ROOT/name).read_text())}
     if found != OPCODES.keys():
         raise ValueError("check new or removed raw encodings")
