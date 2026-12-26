@@ -12,7 +12,7 @@ import (
 
 // Any read past the final table, selector or operand faults on the next
 // page. No Go pointers live inside these allocations.
-func bounded[T byte | int8 | int32 | uint32 | panel](t *testing.T, input []T) []T {
+func bounded[T byte | int8 | uint16 | int32 | uint32 | panel](t *testing.T, input []T) []T {
 	t.Helper()
 	n := len(input) * int(unsafe.Sizeof(input[0]))
 	size := unix.Getpagesize()
@@ -32,6 +32,37 @@ func bounded[T byte | int8 | int32 | uint32 | panel](t *testing.T, input []T) []
 	out := unsafe.Slice((*T)(unsafe.Pointer(&mem[end-n])), len(input))
 	copy(out, input)
 	return out
+}
+
+func TestElevenEndOfPage(t *testing.T) {
+	for _, m := range []int{1, 2, 63, 64, 65, 1025} {
+		c := bounded(t, quotaColumns(m))
+		p, err := PackEleven(c, m, 128, 16)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.core.words = bounded(t, p.core.words)
+		p.lo = bounded(t, p.lo)
+		p.hi = bounded(t, p.hi)
+		upper := bounded(t, p.upper[:])
+		work := bounded(t, make([]uint32, p.WorkLen4()))
+		dst := bounded(t, make([]int32, 4*m))
+		b := bounded(t, make([]int8, 512))
+		for j := range b {
+			b[j] = int8(57*j + j/7)
+		}
+		p.core.fill(work, b, true)
+		elevenRows(&dst[0], &b[0], &p.core.words[0], &work[0], m, &p.lo[0], &p.hi[0], &upper[0])
+		want := make([]int32, len(dst))
+		for i, x := range c {
+			for j := range 4 {
+				want[4*(i/16)+j] += int32(b[4*int(x)+j])
+			}
+		}
+		if !slices.Equal(dst, want) {
+			t.Fatal("guarded product", m)
+		}
+	}
 }
 
 func TestQuotaEndOfPage(t *testing.T) {
