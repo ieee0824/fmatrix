@@ -1,0 +1,97 @@
+//go:build !armprobe
+
+// Rowfrontier computes verifiable lower bounds and chooses between two
+// existing row schedules without reading timings or external certificates.
+package main
+
+import (
+	"encoding/json"
+	"flag"
+	"io"
+	"log"
+	"os"
+	"runtime"
+
+	"fmatrix/internal/rowfrontier"
+	"fmatrix/internal/roworder"
+)
+
+type input struct {
+	Name string
+	Rows [][]uint16
+}
+
+type record struct {
+	Name                    string
+	Free, Tuned             rowfrontier.Cost
+	Bounds                  rowfrontier.Report
+	Plain, Integral, Priced string
+	Plan                    *roworder.Plan `json:"Plan,omitempty"`
+	Assignment              roworder.AssignmentBounds
+	Acyclic                 *rowfrontier.Cost `json:"Acyclic,omitempty"`
+}
+
+func pick(b rowfrontier.Cost, free, tuned rowfrontier.Cost) string {
+	switch b.Pick(tuned, free) {
+	case 0:
+		return "tuned"
+	case 1:
+		return "free"
+	default:
+		return "unresolved"
+	}
+}
+
+func solve(x input, rounds int, visits bool) record {
+	g := roworder.Build(x.Rows)
+	free := g.Optimize(x.Rows, 96, 14).Plan
+	_, _, candidate := roworder.TuneARM(x.Rows, free)
+	tuned := candidate.Plan
+	a, b := rowfrontier.Count(x.Rows, free), rowfrontier.Count(x.Rows, tuned)
+	upper := rowfrontier.Cost{Reads: min(a.Reads, b.Reads), Relaxed: min(a.Relaxed, b.Relaxed),
+		Joint: min(a.Joint, b.Joint)}
+	bounds := rowfrontier.Analyze(&g, upper, rounds)
+	r := record{Name: x.Name, Free: a, Tuned: b, Bounds: bounds,
+		Plain: pick(bounds.Plain, a, b), Integral: pick(bounds.Integral, a, b), Priced: pick(bounds.Priced, a, b)}
+	// Independent assignment experiment. It cannot change which of the
+	// original two plans qualified for the forest certificates.
+	r.Assignment = g.JointAssignment()
+	if r.Assignment.Cycles == 0 {
+		cost := rowfrontier.Count(x.Rows, r.Assignment.Plan)
+		r.Acyclic = &cost
+		if !visits {
+			r.Assignment.Plan = roworder.Plan{}
+		}
+	}
+	if visits {
+		switch r.Priced {
+		case "free":
+			r.Plan = &free
+		case "tuned":
+			r.Plan = &tuned
+		}
+	}
+	return r
+}
+
+func main() {
+	rounds := flag.Int("rounds", 32, "additional price sweeps per objective (0..4096)")
+	visits := flag.Bool("visits", false, "include the certified visit stream when a plan qualifies")
+	flag.Parse()
+	if *rounds < 0 || *rounds > 4096 {
+		log.Fatal("invalid pricing limit")
+	}
+	runtime.GOMAXPROCS(1)
+	dec, enc := json.NewDecoder(os.Stdin), json.NewEncoder(os.Stdout)
+	for {
+		var x input
+		if err := dec.Decode(&x); err == io.EOF {
+			return
+		} else if err != nil {
+			log.Fatal(err)
+		}
+		if err := enc.Encode(solve(x, *rounds, *visits)); err != nil {
+			log.Fatal(err)
+		}
+	}
+}
