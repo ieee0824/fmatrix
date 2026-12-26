@@ -132,11 +132,15 @@ func checkWinProduct(t *testing.T, cols []byte, seed int, exhaustive bool) {
 // A support has a unique long empty gap. Anchor the first selected
 // position after it. Every relative support is then 0 plus 15 of 1..23.
 func TestWindowEverySupport(t *testing.T) {
+	eachLocalShape(t, 0, func(cols []byte, count int) { checkWinProduct(t, cols, count, true) })
+}
+
+func eachLocalShape(t *testing.T, extra int, fn func([]byte, int)) {
 	count := 0
 	cols := make([]byte, 0, 4093*16)
 	var positions [24]int
 	for mask := uint32(1<<15 - 1); mask < 1<<23; {
-		rot := count & 127
+		rot := (count + extra) & 127
 		for j := range 24 {
 			positions[j] = (j + rot) & 127
 		}
@@ -154,7 +158,7 @@ func TestWindowEverySupport(t *testing.T) {
 		}
 		count++
 		if len(cols) == cap(cols) {
-			checkWinProduct(t, cols, count, true)
+			fn(cols, count)
 			cols = cols[:0]
 		}
 		x := mask & -mask
@@ -162,7 +166,7 @@ func TestWindowEverySupport(t *testing.T) {
 		mask = y | ((y ^ mask) >> (2 + bits.TrailingZeros32(x)))
 	}
 	if len(cols) != 0 {
-		checkWinProduct(t, cols, count, true)
+		fn(cols, count)
 	}
 	if count != 490314 {
 		t.Fatal("relative supports", count)
