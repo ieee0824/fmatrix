@@ -27,11 +27,14 @@ def python_checks():
 def cpp_checks(where, compiler, all_rotations):
     for i, source in enumerate(sorted((ROOT/"rivals").rglob("*.cpp"))):
         program = where/str(i)
-        run(source, [compiler, "-std=c++17", "-O3", source.name, "-o", program])
-        if source.name == "search.cpp":
+        adaptive = source.name == "adaptive.cpp"
+        flags = ["-DPRINT_SURVIVORS"] if adaptive else []
+        run(source, [compiler, "-std=c++17", "-O3", *flags, source.name, "-o", program])
+        if source.name == "search.cpp" or adaptive:
             result = run(source, [program, "11", "25", "100000000"],
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-            if result.stdout != source.with_name("run11.log").read_bytes():
+            log = "survivors.log" if adaptive else "run11.log"
+            if result.stdout != source.with_name(log).read_bytes():
                 raise RuntimeError("cycle search differs from recorded output")
         elif source.parent.name == "codec":
             run(source, [program]+(["all"] if all_rotations else []))
@@ -44,10 +47,13 @@ def main():
     p.add_argument("--cpp", action="store_true", help="include C++17 codes and cycle search")
     p.add_argument("--all-rotations", action="store_true", help="include C++17 and test all 128 rotations")
     p.add_argument("--only-cpp", action="store_true", help="skip Python checks, run C++17")
+    p.add_argument("--go", action="store_true", help="also run the stand-alone block decoder checks")
     p.add_argument("--compiler", default=os.environ.get("CXX", "c++"))
     a = p.parse_args()
     if not a.only_cpp:
         python_checks()
+    if a.go:
+        run(ROOT/"rivals/third/codec/check.go", ["go", "run", "."])
     if a.cpp or a.all_rotations or a.only_cpp:
         with TemporaryDirectory() as td:
             cpp_checks(Path(td), a.compiler, a.all_rotations)
