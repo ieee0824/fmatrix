@@ -29,4 +29,5 @@ done
 python3 -B tools/timing_windows.py --check
 python3 -B tools/repeat_controls.py --check
 python3 -B tools/portability.py --check
+sh tools/row_check.sh "$@"
 printf 'All native comparisons agree.\n'
