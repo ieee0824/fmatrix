@@ -9,7 +9,6 @@ from armprobe.report import require
 from chain_native_report import admissible, ns
 import contest_native as bench
 import contest_native_report as native
-import row_compact
 import row_order
 import scan_common
 
@@ -25,6 +24,8 @@ def crossover(extra, saving):
 
 def model(blocks, reference, free, method):
     setup = method if method in ("compact", "spread") else "overlap"
+    if method in ("matched", "match-cols", "match-one"):
+        setup = "matched"
     both = [method, reference, "setup-"+setup]
     if not free:
         both.append("setup-"+reference)
@@ -52,8 +53,9 @@ def model(blocks, reference, free, method):
 
 
 def analyze(folder, mode):
-    refs = row_compact.archive(spread=mode == "row-spread")
-    methods = ("compact",) if mode == MODE else ("compact", "spread", "overlap", "transposed", "narrow")
+    refs = bench.archive(mode)
+    methods = {MODE: ("compact",), "row-spread": ("compact", "spread", "overlap", "transposed", "narrow"),
+               "row-match": ("matched", "match-cols", "match-one")}[mode]
     with (folder/"paired.csv").open() as f:
         decisions = {(r["case"], r["method"], r["reference"]):r["decision"] for r in csv.DictReader(f)}
     runs = [native.load(p, refs, mode) for p in (folder, folder/"repeat")]
@@ -66,7 +68,7 @@ def one_method(method, refs, runs, decisions, mode):
         for ref, free in (("direct8", False), ("direct8", True), ("dense", False)):
             estimates = [model(run[name], ref, free, method) for run in runs]
             decision = decisions[name, method, ref]
-            if refs[name]["Kind"] == "direct" and ref == "direct8":
+            if mode != "row-match" and refs[name]["Kind"] == "direct" and ref == "direct8":
                 verdict = "same-kernel"
             elif not all(x["enough"] for x in estimates):
                 verdict = "insufficient"
@@ -83,7 +85,7 @@ def one_method(method, refs, runs, decisions, mode):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", choices=(MODE, "row-spread"), default=MODE)
+    parser.add_argument("--mode", choices=(MODE, "row-spread", "row-match"), default=MODE)
     parser.add_argument("--dir", type=Path)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()

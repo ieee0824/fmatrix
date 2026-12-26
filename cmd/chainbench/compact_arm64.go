@@ -10,7 +10,7 @@ import (
 
 // Convert the PMM1 input to the common, sorted one-byte row representation
 // once, outside all timers. No timed constructor receives a dense matrix.
-func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error), experiment bool) []trial {
+func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error), mode string) []trial {
 	m, k := p.m, p.k
 	d := 0
 	for _, x := range p.a[:k] {
@@ -69,13 +69,12 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 	}
 	add("dense", dense(), nil)
 	add("direct8", direct(), nil)
-	if !experiment {
+	if mode == "row-compact" {
 		x, _, err := indexpanel.CompareColored(p.a, m, k, indexpanel.DefaultBudget)
 		add("panel-four", x.Plain4, err)
 		add("group-four", x.Group4, nil)
 		add("group-byte", x.Group8, nil)
 	}
-	add("compact", compact(), nil)
 	type constructor struct {
 		name     string
 		prepare  func() method4.Plan
@@ -84,9 +83,30 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 	specs := []constructor{
 		{"setup-dense", dense, 3 * m * k},
 		{"setup-direct8", direct, m * d},
-		{"setup-compact", compact, m*d + (128 << 10)},
 	}
-	if experiment {
+	if mode == "row-match" {
+		fixed, err := indexpanel.Pack(p.a, m, k, indexpanel.Minimum)
+		add("panel-four", fixed, err)
+		recovered, _, err := indexpanel.PackTiled(cols, m, k, d, indexpanel.Narrow)
+		add("narrow", recovered, err)
+		for layout, name := range []string{"matched", "match-cols", "match-one"} {
+			f := func() method4.Plan {
+				q, err := indexpanel.PackMatched(cols, m, k, d, indexpanel.MatchLayout(layout))
+				if err != nil {
+					panic(err)
+				}
+				return q
+			}
+			add(name, f(), nil)
+			if layout == 0 {
+				specs = append(specs, constructor{"setup-matched", f, m*d + (128 << 10)})
+			}
+		}
+	} else {
+		add("compact", compact(), nil)
+		specs = append(specs, constructor{"setup-compact", compact, m*d + (128 << 10)})
+	}
+	if mode == "row-spread" {
 		spread := func() method4.Plan {
 			q, _, err := indexpanel.PackSpread(cols, m, k, d)
 			if err != nil {
