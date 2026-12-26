@@ -6,6 +6,7 @@ if [ "$#" -eq 1 ] && [ "$1" = --verify-inputs ]; then
     # Require the pinned UCI archives, fetched separately and explicitly.
     python3 -B tools/row_public.py --check
     python3 -B tools/row_groups.py --check
+    python3 -B tools/row_match.py --check
     python3 -B tools/column_lower.py
     go test -count=1 ./internal/indexpanel
     go test -count=1 -tags purego ./internal/indexpanel
@@ -27,6 +28,10 @@ python3 -B tools/hidden_attributes.py --color "$audit"
 python3 -B tools/row_compact.py "$audit"
 python3 -B tools/row_compact.py --spread "$audit"
 python3 -B tools/row_compact_arm.py --offline
+python3 -B tools/row_match_arm.py --offline
+go test -count=1 ./cmd/matchbound
+go run ./cmd/matchbound -check -out results/row-order/match-bound
+python3 -B tools/row_match_report.py --check
 for mode in row-public row-groups row-compact row-spread; do
     printf 'Auditing both %s sessions\n' "$mode"
     python3 -B tools/row_repeat.py --mode "$mode" --check
