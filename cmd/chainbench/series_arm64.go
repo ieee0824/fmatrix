@@ -25,6 +25,7 @@ type seriesPlan struct {
 func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Plan, mode string) []trial {
 	m, k := p.m, p.k
 	locality := mode == "row-locality"
+	parts := mode == "row-part-series"
 	lookup := mode == "row-lookup-pack" || mode == "row-lookup-series"
 	circle := mode == "row-circle-pack" || mode == "row-circle-series"
 	adjacent := mode == "row-adj-short" || mode == "row-adj-long" || mode == "row-adj-pack" || mode == "row-adj-gap" || mode == "row-adj-nine"
@@ -109,6 +110,14 @@ func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 			specs = []seriesPlan{specs[0], specs[2], plain, fast}
 		}
 	}
+	if parts {
+		lengths = []int{1, 16, 32, 64, 128, 256}
+		est := m*16 + (128 << 10)
+		specs = append(specs[:3:3],
+			seriesPlan{name: "local6", build: func() method4.Plan { return must(indexpanel.PackQuotaVector(cols, m, k, 16)) }, estimate: est},
+			seriesPlan{name: "radius", build: func() method4.Plan { return must(indexpanel.PackRadiusVector(cols, m, k, 16)) }, estimate: est},
+			seriesPlan{name: "part4", build: func() method4.Plan { return must(indexpanel.PackFragments(cols, m, k, 16, 4)) }, estimate: est})
+	}
 	if locality {
 		lengths = []int{1, 4, 8, 16, 24, 32}
 		// Keep the dense, direct and original quota controls.
@@ -124,7 +133,7 @@ func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 	}
 	// Every right entry has an odd stride modulo 256. Store each right
 	// operand once. For each prefix keep only its final reference output.
-	var rhs [64][512]int8
+	rhs := make([][512]int8, lengths[len(lengths)-1])
 	answers := map[int][]int32{}
 	want := make([]int32, 4*m)
 	for t := range lengths[len(lengths)-1] {
@@ -170,11 +179,11 @@ func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 				if locality && (ready || s.name == "local6" && count != 24) {
 					continue
 				}
-				if adjacent || circle || lookup {
+				if adjacent || circle || lookup || parts {
 					// Charge the new representations their full left setup.
 					// All legacy controls are available from the start.
 					control := s.name == "dense" || s.name == "direct16" || s.name == "match-one"
-					if ready != control {
+					if ready != control && !(parts && s.name == "part4") {
 						continue
 					}
 				} else if ready && count != 64 && s.name != "direct16" {

@@ -54,7 +54,7 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 		return q
 	}
 	switch mode {
-	case "row-series", "row-locality", "row-adj-short", "row-adj-gap", "row-adj-nine", "row-adj-long", "row-adj-pack", "row-circle-pack", "row-circle-series", "row-circle-ten-pack", "row-quartet-pack", "row-lookup-pack", "row-lookup-series":
+	case "row-series", "row-locality", "row-adj-short", "row-adj-gap", "row-adj-nine", "row-adj-long", "row-adj-pack", "row-circle-pack", "row-circle-series", "row-circle-ten-pack", "row-quartet-pack", "row-lookup-pack", "row-lookup-series", "row-part-series":
 		return seriesTrials(p, dst, cols, dense, mode)
 	}
 	direct := func() method4.Plan {
@@ -104,19 +104,26 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 		}
 		return nil
 	}
-	if mode == "row-eleven" || mode == "row-nested" || mode == "row-ten" || mode == "row-adjacent" || mode == "row-circle" || mode == "row-circle-ten" || mode == "row-holdout" {
+	if mode == "row-eleven" || mode == "row-nested" || mode == "row-ten" || mode == "row-adjacent" || mode == "row-circle" || mode == "row-circle-ten" || mode == "row-holdout" || mode == "row-grid" {
 		unrolled, err := indexpanel.DirectPositions16(cols, m, k, d)
 		add("direct16", unrolled, err)
 		match, err := indexpanel.PackMatched(cols, m, k, d, indexpanel.MatchSingle)
 		add("match-one", match, err)
 		local, err := indexpanel.PackQuotaVector(cols, m, k, d)
 		add("local6", local, err)
-		if mode == "row-holdout" {
+		if mode == "row-holdout" || mode == "row-grid" {
 			circ, err := indexpanel.PackCircle(cols, m, k, d, true)
 			if err != nil {
 				panic(err)
 			}
 			add("circle2", circ.Schedule(1), nil)
+			if mode == "row-grid" {
+				rad, err := indexpanel.PackRadiusVector(cols, m, k, d)
+				add("radius", rad, err)
+				parts, err := indexpanel.PackFragments(cols, m, k, d, 4)
+				add("part4", parts, err)
+				return nil
+			}
 			for i, label := range []string{"quartet-wide", "overlap-wide"} {
 				q, err := indexpanel.PackCircleFour(cols, m, k, d, i == 1, true)
 				add(label, q, err)

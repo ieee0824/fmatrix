@@ -36,6 +36,7 @@ import row_match
 import row_holdout
 import row_bands
 import row_fragments
+import row_grid
 import row_quota
 import row_series
 import row_locality
@@ -51,7 +52,8 @@ import row_transfer
 import row_four_lookup
 import row_lookup
 
-HORIZONS = row_horizon.MODES | {"row-circle-pack": row_circle.Pack(), "row-circle-series": row_circle.Series(),
+HORIZONS = row_horizon.MODES | {"row-part-series": row_fragments.Series(),
+                               "row-circle-pack": row_circle.Pack(), "row-circle-series": row_circle.Series(),
                                "row-circle-ten-pack": row_circle_ten.Pack(),
                                "row-quartet-pack": row_four_lookup.Pack(),
                                "row-lookup-pack": row_lookup.Pack(), "row-lookup-series": row_lookup.Series()}
@@ -79,11 +81,12 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-lookup-pack": 214748378001, "row-lookup-series": 214748378401, "row-holdout": 214748378801,
                        "row-bands": 214748379201, "row-bands-pack": 214748379601,
                        "row-band-fast": 214748380001, "row-band-build": 214748380401,
-                       "row-fragments": 214748380801, "row-fragments-pack": 214748381201}
+                       "row-fragments": 214748380801, "row-fragments-pack": 214748381201,
+                       "row-grid": 214748381601, "row-part-series": 214748382001}
 HOLDOUT = {"row-holdout": row_holdout, "row-bands": row_bands, "row-bands-pack": row_bands.Pack(),
            "row-fragments": row_fragments, "row-fragments-pack": row_fragments.Pack(),
            "row-band-fast": row_bands.Fast(False), "row-band-build": row_bands.Fast(True)}
-ROW_CUSTOM = {**HOLDOUT, "row-quartet": row_four_lookup,
+ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-quartet": row_four_lookup,
               "row-dual": row_transfer.Dual(), "row-transfer": row_transfer, "row-circle-ten": row_circle_ten,
               "row-circle": row_circle, "row-quota": row_quota, "row-series": row_series, "row-locality": row_locality,
               "row-eleven": row_eleven, "row-nested": row_nested, "row-ten": row_ten, "row-adjacent": row_adjacent,
@@ -95,7 +98,7 @@ ROW_COHORT = {**dict.fromkeys(HOLDOUT, "all15"), "row-quartet": "all15",
               "row-spread": "all19", "row-match": "all15", "row-quota": "all15",
               "row-series": "all2", "row-locality": "all15", "row-eleven": "all15", "row-pack": "all2", "row-24": "all2",
               "row-nested": "all15", "row-ten": "all15", "row-adjacent": "all15",
-              **dict.fromkeys(HORIZONS, "all2")}
+              **dict.fromkeys(HORIZONS, "all2"), "row-part-series": "all3", "row-grid": "all24"}
 ROW_MODES = ("row-order", "row-shared", *ROW_COHORT)
 DIRECT = {"raw": rc, "joint": jc, "scale": sg, "cut": cc, "share": sh, "price": pr, "offers": oc, "bag": bg,
           "mixbag": mb, "guard": gd, "cursor": cu}
@@ -168,6 +171,10 @@ def comparisons(mode, native=True):
 
 
 def archive(mode, write=False):
+    if mode == "row-grid":
+        return row_grid.archive(write)
+    if mode == "row-part-series":
+        return row_fragments.Series.archive(write)
     if mode in HOLDOUT:
         return row_holdout.archive(write)
     if mode in ("row-series", "row-pack", "row-24") or mode in HORIZONS:
@@ -309,7 +316,7 @@ def preflight(program, mode="contest"):
     if mode in ("row-series", "row-locality", "row-pack", "row-24") or mode in HORIZONS:
         spec = row_locality if mode in ("row-pack", "row-24") else ROW_CUSTOM[mode]
         print(f"checked {len(plans)*len(methods)} trials, {len(methods)*outputs} final and "
-              f"{max(spec.HORIZONS)*len(spec.CORE)*outputs} individual outputs", file=sys.stderr, flush=True)
+              f"{max(spec.HORIZONS)*len(set(label.removesuffix('-ready') for label in spec.CORE))*outputs} individual outputs", file=sys.stderr, flush=True)
     else:
         print(f"checked {len(plans)} cases, {len(plans)*len(methods)} products, "
               f"{len(methods)*outputs} outputs", file=sys.stderr, flush=True)

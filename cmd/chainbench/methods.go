@@ -119,6 +119,7 @@ var compactModes = []string{
 	"row-circle-ten-pack", "row-transfer", "row-dual", "row-quartet", "row-quartet-pack",
 	"row-lookup-pack", "row-lookup-series", "row-holdout", "row-bands", "row-bands-pack",
 	"row-band-fast", "row-band-build", "row-adj-long", "row-fragments", "row-fragments-pack",
+	"row-grid", "row-part-series",
 }
 
 var contestModes = []string{

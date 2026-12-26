@@ -7,6 +7,8 @@ import factor_inputs
 import row_bands
 import row_circle
 import row_compact
+import row_holdout
+import row_horizon
 import row_match
 import row_order
 
@@ -93,6 +95,32 @@ class Pack:
     @staticmethod
     def check_plans(refs, actual):
         check(refs, actual, Pack.NAMES)
+
+
+class Series:
+    CORE = ("local6", "radius", "part4", "dense-ready", "direct16-ready", "match-one-ready", "part4-ready")
+    HORIZONS = (1, 16, 32, 64, 128, 256)
+    meta = staticmethod(row_horizon.Horizon.meta)
+
+    def __init__(self):
+        self.NAMES = tuple(f"{name}-{n:02d}" for n in self.HORIZONS for name in self.CORE)
+        self.PAIRS = [(f"{new}-{n:02d}", f"{ref}-{n:02d}") for n in self.HORIZONS
+                      for new in (*self.CORE[:3], "part4-ready") for ref in self.CORE
+                      if ref in self.CORE[3:6] or (new == "part4" and ref in ("local6", "radius"))
+                      or (new == "part4-ready" and ref == "part4")]
+
+    @staticmethod
+    def archive(write):
+        return {k: v for k,v in row_holdout.archive(write).items()
+                if k in ("uniform2-257", "arc-257", "forced-257")}
+
+    def check_plans(self, refs, actual):
+        rows = ledger()
+        require(refs.keys() == actual.keys() and len(refs) == 3, "fragment series")
+        for name, plan in actual.items():
+            expected = sizes(refs[name], rows[name])
+            require(plan == {k: expected[k.rsplit("-", 1)[0].removesuffix("-ready")] for k in self.NAMES},
+                    name+": interval horizon")
 
 
 if __name__ == "__main__":
