@@ -5,8 +5,12 @@ package indexpanel
 import "testing"
 
 func TestCircleTransfer(t *testing.T) {
-	for path := 1; path <= 3; path++ {
+	for path := 1; path <= 5; path++ {
 		checkCircleProfiles(t, func(dst *int32, low *uint64, tags *uint16, high, table *uint32, rows int) {
+			if path >= 4 {
+				circleDualRows(dst, low, tags, high, table, rows, path)
+				return
+			}
 			circleTransferRows(dst, low, tags, high, table, rows, path)
 		})
 		for _, m := range []int{1, 2, 7, 513, 8192} {
