@@ -149,39 +149,50 @@ func (p *SubsetTables) prepare(w []uint32, b []int8) (starts [3]int) {
 		total += len(part.recipes)
 	}
 	tmp := w[2*total:]
-	pivot := 4 * int(p.pivot)
 	for j, part := range p.parts {
-		n := len(part.cols)
-		half := n / 2
-		split := 1 << half
-		bias := 0
-		if j == 0 {
-			bias = p.degree
-		}
-		if p.degree == 16 && quotaNative(b, w) && half >= 3 {
-			pivotBlock(&tmp[0], &b[0], &part.cols[0], half, &b[pivot], bias)
-			pivotBlock(&tmp[2*split], &b[0], &part.cols[half], n-half, &b[pivot], 0)
-		} else {
-			pivotBlockGo(tmp, b, part.cols[:half], 0, pivot, bias)
-			pivotBlockGo(tmp, b, part.cols[half:], split, pivot, 0)
-		}
-		out := w[2*starts[j]:]
-		if subsetFillNative(out, tmp, tmp[2*split:], part.recipes) {
-			continue
-		}
-		for i, r := range part.recipes {
-			a, c := roundEntry(tmp, int(byte(r))), roundEntry(tmp, split+int(r>>8))
-			putRoundEntry(out, i, roundAdd(a, c, false))
-		}
+		p.preparePiece(w[2*starts[j]:], tmp, b, part, j)
 	}
 	return starts
+}
+
+func (p *SubsetTables) halves(tmp []uint32, b []int8, part subsetPart, j int) int {
+	pivot := 4 * int(p.pivot)
+	n := len(part.cols)
+	half := n / 2
+	split := 1 << half
+	bias := 0
+	if j == 0 {
+		bias = p.degree
+	}
+	if p.degree == 16 && quotaNative(b, tmp) && half >= 3 {
+		pivotBlock(&tmp[0], &b[0], &part.cols[0], half, &b[pivot], bias)
+		pivotBlock(&tmp[2*split], &b[0], &part.cols[half], n-half, &b[pivot], 0)
+	} else {
+		pivotBlockGo(tmp, b, part.cols[:half], 0, pivot, bias)
+		pivotBlockGo(tmp, b, part.cols[half:], split, pivot, 0)
+	}
+	return split
+}
+
+func (p *SubsetTables) preparePiece(out, tmp []uint32, b []int8, part subsetPart, j int) {
+	split := p.halves(tmp, b, part, j)
+	if subsetFillNative(out, tmp, tmp[2*split:], part.recipes) {
+		return
+	}
+	for i, r := range part.recipes {
+		a, c := roundEntry(tmp, int(byte(r))), roundEntry(tmp, split+int(r>>8))
+		putRoundEntry(out, i, roundAdd(a, c, false))
+	}
 }
 
 func (p *SubsetTables) Mul4(dst []int32, b []int8, w []uint32) error {
 	if p == nil || p.m <= 0 || len(dst) != 4*p.m || len(b) != 4*p.k || len(w) < p.WorkLen4() {
 		return ErrShape
 	}
-	starts := p.prepare(w, b)
+	return p.scan(dst, b, w, p.prepare(w, b))
+}
+
+func (p *SubsetTables) scan(dst []int32, b []int8, w []uint32, starts [3]int) error {
 	done := subsetRowsNative(dst, p.data, w, starts, p.m, p.width)
 	for i := done; i < p.m; i++ {
 		var word uint64

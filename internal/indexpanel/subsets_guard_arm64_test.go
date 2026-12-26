@@ -78,3 +78,35 @@ func TestSubsetFillBoundary(t *testing.T) {
 		}
 	}
 }
+
+func TestSubsetRunBoundary(t *testing.T) {
+	for _, n := range []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 15, 16, 31, 63, 64, 65, 127, 128} {
+		order := bounded(t, make([]byte, n))
+		low := bounded(t, make([]uint32, 2*n))
+		high := bounded(t, make([]uint32, 256))
+		for i := range low {
+			low[i] = uint32(790001*i + 7)
+		}
+		for i := range high {
+			high[i] = ^uint32(7919 * i)
+		}
+		for i := range order {
+			order[i] = byte(n - 1 - i)
+		}
+		cmd := bounded(t, []uint32{uint32(127<<16 | n<<8), uint32(1<<8 | n - 1)})
+		scratch := bounded(t, make([]uint32, n*2))
+		out := bounded(t, make([]uint32, 2*(n+1)))
+		if !runFillNative(out, low, high, scratch, order, cmd) {
+			t.Fatal("arm64")
+		}
+		for i := range n {
+			want := roundAdd(roundEntry(low, n-i-1), roundEntry(high, 127), false)
+			if roundEntry(out, i) != want {
+				t.Fatal("body", i, n)
+			}
+		}
+		if roundEntry(out, n) != roundAdd(roundEntry(low, 0), roundEntry(high, 0), false) {
+			t.Fatal("last", n)
+		}
+	}
+}
