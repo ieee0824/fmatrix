@@ -11,6 +11,9 @@ func windowTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 	if mode == "row-width" || mode == "row-width-pack" {
 		return widthTrials(p, dst, cols, dense, add, mode == "row-width-pack")
 	}
+	if mode == "row-repair" || mode == "row-repair-pack" {
+		return repairTrials(p, dst, cols, dense, add, mode == "row-repair-pack")
+	}
 	if mode == "row-verified" || mode == "row-verified-pack" {
 		return verifiedTrials(p, dst, cols, dense, add, mode == "row-verified-pack")
 	}

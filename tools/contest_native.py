@@ -56,6 +56,7 @@ import row_rounded
 import row_projection
 import row_holes
 import row_verified
+import row_repair
 import row_width
 import row_split
 import row_grid
@@ -126,6 +127,7 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-projection": 214748397201, "row-projection-pack": 214748397601,
                        "row-holes": 214748398001, "row-holes-pack": 214748398401,
                        "row-verified": 214748398801, "row-verified-pack": 214748399201,
+                       "row-repair": 214748400401, "row-repair-pack": 214748400801,
                        "row-width": 214748399601, "row-width-pack": 214748400001}
 HOLDOUT = {"row-holdout": row_holdout, "row-bands": row_bands, "row-bands-pack": row_bands.Pack(),
            "row-fragments": row_fragments, "row-fragments-pack": row_fragments.Pack(),
@@ -151,6 +153,7 @@ ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-
               "row-projection": row_projection, "row-projection-pack": row_projection.Pack(),
               "row-holes": row_holes, "row-holes-pack": row_holes.Pack(),
               "row-verified": row_verified, "row-verified-pack": row_verified.Pack(),
+              "row-repair": row_repair, "row-repair-pack": row_repair.Pack(),
               "row-width": row_width, "row-width-pack": row_width.Pack(),
               "row-interval-grid": row_intervals, "row-shape-grid": row_shapes,
               "row-dual": row_transfer.Dual(), "row-transfer": row_transfer, "row-circle-ten": row_circle_ten,
@@ -175,6 +178,7 @@ ROW_COHORT = {**dict.fromkeys(HOLDOUT, "all15"), "row-quartet": "all15",
               "row-projection": "all35", "row-projection-pack": "all35",
               "row-holes": "all21", "row-holes-pack": "all21",
               "row-verified": "all35", "row-verified-pack": "all35",
+              "row-repair": "all64", "row-repair-pack": "all64",
               "row-width": "all7", "row-width-pack": "all7",
               "row-dual": "all15", "row-transfer": "all15", "row-circle-ten": "all15",
               "row-circle": "all15", "row-public": "all24", "row-groups": "all15", "row-compact": "all19",
@@ -255,6 +259,8 @@ def comparisons(mode, native=True):
 
 
 def archive(mode, write=False):
+    if mode in ("row-repair", "row-repair-pack"):
+        return row_repair.archive(write)
     if mode in ("row-width", "row-width-pack"):
         return row_width.archive(write)
     if mode in ("row-verified", "row-verified-pack"):
@@ -460,6 +466,8 @@ def validate(job, rows, r, plans=None, mode="contest"):
             "row-phase-pack", "row-union-pack", "row-few-pack", "row-pivot-pack", "row-bitstream-pack", "row-rounded-pack", "row-projection-pack", "row-holes-pack", "row-verified-pack") else 0
         if mode == "row-verified-pack":
             cap = row_verified.cap(row["method"], r)
+        if mode == "row-repair-pack":
+            cap = row_repair.cap(row["method"], r)
         if mode == "row-width-pack":
             cap = row_width.cap(row["method"], r)
         if mode == "row-holes-pack":

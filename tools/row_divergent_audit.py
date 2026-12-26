@@ -29,6 +29,7 @@ GROUPS = {"intervals": ("intervals", "interval-grid", "interval-pack"),
           "projection": ("projection", "projection-pack"),
           "holes": ("holes", "holes-pack"),
           "verified": ("verified", "verified-pack"),
+          "repair": ("repair", "repair-pack"),
           "width": ("width", "width-pack")}
 
 
