@@ -171,12 +171,16 @@ def main():
     group.add_argument("--ten", action="store_true", help="six-pair compression including the joint rank")
     group.add_argument("--order", action="store_true", help="the two 11-byte forms and their 12-byte control")
     args = ap.parse_args()
-    names = NESTED if args.nested else ORDER if args.order else NAMES
-    folder = local.FOLDER.parent/"nested" if args.nested else ROOT/"order" if args.order else ROOT
-    counters = folder/"armv6.csv"
-    raw_path = folder/"replay.csv.gz"
     if args.ten:
         names, folder = TEN, local.FOLDER.parent/"ten"
+    elif args.nested:
+        names, folder = NESTED, local.FOLDER.parent/"nested"
+    elif args.order:
+        names, folder = ORDER, ROOT/"order"
+    else:
+        names, folder = NAMES, ROOT
+    counters = folder/"armv6.csv"
+    raw_path = folder/"replay.csv.gz"
     jobs = local.cases(not args.offline)
     if args.offline:
         records = row_compact.read(counters)
