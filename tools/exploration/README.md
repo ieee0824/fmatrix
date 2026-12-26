@@ -39,3 +39,9 @@
 - [16行を48 Bか52 Bで保存する](rivals/third/codec/README.md)案は、[14段で順序を戻す情報量](rivals/third/codec/MODES.md)も調べた。選別表と16行符号の[実測用の設定](../../experiments/2026-12-26-used.md)と[追加の40入力](../../experiments/2026-12-26-transfer-local.md)では、左のデコーダや右表のために必要な計画も計上している。
 
 `python3 -B tools/exploration/verify.py --go --all-rotations` はPython、独立したGoの16行符号、全128開始位置のC++検算を実行し、閉路探索のログと保存版の一致も調べる。
+## 第4、第5段階の共同検討
+
+- [内部ペアも1件ずつ省ける12小組](rivals/fourth/one/INTERNAL.md)は、[異なる探索順](rivals/fourth/one/REVIEW.md)で追試した。[6区画の変更に必要な追加ペア](rivals/fourth/build/README.md)とは許す3項が異なる。
+- [予約の流入](rivals/fourth/graph/INCOMING.md)を[行先の偏り](rivals/fifth/graph/NOTES.md)で補強した。[一般下限11,475件](rivals/fifth/graph/GENERAL.md)には[査読による訂正](rivals/fifth/graph/GENERAL_REVIEW.md)を反映。[カクタス](rivals/fifth/build/README.md)と[密な場合](rivals/fifth/build/REVIEW.md)の条件、残る502件の差を[同じ記号で整理](../../docs/SPLIT_LIMITS.md)した。
+- [段番号の照合](rivals/fourth/codec/README.md)、[右表をさらに縮める分割](rivals/fourth/modes/README.md)、[使う開始位置の選択](rivals/fourth/table/README.md)から、[ピーク容量を固定した比較](../../results/chain-row-phases-native/README.md)と[開始位置が5種類の比較](../../results/chain-row-few-native/README.md)を作った。
+- [定数と選択ビットで行を表す条件](rivals/fifth/codec/README.md)、[3参照](rivals/fifth/modes/BOUNDS.md)、[4・5参照](rivals/fifth/table/BOUNDS.md)の検討を合わせ、[基準列を省く式と丸めの境界](../../docs/PIVOT_LIMITS.md)を得た。`check_parity.py` と `check_multiplier.py` は有限不等式や復元範囲を調べる。任意の辞書に対する探索を行ったものではない。
