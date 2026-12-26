@@ -50,12 +50,13 @@ def frontier(x, q):
     return path(first), path(exact), [z[i]-z[i+1] for i in range(first, exact)]
 
 
-def fixed(x):
+def fixed(x, q=4, n=128):
+    require(n % q == 0, "fixed interval grid")
     anchors = []
     for v in x:
-        if not anchors or v >= anchors[-1]+4:
+        if not anchors or v >= anchors[-1]+q:
             anchors.append(v)
-    return [(min(v, 128-4*(len(anchors)-i)), 4) for i, v in enumerate(anchors)]
+    return [(min(v, n-q*(len(anchors)-i)), q) for i, v in enumerate(anchors)]
 
 
 def selected(raw, m):
