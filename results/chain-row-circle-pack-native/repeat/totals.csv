@@ -1,0 +1,5 @@
+suite,method,reference,cases,speed,thread_speed,wins,all_windows_faster,min_speed,max_speed,supported,stable_speed,stable_wins,passed_pairs,total_pairs,strict_speed,strict_pairs,forward,reverse,faster,slower,inconclusive,insufficient,total_wins,left_wins,total_ratio,left_ratio,both_wins
+all2,setup-circle,setup-adjacent,2,0.90141680,0.90104727,0,0,0.89899423,0.90383936,2,0.90066585,0,44,48,0.90149159,29,0.89986153,0.89950076,0,2,0,0,2,0,0.96440061,1.00000000,0
+random,setup-circle,setup-adjacent,2,0.90141680,0.90104727,0,0,0.89899423,0.90383936,2,0.90066585,0,44,48,0.90149159,29,0.89986153,0.89950076,0,2,0,0,2,0,0.96440061,1.00000000,0
+all2,setup-circle,setup-circle-go,2,13.42443034,13.42889286,2,2,12.76336138,14.08549931,2,13.30739549,2,44,48,13.26701236,29,13.41429229,13.89013625,2,0,0,0,0,0,1.00000000,1.00000000,0
+random,setup-circle,setup-circle-go,2,13.42443034,13.42889286,2,2,12.76336138,14.08549931,2,13.30739549,2,44,48,13.26701236,29,13.41429229,13.89013625,2,0,0,0,0,0,1.00000000,1.00000000,0
