@@ -7,8 +7,8 @@ import (
 	"math/bits"
 )
 
-// TightHoles represents the same ordered pair of indices with
-// (9,10), (10,10) or (12,12) fields. No trailing group is padded.
+// TightHoles stores 17 to 20 or 24 bits per row. Widths 19, 20 and
+// 24 share the identical table and ordered references. No tail padding.
 type TightHoles struct {
 	h     Holes
 	width int
@@ -64,10 +64,9 @@ func enumerate22(c *holeCodes) []uint16 {
 	return recipes
 }
 
-// At least one triple must be in the first 511 entries. The smaller
-// of the two IDs is then a legal left index. The ordering also keeps
-// both overlapping 8-byte reads of 6-byte records inside the array.
-func indices22(h *[6]int, c *holeCodes) (int, int) {
+// Try all ten partitions and either orientation. For fixed windows
+// min(a,b) is an admissible first ID whenever either orientation works.
+func code22(h *[6]int, c *holeCodes, width int, orbit *orbitInverse) int {
 	for j := 1; j < 5; j++ {
 		for k := j + 1; k < 6; k++ {
 			a := int(c.index[holeKey(h[0], h[j], h[k])]) - 1
@@ -83,8 +82,26 @@ func indices22(h *[6]int, c *holeCodes) (int, int) {
 				}
 			}
 			b := int(c.index[holeKey(other[0], other[1], other[2])]) - 1
-			if b >= 0 && min(a, b) < 511 {
-				return min(a, b), max(a, b)
+			if b < 0 {
+				continue
+			}
+			lo, hi := min(a, b), max(a, b)
+			switch width {
+			case 17:
+				if word, ok := orbit.find(a, b); ok {
+					return word
+				}
+				if word, ok := orbit.find(b, a); ok {
+					return word
+				}
+			case 18:
+				if lo < 512 && hi >= 339 {
+					return lo | (hi-339)<<9
+				}
+			default:
+				if lo < 511 {
+					return lo | hi<<(width/2)
+				}
 			}
 		}
 	}
@@ -92,7 +109,7 @@ func indices22(h *[6]int, c *holeCodes) (int, int) {
 }
 
 func PackTightHoles(cols []byte, m, k, width int) (*TightHoles, error) {
-	if width != 19 && width != 20 && width != 24 {
+	if (width < 17 || width > 20) && width != 24 {
 		return nil, ErrShape
 	}
 	live, index, err := activeMap(cols, m, k, 16, 22)
@@ -105,7 +122,18 @@ func PackTightHoles(cols []byte, m, k, width int) (*TightHoles, error) {
 	}
 	p := &TightHoles{width: width}
 	var c holeCodes
-	p.h = Holes{m: m, k: k, active: live, recipes: enumerate22(&c), data: make([]byte, size)}
+	p.h = Holes{m: m, k: k, active: live, data: make([]byte, size)}
+	var rotor *orbitInverse
+	switch width {
+	case 17:
+		rotor = new(orbitInverse)
+		p.h.recipes = rotor.tables(&c)
+	case 18:
+		p.h.recipes = windows18(&c)
+		p.h.second = 339
+	default:
+		p.h.recipes = enumerate22(&c)
+	}
 	var acc uint64
 	at, shift := 0, 0
 	for i := 0; i < m; i++ {
@@ -118,8 +146,7 @@ func PackTightHoles(cols []byte, m, k, width int) (*TightHoles, error) {
 			h[j] = bits.TrailingZeros32(mask)
 			mask &= mask - 1
 		}
-		a, b := indices22(&h, &c)
-		acc |= uint64(a|b<<(width/2)) << shift
+		acc |= uint64(code22(&h, &c, width, rotor)) << shift
 		shift += width
 		if shift >= 32 {
 			binary.LittleEndian.PutUint32(p.h.data[at:], uint32(acc))
@@ -143,12 +170,27 @@ func (p *TightHoles) row(i int) (int, int) {
 		v |= uint32(p.h.data[at+3]) << 24
 	}
 	v >>= start & 7
+	if p.width == 17 {
+		return orbitRow(int(v))
+	}
 	w := p.width / 2
-	return int(v & (1<<w - 1)), int((v >> w) & (1<<(p.width-w) - 1))
+	return int(v & (1<<w - 1)), p.h.second + int((v>>w)&(1<<(p.width-w)-1))
 }
 
-func (p *TightHoles) Bytes() int          { return p.h.Bytes() }
-func (p *TightHoles) WorkLen4() int       { return p.h.WorkLen4() }
+func (p *TightHoles) Bytes() int {
+	if p.width == 17 {
+		return p.h.Bytes() + 2*len(orbitWords)
+	}
+	return p.h.Bytes()
+}
+func (p *TightHoles) WorkLen4() int {
+	// Either operand of an orbit split can be the last entry.
+	// Reserve one word so native 64-bit reads never run past it.
+	if p.width == 17 && p.h.six {
+		return p.h.WorkLen4() + 1
+	}
+	return p.h.WorkLen4()
+}
 func (p *TightHoles) Digits() *TightHoles { q := *p; q.h.six = true; return &q }
 
 func (p *TightHoles) Mul4(dst []int32, b []int8, w []uint32) error {
