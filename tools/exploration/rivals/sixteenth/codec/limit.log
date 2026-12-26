@@ -1,0 +1,5 @@
+h 1 rows 16 packed bits 4 observed 12 cartesian 12
+all allocations 531441 best 12
+h 2 rows 128 packed bits 7 observed 24 cartesian 48
+h 3 rows 1024 packed bits 10 observed 48 cartesian 192
+h 4 rows 8192 packed bits 13 observed 96 cartesian 768

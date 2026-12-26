@@ -16,12 +16,25 @@ def run(path, cmd, **kw):
     return subprocess.run(cmd, cwd=path.parent, env=env, check=True, **kw)
 
 
-def python_checks():
+def python_checks(public=False):
     # Each check lives with its own local helper modules. A fresh interpreter
     # avoids sharing module state (especially between check.py and equal.py).
     for group in ("bits", "columns", "streams", "triples", "windows", "rivals"):
         for path in sorted((ROOT/group).rglob("*.py")):
             flags = []
+            if path.parent == ROOT/"rivals/sixteenth/codec" and path.name in ("expand.py", "compare.py"):
+                # Only regenerate public-data views on explicit request.
+                # The all-input arithmetic and size audit runs unconditionally.
+                if public:
+                    runs = [([], "public.csv"), (["--permute"], "permuted.csv")] if path.name == "expand.py" else [([], "fixture-panel.csv")]
+                    for args, name in runs:
+                        print("checking", path.relative_to(ROOT), name, flush=True)
+                        result = subprocess.run([sys.executable, "-B", str(path), *args],
+                                                cwd=ROOT.parents[1], stdout=subprocess.PIPE, check=True,
+                                                env={k: v for k, v in os.environ.items() if k != "PYTHONOPTIMIZE"})
+                        if result.stdout != path.with_name(name).read_bytes():
+                            raise RuntimeError("public-data view differs from "+name)
+                continue
             if path.relative_to(ROOT).as_posix() == "rivals/fourth/one/audit.py":
                 flags.append("--logs")
             if path.relative_to(ROOT).as_posix() == "rivals/fourth/codec/check_more.py":
@@ -84,6 +97,7 @@ def cpp_checks(where, compiler, all_rotations):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--public", action="store_true", help="also regenerate compressed views from the four pinned UCI archives")
     p.add_argument("--cpp", action="store_true", help="include C++17 codes and cycle search")
     p.add_argument("--all-rotations", action="store_true", help="include C++17 and test all 128 rotations")
     p.add_argument("--only-cpp", action="store_true", help="skip Python checks, run C++17")
@@ -91,7 +105,7 @@ def main():
     p.add_argument("--compiler", default=os.environ.get("CXX", "c++"))
     a = p.parse_args()
     if not a.only_cpp:
-        python_checks()
+        python_checks(a.public)
     if a.go:
         run(ROOT/"rivals/third/codec/check.go", ["go", "run", "."])
     if a.cpp or a.all_rotations or a.only_cpp:
