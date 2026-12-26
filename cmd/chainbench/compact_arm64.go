@@ -101,13 +101,25 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 		}
 		return nil
 	}
-	if mode == "row-eleven" || mode == "row-nested" || mode == "row-ten" || mode == "row-adjacent" || mode == "row-circle" || mode == "row-circle-ten" {
+	if mode == "row-eleven" || mode == "row-nested" || mode == "row-ten" || mode == "row-adjacent" || mode == "row-circle" || mode == "row-circle-ten" || mode == "row-holdout" {
 		unrolled, err := indexpanel.DirectPositions16(cols, m, k, d)
 		add("direct16", unrolled, err)
 		match, err := indexpanel.PackMatched(cols, m, k, d, indexpanel.MatchSingle)
 		add("match-one", match, err)
 		local, err := indexpanel.PackQuotaVector(cols, m, k, d)
 		add("local6", local, err)
+		if mode == "row-holdout" {
+			circ, err := indexpanel.PackCircle(cols, m, k, d, true)
+			if err != nil {
+				panic(err)
+			}
+			add("circle2", circ.Schedule(1), nil)
+			for i, label := range []string{"quartet-wide", "overlap-wide"} {
+				q, err := indexpanel.PackCircleFour(cols, m, k, d, i == 1, true)
+				add(label, q, err)
+			}
+			return nil
+		}
 		if mode == "row-circle-ten" {
 			ten, err := indexpanel.PackTen(cols, m, k, d)
 			add("ten", ten, err)

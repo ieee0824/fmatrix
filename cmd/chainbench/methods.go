@@ -113,7 +113,7 @@ func blas(p *problem) trial {
 func contestMode(mode string) bool {
 	switch mode {
 	case "contest", "scans", "rebase", "raw", "joint", "scale", "cut", "share",
-		"price", "offers", "bag", "mixbag", "guard", "cursor", "row-order", "row-shared", "row-public", "row-groups", "row-compact", "row-spread", "row-match", "row-quota", "row-series", "row-locality", "row-eleven", "row-pack", "row-24", "row-nested", "row-ten", "row-adjacent", "row-adj-pack", "row-adj-short", "row-adj-gap", "row-adj-nine", "row-circle", "row-circle-pack", "row-circle-series", "row-circle-ten", "row-circle-ten-pack", "row-transfer", "row-dual", "row-quartet", "row-quartet-pack", "row-lookup-pack", "row-lookup-series", "row-adj-long":
+		"price", "offers", "bag", "mixbag", "guard", "cursor", "row-order", "row-shared", "row-public", "row-groups", "row-compact", "row-spread", "row-match", "row-quota", "row-series", "row-locality", "row-eleven", "row-pack", "row-24", "row-nested", "row-ten", "row-adjacent", "row-adj-pack", "row-adj-short", "row-adj-gap", "row-adj-nine", "row-circle", "row-circle-pack", "row-circle-series", "row-circle-ten", "row-circle-ten-pack", "row-transfer", "row-dual", "row-quartet", "row-quartet-pack", "row-lookup-pack", "row-lookup-series", "row-holdout", "row-adj-long":
 		return true
 	}
 	return false
