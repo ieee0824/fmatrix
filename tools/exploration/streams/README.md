@@ -243,8 +243,8 @@ $$
 
 ## 7. 先行研究と照合の範囲
 
-- [van der Veen, Time-Varying Systems and Large Matrix Inversion, `3.2, Theorem 2](https://sps.ewi.tudelft.nl/pubs/inverse95.pdf#page=6) と [Dewilde・van der Veen, Time-Varying Systems and Computations, `3](https://sps.ewi.tudelft.nl/pubs/dewildeveen98kluwer.pdf#page=72) に、過去入力と将来出力の間の部分行列の階数が最小状態次元を与える先例がある。第6節の固定順の原理はこの枠組みで説明できる。低階数の逐次計算による線形時間の積にも [Pernet・Storjohann の生成子](https://arxiv.org/abs/1701.00396) などの研究がある。
-- [Dębski・Lonc・Rzążewski, `1.2 と Theorem 13](https://arxiv.org/pdf/1711.05091#page=3) に、生の入力を保持してグラフの全ペアをそろえるキャッシュ問題がある。$rL-\binom{r+1}2$ はこの既知の計数である。[Blackburn, Theorem 4](https://arxiv.org/pdf/1101.1172#page=7) は $d$ 個の生の入力をそろえる問題で、1読当たり $\binom{r}{d-1}$ 組の上界と固定窓での漸近的な達成を与える。第5節では任意の線形結合を許すと、係数行から定まる階数を使って $\binom{r+d-2}{d-1}$ が現れた。$d>2$ では両者は一般に異なる。
+- [van der Veen, Time-Varying Systems and Large Matrix Inversion, §3.2, Theorem 2](https://sps.ewi.tudelft.nl/pubs/inverse95.pdf#page=6) と [Dewilde・van der Veen, Time-Varying Systems and Computations, §3](https://sps.ewi.tudelft.nl/pubs/dewildeveen98kluwer.pdf#page=72) に、過去入力と将来出力の間の部分行列の階数が最小状態次元を与える先例がある。第6節の固定順の原理はこの枠組みで説明できる。低階数の逐次計算による線形時間の積にも [Pernet・Storjohann の生成子](https://arxiv.org/abs/1701.00396) などの研究がある。
+- [Dębski・Lonc・Rzążewski, §1.2 と Theorem 13](https://arxiv.org/pdf/1711.05091#page=3) に、生の入力を保持してグラフの全ペアをそろえるキャッシュ問題がある。$rL-\binom{r+1}2$ はこの既知の計数である。[Blackburn, Theorem 4](https://arxiv.org/pdf/1101.1172#page=7) は $d$ 個の生の入力をそろえる問題で、1読当たり $\binom{r}{d-1}$ 組の上界と固定窓での漸近的な達成を与える。第5節では任意の線形結合を許すと、係数行から定まる階数を使って $\binom{r+d-2}{d-1}$ が現れた。$d>2$ では両者は一般に異なる。
 - [Bahmanian・Šajna, Quasi-Eulerian Hypergraphs](https://www.combinatorics.org/ojs/index.php/eljc/article/view/v24i3p30) は超グラフの辺を一度ずつ使う閉じた歩道の族を調べる。ここでは開いた歩道も許し、線形計算の読出し回数と結び付けた。歩道という概念自体の初出は主張しない。
 - 新規性をさらに調べる対象は、1本保持の最終読出し番号を使う厳密 DP、共通部分が小さいときの歩道分割との等価性、任意の線形結合に対する次数別の読出し下界とその達成構成である。同じ定理の先例が存在しないとは断定しない。
 
