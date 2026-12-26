@@ -65,7 +65,7 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     order = order or ten
     circle_ten = circle_ten or four
     if experiment:
-        if experiment not in ("shape", "triple"):
+        if experiment not in ("shape", "triple", "window"):
             raise ValueError("unknown guest")
         intervals = True
     fragments = fragments or controls or intervals
@@ -109,8 +109,10 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",intervalprobe"
     if experiment:
         tags += ",experimentprobe,shapeprobe"
-        if experiment == "triple":
+        if experiment in ("triple", "window"):
             tags += ",tripleprobe"
+        if experiment == "window":
+            tags += ",windowprobe"
     if bands:
         tags += ",bandprobe"
     if four:

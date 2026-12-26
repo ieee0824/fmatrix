@@ -17,6 +17,7 @@ import row_grid
 import row_intervals
 import row_shapes
 import row_triples
+import row_windows
 import row_compact
 import row_compact_arm
 import row_locality_arm as local
@@ -45,6 +46,8 @@ METRICS = ("read", "write", "work")
 
 def shape(method, items):
     m = int(items[1]["m"])
+    if "long_pairs" in items[1] and method in ("radius", "shape4", *row_windows.NEW):
+        return (*row_windows.costs(items[1])[method], 0, 0, 0)
     if method in row_triples.NEW:
         return (*row_triples.size(method, m), 0, 0, 0)
     if method in (*row_intervals.NEW, "shape4"):
@@ -104,7 +107,7 @@ def measure(jobs, names):
                                ten="ten" in names, adjacent="adjacent" in names, circle="circle" in names,
                                circle_ten="circle10" in names, four="quartet" in names, bands="cover" in names,
                                fragments="part4" in names, controls=names == CONTROLS, intervals=names == INTERVALS,
-                               experiment={SHAPES: "shape", TRIPLES: "triple"}.get(names))
+                               experiment={SHAPES: "shape", TRIPLES: "triple", row_windows.ARM: "window"}.get(names))
     exe = out/"readcache"
     subprocess.run(["go", "build", "-o", exe, "./cmd/readcache"], cwd=probe.ROOT, check=True)
     counts, full, samples = {}, {}, []
@@ -121,7 +124,7 @@ def measure(jobs, names):
             require(fixed("quota6") == fixed("local6"), "not the same addresses")
         def pair_loads(m):
             return array("I", (x for x in full[m][name] if 0x0e000000//32 <= x < 0x10000000//32))
-        if names == TRIPLES:
+        if names in (TRIPLES, row_windows.ARM):
             for method in names[1:-2]:
                 # QEMU reports one LDRD per final rank and both word
                 # loads of each LDM when expanding the pair triangle.
@@ -129,8 +132,16 @@ def measure(jobs, names):
                 expected = 8*m
                 if method in row_triples.NEW:
                     expected = int(method[-1])*m+2*row_triples.components(method)[1]
+                if method in row_windows.NEW:
+                    # One LDRD per final rank. 24 pairs at the start, then four for
+                    # each of the 63 advances, read with multi-register loads.
+                    expected = 5*m+2*(24+4*63)
                 actual = len(pair_loads(method))
                 require(actual == expected, f"{name} {method}: work accesses {actual} vs {expected}")
+            if names == row_windows.ARM:
+                def scans(label):
+                    return pair_loads(label)[2*(24+4*63):]
+                require(scans("win6") == scans("win8"), "different ranks in padded layout")
             continue
         if "cover" in names or "part4" in names:
             for method in names[1:]:
@@ -210,6 +221,9 @@ def reports(jobs, counts, rows, names):
     if names == TRIPLES:
         comparisons = [(a, b) for i, a in enumerate(names) if a in row_triples.NEW
                        for b in (*names[:i], "direct16", "dense")]
+    if names == row_windows.ARM:
+        comparisons = [(a, b) for i, a in enumerate(names) if a in row_windows.NEW
+                       for b in (*names[:i], "direct16", "dense")]
     if "cover" in names:
         comparisons = [(a, b) for i, a in enumerate(names) if i >= 2 for b in names[:i]]
     require(len(counts) == 2*len(jobs)*len(names), "ARM roster")
@@ -226,6 +240,7 @@ def reports(jobs, counts, rows, names):
             left, work = shape(method, items)[:2]
             require(int(prep["allocated_B"])+STATIC_LEFT.get(method, 0) >= left and int(r["allocated_B"]) == 0, "wrong allocation")
             triple_reads = 8*row_triples.components(method)[1] if method in row_triples.NEW else 0
+            extra = 8*(24+4*63) if method in row_windows.NEW else triple_reads
             require(tuple(int(r[k]) for k in ("left_B", "work_B", "dst_read_B", "dst_write_B",
                                                 "work_read_B")) == (left, work, 0, 16*m,
                                                 {"direct16": 0, "quota5": 40, "dense": 1024,
@@ -235,7 +250,8 @@ def reports(jobs, counts, rows, names):
                                                  "trim": 64, "radius": 64, "cover": 64,
                                                  "free4": 64, "short4": 64, "exact4": 64, "shape4": 64,
                                                  "triple8": 64, "triple7": 56,
-                                                 "part4": 64, "part8": 64, "part16": 64}.get(method, 48)*m+triple_reads), "shape")
+                                                 "win4": 40, "win6": 40, "win8": 40,
+                                                 "part4": 64, "part8": 64, "part16": 64}.get(method, 48)*m+extra), "shape")
             require(data[name, method, "write-lru", 0, 0] ==
                     tuple(int(r[k]) for k in ("l1_rmiss", "l1_wmiss", "work_rmiss")), "plugin replay")
         if "quota6" in names:
@@ -274,6 +290,7 @@ def main():
     variant.add_argument("--triples", action="store_true",
                          help="local triples, seven and eight loads, on --fragments")
     group = ap.add_mutually_exclusive_group()
+    group.add_argument("--windows", action="store_true", help="local circular supports with window subtraction")
     group.add_argument("--small", action="store_true", help="24 new small inputs and all start widths")
     group.add_argument("--fragments", action="store_true", help="selected intervals of starts")
     group.add_argument("--bands", action="store_true", help="only selected circular diagonals")
@@ -285,7 +302,9 @@ def main():
     group.add_argument("--ten", action="store_true", help="six-pair compression including the joint rank")
     group.add_argument("--order", action="store_true", help="the two 11-byte forms and their 12-byte control")
     args = ap.parse_args()
-    if args.small:
+    if args.windows:
+        names, folder = row_windows.ARM, row_windows.ROOT
+    elif args.small:
         names, folder = PARTS, row_grid.ROOT
     elif args.fragments:
         names, folder = PARTS, row_fragments.ROOT
@@ -323,7 +342,10 @@ def main():
         names, folder = TRIPLES, row_triples.ROOT
     counters = folder/"armv6.csv"
     raw_path = folder/"replay.csv.gz"
-    if args.small:
+    if args.windows:
+        jobs = {name: (None, r) for name, r in row_windows.archive(not args.offline).items() if int(r["m"]) <= 16384}
+        require(len(jobs) == 23, "window inventory")
+    elif args.small:
         jobs = {name: (None, r) for name, r in row_grid.archive(not args.offline).items()}
     elif args.bands or args.fragments:
         ledger = row_bands.ledger()
