@@ -1,0 +1,2 @@
+study,batches,first_start,last_start,cpu_outside_5,thread_outside_5,probe_over_110,any_flag
+row-circle-series,2688,2026-12-26T09:26:33.350757Z,2026-12-26T09:27:01.762157Z,4,5,15,19
