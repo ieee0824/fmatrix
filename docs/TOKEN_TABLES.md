@@ -157,11 +157,37 @@ L=2、r≥3 に絞るとさらに分かる。星より1手短い D=2r−2 で使
 
 最初と二番目の項は m=2r−2 で一致し、二番目と三番目は m=r(r−1) で一致する。表よりさらに小さい 1≤m<r でも、赤の中心からの星で各青い目標へ高々2手ずつで届くので、連結性の下限 n−1 が達成できる。m=0 は目標が初期値だけなので0本。r=3 では n=6,7 は n−1 本、n=8 は8本、n≥9 は 2n−9 本となる。**この式を r≥6 に延長すると n=3r で1本足りない。**r=2 の L=2 は最短の深さの式を使う。
 
+### 初期点6個で残った全ての区間
+
+**r=6、深さ10** でも全ての m について最小値が決まる。1≤m とする。表中の最短経路は目標の全てを対象にし、青同士の辺も、複数の赤への接続も許している。
+
+|青 m|最小本数|追加の根拠|
+|---:|---:|---|
+|1〜10|m+5|木|
+|11|m+6|木の限界と単閉路|
+|12〜14|m+7|[単閉路の限界](UNICYCLIC.md)と[二つの閉路の達成例](../tools/exploration/rivals/seventeenth/cycle/BICYCLE.md)|
+|15〜16|m+8|[21点の二閉路探索で不可能](../tools/exploration/rivals/seventeenth/cycle/bicycles.csv)。上限は赤の完全二部グラフ|
+|17〜18|m+9|[赤6点の中間域](../tools/exploration/rivals/seventeenth/one/SIX.md)|
+|19〜20|2m−9|[二つの赤に同時に接する青を追加](../tools/exploration/rivals/seventeenth/one/SIX.md)|
+|21〜24|m+12|[21点の場合](../tools/exploration/rivals/seventeenth/one/DENSE_NEXT.md)と[共通近傍の下限](../tools/exploration/rivals/seventeenth/graph/DENSE_ROOTS.md)|
+|25〜30|⌈3m/2⌉|[赤の完全グラフから独立な辺を省く](../tools/exploration/rivals/seventeenth/graph/DENSE_ROOTS.md)|
+|31以上|2m−15|[2手の下限](../tools/exploration/rivals/sixteenth/graph/TWO_STEPS.md)|
+
+上のうち青15、16の下限は有限の計算を使う。青16を1個縮約して青15にできるからである。青17以降の境界の証明はこの計算に依存しない。
+
+### 初期点がさらに多いとき
+
+- [二閉路の探索と上下界](../tools/exploration/rivals/seventeenth/cycle/BICYCLE.md)で r=7 の m=15,16 は順に24,25本、r=8 の m=17 は27本。青を1点だけ減らした場合と同じ数の余分な辺では足りない境目がある。
+- r≥6、r²−3r+3≤m≤r(r−1) では [高密度側の証明](../tools/exploration/rivals/seventeenth/graph/DENSE_ROOTS.md)と[その直前の1点](../tools/exploration/rivals/seventeenth/one/DENSE_NEXT.md)から m+max(⌈r(r−2)/2⌉,⌈m/2⌉)。例外は **r=7、m=31** のみで、49本から1本減らして48本となる。上限の具体例は赤を3点、2点、1点、1点に分け、別の部にだけ赤の辺を引き、各部の各点に順に3、5、6、6枚の青葉を付ける。
+- [部ごとの葉数の最適化](../tools/exploration/rivals/seventeenth/codec/MULTIPARTITE.md)と[完全多部での境界](../tools/exploration/rivals/seventeenth/graph/MULTIPARTITE_LIMIT.md)は、赤同士の辺の形を制限した場合の別の結論である。[構成の独立検算](../tools/exploration/rivals/seventeenth/codec/check_multipartite.py)では r=6〜10 の高密度側70組、完全多部の上限を達成した6構成などの最悪距離を調べる。一般グラフでの下限はそれぞれの証明を必要とする。
+
 木の閾値については、片側の初期点数と目標点数の差の絶対値を辺ごとに足す既知の式から、枝を合併していく二通りの帰納法を照合した。**最も遠い目標が初期の点を一部含む場合がある**。初期と交わらない目標だけを考えると、閾値の直上でも見逃しがある。[木での反例](../tools/exploration/rivals/sixteenth/graph/THRESHOLD.md)と[先行研究の位置付け](../tools/exploration/rivals/sixteenth/graph/RELATED.md)を参照。
 
 別に[森を統合する動的計画法](../tools/exploration/rivals/sixteenth/one/README.md)で、n=3r−1、r=2,…,26 を検査した。同じ大きさと初期点数を持つ森で全ての目標数に対して費用が下回るものがあれば、それで置き換える。個々の木を列挙する必要はない。[枝刈りを使わない小さい森の照合](../tools/exploration/rivals/sixteenth/one/lemmas.log)では8点で35,589通りの異なる状態を調べた。星と同じ値を取る木は複数存在する。
 
 ## 全目標を作らずに最大手数を検算する
+
+[高さのしきい値をまとめて数える方法](LEVEL_COUNTS.md)では下記の整数の最大化を多数の高さについて同時に行う。根間の最大距離が2を超える場合は、0,1,2の高さだけで求めた下限が真の最大値より小さいことがある。
 
 r=9、L=7 では、外点数が M−3=669 という例外の構成が現れる。列数678、目標数 C(678,9)=79,094,694,897,969,979,800。9個の根の間は高々2手で移動できるので、次の方法なら候補とする整数列は多くても 3⁹ 個である。
 
