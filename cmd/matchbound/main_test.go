@@ -202,6 +202,8 @@ func TestFullWitnessSupports(t *testing.T) {
 	if len(rare.worst) != 1404 {
 		t.Fatal("worst cases", len(rare.worst))
 	}
+	checkRelabelBound(t, h)
+	checkWorstRelabel(t, rare.worst)
 	for s := range rare.worst {
 		if s.size() != degree {
 			t.Fatal("wrong row degree")
