@@ -56,6 +56,7 @@ import row_rounded
 import row_projection
 import row_holes
 import row_verified
+import row_residue
 import row_join
 import row_repair
 import row_width
@@ -128,6 +129,7 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-projection": 214748397201, "row-projection-pack": 214748397601,
                        "row-holes": 214748398001, "row-holes-pack": 214748398401,
                        "row-verified": 214748398801, "row-verified-pack": 214748399201,
+                       "row-residue": 214748402001, "row-residue-pack": 214748402401,
                        "row-join": 214748401201, "row-join-pack": 214748401601,
                        "row-repair": 214748400401, "row-repair-pack": 214748400801,
                        "row-width": 214748399601, "row-width-pack": 214748400001}
@@ -155,6 +157,7 @@ ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-
               "row-projection": row_projection, "row-projection-pack": row_projection.Pack(),
               "row-holes": row_holes, "row-holes-pack": row_holes.Pack(),
               "row-verified": row_verified, "row-verified-pack": row_verified.Pack(),
+              "row-residue": row_residue, "row-residue-pack": row_residue.Pack(),
               "row-join": row_join, "row-join-pack": row_join.Pack(),
               "row-repair": row_repair, "row-repair-pack": row_repair.Pack(),
               "row-width": row_width, "row-width-pack": row_width.Pack(),
@@ -181,6 +184,7 @@ ROW_COHORT = {**dict.fromkeys(HOLDOUT, "all15"), "row-quartet": "all15",
               "row-projection": "all35", "row-projection-pack": "all35",
               "row-holes": "all21", "row-holes-pack": "all21",
               "row-verified": "all35", "row-verified-pack": "all35",
+              "row-residue": "all64", "row-residue-pack": "all64",
               "row-join": "all24", "row-join-pack": "all24",
               "row-repair": "all64", "row-repair-pack": "all64",
               "row-width": "all7", "row-width-pack": "all7",
@@ -263,6 +267,8 @@ def comparisons(mode, native=True):
 
 
 def archive(mode, write=False):
+    if mode in ("row-residue", "row-residue-pack"):
+        return row_residue.archive(write)
     if mode in ("row-join", "row-join-pack"):
         return row_join.archive(write)
     if mode in ("row-repair", "row-repair-pack"):
@@ -472,6 +478,8 @@ def validate(job, rows, r, plans=None, mode="contest"):
             "row-phase-pack", "row-union-pack", "row-few-pack", "row-pivot-pack", "row-bitstream-pack", "row-rounded-pack", "row-projection-pack", "row-holes-pack", "row-verified-pack") else 0
         if mode == "row-verified-pack":
             cap = row_verified.cap(row["method"], r)
+        if mode == "row-residue-pack":
+            cap = row_residue.cap(row["method"], r)
         if mode == "row-join-pack":
             cap = row_join.cap(row["method"], r)
         if mode == "row-repair-pack":

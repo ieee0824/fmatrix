@@ -101,7 +101,7 @@ def recover(eq, n):
     return free, coefs
 
 
-def chart(rows, constraints, n):
+def chart(rows, constraints, n, bounds=None):
     # Lift each coefficient through an independently enumerated table.
     small = {a*pow(b, -1, P) % P: Fraction(a, b) for b in range(1, 32) for a in range(-127, 128)}
     eq = rref(constraints, n+1)
@@ -153,6 +153,8 @@ def chart(rows, constraints, n):
         w = [int(x*den) for x in a]
         offset = den*int(j in first)-sum(x for x, k in zip(w, free) if k in first)
         bound = den+abs(offset)+sum(map(abs, w))
+        if bounds is not None:
+            bounds.append(bound)
         width += bound.bit_length()
         terms += int(offset != 0)+sum(x != 0 for x in w)
         weight[j] += den*factor

@@ -47,7 +47,8 @@ func (p *Repaired) Bytes() int {
 func (p *Repaired) WorkLen4() int {
 	n := p.main.WorkLen4()
 	if p.dict != nil && p.dict.count != 0 {
-		n += 2 * len(p.dict.start)
+		// The main table is dead after the initial scan.
+		n = max(n, 2 * len(p.dict.start))
 	}
 	return n
 }
@@ -81,7 +82,7 @@ func (p *Repaired) Mul4(dst []int32, b []int8, w []uint32) error {
 		return err
 	}
 	if p.dict != nil {
-		p.applyResidual(dst, b, w[p.main.WorkLen4():])
+		p.applyResidual(dst, b, w)
 		return nil
 	}
 	if p.fast && p.correctNative(dst, b) {
