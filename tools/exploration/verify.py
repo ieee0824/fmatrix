@@ -23,6 +23,18 @@ def python_checks(public=False):
     for group in ("bits", "columns", "streams", "triples", "windows", "rivals"):
         for path in sorted((ROOT/group).rglob("*.py")):
             flags = []
+            if path.relative_to(ROOT).as_posix() == "rivals/seventeenth/cycle/check_bicycle.py":
+                flags.append("--offline")
+            if path.relative_to(ROOT).as_posix() == "rivals/seventeenth/modes/attached_cert.py":
+                targets = ((5, 6, 1365), (6, 4, 1365), (7, 5, 31824), (8, 5, 167960),
+                           (9, 6, 1352078), (10, 7, 7726160), (11, 8, 34597290), (12, 9, 129024480))
+                for c, k, expected in targets:
+                    result = run(path, [sys.executable, "-B", path.name, "13", str(c), str(k), "20000"],
+                                 stdout=subprocess.PIPE, text=True)
+                    parts = result.stdout.splitlines()[-1].split()
+                    if parts[0] != "PASS" or int(parts[-1]) != expected:
+                        raise RuntimeError(f"incomplete attached-cycle check for C={c} k={k}")
+                continue
             if path.parent == ROOT/"rivals/sixteenth/codec" and path.name in ("expand.py", "compare.py"):
                 # Only regenerate public-data views on explicit request.
                 # The all-input arithmetic and size audit runs unconditionally.
@@ -119,6 +131,9 @@ def main():
         run(ROOT/"rivals/seventeenth/leaves/main.go", ["go", "run", "."])
         cycle = ROOT/"rivals/seventeenth/cycle/frontier.go"
         run(cycle, ["go", "test", "-count=1", "."])
+        run(ROOT/"rivals/seventeenth/levels/levels.go", ["go", "test", "-count=1", "."])
+        if a.all_rotations:
+            run(cycle, [sys.executable, "-B", "check_bicycle.py", "--check"])
         high = 10 if a.all_rotations else 7
         rows = run(cycle, ["go", "run", ".", "-hi", str(high)], stdout=subprocess.PIPE, text=True)
         got = [dict(kv.split("=") for kv in line.split() if "=" in kv) for line in rows.stdout.splitlines()]
