@@ -101,3 +101,31 @@ func TestTiledBounds(t *testing.T) {
 		}
 	}
 }
+
+func TestMatchedBounds(t *testing.T) {
+	for _, m := range []int{32, 33, 63, 64, 95} {
+		cols := slices.Repeat(trapped, m)
+		a := make([]int8, m*128)
+		for i, j := range cols {
+			a[(i/16)*128+int(j)] = 1
+		}
+		b := bounded(t, make([]int8, 512))
+		for j := range b {
+			b[j] = int8(113*j - 11)
+		}
+		dst := bounded(t, make([]int32, 4*m))
+		for layout := MatchRows; layout <= MatchSingle; layout++ {
+			p, err := PackMatched(cols, m, 128, 16, layout)
+			if err != nil {
+				t.Fatal(err)
+			}
+			p.body.index = bounded(t, p.body.index)
+			p.body.panels = bounded(t, p.body.panels)
+			p.extra = bounded(t, p.extra)
+			work := bounded(t, make([]uint32, p.WorkLen4()))
+			if err := p.Mul4(dst, b, work); err != nil || !slices.Equal(dst, reference(a, b, m, 128)) {
+				t.Fatal(m, layout, err)
+			}
+		}
+	}
+}

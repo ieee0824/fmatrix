@@ -9,7 +9,9 @@
 	VDUP R11, V22.B16
 tile:
 	MOVD R1, R7
+#ifndef ONE_SLOT
 	ADD $1, R3, R8 // second descriptor byte is the number of slots
+#endif
 	MOVD R5, R9
 	VEOR V0.B16, V0.B16, V0.B16
 	VEOR V1.B16, V1.B16, V1.B16
@@ -28,14 +30,18 @@ tile:
 	VEOR V14.B16, V14.B16, V14.B16
 	VEOR V15.B16, V15.B16, V15.B16
 panel:
+#ifndef ONE_SLOT
 	MOVBU.P 2(R8), R10
+#endif
 #ifdef PACKED_COLUMNS
 	VLD1.P 64(R7), [V16.B16, V17.B16, V18.B16, V19.B16]
 #else
 	VLD4.P 64(R7), [V16.B16, V17.B16, V18.B16, V19.B16]
 #endif
+#ifndef ONE_SLOT
 	CBZ R10, endpanel
 slot:
+#endif
 #ifndef NARROW_ONLY
 	CBZ R6, compact
 	VLD1.P 32(R2), [V20.B16, V21.B16]
@@ -70,9 +76,11 @@ gather:
 	WORD $0x4e3d11ad // SADDW2 V13.8H, V13.8H, V29.16B
 	WORD $0x4e3e11ce // SADDW2 V14.8H, V14.8H, V30.16B
 	WORD $0x4e3f11ef // SADDW2 V15.8H, V15.8H, V31.16B
+#ifndef ONE_SLOT
 	SUBS $1, R10
 	BNE slot
 endpanel:
+#endif
 	SUBS $1, R9
 	BNE panel
 	// Interleave the four columns and sign-extend to the public layout.
