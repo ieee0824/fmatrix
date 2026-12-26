@@ -62,23 +62,35 @@ func halfRecipe(mask, width int) uint16 {
 // evenly, and retain each observed local mask once per part. Reorder
 // the three fields by cardinality before assigning the bit widths.
 func PackObservedSubsets(cols []byte, m, k, d int) (*SubsetTables, error) {
-	live, index, err := activeMap(cols, m, k, d, 43)
+	live, _, err := activeMap(cols, m, k, d, 43)
 	if err != nil || len(live) < 7 || uint64(m) > math.MaxUint32 || projectionBytes(m, 42) < 0 {
 		return nil, ErrShape
 	}
 	n := len(live) - 1
 	p := &SubsetTables{m: m, k: k, degree: d, pivot: live[n]}
-	var masks [256]uint64
-	for _, x := range live[:n] {
-		masks[x] = 1 << index[x]
-	}
-	var inverse [3][]uint16
 	at := 0
 	for j := range 3 {
 		size := (n + j) / 3
 		p.parts[j].cols = live[at : at+size]
-		inverse[j] = make([]uint16, 1<<size)
 		at += size
+	}
+	p.observe(cols)
+	return p, nil
+}
+
+// The parts here must form a disjoint partition of the non-pivot
+// columns. Grouping by the inferred structure uses this same encoder.
+func (p *SubsetTables) observe(cols []byte) {
+	m, d := p.m, p.degree
+	var masks [256]uint64
+	var inverse [3][]uint16
+	at := 0
+	for j, part := range p.parts {
+		for _, x := range part.cols {
+			masks[x] = 1 << at
+			at++
+		}
+		inverse[j] = make([]uint16, 1<<len(part.cols))
 	}
 	ids := make([][3]uint16, m)
 	for i := range m {
@@ -98,7 +110,6 @@ func PackObservedSubsets(cols []byte, m, k, d int) (*SubsetTables, error) {
 		}
 	}
 	p.encode(ids)
-	return p, nil
 }
 
 func (p *SubsetTables) encode(ids [][3]uint16) {

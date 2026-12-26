@@ -6,6 +6,7 @@ The generator seed is used by the independent comparison, never by detect().
 """
 from collections import Counter, defaultdict
 from itertools import combinations
+from math import comb
 from pathlib import Path
 from random import Random
 from struct import unpack_from
@@ -68,7 +69,7 @@ def rook(columns, sig):
             yield groups
 
 
-def split_by_counts(classes, width, rows):
+def split_by_counts(classes, width, rows, retry=False):
     """Heuristic for merged signatures. No guessed relation proves a row."""
     active = set().union(*classes)
     occ = {x: sum(((r >> x) & 1) << j for j, r in enumerate(rows)) for x in active}
@@ -83,7 +84,8 @@ def split_by_counts(classes, width, rows):
             x = min(left)
             best = sorted(left - {x}, key=lambda y: (m * (occ[x] & occ[y]).bit_count()
                                                        - cnt[x] * cnt[y], y))
-            candidates = (frozenset((x,) + c) for c in combinations(best[:width + 2], width - 1))
+            pool = best if retry and comb(len(best), width-1) <= 512 else best[:width + 2]
+            candidates = (frozenset((x,) + c) for c in combinations(pool, width - 1))
 
             def score(g):
                 lo = mid = hi = 0
@@ -102,7 +104,7 @@ def split_by_counts(classes, width, rows):
     return out
 
 
-def detect(windows, columns):
+def detect(windows, columns, retry=False):
     width, target = TEMPLATES[len(columns)]
     rows = [x for window in windows for x in window]
     equations = [v for window in windows for v in constraints(window, columns)]
@@ -134,7 +136,7 @@ def detect(windows, columns):
             result = counts(groups)
             if result:
                 return "rook", result
-    groups = split_by_counts(tuple(classes.values()), width, rows)
+    groups = split_by_counts(tuple(classes.values()), width, rows, retry)
     if groups is not None:
         result = counts(groups)
         if result:

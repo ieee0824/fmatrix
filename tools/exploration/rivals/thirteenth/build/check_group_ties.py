@@ -22,6 +22,8 @@ def check():
     assert scores[1] == 349
     assert {j for j, x in scores.items() if x < 0} == {2, 3, 6, 7, 10, 11}
     assert detect([rows] * 8, columns) == ("decline", None)
+    answer = frozenset((2, frozenset(range(i, i+4))) for i in range(0, 32, 4))
+    assert detect([rows] * 8, columns, retry=True) == ("split", answer)
     hist = {}
     for c in combinations(range(1, 12), 3):
         mask = 1 + sum(1 << j for j in c)
