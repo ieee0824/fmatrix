@@ -43,3 +43,41 @@ digits:
 	LOOKUP_BODY(LOOKUP_TWO)
 	BNE digits
 	RET
+
+// The second selector now addresses a byte. Its value names four
+// consecutive recipes. The top two bits of each row choose one of them.
+#define BLOCK_PAIR(off,pos) \
+	MOVD off(R1),R8; \
+	UBFX $(pos+4),R8,$11,R10; UBFX $(pos+21),R8,$11,R12; \
+	MOVBU (R7)(R10),R10; MOVBU (R7)(R12),R12; \
+	UBFX $pos,R8,$9,R9; UBFX $(pos+17),R8,$9,R11; \
+	FMOVD (R2)(R9<<3),F0; FMOVD (R2)(R11<<3),F2; \
+	UBFX $(pos+15),R8,$2,R9; UBFX $(pos+32),R8,$2,R11; \
+	ADD R10<<2,R9,R10; ADD R12<<2,R11,R12; \
+	FMOVD (R2)(R10<<3),F1; FMOVD (R2)(R12<<3),F3; \
+	VSHADD V1.H4,V0.H4,V0.H4; VSHADD V3.H4,V2.H4,V2.H4; \
+	VSXTL V0.H4,V0.S4; VSXTL V2.H4,V2.S4; FSTPQ.P (F0,F2),32(R0)
+#define BLOCK_ONE(pos) \
+	UBFX $(pos+4),R8,$11,R10; MOVBU (R7)(R10),R10; \
+	GET48(pos,9,R2,R9); UBFX $(pos+15),R8,$2,R11; ADD R10<<2,R11,R10; \
+	ADD R10<<1,R10,R10; ADD R10<<1,R2,R10; \
+	MOVD (R10),R10; ADD R10,R9,R9; ADD R15,R9,R9; OUTPUT48
+#define BLOCK_TWO(off,pos) \
+	MOVD off(R1),R8; BLOCK_ONE(pos); BLOCK_ONE((pos+17))
+
+TEXT ·blockLanes(SB),NOSPLIT,$0-40
+	LOOKUP_INIT
+lanes:
+	LOOKUP_BODY(BLOCK_PAIR)
+	SUBS $8,R3
+	BNE lanes
+	RET
+
+TEXT ·blockDigits(SB),NOSPLIT,$0-48
+	LOOKUP_INIT
+	MOVD correction+40(FP),R15
+	MOVD $0x800800800800,R16
+digits:
+	LOOKUP_BODY(BLOCK_TWO)
+	BNE digits
+	RET

@@ -189,3 +189,17 @@ func TestScaledHolesAll(t *testing.T) {
 		t.Fatal("invalid scaled product")
 	}
 }
+
+func TestBlockHolesAll(t *testing.T) {
+	cols := allHoleSupports(22)
+	p, err := PackBlockHoles(cols, len(cols)/16, 256)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(blockSecond) != 1995 {
+		t.Fatal("11-bit block selector")
+	}
+	verifySmall17(t, "block", p, &p.h, cols, len(blockSecond), 8*836)
+	d := p.Digits()
+	verifySmall17(t, "block6", d, &d.h, cols, len(blockSecond), 6*836+4)
+}

@@ -124,3 +124,78 @@ func TestTightHolesNarrowBoundary(t *testing.T) {
 		}
 	}
 }
+
+func TestAuxHolesBoundary(t *testing.T) {
+	cols := allHoleSupports(22)
+	m := len(cols) / 16
+	for kind := range 4 {
+		var h *Holes
+		var test func(*testing.T, Holes)
+		if kind < 2 {
+			p, err := packLookupHoles(cols, m, 256, kind == 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			h = &p.h
+			test = func(t *testing.T, x Holes) {
+				q := *p
+				q.h = x
+				checkAuxGuard(t, &q, x, cols)
+				checkAuxGuard(t, q.Digits(), x, cols)
+			}
+		} else {
+			p, err := PackScaledHoles(cols, m, 256, kind == 3)
+			if err != nil {
+				t.Fatal(err)
+			}
+			h = &p.h
+			p.desc = bounded(t, p.desc)
+			test = func(t *testing.T, x Holes) {
+				q := *p
+				q.h = x
+				checkAuxGuard(t, &q, x, cols)
+				checkAuxGuard(t, q.Digits(), x, cols)
+			}
+		}
+		h.active = bounded(t, h.active)
+		h.recipes = bounded(t, h.recipes)
+		for n := 1; n <= 17; n++ {
+			t.Run("end", func(t *testing.T) {
+				x := *h
+				x.m = n
+				x.data = bounded(t, h.data[:(17*n+7)/8])
+				test(t, x)
+			})
+		}
+		// Every address actually selected is covered by a bounded run.
+		t.Run("all", func(t *testing.T) {
+			x := *h
+			x.data = bounded(t, h.data)
+			test(t, x)
+		})
+	}
+}
+
+func checkAuxGuard(t *testing.T, p smallPlan17, h Holes, cols []byte) {
+	t.Helper()
+	b := bounded(t, make([]int8, 4*h.k))
+	for i := range b {
+		b[i] = int8(i*19 + i/7)
+	}
+	dst := bounded(t, make([]int32, 4*h.m))
+	w := bounded(t, make([]uint32, p.WorkLen4()))
+	if p.Mul4(dst, b, w) != nil {
+		t.Fatal("shape")
+	}
+	for i := range h.m {
+		var want [4]int32
+		for _, c := range cols[i*16 : i*16+16] {
+			for j := range 4 {
+				want[j] += int32(b[4*int(c)+j])
+			}
+		}
+		if !slices.Equal(dst[4*i:4*i+4], want[:]) {
+			t.Fatal("aux guard", h.m, i)
+		}
+	}
+}

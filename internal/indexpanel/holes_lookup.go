@@ -4,19 +4,32 @@ package indexpanel
 
 import "math/bits"
 
-// LookupHoles reads the high nine bits of a 17-bit row as an immediate
-// physical index. The low thirteen bits select a second physical index.
-// The five shared bits group up to 16 first indices with <=256 partners.
-type LookupHoles struct{ h Holes }
+// LookupHoles shares five bits between the physical index of the first
+// triple and an index into a fixed list of partners. The list can name
+// either individual triples or consecutive four-triple blocks.
+type LookupHoles struct {
+	h      Holes
+	blocks bool
+}
 
 type lookupInverse struct {
 	holeCodes
 	second [31][836]uint16
+	blocks bool
 }
 
-func (q *lookupInverse) init() {
-	for i, v := range lookupRecipes {
+func (q *lookupInverse) init(p *LookupHoles) {
+	q.blocks = p.blocks
+	for i, v := range p.h.recipes {
 		q.index[v] = uint16(i + 1)
+	}
+	if q.blocks {
+		for i, v := range blockSecond {
+			if i&31 != 31 {
+				q.second[i&31][v] = uint16((i >> 5) + 1)
+			}
+		}
+		return
 	}
 	for i, v := range lookupSecond {
 		// Zero-padded positions point to recipe zero. Using one of them
@@ -26,6 +39,13 @@ func (q *lookupInverse) init() {
 }
 
 func (q *lookupInverse) selectPair(s, t int) (int, bool) {
+	if q.blocks {
+		if s >= 496 {
+			return 0, false
+		}
+		v := int(q.second[s>>4][t>>2]) - 1
+		return s | v<<9 | (t&3)<<15, v >= 0
+	}
 	if s >= 512 || s&31 >= 31 {
 		return 0, false
 	}
@@ -63,18 +83,30 @@ func (q *lookupInverse) code(mask uint32) int {
 			}
 		}
 	}
-	panic("missing 13-bit lookup partner")
+	panic("missing 17-bit lookup partner")
 }
 
 func PackLookupHoles(cols []byte, m, k int) (*LookupHoles, error) {
+	return packLookupHoles(cols, m, k, false)
+}
+
+func PackBlockHoles(cols []byte, m, k int) (*LookupHoles, error) {
+	return packLookupHoles(cols, m, k, true)
+}
+
+func packLookupHoles(cols []byte, m, k int, blocks bool) (*LookupHoles, error) {
 	active, index, err := activeMap(cols, m, k, 16, 22)
 	size := projectionBytes(m, 17)
 	if err != nil || len(active) != 22 || size < 0 {
 		return nil, ErrShape
 	}
 	p := &LookupHoles{h: Holes{m: m, k: k, active: active, data: make([]byte, size), recipes: lookupRecipes[:]}}
+	if blocks {
+		p.h.recipes = blockRecipes[:]
+		p.blocks = true
+	}
 	var q lookupInverse
-	q.init()
+	q.init(p)
 	for i := range m {
 		mask := uint32(1<<22) - 1
 		for _, c := range cols[16*i : 16*i+16] {
@@ -90,10 +122,18 @@ func PackLookupHoles(cols []byte, m, k int) (*LookupHoles, error) {
 
 func (p *LookupHoles) row(i int) (int, int) {
 	word := holeWord17(p.h.data, i)
+	if p.blocks {
+		return word & 511, 4*int(blockSecond[word>>4&2047]) + word>>15
+	}
 	return word >> 8, int(lookupSecond[word&8191])
 }
 
-func (p *LookupHoles) Bytes() int { return p.h.Bytes() + 2*len(lookupSecond) }
+func (p *LookupHoles) Bytes() int {
+	if p.blocks {
+		return p.h.Bytes() + len(blockSecond)
+	}
+	return p.h.Bytes() + 2*len(lookupSecond)
+}
 func (p *LookupHoles) WorkLen4() int {
 	if p.h.six {
 		return p.h.WorkLen4() + 1
