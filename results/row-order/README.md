@@ -4,6 +4,8 @@
 
 [入力別の一覧](overview.csv)では90入力を1行ずつ掲載している。参照数、計画と作業域のバイト数、QEMU の積全体と復元ループの命令数、L1 モデル、M2 の時間を同じ入力で読み比べられる。
 
+[最適値を与えずに費用を判定する実験](reconnect/README.md)では、同じ90入力で参照数と復元命令数を各最小値の9/8以内、行記録量を21/20以内に収めた。[一方向にだけ節約がある18入力](levels/README.md)では、割当てで三つの最小値を同時に達成した。どちらも後から実施した実験で、一覧の実時間は元の計画を使った測定である。
+
 ## 何を試したか
 
 A=PT と分解した左行列と4列の右行列 B に対して、まず TB の表を作る。P の各行を、使う部分和の番号の集合とする。いま計算した行の4整数から、次の行で使わない部分和を引き、新しく使う部分和を足す。随時、計算をゼロからやり直してよい。行の処理順を替えても、出力先には元の行番号を使う。
@@ -88,7 +90,7 @@ sh tools/row_check.sh
 計画を個別に調べたり、QEMU で実行し直したりする場合は次の手順を使う。
 
 ```sh
-go test -count=1 ./internal/roworder ./internal/scanbound
+go test -count=1 ./internal/roworder ./internal/rowfrontier ./internal/scanbound
 python3 -B tools/row_matching.py
 python3 -B tools/row_certificate_test.py
 python3 -B tools/row_certify.py --check
@@ -97,6 +99,9 @@ python3 -B tools/row_order.py --check
 python3 -B tools/row_arm.py --check
 python3 -B tools/row_joint_order.py --check
 python3 -B tools/row_compromise.py --check
+python3 -B tools/row_frontier.py --check
+python3 -B tools/row_reconnect.py --check
+python3 -B tools/row_levels.py --check
 ```
 
-QEMU を使わず計画表だけを調べる場合は row_order, row_arm, row_compromise に `--plans-only` を加える。入力を再構成する検査には[公開データと入力ファイル](../../tools/armprobe/README.md)、命令を測り直す場合は同じページに記した ARM 用ツールチェーンが必要になる。
+QEMU を使わず計画表だけを調べる場合は row_order, row_arm, row_compromise, row_reconnect, row_levels に `--plans-only` を加える。入力を再構成する検査には[公開データと入力ファイル](../../tools/armprobe/README.md)、命令を測り直す場合は同じページに記した ARM 用ツールチェーンが必要になる。
