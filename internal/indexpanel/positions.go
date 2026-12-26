@@ -152,6 +152,16 @@ func fill(index, cols []byte, m, d int, bins []atom) int {
 // It does not keep the input or construct a dense left matrix. Space
 // refers to the reusable plan and its work, excluding the common B and C.
 func PackPositions(cols []byte, m, k, d int) (Product, Preparation, error) {
+	return packPositions(cols, m, k, d, false)
+}
+
+// PackSpread starts with evenly spaced rows, including both endpoints.
+// It uses the same space and the same exact refinement test as PackPositions.
+func PackSpread(cols []byte, m, k, d int) (Product, Preparation, error) {
+	return packPositions(cols, m, k, d, true)
+}
+
+func packPositions(cols []byte, m, k, d int, spread bool) (Product, Preparation, error) {
 	var stats Preparation
 	if !validColumns(cols, m, k, d) {
 		return nil, stats, ErrShape
@@ -172,7 +182,11 @@ func PackPositions(cols []byte, m, k, d int) (Product, Preparation, error) {
 		e.insert(x)
 	}
 	for i := range stats.Sample {
-		add(i)
+		at := i
+		if spread && stats.Sample > 1 {
+			at = int(int64(i) * int64(m-1) / int64(stats.Sample-1))
+		}
+		add(at)
 	}
 	var storage []byte
 	for {

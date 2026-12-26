@@ -19,6 +19,10 @@ func checkPositions(t *testing.T, cols []byte, m, k, d int) Preparation {
 	if err != nil {
 		t.Fatalf("shape %d %d %d: %v", m, k, d, err)
 	}
+	q, other, err := PackSpread(src, m, k, d)
+	if err != nil || other.Sample != stats.Sample || other.Added >= k || other.Added+other.Sample > m || total(q) > int64(m*d) {
+		t.Fatalf("spread %+v %v", other, err)
+	}
 	control, err := DirectPositions(src, m, k, d)
 	if err != nil || !slices.Equal(src, cols) {
 		t.Fatal("invalid direct or changed input")
@@ -52,6 +56,7 @@ func checkPositions(t *testing.T, cols []byte, m, k, d int) Preparation {
 		original := slices.Clone(b)
 		want := reference(a, b, m, k)
 		check(t, p, b, want)
+		check(t, q, b, want)
 		check(t, control, b, want)
 		if !slices.Equal(b, original) {
 			t.Fatal("changed B")

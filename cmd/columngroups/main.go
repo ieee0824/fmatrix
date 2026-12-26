@@ -42,6 +42,7 @@ func read(r io.Reader, x any) {
 func main() {
 	color := flag.Bool("color", false, "complete unresolved classes by bounded coloring")
 	positions := flag.Bool("positions", false, "check compact conversion from sorted positions in both row orders")
+	spread := flag.Bool("spread", false, "sample across the full row range")
 	heap := flag.Bool("heap", false, "also measure cumulative allocations for the forward conversion")
 	flag.Parse()
 	r := bufio.NewReader(os.Stdin)
@@ -70,7 +71,7 @@ func main() {
 		if *positions {
 			read(r, b)
 			read(r, want)
-			if err := w.Encode(inspect(a[:m*k], b[:4*k], want[:4*m], m, k, *heap)); err != nil {
+			if err := w.Encode(inspect(a[:m*k], b[:4*k], want[:4*m], m, k, *heap, *spread)); err != nil {
 				log.Fatal(err)
 			}
 			continue

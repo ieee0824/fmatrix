@@ -80,12 +80,14 @@ def verify(r):
             and sum(sizes["compact"]) <= sum(sizes["direct8"]), "invalid compact cost")
 
 
-def inspect(check, heap):
+def inspect(check, heap, spread=False):
+    folder = ROOT/"spread" if spread else ROOT
     FIXTURES.mkdir(exist_ok=True, parents=True)
     subprocess.run(["go", "build", "-trimpath", "-buildvcs=false", "-o", hidden.PROGRAM,
                     "./cmd/columngroups"], check=True)
     rows, memory = [], []
-    with subprocess.Popen([hidden.PROGRAM, "-positions"]+(["-heap"] if heap else []),
+    args = [hidden.PROGRAM, "-positions"]+(["-heap"] if heap else [])+(["-spread"] if spread else [])
+    with subprocess.Popen(args,
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           env=dict(os.environ, GOMAXPROCS="1")) as proc:
         for base, raw, timed in fixtures(not heap):
@@ -107,16 +109,21 @@ def inspect(check, heap):
         proc.stdin.close()
         require(proc.wait() == 0, "compressed input verifier")
     if heap:
-        ref = [r for r in read(ROOT/"plans.csv") if r["suite"] != "small"]
+        ref = [r for r in read(folder/"plans.csv") if r["suite"] != "small"]
         require(len(memory) == 19 and all(all(str(v) == old[k] for k, v in r.items())
                 for old, r in zip(ref, rows, strict=True)), "missing heap case or changed conversion")
-        row_order.output(ROOT/"heap.csv", memory, False)
+        row_order.output(folder/"heap.csv", memory, False)
     else:
-        row_order.output(ROOT/"plans.csv", rows, check)
+        row_order.output(folder/"plans.csv", rows, check)
 
 
-def archive(write=False):
-    rows = read(ROOT/"plans.csv")
+def archive(write=False, spread=False):
+    folder = ROOT/"spread" if spread else ROOT
+    rows = read(folder/"plans.csv")
+    if spread:
+        for original, new in zip(read(ROOT/"plans.csv"), rows, strict=True):
+            require(all(original[k] == new[k] for k in ("case", "inputs", "answer", "order", "Sample")),
+                    "changed sampling control")
     require(len(rows) == 2*(772+15), "compact count")
     refs = {}
     for direct, other in zip(rows[::2], rows[1::2], strict=True):
@@ -158,7 +165,8 @@ if __name__ == "__main__":
     group.add_argument("--check", action="store_true")
     group.add_argument("--heap", action="store_true", help="new allocation measurement")
     group.add_argument("--offline", action="store_true")
+    parser.add_argument("--spread", action="store_true")
     args = parser.parse_args()
     if not args.offline:
-        inspect(args.check, args.heap)
-    print("Compact plans in both row orders, timed set:", len(archive()))
+        inspect(args.check, args.heap, args.spread)
+    print("Compact plans in both row orders, timed set:", len(archive(spread=args.spread)))

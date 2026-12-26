@@ -16,7 +16,11 @@ type positionReport struct {
 	HeapB        []uint64 `json:",omitempty"`
 }
 
-func inspect(a, b []int8, want []int32, m, k int, heap bool) []positionReport {
+func inspect(a, b []int8, want []int32, m, k int, heap, spread bool) []positionReport {
+	pack := indexpanel.PackPositions
+	if spread {
+		pack = indexpanel.PackSpread
+	}
 	d := 0
 	for _, v := range a[:k] {
 		d += int(v)
@@ -44,7 +48,7 @@ func inspect(a, b []int8, want []int32, m, k int, heap bool) []positionReport {
 				log.Fatal("not regular")
 			}
 		}
-		p, stats, err := indexpanel.PackPositions(cols, m, k, d)
+		p, stats, err := pack(cols, m, k, d)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -56,7 +60,7 @@ func inspect(a, b []int8, want []int32, m, k int, heap bool) []positionReport {
 			for range 5 {
 				runtime.GC()
 				runtime.ReadMemStats(&before)
-				q, _, err := indexpanel.PackPositions(cols, m, k, d)
+				q, _, err := pack(cols, m, k, d)
 				runtime.ReadMemStats(&after)
 				if err != nil || q.Bytes() != report.LeftB {
 					log.Fatal("changed allocation run")
