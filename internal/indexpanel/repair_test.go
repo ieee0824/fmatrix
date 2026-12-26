@@ -28,6 +28,11 @@ func exerciseRepair(t *testing.T, cols []byte, m, k, d int, o RepairOptions, q, 
 	w := make([]uint32, p.WorkLen4()+1)
 	dst[4*m], w[len(w)-1] = -159, 232
 	rng := rand.New(rand.NewPCG(8493, 7782))
+	fast := p.Accelerated()
+	if p.fast || !fast.fast || fast.Bytes() != p.Bytes() || fast.WorkLen4() != p.WorkLen4() {
+		t.Fatal("changed accelerated plan")
+	}
+	other := make([]int32, 4*m+1)
 	for pass := 0; pass < 4; pass++ {
 		for j := range b {
 			switch pass {
@@ -43,6 +48,9 @@ func exerciseRepair(t *testing.T, cols []byte, m, k, d int, o RepairOptions, q, 
 		}
 		if err := p.Mul4(dst[:4*m], b, w); err != nil {
 			t.Fatal(err)
+		}
+		if fast.Mul4(other[1:], b, w) != nil || !slices.Equal(other[1:], dst[:4*m]) || other[0] != 0 {
+			t.Fatal("accelerated corrections", pass, m, k, d)
 		}
 		for i := 0; i < m; i++ {
 			var answer [4]int32
