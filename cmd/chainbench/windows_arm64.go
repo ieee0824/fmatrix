@@ -26,6 +26,23 @@ func windowTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 		{name: "radius", build: func() method4.Plan { return checked(indexpanel.PackRadiusVector(cols, m, k, 16)) }},
 		{name: "shape4", build: func() method4.Plan { return checked(indexpanel.PackShapes(cols, m, k, 16)) }},
 	}
+	if mode == "row-union" || mode == "row-union-pack" {
+		specs = selectPlans(specs, "shape4")
+		specs = append(specs, seriesPlan{name: "slimdense", build: func() method4.Plan { return checked(indexpanel.PackUnionDense(cols, m, k, 16)) }})
+		for i, name := range []string{"union3", "union4", "union5"} {
+			specs = append(specs, seriesPlan{name: name, build: func() method4.Plan { return checked(indexpanel.PackUnion(cols, m, k, 16, 3+i)) }})
+		}
+		if mode == "row-union-pack" {
+			return setupBandTrials(p, dst, specs)
+		}
+		add("dense", dense(), nil)
+		dir, err := indexpanel.DirectPositions16(cols, m, k, 16)
+		add("direct16", dir, err)
+		for _, s := range specs {
+			add(s.name, s.build(), nil)
+		}
+		return nil
+	}
 	for i, label := range []string{"win8", "win6", "win4"} {
 		specs = append(specs, seriesPlan{name: label, build: func() method4.Plan {
 			return checked(indexpanel.PackWindow(cols, m, k, 16, 8-2*i))

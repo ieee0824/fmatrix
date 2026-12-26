@@ -65,7 +65,7 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     order = order or ten
     circle_ten = circle_ten or four
     if experiment:
-        if experiment not in ("shape", "triple", "window", "rival", "offset", "used", "phase", "split"):
+        if experiment not in ("shape", "triple", "window", "rival", "offset", "used", "phase", "union", "split"):
             raise ValueError("unknown guest")
         intervals = True
     fragments = fragments or controls or intervals
@@ -109,20 +109,22 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",intervalprobe"
     if experiment:
         tags += ",experimentprobe,shapeprobe"
-        if experiment in ("triple", "window", "rival", "offset", "used", "phase", "split"):
+        if experiment in ("triple", "window", "rival", "offset", "used", "phase", "union", "split"):
             tags += ",tripleprobe"
-        if experiment in ("window", "rival", "offset", "used", "phase"):
+        if experiment in ("window", "rival", "offset", "used", "phase", "union"):
             tags += ",windowprobe"
         if experiment == "split":
             tags += ",splitprobe"
-        if experiment in ("rival", "offset", "used", "phase"):
+        if experiment in ("rival", "offset", "used", "phase", "union"):
             tags += ",rivalprobe"
-        if experiment in ("offset", "used", "phase"):
+        if experiment in ("offset", "used", "phase", "union"):
             tags += ",offsetprobe"
-        if experiment in ("used", "phase"):
+        if experiment in ("used", "phase", "union"):
             tags += ",usedprobe"
-        if experiment == "phase":
+        if experiment in ("phase", "union"):
             tags += ",phaseprobe"
+        if experiment == "union":
+            tags += ",unionprobe"
     if bands:
         tags += ",bandprobe"
     if four:
