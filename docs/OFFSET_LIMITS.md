@@ -61,3 +61,21 @@ $13+13+14=40$ ビットを隙間なく置く `rank5` と、1 Bずつ余白を入
 - 同じ表で余白を省いた `rank5` と `rank6` の2方式だけを比べると34,013行で同数。`rank5` は `rank5pad` より常に `3m` 命令多い。
 
 ここまでの「勝つ」はゲストの命令数についての結果。作業表だけで約76 KiBの方式が、初代Zero実機で同じ順に速くなる保証はない。
+
+## 境界での再検査
+
+[予測の保存](../results/row-order/groups/quota/offsets/limits/predicted.csv)を `5d4fadd` で確定後、全ペアの例と、120番からの折返しを含む連続16位置の例を合わせて新しく17入力を作った。連続例では8組の開始位置が4区間で覆われることを事前に確認した。[ゲストの積](../results/row-order/groups/quota/offsets/limits/armv6.csv)は17×15通りで命令数と作業表の読み出しバイト数が一致した。次の各差は最初のラベルから後のラベルを引く。
+
+| 比較 | 行数 | 左の行数から順に差 |
+|---|---|---|
+| stride5 と stride7 | 707、708 | −1、+8 |
+| win6 と rank6 | 799、800 | −4、+2 |
+| shape4 と rank6、連続 | 1,272、1,273 | −12、+4 |
+| stride7 と rank5 | 3,219、3,220 | −3、+8 |
+| stride7 と stride9 | 4,239、4,240 | −4、+5 |
+| rank6 と rank5pad | 8,503、8,504 | −1、+3 |
+| rank6 と rank5 | 34,012、34,013、34,014 | −1、0、+1 |
+
+[23入力のゲスト結果](../results/row-order/groups/quota/offsets/armv6.csv)では345件の積のうち、入力ごとの命令数の最少は `shape4` が8件、`rank6` が7件、`direct16` が5件、`rank5pad` が3件。生成時と走査時の作業表読出しを別々に数え、5 Bと6 Bの同一番号の2方式は右表に対するライン番号の並びが同じになることを確認した。さらに[置換と位置の再生](../results/row-order/groups/quota/offsets/summary.csv)では23×15×2,304条件を調べた。
+
+`python3 -B tools/row_offset_limits.py --offline --check` で予測と実測を再照合できる。`--offline` を外すと予測の17入力をQEMUで実行する。`python3 -B tools/row_cache_policy.py --offsets --offline --check` で元の23入力の集計を再生できる。
