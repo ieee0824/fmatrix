@@ -55,6 +55,7 @@ import row_wrap
 import row_rounded
 import row_projection
 import row_holes
+import row_verified
 import row_split
 import row_grid
 import row_aligned
@@ -122,7 +123,8 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-gpr": 214748395601, "row-wrap": 214748396001,
                        "row-rounded": 214748396401, "row-rounded-pack": 214748396801,
                        "row-projection": 214748397201, "row-projection-pack": 214748397601,
-                       "row-holes": 214748398001, "row-holes-pack": 214748398401}
+                       "row-holes": 214748398001, "row-holes-pack": 214748398401,
+                       "row-verified": 214748398801, "row-verified-pack": 214748399201}
 HOLDOUT = {"row-holdout": row_holdout, "row-bands": row_bands, "row-bands-pack": row_bands.Pack(),
            "row-fragments": row_fragments, "row-fragments-pack": row_fragments.Pack(),
            "row-intervals": row_intervals, "row-interval-pack": row_intervals.Pack(),
@@ -146,6 +148,7 @@ ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-
               "row-rounded": row_rounded, "row-rounded-pack": row_rounded.Pack(),
               "row-projection": row_projection, "row-projection-pack": row_projection.Pack(),
               "row-holes": row_holes, "row-holes-pack": row_holes.Pack(),
+              "row-verified": row_verified, "row-verified-pack": row_verified.Pack(),
               "row-interval-grid": row_intervals, "row-shape-grid": row_shapes,
               "row-dual": row_transfer.Dual(), "row-transfer": row_transfer, "row-circle-ten": row_circle_ten,
               "row-circle": row_circle, "row-quota": row_quota, "row-series": row_series, "row-locality": row_locality,
@@ -168,6 +171,7 @@ ROW_COHORT = {**dict.fromkeys(HOLDOUT, "all15"), "row-quartet": "all15",
               "row-rounded": "all36", "row-rounded-pack": "all36",
               "row-projection": "all35", "row-projection-pack": "all35",
               "row-holes": "all21", "row-holes-pack": "all21",
+              "row-verified": "all35", "row-verified-pack": "all35",
               "row-dual": "all15", "row-transfer": "all15", "row-circle-ten": "all15",
               "row-circle": "all15", "row-public": "all24", "row-groups": "all15", "row-compact": "all19",
               "row-spread": "all19", "row-match": "all15", "row-quota": "all15",
@@ -247,6 +251,8 @@ def comparisons(mode, native=True):
 
 
 def archive(mode, write=False):
+    if mode in ("row-verified", "row-verified-pack"):
+        return row_verified.archive(write)
     if mode in ("row-holes", "row-holes-pack"):
         return row_holes.archive(write)
     if mode in ("row-projection", "row-projection-pack"):
@@ -445,7 +451,9 @@ def validate(job, rows, r, plans=None, mode="contest"):
             "row-compact", "row-spread", "row-match", "row-quota", "row-bands-pack", "row-band-build",
             "row-fragments-pack", "row-interval-pack", "row-shape-pack", "row-triple-pack", "row-window-pack",
             "row-rival-pack", "row-split-pack", "row-offset-pack", "row-used-pack", "row-fresh-pack",
-            "row-phase-pack", "row-union-pack", "row-few-pack", "row-pivot-pack", "row-bitstream-pack", "row-rounded-pack", "row-projection-pack", "row-holes-pack") else 0
+            "row-phase-pack", "row-union-pack", "row-few-pack", "row-pivot-pack", "row-bitstream-pack", "row-rounded-pack", "row-projection-pack", "row-holes-pack", "row-verified-pack") else 0
+        if mode == "row-verified-pack":
+            cap = row_verified.cap(row["method"], r)
         if mode == "row-holes-pack":
             cap = row_holes.cap(row["method"], r)
         if mode == "row-projection-pack":
