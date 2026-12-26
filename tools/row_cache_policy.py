@@ -13,6 +13,7 @@ from armprobe.report import require
 from chain_native import csv_text
 import row_bands
 import row_fragments
+import row_grid
 import row_compact
 import row_compact_arm
 import row_locality_arm as local
@@ -37,6 +38,9 @@ METRICS = ("read", "write", "work")
 
 def shape(method, items):
     m = int(items[1]["m"])
+    if method in ("radius", *row_fragments.PLANS) and "bands" in items[1]:
+        left, work = row_fragments.sizes(items[1], items[1])[method]
+        return left, work, 0, 0, 0
     if method in row_fragments.PLANS:
         left, work = row_fragments.sizes(items[1], row_fragments.ledger()[items[1]["case"]])[method]
         return left, work, 0, 0, 0
@@ -222,6 +226,7 @@ def main():
     ap.add_argument("--offline", action="store_true")
     ap.add_argument("--check", action="store_true")
     group = ap.add_mutually_exclusive_group()
+    group.add_argument("--small", action="store_true", help="24 new small inputs and all start widths")
     group.add_argument("--fragments", action="store_true", help="selected intervals of starts")
     group.add_argument("--bands", action="store_true", help="only selected circular diagonals")
     group.add_argument("--quartet", action="store_true", help="336-entry quartet decoder")
@@ -232,7 +237,9 @@ def main():
     group.add_argument("--ten", action="store_true", help="six-pair compression including the joint rank")
     group.add_argument("--order", action="store_true", help="the two 11-byte forms and their 12-byte control")
     args = ap.parse_args()
-    if args.fragments:
+    if args.small:
+        names, folder = PARTS, row_grid.ROOT
+    elif args.fragments:
         names, folder = PARTS, row_fragments.ROOT
     elif args.bands:
         names, folder = BANDS, row_bands.ROOT
@@ -254,7 +261,9 @@ def main():
         names, folder = NAMES, ROOT
     counters = folder/"armv6.csv"
     raw_path = folder/"replay.csv.gz"
-    if args.bands or args.fragments:
+    if args.small:
+        jobs = {name: (None, r) for name, r in row_grid.archive(not args.offline).items()}
+    elif args.bands or args.fragments:
         ledger = row_bands.ledger()
         jobs = {name: (None, r, ledger[name]) for name, r in row_bands.references(not args.offline).items()
                 if int(r["m"]) <= 16384}
