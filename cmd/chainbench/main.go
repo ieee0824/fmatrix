@@ -18,7 +18,7 @@ var rowPlans string
 func main() {
 	flag.StringVar(&rowPlans, "rowplans", "", "frozen row schedules for shared or public row comparisons")
 	input := flag.String("input", "", "single aligned PMM1 file")
-	mode := flag.String("mode", "fresh", "fresh, first, rotate, core, issue, confirm, zip, cells, pairs, octets, frames, base8, contest, scans, rebase, raw, joint, scale, cut, share, price, offers, bag, mixbag, guard, cursor, row-order, row-shared, row-public, row-groups or row-compact")
+	mode := flag.String("mode", "fresh", "fresh, first, rotate, core, issue, confirm, zip, cells, pairs, octets, frames, base8, contest, scans, rebase, raw, joint, scale, cut, share, price, offers, bag, mixbag, guard, cursor, row-order, row-shared, row-public, row-groups, row-compact or row-spread")
 	order := flag.Uint64("order", 1, "permutation seed")
 	pairs := flag.Int("pairs", 6, "forward/reverse pairs")
 	target := flag.Duration("target", 8*time.Millisecond, "batch target")

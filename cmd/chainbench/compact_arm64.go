@@ -10,7 +10,7 @@ import (
 
 // Convert the PMM1 input to the common, sorted one-byte row representation
 // once, outside all timers. No timed constructor receives a dense matrix.
-func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error)) []trial {
+func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error), experiment bool) []trial {
 	m, k := p.m, p.k
 	d := 0
 	for _, x := range p.a[:k] {
@@ -69,22 +69,49 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 	}
 	add("dense", dense(), nil)
 	add("direct8", direct(), nil)
-	x, _, err := indexpanel.CompareColored(p.a, m, k, indexpanel.DefaultBudget)
-	add("panel-four", x.Plain4, err)
-	add("group-four", x.Group4, nil)
-	add("group-byte", x.Group8, nil)
+	if !experiment {
+		x, _, err := indexpanel.CompareColored(p.a, m, k, indexpanel.DefaultBudget)
+		add("panel-four", x.Plain4, err)
+		add("group-four", x.Group4, nil)
+		add("group-byte", x.Group8, nil)
+	}
 	add("compact", compact(), nil)
-
-	var setup []trial
-	for _, spec := range []struct {
+	type constructor struct {
 		name     string
 		prepare  func() method4.Plan
 		estimate int
-	}{
+	}
+	specs := []constructor{
 		{"setup-dense", dense, 3 * m * k},
 		{"setup-direct8", direct, m * d},
 		{"setup-compact", compact, m*d + (128 << 10)},
-	} {
+	}
+	if experiment {
+		spread := func() method4.Plan {
+			q, _, err := indexpanel.PackSpread(cols, m, k, d)
+			if err != nil {
+				panic(err)
+			}
+			return q
+		}
+		add("spread", spread(), nil)
+		specs = append(specs, constructor{"setup-spread", spread, m*d + (128 << 10)})
+		for layout, name := range []string{"overlap", "transposed", "narrow"} {
+			f := func() method4.Plan {
+				q, _, err := indexpanel.PackTiled(cols, m, k, d, indexpanel.Layout(layout))
+				if err != nil {
+					panic(err)
+				}
+				return q
+			}
+			add(name, f(), nil)
+			if layout == 0 {
+				specs = append(specs, constructor{"setup-overlap", f, m*d + (128 << 10)})
+			}
+		}
+	}
+	var setup []trial
+	for _, spec := range specs {
 		q := spec.prepare()
 		left, words := q.Bytes(), q.WorkLen4()
 		run := func() { q = spec.prepare() }

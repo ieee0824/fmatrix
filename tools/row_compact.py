@@ -21,6 +21,13 @@ NAMES = ("dense", "direct8", "panel-four", "group-four", "group-byte", "compact"
 PAIRS = ([("compact", x) for x in NAMES[:5]]
          +[("group-four", "panel-four"), ("group-four", "dense"), ("group-byte", "dense")]
          +[("setup-compact", "setup-direct8"), ("setup-compact", "setup-dense")])
+SPREAD_NAMES = ("dense", "direct8", "compact", "spread", "overlap", "transposed", "narrow",
+                "setup-dense", "setup-direct8", "setup-compact", "setup-spread", "setup-overlap")
+SPREAD_PAIRS = ([("setup-spread", "setup-compact"), ("setup-overlap", "setup-spread"),
+                 ("spread", "compact"), ("overlap", "spread"), ("transposed", "overlap"),
+                 ("narrow", "transposed"), ("narrow", "compact"), ("narrow", "overlap")]
+                +[(x, y) for x in ("compact", "spread", "overlap", "transposed", "narrow")
+                  for y in ("direct8", "dense")])
 
 
 def read(path):
@@ -144,10 +151,14 @@ def archive(write=False, spread=False):
     return refs
 
 
-def check_plans(refs, plans):
+def check_plans(refs, plans, spread=False):
     require(refs.keys() == plans.keys(), "compact inputs")
+    original = archive() if spread else None
     for name, plan in plans.items():
         want = expected(refs[name])
+        if spread:
+            old = expected(original[name])
+            want = {key:old[key] if key in old else want["compact"] for key in SPREAD_NAMES}
         require(plan == want, f"{name}: expected {want} got {plan}")
 
 
@@ -155,7 +166,7 @@ def cap(method, r):
     if not method.startswith("setup-"):
         return 0
     m, k, d = (int(r[x]) for x in ("m", "k", "degree"))
-    est = 3*m*k if method == "setup-dense" else m*d+(128 << 10) if method == "setup-compact" else m*d
+    est = 3*m*k if method == "setup-dense" else m*d if method == "setup-direct8" else m*d+(128 << 10)
     return max(1, min(2048, (24 << 20)//est))
 
 
