@@ -41,6 +41,7 @@ import row_shapes
 import row_triples
 import row_triple_grid
 import row_windows
+import row_rivals
 import row_grid
 import row_aligned
 import row_quota
@@ -93,7 +94,8 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-interval-grid": 214748383201, "row-interval-pack": 214748383601,
                        "row-shapes": 214748384001, "row-shape-grid": 214748384401, "row-shape-pack": 214748384801,
                        "row-triples": 214748385201, "row-triple-pack": 214748385601, "row-triple-parts": 214748386001,
-                       "row-triple-grid": 214748386401, "row-windows": 214748386801, "row-window-pack": 214748387201}
+                       "row-triple-grid": 214748386401, "row-windows": 214748386801, "row-window-pack": 214748387201,
+                       "row-rivals": 214748387601, "row-rival-pack": 214748388001}
 HOLDOUT = {"row-holdout": row_holdout, "row-bands": row_bands, "row-bands-pack": row_bands.Pack(),
            "row-fragments": row_fragments, "row-fragments-pack": row_fragments.Pack(),
            "row-intervals": row_intervals, "row-interval-pack": row_intervals.Pack(),
@@ -103,6 +105,7 @@ HOLDOUT = {"row-holdout": row_holdout, "row-bands": row_bands, "row-bands-pack":
 ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-quartet": row_four_lookup,
               "row-triple-grid": row_triple_grid,
               "row-windows": row_windows, "row-window-pack": row_windows.Pack(),
+              "row-rivals": row_rivals, "row-rival-pack": row_rivals.Pack(),
               "row-interval-grid": row_intervals, "row-shape-grid": row_shapes,
               "row-dual": row_transfer.Dual(), "row-transfer": row_transfer, "row-circle-ten": row_circle_ten,
               "row-circle": row_circle, "row-quota": row_quota, "row-series": row_series, "row-locality": row_locality,
@@ -112,6 +115,7 @@ ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-
 ROW_COHORT = {**dict.fromkeys(HOLDOUT, "all15"), "row-quartet": "all15",
               "row-triple-grid": "all36",
               "row-windows": "all27", "row-window-pack": "all27",
+              "row-rivals": "all27", "row-rival-pack": "all27",
               "row-dual": "all15", "row-transfer": "all15", "row-circle-ten": "all15",
               "row-circle": "all15", "row-public": "all24", "row-groups": "all15", "row-compact": "all19",
               "row-spread": "all19", "row-match": "all15", "row-quota": "all15",
@@ -191,7 +195,7 @@ def comparisons(mode, native=True):
 
 
 def archive(mode, write=False):
-    if mode in ("row-windows", "row-window-pack"):
+    if mode in ("row-windows", "row-window-pack", "row-rivals", "row-rival-pack"):
         return row_windows.archive(write)
     if mode == "row-triple-grid":
         return row_triple_grid.archive(write)
@@ -361,7 +365,7 @@ def validate(job, rows, r, plans=None, mode="contest"):
     for row in rows:
         cap = row_compact.cap(row["method"], r) if mode in (
             "row-compact", "row-spread", "row-match", "row-quota", "row-bands-pack", "row-band-build",
-            "row-fragments-pack", "row-interval-pack", "row-shape-pack", "row-triple-pack", "row-window-pack") else 0
+            "row-fragments-pack", "row-interval-pack", "row-shape-pack", "row-triple-pack", "row-window-pack", "row-rival-pack") else 0
         products = 1
         if mode in HORIZONS:
             cap, products = HORIZONS[mode].meta(row["method"], r)

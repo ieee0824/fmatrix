@@ -31,6 +31,34 @@ func windowTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 			return checked(indexpanel.PackWindow(cols, m, k, 16, 8-2*i))
 		}})
 	}
+	if mode == "row-rivals" || mode == "row-rival-pack" {
+		specs = specs[1:]
+		fold := func(label string, q int, direct bool) {
+			specs = append(specs, seriesPlan{name: label, build: func() method4.Plan {
+				return checked(indexpanel.PackFold(cols, m, k, 16, q, direct))
+			}})
+		}
+		fold("block8", 0, false)
+		for i, label := range []string{"zip4", "carry4"} {
+			specs = append(specs, seriesPlan{name: label, build: func() method4.Plan {
+				return checked(indexpanel.PackZip(cols, m, k, 16, i == 1))
+			}})
+		}
+		fold("fold3", 3, false)
+		fold("fold4", 4, false)
+		fold("fold5", 5, false)
+		fold("rank6", 4, true)
+		if mode == "row-rival-pack" {
+			return setupBandTrials(p, dst, specs)
+		}
+		add("dense", dense(), nil)
+		dir, err := indexpanel.DirectPositions16(cols, m, k, 16)
+		add("direct16", dir, err)
+		for _, s := range specs {
+			add(s.name, s.build(), nil)
+		}
+		return nil
+	}
 	if mode == "row-window-pack" {
 		return setupBandTrials(p, dst, specs)
 	}
