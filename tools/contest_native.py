@@ -46,10 +46,12 @@ import row_circle
 import row_circle_ten
 import row_transfer
 import row_four_lookup
+import row_lookup
 
 HORIZONS = row_horizon.MODES | {"row-circle-pack": row_circle.Pack(), "row-circle-series": row_circle.Series(),
                                "row-circle-ten-pack": row_circle_ten.Pack(),
-                               "row-quartet-pack": row_four_lookup.Pack()}
+                               "row-quartet-pack": row_four_lookup.Pack(),
+                               "row-lookup-pack": row_lookup.Pack(), "row-lookup-series": row_lookup.Series()}
 
 PROGRAM = cm.ROOT/"build"/"contest"
 SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209715201,
@@ -70,7 +72,8 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-circle-pack": 214748374801, "row-circle-series": 214748375201,
                        "row-circle-ten": 214748375601, "row-circle-ten-pack": 214748376001,
                        "row-transfer": 214748376401, "row-dual": 214748376801,
-                       "row-quartet": 214748377201, "row-quartet-pack": 214748377601}
+                       "row-quartet": 214748377201, "row-quartet-pack": 214748377601,
+                       "row-lookup-pack": 214748378001, "row-lookup-series": 214748378401}
 ROW_CUSTOM = {"row-quartet": row_four_lookup,
               "row-dual": row_transfer.Dual(), "row-transfer": row_transfer, "row-circle-ten": row_circle_ten,
               "row-circle": row_circle, "row-quota": row_quota, "row-series": row_series, "row-locality": row_locality,

@@ -25,6 +25,7 @@ type seriesPlan struct {
 func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Plan, mode string) []trial {
 	m, k := p.m, p.k
 	locality := mode == "row-locality"
+	lookup := mode == "row-lookup-pack" || mode == "row-lookup-series"
 	circle := mode == "row-circle-pack" || mode == "row-circle-series"
 	adjacent := mode == "row-adj-short" || mode == "row-adj-long" || mode == "row-adj-pack" || mode == "row-adj-gap" || mode == "row-adj-nine"
 	if k != 128 || len(cols) != m*16 || len(p.b) != 512 {
@@ -92,6 +93,22 @@ func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 			specs = append(specs, seriesPlan{name: label, build: func() method4.Plan { return must(indexpanel.PackCircleFour(cols, m, k, 16, j&1 != 0, j >= 2)) }, estimate: est})
 		}
 	}
+	if lookup {
+		lengths = []int{1, 4, 16, 32, 64}
+		est := m*16 + (128 << 10)
+		encoder := indexpanel.NewQuartetLookup()
+		plain := seriesPlan{name: "circle", build: func() method4.Plan { return must(indexpanel.PackCircle(cols, m, k, 16, true)) }, estimate: est}
+		fast := seriesPlan{name: "lookup", build: func() method4.Plan { return must(encoder.Pack(cols, m, k, 16, true)) }, estimate: est}
+		if mode == "row-lookup-pack" {
+			lengths = []int{1}
+			specs = []seriesPlan{plain,
+				{name: "overlap-wide", build: func() method4.Plan { return must(indexpanel.PackCircleFour(cols, m, k, 16, true, true)) }, estimate: est},
+				{name: "lookup-go", build: func() method4.Plan { return must(encoder.Pack(cols, m, k, 16, false)) }, estimate: est},
+				{name: "lookup-first", build: func() method4.Plan { return must(indexpanel.NewQuartetLookup().Pack(cols, m, k, 16, true)) }, estimate: est}, fast}
+		} else {
+			specs = []seriesPlan{specs[0], specs[2], plain, fast}
+		}
+	}
 	if locality {
 		lengths = []int{1, 4, 8, 16, 24, 32}
 		// Keep the dense, direct and original quota controls.
@@ -141,7 +158,7 @@ func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 		}
 	}
 	var all []trial
-	if mode == "row-adj-pack" || mode == "row-circle-pack" || mode == "row-circle-ten-pack" || mode == "row-quartet-pack" {
+	if mode == "row-adj-pack" || mode == "row-circle-pack" || mode == "row-circle-ten-pack" || mode == "row-quartet-pack" || mode == "row-lookup-pack" {
 		return setupSeriesTrials(p, dst, specs)
 	}
 	if locality {
@@ -153,7 +170,7 @@ func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 				if locality && (ready || s.name == "local6" && count != 24) {
 					continue
 				}
-				if adjacent || circle {
+				if adjacent || circle || lookup {
 					// Charge the new representations their full left setup.
 					// All legacy controls are available from the start.
 					control := s.name == "dense" || s.name == "direct16" || s.name == "match-one"
