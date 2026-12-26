@@ -26,6 +26,12 @@ def python_checks():
                 flags.append("--logs")
             if path.relative_to(ROOT).as_posix() == "rivals/fourth/codec/check_more.py":
                 flags.append("--18")
+            if path.relative_to(ROOT).as_posix() == "rivals/twelfth/modes/half.py":
+                # Re-run the successful bounded searches. The independent
+                # check.py verifies both frozen witnesses separately.
+                for groups in (4, 8):
+                    run(path, [sys.executable, "-B", path.name, str(groups), "1"])
+                continue
             run(path, [sys.executable, "-B", path.name, *flags])
 
 
