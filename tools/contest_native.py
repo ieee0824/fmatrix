@@ -39,6 +39,7 @@ import row_fragments
 import row_intervals
 import row_shapes
 import row_triples
+import row_triple_grid
 import row_grid
 import row_aligned
 import row_quota
@@ -90,7 +91,8 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-aligned": 214748382401, "row-intervals": 214748382801,
                        "row-interval-grid": 214748383201, "row-interval-pack": 214748383601,
                        "row-shapes": 214748384001, "row-shape-grid": 214748384401, "row-shape-pack": 214748384801,
-                       "row-triples": 214748385201, "row-triple-pack": 214748385601, "row-triple-parts": 214748386001}
+                       "row-triples": 214748385201, "row-triple-pack": 214748385601, "row-triple-parts": 214748386001,
+                       "row-triple-grid": 214748386401}
 HOLDOUT = {"row-holdout": row_holdout, "row-bands": row_bands, "row-bands-pack": row_bands.Pack(),
            "row-fragments": row_fragments, "row-fragments-pack": row_fragments.Pack(),
            "row-intervals": row_intervals, "row-interval-pack": row_intervals.Pack(),
@@ -98,6 +100,7 @@ HOLDOUT = {"row-holdout": row_holdout, "row-bands": row_bands, "row-bands-pack":
            "row-triples": row_triples, "row-triple-pack": row_triples.Pack(), "row-triple-parts": row_triples.Parts(),
            "row-band-fast": row_bands.Fast(False), "row-band-build": row_bands.Fast(True)}
 ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-quartet": row_four_lookup,
+              "row-triple-grid": row_triple_grid,
               "row-interval-grid": row_intervals, "row-shape-grid": row_shapes,
               "row-dual": row_transfer.Dual(), "row-transfer": row_transfer, "row-circle-ten": row_circle_ten,
               "row-circle": row_circle, "row-quota": row_quota, "row-series": row_series, "row-locality": row_locality,
@@ -105,6 +108,7 @@ ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-
               "row-pack": row_focus.Focus("row-pack"), "row-24": row_focus.Focus("row-24"),
               **HORIZONS}
 ROW_COHORT = {**dict.fromkeys(HOLDOUT, "all15"), "row-quartet": "all15",
+              "row-triple-grid": "all36",
               "row-dual": "all15", "row-transfer": "all15", "row-circle-ten": "all15",
               "row-circle": "all15", "row-public": "all24", "row-groups": "all15", "row-compact": "all19",
               "row-spread": "all19", "row-match": "all15", "row-quota": "all15",
@@ -184,6 +188,8 @@ def comparisons(mode, native=True):
 
 
 def archive(mode, write=False):
+    if mode == "row-triple-grid":
+        return row_triple_grid.archive(write)
     if mode == "row-aligned":
         return row_aligned.archive(write)
     if mode in ("row-grid", "row-interval-grid", "row-shape-grid"):
@@ -300,7 +306,7 @@ def directory(mode):
 
 def program_mode(mode):
     # The paired control uses the exact same executable, methods and raw label.
-    return "row-grid" if mode == "row-aligned" else mode
+    return {"row-aligned": "row-grid", "row-triple-grid": "row-triples"}.get(mode, mode)
 
 
 def command(program, name, mode):
