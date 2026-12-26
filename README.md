@@ -30,6 +30,7 @@
 | 縦の差をさらに横に引くと多くが0になる | [混合差分](docs/CORNER.md)・[Goの例](corner/example_test.go) | [位置が固まっている場合](docs/SPANS.md)・[規模と前処理の実測](docs/CORNER_RESULTS.md) |
 | 1、2、4、8ビットの整数で保存し、1〜数列を掛ける | [桁をまとめた積](docs/LOWBIT.md)・[タイル](docs/TILES.md) | [毎回新しい右辺](docs/LOWBIT_RESULTS.md)・[BLASの配置を選んだ比較](docs/TILE_RESULTS.md) |
 | 格納済みの整数をさらに小さくする | [辞書](docs/INDEX.md)・[順位](docs/RANK.md)・[rANS](docs/ENTROPY.md) | [局所表と作業メモリ](docs/SHARED.md) |
+| 4ビット重みを基本値と補正に分ける | [3候補辞書](docs/MATCH_PRODUCT.md)・[rANS](docs/ENTROPY.md) | [Qwen全169行列の補正位置と26条件の容量](results/qwen-residual/README.md) |
 | 実数の重みを4ビットに近似してよい | [倍率](docs/SCALES.md)・[可変幅の分割](docs/BLOCKQUANT.md) | [行列誤差と保存量](docs/BLOCKQUANT_RESULTS.md)・[準備](docs/CHORD.md)・[積](docs/SHORT.md) |
 | 行ごと・列ごとに周期や読み順が異なる | [二値列の検出](docs/CYCLIC.md)・[多段の区間表](docs/CYCLIC_RUNS.md)・[Goの例](cyclic/example_test.go) | [足す順番](docs/CYCLIC_WALK.md)・[作業量を制限した選択](results/periodic-budget/README.md) |
 | 非ゼロが一部の列に集まる | [行の最適分割](docs/BANDS.md)・[距離別の組数](docs/PROXIMITY.md) | [ARM向けCSR](results/armcsr/README.md)・[近い列をまとめる](results/near/README.md) |
