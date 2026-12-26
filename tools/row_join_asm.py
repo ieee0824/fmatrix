@@ -5,7 +5,8 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parents[1]/"internal/indexpanel/holes_join_arm.s"
 # Layout, width, bias of second numerical table (bytes), decode macro.
 FORMATS = ((1, 17, 4096, "JOIN(8,11)"), (2, 17, 8192, "JOIN(7,11)"),
-           (3, 17, 0, "COMPACT"), (4, 18, 2520, "FIXED"), (5, 17, 4096, "JOIN(8,13)"))
+           (3, 17, 0, "COMPACT"), (4, 18, 2520, "FIXED"), (5, 17, 4096, "JOIN(8,13)"),
+           (6, 17, 0, "JOIN(6,9)"))
 
 
 def generate():
@@ -35,6 +36,8 @@ TEXT ·joinRows(SB),NOSPLIT,$4-24
     for label, w, offset, macro in FORMATS:
         count = 32 if w == 17 else 16
         body += f"\nvariant{label}:\n"
+        if label == 6:
+            body += "\tMOVW R3,R12\n"
         if offset:
             body += f"\tADD ${offset},R3,R12\n"
         body += f"loop{label}:\n"

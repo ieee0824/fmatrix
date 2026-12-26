@@ -1,4 +1,4 @@
-"""ARM1176 cross-check for the five new layouts and their existing controls."""
+"""ARM1176 cross-check for the six new layouts and their existing controls."""
 from armprobe.report import require
 import row_holes
 import row_join

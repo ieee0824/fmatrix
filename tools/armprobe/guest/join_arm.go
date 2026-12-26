@@ -4,7 +4,7 @@ package main
 
 import "fmatrix/internal/indexpanel"
 
-const experimentMethods = 16
+const experimentMethods = 17
 
 func experimentPlan(cols []byte, m, k int, variant uint32) (indexpanel.Product, error) {
 	switch variant {
@@ -22,12 +22,12 @@ func experimentPlan(cols []byte, m, k int, variant uint32) (indexpanel.Product, 
 		return indexpanel.PackBlockHoles(cols, m, k)
 	case 8:
 		return indexpanel.PackLookupHoles(cols, m, k)
-	case 9, 10, 11, 12, 13:
-		kind := [5]indexpanel.JoinLayout{
-			indexpanel.Join8, indexpanel.Join16, indexpanel.JoinExpanded, indexpanel.JoinCompact, indexpanel.Join18,
+	case 9, 10, 11, 12, 13, 14:
+		kind := [6]indexpanel.JoinLayout{
+			indexpanel.Join8, indexpanel.Join16, indexpanel.JoinExpanded, indexpanel.JoinCompact, indexpanel.Join18, indexpanel.JoinShared,
 		}[variant-9]
 		return indexpanel.PackJoinedHoles(cols, m, k, kind)
-	case 14:
+	case 15:
 		return indexpanel.DirectPositions16(cols, m, k, 16)
 	default:
 		return experimentDense(cols, m, k)
