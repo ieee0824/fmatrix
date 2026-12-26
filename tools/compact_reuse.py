@@ -23,8 +23,9 @@ def crossover(extra, saving):
     return max(1, floor(extra/saving)+1)
 
 
-def model(blocks, reference, free):
-    both = ["compact", reference, "setup-compact"]
+def model(blocks, reference, free, method):
+    setup = method if method in ("compact", "spread") else "overlap"
+    both = [method, reference, "setup-"+setup]
     if not free:
         both.append("setup-"+reference)
     all_values, valid = [], []
@@ -50,15 +51,21 @@ def model(blocks, reference, free):
                 passed=len(valid), windows=len(visited), enough=int(enough), stable=stable)
 
 
-def analyze(folder):
-    refs = row_compact.archive()
+def analyze(folder, mode):
+    refs = row_compact.archive(spread=mode == "row-spread")
+    methods = ("compact",) if mode == MODE else ("compact", "spread", "overlap", "transposed", "narrow")
     with (folder/"paired.csv").open() as f:
-        decisions = {(r["case"], r["reference"]):r["decision"] for r in csv.DictReader(f) if r["method"] == "compact"}
-    runs = [native.load(p, refs, MODE) for p in (folder, folder/"repeat")]
+        decisions = {(r["case"], r["method"], r["reference"]):r["decision"] for r in csv.DictReader(f)}
+    runs = [native.load(p, refs, mode) for p in (folder, folder/"repeat")]
+    for method in methods:
+        yield from one_method(method, refs, runs, decisions, mode)
+
+
+def one_method(method, refs, runs, decisions, mode):
     for name in sorted(refs):
         for ref, free in (("direct8", False), ("direct8", True), ("dense", False)):
-            estimates = [model(run[name], ref, free) for run in runs]
-            decision = decisions[name, ref]
+            estimates = [model(run[name], ref, free, method) for run in runs]
+            decision = decisions[name, method, ref]
             if refs[name]["Kind"] == "direct" and ref == "direct8":
                 verdict = "same-kernel"
             elif not all(x["enough"] for x in estimates):
@@ -69,17 +76,20 @@ def analyze(folder):
                 verdict = "no-long-run"
             else:
                 verdict = "unresolved"
-            yield dict(case=name, reference=ref, free=int(free), product=decision, result=verdict,
+            label = {"method":method} if mode != MODE else {}
+            yield dict(**label, case=name, reference=ref, free=int(free), product=decision, result=verdict,
                        **{k+str(n):v for n, x in enumerate(estimates,1) for k, v in x.items()})
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dir", type=Path, default=scan_common.folder(MODE, True))
+    parser.add_argument("--mode", choices=(MODE, "row-spread"), default=MODE)
+    parser.add_argument("--dir", type=Path)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     require(crossover(10, 2)==6 and crossover(-2, 3)==1 and crossover(1, -1)=="none", "thresholds")
-    row_order.output(args.dir/"reuse.csv", analyze(args.dir), args.check)
+    folder = args.dir or scan_common.folder(args.mode, True)
+    row_order.output(folder/"reuse.csv", analyze(folder, args.mode), args.check)
 
 
 if __name__ == "__main__":
