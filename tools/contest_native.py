@@ -36,6 +36,7 @@ import row_match
 import row_quota
 import row_series
 import row_locality
+import row_eleven
 
 PROGRAM = cm.ROOT/"build"/"contest"
 SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209715201,
@@ -47,11 +48,12 @@ SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209
 TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "row-public": 214748366801,
                        "row-groups": 214748367201, "row-compact": 214748367601, "row-spread": 214748368001,
                        "row-match": 214748368401, "row-quota": 214748368801, "row-series": 214748369201,
-                       "row-locality": 214748369601}
-ROW_CUSTOM = {"row-quota": row_quota, "row-series": row_series, "row-locality": row_locality}
+                       "row-locality": 214748369601, "row-eleven": 214748370001}
+ROW_CUSTOM = {"row-quota": row_quota, "row-series": row_series, "row-locality": row_locality,
+              "row-eleven": row_eleven}
 ROW_COHORT = {"row-public": "all24", "row-groups": "all15", "row-compact": "all19",
               "row-spread": "all19", "row-match": "all15", "row-quota": "all15",
-              "row-series": "all2", "row-locality": "all15"}
+              "row-series": "all2", "row-locality": "all15", "row-eleven": "all15"}
 ROW_MODES = ("row-order", "row-shared", *ROW_COHORT)
 DIRECT = {"raw": rc, "joint": jc, "scale": sg, "cut": cc, "share": sh, "price": pr, "offers": oc, "bag": bg,
           "mixbag": mb, "guard": gd, "cursor": cu}
@@ -126,7 +128,7 @@ def comparisons(mode, native=True):
 def archive(mode, write=False):
     if mode == "row-series":
         return row_series.archive(write)
-    if mode in ("row-match", "row-quota", "row-locality"):
+    if mode in ("row-match", "row-quota", "row-locality", "row-eleven"):
         return row_match.archive(write)
     if mode in ("row-compact", "row-spread"):
         return row_compact.archive(write, mode == "row-spread")

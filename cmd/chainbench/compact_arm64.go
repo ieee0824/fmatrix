@@ -71,6 +71,19 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 		return q
 	}
 	add("dense", dense(), nil)
+	if mode == "row-eleven" {
+		unrolled, err := indexpanel.DirectPositions16(cols, m, k, d)
+		add("direct16", unrolled, err)
+		match, err := indexpanel.PackMatched(cols, m, k, d, indexpanel.MatchSingle)
+		add("match-one", match, err)
+		local, err := indexpanel.PackQuotaVector(cols, m, k, d)
+		add("local6", local, err)
+		ranked, err := indexpanel.PackEleven(cols, m, k, d)
+		add("eleven", ranked, err)
+		order, err := indexpanel.PackOrderEleven(cols, m, k, d)
+		add("order11", order, err)
+		return nil
+	}
 	add("direct8", direct(), nil)
 	if mode == "row-compact" {
 		x, _, err := indexpanel.CompareColored(p.a, m, k, indexpanel.DefaultBudget)
