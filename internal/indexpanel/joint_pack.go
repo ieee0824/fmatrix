@@ -1,4 +1,4 @@
-//go:build !armprobe
+//go:build !armprobe || jointprobe
 
 package indexpanel
 
@@ -109,14 +109,11 @@ func (g *jointGroups) split(row []byte) ([2]jointKey, bool) {
 	return keys, true
 }
 
-func (g *jointGroups) book(dst []byte, freq map[jointKey]int, k int, missing bool) ([]byte, map[jointKey]byte) {
-	keys := make([]jointKey, 0, len(freq))
-	for key := range freq {
-		keys = append(keys, key)
-	}
+func (g *jointGroups) book(dst []byte, freq jointFrequency, k int, missing bool) ([]byte, jointLookup) {
+	keys := freq.keys()
 	slices.SortFunc(keys, func(x, y jointKey) int {
-		if freq[x] != freq[y] {
-			return freq[y] - freq[x]
+		if a, b := freq.count(x), freq.count(y); a != b {
+			return b - a
 		}
 		return bytes.Compare(x[:], y[:])
 	})
@@ -128,10 +125,7 @@ func (g *jointGroups) book(dst []byte, freq map[jointKey]int, k int, missing boo
 		}
 		return bytes.Compare(x[:], y[:])
 	})
-	index := make(map[jointKey]byte, len(keys))
-	for i, key := range keys {
-		index[key] = byte(i)
-	}
+	index := newJointLookup(keys)
 	h := g.half
 	for i := 0; i < len(keys); {
 		end := len(keys)
@@ -201,27 +195,27 @@ func TryJoint(cols []byte, m, k, d int, o JointOptions) (*Joint, bool) {
 	if o.Separate {
 		books = 2
 	}
-	var hist [2]map[jointKey]int
+	var hist [2]jointFrequency
 	for side := range books {
-		hist[side] = make(map[jointKey]int)
+		hist[side] = newJointFrequency(sample * (2 / books))
 	}
 	for i := range sample {
 		off := int(int64(i)*int64(m)/int64(sample)) * d
 		if keys, ok := g.split(cols[off : off+d]); ok {
 			for j, key := range keys {
-				hist[j%books][key]++
+				hist[j%books].add(key)
 			}
 		}
 	}
-	if len(hist[0]) == 0 {
+	if hist[0].empty() {
 		return nil, false
 	}
 	raw := make([]byte, 8)
 	raw[0] = byte(h)
-	var ids [2]map[jointKey]byte
+	var ids [2]jointLookup
 	for j := range books {
 		raw, ids[j] = g.book(raw, hist[j], k, o.Missing)
-		raw[2+j] = byte(len(ids[j]) - 1)
+		raw[2+j] = byte(ids[j].size() - 1)
 	}
 	if books == 1 {
 		ids[1] = ids[0]
@@ -233,7 +227,7 @@ func TryJoint(cols []byte, m, k, d int, o JointOptions) (*Joint, bool) {
 	}
 	width := 16
 	if o.Ring {
-		width = 2*bits.Len(uint(len(ids[0])-1)) - 1
+		width = 2*bits.Len(uint(ids[0].size()-1)) - 1
 	}
 	raw[1] = byte(width)
 	pos := len(raw)
@@ -245,8 +239,8 @@ func TryJoint(cols []byte, m, k, d int, o JointOptions) (*Joint, bool) {
 	for i := range m {
 		row := cols[i*d : i*d+d]
 		keys, ok := g.split(row)
-		x, f := ids[0][keys[0]]
-		y, s := ids[1][keys[1]]
+		x, f := ids[0].lookup(keys[0])
+		y, s := ids[1].lookup(keys[1])
 		if !ok || !f || !s {
 			patches++
 			if patches > o.MaxPatches || uint64(i) > 1<<32-1 {
