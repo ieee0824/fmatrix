@@ -26,6 +26,10 @@ def python_checks():
                 flags.append("--logs")
             if path.relative_to(ROOT).as_posix() == "rivals/fourth/codec/check_more.py":
                 flags.append("--18")
+            if path.relative_to(ROOT).as_posix() == "rivals/twelfth/modes/cliques.py":
+                for seed in ("2", "3"):
+                    run(path, [sys.executable, "-B", path.name, seed])
+                continue
             if path.relative_to(ROOT).as_posix() == "rivals/twelfth/modes/sparse.py":
                 flags.append("1")
             if path.relative_to(ROOT).as_posix() == "rivals/twelfth/modes/atlas.py":
