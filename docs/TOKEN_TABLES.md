@@ -145,11 +145,17 @@ L=2、r≥3 に絞るとさらに分かる。星より1手短い D=2r−2 で使
 | n | 必要な本数 | 根拠 |
 |---|---:|---|
 | 2r から 3r−2 | n−1 | [中心のほかに r−1 本の枝を持つ木](../tools/exploration/rivals/sixteenth/graph/THRESHOLD.md) |
-| 3r−1 から r²−r+1 | n 以上。一般の厳密値は未決 | [全ての木に対する下限](../tools/exploration/rivals/sixteenth/one/PROOF.md) |
+| 3r−1 | n | [星に1辺を足す](../tools/exploration/rivals/seventeenth/one/FAN.md) |
+| 3r | r≤5 なら n、r≥6 なら n+1 | [閉路を一つだけ持つ場合の境界](UNICYCLIC.md) |
+| 3r+1 から r²−r+1 | n+1 以上。r=4,5 なら ⌈3(n−r)/2⌉ | [初期点が4,5個](../tools/exploration/rivals/seventeenth/graph/SMALL_EXTRA.md)、[5個の残りの範囲](../tools/exploration/rivals/seventeenth/graph/FIVE.md)と[閉路の下限](UNICYCLIC.md) |
 | r²−r+2 から r² | ⌈3(n−r)/2⌉ | [完全グラフから互いに交わらない辺を省く構成](../tools/exploration/rivals/sixteenth/graph/MIDDLE.md) |
 | r² 以上 | 2(n−r)−C(r,2) | [根1点と隣接する外点の条件](../tools/exploration/rivals/sixteenth/graph/TWO_STEPS.md) |
 
-r=3 では未決区間が空になり、n=6,7 は n−1 本、n=8 は8本、n≥9 は 2n−9 本となる。r=2 の L=2 は最短の深さの式を使う。
+**r=3,4,5 の場合は全範囲について一つの式にできる。** m=n−r とし、m≥1 なら必要十分な本数は
+
+    max{ n−1, ⌈3m/2⌉, 2m−C(r,2) }.
+
+最初と二番目の項は m=2r−2 で一致し、二番目と三番目は m=r(r−1) で一致する。表よりさらに小さい 1≤m<r でも、赤の中心からの星で各青い目標へ高々2手ずつで届くので、連結性の下限 n−1 が達成できる。m=0 は目標が初期値だけなので0本。r=3 では n=6,7 は n−1 本、n=8 は8本、n≥9 は 2n−9 本となる。**この式を r≥6 に延長すると n=3r で1本足りない。**r=2 の L=2 は最短の深さの式を使う。
 
 木の閾値については、片側の初期点数と目標点数の差の絶対値を辺ごとに足す既知の式から、枝を合併していく二通りの帰納法を照合した。**最も遠い目標が初期の点を一部含む場合がある**。初期と交わらない目標だけを考えると、閾値の直上でも見逃しがある。[木での反例](../tools/exploration/rivals/sixteenth/graph/THRESHOLD.md)と[先行研究の位置付け](../tools/exploration/rivals/sixteenth/graph/RELATED.md)を参照。
 
