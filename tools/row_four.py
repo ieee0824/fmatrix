@@ -58,7 +58,7 @@ def audit(root, mode):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("--mode", choices=("row-locality", "row-nested", "row-quartet", "row-fragments", "row-aligned"), default="row-locality")
+    parser.add_argument("--mode", choices=("row-locality", "row-nested", "row-quartet", "row-fragments", "row-aligned", "row-intervals"), default="row-locality")
     args = parser.parse_args()
     folder = sc.folder(args.mode, True)
     data, summary = audit(folder, args.mode)
