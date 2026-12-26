@@ -1,4 +1,4 @@
-//go:build !arm64 || purego
+//go:build (!arm64 && !(arm && arm.6 && armprobe)) || purego
 
 package indexpanel
 
