@@ -7,7 +7,8 @@ import row_intervals
 import row_order
 from row_quota_audit import audit
 
-GROUPS = {"intervals": ("intervals", "interval-grid", "interval-pack")}
+GROUPS = {"intervals": ("intervals", "interval-grid", "interval-pack"),
+          "shapes": ("shapes", "shape-grid", "shape-pack")}
 
 
 if __name__ == "__main__":
