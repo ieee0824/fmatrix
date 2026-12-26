@@ -13,7 +13,10 @@ GROUPS = {"intervals": ("intervals", "interval-grid", "interval-pack"),
           "shapes": ("shapes", "shape-grid", "shape-pack"),
           "triples": ("triples", "triple-pack", "triple-parts", "triple-grid"),
           "windows": ("windows", "window-pack"),
-          "rivals": ("rivals", "rival-pack")}
+          "rivals": ("rivals", "rival-pack"),
+          "split": ("split", "split-pack"),
+          "offsets": ("offsets", "offset-pack"),
+          "used": ("used", "used-pack")}
 
 
 def needs_replication(label):
@@ -34,7 +37,7 @@ if __name__ == "__main__":
     parser.add_argument("--binaries", type=Path)
     args = parser.parse_args()
     modes = [label for group in GROUPS.values() for label in group]
-    extra = {g for g in GROUPS if g in ("rivals", "split", "offsets") and needs_replication(g)}
+    extra = {g for g in GROUPS if g in ("rivals", "split", "offsets", "used") and needs_replication(g)}
     rows = audit(args.binaries, modes=modes, replicated={"intervals", "windows"} | extra)
     for name, labels in GROUPS.items():
         studies = {"row-"+k for k in labels}
