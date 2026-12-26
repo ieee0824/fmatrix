@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]/"internal/indexpanel"
 OPCODES = {
     0xe18380d5: "ldrd r8, r9, [r3, r5]",
     0xe18360d5: "ldrd r6, r7, [r3, r5]",
+    0xe18c60d5: "ldrd r6, r7, [r12, r5]",
     0xe6188f16: "sadd16 r8, r8, r6",
     0xe6199f17: "sadd16 r9, r9, r7",
     0xe6388f16: "shadd16 r8, r8, r6",
@@ -21,7 +22,7 @@ OPCODES = {
 
 
 def check(compiler):
-    found = {int(word, 16) for name in ("degree_arm.s", "holes_arm.s", "projection_arm.s", "projection_stream_arm.s")
+    found = {int(word, 16) for name in ("degree_arm.s", "holes_arm.s", "projection_arm.s", "projection_stream_arm.s", "holes_width_arm.h")
              for word in re.findall(r"\bWORD\s+\$(0x[0-9a-fA-F]+)", (ROOT/name).read_text())}
     if found != OPCODES.keys():
         raise ValueError("check new or removed raw encodings")

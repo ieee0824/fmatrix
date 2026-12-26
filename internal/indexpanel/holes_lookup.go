@@ -1,4 +1,4 @@
-//go:build !armprobe
+//go:build !armprobe || widthprobe
 
 package indexpanel
 

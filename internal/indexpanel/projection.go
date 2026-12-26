@@ -2,10 +2,7 @@
 
 package indexpanel
 
-import (
-	"encoding/binary"
-	"math/bits"
-)
+import "encoding/binary"
 
 // Projection keeps actual independent columns of the left matrix.
 // No assumptions about how the column constraints arise are needed.
@@ -31,15 +28,6 @@ func (a projectionInput) row(i int) []byte {
 		return a.cols[a.offsets[i]:a.offsets[i+1]]
 	}
 	return a.cols[i*a.d : (i+1)*a.d]
-}
-
-func projectionBytes(m, width int) int {
-	// The product must fit an int before allocating.
-	hi, lo := bits.Mul(uint(m), uint(width))
-	if hi != 0 || lo > uint(^uint(0)>>1)-7 {
-		return -1
-	}
-	return int((lo + 7) / 8)
 }
 
 // Paired returns an independent view over the same read-only bytes.

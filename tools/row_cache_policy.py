@@ -28,6 +28,7 @@ import row_few
 import row_pivot
 import row_bitstream
 import row_holes
+import row_width_arm
 import row_quick
 import row_split
 import row_compact
@@ -50,7 +51,7 @@ CONTROLS = (*PARTS, "direct16", "dense")
 INTERVALS = ("local6", "circle", "part4", *row_intervals.NEW, "direct16", "dense")
 SHAPES = ("local6", "part4", *row_intervals.NEW, "shape4", "direct16", "dense")
 TRIPLES = ("local6", "circle", "free4", "shape4", *row_triples.NEW, "direct16", "dense")
-STATIC_LEFT = {"quartet": 4*336}
+STATIC_LEFT = {"quartet": 4*336, **row_width_arm.STATIC}
 TEN = ORDER+("ten", "direct16", "dense")
 MODES = {"write-lru": 1, "read-lru": 1, "round-victim": 4, "round-fill": 4, "random": 8}
 METRICS = ("read", "write", "work")
@@ -58,6 +59,8 @@ METRICS = ("read", "write", "work")
 
 def shape(method, items):
     m = int(items[1]["m"])
+    if "narrow" in items[1]:
+        return (*row_width_arm.sizes(items[1])[method], 0, 0, 0)
     if "quick_terms" in items[1]:
         return (*row_quick.costs(items[1])[method], 0, 0, 0)
     if "distinct" in items[1] and method in row_holes.ARM and "live" in items[1]:
@@ -147,7 +150,7 @@ def measure(jobs, names):
                                            row_phases.ARM: "phase", row_union.ARM: "union",
                                            row_few.ARM: "few", row_pivot.ARM: "pivot",
                                            row_bitstream.ARM: "maskstream", row_holes.ARM: "holes",
-                                           row_quick.ARM: "quick"}.get(names))
+                                           row_quick.ARM: "quick", row_width_arm.ARM: "width"}.get(names))
     exe = out/"readcache"
     subprocess.run(["go", "build", "-o", exe, "./cmd/readcache"], cwd=probe.ROOT, check=True)
     counts, full, samples = {}, {}, []
@@ -164,10 +167,27 @@ def measure(jobs, names):
             require(fixed("quota6") == fixed("local6"), "not the same addresses")
         def pair_loads(m):
             return array("I", (x for x in full[m][name] if 0x0e000000//32 <= x < 0x10000000//32))
-        if names in (row_union.ARM, row_few.ARM, row_pivot.ARM, row_bitstream.ARM, row_holes.ARM, row_quick.ARM):
+        if names in (row_union.ARM, row_few.ARM, row_pivot.ARM, row_bitstream.ARM, row_holes.ARM, row_quick.ARM, row_width_arm.ARM):
             info = jobs[name][1]
             m = int(info["m"])
             require(len(pair_loads("shape4")) == 8*m, "shape work reads")
+            if names == row_width_arm.ARM:
+                # Each hand-written LDRD fetches one 8-byte entry. The
+                # portable tail reads two consecutive 32-bit halves on
+                # the same line. Check both, then compare logical reads.
+                def entries(label):
+                    block = {"wide24": 8, "wide20": 8, "fixed18": 16}.get(label, 32)
+                    native = 0 if label in ("class17", "first17", "go17") else m//block*block
+                    raw = pair_loads(label)
+                    tail = raw[2*native:]
+                    require(len(raw) == 2*native+4*(m-native) and tail[::2] == tail[1::2],
+                            f"{name} {label}: invalid table access or split read")
+                    return raw[:2*native]+tail[::2]
+                logical = {key: entries(key) for key in names[4:-2]}
+                require(logical["wide24"] == logical["wide20"] == logical["wide19"],
+                        name+": changing the bit width changed the lookup lines")
+                require(logical["scale7"] == logical["scale6"] and logical["go17"] == logical["orbit17"],
+                        name+": different scaled or orbit table lines")
             if names == row_quick.ARM:
                 for g in "34":
                     require(pair_loads("quick"+g) == pair_loads("quickbits"+g) == pair_loads("stream"+g),
@@ -181,6 +201,8 @@ def measure(jobs, names):
                     init, scan = row_union.guest_reads(method, info)
                 elif names == row_quick.ARM:
                     init, scan = row_quick.guest_reads(method, info)
+                elif names == row_width_arm.ARM:
+                    init, scan = row_width_arm.guest_reads(method, info)
                 elif names == row_holes.ARM:
                     init, scan = row_holes.guest_reads(method, info)
                 elif method in (*row_pivot.NEW, *row_bitstream.NEW):
@@ -369,6 +391,8 @@ def reports(jobs, counts, rows, names):
         comparisons = row_pivot.PAIRS
     if names == row_bitstream.ARM:
         comparisons = row_bitstream.PAIRS
+    if names == row_width_arm.ARM:
+        comparisons = row_width_arm.PAIRS
     if names == row_quick.ARM:
         comparisons = row_quick.PAIRS
     if names == row_holes.ARM:
@@ -406,6 +430,8 @@ def reports(jobs, counts, rows, names):
                 extra, scan_size = row_pivot.guest_reads(row_bitstream.source(method), items[1])
             if names == row_quick.ARM and method in row_quick.ARM[2:-2]:
                 extra, scan_size = row_quick.guest_reads(method, items[1])
+            if names == row_width_arm.ARM and method in row_width_arm.ARM[2:-2]:
+                extra, scan_size = row_width_arm.guest_reads(method, items[1])
             if names == row_holes.ARM and method in ("skip", *row_holes.SHORT, *row_holes.NEW):
                 extra, scan_size = row_holes.guest_reads(method, items[1])
             if method in row_few.NEW:
@@ -469,6 +495,7 @@ def main():
     group = ap.add_mutually_exclusive_group()
     group.add_argument("--fresh", action="store_true", help="new local supports and paired arc boundaries")
     group.add_argument("--quick", action="store_true", help="verified affine plans without rational fallback")
+    group.add_argument("--width", action="store_true", help="two exact lookups per 17 to 24-bit row")
     group.add_argument("--holes", action="store_true", help="two lookups from four to six omitted columns")
     group.add_argument("--bitstream", action="store_true", help="unrolled packed supports")
     group.add_argument("--pivot", action="store_true", help="fixed row degree and signed complement sharing")
@@ -490,7 +517,9 @@ def main():
     group.add_argument("--ten", action="store_true", help="six-pair compression including the joint rank")
     group.add_argument("--order", action="store_true", help="the two 11-byte forms and their 12-byte control")
     args = ap.parse_args()
-    if args.quick:
+    if args.width:
+        names, folder = row_width_arm.ARM, row_width_arm.ROOT
+    elif args.quick:
         names, folder = row_quick.ARM, row_quick.ROOT
     elif args.holes:
         names, folder = row_holes.ARM, row_holes.ROOT
@@ -556,7 +585,10 @@ def main():
         names, folder = TRIPLES, row_triples.ROOT
     counters = folder/"armv6.csv"
     raw_path = folder/"replay.csv.gz"
-    if args.quick:
+    if args.width:
+        jobs = row_width_arm.archive(not args.offline)
+        require(len(jobs) == 4, "narrow row inventory")
+    elif args.quick:
         jobs = row_quick.archive(not args.offline)
         require(len(jobs) == 21, "affine inventory")
     elif args.holes:
