@@ -45,3 +45,9 @@
 - [予約の流入](rivals/fourth/graph/INCOMING.md)を[行先の偏り](rivals/fifth/graph/NOTES.md)で補強した。[一般下限11,475件](rivals/fifth/graph/GENERAL.md)には[査読による訂正](rivals/fifth/graph/GENERAL_REVIEW.md)を反映。[カクタス](rivals/fifth/build/README.md)と[密な場合](rivals/fifth/build/REVIEW.md)の条件、残る502件の差を[同じ記号で整理](../../docs/SPLIT_LIMITS.md)した。
 - [段番号の照合](rivals/fourth/codec/README.md)、[右表をさらに縮める分割](rivals/fourth/modes/README.md)、[使う開始位置の選択](rivals/fourth/table/README.md)から、[ピーク容量を固定した比較](../../results/chain-row-phases-native/README.md)と[開始位置が5種類の比較](../../results/chain-row-few-native/README.md)を作った。
 - [定数と選択ビットで行を表す条件](rivals/fifth/codec/README.md)、[3参照](rivals/fifth/modes/BOUNDS.md)、[4・5参照](rivals/fifth/table/BOUNDS.md)の検討を合わせ、[基準列を省く式と丸めの境界](../../docs/PIVOT_LIMITS.md)を得た。`check_parity.py` と `check_multiplier.py` は有限不等式や復元範囲を調べる。任意の辞書に対する探索を行ったものではない。
+
+## 第6、第7段階の共同検討
+
+- [汎用レジスタでの符号操作](rivals/sixth/modes/README.md)と[SIMDでの丸め](rivals/sixth/table/README.md)を競わせた。[置換の影響](rivals/sixth/modes/PERMUTATION.md)、[符号を取る前の範囲](rivals/sixth/table/REVIEW.md)、[6 B記録の追試](rivals/seventh/table/README.md)、[先例](rivals/seventh/codec/PRIOR.md)、[境界試験の査読](rivals/seventh/one/REVIEW.md)を交換した。[演算と係数表](../../docs/SIGNED_SCANS.md)には、2行の係数の先頭が末尾1行の係数にもなる理由を記した。
+- [1列以上を消す条件](rivals/seventh/graph/MULTI_PIVOT.md)と[組ごとの表の項数](rivals/seventh/build/MULTI_SHARE.md)を分けた。前者を任意の二値の行集合に適用し、[有理数の検査と16ビット積](../../docs/AFFINE_ROWS.md)に実装した。後者は表の設計を固定した場合の検算で、任意の行番号符号に対する下限ではない。
+- 同じ担当者が[使用する組だけを置く案](rivals/seventh/modes/README.md)から、[全ての行に対応できる辞書](rivals/seventh/modes/UNIVERSAL.md)へ進んだ。20〜22列から16列を選ぶと、2参照で足りる。第8段階で[21列の2窓の幅を247に縮める案](rivals/eighth/modes/WINDOWS.md)を取り入れ、[2通りの計算方法](../../docs/HOLE_TABLES.md)で検算した。
