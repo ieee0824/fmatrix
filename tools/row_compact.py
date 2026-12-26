@@ -162,6 +162,17 @@ def check_plans(refs, plans, spread=False):
         require(plan == want, f"{name}: expected {want} got {plan}")
 
 
+def verify_heap(spread):
+    folder = ROOT/"spread" if spread else ROOT
+    refs = archive(spread=spread)
+    rows = read(folder/"heap.csv")
+    require(len(rows) == 19 and {r["case"] for r in rows} == refs.keys(), "heap input set")
+    for r in rows:
+        values = [int(r[f"run{i}"]) for i in range(1,6)]
+        require(r["kept_B"] == refs[r["case"]]["LeftB"] and min(values) >= int(r["kept_B"])
+                and int(r["median_B"]) == median(values), "heap sample")
+
+
 def cap(method, r):
     if not method.startswith("setup-"):
         return 0
@@ -180,4 +191,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if not args.offline:
         inspect(args.check, args.heap, args.spread)
+    if args.offline or args.check or args.heap:
+        verify_heap(args.spread)
     print("Compact plans in both row orders, timed set:", len(archive(spread=args.spread)))

@@ -33,4 +33,5 @@ done
 python3 -B tools/row_repeat.py --mode row-shared --dir results/chain-row-shared-native/replication --check
 python3 -B tools/row_load.py --check
 python3 -B tools/row_overview.py --check
+sh tools/column_check.sh "$@"
 printf 'All row-order comparisons agree.\n'
