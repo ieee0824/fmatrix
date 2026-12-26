@@ -138,7 +138,7 @@ $D\ge2r-1$。この選び方での追加本数の閾値は
 $$
 \boxed{
 N\ge N_*=
-\max\left(0,-t_0,\ H-r_0,\ 
+\max\left(0,-t_0,\ H-r_0,
 \left\lceil\frac{\theta-V}{2}\right\rceil\right).
 } \tag{2}
 $$
