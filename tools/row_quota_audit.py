@@ -1,6 +1,8 @@
 """Rebuild the quota study's native reports and check the chronology of all runs."""
 import argparse
 from datetime import datetime
+import hashlib
+from pathlib import Path
 
 from armprobe.report import require
 import row_compact
@@ -14,13 +16,14 @@ MODES = ("quota", "series", "locality", "eleven", "pack", "24", "nested", "ten",
          "adj-pack", "adj-short", "adj-long", "adj-gap", "adj-nine", "circle", "circle-pack",
          "circle-series", "circle-ten", "circle-ten-pack", "transfer", "dual", "quartet",
          "quartet-pack", "lookup-pack", "lookup-series", "holdout", "bands", "bands-pack",
-         "band-build", "band-fast", "fragments", "fragments-pack", "grid", "part-series")
-REPLICATED = {"locality", "nested", "quartet", "fragments"}
+         "band-build", "band-fast", "fragments", "fragments-pack", "grid", "part-series", "aligned")
+REPLICATED = {"locality", "nested", "quartet", "fragments", "aligned"}
 EARLY = frozenset(MODES[:7])
 
 
-def audit():
+def audit(binaries=None):
     records = []
+    fingerprints = {}
     for label in MODES:
         mode = "row-"+label
         folder = scan_common.folder(mode, True)
@@ -29,13 +32,20 @@ def audit():
             pair = folder if not index else folder/"replication"
             for name, data in row_repeat.compare(pair, pair/"repeat", mode).items():
                 require((pair/name).read_text() == data, "different "+mode+"/"+name)
-            digest = (pair/"program.sha256").read_text().split()[0]
-            require(len(digest) == 64 and int(digest, 16) > 0, "missing program hash")
+            digest, filename = (pair/"program.sha256").read_text().split()
+            require(len(digest) == 64 and int(digest, 16) > 0 and Path(filename).name == filename,
+                    "invalid program record")
+            if binaries is not None:
+                if filename not in fingerprints:
+                    fingerprints[filename] = hashlib.sha256((binaries/filename).read_bytes()).hexdigest()
+                require(digest == fingerprints[filename], "different binary "+filename)
             load = "NA"
             if label not in EARLY or (label == "nested" and index):
                 start, = row_compact.read(pair/"start.csv")
                 load = start["load1"]
                 require(0 <= float(load) <= 6, mode+": launch guard")
+                if label == "aligned" and index:
+                    require(float(load) <= 4, mode+": replication launch guard")
             for repeat, dest in enumerate((pair, pair/"repeat")):
                 r, = row_compact.read(dest/"clock.csv")
                 require(r["study"] == mode, "wrong clock")
@@ -52,14 +62,17 @@ def audit():
     for a, b in zip(records, records[1:]):
         require(datetime.fromisoformat(a["last_start"]) < datetime.fromisoformat(b["first_start"]),
                 "interleaved native batch starts")
+    if binaries is not None:
+        print("verified", len(fingerprints), "pinned executables")
     return records
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--binaries", type=Path, help="also verify pinned executables if available")
     args = parser.parse_args()
-    rows = audit()
+    rows = audit(args.binaries)
     row_order.output(ROOT/"runs.csv", rows, args.check)
     print(len(rows), "runs,", sum(int(r["batches"]) for r in rows), "batches,",
           sum(int(r["any_flag"]) for r in rows), "flagged")
