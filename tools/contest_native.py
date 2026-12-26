@@ -42,6 +42,9 @@ import row_nested
 import row_ten
 import row_adjacent
 import row_horizon
+import row_circle
+
+HORIZONS = row_horizon.MODES | {"row-circle-pack": row_circle.Pack(), "row-circle-series": row_circle.Series()}
 
 PROGRAM = cm.ROOT/"build"/"contest"
 SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209715201,
@@ -58,16 +61,17 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-ten": 214748371601, "row-adjacent": 214748372001,
                        "row-adj-pack": 214748372401, "row-adj-short": 214748372801,
                        "row-adj-long": 214748373201, "row-adj-gap": 214748373601,
-                       "row-adj-nine": 214748374001}
-ROW_CUSTOM = {"row-quota": row_quota, "row-series": row_series, "row-locality": row_locality,
+                       "row-adj-nine": 214748374001, "row-circle": 214748374401,
+                       "row-circle-pack": 214748374801, "row-circle-series": 214748375201}
+ROW_CUSTOM = {"row-circle": row_circle, "row-quota": row_quota, "row-series": row_series, "row-locality": row_locality,
               "row-eleven": row_eleven, "row-nested": row_nested, "row-ten": row_ten, "row-adjacent": row_adjacent,
               "row-pack": row_focus.Focus("row-pack"), "row-24": row_focus.Focus("row-24"),
-              **row_horizon.MODES}
-ROW_COHORT = {"row-public": "all24", "row-groups": "all15", "row-compact": "all19",
+              **HORIZONS}
+ROW_COHORT = {"row-circle": "all15", "row-public": "all24", "row-groups": "all15", "row-compact": "all19",
               "row-spread": "all19", "row-match": "all15", "row-quota": "all15",
               "row-series": "all2", "row-locality": "all15", "row-eleven": "all15", "row-pack": "all2", "row-24": "all2",
               "row-nested": "all15", "row-ten": "all15", "row-adjacent": "all15",
-              **dict.fromkeys(row_horizon.MODES, "all2")}
+              **dict.fromkeys(HORIZONS, "all2")}
 ROW_MODES = ("row-order", "row-shared", *ROW_COHORT)
 DIRECT = {"raw": rc, "joint": jc, "scale": sg, "cut": cc, "share": sh, "price": pr, "offers": oc, "bag": bg,
           "mixbag": mb, "guard": gd, "cursor": cu}
@@ -140,9 +144,9 @@ def comparisons(mode, native=True):
 
 
 def archive(mode, write=False):
-    if mode in ("row-series", "row-pack", "row-24") or mode in row_horizon.MODES:
+    if mode in ("row-series", "row-pack", "row-24") or mode in HORIZONS:
         return row_series.archive(write)
-    if mode in ("row-match", "row-quota", "row-locality", "row-eleven", "row-nested", "row-ten", "row-adjacent"):
+    if mode in ("row-match", "row-quota", "row-locality", "row-eleven", "row-nested", "row-ten", "row-adjacent", "row-circle"):
         return row_match.archive(write)
     if mode in ("row-compact", "row-spread"):
         return row_compact.archive(write, mode == "row-spread")
@@ -276,7 +280,7 @@ def preflight(program, mode="contest"):
         plans[name] = plan
     check_plans(mode, refs, plans)
     outputs = sum(4*int(r["m"]) for r in refs.values())
-    if mode in ("row-series", "row-locality", "row-pack", "row-24") or mode in row_horizon.MODES:
+    if mode in ("row-series", "row-locality", "row-pack", "row-24") or mode in HORIZONS:
         spec = row_locality if mode in ("row-pack", "row-24") else ROW_CUSTOM[mode]
         print(f"checked {len(plans)*len(methods)} trials, {len(methods)*outputs} final and "
               f"{max(spec.HORIZONS)*len(spec.CORE)*outputs} individual outputs", file=sys.stderr, flush=True)
@@ -293,8 +297,8 @@ def validate(job, rows, r, plans=None, mode="contest"):
     for row in rows:
         cap = row_compact.cap(row["method"], r) if mode in ("row-compact", "row-spread", "row-match", "row-quota") else 0
         products = 1
-        if mode in row_horizon.MODES:
-            cap, products = row_horizon.MODES[mode].meta(row["method"], r)
+        if mode in HORIZONS:
+            cap, products = HORIZONS[mode].meta(row["method"], r)
         elif mode in ("row-locality", "row-pack", "row-24"):
             cap, products = row_locality.meta(row["method"], r)
         elif mode == "row-series":

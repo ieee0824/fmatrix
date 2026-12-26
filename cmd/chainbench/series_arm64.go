@@ -23,6 +23,7 @@ type seriesPlan struct {
 func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Plan, mode string) []trial {
 	m, k := p.m, p.k
 	locality := mode == "row-locality"
+	circle := mode == "row-circle-pack" || mode == "row-circle-series"
 	adjacent := mode == "row-adj-short" || mode == "row-adj-long" || mode == "row-adj-pack" || mode == "row-adj-gap" || mode == "row-adj-nine"
 	if k != 128 || len(cols) != m*16 || len(p.b) != 512 {
 		panic("series needs 16 of 128")
@@ -57,6 +58,17 @@ func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 		if mode == "row-adj-pack" {
 			lengths = []int{1}
 			specs = append(specs[3:], seriesPlan{name: "adjacent-go", build: func() method4.Plan { return must(indexpanel.PackAdjacent(cols, m, k, 16, false)) }, estimate: est})
+		}
+	}
+	if circle {
+		lengths = []int{1, 2, 3, 6, 9, 16, 64}
+		est := m*16 + (128 << 10)
+		specs = []seriesPlan{specs[0], specs[2],
+			{name: "adjacent", build: func() method4.Plan { return must(indexpanel.PackAdjacent(cols, m, k, 16, true)) }, estimate: est},
+			{name: "circle", build: func() method4.Plan { return must(indexpanel.PackCircle(cols, m, k, 16, true)) }, estimate: est}}
+		if mode == "row-circle-pack" {
+			lengths = []int{1}
+			specs = append(specs[2:], seriesPlan{name: "circle-go", build: func() method4.Plan { return must(indexpanel.PackCircle(cols, m, k, 16, false)) }, estimate: est})
 		}
 	}
 	if locality {
@@ -108,7 +120,7 @@ func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 		}
 	}
 	var all []trial
-	if mode == "row-adj-pack" {
+	if mode == "row-adj-pack" || mode == "row-circle-pack" {
 		return setupSeriesTrials(p, dst, specs)
 	}
 	if locality {
@@ -120,9 +132,9 @@ func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 				if locality && (ready || s.name == "local6" && count != 24) {
 					continue
 				}
-				if adjacent {
+				if adjacent || circle {
 					// Charge the new representations their full left setup.
-					// All three legacy controls are available from the start.
+					// All legacy controls are available from the start.
 					control := s.name == "dense" || s.name == "direct16" || s.name == "match-one"
 					if ready != control {
 						continue
