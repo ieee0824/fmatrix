@@ -18,7 +18,7 @@ type smallPlan17 interface {
 
 func verifySmall17(t *testing.T, label string, p smallPlan17, h *Holes, cols []byte, extra, work int) {
 	t.Helper()
-	if h.m != 74613 || p.Bytes() != (17*h.m+7)/8+22+2*836+extra || p.WorkLen4()*4 != work {
+	if h.m != 74613 || p.Bytes() != (17*h.m+7)/8+22+2*len(h.recipes)+extra || p.WorkLen4()*4 != work {
 		t.Fatal(label, h.m, p.Bytes(), p.WorkLen4())
 	}
 	var mapTo [256]uint32
@@ -37,7 +37,7 @@ func verifySmall17(t *testing.T, label string, p smallPlan17, h *Holes, cols []b
 		for _, x := range cols[16*i : 16*i+16] {
 			missing &^= mapTo[x]
 		}
-		if s < 0 || s >= 836 || r < 0 || r >= 836 || s == r {
+		if s < 0 || s >= len(h.recipes) || r < 0 || r >= len(h.recipes) || s == r {
 			t.Fatal(label, i, s, r)
 		}
 		union := holeRecipeMask(h.recipes[s]) | holeRecipeMask(h.recipes[r])
@@ -150,5 +150,42 @@ func TestLookupHolesAll(t *testing.T) {
 	verifySmall17(t, "lookup6", d, &d.h, cols, 15652, 6*836+4)
 	if _, err = PackLookupHoles(cols, 1, 256); err != ErrShape || (*LookupHoles)(nil).Mul4(nil, nil, nil) != ErrShape {
 		t.Fatal("invalid lookup")
+	}
+}
+
+func TestScaledHolesAll(t *testing.T) {
+	cols := allHoleSupports(22)
+	m := len(cols) / 16
+	q, err := PackTightHoles(cols, m, 256, 17)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fast := range []bool{false, true} {
+		raw := slices.Clone(cols)
+		p, err := PackScaledHoles(raw, m, 256, fast)
+		if err != nil {
+			t.Fatal(err)
+		}
+		clear(raw)
+		extra := 1836
+		if fast {
+			extra *= 2
+		}
+		if len(p.h.recipes) != 1006 {
+			t.Fatal("stride")
+		}
+		for i := range m {
+			s, t0 := q.row(i)
+			u, v := p.row(i)
+			if u != 93*(s/76)+s%76 || v != 93*(t0/76)+t0%76 {
+				t.Fatalf("different split at %d fast=%v", i, fast)
+			}
+		}
+		verifySmall17(t, "scaled", p, &p.h, cols, extra, 8*1006)
+		d := p.Digits()
+		verifySmall17(t, "scaled6", d, &d.h, cols, extra, 6*1006+4)
+	}
+	if _, err := PackScaledHoles(cols, 1, 256, true); err != ErrShape || (*ScaledHoles)(nil).Mul4(nil, nil, nil) != ErrShape {
+		t.Fatal("invalid scaled product")
 	}
 }
