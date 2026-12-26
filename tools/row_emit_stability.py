@@ -17,12 +17,13 @@ KEYS = ("pair17/overlay17 chain17/pair17 star17/chain17 star17/pair17 pairfixed/
         "pairlookup/lookup17 pair18/join18 star17/pairfixed star17/pairlookup star17/short2").split()
 
 
-def describe():
-    refs = row_emit.archive()
-    root = scan_common.folder("row-emit", True)
+def describe(mode="row-emit", refs=None, keys=KEYS):
+    if refs is None:
+        refs = row_emit.archive()
+    root = scan_common.folder(mode, True)
     for trial, folder in enumerate((root, root/"repeat"), 1):
-        cases = contest_native_report.load(folder, refs, mode="row-emit")
-        for pair in KEYS:
+        cases = contest_native_report.load(folder, refs, mode=mode)
+        for pair in keys:
             a, b = pair.split("/")
             groups = []
             for windows in cases.values():

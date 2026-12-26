@@ -1,0 +1,105 @@
+"""Break down paired runs without reranking cases or counting fallback as a separate input."""
+from argparse import ArgumentParser
+from collections import Counter, defaultdict
+from decimal import Decimal
+from statistics import median
+
+from armprobe.report import require
+from row_compact import read
+from row_order import output
+from row_emit_stability import describe as stability
+import row_mobility
+import row_spans
+import row_states
+import scan_common
+
+STUDIES = {
+    "mobility": (row_mobility, """transfer/nomove trimmed/transfer trimmed/grouped grouped/observed
+        trimmed/vecbits trimmed/degree3 trimmed/degree4 observed/degree3 trimmed/dense
+        grouped/degree3 grouped/degree4 grouped/degree5 trimmed/slimdense"""),
+    "spans": (row_spans, """orbit/ordorbit orbit/transfer runs/ordruns runs/transfer orbit/runs
+        seenruns/observed groupruns/grouped trimruns/trimmed orbit/degree3 orbit/degree4
+        orbit/degree5 orbit/vecbits orbit/slimdense orbit/trimmed orbit/grouped orbit/dense"""),
+    "states": (row_states, """sparse3/three sparse3/panel-four sparse3/panel-byte sparse3/dense
+        sparse3/direct8 sparse3/ones-or-csr sparse3/csr sparse3/naturalappend three/natural3
+        sparsefew/few sparsefew/sparse3 bytes3/sparse3 bytes3/panel-byte bytes3/dense bytesfew/sparsefew
+        few/three few/panel-four three/panel-four"""),
+}
+
+
+def strata(key, r):
+    yield "all", "all"
+    yield "rows", r["m"]
+    if key == "states":
+        source, layout = r["suite"].split("-")
+        yield "columns", layout
+        yield "source", source
+        yield "source-columns", r["suite"]
+        yield "tables", r["few_groups"]
+        # Count the backwards writes of the fixed reference interpreter
+        # before accounting for a whole-column no-op shortcut in Go.
+        writes, m = int(r["three_writes"]), int(r["m"])
+        yield "reference-writes-per-row", "below-1" if writes < m else "1-to-4" if writes < 4*m else "4-or-more"
+        return
+    yield "roster", "new" if r["case"].startswith("transfer-") else "earlier"
+    yield "detector", "declined" if r["route"] == "decline" else "accepted"
+    yield "route", r["route"]
+    yield "noise", r["suite"].split("-")[-1]
+    yield "live", r["live"]
+    yield "move", ("no-template" if r["route"] == "decline" else
+                   "rewrite-fallback" if int(r["transfer_full"]) > int(r["m"])//4 else
+                   "stationary" if int(r["live"]) == 40 else "movable")
+
+
+def measure(values):
+    return f"{median(values):.6f}" if values else ""
+
+
+def describe(key):
+    module, request = STUDIES[key]
+    root = scan_common.folder("row-"+key, True)
+    runs = [read(folder/"timings.csv") for folder in (root, root/"repeat")]
+    sizes = []
+    for data in runs:
+        sizes.append({(r["case"], r["method"]): int(r["total_B"]) for r in data})
+    require(sizes[0] == sizes[1], "different storage between runs")
+    refs = module.archive()
+    pairs = {(r["case"], r["method"], r["reference"]): r for r in read(root/"paired.csv")}
+    recovery = {(r["case"], r["method"], r["reference"]): r for r in read(module.ROOT/"recovery.csv")}
+    groups = defaultdict(list)
+    for name, ref in refs.items():
+        for bucket in strata(key, ref):
+            groups[bucket].append(name)
+    for label in request.split():
+        a, b = label.split("/")
+        for (axis, group), names in sorted(groups.items()):
+            entries = [(case, a, b) for case in names]
+            d = Counter(pairs[k]["decision"] for k in entries)
+            speeds = [measure([Decimal(pairs[k]["speed"+str(i)]) for k in entries]) for i in (1, 2)]
+            ratios = [Decimal(sizes[0][name, a])/sizes[0][name, b] for name in names]
+            smaller = sum(v < 1 for v in ratios)
+            same = sum(v == 1 for v in ratios)
+            both = sum(ratio < 1 and pairs[k]["decision"] == "faster" for ratio, k in zip(ratios, entries, strict=True))
+            covered = [recovery[k] for k in entries if k in recovery]
+            require(len(covered) in (0, len(entries)), "partial recovery")
+            winners = [max(int(r["strict_from1"]), int(r["strict_from2"])) for r in covered
+                       if r["product"] == "faster" and r["strict_from1"] and r["strict_from2"]]
+            require(set(d) <= {"faster", "slower", "unresolved", "reversal"}, "unclassified")
+            yield dict(method=a, reference=b, axis=axis, group=group, count=len(names),
+                       speed1=speeds[0], speed2=speeds[1], faster=d["faster"], slower=d["slower"],
+                       undecided=d["unresolved"], reversal=d["reversal"], size_ratio=measure(ratios),
+                       smaller=smaller, equal=same, larger=len(names)-same-smaller, smaller_and_faster=both,
+                       reuse_count=len(winners) if covered else "", reuse_median=measure(winners))
+
+
+if __name__ == "__main__":
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("study", choices=STUDIES)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    study, keys = STUDIES[args.study]
+    output(study.ROOT/"breakdown.csv", describe(args.study), args.check)
+    if args.study == "mobility":
+        # Check all four windows and both directions, retaining everything in the main results.
+        setup = ["setup-"+v.replace("/", "/setup-") for v in keys.split() if v.split("/")[1] in study.SETUP]
+        output(study.ROOT/"setup-windows.csv", stability("row-mobility-pack", study.archive(), setup), args.check)
