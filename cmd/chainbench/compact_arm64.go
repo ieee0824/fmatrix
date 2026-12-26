@@ -72,6 +72,18 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 		return q
 	}
 	add("dense", dense(), nil)
+	if mode == "row-transfer" {
+		match, err := indexpanel.PackMatched(cols, m, k, d, indexpanel.MatchSingle)
+		add("match-one", match, err)
+		circ, err := indexpanel.PackCircle(cols, m, k, d, true)
+		add("circle", circ, err)
+		short, err := indexpanel.PackCircleTen(cols, m, k, d)
+		add("circle10", short, err)
+		for j, name := range []string{"wide", "vector", "integer"} {
+			add(name, short.Transfer(j+1), nil)
+		}
+		return nil
+	}
 	if mode == "row-eleven" || mode == "row-nested" || mode == "row-ten" || mode == "row-adjacent" || mode == "row-circle" || mode == "row-circle-ten" {
 		unrolled, err := indexpanel.DirectPositions16(cols, m, k, d)
 		add("direct16", unrolled, err)
