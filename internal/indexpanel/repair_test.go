@@ -172,7 +172,12 @@ func TestRepairRefusal(t *testing.T) {
 			t.Fatal("invalid data or budget", xs)
 		}
 	}
-	for _, o := range []RepairOptions{{}, {0, 1, 1, 0, false, false, false}, {6, 1, 1, 0, false, false, false}, {3, 3, 1, 0, false, false, false}, {3, 1, 1, -1, false, false, false}} {
+	for _, o := range []RepairOptions{
+		{}, {Windows: 1, RowsPerWindow: 1},
+		{Groups: 6, Windows: 1, RowsPerWindow: 1},
+		{Groups: 3, Windows: 3, RowsPerWindow: 1},
+		{Groups: 3, Windows: 1, RowsPerWindow: 1, MaxExceptions: -1},
+	} {
 		if _, got := TryRepairProjection([]byte{0, 1, 0, 1}, 2, 4, 2, o); got {
 			t.Fatal(o)
 		}
