@@ -48,4 +48,4 @@ class Horizon:
 
 
 MODES = {"row-adj-pack": Conversion(), "row-adj-short": Horizon((1, 4, 8, 12)),
-         "row-adj-long": Horizon((16, 24, 32, 64))}
+         "row-adj-gap": Horizon((2, 3, 5, 6, 7)), "row-adj-long": Horizon((16, 24, 32, 64))}
