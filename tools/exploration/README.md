@@ -21,3 +21,13 @@
 | 左4 Bの復元と右の部分和 | [4組の位置と距離の同時復元](rivals/codec/README.md) | [両端の部分和を合わせる](rivals/table/README.md) | [折返しの反例と補正](rivals/table/EXCHANGE.md)。左の復号表も含めて比較 |
 
 [比較計画](../../experiments/2026-12-26-rivals.md)。研究メモに挙げた代案全てを実時間測定したわけではない。部分和の事前計算そのものは既知の発想で、例えば [T-MAC の Algorithm 1](https://arxiv.org/pdf/2407.00088#page=5) は小区画で全符号パターンを事前に作る。[RegLUT](https://arxiv.org/abs/2612.08817) は三値の重みを扱うバッチ計算で、部分和をレジスタに保つコストに着目する。本実験では右が変わる度の構築、左のバイト数、読出し、行の復元を分けて比べている。上の構成を世界初と主張する調査ではない。
+
+## 第2段階で相手の条件を緩めた結果
+
+- 同じ右表7参照で、[任意ペアの下限11,244件](rivals/second/graph/NOTES.md)と、[区画間を型単位で選ぶ二重分割で11,977件が最小](rivals/second/build/README.md)を得た。後者で達成した構成を[実測](../../results/chain-row-split-native/README.md)した。任意ペアの場合に最適かは未確定。
+- [12小組での別の3項構成](rivals/second/one/CYCLES.md)は閉路21種類を調べた。[切替を伴う2モード](rivals/second/modes/TWO.md)と[3モード](rivals/second/modes/THREE.md)は、出力順を戻す情報も考慮する。表が1枚のときに必要な量と、複数の表で同時に必要な最大量は異なる。
+- [等間隔の基点から右の複数の番号を復元する](rivals/second/codec/README.md)案を[15方式の比較](../../experiments/2026-12-26-offsets.md)に採用した。[半分だけの表を使う案](rivals/second/table/README.md)は[補正項と符号の実装手順](rivals/second/table/IMPLEMENTATION.md)も用意した。件数の最適性を述べるのは個別の辞書制約下に限る。
+
+### 再検算の入口
+
+プロジェクト直下で `python3 -B tools/exploration/verify.py` を実行すると、各Python検算を別々のプロセスで順番に実行する。`--cpp` を付けるとC++17による順位の検算と閉路探索、`--all-rotations` では順位の検算を全128開始位置に広げる。コンパイラは `--compiler clang++` などで指定できる。全て実速度を測る作業から分離する。有限個の条件の検算と任意入力での証明の違いは各研究メモに記した。
