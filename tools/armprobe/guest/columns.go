@@ -1,4 +1,4 @@
-//go:build arm && armprobe && columns
+//go:build arm && armprobe && columns && !indexprobe
 
 package main
 
