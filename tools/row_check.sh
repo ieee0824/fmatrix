@@ -14,12 +14,15 @@ if [ "$#" -eq 1 ] && [ "$1" = --verify-inputs ]; then
     python3 -B tools/row_compromise.py --plans-only --check
     python3 -B tools/row_shared.py --check
     python3 -B tools/row_frontier.py --check
+    python3 -B tools/row_reconnect.py --plans-only --check
+    python3 -B tools/row_levels.py --plans-only --check
 elif [ "$#" -ne 0 ]; then
     printf 'usage: sh tools/row_check.sh [--verify-inputs]\n' >&2
     exit 2
 fi
 
 printf 'Checking the row-order guest records and L1 placement sweeps\n'
+python3 -B tools/row_evidence.py
 python3 -B tools/row_layout.py --check
 python3 -B tools/row_alignment.py --check
 python3 -B tools/row_alignment.py --matched --check
