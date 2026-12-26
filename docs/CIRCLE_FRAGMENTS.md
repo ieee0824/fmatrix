@@ -58,3 +58,13 @@ m 行、区間幅 s、残した区間数を Tₛ とし、距離57を使うと�
 | 4,093行 | 442 | 44 | 9.95% | 612 | −1,864 |
 
 [同じ区間数の記録](../results/row-order/groups/quota/circle/bands/fragments/splits.csv)でも、メモリを減らす選択が命令数を増やす場合がある。新しい入力にも適用するため、[ARMの命令数の予測式](../experiments/2026-12-26-fragment-counts.md)を別に記録し、[検算コード](../tools/row_fragment_counts.py)から容量、命令数、出力成分ごとの加算数を出すようにした。ARM用命令数はGo 1.27.5でビルドしたこのゲストの値。ここからは実機のクロック数、メモリ待ちやM2の時間は決まらない。
+
+## 4. 別の入力でも同じ式を使えるか
+
+19入力の計数とループから導いた式を、次の24入力の実行前に固定した。左が準備済みのとき、幅 s で右表の生成から出力までに使う命令は
+
+    44m + 906 + (8 + 30s/4)Tₛ + 484h.
+
+例えば新しい一様191行で s=4、T₄=501、h=0 なので28,348命令と予測した。QEMUの計数も28,348だった。元の19入力での114件に加え、[別の24入力の予測](../results/row-order/groups/quota/circle/bands/fragments/small/predicted.csv)と[実測の full 行](../results/row-order/groups/quota/circle/bands/fragments/small/armv6.csv)では、6方式×24件の144件全てが一致した。別のコンパイラや実装まで定数が同じだとはいえない。
+
+[小行列での実時間](../results/chain-row-grid-native/README.md)と[変換を含む実時間](../results/chain-row-part-series-native/README.md)は分けて測った。幅4で左の変換がすでに済んでいるかが重要になる。
