@@ -34,6 +34,42 @@ func bounded[T byte | int8 | int32 | uint32 | panel](t *testing.T, input []T) []
 	return out
 }
 
+func TestQuotaEndOfPage(t *testing.T) {
+	for _, m := range []int{1, 7, 32, 129, 513} {
+		cols := quotaColumns(m)
+		d, err := DirectPositions16(cols, m, 128, 16)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d.columns = bounded(t, d.columns)
+		b := bounded(t, make([]int8, 512))
+		for i := range b {
+			b[i] = int8(131*i + i/7)
+		}
+		want := bounded(t, make([]int32, 4*m))
+		if err := d.Mul4(want, b, nil); err != nil {
+			t.Fatal(err)
+		}
+		for _, pairs := range []int{5, 6} {
+			p, err := PackQuota(cols, m, 128, 16, pairs)
+			if err != nil {
+				t.Fatal(err)
+			}
+			p.words = bounded(t, p.words)
+			dst := bounded(t, make([]int32, 4*m))
+			w := bounded(t, make([]uint32, p.WorkLen4()))
+			if err := p.Mul4(dst, b, w); err != nil || !slices.Equal(dst, want) {
+				t.Fatal(m, pairs, err)
+			}
+			table := make([]uint32, len(w))
+			p.fill(table, b, false)
+			if !slices.Equal(w, table) {
+				t.Fatal("table mismatch", m, pairs)
+			}
+		}
+	}
+}
+
 func TestEndOfPage(t *testing.T) {
 	for _, k := range []int{1, 2, 3, 4, 5, 8, 15, 16, 17, 31, 32, 128, 255, 256} {
 		const m = 64

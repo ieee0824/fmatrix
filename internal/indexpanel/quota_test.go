@@ -1,3 +1,5 @@
+//go:build !armprobe || quotaprobe
+
 package indexpanel
 
 import (
