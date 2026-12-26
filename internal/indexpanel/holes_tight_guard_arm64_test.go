@@ -199,3 +199,29 @@ func checkAuxGuard(t *testing.T, p smallPlan17, h Holes, cols []byte) {
 		}
 	}
 }
+
+func TestJoinedHolesBoundary(t *testing.T) {
+	cols := allHoleSupports(22)
+	m := len(cols) / 16
+	for _, l := range []JoinLayout{Join8, Join16, JoinCompact, Join18, JoinExpanded} {
+		p, err := PackJoinedHoles(cols, m, 256, l)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.h.active = bounded(t, p.h.active)
+		p.h.recipes = bounded(t, p.h.recipes)
+		for n := 1; n <= 17; n++ {
+			t.Run("tail", func(t *testing.T) {
+				q := *p
+				q.h.m = n
+				q.h.data = bounded(t, p.h.data[:(n*l.width()+7)/8])
+				checkAuxGuard(t, &q, q.h, cols)
+			})
+		}
+		t.Run("all", func(t *testing.T) {
+			q := *p
+			q.h.data = bounded(t, p.h.data)
+			checkAuxGuard(t, &q, q.h, cols)
+		})
+	}
+}

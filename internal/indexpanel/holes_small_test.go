@@ -18,16 +18,25 @@ type smallPlan17 interface {
 
 func verifySmall17(t *testing.T, label string, p smallPlan17, h *Holes, cols []byte, extra, work int) {
 	t.Helper()
-	if h.m != 74613 || p.Bytes() != (17*h.m+7)/8+22+2*len(h.recipes)+extra || p.WorkLen4()*4 != work {
+	verifySmallWidth(t, label, p, h, cols, 17, extra, work)
+}
+
+func verifySmallWidth(t *testing.T, label string, p smallPlan17, h *Holes, cols []byte, width, extra, work int) {
+	t.Helper()
+	if h.m != 74613 || p.Bytes() != (width*h.m+7)/8+22+2*len(h.recipes)+extra || p.WorkLen4()*4 != work {
 		t.Fatal(label, h.m, p.Bytes(), p.WorkLen4())
 	}
 	var mapTo [256]uint32
 	for i, x := range h.active {
 		mapTo[x] = 1 << i
 	}
-	words := make([]bool, 1<<17)
+	words := make([]bool, 1<<width)
 	for i := range h.m {
-		enc := holeWord17(h.data, i)
+		enc := 0
+		for j := range width {
+			bit := i*width + j
+			enc |= int(h.data[bit>>3]>>(bit&7)&1) << j
+		}
 		if words[enc] {
 			t.Fatalf("%s: repeated word %d for row %d", label, enc, i)
 		}
