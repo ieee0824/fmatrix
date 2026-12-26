@@ -144,4 +144,6 @@ python3 -B tools/row_balance.py
 go test -count=1 -v ./internal/roworder -run 'TestARMBalanced|TestARMFourRowConflict'
 ```
 
-[90入力での検査とQEMUの結果](../results/row-order/balanced/README.md)では、選んだ順序が87入力で三つの最小値を同時に達成した。[実時間の比較](../results/chain-row-order-native/README.md)に使った方式 tuned は、この定理で必要な J 最小化をしていない。この証明は計測済みの倍率を変更しない。
+[90入力での検査とQEMUの結果](../results/row-order/balanced/README.md)では、選んだ順序が87入力で三つの最小値を同時に達成した。[最初の実時間の比較](../results/chain-row-order-native/README.md)に使った方式 tuned は、この定理で必要な J 最小化をしていない。[同じ場所で計画を入れ替える追試](../results/chain-row-shared-native/README.md)で両方式の実時間を測った。
+
+計画を作った後に[三つの下界と比較する手順](ROW_FRONTIER.md)と、[非巡回な割当てで J を厳密に解ける条件](ROW_ASSIGNMENT.md)もある。どちらも部分集合 DP を大きな成分全体に適用する必要がない。
