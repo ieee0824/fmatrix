@@ -108,35 +108,39 @@ func TestUnionVariable(t *testing.T) {
 
 // Exercise each possible table index for every native layout, including
 // the high bit of a full 32-bit mask. Complete each support to degree 16.
-func TestUnionAllTableIndices(t *testing.T) {
-	for _, n := range []int{28, 32} {
-		var cols []byte
-		for groups := 3; groups <= 5; groups++ {
-			at := 0
-			for j := range groups {
-				width := (n + j) / groups
-				for mask := range 1 << width {
-					rest := 16 - bits.OnesCount(uint(mask))
-					for i := range n {
-						if i >= at && i < at+width {
-							if mask>>(i-at)&1 == 0 {
-								continue
-							}
-						} else if rest > 0 {
-							rest--
-						} else {
+func allUnionIndices(t *testing.T, n int) []byte {
+	var cols []byte
+	for groups := 3; groups <= 5; groups++ {
+		at := 0
+		for j := range groups {
+			width := (n + j) / groups
+			for mask := range 1 << width {
+				rest := 16 - bits.OnesCount(uint(mask))
+				for i := range n {
+					if i >= at && i < at+width {
+						if mask>>(i-at)&1 == 0 {
 							continue
 						}
-						cols = append(cols, byte(i*4))
+					} else if rest > 0 {
+						rest--
+					} else {
+						continue
 					}
-					if rest != 0 {
-						t.Fatal("impossible degree")
-					}
+					cols = append(cols, byte(i*4))
 				}
-				at += width
+				if rest != 0 {
+					t.Fatal("impossible degree")
+				}
 			}
+			at += width
 		}
-		checkUnion(t, cols, 128, 16, n)
+	}
+	return cols
+}
+
+func TestUnionAllTableIndices(t *testing.T) {
+	for _, n := range []int{28, 32} {
+		checkUnion(t, allUnionIndices(t, n), 128, 16, n)
 	}
 }
 

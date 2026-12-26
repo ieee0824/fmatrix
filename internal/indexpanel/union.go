@@ -90,12 +90,12 @@ func (p *Union) Mul4(dst []int32, b []int8, w []uint32) error {
 	end := p.WorkLen4() - n
 	rhs := unionGather(p.positions, b, w[end:])
 	native := (n == 28 || n == 32) && quotaNative(rhs, w)
-	var widths [5]uint
+	var widths [5]int
 	var bases [5]int
 	at, base := 0, 0
 	for j := range g {
 		width := (n + j) / g
-		widths[j], bases[j] = uint(width), base
+		widths[j], bases[j] = width, base
 		ordinary(w[:end], rhs, base, at, width, native)
 		at += width
 		base += 1 << width
@@ -109,7 +109,12 @@ func (p *Union) Mul4(dst []int32, b []int8, w []uint32) error {
 		unionRows(&dst[0], &p.words[0], &w[0], len(p.words), id)
 		return nil
 	}
-	for i, word := range p.words {
+	unionGeneric(dst, p.words, w, g, &bases, &widths)
+	return nil
+}
+
+func unionGeneric(dst []int32, words, w []uint32, g int, bases, widths *[5]int) {
+	for i, word := range words {
 		var sum [4]int32
 		for j := range g {
 			v := bases[j] + int(word&((1<<widths[j])-1))
@@ -120,7 +125,6 @@ func (p *Union) Mul4(dst []int32, b []int8, w []uint32) error {
 		}
 		copy(dst[4*i:], sum[:])
 	}
-	return nil
 }
 
 // UnionDense isolates the effect of dropping all-zero columns while
