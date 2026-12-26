@@ -2,7 +2,6 @@
 from argparse import ArgumentParser
 from array import array
 from collections import defaultdict
-from math import floor
 from random import Random
 
 from armprobe.product_cases import Problem
@@ -16,7 +15,7 @@ import row_intervals
 import row_match
 from row_order import output
 import row_triples
-import scan_common
+import row_recovery
 
 ROOT = row_triples.ROOT.parent/"windows"
 SIZES = (64, 256, 1024, 4096, 16384, 65536)
@@ -134,33 +133,8 @@ class Pack:
 
 
 def recovery():
-    run = scan_common.folder("row-windows", True)
-    pack = scan_common.folder("row-window-pack", True)
-    require((run/"program.sha256").read_bytes() == (pack/"program.sha256").read_bytes(), "different executables")
-    def times(root, prefix):
-        data = {}
-        for i, folder in enumerate((root, root/"repeat"), 1):
-            for r in row_compact.read(folder/"timings.csv"):
-                data[r["case"], r["method"].removeprefix(prefix), i] = float(r["time_ns"])
-        return data
-    use, prepare = times(run, ""), times(pack, "setup-")
-    def decisions(root, prefix):
-        return {(r["case"], r["method"].removeprefix(prefix), r["reference"].removeprefix(prefix)): r["decision"]
-                for r in row_compact.read(root/"paired.csv")}
-    ud, pd = decisions(run, ""), decisions(pack, "setup-")
-    for name, r in archive().items():
-        for a in NEW:
-            for b in SETUP[:3]:
-                key = (name, a, b)
-                result = dict(suite=r["suite"], case=name, m=r["m"], method=a, reference=b,
-                              product=ud[key], conversion=pd[key])
-                for i in (1, 2):
-                    extra = prepare[name, a, i]-prepare[name, b, i]
-                    saving = use[name, b, i]-use[name, a, i]
-                    result[f"setup_extra_ns{i}"] = f"{extra:.3f}"
-                    result[f"saved_ns{i}"] = f"{saving:.3f}"
-                    result[f"strict_from{i}"] = max(1, floor(extra/saving)+1) if saving > 0 else ""
-                yield result
+    pairs = [(a, b) for a in NEW for b in SETUP[:3]]
+    return row_recovery.recovery("row-windows", "row-window-pack", archive(), pairs)
 
 
 if __name__ == "__main__":
