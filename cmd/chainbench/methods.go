@@ -120,6 +120,7 @@ var compactModes = []string{
 	"row-lookup-pack", "row-lookup-series", "row-holdout", "row-bands", "row-bands-pack",
 	"row-band-fast", "row-band-build", "row-adj-long", "row-fragments", "row-fragments-pack",
 	"row-grid", "row-part-series",
+	"row-intervals", "row-interval-grid", "row-interval-pack",
 }
 
 var contestModes = []string{

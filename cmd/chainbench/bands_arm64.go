@@ -75,13 +75,7 @@ func bandTrials(p *problem, dst []int32, cols []byte, dense func() method4.Plan,
 		}
 	}
 	if mode == "row-bands-pack" || mode == "row-band-build" || mode == "row-fragments-pack" {
-		for i := range specs {
-			s := &specs[i]
-			s.ready = s.build()
-			s.work = make([]uint32, s.ready.WorkLen4()+1)
-			s.estimate = m*16 + (128 << 10)
-		}
-		return setupSeriesTrials(p, dst, specs)
+		return setupBandTrials(p, dst, specs)
 	}
 	add("dense", dense(), nil)
 	dir, err := indexpanel.DirectPositions16(cols, m, k, 16)
@@ -90,6 +84,48 @@ func bandTrials(p *problem, dst []int32, cols []byte, dense func() method4.Plan,
 	add("local6", local, err)
 	add("circle2", original(), nil)
 	for _, s := range specs[1:] {
+		add(s.name, s.build(), nil)
+	}
+	return nil
+}
+
+func setupBandTrials(p *problem, dst []int32, specs []seriesPlan) []trial {
+	for i := range specs {
+		s := &specs[i]
+		s.ready = s.build()
+		s.work = make([]uint32, s.ready.WorkLen4()+1)
+		s.estimate = p.m*16 + (128 << 10)
+	}
+	return setupSeriesTrials(p, dst, specs)
+}
+
+func intervalTrials(p *problem, dst []int32, cols []byte, dense func() method4.Plan, add func(string, method4.Plan, error), mode string) []trial {
+	m, k := p.m, p.k
+	specs := []seriesPlan{{name: "part4", build: func() method4.Plan {
+		q, err := indexpanel.PackFragments(cols, m, k, 16, 4)
+		if err != nil {
+			panic(err)
+		}
+		return q
+	}}}
+	for i, label := range []string{"free4", "short4", "exact4"} {
+		specs = append(specs, seriesPlan{name: label, build: func() method4.Plan {
+			q, err := indexpanel.PackIntervals(cols, m, k, 16, indexpanel.IntervalMode(i))
+			if err != nil {
+				panic(err)
+			}
+			return q
+		}})
+	}
+	if mode == "row-interval-pack" {
+		return setupBandTrials(p, dst, specs)
+	}
+	add("dense", dense(), nil)
+	dir, err := indexpanel.DirectPositions16(cols, m, k, 16)
+	add("direct16", dir, err)
+	local, err := indexpanel.PackQuotaVector(cols, m, k, 16)
+	add("local6", local, err)
+	for _, s := range specs {
 		add(s.name, s.build(), nil)
 	}
 	return nil
