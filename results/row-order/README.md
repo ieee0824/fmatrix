@@ -1,5 +1,7 @@
 # 行ごとの差分を、元の並びに縛られずにたどる
 
+[研究全体のまとめ](../../experiments/2026-12-26-checkpoint.md) · [二値行列の列順を選ぶ実験](groups/README.md) · [3候補の辞書を使う実験](groups/match/README.md)
+
 2026年12月26日。[比較条件](../../experiments/2026-12-26-scan-order.md)・[行順の最適化](../../docs/ROW_ORDER.md)・[参照数の証明](../../docs/ROW_CERTIFICATES.md)・[命令数の式](../../docs/SCAN_DIRECTED.md)
 
 [入力別の一覧](overview.csv)では90入力を1行ずつ掲載している。参照数、計画と作業域のバイト数、QEMU の積全体と復元ループの命令数、L1 モデル、M2 の時間を同じ入力で読み比べられる。

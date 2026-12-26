@@ -142,3 +142,5 @@ N ≥ 1 とし、入力を (X¹⁵ Y¹⁵)ᴺ とする。最長法は幅16を�
 ```sh
 python3 tools/local_indices.py
 ```
+
+[区間を使う積の実装](INDEX_PANEL.md) · [区間の並べ替えの限界](COLUMN_LOWER.md) · [候補の重複を許す場合](MATCH_PRODUCT.md)
