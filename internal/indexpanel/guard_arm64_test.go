@@ -12,7 +12,7 @@ import (
 
 // Any read past the final table, selector or operand faults on the next
 // page. No Go pointers live inside these allocations.
-func bounded[T byte | int8 | uint16 | int32 | uint32 | panel](t *testing.T, input []T) []T {
+func bounded[T byte | int8 | uint16 | int16 | int32 | uint32 | panel](t *testing.T, input []T) []T {
 	t.Helper()
 	n := len(input) * int(unsafe.Sizeof(input[0]))
 	size := unix.Getpagesize()
