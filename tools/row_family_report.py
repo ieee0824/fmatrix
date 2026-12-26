@@ -11,6 +11,7 @@ from row_emit_stability import describe as stability
 import row_mobility
 import row_spans
 import row_states
+import row_lineage
 import scan_common
 
 STUDIES = {
@@ -20,6 +21,13 @@ STUDIES = {
     "spans": (row_spans, """orbit/ordorbit orbit/transfer runs/ordruns runs/transfer orbit/runs
         seenruns/observed groupruns/grouped trimruns/trimmed orbit/degree3 orbit/degree4
         orbit/degree5 orbit/vecbits orbit/slimdense orbit/trimmed orbit/grouped orbit/dense"""),
+    "lineage": (row_lineage, """short3/go3 go3/sparse3 short3/sparse3 short3/three prefix3/sparse3
+        parents3/prefix3 sweeps3/parents3 sweeps3/prefix3 small3/prefix3 small3/sparse3
+        smallfew/sparsefew shortfew/few bytesmall/bytes3 fastfew/bytesfew fastfew/panel-byte
+        bytesmall/panel-four fastfew/dense small3/three shortfew/sparsefew fastfew/bytes3
+        bytes3/panel-byte bytes3/sparse3 sparse3/three prune3/sweeps3 tight3/small3
+        tight3/prefix3 tight3/sparse3 tightfew/smallfew bytetight/bytes3 bytetight/bytesmall
+        bytetight/panel-byte tightfew/sparsefew"""),
     "states": (row_states, """sparse3/three sparse3/panel-four sparse3/panel-byte sparse3/dense
         sparse3/direct8 sparse3/ones-or-csr sparse3/csr sparse3/naturalappend three/natural3
         sparsefew/few sparsefew/sparse3 bytes3/sparse3 bytes3/panel-byte bytes3/dense bytesfew/sparsefew
@@ -30,7 +38,7 @@ STUDIES = {
 def strata(key, r):
     yield "all", "all"
     yield "rows", r["m"]
-    if key == "states":
+    if key in ("states", "lineage"):
         source, layout = r["suite"].split("-")
         yield "columns", layout
         yield "source", source
