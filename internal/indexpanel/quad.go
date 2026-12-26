@@ -1,4 +1,4 @@
-//go:build !armprobe || holesprobe || quickprobe
+//go:build !armprobe || holesprobe || quickprobe || statesprobe
 
 package indexpanel
 

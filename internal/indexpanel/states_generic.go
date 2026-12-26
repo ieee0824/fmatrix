@@ -1,4 +1,4 @@
-//go:build (!arm64 || purego) && !armprobe
+//go:build (!arm64 || purego) && (!armprobe || statesprobe)
 
 package indexpanel
 

@@ -62,6 +62,10 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     env = dict(os.environ, GOOS="linux", GOARCH="arm", GOARM="6", CGO_ENABLED="0",
                GOEXPERIMENT="noruntimefreegc,nosizespecializedmalloc")
     # GOOS selects an ELF toolchain, not an OS. Leave 4 KiB for the ELF header.
+    states = experiment == "states"
+    if states:
+        compact = True
+        experiment = None
     order = order or ten
     circle_ten = circle_ten or four
     if experiment:
@@ -83,6 +87,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",groupprobe"
     if compact:
         tags += ",colorprobe"
+    if states:
+        tags += ",statesprobe"
     if match:
         tags += ",matchprobe"
     if quota:
