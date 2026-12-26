@@ -1,0 +1,20 @@
+case,m,min_insns,min_total_B,min_median_read,direct_insns,fewest_insns,direct_read,no_more_insns_or_reads,also_no_more_bytes
+groups-256,256,direct16,direct16,direct16,18248,18248,153,,
+permuted-256,256,direct16,direct16,direct16,18248,18248,153,,
+random-256,256,direct16,direct16,direct16,18248,18248,153,,
+random-1024,1024,local6,direct16,direct16,72776,60269,542,,
+groups-4096,4096,radius,local6,direct16,290888,195646,2152,,
+permuted-4096,4096,local6,local6,direct16,290888,204653,2150,,
+random-4096,4096,local6,local6,direct16,290888,204653,2139,,
+random-16384,16384,part16,local6,direct16,1163336,754826,17047/2,,
+trapped-256,256,part4,part4,part4 direct16,18248,12474,147,part4,part4
+uniform2-257,257,direct16,direct16,direct16,18319,18319,155,,
+arc-257,257,part4,direct16,direct16,18319,17382,155,,
+arcperm-257,257,direct16,direct16,direct16,18319,18319,155,,
+forced-257,257,direct16,direct16,direct16,18319,18319,155,,
+tie57-257,257,radius,direct16,direct16,18319,13665,155,,
+uniform2-4093,4093,local6,local6,direct16,290675,204512,2141,,
+arc-4093,4093,radius,part4,direct16,290675,187770,2135,,
+arcperm-4093,4093,local6,local6,direct16,290675,204512,4279/2,,
+forced-4093,4093,local6,local6,direct16,290675,204512,2126,,
+tie57-4093,4093,radius,radius,radius,290675,182449,4275/2,local6 circle radius part4 part8 part16,local6 radius part4 part8 part16
