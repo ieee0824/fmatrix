@@ -26,7 +26,7 @@ def shape(method, specs):
 
 
 def evaluate(out, markers, jobs, reverse, *, names=NAMES, layout=shape, fixtures=compact.FIXTURES,
-             variant=None, lines=None):
+             variant=None, lines=None, every_access=False):
     body = bytearray(32)
     for key, items in jobs.items():
         data = bytearray((fixtures/(key+".pmm1")).read_bytes()[32:])
@@ -63,7 +63,7 @@ def evaluate(out, markers, jobs, reverse, *, names=NAMES, layout=shape, fixtures
     if variant is not None:
         mode += "-"+str(variant)
     counts = probe.boot(out, markers, mode, path, receive, timeout=900, shift=1 if reverse else 3,
-                        detail=True, lines=lines)
+                        detail=True, lines=lines, every_access=every_access)
     for r, stats in zip(measured.values(), counts[3:], strict=True):
         r.update(stats)
     print(mode, len(measured)//2, "plans and products checked", flush=True)

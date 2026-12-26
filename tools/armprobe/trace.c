@@ -17,6 +17,7 @@ static uint64_t begin_pc, end_pc, pause_pc, resume_pc;
 static FILE *output;
 static FILE *lines;
 static uint32_t prior_line;
+static bool every_access;
 
 // Optional trace for alternate set placements. Only the first touch in
 // a run of the same line can miss with write allocation. Keep its type.
@@ -149,7 +150,9 @@ static void memory(unsigned cpu, qemu_plugin_meminfo_t info, uint64_t addr, void
     }
     uint64_t misses = t.read_miss;
     for (uint32_t line = addr >> 5; line <= (addr + size - 1) >> 5; ++line) {
-        if (lines && line != prior_line) {
+        // Read-allocate-only replay needs the full sequence, including
+        // successive write misses to a line and store-to-load transitions.
+        if (lines && (every_access || line != prior_line)) {
             put_line(line | ((uint32_t)store << 31));
             prior_line = line;
         }
@@ -264,8 +267,9 @@ static void translate(struct qemu_plugin_tb *tb, void *data) {
 QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id,
                                             const qemu_info_t *info,
                                             int argc, char **argv) {
-    if (argc && !strncmp(argv[argc-1], "lines=", 6)) {
-        lines = fopen(argv[argc-1]+6, "wbx");
+    if (argc && (!strncmp(argv[argc-1], "lines=", 6) || !strncmp(argv[argc-1], "access=", 7))) {
+        every_access = !strncmp(argv[argc-1], "access=", 7);
+        lines = fopen(argv[argc-1]+(every_access ? 7 : 6), "wbx");
         if (!lines) return -1;
         --argc;
     }
