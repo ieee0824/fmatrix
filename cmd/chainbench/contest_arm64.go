@@ -51,6 +51,20 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 		}
 		trials = append(trials, trial{method: single.Method{Name: name, Run: run}, check: check, left: q.Bytes(), work: 4 * int64(words)})
 	}
+	if mode == "row-groups" {
+		for _, name := range []string{"dense", "ones-or-csr"} {
+			q, err := method4.Prepare(name, p.a, p.m, p.k)
+			add(name, q, err)
+		}
+		x, err := indexpanel.CompareColumns(p.a, p.m, p.k)
+		add("direct8", x.Direct, err)
+		add("panel-four", x.Plain4, nil)
+		add("panel-byte", x.Plain8, nil)
+		add("group-four", x.Group4, nil)
+		add("group-byte", x.Group8, nil)
+		add("smaller", x.Smaller, nil)
+		return trials
+	}
 	var parts []trial
 	names := method4.Names[:]
 	if mode == "row-public" {
