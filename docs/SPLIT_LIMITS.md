@@ -100,3 +100,13 @@ $$
 - 区画同士に辺を引くのは、一方に他方の3点以上とペアを持つ点が一つでもあるときとする。各辺が高々一つの単純閉路に属する[カクタスの場合](../tools/exploration/rivals/fifth/build/README.md)、下限は11,977件で、等号は既知の構成の列を並べ替えたものに限られる。辺がない区画同士にも各点が相手の2点までとペアを持てる。[一部の非カクタス](../tools/exploration/rivals/fifth/build/BRANCHES.md)でも11,976件以下を排除した。
 
 このように追加が少ない側と、接続先を減らせない側を別に調べている。任意の表で11,977件が最小かどうかは分かっていない。
+### 外部への接続が密な場合
+
+自分の区画以外に、ペアを作れない相手が1点以下の区画を二つ以上持つ点を K とする。区画 A に属する K の点数を j_A とする。これは調べたい表そのものに基づいて数える。
+
+[全区画14点以上の証明](../tools/exploration/rivals/fifth/graph/DENSE.md)の下限は11,977件だった。[別の担当が行先の重複を数え](../tools/exploration/rivals/fifth/graph/DENSE_REVIEW.md)、同じ条件なら11,987件に上げた。さらに、[12点以上でも11,989件](../tools/exploration/rivals/fifth/graph/DENSE12.md)となり、[構成側の再検討](../tools/exploration/rivals/fifth/build/REVIEW.md)で次の二つを得た。
+
+1. 全区画で j_A≥12 なら **11,991件以上**。
+2. Σ_A max(0,12−j_A)≤2 なら **11,977件以上**。例えば11点の区画が二つでも、残る四つで12点以上なら済む。
+
+既知の円を下回るには、12点までの不足が合計3点以上あることも必要になった。これらを一般下限の11,475件に加算することはできない。[最終段階の算術検算](../tools/exploration/rivals/fifth/build/check_review.py)では不足量の配分も照合する。
