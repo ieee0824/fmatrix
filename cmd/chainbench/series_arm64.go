@@ -71,6 +71,15 @@ func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 			specs = append(specs[2:], seriesPlan{name: "circle-go", build: func() method4.Plan { return must(indexpanel.PackCircle(cols, m, k, 16, false)) }, estimate: est})
 		}
 	}
+	if mode == "row-circle-ten-pack" {
+		lengths = []int{1}
+		est := m*16 + (128 << 10)
+		specs = []seriesPlan{
+			{name: "ten", build: func() method4.Plan { return must(indexpanel.PackTen(cols, m, k, 16)) }, estimate: est},
+			{name: "circle", build: func() method4.Plan { return must(indexpanel.PackCircle(cols, m, k, 16, true)) }, estimate: est},
+			{name: "circle-go", build: func() method4.Plan { return must(indexpanel.PackCircle(cols, m, k, 16, false)) }, estimate: est},
+			{name: "circle10", build: func() method4.Plan { return must(indexpanel.PackCircleTen(cols, m, k, 16)) }, estimate: est}}
+	}
 	if locality {
 		lengths = []int{1, 4, 8, 16, 24, 32}
 		// Keep the dense, direct and original quota controls.
@@ -120,7 +129,7 @@ func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 		}
 	}
 	var all []trial
-	if mode == "row-adj-pack" || mode == "row-circle-pack" {
+	if mode == "row-adj-pack" || mode == "row-circle-pack" || mode == "row-circle-ten-pack" {
 		return setupSeriesTrials(p, dst, specs)
 	}
 	if locality {

@@ -70,7 +70,7 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 	}
 	switch mode {
 	case "row-compact", "row-spread", "row-match", "row-quota", "row-series", "row-locality",
-		"row-eleven", "row-nested", "row-ten", "row-adjacent", "row-adj-short", "row-adj-gap", "row-adj-nine", "row-circle", "row-circle-pack", "row-circle-series", "row-adj-long", "row-adj-pack":
+		"row-eleven", "row-nested", "row-ten", "row-adjacent", "row-adj-short", "row-adj-gap", "row-adj-nine", "row-circle", "row-circle-pack", "row-circle-series", "row-circle-ten", "row-circle-ten-pack", "row-adj-long", "row-adj-pack":
 		extra := compactTrials(p, dst, add, mode)
 		return append(trials, extra...)
 	}

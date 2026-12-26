@@ -18,7 +18,7 @@ var rowPlans string
 func main() {
 	flag.StringVar(&rowPlans, "rowplans", "", "frozen row schedules for shared or public row comparisons")
 	input := flag.String("input", "", "single aligned PMM1 file")
-	mode := flag.String("mode", "fresh", "fresh, first, rotate, core, issue, confirm, zip, cells, pairs, octets, frames, base8, contest, scans, rebase, raw, joint, scale, cut, share, price, offers, bag, mixbag, guard, cursor, row-order, row-shared, row-public, row-groups, row-compact, row-spread, row-match, row-quota, row-series, row-locality, row-eleven, row-pack, row-24, row-nested, row-ten, row-adjacent, row-adj-pack, row-adj-short, row-adj-gap, row-adj-nine, row-adj-long, row-circle, row-circle-pack or row-circle-series")
+	mode := flag.String("mode", "fresh", "fresh, first, rotate, core, issue, confirm, zip, cells, pairs, octets, frames, base8, contest, scans, rebase, raw, joint, scale, cut, share, price, offers, bag, mixbag, guard, cursor, row-order, row-shared, row-public, row-groups, row-compact, row-spread, row-match, row-quota, row-series, row-locality, row-eleven, row-pack, row-24, row-nested, row-ten, row-adjacent, row-adj-pack, row-adj-short, row-adj-gap, row-adj-nine, row-adj-long, row-circle, row-circle-pack, row-circle-series, row-circle-ten or row-circle-ten-pack")
 	order := flag.Uint64("order", 1, "permutation seed")
 	pairs := flag.Int("pairs", 6, "forward/reverse pairs")
 	target := flag.Duration("target", 8*time.Millisecond, "batch target")

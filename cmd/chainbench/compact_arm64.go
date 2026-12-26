@@ -54,7 +54,7 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 		return q
 	}
 	switch mode {
-	case "row-series", "row-locality", "row-adj-short", "row-adj-gap", "row-adj-nine", "row-adj-long", "row-adj-pack", "row-circle-pack", "row-circle-series":
+	case "row-series", "row-locality", "row-adj-short", "row-adj-gap", "row-adj-nine", "row-adj-long", "row-adj-pack", "row-circle-pack", "row-circle-series", "row-circle-ten-pack":
 		return seriesTrials(p, dst, cols, dense, mode)
 	}
 	direct := func() method4.Plan {
@@ -72,13 +72,23 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 		return q
 	}
 	add("dense", dense(), nil)
-	if mode == "row-eleven" || mode == "row-nested" || mode == "row-ten" || mode == "row-adjacent" || mode == "row-circle" {
+	if mode == "row-eleven" || mode == "row-nested" || mode == "row-ten" || mode == "row-adjacent" || mode == "row-circle" || mode == "row-circle-ten" {
 		unrolled, err := indexpanel.DirectPositions16(cols, m, k, d)
 		add("direct16", unrolled, err)
 		match, err := indexpanel.PackMatched(cols, m, k, d, indexpanel.MatchSingle)
 		add("match-one", match, err)
 		local, err := indexpanel.PackQuotaVector(cols, m, k, d)
 		add("local6", local, err)
+		if mode == "row-circle-ten" {
+			ten, err := indexpanel.PackTen(cols, m, k, d)
+			add("ten", ten, err)
+			circ, err := indexpanel.PackCircle(cols, m, k, d, true)
+			add("circle", circ, err)
+			add("circle2", circ.Schedule(1), nil)
+			short, err := indexpanel.PackCircleTen(cols, m, k, d)
+			add("circle10", short, err)
+			return nil
+		}
 		if mode == "row-circle" {
 			adj, err := indexpanel.PackAdjacent(cols, m, k, d, true)
 			if err != nil {
