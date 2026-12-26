@@ -71,6 +71,9 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 		}
 		return q
 	}
+	if mode == "row-bands" || mode == "row-bands-pack" {
+		return bandTrials(p, dst, cols, dense, add, mode)
+	}
 	add("dense", dense(), nil)
 	if mode == "row-transfer" || mode == "row-dual" || mode == "row-quartet" {
 		match, err := indexpanel.PackMatched(cols, m, k, d, indexpanel.MatchSingle)

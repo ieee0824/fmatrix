@@ -116,6 +116,21 @@ def check_plans(refs, actual):
         require(plan == {name: expected[name] for name in NAMES}, f"{key}: {plan} vs {expected}")
 
 
+class Pack:
+    NAMES = tuple("setup-"+s for s in ("circle", *PLANS))
+    PAIRS = [("setup-"+name, "setup-"+ref) for i, name in enumerate(PLANS)
+             for ref in ("circle", *PLANS[:i])]
+
+    @staticmethod
+    def check_plans(refs, actual):
+        rows = ledger()
+        require(actual.keys() == refs.keys() and len(actual) == 15, "band setup roster")
+        for key, plan in actual.items():
+            expected = sizes(refs[key], rows[key])
+            require(plan == {name: expected[name.removeprefix("setup-")] for name in Pack.NAMES},
+                    key+": band setup")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
