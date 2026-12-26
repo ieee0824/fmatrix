@@ -37,26 +37,26 @@ def payload():
 
 def verify(rows):
     refs = controls.archive()
-    names = [f"{s}-{m}" for m in (256,4096) for s in controls.SUITES]
+    names = [f"{s}-{m}" for m in (256, 4096) for s in controls.SUITES]
     require([(r["case"], r["method"]) for r in rows] ==
             [(name, v) for name in names for v in controls.NAMES], "different ARM roster")
-    by_key = {(r["case"],r["method"]):r for r in rows}
+    by_key = {(r["case"], r["method"]):r for r in rows}
     for name in names:
         spec = refs[name]
         sizes = sizes_arm(spec)
         for method in controls.NAMES:
-            r = by_key[name,method]
-            require((int(r["left_B"]),int(r["work_B"])) == sizes[method]
+            r = by_key[name, method]
+            require((int(r["left_B"]), int(r["work_B"])) == sizes[method]
                     and int(r["total_B"]) == sum(sizes[method])
                     and int(r["dst_read_B"]) == 0 and int(r["dst_write_B"]) == 16*int(spec["m"]),
                     name+": operand sizes")
         selected = "direct8" if sum(sizes["direct8"]) < sum(sizes["group-four"]) else "group-four"
-        same = [("smaller",selected)]
+        same = [("smaller", selected)]
         if spec["apply"] == "0":
-            same.extend((("group-four","panel-four"),("group-byte","panel-byte")))
+            same.extend((("group-four", "panel-four"), ("group-byte", "panel-byte")))
         for x, y in same:
-            for field in ("insns","read_B","write_B","loads","stores"):
-                require(by_key[name,x][field] == by_key[name,y][field], name+": changed no-op")
+            for field in ("insns", "read_B", "write_B", "loads", "stores"):
+                require(by_key[name, x][field] == by_key[name, y][field], name+": changed no-op")
 
 
 def main():
