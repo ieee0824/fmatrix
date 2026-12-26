@@ -26,18 +26,27 @@ func windowTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 		{name: "radius", build: func() method4.Plan { return checked(indexpanel.PackRadiusVector(cols, m, k, 16)) }},
 		{name: "shape4", build: func() method4.Plan { return checked(indexpanel.PackShapes(cols, m, k, 16)) }},
 	}
+	stream := mode == "row-bitstream" || mode == "row-bitstream-pack"
 	pivot := mode == "row-pivot" || mode == "row-pivot-pack"
 	few := mode == "row-few" || mode == "row-few-pack"
-	if mode == "row-union" || mode == "row-union-pack" || few || pivot {
+	if mode == "row-union" || mode == "row-union-pack" || few || pivot || stream {
 		specs = selectPlans(specs, "shape4")
 		specs = append(specs, seriesPlan{name: "slimdense", build: func() method4.Plan { return checked(indexpanel.PackUnionDense(cols, m, k, 16)) }})
 		for i, name := range []string{"union3", "union4", "union5"} {
 			specs = append(specs, seriesPlan{name: name, build: func() method4.Plan { return checked(indexpanel.PackUnion(cols, m, k, 16, 3+i)) }})
 		}
-		if pivot {
+		if pivot || stream {
 			for i, name := range []string{"pivot3", "pivot4", "pivot5", "digits3", "digits4", "digits5", "half3", "half4", "half5"} {
 				specs = append(specs, seriesPlan{name: name, build: func() method4.Plan {
 					return checked(indexpanel.PackPivot(cols, m, k, 16, 3+i%3, indexpanel.PivotMode(i/3)))
+				}})
+			}
+		}
+		if stream {
+			specs = selectPlans(specs, "shape4", "slimdense", "pivot3", "pivot4", "pivot5")
+			for i, name := range []string{"word3", "word4", "word5", "bits3", "bits4", "bits5"} {
+				specs = append(specs, seriesPlan{name: name, build: func() method4.Plan {
+					return checked(indexpanel.PackMaskStream(cols, m, k, 16, 3+i%3, i >= 3))
 				}})
 			}
 		}
@@ -52,7 +61,7 @@ func windowTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 				specs = append(specs, seriesPlan{name: name, build: func() method4.Plan { return checked(indexpanel.PackFewPhases(cols, m, k, 16, 1+3*i)) }})
 			}
 		}
-		if mode == "row-union-pack" || mode == "row-few-pack" || mode == "row-pivot-pack" {
+		if mode == "row-union-pack" || mode == "row-few-pack" || mode == "row-pivot-pack" || mode == "row-bitstream-pack" {
 			return setupBandTrials(p, dst, specs)
 		}
 		add("dense", dense(), nil)

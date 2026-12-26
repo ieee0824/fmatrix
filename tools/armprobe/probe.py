@@ -65,7 +65,7 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     order = order or ten
     circle_ten = circle_ten or four
     if experiment:
-        if experiment not in ("shape", "triple", "window", "rival", "offset", "used", "phase", "union", "few", "pivot", "split"):
+        if experiment not in ("shape", "triple", "window", "rival", "offset", "used", "phase", "union", "few", "pivot", "maskstream", "split"):
             raise ValueError("unknown guest")
         intervals = True
     fragments = fragments or controls or intervals
@@ -109,26 +109,28 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",intervalprobe"
     if experiment:
         tags += ",experimentprobe,shapeprobe"
-        if experiment in ("triple", "window", "rival", "offset", "used", "phase", "union", "few", "pivot", "split"):
+        if experiment in ("triple", "window", "rival", "offset", "used", "phase", "union", "few", "pivot", "maskstream", "split"):
             tags += ",tripleprobe"
-        if experiment in ("window", "rival", "offset", "used", "phase", "union", "few", "pivot"):
+        if experiment in ("window", "rival", "offset", "used", "phase", "union", "few", "pivot", "maskstream"):
             tags += ",windowprobe"
         if experiment == "split":
             tags += ",splitprobe"
-        if experiment in ("rival", "offset", "used", "phase", "union", "few", "pivot"):
+        if experiment in ("rival", "offset", "used", "phase", "union", "few", "pivot", "maskstream"):
             tags += ",rivalprobe"
-        if experiment in ("offset", "used", "phase", "union", "few", "pivot"):
+        if experiment in ("offset", "used", "phase", "union", "few", "pivot", "maskstream"):
             tags += ",offsetprobe"
-        if experiment in ("used", "phase", "union", "few", "pivot"):
+        if experiment in ("used", "phase", "union", "few", "pivot", "maskstream"):
             tags += ",usedprobe"
-        if experiment in ("phase", "union", "few", "pivot"):
+        if experiment in ("phase", "union", "few", "pivot", "maskstream"):
             tags += ",phaseprobe"
-        if experiment in ("union", "few", "pivot"):
+        if experiment in ("union", "few", "pivot", "maskstream"):
             tags += ",unionprobe"
         if experiment == "few":
             tags += ",fewprobe"
-        if experiment == "pivot":
+        if experiment in ("pivot", "maskstream"):
             tags += ",pivotprobe"
+        if experiment == "maskstream":
+            tags += ",maskstreamprobe"
     if bands:
         tags += ",bandprobe"
     if four:
