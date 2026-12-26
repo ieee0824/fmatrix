@@ -72,13 +72,19 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 		return q
 	}
 	add("dense", dense(), nil)
-	if mode == "row-transfer" {
+	if mode == "row-transfer" || mode == "row-dual" {
 		match, err := indexpanel.PackMatched(cols, m, k, d, indexpanel.MatchSingle)
 		add("match-one", match, err)
 		circ, err := indexpanel.PackCircle(cols, m, k, d, true)
 		add("circle", circ, err)
 		short, err := indexpanel.PackCircleTen(cols, m, k, d)
 		add("circle10", short, err)
+		if mode == "row-dual" {
+			add("vector", short.Transfer(2), nil)
+			add("dual", short.Transfer(4), nil)
+			add("dual-alt", short.Transfer(5), nil)
+			return nil
+		}
 		for j, name := range []string{"wide", "vector", "integer"} {
 			add(name, short.Transfer(j+1), nil)
 		}
