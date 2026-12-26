@@ -24,6 +24,12 @@ func codeExpandAsm(out *uint32, b *int8)
 func codeTriplesAsm(out *uint32, b *int8, n int)
 
 //go:noescape
+func codeNearTriplesAsm(out *uint32, b *int8, n int)
+
+//go:noescape
+func codeNearAsm(dst *int32, rows *byte, work *uint32, count int, masks *uint64, prefix *byte)
+
+//go:noescape
 func codeRawAsm(dst *int32, rows *byte, work *uint32, count int, corner *uint16)
 
 //go:noescape
@@ -50,8 +56,15 @@ func codeDirectNative(dst []int32, b []int8, w []uint32, rows []byte, mode CodeM
 	return true
 }
 
-func codeBuildNative(w []uint32, b []int8, linear bool) bool {
-	if linear {
+func codeBuildNative(w []uint32, b []int8, mode CodeMode) bool {
+	if mode == Code16Near {
+		codeNearTriplesAsm(&w[0], &b[24], 40)
+		codeTriplesAsm(&w[480], &b[0], 1)
+		codeNearTriplesAsm(&w[500], &b[12], 1)
+		codeNearFinish(w, b)
+		return true
+	}
+	if mode == Code16Linear {
 		return false
 	}
 	codeTriplesAsm(&w[0], &b[24], 40)
@@ -68,6 +81,8 @@ func codeScanNative(dst []int32, w []uint32, rows []byte, mode CodeMode) int {
 		codeRawAsm(&dst[0], &rows[0], &w[0], m, &codeAddresses[0])
 	case Code16Linear:
 		codeLinearAsm(&dst[0], &rows[0], &w[0], m, &codeAddresses[0])
+	case Code16Near:
+		codeNearAsm(&dst[0], &rows[0], &w[0], m, &codeNearMasks[0], &codeNearPrefix[0])
 	case Code16Side:
 		codeOrderAsm(&dst[0], &rows[0], &w[0], m)
 	case Code17, Code18, Code24:
@@ -83,4 +98,17 @@ func codeScanNative(dst []int32, w []uint32, rows []byte, mode CodeMode) int {
 		return 0
 	}
 	return m
+}
+
+//go:noescape
+func codeSlotsAsm(dst *int32, rows *byte, work *uint32, m, d int)
+
+func codeSlotsNative(dst []int32, b []int8, w []uint32, rows []byte, d int) bool {
+	if d == 5 {
+		return codeDirectNative(dst, b, w, rows, CodeWide)
+	}
+	codeExpandAsm(&w[0], &b[0])
+	w[256], w[257] = 0, 0
+	codeSlotsAsm(&dst[0], &rows[0], &w[0], len(dst)/4, d)
+	return true
 }

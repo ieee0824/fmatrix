@@ -220,3 +220,171 @@ bytes:
 	STORE
 	BNE bytes
 	RET
+
+TEXT ·codeNearTriplesAsm(SB),NOSPLIT,$0-24
+	MOVD out+0(FP),R0
+	MOVD b+8(FP),R1
+	MOVD n+16(FP),R2
+triple:
+	FMOVS 0(R1),F0
+	FMOVS 4(R1),F1
+	FMOVS 8(R1),F2
+	VSXTL V0.B8,V0.H8
+	VSXTL V1.B8,V1.H8
+	VSXTL V2.B8,V2.H8
+	VADD V1.H4,V2.H4,V3.H4
+	VADD V0.H4,V2.H4,V4.H4
+	VADD V0.H4,V1.H4,V5.H4
+	FSTPD (F0,F5),0(R0)
+	FSTPD (F4,F2),16(R0)
+	FSTPD (F1,F3),32(R0)
+	ADD $12,R1
+	ADD $48,R0
+	SUBS $1,R2
+	BNE triple
+	RET
+
+// If |a-b|>4, a single comparison sends the pair directly to two
+// table reads. Only close pairs in the last 16x16 square need a rank.
+TEXT ·codeNearAsm(SB),NOSPLIT,$0-48
+	MOVD dst+0(FP),R0
+	MOVD rows+8(FP),R1
+	MOVD work+16(FP),R2
+	MOVD count+24(FP),R3
+	MOVD masks+32(FP),R4
+	MOVD prefix+40(FP),R15
+	MOVD $171,R10
+	ADD $2048,R2,R16
+	MOVD 8(R16),R13
+	MOVD 16(R16),R14
+nearloop:
+	MOVBU 0(R1),R5
+	MOVBU 1(R1),R6
+	ADD $2,R1
+	SUBS R6,R5,R7
+	CSEL GT,R13,ZR,R9
+	ADD $4,R7
+	CMP $8,R7
+	BLS nearby
+nearsum:
+	PAIRSUM
+	STORE
+	BNE nearloop
+	RET
+nearby:
+	AND R5,R6,R7
+	CMP $240,R7
+	BHS aux
+	MUL R5,R10,R7
+	LSR $10,R7,R7
+	SUB R7<<2,R6,R8
+	SUB R7<<1,R8,R8
+	CMP $6,R8
+	ADD $250,R8,R8
+	CSEL LO,R8,R6,R6
+	CSEL LO,R14,R9,R9
+	B nearsum
+aux:
+	AND $15,R5,R7
+	AND $15,R6,R8
+	ORR R7<<4,R8,R7
+	LSR $6,R7,R8
+	MOVD (R4)(R8<<3),R11
+	MOVD $1,R12
+	LSL R7,R12,R12
+	TST R12,R11
+	BEQ nearsum
+	SUB $1,R12
+	AND R12,R11,R11
+	FMOVD R11,F5
+	VCNT V5.B8,V5.B8
+	VADDV V5.B8,V5
+	FMOVD F5,R11
+	MOVBU (R15)(R8),R12
+	ADD R12,R11
+	CMP $80,R11
+	BHS last
+	AND $1,R11,R7
+	ADD R11<<1,R11,R5
+	ADD R7<<1,R5
+	ADD R7<<2,R7,R7
+	MOVD $255,R6
+	SUB R7,R6
+	MOVD R14,R9
+	B nearsum
+last:
+	CMP $102,R11
+	BEQ onlyz
+	AND $1,R11,R7
+	ADD $2,R7
+	MOVD (R16)(R7<<3),R9
+	SUB $80,R11,R5
+	LSR $1,R5,R5
+	CMP $7,R5
+	ADD $1,R5,R8
+	CSEL HS,R8,R5,R5
+	MOVD $248,R6
+	B nearsum
+onlyz:
+	MOVD $247,R5
+	MOVD $247,R6
+	MOVD R13,R9
+	B nearsum
+
+TEXT ·codeSlotsAsm(SB),NOSPLIT,$0-40
+	MOVD dst+0(FP),R0
+	MOVD rows+8(FP),R1
+	MOVD work+16(FP),R2
+	MOVD m+24(FP),R3
+	MOVD d+32(FP),R4
+	CMP $1,R4
+	BEQ slot1
+	CMP $2,R4
+	BEQ slot2
+	CMP $3,R4
+	BEQ slot3
+slot4:
+	MOVBU 0(R1),R5
+	MOVBU 1(R1),R6
+	MOVBU 2(R1),R7
+	MOVBU 3(R1),R8
+	ADD $4,R1
+	FMOVD (R2)(R5<<3),F0
+	FMOVD (R2)(R6<<3),F1
+	FMOVD (R2)(R7<<3),F2
+	FMOVD (R2)(R8<<3),F3
+	VADD V1.H4,V0.H4,V0.H4
+	VADD V3.H4,V2.H4,V2.H4
+	VADD V2.H4,V0.H4,V0.H4
+	STORE
+	BNE slot4
+	RET
+slot3:
+	MOVBU 0(R1),R5
+	MOVBU 1(R1),R6
+	MOVBU 2(R1),R7
+	ADD $3,R1
+	FMOVD (R2)(R5<<3),F0
+	FMOVD (R2)(R6<<3),F1
+	FMOVD (R2)(R7<<3),F2
+	VADD V1.H4,V0.H4,V0.H4
+	VADD V2.H4,V0.H4,V0.H4
+	STORE
+	BNE slot3
+	RET
+slot2:
+	MOVBU 0(R1),R5
+	MOVBU 1(R1),R6
+	ADD $2,R1
+	FMOVD (R2)(R5<<3),F0
+	FMOVD (R2)(R6<<3),F1
+	VADD V1.H4,V0.H4,V0.H4
+	STORE
+	BNE slot2
+	RET
+slot1:
+	MOVBU.P 1(R1),R5
+	FMOVD (R2)(R5<<3),F0
+	STORE
+	BNE slot1
+	RET

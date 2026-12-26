@@ -17,6 +17,7 @@ const (
 	Code16Go                     // exact two-byte inverse, Go scan
 	Code16                       // exact two-byte inverse, native scan
 	Code16Linear                 // packed polynomial in general-purpose registers
+	Code16Near                   // only neighboring codes need special handling
 	Code16Side                   // plain ordered pairs, fix X (or the single Z) separately
 	Code17                       // encode X by operand order, append one bit per row for Z
 	Code18                       // explicit two-bit bias
@@ -118,6 +119,8 @@ func PackCode16(a []int8, m, k int, mode CodeMode, maxPatches int) (*CodePlan, e
 		}
 		x, y, bias := codeDecode(v)
 		switch mode {
+		case Code16Near:
+			x, y = codeNearEncode(x, y, bias)
 		case Code16Side:
 			x, y = min(x, y), max(x, y)
 			if bias&1 != 0 {
@@ -206,6 +209,8 @@ func codeScanGo(dst []int32, w []uint32, rows []byte, mode CodeMode, start int) 
 	for i := start; i < m; i++ {
 		a, b, d := int(rows[2*i]), int(rows[2*i+1]), 0
 		switch mode {
+		case Code16Near:
+			a, b, d = codeNearDecode(a, b)
 		case Code16Side:
 			if a > b {
 				d = 1
@@ -269,8 +274,11 @@ func (p *CodePlan) Mul4(dst []int32, b []int8, w []uint32) error {
 	fix := len(p.data) - 9*bad
 	first := fix - 4*count
 	rows := p.data[9:first]
-	if mode == Code16Go || !codeBuildNative(w, b, mode == Code16Linear) {
+	if mode == Code16Go || !codeBuildNative(w, b, mode) {
 		codeBuildGo(w, b, mode == Code16Linear)
+		if mode == Code16Near {
+			codeReorderGo(w)
+		}
 	}
 	start := 0
 	if mode != Code16Go {

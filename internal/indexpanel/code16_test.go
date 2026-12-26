@@ -248,3 +248,92 @@ func TestCode16Reject(t *testing.T) {
 		t.Fatal("input modified")
 	}
 }
+
+func TestCode16Near(t *testing.T) {
+	var seen [65536]bool
+	direct, far := 0, 0
+	var back [256]int
+	for j := range 256 {
+		back[codePhysical(j)] = j
+	}
+	for v := range 65536 {
+		x, y, bias := codeDecode(uint16(v))
+		i, j := codeNearEncode(x, y, bias)
+		if i < 0 || j < 0 || i > 255 || j > 255 || seen[i|j<<8] {
+			t.Fatal(v, i, j)
+		}
+		seen[i|j<<8] = true
+		a, b, d := codeNearDecode(i, j)
+		if a == i && b == j && ((i > j && d == 1) || (i <= j && d == 0)) {
+			direct++
+		} else if i-j > 4 || j-i > 4 {
+			t.Fatal("remote special code", v)
+		}
+		if i-j > 4 || j-i > 4 {
+			far++
+		}
+		a, b = back[a], back[b]
+		// The two blade exchanges still encode the same three columns.
+		if a > b {
+			a, b = b, a
+		}
+		if a == 241 && b == 254 {
+			a, b = 245, 253
+		}
+		if a == 248 && b == 255 {
+			a, b = 252, 253
+		}
+		if d != bias || a != min(x, y) || b != max(x, y) {
+			t.Fatalf("code=%x new=%x %d+%d+%d want %d+%d+%d", v, j<<8|i, a, b, d, x, y, bias)
+		}
+	}
+	if direct != 64073 || far != 63252 {
+		t.Fatal(direct, far)
+	}
+}
+
+func TestCode16Slots(t *testing.T) {
+	b := make([]int8, 512)
+	for i := range b {
+		b[i] = int8(i*151 - 128)
+	}
+	for d := 0; d <= 5; d++ {
+		for _, m := range []int{1, 3, 7, 25, 256} {
+			a := make([]int8, 128*m)
+			want := make([]int32, 4*m)
+			for i := range m {
+				for j := 0; j < d-i%(d+1); j++ {
+					v := (i + 127 - j*5) % 128
+					a[128*i+v] = 1
+					for c := range 4 {
+						want[4*i+c] += int32(b[4*v+c])
+					}
+				}
+			}
+			p, err := PackCodeSlots(a, m, 128)
+			if err != nil || p.Bytes() != 1+d*m || int(p.data[0]) != d {
+				t.Fatal(m, d, err)
+			}
+			w := make([]uint32, p.WorkLen4())
+			out := make([]int32, len(want))
+			if p.Mul4(out, b, w) != nil || !slices.Equal(out, want) {
+				t.Fatal("slots", d, m)
+			}
+			if p.Mul4(out[1:], b, w) != ErrShape || p.Mul4(out, b[1:], w) != ErrShape ||
+				len(w) > 0 && p.Mul4(out, b, w[1:]) != ErrShape {
+				t.Fatal("lengths")
+			}
+		}
+	}
+	a := make([]int8, 128)
+	for j := range 6 {
+		a[j] = 1
+	}
+	if _, err := PackCodeSlots(a, 1, 128); err != ErrShape {
+		t.Fatal("long")
+	}
+	a[0] = -1
+	if _, err := PackCodeSlots(a, 1, 128); err != ErrShape {
+		t.Fatal("signed")
+	}
+}
