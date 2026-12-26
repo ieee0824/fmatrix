@@ -13,9 +13,11 @@ import row_spans
 import row_states
 import row_lineage
 import row_joint
+import row_code16
 import scan_common
 
 STUDIES = {
+    "code16": (row_code16, row_code16.PRIMARY),
     "mobility": (row_mobility, """transfer/nomove trimmed/transfer trimmed/grouped grouped/observed
         trimmed/vecbits trimmed/degree3 trimmed/degree4 observed/degree3 trimmed/dense
         grouped/degree3 grouped/degree4 grouped/degree5 trimmed/slimdense"""),
@@ -43,6 +45,16 @@ STUDIES = {
 def strata(key, r):
     yield "all", "all"
     yield "rows", r["m"]
+    if key == "code16":
+        yield "style", r["suite"]
+        m, p, f = int(r["m"]), int(r["patches"]), int(r["fixups"])
+        route = "fallback" if p > m//4 else "patched" if p else "exact"
+        yield "route", route
+        yield "rows-route", r["m"]+"-"+route
+        yield "degree", r["degree"]
+        if route != "fallback":
+            yield "fixups", "none" if not f else "few" if f*16 <= m else "many"
+        return
     if key == "joint":
         yield "family", r["family"]
         yield "style", r["style"]

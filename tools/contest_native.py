@@ -56,6 +56,7 @@ import row_rounded
 import row_projection
 import row_holes
 import row_verified
+import row_code16
 import row_joint
 import row_lineage
 import row_states
@@ -135,6 +136,7 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-projection": 214748397201, "row-projection-pack": 214748397601,
                        "row-holes": 214748398001, "row-holes-pack": 214748398401,
                        "row-verified": 214748398801, "row-verified-pack": 214748399201,
+                       "row-code16": 214748407601, "row-code16-pack": 214748408001,
                        "row-joint": 214748406801, "row-joint-pack": 214748407201,
                        "row-lineage": 214748406001, "row-lineage-pack": 214748406401,
                        "row-states": 214748405201, "row-states-pack": 214748405601,
@@ -169,6 +171,7 @@ ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-
               "row-projection": row_projection, "row-projection-pack": row_projection.Pack(),
               "row-holes": row_holes, "row-holes-pack": row_holes.Pack(),
               "row-verified": row_verified, "row-verified-pack": row_verified.Pack(),
+              "row-code16": row_code16, "row-code16-pack": row_code16.Pack(),
               "row-joint": row_joint, "row-joint-pack": row_joint.Pack(),
               "row-lineage": row_lineage, "row-lineage-pack": row_lineage.Pack(),
               "row-states": row_states, "row-states-pack": row_states.Pack(),
@@ -202,6 +205,7 @@ ROW_COHORT = {**dict.fromkeys(HOLDOUT, "all15"), "row-quartet": "all15",
               "row-projection": "all35", "row-projection-pack": "all35",
               "row-holes": "all21", "row-holes-pack": "all21",
               "row-verified": "all35", "row-verified-pack": "all35",
+              "row-code16": "all14", "row-code16-pack": "all14",
               "row-joint": "all16", "row-joint-pack": "all16",
               "row-lineage": "all24", "row-lineage-pack": "all24",
               "row-states": "all14", "row-states-pack": "all14",
@@ -291,6 +295,8 @@ def comparisons(mode, native=True):
 
 
 def archive(mode, write=False):
+    if mode in ("row-code16", "row-code16-pack"):
+        return row_code16.archive(write)
     if mode in ("row-joint", "row-joint-pack"):
         return row_joint.archive(write)
     if mode in ("row-lineage", "row-lineage-pack"):
@@ -514,6 +520,8 @@ def validate(job, rows, r, plans=None, mode="contest"):
             "row-phase-pack", "row-union-pack", "row-few-pack", "row-pivot-pack", "row-bitstream-pack", "row-rounded-pack", "row-projection-pack", "row-holes-pack", "row-verified-pack") else 0
         if mode == "row-verified-pack":
             cap = row_verified.cap(row["method"], r)
+        if mode == "row-code16-pack":
+            cap = row_code16.cap(row["method"], r)
         if mode == "row-joint-pack":
             cap = row_joint.cap(row["method"], r)
         if mode == "row-lineage-pack":
