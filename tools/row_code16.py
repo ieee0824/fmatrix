@@ -90,7 +90,7 @@ def sample(m, style, seed):
     if style == "ordered":
         pos = {v: i for i, v in enumerate(source)}
         rows.sort(key=pos.get)
-    if style in ("noise64", "noise8", "random"):
+    if style.startswith("noise") or style == "random":
         rng = Random(201*seed)
         replace = range(m)
         if style != "random":
@@ -114,6 +114,10 @@ def sample(m, style, seed):
 
 def data(name, m, style, seed):
     rows, perm = sample(m, style, seed)
+    return materialize(name, m, style, seed, rows, perm)
+
+
+def materialize(name, m, style, seed, rows, perm):
     _, full, side, far = domain()
     left = bytearray(128*m)
     for i, v in enumerate(rows):
@@ -126,7 +130,7 @@ def data(name, m, style, seed):
     raw, inputs, answer = row_groups.raw_input(Problem(name, m, 128, 4, bytes(left), b))
     hist = Counter(map(int.bit_count, rows))
     patches = sum(v not in full for v in rows)
-    if style in ("noise8", "noise64"):
+    if style.startswith("noise"):
         require(patches == m//int(style[5:]), "incorrect noise rate")
     flags = sum(v in side for v in rows)
     fast = sum(v in far for v in rows)

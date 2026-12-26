@@ -81,6 +81,10 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 		extra := code16Trials(p, dst, add, mode == "row-code16-pack")
 		return append(trials, extra...)
 	}
+	if mode == "row-suffix" || mode == "row-suffix-pack" {
+		extra := suffixTrials(p, dst, add, mode == "row-suffix-pack")
+		return append(trials, extra...)
+	}
 	if slices.Contains(compactModes, mode) {
 		extra := compactTrials(p, dst, add, mode)
 		return append(trials, extra...)
