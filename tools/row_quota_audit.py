@@ -21,14 +21,14 @@ REPLICATED = {"locality", "nested", "quartet", "fragments", "aligned"}
 EARLY = frozenset(MODES[:7])
 
 
-def audit(binaries=None):
+def audit(binaries=None, *, modes=MODES, replicated=REPLICATED):
     records = []
     fingerprints = {}
-    for label in MODES:
+    for label in modes:
         mode = "row-"+label
         folder = scan_common.folder(mode, True)
         print("checking", mode, flush=True)
-        for index in range(1+int(label in REPLICATED)):
+        for index in range(1+int(label in replicated)):
             pair = folder if not index else folder/"replication"
             for name, data in row_repeat.compare(pair, pair/"repeat", mode).items():
                 require((pair/name).read_text() == data, "different "+mode+"/"+name)
@@ -54,7 +54,7 @@ def audit(binaries=None):
                             mode+": launch time")
                 records.append(dict(study=mode, run=1+index*2+repeat, pair_start_load1=load,
                                     **{k: v for k, v in r.items() if k != "study"}, program_sha256=digest))
-        if label in REPLICATED:
+        if label in replicated:
             details, totals = row_four.audit(folder, mode)
             row_order.output(folder/"four.csv", details, True)
             row_order.output(folder/"four-summary.csv", totals, True)
