@@ -19,6 +19,7 @@ import row_shapes
 import row_triples
 import row_windows
 import row_rivals
+import row_offsets
 import row_split
 import row_compact
 import row_compact_arm
@@ -48,6 +49,8 @@ METRICS = ("read", "write", "work")
 
 def shape(method, items):
     m = int(items[1]["m"])
+    if method in row_offsets.NEW:
+        return (*row_offsets.costs(items[1])[method], 0, 0, 0)
     if method in row_rivals.NEW:
         return (*row_rivals.costs(items[1])[method], 0, 0, 0)
     if "long_pairs" in items[1] and method in ("radius", "shape4", *row_windows.NEW):
@@ -114,7 +117,8 @@ def measure(jobs, names):
                                circle_ten="circle10" in names, four="quartet" in names, bands="cover" in names,
                                fragments="part4" in names, controls=names == CONTROLS, intervals=names == INTERVALS,
                                experiment={SHAPES: "shape", TRIPLES: "triple", row_windows.ARM: "window",
-                                           row_rivals.ARM: "rival", row_split.ARM: "split"}.get(names))
+                                           row_rivals.ARM: "rival", row_split.ARM: "split",
+                                           row_offsets.ARM: "offset"}.get(names))
     exe = out/"readcache"
     subprocess.run(["go", "build", "-o", exe, "./cmd/readcache"], cwd=probe.ROOT, check=True)
     counts, full, samples = {}, {}, []
@@ -131,16 +135,19 @@ def measure(jobs, names):
             require(fixed("quota6") == fixed("local6"), "not the same addresses")
         def pair_loads(m):
             return array("I", (x for x in full[m][name] if 0x0e000000//32 <= x < 0x10000000//32))
-        if names == row_rivals.ARM:
+        if names in (row_rivals.ARM, row_offsets.ARM):
             scans = {}
             for method in names[:-2]:
-                before, q = row_rivals.guest_reads(method)
+                before, q = row_offsets.guest_reads(method)
                 lines = pair_loads(method)
                 expected = 2*before+q*int(jobs[name][1]["m"])
                 require(len(lines) == expected, f"{name} {method}: {len(lines)} vs {expected} work accesses")
                 scans[method] = lines[2*before:]
-            require(scans["win4"] == scans["zip4"] == scans["carry4"], "hole scan changed")
-            require(scans["win6"] == scans["win8"], "window scan changed")
+            if names == row_rivals.ARM:
+                require(scans["win4"] == scans["zip4"] == scans["carry4"], "hole scan changed")
+                require(scans["win6"] == scans["win8"], "window scan changed")
+            else:
+                require(pair_loads("rank5") == pair_loads("rank5pad"), "padded table reads changed")
             for i in range(0, len(scans["fold4"]), 4):
                 require(sorted(scans["fold4"][i:i+4]) == sorted(scans["rank6"][i:i+4]), "fold lines changed")
             continue
@@ -260,6 +267,8 @@ def reports(jobs, counts, rows, names):
         comparisons = [(a, "circle" if b == "circle2" else b) for a, b in row_split.PAIRS]
     if names == row_rivals.ARM:
         comparisons = row_rivals.PAIRS
+    if names == row_offsets.ARM:
+        comparisons = row_offsets.PAIRS
     if names == row_windows.ARM:
         comparisons = [(a, b) for i, a in enumerate(names) if a in row_windows.NEW
                        for b in (*names[:i], "direct16", "dense")]
@@ -283,8 +292,8 @@ def reports(jobs, counts, rows, names):
             scan_size = 48
             if method in row_split.NEW:
                 extra, scan_size = 8*row_split.components(method)[1], 56
-            if method in row_rivals.NEW:
-                before, q = row_rivals.guest_reads(method)
+            if method in (*row_rivals.NEW, *row_offsets.NEW):
+                before, q = row_offsets.guest_reads(method)
                 extra, scan_size = 8*before, 8*q
             require(tuple(int(r[k]) for k in ("left_B", "work_B", "dst_read_B", "dst_write_B",
                                                 "work_read_B")) == (left, work, 0, 16*m,
@@ -336,6 +345,7 @@ def main():
     variant.add_argument("--triples", action="store_true",
                          help="local triples, seven and eight loads, on --fragments")
     group = ap.add_mutually_exclusive_group()
+    group.add_argument("--offsets", action="store_true", help="fixed block strides and five-byte direct ranks")
     group.add_argument("--rivals", action="store_true", help="folded subsets and fixed-field window codes")
     group.add_argument("--windows", action="store_true", help="local circular supports with window subtraction")
     group.add_argument("--small", action="store_true", help="24 new small inputs and all start widths")
@@ -349,7 +359,9 @@ def main():
     group.add_argument("--ten", action="store_true", help="six-pair compression including the joint rank")
     group.add_argument("--order", action="store_true", help="the two 11-byte forms and their 12-byte control")
     args = ap.parse_args()
-    if args.rivals:
+    if args.offsets:
+        names, folder = row_offsets.ARM, row_offsets.ROOT
+    elif args.rivals:
         names, folder = row_rivals.ARM, row_rivals.ROOT
     elif args.windows:
         names, folder = row_windows.ARM, row_windows.ROOT
@@ -395,7 +407,7 @@ def main():
         names, folder = TRIPLES, row_triples.ROOT
     counters = folder/"armv6.csv"
     raw_path = folder/"replay.csv.gz"
-    if args.windows or args.rivals:
+    if args.windows or args.rivals or args.offsets:
         jobs = {name: (None, r) for name, r in row_windows.archive(not args.offline).items() if int(r["m"]) <= 16384}
         require(len(jobs) == 23, "window inventory")
     elif args.small:

@@ -67,6 +67,7 @@ tail:
 	BGT extend
 	RET
 
+TEXT ·foldRows(SB),NOSPLIT,$4-24
 // Each descriptor contains the bases of all reads, adjusted for
 // the bits above the 25 fixed bits in the code.
 #define DECODE \
@@ -79,7 +80,6 @@ tail:
 	WORD $0xe6bf4078; WORD $0xe6bf5079; MOVW R8->16,R6; MOVW R9->16,R7; \
 	MOVM.IA.W [R4-R7],(R0); SUB.S $1,R14
 
-TEXT ·foldRows(SB),NOSPLIT,$4-24
 	MOVW dst+0(FP),R0
 	MOVW codes+4(FP),R2
 	MOVW table+8(FP),R3
