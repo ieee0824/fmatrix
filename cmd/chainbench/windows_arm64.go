@@ -31,7 +31,8 @@ func windowTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 			return checked(indexpanel.PackWindow(cols, m, k, 16, 8-2*i))
 		}})
 	}
-	offsets := mode == "row-offsets" || mode == "row-offset-pack"
+	used := mode == "row-used" || mode == "row-used-pack"
+	offsets := mode == "row-offsets" || mode == "row-offset-pack" || used
 	if mode == "row-rivals" || mode == "row-rival-pack" || offsets {
 		specs = specs[1:]
 		fold := func(label string, q int, direct bool) {
@@ -50,21 +51,25 @@ func windowTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 		fold("fold5", 5, false)
 		fold("rank6", 4, true)
 		if offsets {
-			byName := make(map[string]seriesPlan, len(specs))
-			for _, spec := range specs {
-				byName[spec.name] = spec
-			}
-			specs = nil
-			for _, label := range []string{"shape4", "win6", "carry4", "block8", "fold3", "fold4", "fold5", "rank6"} {
-				specs = append(specs, byName[label])
-			}
+			specs = selectPlans(specs, "shape4", "win6", "carry4", "block8", "fold3", "fold4", "fold5", "rank6")
 			for i, label := range []string{"stride7", "stride9", "stride5", "rank5", "rank5pad"} {
 				specs = append(specs, seriesPlan{name: label, build: func() method4.Plan {
 					return checked(indexpanel.PackOffsets(cols, m, k, 16, indexpanel.OffsetMode(i)))
 				}})
 			}
 		}
-		if mode == "row-rival-pack" || mode == "row-offset-pack" {
+		if used {
+			specs = selectPlans(specs, "shape4", "win6", "carry4", "stride5", "stride7", "rank6", "rank5")
+			specs = append(specs, seriesPlan{name: "used5", build: func() method4.Plan {
+				return checked(indexpanel.PackUsedRanks(cols, m, k, 16))
+			}})
+			for i, name := range []string{"arc24", "arc25"} {
+				specs = append(specs, seriesPlan{name: name, build: func() method4.Plan {
+					return checked(indexpanel.PackArc(cols, m, k, 16, 24+i))
+				}})
+			}
+		}
+		if mode == "row-rival-pack" || mode == "row-offset-pack" || mode == "row-used-pack" {
 			return setupBandTrials(p, dst, specs)
 		}
 		add("dense", dense(), nil)
@@ -92,4 +97,20 @@ func windowTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 		add(s.name, s.build(), nil)
 	}
 	return nil
+}
+
+func selectPlans(specs []seriesPlan, names ...string) []seriesPlan {
+	byName := make(map[string]seriesPlan, len(specs))
+	for _, spec := range specs {
+		byName[spec.name] = spec
+	}
+	out := make([]seriesPlan, 0, len(names))
+	for _, name := range names {
+		spec, ok := byName[name]
+		if !ok {
+			panic("missing plan " + name)
+		}
+		out = append(out, spec)
+	}
+	return out
 }
