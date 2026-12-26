@@ -77,16 +77,16 @@ def verify(r):
             int(r["PlainB"]) == 66*g+unit*s and int(r["GroupB"]) == 66*a+unit*b+5*applied*k
             and int(r["MinimumB"]) == min(m*d, int(r["GroupB"])), "storage or shape")
     if applied:
-        require(int(r["Balanced"]) == 1 and int(r["Largest"]) <= 16 and b == d and
+        require((int(r["Balanced"]) == 1 or r.get("Status") == "colored") and int(r["Largest"]) <= 16 and b == d and
                 int(r["GroupB"]) < int(r["PlainB"]), "invalid reordering")
     else:
         require((g, s) == (a, b), "changed fallback")
 
 
-def run():
+def run(color):
     row_order.BUILD.mkdir(exist_ok=True, parents=True)
     subprocess.run(["go", "build", "-trimpath", "-buildvcs=false", "-o", PROGRAM, "./cmd/columngroups"], check=True)
-    with subprocess.Popen([PROGRAM], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
+    with subprocess.Popen([PROGRAM]+(["-color"] if color else []), stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
         for ds in source.DATA:
             for r, p, buf in inputs(ds):
                 proc.stdin.write(buf)
@@ -114,7 +114,7 @@ def summary(rows):
                 all(len({i[k] for i in items}) == 1 for k in
                     ("k", "degree", "answer", "Rank", "Classes", "Largest", "Balanced")), "group invariants")
         require(len({i["inputs"] for i in items}) == len(items), "duplicate")
-        yield dict(dataset=ds, m=m, k=first["k"], degree=first["degree"], trials=len(items),
+        record = dict(dataset=ds, m=m, k=first["k"], degree=first["degree"], trials=len(items),
                    rank=first["Rank"], classes=first["Classes"], largest=first["Largest"],
                    balanced=first["Balanced"], applied=sum(int(i["Applied"]) for i in items),
                    plain_equal=sum(int(i["Slots"]) == int(i["degree"]) for i in items),
@@ -122,20 +122,43 @@ def summary(rows):
                    plain_slots=median(int(i["Slots"]) for i in items),
                    group_slots=median(int(i["GroupSlots"]) for i in items),
                    ratio=f"{median(int(i['PlainB'])/int(i['GroupB']) for i in items):.8f}")
+        if "Status" in first:
+            for status in ("colored", "budget", "impossible", "width", "multiple"):
+                record[status] = sum(i["Status"] == status for i in items)
+            record["max_steps"] = max(int(i["Steps"]) for i in items)
+        yield record
+
+
+def compare(rows):
+    with (ROOT/"cases.csv").open() as f:
+        for r, old in zip(rows, csv.DictReader(f), strict=True):
+            require(all(str(r[k]) == v for k, v in old.items() if k not in
+                        ("Applied", "GroupPanels", "GroupSlots", "GroupB", "MinimumB")), "changed control")
+            require(r["Status"] in ("balanced", "colored", "impossible", "budget", "width", "multiple")
+                    and (r["Status"] == "balanced") == bool(int(r["Balanced"]))
+                    and int(r["GroupB"]) <= int(old["GroupB"]) and 0 <= int(r["Steps"]) <= 4096,
+                    "changed selection")
+            if r["Status"] != "colored":
+                require(all(str(r[k]) == v for k, v in old.items()), "fallback moved")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--color", action="store_true")
     args = parser.parse_args()
+    folder = ROOT/"color" if args.color else ROOT
     if args.offline:
-        with (ROOT/"cases.csv").open() as f:
+        with (folder/"cases.csv").open() as f:
             rows = list(csv.DictReader(f))
     else:
-        rows = list(run())
-        row_order.output(ROOT/"cases.csv", rows, args.check)
-    row_order.output(ROOT/"summary.csv", summary(rows), args.offline or args.check)
+        rows = list(run(args.color))
+    if args.color:
+        compare(rows)
+    if not args.offline:
+        row_order.output(folder/"cases.csv", rows, args.check)
+    row_order.output(folder/"summary.csv", summary(rows), args.offline or args.check)
     print("verified", len(rows), "column permutations")
 
 

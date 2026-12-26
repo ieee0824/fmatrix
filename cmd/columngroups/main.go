@@ -8,7 +8,7 @@ import (
 	"bufio"
 	"encoding/binary"
 	"encoding/json"
-	"fmt"
+	"flag"
 	"io"
 	"log"
 	"os"
@@ -21,6 +21,7 @@ type report struct {
 	Rank, Classes, Largest, Balanced, Applied int
 	Panels, Slots, GroupPanels, GroupSlots    int
 	PlainB, GroupB, MinimumB                  int
+	*indexpanel.Completion
 }
 
 func yes(t bool) int {
@@ -39,6 +40,8 @@ func read(r io.Reader, x any) {
 }
 
 func main() {
+	color := flag.Bool("color", false, "complete unresolved classes by bounded coloring")
+	flag.Parse()
 	r := bufio.NewReader(os.Stdin)
 	w := json.NewEncoder(os.Stdout)
 	for {
@@ -60,13 +63,21 @@ func main() {
 		}
 		a := make([]int8, pad(m*k))
 		read(r, a)
-		z, err := indexpanel.CompareColumns(a[:m*k], m, k)
+		var z indexpanel.Alternatives
+		var extra *indexpanel.Completion
+		if *color {
+			extra = new(indexpanel.Completion)
+			z, *extra, err = indexpanel.CompareColored(a[:m*k], m, k, indexpanel.DefaultBudget)
+		} else {
+			z, err = indexpanel.CompareColumns(a[:m*k], m, k)
+		}
 		if err != nil {
 			log.Fatal(err)
 		}
 		stats := report{Rank: z.Rank, Classes: z.Classes, Largest: z.Largest, Balanced: yes(z.Balanced), Applied: yes(z.Changed),
 			Panels: z.Plain4.Panels(), Slots: z.Plain4.Slots(), PlainB: bytes(z.Plain4), GroupB: bytes(z.Group4), MinimumB: bytes(z.Smaller)}
 		stats.GroupPanels = (z.Group4.WorkLen4() - stats.Applied*k) / 16
+		stats.Completion = extra
 		stats.GroupSlots = (z.Group4.Bytes() - 2*stats.GroupPanels - stats.Applied*k) / (16 * ((m + 31) / 32))
 		b := make([]int8, pad(4*k))
 		want := make([]int32, pad(16*m)/4)
@@ -78,7 +89,7 @@ func main() {
 				dst[j] = ^want[j]
 			}
 			if err := p.Mul4(dst, b[:4*k], make([]uint32, p.WorkLen4())); err != nil || !slices.Equal(dst, want[:4*m]) {
-				log.Fatal(fmt.Errorf("wrong plan %d on %d by %d", i, m, k))
+				log.Fatalf("wrong plan %d on %d by %d", i, m, k)
 			}
 		}
 		if err := w.Encode(stats); err != nil {
