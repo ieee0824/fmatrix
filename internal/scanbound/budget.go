@@ -13,20 +13,31 @@ type BudgetCost struct {
 // no charge for headers or for keeping an interior start available. The scan
 // takes O(n*limit) time and O(limit) space and returns costs only.
 func BudgetCosts(rows []Step, limit int) []BudgetCost {
-	if limit < 1 || len(rows) > 65536 {
+	return budgets(len(rows), limit, func(i int) Directed { return referenceStep(rows, i, false) })
+}
+
+// DirectedBudgets is BudgetCosts with separate forward and backward charges.
+func DirectedBudgets(rows []Directed, limit int) []BudgetCost {
+	return budgets(len(rows), limit, func(i int) Directed { return rows[i] })
+}
+
+func budgets(n, limit int, at func(int) Directed) []BudgetCost {
+	if limit < 1 || n > 65536 {
 		panic("scanbound: invalid interval budget or row count")
 	}
-	limit = min(limit, len(rows))
+	limit = min(limit, n)
 	type minima struct{ left, right, base, rooted int64 }
 	state := make([]minima, limit)
 	out := make([]BudgetCost, limit)
-	var edge int64
-	for i, row := range rows {
-		d, drop, add := int64(row.Degree), int64(row.Drop), int64(row.Add)
-		if i == 0 && drop+add != 0 || i > 0 && (add > d || int64(rows[i-1].Degree)-drop+add != d) {
-			panic("scanbound: inconsistent changes")
+	var f, b int64
+	for i := range n {
+		row := at(i)
+		if i == 0 && (row.Forward|row.Backward) != 0 {
+			panic("scanbound: first row has no incoming edge")
 		}
-		edge += drop + add
+		d := int64(row.Start)
+		f += int64(row.Forward)
+		b += int64(row.Backward)
 		// Descending order keeps the k-1 interval optimum for rows[:i].
 		for j := min(i, limit-1); j >= 0; j-- {
 			s := &state[j]
@@ -35,21 +46,22 @@ func BudgetCosts(rows []Step, limit int) []BudgetCost {
 			} else if j > 0 {
 				// Start the last interval at i. Remove the incoming
 				// edge along with the rest of the prefix edge sum.
-				right := out[j-1].ExactEnd - edge
-				base := out[j-1].ExactFree - edge
+				left := out[j-1].ExactEnd - f + d
+				right := out[j-1].ExactEnd - b
+				base := out[j-1].ExactFree - b
 				if i == j {
-					*s = minima{right + d, right, base, base + d}
+					*s = minima{left, right, base, base + b + d - f}
 				} else {
-					s.left = min(s.left, right+d)
+					s.left = min(s.left, left)
 					s.right = min(s.right, right)
 					s.base = min(s.base, base)
 				}
 			}
 			// The initial row may be anywhere from the last cut
 			// through i. Test i after admitting the new cut.
-			s.rooted = min(s.rooted, s.base+d)
-			out[j].ExactEnd = edge + min(s.left, s.right+d)
-			out[j].ExactFree = edge + s.rooted
+			s.rooted = min(s.rooted, s.base+b+d-f)
+			out[j].ExactEnd = min(s.left+f, s.right+b+d)
+			out[j].ExactFree = f + s.rooted
 		}
 	}
 	for i := range out {

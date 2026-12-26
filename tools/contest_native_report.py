@@ -84,7 +84,8 @@ def individual(cases, refs, names):
 
 
 def compare(blocks, method, ref):
-    row = report.measure(blocks, method, ref, include_thread=True)
+    decide = blocks[0][0, 0][method]["mode"] in ("row-order", "row-shared", "row-public", "row-groups", "row-compact", "row-spread", "row-match")
+    row = report.measure(blocks, method, ref, include_thread=True, decide=decide)
     del row["groups"]
     a, b = (sum(int(row[p+k]) for k in ("left_B", "work_B")) for p in ("", "ref_"))
     row.update(total_B=a, ref_total_B=b, total_ratio=cm.median_ratio([(a, b)]))
@@ -93,6 +94,9 @@ def compare(blocks, method, ref):
 
 def combine(rows):
     out = report.aggregate(rows, include_thread=True)
+    if "decision" in rows[0]:
+        for key in ("faster", "slower", "inconclusive", "insufficient"):
+            out[key] = sum(r["decision"] == key for r in rows)
     out.update(total_wins=sum(r["total_B"] < r["ref_total_B"] for r in rows),
                left_wins=sum(int(r["left_B"]) < int(r["ref_left_B"]) for r in rows),
                total_ratio=cm.median_ratio((r["total_B"], r["ref_total_B"]) for r in rows),
@@ -130,13 +134,22 @@ def summarize(cases, refs, names, pairs, cohort=cm.cohort):
 def render(folder, mode="contest"):
     refs = bench.archive(mode)
     pairs = bench.comparisons(mode)
-    return summarize(load(folder, refs, mode), refs, bench.names(mode), pairs, sc.cohort)
+    report_files = {}
+    if mode in ("row-order", "row-shared", "row-public", "row-groups", "row-compact", "row-spread", "row-match"):
+        from timing_windows import summarize as check_times
+        count = 2*bench.WINDOWS*bench.PAIRS*len(refs)*len(bench.names(mode))
+        with gzip.open(folder/"raw.csv.gz", "rt", newline="") as f:
+            row, _ = check_times(mode, csv.DictReader(f), count)
+        report_files["clock.csv"] = cn.csv_text([row])
+    cohort = {"row-public": lambda _: "all24", "row-groups": lambda _: "all15", "row-compact": lambda _: "all19", "row-spread": lambda _: "all19", "row-match": lambda _: "all15"}.get(mode, sc.cohort)
+    report_files.update(summarize(load(folder, refs, mode), refs, bench.names(mode), pairs, cohort))
+    return report_files
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dir", type=Path)
-    p.add_argument("--mode", choices=bench.SEEDS, default="contest")
+    p.add_argument("--mode", choices=bench.TIMED_SEEDS, default="contest")
     p.add_argument("--check", action="store_true")
     args = p.parse_args()
     folder = args.dir or sc.folder(args.mode, True)

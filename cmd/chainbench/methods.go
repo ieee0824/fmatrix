@@ -109,9 +109,18 @@ func blas(p *problem) trial {
 	return trial{method: single.Method{Name: "sgemm", Run: func() { batch(1) }, Batch: batch}, check: check, left: 4 * len(a), work: -1}
 }
 
+func contestMode(mode string) bool {
+	switch mode {
+	case "contest", "scans", "rebase", "raw", "joint", "scale", "cut", "share",
+		"price", "offers", "bag", "mixbag", "guard", "cursor", "row-order", "row-shared", "row-public", "row-groups", "row-compact", "row-spread", "row-match":
+		return true
+	}
+	return false
+}
+
 func methods(p *problem, mode string, accelerate bool) []trial {
 	dst := make([]int32, p.m*p.n)
-	if mode == "contest" || mode == "scans" || mode == "rebase" || mode == "raw" || mode == "joint" || mode == "scale" || mode == "cut" || mode == "share" || mode == "price" || mode == "offers" || mode == "bag" || mode == "mixbag" || mode == "guard" || mode == "cursor" {
+	if contestMode(mode) {
 		return contestMethods(p, dst, mode)
 	}
 	if mode == "octets" || mode == "frames" || mode == "base8" {

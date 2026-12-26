@@ -43,7 +43,7 @@ def command(*args):
     return subprocess.check_output(args, text=True, cwd=ROOT).strip()
 
 
-def compile_guest(out, columns=False):
+def compile_guest(out, columns=False, *, index=False, groups=False, compact=False, match=False):
     version = command("go", "env", "GOVERSION")
     if version != "go1.27.5":
         raise ValueError(f"this experimental arena requires Go 1.27.5, found {version}")
@@ -59,8 +59,16 @@ def compile_guest(out, columns=False):
     env = dict(os.environ, GOOS="linux", GOARCH="arm", GOARM="6", CGO_ENABLED="0",
                GOEXPERIMENT="noruntimefreegc,nosizespecializedmalloc")
     # GOOS selects an ELF toolchain, not an OS. Leave 4 KiB for the ELF header.
+    compact = compact or match
+    tags = "armprobe,columns,indexprobe" if index or groups or compact else "armprobe,columns" if columns else "armprobe"
+    if groups or compact:
+        tags += ",groupprobe"
+    if compact:
+        tags += ",colorprobe"
+    if match:
+        tags += ",matchprobe"
     subprocess.run(["go", "build", "-p=2", "-trimpath", "-buildvcs=false",
-                    "-tags=armprobe,columns" if columns else "-tags=armprobe",
+                    "-tags="+tags,
                     "-ldflags=-E main.boot -T 0x101000",
                     "-overlay", overlay, "-o", elf, "./tools/armprobe/guest"],
                    env=env, check=True, cwd=ROOT)
@@ -85,14 +93,14 @@ def compile_plugin(out):
                     HERE / "trace.c", "-o", out / "trace.so"], check=True)
 
 
-def build(columns=False):
+def build(columns=False, *, index=False, groups=False, compact=False, match=False):
     (ROOT / "build").mkdir(exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix="armprobe.", dir=ROOT / "build"))
     if "," in str(out):
         raise ValueError("QEMU options require a working path without commas")
     print(f"armprobe files in {out}", file=sys.stderr)
     compile_plugin(out)
-    return out, compile_guest(out, columns)
+    return out, compile_guest(out, columns, index=index, groups=groups, compact=compact, match=match)
 
 
 def validate(rows):
@@ -107,7 +115,8 @@ def validate(rows):
         raise ValueError("no Go product")
 
 
-def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3, detail=False, entries=None):
+def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3, detail=False, entries=None,
+         lines=None):
     start, end = markers[:2]
     stats = out / (name + ".csv")
     args = ["qemu-system-arm", "-M", "raspi0", "-accel", "tcg,thread=single",
@@ -123,6 +132,10 @@ def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3, d
         if len(entries) not in (2, 3):
             raise ValueError("expected two or three A32 jump sites")
         args[-1] += ",entries="+":".join(f"{pc:x}" for pc in entries)
+    if lines is not None:
+        if "," in str(lines):
+            raise ValueError("trace path contains a comma")
+        args[-1] += ",lines="+str(lines)
     if payload is not None:
         args += ["-device", f"loader,file={payload},addr=0x06000000,force-raw=on"]
     with (out / (name+".log")).open("wb") as log, subprocess.Popen(

@@ -1,0 +1,5 @@
+suite,phase,reference,cases,lower,higher,reversal,equal,lower_or_equal,higher_or_equal,median_ratio
+all90,full,natural,90,7,3,2,78,0,0,1.00000000
+public10,full,natural,10,5,3,1,1,0,0,1.02765638
+all90,restore,natural,90,7,3,2,78,0,0,1.00000000
+public10,restore,natural,10,5,3,1,1,0,0,1.03048651

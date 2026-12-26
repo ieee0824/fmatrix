@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmatrix/internal/blockdot"
+	"fmatrix/internal/indexpanel"
 	"fmatrix/internal/method4"
 	"fmatrix/internal/single"
 )
@@ -19,6 +20,9 @@ func (t threeByte) Mul4(dst []int32, b []int8, _ []uint32) error {
 func contestMethods(p *problem, dst []int32, mode string) []trial {
 	if p.count != 1 || p.n != 4 || p.k%4 != 0 {
 		panic("contest requires one aligned four-column product")
+	}
+	if mode == "row-shared" {
+		return sharedTrials(p, dst, rowPlans, []string{"span", "natural", "tuned", "balanced", "min-a32"})
 	}
 	var trials []trial
 	add := func(name string, q method4.Plan, err error) {
@@ -47,8 +51,33 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 		}
 		trials = append(trials, trial{method: single.Method{Name: name, Run: run}, check: check, left: q.Bytes(), work: 4 * int64(words)})
 	}
+	if mode == "row-compact" || mode == "row-spread" || mode == "row-match" {
+		extra := compactTrials(p, dst, add, mode)
+		return append(trials, extra...)
+	}
+	if mode == "row-groups" {
+		for _, name := range []string{"dense", "ones-or-csr"} {
+			q, err := method4.Prepare(name, p.a, p.m, p.k)
+			add(name, q, err)
+		}
+		x, err := indexpanel.CompareColumns(p.a, p.m, p.k)
+		add("direct8", x.Direct, err)
+		add("panel-four", x.Plain4, nil)
+		add("panel-byte", x.Plain8, nil)
+		add("group-four", x.Group4, nil)
+		add("group-byte", x.Group8, nil)
+		add("smaller", x.Smaller, nil)
+		return trials
+	}
+	var parts []trial
 	names := method4.Names[:]
-	if mode == "scans" {
+	if mode == "row-public" {
+		names = []string{"dense", "csr", "ones-or-csr", "right-paired-8"}
+		parts = sharedTrials(p, dst, rowPlans, []string{"span", "natural", "tuned", "selected"})
+	} else if mode == "row-order" {
+		parts = orderTrials(p, dst, add)
+		names = nil
+	} else if mode == "scans" {
 		names = method4.ScanNames[:]
 	} else if mode == "rebase" {
 		names = method4.RebaseNames[:]
@@ -81,5 +110,18 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 	}
 	t, err := blockdot.PackCSR3(p.a, p.m, p.k)
 	add("csr3", threeByte{t}, err)
-	return trials
+	if mode == "row-public" {
+		d, err := indexpanel.PackDirect(p.a, p.m, p.k)
+		add("direct8", d, err)
+		for _, v := range []struct {
+			name string
+			rule indexpanel.Strategy
+		}{
+			{"panel-longest", indexpanel.Longest}, {"panel-byte", indexpanel.Bytes}, {"panel-four", indexpanel.Minimum},
+		} {
+			q, err := indexpanel.Pack(p.a, p.m, p.k, v.rule)
+			add(v.name, q, err)
+		}
+	}
+	return append(trials, parts...)
 }

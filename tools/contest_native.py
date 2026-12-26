@@ -27,12 +27,23 @@ import bag_common as bg
 import mixbag_common as mb
 import guard_common as gd
 import cursor_common as cu
+import row_order
+import row_shared
+import row_public
+import row_groups
+import row_compact
+import row_match
 
 PROGRAM = cm.ROOT/"build"/"contest"
 SEEDS = {"contest": 26214401, "scans": 52428801, "rebase": 104857601, "raw": 209715201,
          "joint": 419430401, "scale": 838860801, "cut": 3355443201, "share": 6710886401,
          "price": 26843545601, "offers": 107374182401, "bag": 214748364801, "mixbag": 214748365001,
          "guard": 214748365201, "cursor": 214748365601}
+# SEEDS is also the historical roster used by the joint ARM/native audits.
+# The row-order studies use a different guest format and their own clock audit.
+TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "row-public": 214748366801,
+                       "row-groups": 214748367201, "row-compact": 214748367601, "row-spread": 214748368001,
+                       "row-match": 214748368401}
 DIRECT = {"raw": rc, "joint": jc, "scale": sg, "cut": cc, "share": sh, "price": pr, "offers": oc, "bag": bg,
           "mixbag": mb, "guard": gd, "cursor": cu}
 PAIRS, WINDOWS = 6, 4
@@ -41,6 +52,23 @@ HEADER = ("start pair pass position method reps wall_ns cpu_ns probe_reps pre_ns
 
 
 def names(mode, native=True):
+    if mode == "row-match":
+        return row_match.NAMES
+    if mode == "row-spread":
+        return row_compact.SPREAD_NAMES
+    if mode == "row-compact":
+        return row_compact.NAMES
+    if mode == "row-groups":
+        return row_groups.NAMES
+    if mode == "row-public":
+        return row_public.NAMES
+    if mode == "row-shared":
+        return row_shared.NAMES+tuple("restore-"+key for key in row_shared.NAMES)
+    if mode == "row-order":
+        if not native:
+            return row_order.NAMES
+        return (("dense",)+row_order.NAMES+("csr3",)
+                +tuple("restore-"+key for key in row_order.NAMES[2:]))
     if mode in DIRECT:
         guest = {"raw": rc.raw.NAMES, "joint": jc.joint.NAMES, "scale": sg.scale.NAMES,
                  "cut": cc.cut.NAMES, "share": sh.share.NAMES, "price": pr.price.NAMES,
@@ -56,6 +84,25 @@ def names(mode, native=True):
 
 
 def comparisons(mode, native=True):
+    if mode == "row-match":
+        return row_match.PAIRS
+    if mode == "row-spread":
+        return row_compact.SPREAD_PAIRS
+    if mode == "row-compact":
+        return row_compact.PAIRS
+    if mode == "row-groups":
+        return row_groups.PAIRS
+    if mode == "row-public":
+        return row_public.PAIRS
+    if mode == "row-shared":
+        pairs = [(x, y) for i, x in enumerate(row_shared.NAMES) for y in row_shared.NAMES[:i]]
+        return pairs+[("restore-"+x, "restore-"+y) for x, y in pairs]
+    if mode == "row-order":
+        pairs = [("tuned", key) for key in ("span", "natural", "free", "gather", "replay")]
+        pairs += [("free", "fixed"), ("replay", "span"), ("natural", "span"), ("fixed", "span")]
+        controls = ("csr", "right-paired-8")+(("dense", "csr3") if native else ())
+        return (pairs + [("restore-"+a, "restore-"+b) for a, b in pairs]
+                + [("tuned", key) for key in controls])
     if mode in DIRECT:
         return DIRECT[mode].comparisons(native)
     if mode == "contest":
@@ -64,12 +111,73 @@ def comparisons(mode, native=True):
 
 
 def archive(mode, write=False):
+    if mode == "row-match":
+        return row_match.archive(write)
+    if mode in ("row-compact", "row-spread"):
+        return row_compact.archive(write, mode == "row-spread")
+    if mode == "row-groups":
+        return row_groups.archive(write)
+    if mode == "row-public":
+        return row_public.archive(write)
+    if mode in ("row-order", "row-shared"):
+        if write:
+            sc.archive("scans", True)
+        refs = sc.read_controls()
+        if write and mode == "row-shared":
+            row_shared.unpack(refs)
+        return refs
     if mode in DIRECT:
         return DIRECT[mode].archive(write)
     return cm.archive(write) if mode == "contest" else sc.archive(mode, write)
 
 
 def check_plans(mode, refs, plans):
+    if mode == "row-match":
+        row_match.check_plans(refs, plans)
+        return
+    if mode in ("row-compact", "row-spread"):
+        row_compact.check_plans(refs, plans, mode == "row-spread")
+        return
+    if mode == "row-groups":
+        row_groups.check_plans(refs, plans)
+        return
+    if mode == "row-public":
+        row_public.check_plans(refs, plans)
+        return
+    if mode == "row-shared":
+        layouts = {}
+        for rel in ("qemu.csv", "arm-optimum/qemu.csv", "balanced/qemu.csv"):
+            with (row_order.REPORT/rel).open() as stream:
+                for r in csv.DictReader(stream):
+                    if r["phase"] == "full":
+                        layouts[r["case"], r["method"]] = r
+        for name, plan in plans.items():
+            partial = 16*int(refs[name]["classes"])
+            work = 4*((int(refs[name]["k"])+15) & ~15)+partial
+            for method in row_shared.NAMES:
+                r = layouts[name, method]
+                require(plan[method] == (int(r["bytes"]), work), name+": "+method+" full")
+                require(plan["restore-"+method] == (int(r["ref_B"]), partial), name+": "+method+" restore")
+        return
+    if mode == "row-order":
+        with (row_order.REPORT/"qemu.csv").open() as stream:
+            layouts = {(r["case"], r["method"]): r for r in csv.DictReader(stream)
+                       if r["phase"] == "full"}
+        for name, plan in plans.items():
+            r = refs[name]
+            m, k, nnz, classes = (int(r[key]) for key in ("m", "k", "nnz", "classes"))
+            stride = (k+15) & ~15
+            require(plan["dense"] == (m*stride, 4*stride), "row-order dense")
+            require(plan["csr3"] == (3*nnz+4*m*((k+65535)//65536), 0), "row-order CSR3")
+            for key in row_order.NAMES:
+                x = layouts[name, key]
+                work = 0 if key == "csr" else 4*stride
+                if key in row_order.NAMES[2:]:
+                    work += 16*classes
+                    require(plan["restore-"+key] == (int(x["ref_B"]), 16*classes),
+                            name+": different "+key+" reference plan")
+                require(plan[key] == (int(x["bytes"]), work), name+": different "+key+" layout")
+        return
     expected = cm.expected(refs) if mode == "contest" else sc.read_controls() if mode == "scans" else None
     for name, plan in plans.items():
         m, k = int(refs[name]["m"]), int(refs[name]["k"])
@@ -88,7 +196,7 @@ def check_plans(mode, refs, plans):
 def schedule(refs, mode="contest"):
     jobs = []
     for window in range(WINDOWS):
-        rng = random.Random(SEEDS[mode]+window)
+        rng = random.Random(TIMED_SEEDS[mode]+window)
         cases = sorted(refs)
         rng.shuffle(cases)
         for name in cases:
@@ -97,16 +205,30 @@ def schedule(refs, mode="contest"):
     return jobs
 
 
+def directory(mode):
+    if mode == "row-match":
+        return row_match.FIXTURES
+    return {"row-public": row_public.FIXTURES, "row-groups": row_groups.FIXTURES,
+            "row-compact": row_compact.FIXTURES, "row-spread": row_compact.FIXTURES}.get(mode, cm.FIXTURES)
+
+
 def command(program, name, mode):
-    return [program, "-mode", mode, "-input", cm.FIXTURES/(name+".pmm1")]
+    source = directory(mode)
+    cmd = [program, "-mode", mode, "-input", source/(name+".pmm1")]
+    if mode == "row-public":
+        cmd += ["-rowplans", source/(name+".json")]
+    if mode == "row-shared":
+        cmd += ["-rowplans", row_shared.FOLDER/(name+".json")]
+    return cmd
 
 
 def preflight(program, mode="contest"):
     refs = archive(mode, write=True)
     methods = names(mode)
     plans = {}
+    source = directory(mode)
     for name, r in sorted(refs.items()):
-        raw = (cm.FIXTURES/(name+".pmm1")).read_bytes()
+        raw = (source/(name+".pmm1")).read_bytes()
         factor_inputs.check(raw, r)
         text = subprocess.check_output(command(program, name, mode)+["-check"], text=True)
         header, *detail = text.splitlines()
@@ -129,10 +251,12 @@ def validate(job, rows, r, plans=None, mode="contest"):
     require(len(rows) == 2*PAIRS*len(methods), "batch length")
     name = job["case"]
     for row in rows:
+        cap = row_compact.cap(row["method"], r) if mode in ("row-compact", "row-spread", "row-match") else 0
         require(list(row) == HEADER and all(row.values()) and row["case"] == name and
                 row["mode"] == mode and row["goarch"] == "arm64" and
                 int(row["order_seed"]) == job["order_seed"] and row["products"] == "1" and
-                row["cap"] == row["groups"] == "0" and row["method"] in methods and
+                row["cap"] == str(cap) and (not cap or int(row["reps"]) <= cap) and
+                row["groups"] == "0" and row["method"] in methods and
                 all(row[k] == str(r[k]) for k in ("m", "k", "n", "inputs", "answer")),
                 "wrong trial: "+name)
         if plans is not None:
@@ -176,7 +300,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--program", type=Path, default=PROGRAM)
     p.add_argument("--dir", type=Path)
-    p.add_argument("--mode", choices=SEEDS, default="contest")
+    p.add_argument("--mode", choices=TIMED_SEEDS, default="contest")
     p.add_argument("--prepare", action="store_true", help="also regenerate the 82 earlier fixtures")
     p.add_argument("--run", action="store_true", help="time all four windows in a new directory")
     args = p.parse_args()

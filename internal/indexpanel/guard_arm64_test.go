@@ -1,0 +1,131 @@
+//go:build !purego && (darwin || linux)
+
+package indexpanel
+
+import (
+	"slices"
+	"testing"
+	"unsafe"
+
+	"golang.org/x/sys/unix"
+)
+
+// Any read past the final table, selector or operand faults on the next
+// page. No Go pointers live inside these allocations.
+func bounded[T byte | int8 | int32 | uint32 | panel](t *testing.T, input []T) []T {
+	t.Helper()
+	n := len(input) * int(unsafe.Sizeof(input[0]))
+	size := unix.Getpagesize()
+	end := (n + size - 1) / size * size
+	mem, err := unix.Mmap(-1, 0, end+size, unix.PROT_READ|unix.PROT_WRITE, unix.MAP_PRIVATE|unix.MAP_ANON)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := unix.Munmap(mem); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := unix.Mprotect(mem[end:], unix.PROT_NONE); err != nil {
+		t.Fatal(err)
+	}
+	out := unsafe.Slice((*T)(unsafe.Pointer(&mem[end-n])), len(input))
+	copy(out, input)
+	return out
+}
+
+func TestEndOfPage(t *testing.T) {
+	for _, k := range []int{1, 2, 3, 4, 5, 8, 15, 16, 17, 31, 32, 128, 255, 256} {
+		const m = 64
+		a := make([]int8, m*k)
+		for i := range m {
+			for j := range k {
+				if i%2 == 0 || j == k-1 {
+					a[i*k+j] = 1
+				}
+			}
+		}
+		b := bounded(t, make([]int8, 4*k))
+		for j := range b {
+			b[j] = int8(71*j - 128)
+		}
+		dst := bounded(t, make([]int32, 4*m))
+		for s := Minimum; s <= Bytes; s++ {
+			p, err := Pack(a, m, k, s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			p.panels = bounded(t, p.panels)
+			p.index = bounded(t, p.index)
+			w := bounded(t, make([]uint32, p.WorkLen4()))
+			if err := p.Mul4(dst, b, w); err != nil || !slices.Equal(dst, reference(a, b, m, k)) {
+				t.Fatal("panel", k, s, err)
+			}
+		}
+		for j := range a {
+			a[j] = 1
+		}
+		p, err := PackDirect(a, m, k)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.columns = bounded(t, p.columns)
+		if err := p.Mul4(dst, b, nil); err != nil || !slices.Equal(dst, reference(a, b, m, k)) {
+			t.Fatal("direct", k, err)
+		}
+	}
+}
+
+func TestTiledBounds(t *testing.T) {
+	for _, m := range []int{257, 271, 272, 273, 287} {
+		const k = 64
+		a, cols := groupedInput(m, k, true)
+		for layout := Overlap; layout <= Narrow; layout++ {
+			q, _, err := PackTiled(cols, m, k, len(cols)/m, layout)
+			if err != nil {
+				t.Fatal(err)
+			}
+			p := q.(*tiled)
+			p.p.index = bounded(t, p.p.index)
+			p.p.panels = bounded(t, p.p.panels)
+			p.order = bounded(t, p.order)
+			b := bounded(t, make([]int8, 4*k))
+			for j := range b {
+				b[j] = int8(j*137 - 49)
+			}
+			dst := bounded(t, make([]int32, 4*m))
+			work := bounded(t, make([]uint32, p.WorkLen4()))
+			if err := p.Mul4(dst, b, work); err != nil || !slices.Equal(dst, reference(a, b, m, k)) {
+				t.Fatal(m, layout, err)
+			}
+		}
+	}
+}
+
+func TestMatchedBounds(t *testing.T) {
+	for _, m := range []int{32, 33, 63, 64, 95} {
+		cols := slices.Repeat(trapped, m)
+		a := make([]int8, m*128)
+		for i, j := range cols {
+			a[(i/16)*128+int(j)] = 1
+		}
+		b := bounded(t, make([]int8, 512))
+		for j := range b {
+			b[j] = int8(113*j - 11)
+		}
+		dst := bounded(t, make([]int32, 4*m))
+		for layout := MatchRows; layout <= MatchSingle; layout++ {
+			p, err := PackMatched(cols, m, 128, 16, layout)
+			if err != nil {
+				t.Fatal(err)
+			}
+			p.body.index = bounded(t, p.body.index)
+			p.body.panels = bounded(t, p.body.panels)
+			p.extra = bounded(t, p.extra)
+			work := bounded(t, make([]uint32, p.WorkLen4()))
+			if err := p.Mul4(dst, b, work); err != nil || !slices.Equal(dst, reference(a, b, m, 128)) {
+				t.Fatal(m, layout, err)
+			}
+		}
+	}
+}

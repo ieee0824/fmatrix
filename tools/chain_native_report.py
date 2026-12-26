@@ -155,7 +155,7 @@ def ns(r):
     return single.ns(r)/int(r["products"])
 
 
-def measure(blocks, method, ref, *, include_thread=False):
+def measure(blocks, method, ref, *, include_thread=False, decide=False):
     times, bases, ratios, window_speed, passed, strict, stable_windows = [], [], [], [], [], [], set()
     passes = [[], []]
     thread = []
@@ -184,6 +184,19 @@ def measure(blocks, method, ref, *, include_thread=False):
         return f"{v:.8f}"
     x,y = blocks[0][0,0][method], blocks[0][0,0][ref]
     extra = {"thread_speed":fmt(median(thread))} if include_thread or x.get("mode") in cn.LONG else {}
+    if decide:
+        # Apply the registered rule before rounding any exported ratios.
+        decision = "insufficient"
+        if enough:
+            core = (median(ratios), median(passed), median(thread))
+            orders = window_speed + [median(p) for p in passes]
+            if min(core) >= 1.05 and min(orders) > 1:
+                decision = "faster"
+            elif max(core) <= 1/1.05 and max(orders) < 1:
+                decision = "slower"
+            else:
+                decision = "inconclusive"
+        extra["decision"] = decision
     return dict(method=method, reference=ref, groups=x["groups"], **extra,
                 left_B=x["left_B"], ref_left_B=y["left_B"], work_B=x["work_B"], ref_work_B=y["work_B"],
                 time_ns=f"{median(times):.3f}",ref_ns=f"{median(bases):.3f}",speed=fmt(median(ratios)),
