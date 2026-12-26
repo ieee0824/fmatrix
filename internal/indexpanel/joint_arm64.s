@@ -1,0 +1,190 @@
+//go:build !armprobe && !purego
+
+#include "textflag.h"
+
+#define TERM(off,ri,f,v) \
+	MOVBU off(R2), ri; FMOVS (R1)(ri<<2),f; VSXTL v.B8,v.H8
+
+TEXT ·jointBuildAsm(SB),NOSPLIT,$0-40
+	MOVD out+0(FP),R0
+	MOVD b+8(FP),R1
+	MOVD prog+16(FP),R2
+	MOVD size+24(FP),R3
+	MOVD h+32(FP),R4
+	ADD R2,R3
+record:
+	MOVBU 0(R2),R5
+	MOVBU 1(R2),R6
+	ADD $1,R5
+	ADD $2,R2
+	CBNZ R6,fold
+	CMP $8,R4
+	BNE literal
+eight:
+	TERM(0,R7,F0,V0)
+	TERM(1,R8,F1,V1)
+	TERM(2,R9,F2,V2)
+	TERM(3,R10,F3,V3)
+	TERM(4,R11,F4,V4)
+	TERM(5,R12,F5,V5)
+	TERM(6,R13,F6,V6)
+	TERM(7,R14,F7,V7)
+	VADD V1.H4,V0.H4,V0.H4
+	VADD V3.H4,V2.H4,V2.H4
+	VADD V5.H4,V4.H4,V4.H4
+	VADD V7.H4,V6.H4,V6.H4
+	VADD V2.H4,V0.H4,V0.H4
+	VADD V6.H4,V4.H4,V4.H4
+	VADD V4.H4,V0.H4,V0.H4
+	FMOVD.P F0,8(R0)
+	ADD $8,R2
+	SUBS $1,R5
+	BNE eight
+	B next
+literal:
+	MOVD R4,R7
+	VEOR V0.B16,V0.B16,V0.B16
+acc:
+	TERM(0,R8,F1,V1)
+	VADD V1.H4,V0.H4,V0.H4
+	ADD $1,R2
+	SUBS $1,R7
+	BNE acc
+	FMOVD.P F0,8(R0)
+	SUBS $1,R5
+	BNE literal
+	B next
+fold:
+	VEOR V0.B16,V0.B16,V0.B16
+	MOVD R6,R7
+sum:
+	TERM(0,R8,F1,V1)
+	VADD V1.H4,V0.H4,V0.H4
+	ADD $1,R2
+	SUBS $1,R7
+	BNE sum
+	SUB R4,R6,R6
+	CMP $1,R6
+	BEQ one
+	CMP $2,R6
+	BEQ two
+holes:
+	MOVD R6,R7
+	VMOV V0.B16,V3.B16
+	CBZ R7,save
+difference:
+	TERM(0,R8,F1,V1)
+	VSUB V1.H4,V3.H4,V3.H4
+	ADD $1,R2
+	SUBS $1,R7
+	BNE difference
+save:
+	FMOVD.P F3,8(R0)
+	SUBS $1,R5
+	BNE holes
+	B next
+one:
+	TERM(0,R7,F1,V1)
+	VSUB V1.H4,V0.H4,V3.H4
+	FMOVD.P F3,8(R0)
+	ADD $1,R2
+	SUBS $1,R5
+	BNE one
+	B next
+two:
+	TERM(0,R7,F1,V1)
+	TERM(1,R8,F2,V2)
+	VADD V1.H4,V2.H4,V2.H4
+	VSUB V2.H4,V0.H4,V3.H4
+	FMOVD.P F3,8(R0)
+	ADD $2,R2
+	SUBS $1,R5
+	BNE two
+next:
+	CMP R2,R3
+	BNE record
+	RET
+
+// Four byte pairs, no word read crossing the row stream.
+TEXT ·jointByteAsm(SB),NOSPLIT,$0-40
+	MOVD dst+0(FP),R0
+	MOVD src+8(FP),R1
+	MOVD x+16(FP),R2
+	MOVD y+24(FP),R3
+	MOVD blocks+32(FP),R4
+group:
+	MOVBU 0(R1),R5
+	MOVBU 1(R1),R6
+	MOVBU 2(R1),R7
+	MOVBU 3(R1),R8
+	MOVBU 4(R1),R9
+	MOVBU 5(R1),R10
+	MOVBU 6(R1),R11
+	MOVBU 7(R1),R12
+	FMOVD (R2)(R5<<3),F0
+	FMOVD (R3)(R6<<3),F1
+	FMOVD (R2)(R7<<3),F2
+	FMOVD (R3)(R8<<3),F3
+	FMOVD (R2)(R9<<3),F4
+	FMOVD (R3)(R10<<3),F5
+	FMOVD (R2)(R11<<3),F6
+	FMOVD (R3)(R12<<3),F7
+	VADD V1.H4,V0.H4,V0.H4
+	VADD V3.H4,V2.H4,V2.H4
+	VADD V5.H4,V4.H4,V4.H4
+	VADD V7.H4,V6.H4,V6.H4
+	VSXTL V0.H4,V0.S4
+	VSXTL V2.H4,V2.S4
+	VSXTL V4.H4,V4.S4
+	VSXTL V6.H4,V6.S4
+	FSTPQ (F0,F2),0(R0)
+	FSTPQ (F4,F6),32(R0)
+	ADD $64,R0
+	ADD $8,R1
+	SUBS $1,R4
+	BNE group
+	RET
+
+// q bits of origin, q-1 bits of clockwise distance minus 1.
+TEXT ·jointRingAsm(SB),NOSPLIT,$0-56
+	MOVD dst+0(FP),R0
+	MOVD src+8(FP),R1
+	MOVD x+16(FP),R2
+	MOVD pairs+24(FP),R3
+	MOVD width+32(FP),R4
+	MOVD q+40(FP),R5
+	MOVD mask+48(FP),R6
+	LSR $1,R6,R7
+	MOVD $0,R8
+ring:
+	MOVD (R1),R9
+	LSR R8,R9,R9
+	LSR R4,R9,R10
+	AND R6,R9,R11
+	AND R6,R10,R12
+	LSR R5,R9,R13
+	LSR R5,R10,R14
+	AND R7,R13
+	AND R7,R14
+	ADD R11,R13
+	ADD R12,R14
+	ADD $1,R13
+	ADD $1,R14
+	AND R6,R13
+	AND R6,R14
+	FMOVD (R2)(R11<<3),F0
+	FMOVD (R2)(R12<<3),F1
+	FMOVD (R2)(R13<<3),F2
+	FMOVD (R2)(R14<<3),F3
+	VADD V2.H4,V0.H4,V0.H4
+	VADD V3.H4,V1.H4,V1.H4
+	VSXTL V0.H4,V0.S4
+	VSXTL V1.H4,V1.S4
+	FSTPQ (F0,F1),0(R0)
+	ADD R4<<1,R8
+	ADD R8>>3,R1
+	AND $7,R8
+	ADD $32,R0
+	SUBS $1,R3
+	BNE ring
+	RET
