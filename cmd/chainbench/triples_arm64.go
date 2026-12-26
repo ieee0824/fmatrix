@@ -72,6 +72,19 @@ func tripleTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 		}})
 	}
 	switch mode {
+	case "row-split", "row-split-pack":
+		for i, label := range []string{"split7", "line11", "split11"} {
+			specs = append(specs, seriesPlan{name: label, build: func() method4.Plan {
+				q, err := indexpanel.PackSeven(cols, m, k, 16, i != 1, i != 0)
+				if err != nil {
+					panic(err)
+				}
+				return q
+			}})
+		}
+		if mode == "row-split-pack" {
+			return setupBandTrials(p, dst, specs)
+		}
 	case "row-triple-pack":
 		return setupBandTrials(p, dst, append([]seriesPlan{{name: "circle-go", build: circle(false)}}, specs...))
 	case "row-triple-parts":
@@ -83,8 +96,10 @@ func tripleTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 	local, err := indexpanel.PackQuotaVector(cols, m, k, 16)
 	add("local6", local, err)
 	add("circle2", specs[0].build(), nil)
-	free, err := indexpanel.PackIntervals(cols, m, k, 16, indexpanel.FreeFour)
-	add("free4", free, err)
+	if mode != "row-split" {
+		free, err := indexpanel.PackIntervals(cols, m, k, 16, indexpanel.FreeFour)
+		add("free4", free, err)
+	}
 	shapes, err := indexpanel.PackShapes(cols, m, k, 16)
 	add("shape4", shapes, err)
 	for _, s := range specs[1:] {

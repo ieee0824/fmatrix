@@ -19,6 +19,7 @@ import row_shapes
 import row_triples
 import row_windows
 import row_rivals
+import row_split
 import row_compact
 import row_compact_arm
 import row_locality_arm as local
@@ -51,6 +52,8 @@ def shape(method, items):
         return (*row_rivals.costs(items[1])[method], 0, 0, 0)
     if "long_pairs" in items[1] and method in ("radius", "shape4", *row_windows.NEW):
         return (*row_windows.costs(items[1])[method], 0, 0, 0)
+    if method in row_split.NEW:
+        return (*row_split.size(method, m), 0, 0, 0)
     if method in row_triples.NEW:
         return (*row_triples.size(method, m), 0, 0, 0)
     if method in (*row_intervals.NEW, "shape4"):
@@ -111,7 +114,7 @@ def measure(jobs, names):
                                circle_ten="circle10" in names, four="quartet" in names, bands="cover" in names,
                                fragments="part4" in names, controls=names == CONTROLS, intervals=names == INTERVALS,
                                experiment={SHAPES: "shape", TRIPLES: "triple", row_windows.ARM: "window",
-                                           row_rivals.ARM: "rival"}.get(names))
+                                           row_rivals.ARM: "rival", row_split.ARM: "split"}.get(names))
     exe = out/"readcache"
     subprocess.run(["go", "build", "-o", exe, "./cmd/readcache"], cwd=probe.ROOT, check=True)
     counts, full, samples = {}, {}, []
@@ -140,6 +143,21 @@ def measure(jobs, names):
             require(scans["win6"] == scans["win8"], "window scan changed")
             for i in range(0, len(scans["fold4"]), 4):
                 require(sorted(scans["fold4"][i:i+4]) == sorted(scans["rank6"][i:i+4]), "fold lines changed")
+            continue
+        if names == row_split.ARM:
+            for method in names[:-2]:
+                m = int(jobs[name][1]["m"])
+                triples, reads = (0, 8)
+                if method in row_triples.NEW:
+                    triples, reads = row_triples.components(method)[1], int(method[-1])
+                if method in row_split.NEW:
+                    triples, reads = row_split.components(method)[1], 7
+                require(len(pair_loads(method)) == 2*triples+reads*m, f"{name} {method}: wrong work accesses")
+            for a, b in (("triple7", "line11"), ("split7", "split11")):
+                u, v = pair_loads(a), pair_loads(b)
+                require(u[:16800] == v[:16800], "construction order")
+                for i in range(16800, len(u), 7):
+                    require(sorted(u[i:i+7]) == sorted(v[i:i+7]), "different seven-read rows")
             continue
         if names in (TRIPLES, row_windows.ARM):
             for method in names[1:-2]:
@@ -238,6 +256,8 @@ def reports(jobs, counts, rows, names):
     if names == TRIPLES:
         comparisons = [(a, b) for i, a in enumerate(names) if a in row_triples.NEW
                        for b in (*names[:i], "direct16", "dense")]
+    if names == row_split.ARM:
+        comparisons = [(a, "circle" if b == "circle2" else b) for a, b in row_split.PAIRS]
     if names == row_rivals.ARM:
         comparisons = row_rivals.PAIRS
     if names == row_windows.ARM:
@@ -261,6 +281,8 @@ def reports(jobs, counts, rows, names):
             triple_reads = 8*row_triples.components(method)[1] if method in row_triples.NEW else 0
             extra = 8*(24+4*63) if method in row_windows.NEW else triple_reads
             scan_size = 48
+            if method in row_split.NEW:
+                extra, scan_size = 8*row_split.components(method)[1], 56
             if method in row_rivals.NEW:
                 before, q = row_rivals.guest_reads(method)
                 extra, scan_size = 8*before, 8*q
@@ -310,6 +332,7 @@ def main():
                          help="free starts, variable length and controls on --small or --fragments")
     variant.add_argument("--shapes", action="store_true",
                          help="mask grouping and interval controls on --small or --fragments")
+    variant.add_argument("--split", action="store_true", help="split a triple block in two for pair selection")
     variant.add_argument("--triples", action="store_true",
                          help="local triples, seven and eight loads, on --fragments")
     group = ap.add_mutually_exclusive_group()
@@ -362,6 +385,10 @@ def main():
         names, folder = (SHAPES, row_shapes.ROOT) if args.shapes else (INTERVALS, row_intervals.ROOT)
         if args.small:
             folder = folder/"small"
+    if args.split:
+        if not args.fragments:
+            ap.error("--split requires --fragments")
+        names, folder = row_split.ARM, row_split.ROOT
     if args.triples:
         if not args.fragments:
             ap.error("--triples requires --fragments")

@@ -42,6 +42,7 @@ import row_triples
 import row_triple_grid
 import row_windows
 import row_rivals
+import row_split
 import row_grid
 import row_aligned
 import row_quota
@@ -95,12 +96,14 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-shapes": 214748384001, "row-shape-grid": 214748384401, "row-shape-pack": 214748384801,
                        "row-triples": 214748385201, "row-triple-pack": 214748385601, "row-triple-parts": 214748386001,
                        "row-triple-grid": 214748386401, "row-windows": 214748386801, "row-window-pack": 214748387201,
-                       "row-rivals": 214748387601, "row-rival-pack": 214748388001}
+                       "row-rivals": 214748387601, "row-rival-pack": 214748388001,
+                       "row-split": 214748388401, "row-split-pack": 214748388801}
 HOLDOUT = {"row-holdout": row_holdout, "row-bands": row_bands, "row-bands-pack": row_bands.Pack(),
            "row-fragments": row_fragments, "row-fragments-pack": row_fragments.Pack(),
            "row-intervals": row_intervals, "row-interval-pack": row_intervals.Pack(),
            "row-shapes": row_shapes, "row-shape-pack": row_shapes.Pack(),
            "row-triples": row_triples, "row-triple-pack": row_triples.Pack(), "row-triple-parts": row_triples.Parts(),
+           "row-split": row_split, "row-split-pack": row_split.Pack(),
            "row-band-fast": row_bands.Fast(False), "row-band-build": row_bands.Fast(True)}
 ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-quartet": row_four_lookup,
               "row-triple-grid": row_triple_grid,
@@ -365,7 +368,8 @@ def validate(job, rows, r, plans=None, mode="contest"):
     for row in rows:
         cap = row_compact.cap(row["method"], r) if mode in (
             "row-compact", "row-spread", "row-match", "row-quota", "row-bands-pack", "row-band-build",
-            "row-fragments-pack", "row-interval-pack", "row-shape-pack", "row-triple-pack", "row-window-pack", "row-rival-pack") else 0
+            "row-fragments-pack", "row-interval-pack", "row-shape-pack", "row-triple-pack", "row-window-pack",
+            "row-rival-pack", "row-split-pack") else 0
         products = 1
         if mode in HORIZONS:
             cap, products = HORIZONS[mode].meta(row["method"], r)
