@@ -69,6 +69,10 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 		}
 		return trials
 	}
+	if mode == "row-states" || mode == "row-states-pack" {
+		extra := stateTrials(p, dst, add, mode == "row-states-pack")
+		return append(trials, extra...)
+	}
 	if slices.Contains(compactModes, mode) {
 		extra := compactTrials(p, dst, add, mode)
 		return append(trials, extra...)
