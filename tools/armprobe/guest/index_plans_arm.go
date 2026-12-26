@@ -8,6 +8,8 @@ import (
 	"fmatrix/internal/roworder"
 )
 
+const maxIndexRows = 65536
+
 type binaryPlan interface {
 	Bytes() int
 	WorkLen4() int

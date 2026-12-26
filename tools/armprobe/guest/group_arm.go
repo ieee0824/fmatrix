@@ -1,4 +1,4 @@
-//go:build arm.6 && armprobe && columns && indexprobe && !purego && groupprobe
+//go:build arm.6 && armprobe && columns && indexprobe && !purego && groupprobe && !colorprobe
 
 package main
 
@@ -7,6 +7,8 @@ import (
 	"fmatrix/internal/indexpanel"
 	"fmatrix/panel"
 )
+
+const maxIndexRows = 65536
 
 // Use concrete adapters. The bare guest has no dynamic interface table.
 type fullPanel struct{ *panel.Plan }

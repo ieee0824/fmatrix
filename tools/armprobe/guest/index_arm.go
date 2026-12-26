@@ -6,7 +6,7 @@ import "fmatrix/tools/armprobe/wire"
 
 func indexCase(pos uintptr, h []uint32, reverse bool) bool {
 	m, k := int(h[1]), int(h[2])
-	if m < 1 || m > 65536 || k < 1 || k > 4096 || m > wire.MaxInput/k || h[3] != 4 || h[5] > 1 {
+	if m < 1 || m > maxIndexRows || k < 1 || k > 4096 || m > wire.MaxInput/k || h[3] != 4 || h[5] > 1 {
 		return false
 	}
 	pad := func(n int) int { return (n + 31) &^ 31 }
