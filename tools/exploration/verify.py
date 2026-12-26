@@ -36,6 +36,12 @@ def cpp_checks(where, compiler, all_rotations):
             log = "survivors.log" if adaptive else "run11.log"
             if result.stdout != source.with_name(log).read_bytes():
                 raise RuntimeError("cycle search differs from recorded output")
+        elif source.name == "minplanes.cpp":
+            result = run(source, [program], stdout=subprocess.PIPE, text=True)
+            for target in ("n=14 normalized=2496144 sum=36 peak=3 ",
+                           "n=16 normalized=1307504 sum=46 peak=3 "):
+                if not any(line.startswith(target) for line in result.stdout.splitlines()):
+                    raise RuntimeError("different projection minimum for "+target)
         elif source.parent.name == "codec":
             run(source, [program]+(["all"] if all_rotations else []))
         else:
