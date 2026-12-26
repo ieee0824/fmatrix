@@ -11,6 +11,7 @@ import sys
 from armprobe import probe
 from armprobe.report import require
 from chain_native import csv_text
+import row_bands
 import row_compact
 import row_compact_arm
 import row_locality_arm as local
@@ -25,6 +26,7 @@ ADJACENT = ("local6", "eight", "adjacent", "direct16")
 CIRCLE = ("local6", "eight", "adjacent", "circle")
 CIRCLE_TEN = ("local6", "circle", "circle10")
 QUARTET = CIRCLE_TEN+("quartet",)
+BANDS = ("local6", "circle", *row_bands.PLANS)
 STATIC_LEFT = {"quartet": 4*336}
 TEN = ORDER+("ten", "direct16", "dense")
 MODES = {"write-lru": 1, "read-lru": 1, "round-victim": 4, "round-fill": 4, "random": 8}
@@ -33,6 +35,9 @@ METRICS = ("read", "write", "work")
 
 def shape(method, items):
     m = int(items[1]["m"])
+    if method in row_bands.PLANS:
+        left, work = row_bands.sizes(items[1], items[2])[method]
+        return left, work, 0, 0, 0
     if method == "ten":
         return 10*m+3722, 12600, 0, 0, 0
     if method == "dense":
@@ -76,7 +81,7 @@ def boot(out, markers, jobs, method, reverse, names):
 def measure(jobs, names):
     out, markers = probe.build(policy=True, order="order11" in names, nested="seven" in names,
                                ten="ten" in names, adjacent="adjacent" in names, circle="circle" in names,
-                               circle_ten="circle10" in names, four="quartet" in names)
+                               circle_ten="circle10" in names, four="quartet" in names, bands="cover" in names)
     exe = out/"readcache"
     subprocess.run(["go", "build", "-o", exe, "./cmd/readcache"], cwd=probe.ROOT, check=True)
     counts, full, samples = {}, {}, []
@@ -93,6 +98,10 @@ def measure(jobs, names):
             require(fixed("quota6") == fixed("local6"), "not the same addresses")
         def pair_loads(m):
             return array("I", (x for x in full[m][name] if 0x0e000000//32 <= x < 0x10000000//32))
+        if "cover" in names:
+            for method in names[1:]:
+                require(len(pair_loads(method)) == 8*int(jobs[name][1]["m"]), "band lookup count")
+            continue
         if "circle10" in names:
             wide = pair_loads("circle")
             for short_name in names[2:]:
@@ -153,6 +162,8 @@ def reports(jobs, counts, rows, names):
         comparisons = [("circle10", "circle"), ("circle10", "local6")]
     if "quartet" in names:
         comparisons = [("quartet", ref) for ref in names[:-1]]
+    if "cover" in names:
+        comparisons = [(a, b) for i, a in enumerate(names) if i >= 2 for b in names[:i]]
     require(len(counts) == 2*len(jobs)*len(names), "ARM roster")
     require(len(rows) == len(jobs)*len(names)*sum(MODES.values())*128, "replay roster")
     data = {(r["case"], r["method"], r["policy"], int(r["seed"]), int(r["shift"])):
@@ -171,7 +182,8 @@ def reports(jobs, counts, rows, names):
                                                 {"direct16": 0, "quota5": 40, "dense": 1024,
                                                  "seven": 56, "seven11": 56,
                                                  "eight": 64, "eight11": 64, "adjacent": 64,
-                                                 "circle": 64, "circle10": 64, "quartet": 64}.get(method, 48)*m), "shape")
+                                                 "circle": 64, "circle10": 64, "quartet": 64,
+                                                 "trim": 64, "radius": 64, "cover": 64}.get(method, 48)*m), "shape")
             require(data[name, method, "write-lru", 0, 0] ==
                     tuple(int(r[k]) for k in ("l1_rmiss", "l1_wmiss", "work_rmiss")), "plugin replay")
         if "quota6" in names:
@@ -201,6 +213,7 @@ def main():
     ap.add_argument("--offline", action="store_true")
     ap.add_argument("--check", action="store_true")
     group = ap.add_mutually_exclusive_group()
+    group.add_argument("--bands", action="store_true", help="only selected circular diagonals")
     group.add_argument("--quartet", action="store_true", help="336-entry quartet decoder")
     group.add_argument("--circle-ten", action="store_true", help="reordered ten-byte cyclic references")
     group.add_argument("--circle", action="store_true", help="minimum cyclic table and three controls")
@@ -209,7 +222,9 @@ def main():
     group.add_argument("--ten", action="store_true", help="six-pair compression including the joint rank")
     group.add_argument("--order", action="store_true", help="the two 11-byte forms and their 12-byte control")
     args = ap.parse_args()
-    if args.quartet:
+    if args.bands:
+        names, folder = BANDS, row_bands.ROOT
+    elif args.quartet:
         names, folder = QUARTET, local.FOLDER.parent/"circle"/"four"
     elif args.circle_ten:
         names, folder = CIRCLE_TEN, local.FOLDER.parent/"circle"/"ten"
@@ -227,7 +242,13 @@ def main():
         names, folder = NAMES, ROOT
     counters = folder/"armv6.csv"
     raw_path = folder/"replay.csv.gz"
-    jobs = local.cases(not args.offline)
+    if args.bands:
+        ledger = row_bands.ledger()
+        jobs = {name: (None, r, ledger[name]) for name, r in row_bands.references(not args.offline).items()
+                if int(r["m"]) <= 16384}
+        require(len(jobs) == 19, "band inventory")
+    else:
+        jobs = local.cases(not args.offline)
     if args.offline:
         records = row_compact.read(counters)
         counts = {(r["case"], r["phase"], r["method"]): r for r in records}
