@@ -127,7 +127,7 @@ func TestActivePhaseRandomShapes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	checkLocalInvalid(t, p)
+	checkLocalInvalid(t, p, 1)
 	if (*ActivePhases)(nil).Mul4(nil, nil, nil) != ErrShape {
 		t.Fatal("nil receiver")
 	}

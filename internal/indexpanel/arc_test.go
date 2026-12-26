@@ -102,7 +102,7 @@ func TestArcMixed(t *testing.T) {
 				t.Fatal("size", len(q.data), n, size)
 			}
 			one := checkArc(t, cols[:16], width, origin)
-			checkLocalInvalid(t, one)
+			checkLocalInvalid(t, one, 1)
 		}
 	}
 }

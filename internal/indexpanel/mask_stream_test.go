@@ -51,7 +51,7 @@ func TestMaskStreamRoundTrip(t *testing.T) {
 						}
 					}
 					checkLocalProduct(t, "mask stream", p, cols, m)
-					checkLocalInvalid(t, p)
+					checkLocalInvalid(t, p, m)
 					b, w, out := windowRight(44), make([]uint32, p.WorkLen4()), make([]int32, 4*m)
 					if m == 513 && testing.AllocsPerRun(4, func() {
 						if p.Mul4(out, b, w) != nil {

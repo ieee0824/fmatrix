@@ -132,7 +132,7 @@ func TestPhaseLimits(t *testing.T) {
 				t.Fatal(err)
 			}
 			checkLocalProduct(t, "phase", p, cols[:16*m], m)
-			checkLocalInvalid(t, p)
+			checkLocalInvalid(t, p, m)
 			before := slices.Clone(p.data)
 			w := make([]uint32, p.WorkLen4())
 			out := make([]int32, m*4)

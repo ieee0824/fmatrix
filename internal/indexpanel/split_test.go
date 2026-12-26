@@ -176,7 +176,7 @@ func TestSevenWidths(t *testing.T) {
 				}
 				checkLocalProduct(t, "seven", p, cols, m+2)
 				if m == 1 {
-					checkLocalInvalid(t, p)
+					checkLocalInvalid(t, p, m)
 				}
 			}
 		}

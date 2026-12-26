@@ -197,7 +197,7 @@ func TestOffsetEdges(t *testing.T) {
 					t.Fatal(err)
 				}
 				if len(cols) == 16 {
-					checkLocalInvalid(t, p)
+					checkLocalInvalid(t, p, len(cols)/16)
 				}
 				checkLocalProduct(t, "offset edge", p, cols, x)
 			}

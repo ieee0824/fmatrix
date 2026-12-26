@@ -27,7 +27,7 @@ func TestNativeDigits(t *testing.T) {
 				if err != nil || !slices.Equal(p.mask.words, plain.mask.words) || !slices.Equal(p.mask.positions, plain.mask.positions) || p.Bytes() != plain.Bytes() || p.WorkLen4() != plain.WorkLen4() {
 					t.Fatal("changed layout", g, n, mode, err)
 				}
-				checkLocalInvalid(t, p)
+				checkLocalInvalid(t, p, m)
 				x := make([]int8, 513)[1:]
 				out := make([]int32, m*4+1)[1:]
 				ref := make([]int32, m*4)

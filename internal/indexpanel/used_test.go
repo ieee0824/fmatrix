@@ -113,7 +113,7 @@ func TestUsedEdges(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		checkLocalInvalid(t, q)
+		checkLocalInvalid(t, q, 1)
 		checkLocalProduct(t, "one", q, row, x)
 		tile := slices.Repeat(row, 32)
 		all, err := PackUsedRanks(tile, 32, 128, 16)

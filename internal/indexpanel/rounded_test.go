@@ -111,7 +111,7 @@ func TestRoundedProducts(t *testing.T) {
 				if p.Bytes() != 4*m+n+signs || p.WorkLen4() != 2*entries {
 					t.Fatal(n, g, mode, p.Bytes(), p.WorkLen4())
 				}
-				checkLocalInvalid(t, p)
+				checkLocalInvalid(t, p, m)
 				checkRoundedMarkers(t, p)
 				plans = append(plans, p)
 			}

@@ -88,11 +88,22 @@ func TestZipEverySupport(t *testing.T) {
 	}
 }
 
-func checkLocalInvalid(t *testing.T, p localProduct) {
+func checkLocalInvalid(t *testing.T, p localProduct, m int) {
 	t.Helper()
-	dst, b, work := make([]int32, 4), windowRight(2), make([]uint32, p.WorkLen4())
-	if p.Mul4(dst[:3], b, work) != ErrShape || p.Mul4(dst, b[:511], work) != ErrShape || p.Mul4(dst, b, work[1:]) != ErrShape {
-		t.Fatal("size error")
+	dst, b, work := make([]int32, 4*m), windowRight(2), make([]uint32, p.WorkLen4())
+	// Always prove that the other two arguments are valid. With m>1,
+	// a one-row destination would hide missing input and workspace checks.
+	if err := p.Mul4(dst, b, work); err != nil {
+		t.Fatal("valid control", m, err)
+	}
+	if p.Mul4(dst[:len(dst)-1], b, work) != ErrShape {
+		t.Fatal("short output")
+	}
+	if p.Mul4(dst, b[:len(b)-1], work) != ErrShape {
+		t.Fatal("short input")
+	}
+	if len(work) > 0 && p.Mul4(dst, b, work[:len(work)-1]) != ErrShape {
+		t.Fatal("short work")
 	}
 }
 
@@ -107,7 +118,7 @@ func TestZipInvalid(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		checkLocalInvalid(t, p)
+		checkLocalInvalid(t, p, 1)
 		checkLocalProduct(t, "zip", p, row, 3)
 		for _, v := range []byte{14, 24, 64, 128} {
 			row[15] = v

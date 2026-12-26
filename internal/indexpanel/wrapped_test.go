@@ -28,6 +28,51 @@ func TestWrapFold(t *testing.T) {
 		}
 	}
 }
+func TestWrappedTopAndNegativeOdd(t *testing.T) {
+	// Force both end values of the top biased digit, not just an
+	// all-minimum or an all-maximum RHS (which recenters itself).
+	cols := make([]byte, 32)
+	for i := range cols {
+		cols[i] = byte(i)
+	}
+	for g := 3; g <= 5; g++ {
+		p, err := PackWrapped(cols, 2, 32, 16, g, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, w, out := make([]int8, 128), make([]uint32, p.WorkLen4()), make([]int32, 8)
+		for index, top := range []int64{2055, 2054} {
+			for i := range b {
+				if (i%4 == 3 && i < 64) == (index == 0) {
+					b[i] = 127
+				} else {
+					b[i] = -128
+				}
+			}
+			var state wrapState
+			p.tables(b, w, &state)
+			if (state.delta+phaseBias)>>36 != top || p.Mul4(out, b, w) != nil {
+				t.Fatal(g, index, "top")
+			}
+			checkWrapTable(t, p, b, w, &state)
+			want := []int64{4087, 6}[index]
+			if int64(out[3])+top != want {
+				t.Fatal(index, out)
+			}
+		}
+		clear(b)
+		b[0] = -1
+		var s wrapState
+		p.tables(b, w, &s)
+		checkWrapTable(t, p, b, w, &s)
+		if (s.delta+phaseBias)>>36 != 2047 || s.adjust[0] != 0 || s.adjust[g-1] != wrapMid || phaseGet(w, 0)&wrapM != wrapMid {
+			t.Fatal("negative odd half", g)
+		}
+		if p.Mul4(out, b, w) != nil || out[0] != -1 || out[4] != 0 {
+			t.Fatal("negative", out)
+		}
+	}
+}
 
 // Test the non-wrapping range before truncation. Arithmetic in the
 // ordinary Go reference sums each original component independently.
@@ -87,7 +132,7 @@ func TestWrappedProducts(t *testing.T) {
 				if err != nil || p.Bytes() != q.Bytes() || p.WorkLen4() != q.WorkLen4() || !slices.Equal(p.pivot.mask.words, q.mask.words) {
 					t.Fatal("size or mask mismatch", err)
 				}
-				checkLocalInvalid(t, p)
+				checkLocalInvalid(t, p, m)
 				out := make([]int32, 4*m+1)[1:]
 				ref := make([]int32, 4*m)
 				w := make([]uint32, p.WorkLen4()+1)[1:]

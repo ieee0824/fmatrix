@@ -172,7 +172,7 @@ func TestFoldInvalid(t *testing.T) {
 			if err != nil {
 				t.Fatal(q, direct, err)
 			}
-			checkLocalInvalid(t, p)
+			checkLocalInvalid(t, p, 1)
 			checkLocalProduct(t, "single", p, row, 0)
 			for _, v := range []byte{14, 24, 64, 128} {
 				row[15] = v

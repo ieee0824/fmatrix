@@ -71,7 +71,7 @@ func TestFewPhaseStarts(t *testing.T) {
 				t.Fatal(sample, charge, stages)
 			}
 			checkLocalProduct(t, "few", p, cols, m)
-			checkLocalInvalid(t, p)
+			checkLocalInvalid(t, p, m)
 			dst, w, b := make([]int32, 4*m), make([]uint32, p.WorkLen4()), make([]int8, 512)
 			before := slices.Clone(p.rows.data)
 			for _, x := range []int8{-128, 127} {
