@@ -31,7 +31,18 @@
 
 [別ゲスト](ten/armv6.csv)では、各行で右表の同じ8本のラインを重複込みで読むことを検査した。4,096行の12 B版は49,152 B、10 B版は復元表を含め42,812 B。積は235,682から501,916命令に増えた。読み込みミスは[中央値](ten/summary.csv)9,497.5から10,590へ増え、[全1,024条件](ten/differences.csv)で悪化した。左を読む以外に、上位の復元表を引くことと、参照順が変わることの両方が影響しうる。
 
+## 右の表を削るときの選択肢
+
+- [4個ずつ上位の桁を引く10 B版](../../../../chain-row-quartet-native/README.md)で、復元表の幅を変えた。[ARM1176のカウンタ](four/armv6.csv)は前節の10 B版と別に記録した。
+- [行列ごとに使う距離を選ぶ方法](../../../../chain-row-bands-native/README.md)では、距離1本につき128ペア分、距離57の場合は64ペア分の和を用意する。[命令数](bands/armv6.csv)と[ミス数](bands/summary.csv)も比較した。
+- [始点を4、8、16件に分ける方法](../../../../chain-row-fragments-native/README.md)では、[19入力](bands/fragments/armv6.csv)で確かめた命令数の式を使い、[別の24入力](../../../../chain-row-grid-native/README.md)で6方式の積を予測した。[予測](bands/fragments/small/predicted.csv)と[計数](bands/fragments/small/armv6.csv)が144件とも一致した。どの幅が命令数を減らすかは、残る区間の数で変わる。
+
 ```sh
 python3 -B tools/row_cache_policy.py --circle --offline --check
 python3 -B tools/row_cache_policy.py --circle-ten --offline --check
+python3 -B tools/row_cache_policy.py --quartet --offline --check
+python3 -B tools/row_cache_policy.py --bands --offline --check
+python3 -B tools/row_cache_policy.py --fragments --offline --check
+python3 -B tools/row_cache_policy.py --small --offline --check
+python3 -B tools/row_fragment_counts.py --check
 ```
