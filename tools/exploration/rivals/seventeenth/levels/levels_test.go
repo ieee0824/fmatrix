@@ -262,6 +262,13 @@ func TestSixAndSeven(t *testing.T) {
 	if err != nil || len(e) != 48 || v != 38 {
 		t.Fatal(err)
 	}
+	states, err := g.heightSet(g.diameter, 141)
+	if err != nil || len(states) != 141 {
+		t.Fatal("normalized heights", len(states), err)
+	}
+	if _, err := g.heightSet(g.diameter, 140); err != ErrBudget {
+		t.Fatal("accepted too small a budget", err)
+	}
 	a, _ := g.Levels(-1, 3000)
 	b, _ := g.Ideals(-1, 3000)
 	c, _ := g.Independent(3000)
@@ -294,11 +301,11 @@ func TestLongParallelPaths(t *testing.T) {
 	c, _ := g.Nested(65536)
 	d, _ := g.Independent(65536)
 	for _, v := range []Result{a, b, c} {
-		if v.Depth < 15 || !v.Exact {
+		if v.Depth != 15 || !v.Exact {
 			t.Fatal(v)
 		}
 	}
-	if d.Exact || d.Depth > 14 {
+	if d.Exact || d.Depth != 14 {
 		t.Fatal(d)
 	}
 	// Take root 4 itself, its two leaves, both leaves of root 5
@@ -312,6 +319,21 @@ func TestLongParallelPaths(t *testing.T) {
 				t.Fatal("invalid height")
 			}
 		}
+	}
+	start, goal := 0, 0
+	for i, h := range potential {
+		start += h
+		if i == 4 {
+			goal += h
+		}
+	}
+	for _, edge := range edges {
+		if edge[1] >= 8 && (edge[0] == 0 || edge[0] == 4 || edge[0] == 5) {
+			goal += potential[edge[0]] + 1
+		}
+	}
+	if goal != 26 || start != 11 || goal-start != a.Depth {
+		t.Fatal("height witness", start, goal)
 	}
 	t.Log("depth and one witness", a, "span-two lower bound", d.Depth)
 }

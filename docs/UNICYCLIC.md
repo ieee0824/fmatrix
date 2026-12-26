@@ -74,3 +74,7 @@ m≥2r の範囲で閉路が一つだけの解について、[r=3](../tools/expl
 [5個の初期点で残った区間](../tools/exploration/rivals/seventeenth/graph/FIVE.md)の検討は、閉路が一つという制限も外し、m=13〜16 で順に20、21、23、24本となることを示す。このとき上限の構成は赤の隣接を増やす。[テスト](../tools/exploration/rivals/seventeenth/cycle/boundary_test.go)では葉を1枚減らす全ての位置を試し、全目標への距離を調べる。
 
 [別の列挙](../tools/exploration/rivals/seventeenth/census/README.md)では木の費用による候補の置換を使わず、n=9,12,15 の単閉路の形を全て作った。15点では色を付ける前の110,381種類に対する初期集合は計331,474,143通り。1手で和が高々1しか変わらない距離関数で除外できなかった1,986,371通りは、全て実際の1手を使って調べた。合格したのは同型を除いて五角形に各2枚ずつ葉を付けた形だけだった。
+
+## 閉路を増やすとき
+
+[独立な閉路が2本の場合の列挙](../tools/exploration/rivals/seventeenth/cycle/BICYCLE.md)では、合流点の色を固定してから間の道を合成し、青8点を超える場合も検査した。[独立な閉路の本数から許される点数を求める式](../tools/exploration/rivals/seventeenth/table/SURPLUS.md)は、全赤と隣接する赤があるときに等号まで決まる。赤8点、青18点の場合は、[青を葉に移す方法](../tools/exploration/rivals/seventeenth/one/ANCHORS.md)を使うと、全青が赤に高々1点ずつ接する場合にも29辺が必要になる。
