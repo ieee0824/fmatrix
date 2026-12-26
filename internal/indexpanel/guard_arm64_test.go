@@ -73,6 +73,29 @@ func TestElevenEndOfPage(t *testing.T) {
 		if err := o.Mul4(dst, b, work); err != nil || !slices.Equal(dst, want) {
 			t.Fatal("guarded order", m, err)
 		}
+		for _, pairs := range []int{7, 8} {
+			for _, narrow := range []bool{false, true} {
+				q, err := PackNested(c, m, 128, 16, pairs, narrow)
+				if err != nil {
+					t.Fatal(err)
+				}
+				q.words = bounded(t, q.words)
+				if narrow {
+					q.lo = bounded(t, q.lo)
+					q.hi = bounded(t, q.hi)
+				}
+				tmp := bounded(t, make([]uint32, q.WorkLen4()))
+				clear(dst)
+				if err := q.Mul4(dst, b, tmp); err != nil || !slices.Equal(dst, want) {
+					t.Fatal("guarded nested", m, pairs, narrow, err)
+				}
+				ref := make([]uint32, len(tmp))
+				q.fill(ref, b, false)
+				if !slices.Equal(tmp, ref) {
+					t.Fatal("nested right table", m, pairs)
+				}
+			}
+		}
 	}
 }
 
