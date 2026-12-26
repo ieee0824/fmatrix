@@ -1,4 +1,4 @@
-# 行ごとに違う6ペアを、毎回同じ表から取る
+# 行ごとに違うペアを、一つの表から取る
 
 2026年12月26日。5方向から先行研究を調べ、さらにグラフ理論・整数列の符号化・ARM64の3方向を掘り下げた。ここでは、何を既存の研究から借り、どの仮定を変え、その結果どんな検証を追加したかを区別する。
 
@@ -44,6 +44,20 @@
 [ARM1176JZF-S の仕様7.2.1節](https://documentation-service.arm.com/static/5e8e294efd977155116a6ca3#page=375)には、読出しでのみ新規のラインを割り当てること、擬似乱数またはラウンドロビンによる置換が記載されている。[制御レジスタの RR ビット](https://documentation-service.arm.com/static/5e8e294efd977155116a6ca3#page=178)と[ライン長・構成](https://documentation-service.arm.com/static/5e8e294efd977155116a6ca3#page=154)も確認した。
 
 この調査を受け、書込み時にも割り当てる従来の LRU を対照に残し、[全てのアクセスを記録して再生する実験](../../results/row-order/groups/quota/locality/README.md)を加えた。16 KiBという容量、乱数列、置換カウンタの更新時点、空の状態から始めることはモデルの選択である。[QEMU の命令数に関する説明](https://www.qemu.org/docs/master/devel/tcg-icount.html)のとおり、実時間の推定に使っていない。
+
+## 6. 円周の2択と、上位の桁の圧縮
+
+[Gallai の区間の定理](https://publications.mfo.de/bitstream/handle/mfo/3583/OWR_2017_19.pdf?isAllowed=y&sequence=1#page=60)から、互いに交わらない未収録ペアの最大数を、全ての未収録ペアを刺す点の最小数に置き換えられる。この性質を使ったのが、[昇順で隣り合うペアに固定した場合の90ビット下限](../ADJACENT_PAIRS.md)である。
+
+[Zhang らの定理2.2](https://arxiv.org/pdf/1707.07288#page=3)にある Harary グラフを使えば、8ペアだけに必要な7,232辺を達成できる。今回の[円周上の表](../CIRCULAR_PAIRS.md)は同じ辺数で、入力の昇順に沿う二つの交互配置から選ぶ。追加した64辺は [Dalfó・Fiol の chordal ring](https://www.mdpi.com/2073-8994/16/9/1135) の弦と一致する。グラフを辞書式積として見ると、[Bai らの定理2.2・2.3](https://cfc.nankai.edu.cn/_upload/article/files/82/f7/9b26e5e44864af9b3068dc2e4f43/08cd8efb-828a-4907-865f-e5bfc266df77.pdf#page=3)が頂点削除後の完全マッチングという点で関連する。二つの向きから1行ずつ定数個の比較で選べることは、距離の和と偶奇で直接示した。
+
+[NIST DLMF、式26.9.5](https://dlmf.nist.gov/26.9.E5)の整数分割を合計28以下で数え、0で埋めると、[上位の8個の桁の候補](../QUARTET_LOOKUP.md)を数えられる。その順位を8項の和として計算し、辞書を二つ引くためのタグと、下位バイトの順番を求めた。整数分割の数え方と、今回のタグの構成や圧縮時間の測定は区別する。
+
+## 7. 実際に使う距離の選別
+
+小さい行列の追試がきっかけで、対角線記憶方式と、二択から必要な項目を選ぶ方法を追加で調べた。[Fukaya らの3.3〜3.4節](https://arxiv.org/pdf/2105.04937#page=4)は、非零を含む対角線をまとめて保存する DIA と、密度により CSR と使い分ける HDC を扱う。[図14〜16](https://arxiv.org/pdf/2105.04937#page=10)には行のブロックごとに選ぶ方式もある。今回の[距離ごとの選択](../../experiments/2026-12-26-circle-bands.md)は、右辺のペア和を並べた仮想的な正方表の循環対角線に適用したもの。採用した対角線の中では、参照されない和も作る。[Nagahara ら](https://arxiv.org/pdf/2612.22645#page=5)のように頻度で個々のペアを選ぶ操作とは粒度が違う。
+
+各行の向きを表す変数を消す手順は [Davis・Putnam、4節の規則III](https://web.stanford.edu/class/cs357/DP60.pdf#page=10)で説明できる。結果が正のリテラル二つの節になると、[Porschen・Speckenmeyer、4節](https://kups.ub.uni-koeln.de/54908/1/zaik2007-534.pdf#page=5)が述べる単調な最小重み2SATと重み付き頂点被覆の対応を使える。今回の重みは、通常の始点128件と、偶数だけの64件が必要とする容量の比から定めた。
 
 ## 今回の位置付け
 
