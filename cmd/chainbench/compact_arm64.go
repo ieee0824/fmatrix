@@ -53,8 +53,9 @@ func compactTrials(p *problem, dst []int32, add func(string, method4.Plan, error
 		}
 		return q
 	}
-	if mode == "row-series" || mode == "row-locality" {
-		return seriesTrials(p, dst, cols, dense, mode == "row-locality")
+	switch mode {
+	case "row-series", "row-locality", "row-adj-short", "row-adj-long", "row-adj-pack":
+		return seriesTrials(p, dst, cols, dense, mode)
 	}
 	direct := func() method4.Plan {
 		q, err := indexpanel.DirectPositions(cols, m, k, d)

@@ -20,8 +20,10 @@ type seriesPlan struct {
 	work     []uint32
 }
 
-func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Plan, locality bool) []trial {
+func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Plan, mode string) []trial {
 	m, k := p.m, p.k
+	locality := mode == "row-locality"
+	adjacent := mode == "row-adj-short" || mode == "row-adj-long" || mode == "row-adj-pack"
 	if k != 128 || len(cols) != m*16 || len(p.b) != 512 {
 		panic("series needs 16 of 128")
 	}
@@ -38,6 +40,21 @@ func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 		{name: "quota6", build: func() method4.Plan { return must(indexpanel.PackQuota(cols, m, k, 16, 6)) }, estimate: m*16 + (128 << 10)},
 	}
 	lengths := horizons[:]
+	if adjacent {
+		lengths = []int{1, 4, 8, 12}
+		if mode == "row-adj-long" {
+			lengths = []int{16, 24, 32, 64}
+		}
+		est := m*16 + (128 << 10)
+		specs = append(specs[:3:3],
+			seriesPlan{name: "vector6", build: func() method4.Plan { return must(indexpanel.PackQuotaVector(cols, m, k, 16)) }, estimate: est},
+			seriesPlan{name: "eight", build: func() method4.Plan { return must(indexpanel.PackNested(cols, m, k, 16, 8, false)) }, estimate: est},
+			seriesPlan{name: "adjacent", build: func() method4.Plan { return must(indexpanel.PackAdjacent(cols, m, k, 16, true)) }, estimate: est})
+		if mode == "row-adj-pack" {
+			lengths = []int{1}
+			specs = append(specs[3:], seriesPlan{name: "adjacent-go", build: func() method4.Plan { return must(indexpanel.PackAdjacent(cols, m, k, 16, false)) }, estimate: est})
+		}
+	}
 	if locality {
 		lengths = []int{1, 4, 8, 16, 24, 32}
 		// Keep the dense, direct and original quota controls.
@@ -87,6 +104,9 @@ func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 		}
 	}
 	var all []trial
+	if mode == "row-adj-pack" {
+		return setupSeriesTrials(p, dst, specs)
+	}
 	if locality {
 		all = localityTrials(p, dst, specs[2], specs[3], specs[4])
 	}
@@ -96,7 +116,14 @@ func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 				if locality && (ready || s.name == "local6" && count != 24) {
 					continue
 				}
-				if ready && count != 64 && s.name != "direct16" {
+				if adjacent {
+					// Charge the new representations their full left setup.
+					// All three legacy controls are available from the start.
+					control := s.name == "dense" || s.name == "direct16" || s.name == "match-one"
+					if ready != control {
+						continue
+					}
+				} else if ready && count != 64 && s.name != "direct16" {
 					continue
 				}
 				label := s.name
@@ -137,4 +164,27 @@ func seriesTrials(p *problem, dst []int32, cols []byte, dense func() method4.Pla
 		}
 	}
 	return all
+}
+
+func setupSeriesTrials(p *problem, dst []int32, specs []seriesPlan) []trial {
+	var trials []trial
+	for _, s := range specs {
+		var q method4.Plan
+		setup := func() { q = s.build() }
+		n := len(s.work) - 1
+		check := func() {
+			setup()
+			for i, x := range p.want {
+				dst[i] = ^x
+			}
+			s.work[n] = 0x771b212a
+			if err := q.Mul4(dst, p.b, s.work[:n:n]); err != nil || s.work[n] != 0x771b212a || !slices.Equal(dst, p.want) {
+				panic(s.name)
+			}
+		}
+		cap := max(1, min(2048, (24<<20)/s.estimate))
+		trials = append(trials, trial{method: single.Method{Name: "setup-" + s.name, Run: setup, Cap: cap}, check: check,
+			left: s.ready.Bytes(), work: int64(n * 4)})
+	}
+	return trials
 }
