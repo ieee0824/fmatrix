@@ -84,7 +84,7 @@ def individual(cases, refs, names):
 
 
 def compare(blocks, method, ref):
-    decide = blocks[0][0, 0][method]["mode"] in ("row-order", "row-shared")
+    decide = blocks[0][0, 0][method]["mode"] in ("row-order", "row-shared", "row-public")
     row = report.measure(blocks, method, ref, include_thread=True, decide=decide)
     del row["groups"]
     a, b = (sum(int(row[p+k]) for k in ("left_B", "work_B")) for p in ("", "ref_"))
@@ -135,13 +135,14 @@ def render(folder, mode="contest"):
     refs = bench.archive(mode)
     pairs = bench.comparisons(mode)
     report_files = {}
-    if mode in ("row-order", "row-shared"):
+    if mode in ("row-order", "row-shared", "row-public"):
         from timing_windows import summarize as check_times
         count = 2*bench.WINDOWS*bench.PAIRS*len(refs)*len(bench.names(mode))
         with gzip.open(folder/"raw.csv.gz", "rt", newline="") as f:
             row, _ = check_times(mode, csv.DictReader(f), count)
         report_files["clock.csv"] = cn.csv_text([row])
-    report_files.update(summarize(load(folder, refs, mode), refs, bench.names(mode), pairs, sc.cohort))
+    cohort = (lambda _: "all24") if mode == "row-public" else sc.cohort
+    report_files.update(summarize(load(folder, refs, mode), refs, bench.names(mode), pairs, cohort))
     return report_files
 
 
