@@ -8,7 +8,7 @@ $$
 
 と置く。必要な右辺の部分和は、実際に出現した番号の組に一つずつ作れば足りる。$Q_S\le256$ なら左に記録する添字が1バイトで済む。目的は全群を重なりなく分割して、各部分の $Q_S$ を256以下に保ちながら、表の数を減らすことである。1行に1回ずつ各表を引く。
 
-[固定256項での計算量](JOINT_LIMITS.md)　[ペア選択の実装](../internal/coindex/)　[3群を許す比較の計画](../experiments/2026-12-28-zero-trios.md)　[反例の生成](../tools/row_pair_marginals.py)　[24例の記録](../results/row-order/twins/marginals.csv)
+[固定256項での計算量](JOINT_LIMITS.md)　[任意の次数と同じ低次度数表](JOINT_LAYERS.md)　[ペア選択の実装](../internal/coindex/)　[3群を許す比較の計画](../experiments/2026-12-28-zero-trios.md)　[反例の生成](../tools/row_pair_marginals.py)　[24例の記録](../results/row-order/twins/marginals.csv)
 
 ## 1. 具体的な反例
 
