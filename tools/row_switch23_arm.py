@@ -139,14 +139,25 @@ def main(args):
     if args.smoke:
         jobs = {k:v for k,v in jobs.items() if k.endswith("-1021") and
                 v[1]["profile"] in ("all2","all3","front8","spread9","patch6","spread14")}
-    path = ROOT/"arm"/"counts.csv"
+    names = NAMES[6:] if args.into else NAMES
+    experiment = "switch23into" if args.into else "switch23"
+    path = ROOT/"arm"/("into.csv" if args.into else "counts.csv")
     if args.offline:
         rows = read(path)
         counts = {(r["case"],r["phase"],r["method"]):r for r in rows}
         require(len(counts)==len(rows),"duplicate record")
     else:
-        counts,_,_ = measure(jobs,methods=NAMES,replay=False,experiment="switch23",roster=NAMES,layout=shape)
-    ref.verify(jobs,NAMES,counts,shape)
+        counts,_,_ = measure(jobs,methods=names,replay=False,experiment=experiment,roster=NAMES,layout=shape)
+    ref.verify(jobs,names,counts,shape)
+    if args.into:
+        base = {(r["case"],r["phase"],r["method"]):r for r in read(ROOT/"arm"/"counts.csv")}
+        for key,r in counts.items():
+            old = base[key]
+            require(all(int(r[k])==int(old[k]) for k in ("left_B","work_B")),"plan mismatch")
+            if r["phase"]=="setup":
+                m = int(r["m"])
+                capacity = 3*m+4
+                require(int(r["left_B"])<=capacity<=int(r["allocated_B"])<int(old["allocated_B"]),"arena reduction")
     if not args.smoke:
         output(ROOT/"cases.csv",(r for _,r in jobs.values()),args.check)
         output(ROOT/"plans.csv",(r for p,_ in jobs.values() for r in p.values()),args.check)
@@ -156,6 +167,6 @@ def main(args):
 
 if __name__=="__main__":
     parser = ArgumentParser(description=__doc__)
-    for flag in ("--smoke","--offline","--check"):
+    for flag in ("--smoke","--offline","--check","--into"):
         parser.add_argument(flag,action="store_true")
     main(parser.parse_args())
