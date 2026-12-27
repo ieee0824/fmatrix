@@ -162,15 +162,19 @@ func checkAnchorTable(t *testing.T, cells []idealCell, rev [][]byte, table []byt
 		paid, split := -1, len(gaps)
 		for l, p := range gaps {
 			marker := cells[table[p]]
-			if marker.i > i && marker.j > b {
-				paid, split = l, l
+			if marker.i > i+1 && marker.j > b+1 {
+				paid = l
 				break
 			}
-			if marker.i > i {
+			if marker.i == i+1 && marker.j == b+1 && paid < 0 {
+				paid = l
+			}
+			if marker.i > i+1 {
 				split = min(split, l)
 			}
 		}
 		if paid >= 0 {
+			split = paid
 			stats.paid++
 		} else if len(gaps) != 0 {
 			if split > 0 && split < len(gaps) {
