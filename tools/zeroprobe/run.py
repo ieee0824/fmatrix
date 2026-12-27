@@ -4,7 +4,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-from build_probe import CRC, FIXTURES, NAMES, OUT, PILLM, inventory, require, suite_for
+from build_probe import CRC, FIXTURES, NAMES, OUT, PILLM, event0, inventory, require, suite_for
 from link import board, simulation, words
 from schedule import acquire, prepare_folder
 
@@ -19,6 +19,8 @@ def inspect_images(out, *, restore_only=False):
             CRC(back)==meta["return_crc"] and data.count(back)==1, "inconsistent local images")
     cases = json.loads(roster)
     if not restore_only:
+        require({event0(c["family"]) for c in cases}=={meta.get("counter0","access")},
+                "wrong counter for this image")
         require(cases == inventory(suite=meta.get("suite","primary")), "changed inputs or ARM instruction references")
     return meta, data, cases, sha256(roster).hexdigest()
 

@@ -98,9 +98,11 @@ static int timed(u32 phase, int pmu, u32 *out) {
   u32 elapsed = NOW - begin;
   if (pmu)
     profile_stop(&counters);
+  if (counters.flags & 0x80000000u)
+    return 0;
   out[0] = elapsed;
   out[1] = counters.cycles;
-  out[2] = counters.access;
+  out[2] = counters.access; // raw event 0, data stalls in the duo image
   out[3] = counters.miss;
   out[4] = counters.flags;
   out[5] = counters.midr;

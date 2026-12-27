@@ -19,12 +19,12 @@ from armprobe import probe
 from armprobe.report import require
 
 FAMILIES = ("paint", "colex", "translate/priced/fence/routes", "categorical/cartesian/dual",
-            "layout", "fast", "boundary", "strips", "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23", "census", "hop", "rotor", "hinge", "corpus128", "pairtrap", "bases", "suffixes", "votes", "peel", "grid", "margin", "anchor")
-NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "strips", "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23", "census", "hop", "rotor", "hinge", "corpus128", "pairtrap", "bases", "suffixes", "votes", "peel", "grid", "margin", "anchor")
+            "layout", "fast", "boundary", "strips", "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23", "census", "hop", "rotor", "hinge", "corpus128", "pairtrap", "bases", "suffixes", "votes", "peel", "grid", "margin", "anchor", "duo")
+NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "strips", "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23", "census", "hop", "rotor", "hinge", "corpus128", "pairtrap", "bases", "suffixes", "votes", "peel", "grid", "margin", "anchor", "duo")
 SUITES = {"primary":NAMES[:4], "layout":NAMES[4:6], "boundary":("boundary",),
           "strips":("strips",), "rows23":("rows23",), "radii":("radii",),
           "streams23":("streams23",), "pascal":("pascal",), "twins":("twins",), "trios":("trios",),
-          "switch23":("switch23",), "stage23":("stage23",), "census":("census",), "hop":("hop",), "rotor":("rotor",), "hinge":("hinge",), "corpus128":("corpus128",), "pairtrap":("pairtrap",), "bases":("bases",), "suffixes":("suffixes",), "votes":("votes",), "peel":("peel",), "grid":("grid",), "margin":("margin",), "anchor":("anchor",)}
+          "switch23":("switch23",), "stage23":("stage23",), "census":("census",), "hop":("hop",), "rotor":("rotor",), "hinge":("hinge",), "corpus128":("corpus128",), "pairtrap":("pairtrap",), "bases":("bases",), "suffixes":("suffixes",), "votes":("votes",), "peel":("peel",), "grid":("grid",), "margin":("margin",), "anchor":("anchor",), "duo":("duo",)}
 FIXTURES = ROOT / "build/row-groups-inputs"
 OUT = ROOT / "build/zeroprobe"
 PILLM = ROOT.parent / "pi-llm"
@@ -36,7 +36,11 @@ cutsprobe recutprobe compactcutprobe listcutprobe livecutprobe cartesianprobe ca
 digitprobe paintprobe colexprobe translateprobe pricedprobe stepsprobe routeprobe axisprobe radixprobe
 foldprobe raggedprobe tailprobe insideprobe dualprobe pitchprobe zerofastprobe boundaryprobe stripsprobe
 rows23probe radiiprobe streams23probe mirrorprobe shelfprobe overlayprobe pascalprobe twinsprobe triosprobe switch23probe
-switch23intoprobe stage23probe censusprobe hopprobe rotorprobe hingeprobe corpus128probe widekeysprobe pairtrapprobe basesprobe suffixesprobe votesprobe peelprobe gridprobe marginprobe anchorprobe""".split()
+switch23intoprobe stage23probe censusprobe hopprobe rotorprobe hingeprobe corpus128probe widekeysprobe pairtrapprobe basesprobe suffixesprobe votesprobe peelprobe gridprobe marginprobe anchorprobe duoprobe""".split()
+
+
+def event0(family):
+    return "dep" if family=="duo" else "access"
 
 
 def suite_for(family):
@@ -56,7 +60,7 @@ def method_names(family):
 def frame_layout(suite):
     # One contiguous sample copy plus its incoming command, bounded
     # output and scratch areas, then a per-setup arena ending at 64 MiB.
-    large = suite in ("grid","anchor")
+    large = suite in ("grid","anchor","duo")
     frame = (10 if large else 4) << 20
     return frame,65536 if large else 16384,(40 << 20)-2*frame
 
@@ -186,10 +190,12 @@ def build(pillm, out, suite):
     ld = os.environ.get("LD_LLD", shutil.which("ld.lld") or "/opt/homebrew/opt/lld@20/bin/ld.lld")
     def run(*args):
         subprocess.run(args, cwd=out, check=True)
+    counter, = {event0(f) for f in SUITES[suite]}
+    flags = ["-DFZP_DEPENDENCY_STALLS"] if counter=="dep" else []
     for unit in ("monitor.c", "call.S"):
         run(llvm/"clang", "--target=arm-none-eabi", "-mcpu=arm1176jzf-s", "-mfpu=vfp", "-mfloat-abi=hard",
             "-ffreestanding", "-fno-builtin", "-fno-strict-aliasing", "-Wall", "-Wextra", "-Werror",
-            "-Wno-unused-function", "-O3", "-I.", "-I", ROOT/"firmware", "-c", HERE/unit, "-o", unit+".o")
+            "-Wno-unused-function", "-O3", *flags, "-I.", "-I", ROOT/"firmware", "-c", HERE/unit, "-o", unit+".o")
     # The existing launcher handles the warm handoff, the CDC endpoint and
     # the read-only model layout. Only compiler builtins are needed from Rust.
     script = (pillm/"link.ld").read_text().replace("/DISCARD/", """
@@ -209,6 +215,8 @@ def build(pillm, out, suite):
     (out/"kernel.img").write_bytes(data)
     meta = dict(suite=suite,uart_ready=True,sha256=sha256(data).hexdigest(), crc=CRC(data), size=len(data), go_len=len(program),
                 go_entry=entry, return_crc=CRC(old), return_sha256=sha256(old).hexdigest())
+    if counter=="dep":
+        meta["counter0"] = "dep"
     (out/"image.json").write_text(json.dumps(meta, indent=2)+"\n")
     (out/"inputs.json").write_text(json.dumps(roster, indent=2)+"\n")
     print(meta)

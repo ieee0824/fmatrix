@@ -8,11 +8,15 @@ import json
 from math import ceil, floor, sqrt
 from statistics import median
 
-from build_probe import inventory, require, NAMES, suite_for
-from schedule import BASE, HEADER, PASSES, PAIRS, paths, schedule
+from build_probe import event0, inventory, require, NAMES, suite_for
+from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 FOCUS = {
+    "duo": ("issue2/serial2 issue4/serial4 early2/word2 early4/word4 "
+            "serial2/base2 issue2/base2 pad2/issue2 word2/pad2 early2/pad2 early2/base2 "
+            "serial4/base4 issue4/base4 pad4/issue4 word4/pad4 early4/pad4 early4/base4 "
+            "base2/base4 serial2/serial4 issue2/issue4 pad2/pad4 word2/word4 early2/early4"),
     "anchor": ("full/fixed8 dense/fixed8 dense/full fixed8/peel0 dense/peel0 dense/prefix0 "
                "dense/live dense/rot8 dense/direct-or-csr"),
     "margin": ("peel16/raw4 known2/raw4 walsh2/raw4 walsh2/known2 peel16/known2"),
@@ -103,9 +107,10 @@ def read_run(folder, cases, num):
     values = {}
     with gzip.open(raw,"rt",encoding="ascii") as f:
         reader = csv.reader(f)
-        require(next(reader)==HEADER, "unknown columns")
+        columns = header(folder.name)
+        require(next(reader)==columns, "unknown columns")
         for row, job in zip_longest(reader, schedule(cases,num)):
-            require(row is not None and job is not None and len(row)==len(HEADER), "incomplete table")
+            require(row is not None and job is not None and len(row)==len(columns), "incomplete table")
             pre,c,m = job
             require(row[:8]==list(map(str,pre)), "jumbled order")
             _,rnd,_,case,pair,flip,_,name = pre
@@ -118,7 +123,7 @@ def read_run(folder, cases, num):
             require((v[12]|v[19])&~0x700==0,"unexpected PMU state")
             key = case,name,rnd,pair,flip
             require(key not in values,"duplicate measurement")
-            values[key] = dict(zip(HEADER[8:],v))
+            values[key] = dict(zip(columns[8:],v))
     require(meta["rows"] == len(values) == meta["checked"]*PASSES*PAIRS*2, "measurement count")
     return meta,values
 
@@ -152,14 +157,14 @@ def med(a):
     return median(a) if a else None
 
 
-def individual(values, case, m):
+def individual(values, case, m, counter="access"):
     samples = [values[case,m["method"],i,j,o]
                for i in range(1,PASSES+1) for j in range(1,PAIRS+1) for o in (0,1)]
     good = [v for v in samples if not v["bad"]]
     return dict(ns=median(v["ns"] for v in samples),
                 stable_ns=med([v["ns"] for v in good]),
                 cycles=med([v["cycles"] for v in good]),
-                access=med([v["product_access"]/v["reps"] for v in good]),
+                **{counter:med([v["product_"+counter]/v["reps"] for v in good])},
                 miss=med([v["product_miss"]/v["reps"] for v in good]),
                 setup_us=med([v["setup_us"] for v in samples if not v["setup_flags"]]),
                 valid=len(good))
@@ -280,7 +285,7 @@ def checks(family,cases,series,values):
                     ratios.append(fold(paired(values,c["case"],a,b)["speed"]))
         require(len(ratios)==126,"negative controls")
     p95 = percentile95(ratios) if ratios else None
-    if family in ("stage23","census","pairtrap","suffixes","votes","peel","grid","margin","anchor"):
+    if family in ("stage23","census","pairtrap","suffixes","votes","peel","grid","margin","anchor","duo"):
         clock.update(setup_audit(values))
     flags = max(clock["bad"],clock.get("setup_bad",0))
     return dict(clock, control_n=len(ratios),control_p95=fmt(p95),
@@ -305,7 +310,7 @@ def analyze(cases, runs, eligible):
             row = dict(base, method=label, left_B=m["left"], work_B=m["work"],
                        reps=m["reps"], insns=m["insns"])
             for i,v in enumerate(runs,1):
-                per[label,i] = individual(v,name,m)
+                per[label,i] = individual(v,name,m,event0(case["family"]))
                 append_series(row,per[label,i],i)
             details.append(row)
         for group,a,b in labels(cases):
@@ -366,7 +371,7 @@ def run(family, check):
     report = analyze(cases,runs,eligible)
     for name,rows in zip(("clock","timings","paired","summary"),(clocks,*report)):
         output(folder/(name+".csv"),rows,check)
-    if family in ("stage23","census","pairtrap","suffixes","votes","peel","grid","margin","anchor"):
+    if family in ("stage23","census","pairtrap","suffixes","votes","peel","grid","margin","anchor","duo"):
         output(folder/"setup_pairs.csv",setup_pairs(cases,runs,eligible,family),check)
     require(eligible, "additional pair required, all results withheld")
 

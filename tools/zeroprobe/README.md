@@ -84,7 +84,7 @@ python3 -B tools/zeroprobe/run.py --direct --smoke --family strips
 python3 -B tools/zeroprobe/run.py --family strips
 ~~~
 
-以降の実験 `rows23 radii streams23 pascal twins trios switch23 stage23 census hop rotor hinge corpus128 pairtrap bases suffixes votes peel grid margin anchor` は、それぞれ同じ名前の `--suite` と `--family` を指定し、イメージを分けて保存する。実際に使ったソースのコミットは上の照合記録を参照。最初に各 `tools/row_実験名_arm.py` の計数用の入力を用意する。公開原本については [corpus128 の手順](../../results/row-order/corpus128/)を参照。例として `trios` の場合は次の通り。
+以降の実験 `rows23 radii streams23 pascal twins trios switch23 stage23 census hop rotor hinge corpus128 pairtrap bases suffixes votes peel grid margin anchor duo` は、それぞれ同じ名前の `--suite` と `--family` を指定し、イメージを分けて保存する。実際に使ったソースのコミットは上の照合記録を参照。最初に各 `tools/row_実験名_arm.py` の計数用の入力を用意する。公開原本については [corpus128 の手順](../../results/row-order/corpus128/)を参照。例として `trios` の場合は次の通り。
 
 ~~~sh
 python3 -B tools/row_trios_arm.py --check
@@ -107,6 +107,8 @@ python3 -B tools/zeroprobe/run.py --family trios
 
 Go のコードと静的データは `0x00400000` から `0x00808000` 未満。Go のスタック上端は `0x00d00000`。受信、入力、出力、作業用に `0x01000000` から4 MiBずつ、計16 MiB を確保する。アリーナは `0x02000000` から `0x04000000` 未満。モデルは `0x05000000` から。復帰先のコピーには既存の開発用ローダーの領域を使う。転送先アドレスをホストから指定する機能はない。
 
-大きい入力の `grid` と `anchor` は同じ範囲の中で、受信と入力に各10 MiB、出力と作業用に各4 MiB、アリーナに20 MiBを使う。開始位置は順に `0x01000000`、`0x01a00000`、`0x02400000`、`0x02800000`、`0x02c00000`。最大65,536行、入力とコマンドの長さ、出力と作業用の末尾の検査語、準備の確保量を確認する。アリーナ上端とモデル領域は共通。受信幅はイメージのビルド時に固定される。
+[2表と4表の並べ替え実験](../../experiments/2026-12-28-zero-duo.md)の `duo` では、PMUの第0カウンターだけを `0x02`（データ依存に伴う停止サイクル）に切り替える。列名は `setup_dep`、`product_dep`、集計では `dep1` 等。ビルド時に固定し、ホストはイメージの指定、実機は停止直前のイベント番号を照合する。第1カウンター `0x0B`（データキャッシュミス）は共通。以前の第0カウンター `0x0A`（アクセス回数）とは意味が違う。
+
+大きい入力の `grid`、`anchor`、`duo` は同じ範囲の中で、受信と入力に各10 MiB、出力と作業用に各4 MiB、アリーナに20 MiBを使う。開始位置は順に `0x01000000`、`0x01a00000`、`0x02400000`、`0x02800000`、`0x02c00000`。最大65,536行、入力とコマンドの長さ、出力と作業用の末尾の検査語、準備の確保量を確認する。アリーナ上端とモデル領域は共通。受信幅はイメージのビルド時に固定される。
 
 復帰時は組込み済みの開発用イメージのCRCを転送前後に照合し、RAM起動したカーネルのイメージCRC、モデルCRC、待機状態を確認する。SD起動時のカーネルを読み出したものではなく、同じ形式のローカルビルドを使う。SD起動時のCPUやGPIOの全状態、対話中の一時状態までは再現しない。
