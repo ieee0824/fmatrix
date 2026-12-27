@@ -21,9 +21,11 @@ import row_recut
 import row_livecut
 import row_cartesian
 import row_digits
+import row_axis
 import scan_common
 
 STUDIES = {
+    "axis": (row_axis, row_axis.PRIMARY),
     "digits": (row_digits, row_digits.PRIMARY),
     "cartesian": (row_cartesian, row_cartesian.PRIMARY),
     "livecut": (row_livecut, " ".join(row_livecut.PRIMARY)),
@@ -59,6 +61,21 @@ STUDIES = {
 def strata(key, r):
     yield "all", "all"
     yield "rows", r["m"]
+    if key == "axis":
+        yield "source", r["suite"]
+        yield "dataset", r["source"]
+        yield "layout", r["layout"]
+        yield "edits", r["edits"]
+        for method in row_axis.MODES:
+            route = ("fallback" if not int(r[method+"_encoded"]) else
+                     "repairs" if int(r[method+"_corrected"]) else "exact")
+            yield method+"-route", route
+        if int(r["axis_encoded"]) and int(r["mix_encoded"]):
+            delta = int(r["axis_corrected"])-int(r["mix_corrected"])
+            yield "rows", "more" if delta > 0 else "less" if delta < 0 else "same"
+        else:
+            yield "rows", "fallback"
+        return
     if key == "digits":
         yield "source", r["suite"]
         yield "dataset", r["source"]
