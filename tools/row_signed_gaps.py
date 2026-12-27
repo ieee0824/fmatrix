@@ -7,6 +7,7 @@ from pathlib import Path
 from random import Random
 
 from row_signed_pitch import layout
+from row_order import output
 
 ROOT = Path(__file__).resolve().parents[1]/"results/row-order/hinge"
 
@@ -193,7 +194,7 @@ def archive():
             yield r["case"],mode,previous,bound,best,proof
 
 
-def check():
+def check(verify):
     checks = 0
     for d in range(4):
         for n in (2,4,6):
@@ -230,6 +231,10 @@ def check():
     rows = list(archive())
     if len(rows)!=78:
         raise AssertionError("record count")
+    report = [dict(case=name,method=mode,contiguous_W=w,volume_W=l,free_W=b[0],saved_W=w-b[0],
+                   pitch=b[1],left=b[2],right=b[3],certificate=proof)
+              for name,mode,w,l,b,proof in rows]
+    output(ROOT/"windows.csv",report,verify)
     for mode in ("fit","join"):
         rr = [row for row in rows if row[1]==mode]
         print(mode,"previously full, now full, improved, exterior certificates",
@@ -239,6 +244,7 @@ def check():
 
 if __name__=="__main__":
     cli = ArgumentParser(description=__doc__)
-    cli.add_argument("--check",required=True,action="store_true")
-    cli.parse_args()
-    check()
+    action = cli.add_mutually_exclusive_group(required=True)
+    action.add_argument("--check",action="store_true")
+    action.add_argument("--write",action="store_true")
+    check(cli.parse_args().check)
