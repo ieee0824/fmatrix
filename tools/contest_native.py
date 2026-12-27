@@ -75,6 +75,7 @@ import row_shelf
 import row_overlay
 import row_translate
 import row_priced
+import row_fence
 import row_tail
 import row_compactcut
 import row_blockfix
@@ -178,6 +179,7 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-overlay": 214748425401, "row-overlay-pack": 214748425801,
                        "row-translate": 214748422201, "row-translate-pack": 214748422601,
                        "row-priced": 214748423801, "row-priced-pack": 214748424201,
+                       "row-fence": 214748426201, "row-fence-pack": 214748426601,
                        "row-recut": 214748411001, "row-recut-pack": 214748411401,
                        "row-coltree": 214748410001, "row-coltree-pack": 214748410401,
                        "row-blockfix": 214748409201, "row-blockfix-pack": 214748409601,
@@ -235,6 +237,7 @@ ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-
               "row-overlay": row_overlay, "row-overlay-pack": row_overlay.Pack(),
               "row-translate": row_translate, "row-translate-pack": row_translate.Pack(),
               "row-priced": row_priced, "row-priced-pack": row_priced.Pack(),
+              "row-fence": row_fence, "row-fence-pack": row_fence.Pack(),
               "row-tail": row_tail, "row-tail-pack": row_tail.Pack(),
               "row-recut": row_recut, "row-recut-pack": row_recut.Pack(),
               "row-coltree": row_coltree, "row-coltree-pack": row_coltree.Pack(),
@@ -290,6 +293,7 @@ ROW_COHORT = {**dict.fromkeys(HOLDOUT, "all15"), "row-quartet": "all15",
               "row-overlay": "all19", "row-overlay-pack": "all19",
               "row-translate": "all18", "row-translate-pack": "all18",
               "row-priced": "all15", "row-priced-pack": "all15",
+              "row-fence": "all13", "row-fence-pack": "all13",
               "row-tail": "all12", "row-tail-pack": "all12",
               "row-recut": "all16", "row-recut-pack": "all16",
               "row-coltree": "all16", "row-coltree-pack": "all16",
@@ -401,6 +405,8 @@ def archive(mode, write=False):
         return row_translate.archive(write)
     if mode in ("row-priced", "row-priced-pack"):
         return row_priced.archive(write)
+    if mode in ("row-fence", "row-fence-pack"):
+        return row_fence.archive(write)
     if mode in ("row-colex", "row-colex-pack"):
         return row_colex.archive(write)
     if mode in ("row-mirror", "row-mirror-pack"):
@@ -670,6 +676,8 @@ def validate(job, rows, r, plans=None, mode="contest"):
             cap = row_translate.cap(row["method"], r)
         if mode == "row-priced-pack":
             cap = row_priced.cap(row["method"], r)
+        if mode == "row-fence-pack":
+            cap = row_fence.cap(row["method"], r)
         if mode == "row-colex-pack":
             cap = row_colex.cap(row["method"], r)
         if mode == "row-mirror-pack":

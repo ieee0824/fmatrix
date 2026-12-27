@@ -26,6 +26,7 @@ import row_shelf
 import row_overlay
 import row_translate
 import row_priced
+import row_fence
 import row_digits
 import row_axis
 import row_radix
@@ -38,6 +39,7 @@ import scan_common
 STUDIES = {
     "translate": (row_translate, row_translate.PRIMARY),
     "priced": (row_priced, row_priced.PRIMARY),
+    "fence": (row_fence, row_fence.PRIMARY),
     "colex": (row_colex, row_colex.PRIMARY),
     "mirror": (row_mirror, row_mirror.PRIMARY),
     "shelf": (row_shelf, row_shelf.PRIMARY),
@@ -83,7 +85,9 @@ STUDIES = {
 def strata(key, r):
     yield "all", "all"
     yield "rows", r["m"]
-    if key in ("translate","priced"):
+    if key in ("translate","priced","fence"):
+        if key=="fence":
+            yield "route", r["fence"]["path"]
         yield "roster", r["suite"]
         yield "dataset", r["source"]
         if r["suite"]=="public":

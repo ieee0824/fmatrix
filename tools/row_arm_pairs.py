@@ -8,21 +8,22 @@ from row_order import output
 import row_colex
 import row_mirror
 import row_priced
+import row_fence
 import row_shelf
 import row_overlay
 import row_translate
 
 
 FAMILIES = {"colex": row_colex, "mirror": row_mirror, "shelf": row_shelf, "overlay": row_overlay,
-            "translate": row_translate, "priced": row_priced}
+            "translate": row_translate, "priced": row_priced, "fence": row_fence}
 
 
 def cohorts(family, refs):
-    if family in (row_priced, row_translate):
+    if family in (row_priced, row_translate, row_fence):
         main = [n for n in refs if refs[n]["suite"] != "challenge"]
         yield "original", main
         yield "public", [n for n in main if refs[n]["suite"] == "public"]
-        if family is row_priced:
+        if family in (row_priced, row_fence):
             yield "challenge", [n for n in refs if n not in main]
     else:
         yield "all", list(refs)
