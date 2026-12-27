@@ -4,6 +4,10 @@ from collections import Counter
 from functools import cache
 from hashlib import sha256
 from itertools import combinations
+import os
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
 
 from armprobe.report import require
 from row_compact import read
@@ -124,6 +128,7 @@ def validate(r,q,touched):
 
 def main(args):
     require(not args.offline or args.check,"--offline requires --check")
+    require(not (args.offline and args.go),"--go needs original panels")
     if args.offline:
         census = read(ROOT/"census.csv")
         keys = read(ROOT/"keys.csv")
@@ -159,10 +164,17 @@ def main(args):
     require(len(plans)==84,"panel count")
     for name,rows in (("plans",plans),("census",levels),("keys",allkeys)):
         output(ROOT/(name+".csv"),rows,args.check)
+    if args.go:
+        with TemporaryDirectory() as directory:
+            dest = Path(directory)/"audit.csv"
+            subprocess.run(["go","test","./internal/coindex","-run","^TestWidePublic$","-count=1"],
+                           env=dict(os.environ,FMATRIX_WIDE_AUDIT=str(dest)),cwd=ROOT.parents[2],check=True)
+            output(ROOT/"go.csv",read(dest),args.check)
 
 
 if __name__=="__main__":
     cli = ArgumentParser(description=__doc__)
     cli.add_argument("--check",action="store_true")
     cli.add_argument("--offline",action="store_true")
+    cli.add_argument("--go",action="store_true")
     main(cli.parse_args())
