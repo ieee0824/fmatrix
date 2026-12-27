@@ -32,6 +32,14 @@ func TestWarmPublic(t *testing.T) {
 	publicProjectionAudit(t, dest, "warm")
 }
 
+func TestEndpointsPublic(t *testing.T) {
+	dest := os.Getenv("FMATRIX_ENDPOINTS_AUDIT")
+	if dest == "" {
+		t.Skip("run tools/row_paid_prefix.py --go after preparing the public panels")
+	}
+	publicProjectionAudit(t, dest, "endpoints")
+}
+
 func publicProjectionAudit(t *testing.T, dest, family string) {
 	t.Helper()
 	f, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
@@ -54,7 +62,9 @@ func publicProjectionAudit(t *testing.T, dest, family string) {
 	}
 	it := strconv.Itoa
 	u := func(v uint64) string { return strconv.FormatUint(v, 10) }
-	if family == "warm" {
+	if family == "endpoints" {
+		write("case", "query", "mask", "rows", "q")
+	} else if family == "warm" {
 		write("case", "method", "m", "n", "candidates", "queries", "raw_rows", "hashed", "skipped", "built", "extensions")
 	} else if family == "parents" {
 		write("case", "method", "m", "n", "candidates", "queries", "raw_rows", "hashed", "skipped")
@@ -94,6 +104,21 @@ func publicProjectionAudit(t *testing.T, dest, family string) {
 		m, n := num(r["m"]), num(r["n"])
 		rows, _ := panelBytes(t, name, digest[name], m, n)
 		got := checkFrontier(t, rows, n, table[name])
+		if family == "endpoints" {
+			var s witnessSearch
+			s.start(rows, n, 16, Operations)
+			s.small()
+			s.walk(nil, func(part int) {
+				from := s.log.RawRows
+				s.directWords(part)
+				write(name, it(s.log.Queries), it(part), u(s.log.RawRows-from), it(int(s.cells[part])))
+			})
+			if !slices.Equal(s.cells, table[name]) || s.log != got[0] {
+				t.Fatal("endpoint support", name)
+			}
+			count++
+			continue
+		}
 		if family != "frontier" {
 			var base frontier
 			base.start(rows, n, 16, Operations)
