@@ -19,12 +19,12 @@ from armprobe import probe
 from armprobe.report import require
 
 FAMILIES = ("paint", "colex", "translate/priced/fence/routes", "categorical/cartesian/dual",
-            "layout", "fast", "boundary", "strips", "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23")
-NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "strips", "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23")
+            "layout", "fast", "boundary", "strips", "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23")
+NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "strips", "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23")
 SUITES = {"primary":NAMES[:4], "layout":NAMES[4:6], "boundary":("boundary",),
           "strips":("strips",), "rows23":("rows23",), "radii":("radii",),
           "streams23":("streams23",), "pascal":("pascal",), "twins":("twins",), "trios":("trios",),
-          "switch23":("switch23",)}
+          "switch23":("switch23",), "stage23":("stage23",)}
 FIXTURES = ROOT / "build/row-groups-inputs"
 OUT = ROOT / "build/zeroprobe"
 PILLM = ROOT.parent / "pi-llm"
@@ -35,7 +35,8 @@ TAGS = """armprobe zeroprobe columns indexprobe groupprobe colorprobe statesprob
 cutsprobe recutprobe compactcutprobe listcutprobe livecutprobe cartesianprobe cartesianfastprobe
 digitprobe paintprobe colexprobe translateprobe pricedprobe stepsprobe routeprobe axisprobe radixprobe
 foldprobe raggedprobe tailprobe insideprobe dualprobe pitchprobe zerofastprobe boundaryprobe stripsprobe
-rows23probe radiiprobe streams23probe mirrorprobe shelfprobe overlayprobe pascalprobe twinsprobe triosprobe switch23probe""".split()
+rows23probe radiiprobe streams23probe mirrorprobe shelfprobe overlayprobe pascalprobe twinsprobe triosprobe switch23probe
+switch23intoprobe stage23probe""".split()
 
 
 def suite_for(family):

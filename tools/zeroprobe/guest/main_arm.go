@@ -29,9 +29,10 @@ func region[T any](base uintptr, n int) []T {
 var current method4.Plan
 
 // Include one copy in dense setup for k divisible by 16, as in
-// tools/armprobe/guest. No changes to any multiplication kernel.
+// tools/armprobe/guest. Stage23 starts at the single-interval
+// planner and has no dense control. It must not copy the left input.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
-	if id == 0 && k%16 == 0 {
+	if s != 16 && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
 	}
 	switch s {
@@ -63,8 +64,10 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PrepareTwins(id, a, m, k)
 	case 14:
 		return method4.PrepareTrios(id, a, m, k)
-	default:
+	case 15:
 		return method4.PrepareSwitch23(id, a, m, k)
+	default:
+		return method4.PrepareStage23(id, a, m, k)
 	}
 }
 
@@ -94,7 +97,8 @@ func dispatch() {
 		code == 12 && (k < 8 || k > 22 || id < 0 || id >= len(method4.PascalNames)) ||
 		code == 13 && (k != 128 || id < 0 || id >= len(method4.TwinsNames)) ||
 		code == 14 && (k != 64 && k != 128 || id < 0 || id >= len(method4.TriosNames)) ||
-		code == 15 && (k != 128 || id < 0 || id >= len(method4.Switch23Names)) || code < 1 || code > 15 {
+		code == 15 && (k != 128 || id < 0 || id >= len(method4.Switch23Names)) ||
+		code == 16 && (k != 128 || id < 0 || id >= len(method4.Stage23Names)) || code < 1 || code > 16 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)

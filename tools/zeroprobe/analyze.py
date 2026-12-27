@@ -13,6 +13,9 @@ from schedule import BASE, HEADER, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 FOCUS = {
+    "stage23": ("chunk-one/one word-one/chunk-one reg-one/word-one reg-one/one "
+                "chunk-dp/dp128 word-dp/chunk-dp reg-dp/word-dp reg-dp/dp128 "
+                "reg-pred/pred24 reg-one/reg-pred reg-dp/reg-pred"),
     "switch23": ("one/block4 one/pred24 dp128/one dp128/block4 dp128/pred24 dp128/ell "
                  "dp128/direct-or-csr dp32/dp128 dp512/dp128"),
     "trios": ("third/pair ops/pair-ops ops/third space/ops safe/ops ops/solo ops/fast4 "
@@ -189,6 +192,52 @@ def labels(cases):
             yield "other",a,b
 
 
+def setup_audit(values):
+    # The reference comes from the long product samples, independently
+    # of whether short conversions are valid. Require positive time for
+    # clock checks, but keep a missing measurement as a held comparison.
+    freq = median(v["mhz"] for v in values.values() if not v["short"] and not v["overflow"])
+    short = drift = bad = 0
+    for v in values.values():
+        us,cycles = v["setup_us"],v["setup_cycles"]
+        brief = us<200
+        moved = us>0 and abs(cycles/us/freq-1)>.02
+        short += brief
+        drift += moved
+        v["setup_bad"] = bool(brief or moved or v["setup_flags"])
+        bad += v["setup_bad"]
+    return dict(setup_short=short,setup_drift=drift,setup_bad=bad)
+
+
+def setup_pairs(cases,runs,eligible):
+    # One conversion, no division by the product repetition count.
+    series = [{key:dict(ns=1000*v["setup_us"],cycles=v["setup_cycles"],bad=v["setup_bad"])
+               for key,v in run.items()} for run in runs]
+    for item in cases:
+        case = item["case"]
+        book = {m["method"]:m for m in item["methods"]}
+        for pair in FOCUS["stage23"].split():
+            a,b = pair.split("/")
+            row = dict(case=case,m=item["m"],method=a,reference=b,
+                       left_B=book[a]["left"],reference_left_B=book[b]["left"],
+                       arena_B=book[a]["allocated"],reference_arena_B=book[b]["allocated"])
+            verdicts = set()
+            for j,samples in enumerate(series,1):
+                data = [[samples[case,label,r,p,o] for r in range(1,PASSES+1)
+                         for p in range(1,PAIRS+1) for o in (0,1)] for label in (a,b)]
+                if any(not v["ns"] for group in data for v in group):
+                    metrics = dict(speed=None,stable=None,cycles=None,valid=0,rounds=0,
+                                   submin=None,submax=None,decision="held")
+                else:
+                    metrics = paired(samples,case,a,b)
+                verdicts.add(metrics["decision"])
+                for k,group in zip(("us","ref_us"),data):
+                    metrics[k] = med([v["ns"]/1000 for v in group if not v["bad"]])
+                append_series(row,metrics,j)
+            row["result"] = verdicts.pop() if eligible and len(verdicts)==1 else "held"
+            yield row
+
+
 def checks(family,cases,series,values):
     clock = audit(series,values)
     ratios = []
@@ -201,8 +250,11 @@ def checks(family,cases,series,values):
                     ratios.append(fold(paired(values,c["case"],a,b)["speed"]))
         require(len(ratios)==126,"negative controls")
     p95 = percentile95(ratios) if ratios else None
+    if family=="stage23":
+        clock.update(setup_audit(values))
+    flags = max(clock["bad"],clock.get("setup_bad",0))
     return dict(clock, control_n=len(ratios),control_p95=fmt(p95),
-                repeat=int(clock["bad"]*100>=15*clock["n"] or bool(p95 and p95>GATE)))
+                repeat=int(flags*100>=15*clock["n"] or bool(p95 and p95>GATE)))
 
 
 def append_series(row,d,series):
@@ -284,6 +336,8 @@ def run(family, check):
     report = analyze(cases,runs,eligible)
     for name,rows in zip(("clock","timings","paired","summary"),(clocks,*report)):
         output(folder/(name+".csv"),rows,check)
+    if family=="stage23":
+        output(folder/"setup_pairs.csv",setup_pairs(cases,runs,eligible),check)
     require(eligible, "additional pair required, all results withheld")
 
 

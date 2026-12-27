@@ -33,7 +33,7 @@ def pascal_groups():
 
 
 def bands(family, case, m):
-    if family=="switch23":
+    if family in ("switch23","stage23"):
         profile = case.split("-")[1].rstrip("0123456789")
         require(profile in ("all","front","patch","spread"),"switch23 case")
         return "fixed" if profile=="all" else profile
@@ -176,6 +176,28 @@ def boundary(times,pairs,count):
     return {"predictions":outcomes,"losses":losses}
 
 
+def setup_bands(rows,count):
+    keyed = by_name(rows,("case","method","reference"))
+    all_cases = list(dict.fromkeys(k[0] for k in keyed))
+    result = []
+    for pair in FOCUS["stage23"].split():
+        a,b = pair.split("/")
+        for group in ("all","fixed","front","patch","spread"):
+            sample = [keyed[c,a,b] for c in all_cases if group=="all" or bands("stage23",c,0)==group]
+            require(sample,"empty setup group")
+            def mid(k):
+                vals = [float(r[k]) for r in sample if r[k]!=""]
+                return median(vals) if len(vals)==len(sample) else None
+            freq = Counter(r["result"] for r in sample)
+            result.append(dict(band=group,method=a,reference=b,n=len(sample),
+                               **values("speed",[mid("speed"+str(j)) for j in range(1,count+1)]),
+                               faster=freq["faster"],slower=freq["slower"],held=freq["held"],
+                               less_arena=sum(int(r["arena_B"])<int(r["reference_arena_B"]) for r in sample),
+                               same_left=sum(int(r["left_B"])==int(r["reference_left_B"]) for r in sample)))
+    require(len(keyed)==len(all_cases)*len(FOCUS["stage23"].split()),"setup roster")
+    return result
+
+
 def main(family, check):
     folder = BASE/family
     run(family,True)
@@ -185,6 +207,8 @@ def main(family, check):
     result = compare(family,times,pairs,count)
     if family=="boundary":
         result.update(boundary(times,pairs,count))
+    if family=="stage23":
+        result["setup_bands"] = setup_bands(read(folder/"setup_pairs.csv"),count)
     for name,rows in result.items():
         output(folder/(name+".csv"),rows,check)
         print(family,name,len(rows))
@@ -192,7 +216,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
