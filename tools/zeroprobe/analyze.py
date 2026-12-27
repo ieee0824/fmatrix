@@ -13,6 +13,11 @@ from schedule import BASE, HEADER, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 FOCUS = {
+    "hop": ("hop6/step6 pair6/lead6 pair6/hop6 lead6/step6 addr6/step6 "
+            "hop4/step4 pair4/lead4 pair4/hop4 lead4/step4 addr4/step4 "
+            "hop7/step7 pair7/lead7 pair7/hop7 lead7/step7 addr7/step7 "
+            "lead8/step8 addr8/step8 step8/fast8 addr8/fast8 "
+            "pair4/fast4 pair4/fast8 pair6/fast4 pair6/fast8 pair7/fast4 pair7/fast8"),
     "census": "gate/hash rules/hash bits/hash fan/bits gate/fan gate/bits unique/gate unique/hash",
     "stage23": ("chunk-one/one word-one/chunk-one reg-one/word-one reg-one/one "
                 "chunk-dp/dp128 word-dp/chunk-dp reg-dp/word-dp reg-dp/dp128 "
