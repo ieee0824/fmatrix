@@ -19,6 +19,15 @@ type WidePlan struct {
 // PackWide accepts a binary matrix, grouped into bytes at the original
 // column boundaries. All-zero bytes are excluded before the exact search.
 func PackWide(a []int8, m, k, limit int, obj coindex.Objective) (*WidePlan, error) {
+	return packWide(a, m, k, limit, obj, false)
+}
+
+// PackWideInherited keeps IDs of first children in a 255-byte inverse map.
+func PackWideInherited(a []int8, m, k, limit int, obj coindex.Objective) (*WidePlan, error) {
+	return packWide(a, m, k, limit, obj, true)
+}
+
+func packWide(a []int8, m, k, limit int, obj coindex.Objective, inherit bool) (*WidePlan, error) {
 	if k%8 != 0 || limit < 1 || limit > 16 || obj != coindex.Operations && obj != coindex.Storage {
 		return nil, ErrShape
 	}
@@ -27,7 +36,13 @@ func PackWide(a []int8, m, k, limit int, obj coindex.Objective) (*WidePlan, erro
 		return nil, err
 	}
 	n, ids := compactActive(src)
-	parts, _, ok := coindex.SolveWide(src.rows, n, limit, obj)
+	var parts coindex.WidePlan
+	var ok bool
+	if inherit {
+		parts, _, _, ok = coindex.SolveWideSplit(src.rows, n, limit, obj)
+	} else {
+		parts, _, ok = coindex.SolveWide(src.rows, n, limit, obj)
+	}
 	if !ok {
 		return nil, ErrShape
 	}

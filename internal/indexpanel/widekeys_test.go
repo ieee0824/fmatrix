@@ -112,6 +112,10 @@ func TestWideProducts(t *testing.T) {
 					t.Fatal("pack", err)
 				}
 				verifyWide(t, p, a, limit)
+				alt, e := PackWideInherited(a, m, k, limit, mode)
+				if e != nil || !slices.Equal(p.data, alt.data) || !slices.Equal(a, old) {
+					t.Fatal("label-dependent plan")
+				}
 				if mode == coindex.Operations && limit == 3 {
 					alt, e := PackActiveTrios(a, m, k, 3)
 					if e != nil || alt.Bytes() != p.Bytes() || alt.Groups() != p.Groups() || p.WorkLen4() != alt.WorkLen4() {

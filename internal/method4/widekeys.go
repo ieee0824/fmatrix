@@ -7,7 +7,7 @@ import (
 	"fmatrix/internal/indexpanel"
 )
 
-var WidekeysNames = [...]string{"direct-or-csr", "fast4", "rot8", "active3", "wide3", "wide4", "wide"}
+var WidekeysNames = [...]string{"direct-or-csr", "fast4", "rot8", "active3", "wide3", "wide4", "wide", "inherit"}
 
 func PrepareWidekeys(id int, a []int8, m, k int) (Plan, error) {
 	if id < 0 || id >= len(WidekeysNames) || k != 128 {
@@ -21,7 +21,13 @@ func PrepareWidekeys(id int, a []int8, m, k int) (Plan, error) {
 		}
 		return nil, indexpanel.ErrShape
 	}
-	p, err := indexpanel.PackWide(a, m, k, [...]int{3, 4, 16}[id-4], coindex.Operations)
+	var p *indexpanel.WidePlan
+	var err error
+	if id == 7 {
+		p, err = indexpanel.PackWideInherited(a, m, k, 16, coindex.Operations)
+	} else {
+		p, err = indexpanel.PackWide(a, m, k, [...]int{3, 4, 16}[id-4], coindex.Operations)
+	}
 	if err != nil {
 		return nil, err
 	}
