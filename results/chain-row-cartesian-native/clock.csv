@@ -1,0 +1,2 @@
+study,batches,first_start,last_start,cpu_outside_5,thread_outside_5,probe_over_110,any_flag
+row-cartesian,23040,2026-12-27T06:47:09.285051Z,2026-12-27T06:50:45.199867Z,15,15,218,225
