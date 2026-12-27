@@ -19,6 +19,33 @@ func PackActiveTrios(a []int8, m, k, limit int) (*TrioPlan, error) {
 	if err != nil {
 		return nil, err
 	}
+	n, ids := compactActive(src)
+	mode := [...]TrioMode{TrioSolo, TrioPairOps, TrioOps}[limit-1]
+	var s trioSet
+	var c coindex.TripleCosts
+	s.costs(src.rows, n, mode, &c)
+	p, err := s.emitTrios(src, mode, &c)
+	if err != nil || n == k/8 {
+		return p, err
+	}
+	p.k = k
+	for i := range p.Groups() {
+		code := p.data[stripHeader+4*i:]
+		local := binary.LittleEndian.Uint16(code)
+		count := local >> 12
+		original := count << 12
+		for j := range count {
+			original |= uint16(ids[(local>>(4*j))&15]) << (4 * j)
+		}
+		binary.LittleEndian.PutUint16(code, original)
+	}
+	return p, nil
+}
+
+// compactActive shortens the private row buffer in place and preserves
+// source coordinates for the right input.
+func compactActive(src *BinaryLUT) (int, [16]byte) {
+	m, k := src.m, src.k
 	var present, ids [16]byte
 	stride := k / 8
 	for row := src.rows; len(row) > 0; row = row[stride:] {
@@ -45,24 +72,5 @@ func PackActiveTrios(a []int8, m, k, limit int) (*TrioPlan, error) {
 		src.k = 8 * n
 		src.rows = src.rows[:n*m]
 	}
-	mode := [...]TrioMode{TrioSolo, TrioPairOps, TrioOps}[limit-1]
-	var s trioSet
-	var c coindex.TripleCosts
-	s.costs(src.rows, n, mode, &c)
-	p, err := s.emitTrios(src, mode, &c)
-	if err != nil || n == stride {
-		return p, err
-	}
-	p.k = k
-	for i := range p.Groups() {
-		code := p.data[stripHeader+4*i:]
-		local := binary.LittleEndian.Uint16(code)
-		count := local >> 12
-		original := count << 12
-		for j := range count {
-			original |= uint16(ids[(local>>(4*j))&15]) << (4 * j)
-		}
-		binary.LittleEndian.PutUint16(code, original)
-	}
-	return p, nil
+	return n, ids
 }
