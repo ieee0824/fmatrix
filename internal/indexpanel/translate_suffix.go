@@ -260,6 +260,10 @@ func shiftLongest(t, step int, path, lcp []int32, tree []shiftNode) shiftMatch {
 // search is O(m log m) in time and O(m) in temporary words. The depth
 // of the LCP tree can be linear, so both walks are iterative.
 func shiftMatches(x []shiftMask, step int, signed bool) []shiftMatch {
+	return shiftIndexed(x, step, signed, nil)
+}
+
+func shiftIndexed(x []shiftMask, step int, signed bool, prices *priceIndex) []shiftMatch {
 	m := len(x)
 	out := make([]shiftMatch, m)
 	if m < 2*(step+1) {
@@ -268,6 +272,9 @@ func shiftMatches(x []shiftMask, step int, signed bool) []shiftMatch {
 	h := m - step + 1
 	symbols, size := shiftSymbols(x, step, signed)
 	sa, lcp, buf, path := shiftOrder(symbols, size)
+	if prices != nil {
+		prices.collect(sa, lcp, m, h)
+	}
 	tree, v := shiftTree(sa, lcp, buf, m, h)
 	path = path[:0]
 	for {

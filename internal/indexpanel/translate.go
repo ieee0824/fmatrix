@@ -15,7 +15,19 @@ type TranslatePlan struct {
 // PackTranslated stores the instruction stream only. The caller may
 // reuse or discard a immediately. Row order and all-zero rows survive.
 func PackTranslated(a []int8, m, k int, mode TranslateMode) (*TranslatePlan, error) {
-	if m < 1 || m > 65535 || k < 1 || k > 128 || len(a) != m*k || mode < TranslateLiteral || mode > TranslatePrefix {
+	if mode < TranslateLiteral || mode > TranslatePrefix {
+		return nil, ErrShape
+	}
+	x, err := shiftRows(a, m, k)
+	if err != nil {
+		return nil, err
+	}
+	choice, price := shiftParse(x, mode)
+	return shiftEncode(x, k, choice, price.size), nil
+}
+
+func shiftRows(a []int8, m, k int) ([]shiftMask, error) {
+	if m < 1 || m > 65535 || k < 1 || k > 128 || len(a) != m*k {
 		return nil, ErrShape
 	}
 	x := make([]shiftMask, m)
@@ -29,8 +41,12 @@ func PackTranslated(a []int8, m, k int, mode TranslateMode) (*TranslatePlan, err
 		}
 		x[i] = v
 	}
-	choice, price := shiftParse(x, mode)
-	stream := make([]byte, 0, price.size)
+	return x, nil
+}
+
+func shiftEncode(x []shiftMask, k int, choice []shiftMatch, size int) *TranslatePlan {
+	m := len(x)
+	stream := make([]byte, 0, size)
 	for t := 0; t < m; {
 		c := choice[t]
 		if c.length > 1 {
@@ -57,10 +73,10 @@ func PackTranslated(a []int8, m, k int, mode TranslateMode) (*TranslatePlan, err
 		}
 		t += int(c.length)
 	}
-	if len(stream) != price.size {
+	if len(stream) != size {
 		panic("translation size")
 	}
-	return &TranslatePlan{m, k, stream}, nil
+	return &TranslatePlan{m, k, stream}
 }
 
 func (p *TranslatePlan) Bytes() int    { return len(p.code) }
