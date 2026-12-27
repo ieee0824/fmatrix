@@ -1,4 +1,4 @@
-//go:build arm.6 && armprobe && quickprobe && !purego
+//go:build arm.6 && armprobe && (quickprobe || partialprobe) && !purego
 
 #include "textflag.h"
 
