@@ -22,9 +22,11 @@ import row_livecut
 import row_cartesian
 import row_digits
 import row_axis
+import row_radix
 import scan_common
 
 STUDIES = {
+    "radix": (row_radix, row_radix.PRIMARY),
     "axis": (row_axis, row_axis.PRIMARY),
     "digits": (row_digits, row_digits.PRIMARY),
     "cartesian": (row_cartesian, row_cartesian.PRIMARY),
@@ -61,6 +63,17 @@ STUDIES = {
 def strata(key, r):
     yield "all", "all"
     yield "rows", r["m"]
+    if key == "radix":
+        yield "source", r["suite"]
+        yield "dataset", r["source"]
+        yield "layout", r["layout"]
+        yield "edits", r["edits"]
+        for method in row_radix.MODES:
+            route = ("fallback" if not int(r[method+"_encoded"]) else
+                     "repairs" if int(r[method+"_corrected"]) else "exact")
+            yield method+"-route", route
+            yield method+"-count", str(r[method+"_radices"].count("x")+1 if route != "fallback" else 0)
+        return
     if key == "axis":
         yield "source", r["suite"]
         yield "dataset", r["source"]

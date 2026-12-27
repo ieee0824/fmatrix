@@ -14,6 +14,7 @@ from row_order import output
 import scan_common
 
 CONTROLS = {
+    "radix": " ".join(STUDIES["radix"][0].CONTROLS),
     "axis": " ".join(STUDIES["axis"][0].CONTROLS),
     "digits": " ".join(STUDIES["digits"][0].CONTROLS),
     "cartesian": " ".join(STUDIES["cartesian"][0].CONTROLS),

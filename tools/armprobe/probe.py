@@ -65,7 +65,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     joint = experiment == "joint"
     localpatch = experiment == "blockfix"
     suffix = experiment == "suffix" or localpatch
-    axis = experiment == "axis"
+    radix = experiment == "radix"
+    axis = experiment == "axis" or radix
     digits = experiment == "digits" or axis
     cartesian_fast = experiment == "cartesian-fast" or digits
     cartesian = experiment == "cartesian" or cartesian_fast
@@ -125,6 +126,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",digitprobe"
     if axis:
         tags += ",axisprobe"
+    if radix:
+        tags += ",radixprobe"
     if suffix:
         tags += ",suffixprobe"
     if localpatch:
