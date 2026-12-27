@@ -15,6 +15,7 @@ import scan_common
 
 CONTROLS = {
     "translate": " ".join(STUDIES["translate"][0].CONTROLS),
+    "priced": " ".join(STUDIES["priced"][0].CONTROLS),
     "colex": " ".join(STUDIES["colex"][0].CONTROLS),
     "mirror": " ".join(STUDIES["mirror"][0].CONTROLS),
     "ragged": " ".join(STUDIES["ragged"][0].CONTROLS),

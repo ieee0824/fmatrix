@@ -23,6 +23,7 @@ import row_cartesian
 import row_colex
 import row_mirror
 import row_translate
+import row_priced
 import row_digits
 import row_axis
 import row_radix
@@ -34,6 +35,7 @@ import scan_common
 
 STUDIES = {
     "translate": (row_translate, row_translate.PRIMARY),
+    "priced": (row_priced, row_priced.PRIMARY),
     "colex": (row_colex, row_colex.PRIMARY),
     "mirror": (row_mirror, row_mirror.PRIMARY),
     "ragged": (row_ragged, row_ragged.PRIMARY),
@@ -77,7 +79,7 @@ STUDIES = {
 def strata(key, r):
     yield "all", "all"
     yield "rows", r["m"]
-    if key == "translate":
+    if key in ("translate","priced"):
         yield "roster", r["suite"]
         yield "dataset", r["source"]
         if r["suite"]=="public":
