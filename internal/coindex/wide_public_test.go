@@ -12,31 +12,73 @@ import (
 	"testing"
 )
 
+func panelRecords(t *testing.T, f string) []map[string]string {
+	t.Helper()
+	root := filepath.Join("..", "..")
+	src, err := os.Open(filepath.Join(root, "results", "row-order", f))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer src.Close()
+	rows, err := csv.NewReader(src).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []map[string]string
+	for _, r := range rows[1:] {
+		v := map[string]string{}
+		for i, k := range rows[0] {
+			v[k] = r[i]
+		}
+		out = append(out, v)
+	}
+	return out
+}
+
+func panelBytes(t *testing.T, name, digest string, m, n int) ([]byte, []int) {
+	t.Helper()
+	root := filepath.Join("..", "..")
+	blob, e := os.ReadFile(filepath.Join(root, "build", "row-groups-inputs", name+".pmm1"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if len(blob) < 64+128*m+512 {
+		t.Fatal("short fixture", name)
+	}
+	sum := sha256.Sum256(blob[64 : 64+128*m+512])
+	if digest != hex.EncodeToString(sum[:]) {
+		t.Fatal("changed fixture", name)
+	}
+	var groups []int
+	left := blob[64 : 64+m*128]
+	for j := range 16 {
+		for i := range m {
+			at := 128*i + 8*j
+			if slices.Contains(left[at:at+8], byte(1)) {
+				groups = append(groups, j)
+				break
+			}
+		}
+	}
+	if len(groups) != n {
+		t.Fatal("changed columns", name)
+	}
+	rows := make([]byte, m*n)
+	for i := range m {
+		for j, k := range groups {
+			at := 128*i + 8*k
+			for bit, v := range left[at : at+8] {
+				rows[n*i+j] |= v << bit
+			}
+		}
+	}
+	return rows, groups
+}
+
 func TestWidePublic(t *testing.T) {
 	dest := os.Getenv("FMATRIX_WIDE_AUDIT")
 	if dest == "" {
 		t.Skip("run tools/row_widekeys.py --go with the local public panels")
-	}
-	root := filepath.Join("..", "..")
-	read := func(f string) []map[string]string {
-		src, err := os.Open(filepath.Join(root, "results", "row-order", f))
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer src.Close()
-		rows, err := csv.NewReader(src).ReadAll()
-		if err != nil {
-			t.Fatal(err)
-		}
-		var out []map[string]string
-		for _, r := range rows[1:] {
-			v := map[string]string{}
-			for i, k := range rows[0] {
-				v[k] = r[i]
-			}
-			out = append(out, v)
-		}
-		return out
 	}
 	file, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
@@ -59,46 +101,16 @@ func TestWidePublic(t *testing.T) {
 		return x
 	}
 	digest := map[string]string{}
-	for _, r := range read("corpus128/cases.csv") {
+	for _, r := range panelRecords(t, "corpus128/cases.csv") {
 		digest[r["case"]] = r["inputs"]
 	}
-	plans := read("widekeys/plans.csv")
+	plans := panelRecords(t, "widekeys/plans.csv")
 	if len(plans) != 84 {
 		t.Fatal("expected 84 public partitions")
 	}
 	for _, r := range plans {
 		name, m, n, limit := r["case"], num(r["m"]), num(r["n"]), num(r["cap"])
-		blob, e := os.ReadFile(filepath.Join(root, "build", "row-groups-inputs", name+".pmm1"))
-		if e != nil {
-			t.Fatal(e)
-		}
-		sum := sha256.Sum256(blob[64 : 64+128*m+512])
-		if digest[name] != hex.EncodeToString(sum[:]) {
-			t.Fatal("changed fixture", name)
-		}
-		var groups []int
-		left := blob[64 : 64+m*128]
-		for j := range 16 {
-			for i := range m {
-				at := 128*i + 8*j
-				if slices.Contains(left[at:at+8], byte(1)) {
-					groups = append(groups, j)
-					break
-				}
-			}
-		}
-		if len(groups) != n {
-			t.Fatal("changed columns", name)
-		}
-		rows := make([]byte, m*n)
-		for i := range m {
-			for j, k := range groups {
-				at := 128*i + 8*k
-				for bit, v := range left[at : at+8] {
-					rows[n*i+j] |= v << bit
-				}
-			}
-		}
+		rows, groups := panelBytes(t, name, digest[name], m, n)
 		obj := Operations
 		if r["mode"] == "space" {
 			obj = Storage

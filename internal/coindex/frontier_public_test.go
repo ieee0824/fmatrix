@@ -1,0 +1,82 @@
+package coindex
+
+import (
+	"encoding/csv"
+	"os"
+	"strconv"
+	"testing"
+)
+
+func TestFrontierPublic(t *testing.T) {
+	dest := os.Getenv("FMATRIX_FRONTIER_AUDIT")
+	if dest == "" {
+		t.Skip("run tools/row_frontier_arm.py --go after preparing the public panels")
+	}
+	f, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	w := csv.NewWriter(f)
+	write := func(r ...string) {
+		if err := w.Write(r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	num := func(v string) int {
+		i, e := strconv.Atoi(v)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return i
+	}
+	it := strconv.Itoa
+	u := func(v uint64) string { return strconv.FormatUint(v, 10) }
+	write("case", "method", "m", "n", "single_rows", "pair_rows", "passes", "queries", "accepted", "derived", "raw_rows", "reprojected", "extension_checks")
+	digest := make(map[string]string)
+	for _, r := range panelRecords(t, "corpus128/cases.csv") {
+		digest[r["case"]] = r["inputs"]
+	}
+	table := make(map[string][]uint16)
+	for _, r := range panelRecords(t, "widekeys/plans.csv") {
+		if r["cap"] != "16" || r["mode"] != "ops" {
+			continue
+		}
+		a := make([]uint16, 1<<num(r["n"]))
+		for i := range a {
+			a[i] = 257
+		}
+		a[0] = 1
+		table[r["case"]] = a
+	}
+	for _, r := range panelRecords(t, "widekeys/keys.csv") {
+		a := table[r["case"]]
+		id := num(r["mask"])
+		if id == 0 || a[id] != 257 {
+			t.Fatal("duplicate")
+		}
+		a[id] = uint16(num(r["q"]))
+	}
+	count := 0
+	for _, r := range panelRecords(t, "widekeys/plans.csv") {
+		if r["cap"] != "16" || r["mode"] != "ops" {
+			continue
+		}
+		name := r["case"]
+		m, n := num(r["m"]), num(r["n"])
+		rows, _ := panelBytes(t, name, digest[name], m, n)
+		got := checkFrontier(t, rows, n, table[name])
+		for i, mode := range []string{"near", "batch"} {
+			z := got[i]
+			write(name, mode, it(m), it(n), u(z.SingleRows), u(z.PairRows), it(z.Passes), it(z.Queries), it(z.Accepted), it(z.Derived), u(z.RawRows), u(z.Reprojected), u(z.ExtensionChecks))
+		}
+		count++
+	}
+	if count != 14 {
+		t.Fatal("panel count")
+	}
+	w.Flush()
+	if err := w.Error(); err != nil {
+		t.Fatal(err)
+	}
+}
