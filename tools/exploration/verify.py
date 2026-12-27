@@ -27,6 +27,8 @@ def python_checks(public=False):
                 if not public:
                     continue
                 flags.append("--regenerate")
+            if path.relative_to(ROOT).as_posix() == "rivals/seventeenth/one/check_equality.py":
+                flags.append("--extended")
             if path.relative_to(ROOT).as_posix() == "rivals/seventeenth/cycle/check_bicycle.py":
                 flags.append("--offline")
             if path.relative_to(ROOT).as_posix() == "rivals/seventeenth/modes/attached_cert.py":
