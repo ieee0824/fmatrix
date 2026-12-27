@@ -76,7 +76,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     steps = experiment == "fence"
     priced = experiment == "priced" or steps
     translate = experiment == "translate" or priced
-    digits = experiment == "digits" or axis or translate
+    partial = experiment == "partial"
+    digits = experiment == "digits" or axis or translate or partial
     cartesian_fast = experiment == "cartesian-fast" or digits
     cartesian = experiment == "cartesian" or cartesian_fast
     livecut = experiment == "livecut" or cartesian
@@ -151,6 +152,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",cartesianfastprobe"
     if digits:
         tags += ",digitprobe"
+    if partial:
+        tags += ",partialprobe"
     if axis:
         tags += ",axisprobe"
     if radix:
@@ -274,7 +277,7 @@ def build(columns=False, *, index=False, groups=False, compact=False, match=Fals
     if "," in str(out):
         raise ValueError("QEMU options require a working path without commas")
     print(f"armprobe files in {out}", file=sys.stderr)
-    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "mirror", "shelf", "overlay", "translate", "priced", "fence"))
+    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "mirror", "shelf", "overlay", "translate", "priced", "fence", "partial"))
     return out, compile_guest(out, columns, index=index, groups=groups, compact=compact, match=match,
                               quota=quota, locality=locality, policy=policy, order=order, nested=nested, ten=ten,
                               adjacent=adjacent, circle=circle, circle_ten=circle_ten, four=four, bands=bands,
