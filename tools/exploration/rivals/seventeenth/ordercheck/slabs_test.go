@@ -677,6 +677,138 @@ func TestSlabsSeams(t *testing.T) {
 	t.Logf("%d endpoint relaxations, maximum gain %d; at least %d pieces, %d cases of <=513 pieces ruled out at 2508 words", cases, best, len(g.weight)-best, tightened)
 }
 
+// Numerical ingredients in ../build/REVIEW.md section 6. A physical seam
+// has one signed difference up to reversal. At most two types can
+// border the large central interval P.
+func TestSlabsLowerBudgets(t *testing.T) {
+	g := slabMakeGroups(t)
+	for _, tc := range []struct{ mask, groups, top, both int }{
+		{1 << 6, 252, 182, 4},
+		{1<<4 | 1<<5, 240, 168, 24},
+	} {
+		n, ca := 0, 0
+		score := map[slabKind]int{}
+		in := func(k int) bool { return tc.mask>>k&1 != 0 }
+		for _, k := range g.weight {
+			if in(k) {
+				n++
+			}
+		}
+		for i, v := range g.seam {
+			x, y := g.weight[i], g.weight[i+1]
+			if x <= 3 || y <= 3 {
+				score[v] += 2
+				if in(x) || in(y) {
+					ca++
+				}
+			} else if in(x) || in(y) {
+				score[v]++
+			}
+		}
+		best := 0
+		for k, v := range score {
+			for l, w := range score {
+				if k != l {
+					best = max(best, v+w)
+				}
+			}
+		}
+		if n != tc.groups || best != tc.top || ca != tc.both {
+			t.Fatal(tc, n, best, ca)
+		}
+		t.Logf("layers %b, M=%d, best two PS scores %d, SS(CA) <= %d", tc.mask, n, best, ca)
+	}
+	// The long block I uses only steps from weights 4..6. Even
+	// if it could supply all of their substrings simultaneously,
+	// two pieces of T2 need at least twelve words outside I.
+	type step [2]int
+	difference := func(x, y int) step {
+		d := slabDiff(x, y)
+		return step{min(d[0], d[1]), max(d[0], d[1])}
+	}
+	internal := map[step]bool{}
+	for k := 6; k >= 3; k-- {
+		w := masks(13, k)
+		for j := 1; j < len(w); j++ {
+			internal[difference(w[j-1], w[j])] = true
+		}
+		t2 := masks(13, 2)
+		var missing []int
+		for i := 1; i < len(t2); i++ {
+			// Deliberately grant even unavailable steps of width <12.
+			if bits.Len(uint(t2[i-1]^t2[i])) < 12 {
+				internal[difference(t2[i-1], t2[i])] = true
+			}
+			if !internal[difference(t2[i-1], t2[i])] {
+				missing = append(missing, i)
+			}
+		}
+		if k == 3 {
+			if !slices.Equal(missing, []int{66, 77}) {
+				t.Fatal("when T3 is present", missing)
+			}
+			continue
+		}
+		if k != 4 {
+			continue
+		}
+		if !slices.Equal(missing, []int{55, 66, 77}) {
+			t.Fatal("when T3 is absent", missing)
+		}
+		type end struct {
+			paid int
+			edge step
+		}
+		// When I touches the piece it supplies either a prefix or
+		// suffix (or the whole piece). Record all feasible lengths,
+		// permitting internal steps to appear in any order.
+		options := func(lo, hi int) []end {
+			var r []end
+			for _, dir := range []int{1, -1} {
+				start := lo
+				if dir < 0 {
+					start = hi - 1
+				}
+				for j := 1; j <= hi-lo; j++ {
+					if j == hi-lo {
+						r = append(r, end{})
+						break
+					}
+					x := difference(t2[start+(j-1)*dir], t2[start+j*dir])
+					r = append(r, end{hi - lo - j, x})
+					if !internal[x] {
+						break
+					}
+				}
+			}
+			return r
+		}
+		// If one piece misses I entirely it might share all its paid
+		// words with the other piece. It has length <=11, leaving a
+		// piece needing >=67-l words; the bound is 55+11-l.
+		mincost := len(t2)
+		for l := 0; l <= 11; l++ {
+			for h := l + 1; h < len(t2); h++ {
+				for _, a := range options(l, h) {
+					for _, b := range options(h, len(t2)) {
+						cost := a.paid + b.paid
+						// Both pieces could extend from the same end only if
+						// they see the same first signed step out of I.
+						if a.edge == b.edge {
+							cost = max(a.paid, b.paid)
+						}
+						mincost = min(mincost, cost+l)
+					}
+				}
+			}
+		}
+		if mincost != 12 {
+			t.Fatalf("T2 two-piece lower bound %d", mincost)
+		}
+		t.Logf("T2 missing steps %v, minimum relaxed cost %d", missing, mincost)
+	}
+}
+
 // Upper bounds, independent of contourCost/contourCount. Place actual
 // signed coefficient vectors, check every shared address, then verify
 // the adjacent differences of all 705,432 requested vectors. The first
@@ -687,6 +819,10 @@ func TestSlabsEmit(t *testing.T) {
 		width         [7]int
 		words, pieces int
 	}{
+		{[7]int{0, 11, 12, 12, 13, 13, 13}, 2442, 534},
+		{[7]int{0, 12, 12, 12, 13, 13, 13}, 2443, 532},
+		{[7]int{0, 12, 13, 12, 13, 13, 13}, 2454, 530},
+		{[7]int{0, 11, 12, 13, 13, 13, 13}, 2497, 516},
 		{[7]int{0, 12, 12, 13, 13, 13, 13}, 2498, 514},
 		{[7]int{0, 12, 13, 13, 13, 13, 13}, 2509, 512},
 		{[7]int{0, 12, 13, 14, 13, 13, 13}, 2575, 510},
@@ -739,7 +875,7 @@ func TestSlabsEmit(t *testing.T) {
 			for ; L > 0; L-- {
 				k = bits.OnesCount(uint(rows[i] & (1<<L - 1)))
 				u = min(k, L-k)
-				if u < len(tc.width) && L <= tc.width[u] {
+				if u == 0 || u < len(tc.width) && L <= tc.width[u] {
 					break
 				}
 			}
