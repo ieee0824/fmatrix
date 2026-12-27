@@ -20,7 +20,7 @@ def payback(row):
 
 def main():
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("key", choices=("blockfix", "coltree", "recut", "livecut", "cartesian", "digits", "axis", "radix", "ragged", "tail"))
+    ap.add_argument("key", choices=("blockfix", "coltree", "recut", "livecut", "cartesian", "digits", "axis", "radix", "ragged", "tail", "inside"))
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
     module, requested = STUDIES[args.key]

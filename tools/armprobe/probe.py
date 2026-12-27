@@ -66,7 +66,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     localpatch = experiment == "blockfix"
     suffix = experiment == "suffix" or localpatch
     fold = experiment == "fold"
-    tail = experiment == "tail"
+    inside = experiment == "inside"
+    tail = experiment == "tail" or inside
     ragged = experiment == "ragged" or tail
     radix = experiment == "radix" or fold or ragged
     axis = experiment == "axis" or radix
@@ -137,6 +138,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",raggedprobe"
     if tail:
         tags += ",tailprobe,foldprobe"
+    if inside:
+        tags += ",insideprobe"
     if suffix:
         tags += ",suffixprobe"
     if localpatch:
@@ -223,11 +226,13 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     return markers
 
 
-def compile_plugin(out):
+def compile_plugin(out, *, work_writes=False):
     prefix = Path(shutil.which("qemu-system-arm")).resolve().parents[1]
     include = os.environ.get("QEMU_INCLUDE", str(prefix / "include"))
     glib = shlex.split(command("pkg-config", "--cflags", "glib-2.0"))
     flags = ["-bundle", "-undefined", "dynamic_lookup"] if platform.system() == "Darwin" else ["-shared"]
+    if work_writes:
+        flags.append("-DTRACE_WORK_WRITES")
     subprocess.run([os.environ.get("HOST_CC", "cc"), "-std=c11", "-O3", "-Wall",
                     "-Wextra", "-Werror", "-fPIC", *flags, *glib, "-I", include,
                     HERE / "trace.c", "-o", out / "trace.so"], check=True)
@@ -242,7 +247,7 @@ def build(columns=False, *, index=False, groups=False, compact=False, match=Fals
     if "," in str(out):
         raise ValueError("QEMU options require a working path without commas")
     print(f"armprobe files in {out}", file=sys.stderr)
-    compile_plugin(out)
+    compile_plugin(out, work_writes=experiment == "inside")
     return out, compile_guest(out, columns, index=index, groups=groups, compact=compact, match=match,
                               quota=quota, locality=locality, policy=policy, order=order, nested=nested, ten=ten,
                               adjacent=adjacent, circle=circle, circle_ten=circle_ten, four=four, bands=bands,
@@ -322,11 +327,21 @@ def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3, d
         if any(any(r.values()) for r in extra[:4]):
             raise ValueError("indirect jump in calibration")
     if detail:
+        # The optional counter is after DETAIL so all older experiments
+        # keep their exact CSV schema. calibrate starts with one MOVW.
+        writes = None
+        if rows and "work_write_B" in rows[0]:
+            writes = [r.pop("work_write_B") for r in rows]
+            if writes[:2] != [0, 4]:
+                raise AssertionError("unexpected scratch writes in calibration")
         if any(tuple(r)[-len(DETAIL):] != DETAIL for r in rows):
             raise ValueError("missing branch counters")
         validate([{k: v for k, v in r.items() if k not in DETAIL} for r in rows])
         if any(rows[0][k] for k in DETAIL) or [rows[1][k] for k in DETAIL] != [0]*6 + [36, 4]:
             raise AssertionError("unexpected extended calibration")
+        if writes is not None:
+            for r, n in zip(rows, writes, strict=True):
+                r["work_write_B"] = n
     else:
         validate(rows)
     if entries:

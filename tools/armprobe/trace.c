@@ -44,6 +44,9 @@ static uint32_t history[0x00800000/4], epoch, pending;
 static struct {
     uint64_t bcc, taken, flips, misses;
     uint64_t arena_read, arena_miss, work_read, work_miss;
+#ifdef TRACE_WORK_WRITES
+    uint64_t work_write;
+#endif
 } d;
 
 // Resolve a direct conditional branch at the next dispatched PC. Only
@@ -158,6 +161,10 @@ static void memory(unsigned cpu, qemu_plugin_meminfo_t info, uint64_t addr, void
         }
         touch(line, store);
     }
+#ifdef TRACE_WORK_WRITES
+    if (detail && store && addr >= 0x0e000000 && addr < 0x10000000)
+        d.work_write += size;
+#endif
     if (detail && !store) {
         if (addr >= 0x02000000 && addr < 0x06000000) {
             d.arena_read += size;
@@ -202,6 +209,9 @@ static void marker(unsigned cpu, void *begin) {
                                 d.arena_miss, d.work_read, d.work_miss};
             for (size_t i = 0; i < sizeof(extra)/sizeof(*extra); ++i)
                 fprintf(output, ",%" PRIu64, extra[i]);
+#ifdef TRACE_WORK_WRITES
+            fprintf(output, ",%" PRIu64, d.work_write);
+#endif
         }
         if (direct_words_pc)
             for (int i = 0; i < jump_count(); ++i)
@@ -311,6 +321,9 @@ QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id,
           "dst_read_B,dst_write_B,l1_rmiss,l1_wmiss,l1_dirty_evictions,l1_dirty_end", output);
     if (detail)
         fputs(",bcc,taken,flips,model_mispredict,arena_read_B,arena_rmiss,work_read_B,work_rmiss", output);
+#ifdef TRACE_WORK_WRITES
+    if (detail) fputs(",work_write_B", output);
+#endif
     if (direct_words_pc)
         for (int i = 0; i < jump_count(); ++i) fprintf(output, ",jump%d", i);
     fputc('\n', output);

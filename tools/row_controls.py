@@ -16,6 +16,7 @@ import scan_common
 CONTROLS = {
     "ragged": " ".join(STUDIES["ragged"][0].CONTROLS),
     "tail": " ".join(STUDIES["tail"][0].CONTROLS),
+    "inside": " ".join(STUDIES["inside"][0].CONTROLS),
     "radix": " ".join(STUDIES["radix"][0].CONTROLS),
     "axis": " ".join(STUDIES["axis"][0].CONTROLS),
     "digits": " ".join(STUDIES["digits"][0].CONTROLS),

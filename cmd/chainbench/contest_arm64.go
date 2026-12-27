@@ -100,6 +100,10 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 		extra := tailTrials(p, dst, add, mode == "row-tail-pack")
 		return append(trials, extra...)
 	}
+	if mode == "row-inside" || mode == "row-inside-pack" {
+		extra := insideTrials(p, dst, add, mode == "row-inside-pack")
+		return append(trials, extra...)
+	}
 	if mode == "row-fold-pack" {
 		return append(trials, foldTrials(p, dst)...)
 	}

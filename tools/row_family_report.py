@@ -23,6 +23,7 @@ import row_cartesian
 import row_digits
 import row_axis
 import row_radix
+import row_inside
 import row_tail
 import row_ragged
 import scan_common
@@ -30,6 +31,7 @@ import scan_common
 STUDIES = {
     "ragged": (row_ragged, row_ragged.PRIMARY),
     "tail": (row_tail, row_tail.PRIMARY),
+    "inside": (row_inside, row_inside.PRIMARY),
     "radix": (row_radix, row_radix.PRIMARY),
     "axis": (row_axis, row_axis.PRIMARY),
     "digits": (row_digits, row_digits.PRIMARY),
@@ -84,6 +86,17 @@ def strata(key, r):
         for method in row_tail.MODES:
             b = int(r[method+"_span"])
             yield method+"-route", "fallback" if not b else ("tail" if int(r["m"])%b else "complete")
+        return
+    if key == "inside":
+        yield "crop", r["suite"]
+        yield "dataset", r["source"]
+        yield "prime", r["prime"]
+        yield "source", "synthetic" if r["source"] in ("functions", "iid") else "public"
+        for name,old in (("left-t","tail"),("left-r","ragged")):
+            changed = any(r[name+"_"+tag]!=r[old+"_"+tag] for tag in ("span","left","corrected"))
+            yield name+"-choice", "changed" if changed else "same-fields"
+            yield old+"-route", "encoded" if int(r[old+"_encoded"]) else "fallback"
+        yield "choice", ("digits" if int(r["left-any_digits"]) else "rows") if int(r["left-any_encoded"]) else "fallback"
         return
     if key == "radix":
         yield "source", r["suite"]
