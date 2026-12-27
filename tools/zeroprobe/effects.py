@@ -36,6 +36,13 @@ CENSUS_BANDS = ("paint","strips","wide","cross","toggle-small","toggle-wide")
 
 
 def bands(family, case, m):
+    if family=="paths":
+        for label in ("64","256"):
+            if case.startswith("paths-g"+label+"-"):
+                return "copies"+label
+        if case.startswith(("corpus-","tags-")):
+            return bands("tags",case,m)
+        raise ValueError("unknown paths case")
     if family=="tags":
         if case.startswith("corpus-"):
             return "public"
@@ -188,7 +195,7 @@ def compare(family, times, pairs, count):
             # Evaluate the strict 95% criterion using raw event medians.
             # Ratios are display fields only, not used for classification.
             reduced = all(20*u<19*v for u,v in zip(miss_counts(x,count),miss_counts(y,count)))
-            if family in ("duo","tags"):
+            if family in ("duo","tags","paths"):
                 less_dep = all(20*u<19*v for u,v in zip(miss_counts(x,count,"dep"),miss_counts(y,count,"dep")))
             setup = [v/u if u else None for u,v in zip(nums(x,"setup_us",count),nums(y,"setup_us",count))]
             saved = [v-u for u,v in zip(nums(x,"setup_us",count),nums(y,"setup_us",count))]
@@ -200,7 +207,7 @@ def compare(family, times, pairs, count):
                              faster_less_miss=int(reduced and p["result"]=="faster"),
                              **values("setup_ratio",setup),**values("saved_us",saved),
                              first_win_all=max(map(int,paid)) if p["result"]=="faster" and all(paid) else ""))
-            if family in ("duo","tags"):
+            if family in ("duo","tags","paths"):
                 rows[-1].update(**values("dep",nums(x,"dep",count)),
                                 **values("ref_dep",nums(y,"dep",count)),less_dep=int(less_dep),
                                 faster_less_dep=int(less_dep and p["result"]=="faster"))
@@ -234,7 +241,7 @@ def compare(family, times, pairs, count):
                                **values("setup_ratio",mid("setup_ratio")),
                                **values("saved_us",mid("saved_us")),
                                paid_all=sum(r["first_win_all"]!="" for r in sample)))
-            if family in ("duo","tags"):
+            if family in ("duo","tags","paths"):
                 groups[-1].update(less_dep=sum(r["less_dep"] for r in sample),
                                   faster_less_dep=sum(r["faster_less_dep"] for r in sample))
     return {"effects":records,"bands":groups}
@@ -291,6 +298,8 @@ def setup_bands(rows,count,family="stage23"):
             buckets = ("public","wide","other","trap","reverse")
         if family in ("suffixes","peel"):
             buckets = ("public","trap","reverse","local","plane")
+        if family=="paths":
+            buckets = ("public","boundary","flip","copies64","copies256")
         if family=="tags":
             buckets = ("public","prior","outside","boundary","flip")
         if family=="duo":
@@ -329,7 +338,7 @@ def main(family, check):
     result = compare(family,times,pairs,count)
     if family=="boundary":
         result.update(boundary(times,pairs,count))
-    if family in ("stage23","census","pairtrap","suffixes","votes","peel","grid","margin","anchor","duo","tags"):
+    if family in ("stage23","census","pairtrap","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths"):
         result["setup_bands"] = setup_bands(read(folder/"setup_pairs.csv"),count,family)
     for name,rows in result.items():
         output(folder/(name+".csv"),rows,check)
@@ -338,7 +347,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)

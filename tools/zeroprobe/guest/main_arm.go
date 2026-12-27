@@ -29,7 +29,7 @@ func region[T any](base uintptr, n int) []T {
 var current method4.Plan
 
 // Include one copy in dense setup for k divisible by 16, as in
-// tools/armprobe/guest. IDs 16 through 20 and 22 through 31 have no dense control.
+// tools/armprobe/guest. IDs 16 through 20 and 22 through 32 have no dense control.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 	if (s < 16 || s == 21) && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
@@ -95,8 +95,10 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PrepareAnchor(id, a, m, k)
 	case 30:
 		return method4.PrepareDuo(id, a, m, k)
-	default:
+	case 31:
 		return method4.PrepareTags(id, a, m, k)
+	default:
+		return method4.PreparePaths(id, a, m, k)
 	}
 }
 
@@ -142,7 +144,8 @@ func dispatch() {
 		code == 28 && (k != 128 || id < 0 || id >= len(method4.MarginNames)) ||
 		code == 29 && (k != 128 || id < 0 || id >= len(method4.AnchorNames)) ||
 		code == 30 && (k != 128 || id < 0 || id >= len(method4.DuoNames)) ||
-		code == 31 && (k != 128 || id < 0 || id >= len(method4.TagsNames)) || code < 1 || code > 31 {
+		code == 31 && (k != 128 || id < 0 || id >= len(method4.TagsNames)) ||
+		code == 32 && (k != 128 || id < 0 || id >= len(method4.PathsNames)) || code < 1 || code > 32 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)
