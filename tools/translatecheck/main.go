@@ -48,7 +48,7 @@ func verify(name string, p kernel, a []int8, m, k int) {
 	}
 }
 
-func inspect(out *bufio.Writer, path string) {
+func inspect(out *bufio.Writer, path string, priced bool) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		panic(err)
@@ -62,6 +62,10 @@ func inspect(out *bufio.Writer, path string) {
 	a := make([]int8, m*k)
 	for i := range a {
 		a[i] = int8(data[i+64])
+	}
+	if priced {
+		inspectPriced(out, label, a, m, k)
+		return
 	}
 	for i, name := range []string{"split", "work", "literal", "forward", "signed", "anchor", "delta", "window", "pair", "blend", "count", "prefix"} {
 		var p kernel
@@ -89,9 +93,18 @@ func inspect(out *bufio.Writer, path string) {
 
 func main() {
 	out := bufio.NewWriter(os.Stdout)
-	fmt.Fprintln(out, "case,method,left_B,work_B,records,literals,reverses,subtracts,alternating,direct_deltas,adds,reads,longest")
-	for _, path := range os.Args[1:] {
-		inspect(out, path)
+	files := os.Args[1:]
+	priced := len(files) > 0 && files[0] == "--prices"
+	if priced {
+		files = files[1:]
+	}
+	fields := "case,method,left_B,work_B,records,literals,reverses,subtracts,alternating,direct_deltas,adds,reads,longest"
+	if priced {
+		fields += ",lower_B,lower_adds,inspected,capped"
+	}
+	fmt.Fprintln(out, fields)
+	for _, path := range files {
+		inspect(out, path, priced)
 	}
 	if err := out.Flush(); err != nil {
 		panic(err)
