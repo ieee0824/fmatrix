@@ -202,15 +202,15 @@ func (s *frontier) direct(part int) {
 	s.projectDown(part, q)
 }
 
-func (s *frontier) near(part int) {
-	s.direct(part)
+func (s *frontier) near(part int, test func(int)) {
+	test(part)
 	if s.cells[part] > 256 {
 		return
 	}
 	for _, j := range s.order[:s.n] {
 		y := part | 1<<j
 		if s.cells[y] == 0 {
-			s.direct(y)
+			test(y)
 		}
 		if s.cells[y] <= 256 {
 			part = y
@@ -379,6 +379,10 @@ func (s *frontier) explore(batch bool) {
 	if batch {
 		store = new(axisStore)
 	}
+	s.walk(store, s.direct)
+}
+
+func (s *frontier) walk(store *axisStore, test func(int)) {
 	// Permute mask positions with two small tables instead of storing
 	// a separate permutation of all 65,536 subset masks.
 	var lut [2][256]uint16
@@ -394,10 +398,10 @@ func (s *frontier) explore(batch bool) {
 		if s.cells[y] != 0 {
 			continue
 		}
-		if batch {
+		if store != nil {
 			s.axes(store, y)
 		} else {
-			s.near(y)
+			s.near(y, test)
 		}
 	}
 }
@@ -411,6 +415,10 @@ func SolveFrontier(rows []byte, n int, obj Objective, batch bool) (WidePlan, Fro
 		return WidePlan{}, FrontierStats{}, false
 	}
 	s.explore(batch)
+	return s.partition()
+}
+
+func (s *frontier) partition() (WidePlan, FrontierStats, bool) {
 	for i, v := range s.cells {
 		if v == 257 {
 			s.cells[i] = 0
