@@ -120,8 +120,7 @@ def count_masks():
     return both
 
 
-def run():
-    fixed,gadgets,available,ranges = family()
+def check_samples(fixed,gadgets,alphabet):
     count = count_masks()
     rng = Random(202612280110)
     masks = [0,ALL]+[1<<j for j in range(WIDTH)]+[ALL^(1<<j) for j in range(WIDTH)]
@@ -141,13 +140,18 @@ def run():
         require(all(len(set(proj(rows,s)))==257 for s in combinations(COLUMNS,4)),"four-column support")
         two = any(triples[j]==triples[k]==256 for j,k in complementary())
         body = bytes(v for row in rows for v in row)
-        require(max(body)<12,"alphabet")
+        require(max(body)<alphabet,"alphabet")
         records.append(dict(mask=f"{mask:05x}",enabled=mask.bit_count(),tables=2 if two else 3,
                             symbols=" ".join(str(len(set(col))) for col in zip(*rows)),
                             pair_sizes=" ".join(str(len(h)) for h in hist),sha256=sha256(body).hexdigest()))
-    print(available,"safe fillers,",min(ranges),max(ranges),"projected union sizes,",
-          len(records),"materialized inputs,",count,"two-table masks,",2**WIDTH-count,"three-table masks")
+    print(len(records),"materialized inputs,",count,"two-table masks,",2**WIDTH-count,"three-table masks")
     return records
+
+
+def run():
+    fixed,gadgets,available,ranges = family()
+    print(available,"safe fillers,",min(ranges),max(ranges),"projected union sizes")
+    return check_samples(fixed,gadgets,12)
 
 
 if __name__=="__main__":
