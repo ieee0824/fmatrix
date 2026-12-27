@@ -161,6 +161,11 @@ def main():
         run(ROOT/"rivals/third/codec/check.go", ["go", "run", "."])
         run(ROOT/"rivals/seventeenth/leaves/main.go", ["go", "run", "."])
         run(ROOT/"rivals/seventeenth/leaves/defect_test.go", ["go", "test", "-count=1", "."])
+        routes = ROOT/"rivals/seventeenth/routes/main.go"
+        run(routes, ["go", "test", "-count=1", "."])
+        examples = run(routes, ["go", "run", ".", "-examples"], stdout=subprocess.PIPE)
+        if examples.stdout != routes.with_name("examples.csv").read_bytes():
+            raise SystemExit("route examples changed")
         cycle = ROOT/"rivals/seventeenth/cycle/frontier.go"
         run(cycle, ["go", "test", "-count=1", "."])
         run(ROOT/"rivals/seventeenth/levels/levels.go", ["go", "test", "-count=1", "."])
