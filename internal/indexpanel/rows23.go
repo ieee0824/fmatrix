@@ -236,6 +236,11 @@ func (p *Rows23Plan) Mul4(dst []int32, b []int8, w []uint32) error {
 	if i == p.m {
 		return nil
 	}
+	return p.rows23Rest(dst, b, i)
+}
+
+// A zero start also provides a matched portable decoder.
+func (p *Rows23Plan) rows23Rest(dst []int32, b []int8, i int) error {
 	at := len(p.code) - (p.m-i)*p.width
 	if i == 0 {
 		at = 0
