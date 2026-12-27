@@ -13,6 +13,8 @@ from schedule import BASE, HEADER, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 FOCUS = {
+    "hinge": ("fit/fast-tight fit/rot8 fit/byte fit/fixed fixed/room fit/room fit/fast8 fit/fast4 "
+               "fit/direct-or-csr join/fit join/fast-pair join/match join/rot8 join/direct-or-csr"),
     "rotor": ("rot6/pos6 rot6/pair6 rot6/addr6 rot6/fast8 bulk6/rot6 ten6/rot6 tight6/rot6 tight6/pair6 "
                "rot7/pos7 rot7/pair7 rot7/addr7 rot7/fast8 bulk7/rot7 ten7/rot7 tight7/rot7 tight7/pair7 "
                "rot8/pos8 rot8/addr8 rot8/fast8 bulk8/rot8 ten8/rot8"),

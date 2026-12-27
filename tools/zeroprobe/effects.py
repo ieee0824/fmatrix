@@ -36,7 +36,9 @@ CENSUS_BANDS = ("paint","strips","wide","cross","toggle-small","toggle-wide")
 
 
 def bands(family, case, m):
-    if family in ("hop","rotor"):
+    if family=="hinge" and case.startswith("twins-"):
+        return "twins"
+    if family in ("hop","rotor","hinge"):
         return {"tr":"prior","trios":"linked","strips":"strips","hop":"random"}[case.partition("-")[0]]
     if family=="census":
         if case.startswith("census-"):
@@ -99,9 +101,11 @@ def miss_counts(row,count):
 def compare(family, times, pairs, count):
     records, groups = [], []
     paired = set()
-    if family=="strips":
-        plans = read(ROOT/"results/row-order/strips/plans.csv")
-        paired = {r["case"] for r in plans if r["method"]=="pair" and r["groups"]=="8"}
+    candidate = None
+    if family in ("strips","hinge"):
+        plans = read(ROOT/"results/row-order"/family/"plans.csv")
+        candidate = "pair" if family=="strips" else "join"
+        paired = {r["case"] for r in plans if r["method"]==candidate and r["groups"]=="8"}
     for pair in FOCUS[family].split():
         a,b = pair.split("/")
         rows = []
@@ -128,7 +132,7 @@ def compare(family, times, pairs, count):
         require(len(rows)==len({c for c,_ in times}),"incomplete pair "+pair)
         records.extend(rows)
         samples = {key:[r for r in rows if r["band"]==key] for key in dict.fromkeys(r["band"] for r in rows)}
-        if paired and a=="pair":
+        if paired and a==candidate:
             for key,sample in list(samples.items()):
                 part = [r for r in sample if r["case"] in paired]
                 if part:
@@ -233,7 +237,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
