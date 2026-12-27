@@ -45,10 +45,20 @@ func shiftRows(a []int8, m, k int) ([]shiftMask, error) {
 }
 
 func shiftEncode(x []shiftMask, k int, choice []shiftMatch, size int) *TranslatePlan {
+	return shiftEncodeOrdered(x, k, choice, size, false)
+}
+
+// A compact path lists one match per emitted record. A dynamic
+// program instead records a successor for every possible start.
+func shiftEncodeOrdered(x []shiftMask, k int, choice []shiftMatch, size int, compact bool) *TranslatePlan {
 	m := len(x)
 	stream := make([]byte, 0, size)
-	for t := 0; t < m; {
-		c := choice[t]
+	for t, j := 0, 0; t < m; j++ {
+		idx := t
+		if compact {
+			idx = j
+		}
+		c := choice[idx]
 		if c.length > 1 {
 			stream = append(stream, shiftTag+c.flags, byte(c.from), byte(c.from>>8), byte(c.length), byte(c.length>>8))
 		}
