@@ -153,6 +153,13 @@ func TestIndependentColumnProducts(t *testing.T) {
 						dst[len(want)] != -98765 || w[point.Words] != [4]int16{30303, -30303, 1, 2} {
 						t.Fatal("product", n, k, pass, point)
 					}
+					for i := range dst {
+						dst[i] = -98765
+					}
+					if !p.MulStack4(dst[:len(want)], b, w[:point.Words]) || !slices.Equal(want, dst[:len(want)]) ||
+						dst[len(want)] != -98765 || w[point.Words] != [4]int16{30303, -30303, 1, 2} {
+						t.Fatal("stack product", n, k, pass, point)
+					}
 				}
 				plans++
 				rows += len(masks)
