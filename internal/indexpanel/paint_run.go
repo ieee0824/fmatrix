@@ -104,9 +104,12 @@ func (p *PaintPlan) paintCompactRow(dst []int32, work []uint32, code uint16) {
 
 func paintWrite(dst []int32, work []uint32, i, j int) {
 	x, y := (*[2]uint32)(work[2*i:]), (*[2]uint32)(work[2*j:])
+	// Load each word before the first store. The ARMv6 compiler
+	// otherwise reloads the word for the high half after dst changes.
+	a, b, c, d := x[0], y[0], x[1], y[1]
 	out := (*[4]int32)(dst)
-	out[0] = int32(int16(x[0])) + int32(int16(y[0]))
-	out[1] = (int32(x[0]) >> 16) + (int32(y[0]) >> 16)
-	out[2] = int32(int16(x[1])) + int32(int16(y[1]))
-	out[3] = (int32(x[1]) >> 16) + (int32(y[1]) >> 16)
+	out[0] = int32(int16(a)) + int32(int16(b))
+	out[1] = (int32(a) >> 16) + (int32(b) >> 16)
+	out[2] = int32(int16(c)) + int32(int16(d))
+	out[3] = (int32(c) >> 16) + (int32(d) >> 16)
 }
