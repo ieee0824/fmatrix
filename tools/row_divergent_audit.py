@@ -37,6 +37,7 @@ GROUPS = {"intervals": ("intervals", "interval-grid", "interval-pack"),
           "biaxis": ("biaxis", "biaxis-pack"),
           "biguard-pack": ("biguard-pack",),
           "streams": ("streams","streams-pack"),
+          "colex": ("colex","colex-pack"),
           "inside": ("inside", "inside-pack"),
           "fold-pack": ("fold-pack",),
           "axis": ("axis", "axis-pack"),
@@ -82,7 +83,7 @@ if __name__ == "__main__":
     extra = {g for g in GROUPS if g not in ("intervals", "windows", "shapes", "triples") and needs_replication(g)}
     # Supplementary conversion-only checks added after the host load
     # increased during blockfix-pack (see 2026-12-27-setup-load.md).
-    for label in ("blockfix", "coltree", "recut", "livecut", "cartesian", "digits", "axis", "radix", "ragged", "tail", "inside", "biaxis", "streams"):
+    for label in ("blockfix", "coltree", "recut", "livecut", "cartesian", "digits", "axis", "radix", "ragged", "tail", "inside", "biaxis", "streams", "colex"):
         if label in GROUPS and needs_replication(label+"-pack"):
             extra.add(label+"-pack")
     rows = audit(args.binaries, modes=modes, replicated={"intervals", "windows"} | extra)
