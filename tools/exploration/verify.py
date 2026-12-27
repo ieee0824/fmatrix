@@ -23,6 +23,10 @@ def python_checks(public=False):
     for group in ("bits", "columns", "streams", "triples", "windows", "rivals"):
         for path in sorted((ROOT/group).rglob("*.py")):
             flags = []
+            if path.relative_to(ROOT).as_posix() == "rivals/seventeenth/codec/check_cut_pairs.py":
+                if not public:
+                    continue
+                flags.append("--regenerate")
             if path.relative_to(ROOT).as_posix() == "rivals/seventeenth/cycle/check_bicycle.py":
                 flags.append("--offline")
             if path.relative_to(ROOT).as_posix() == "rivals/seventeenth/modes/attached_cert.py":
@@ -121,12 +125,31 @@ def main():
     p.add_argument("--cpp", action="store_true", help="include C++17 codes and cycle search")
     p.add_argument("--all-rotations", action="store_true", help="include C++17 and test all 128 rotations")
     p.add_argument("--only-cpp", action="store_true", help="skip Python checks, run C++17")
+    p.add_argument("--full-anchors", action="store_true", help="rerun all coloured cores (also enables Go checks)")
     p.add_argument("--go", action="store_true", help="also run the block decoder and graph checks")
     p.add_argument("--compiler", default=os.environ.get("CXX", "c++"))
     a = p.parse_args()
     if not a.only_cpp:
         python_checks(a.public)
-    if a.go:
+    if a.go or a.full_anchors:
+        anchor = ROOT/"rivals/seventeenth/anchors/main.go"
+        run(anchor, ["go", "test", "-count=1", "."])
+        for r, m, q in [(7, 19, 3), (7, 21, 4), (8, 18, 3)]:
+            args = ["go", "run", ".", "-red", str(r), "-blue", str(m), "-q", str(q)]
+            if not a.full_anchors:
+                args += ["-to", "2"]
+            measured = run(anchor, args, stdout=subprocess.PIPE, text=True)
+            with anchor.with_name(f"r{r}q{q}.csv").open() as f:
+                saved = list(csv.DictReader(f))
+            budget = r-1+q
+            grid = [(budget, 0)]+[(e, h) for e in reversed(range(budget))
+                                 for h in range(1, budget-e+1)]
+            if [(int(row["red_edges"]), int(row["blue_anchors"])) for row in saved] != grid or \
+                    any(int(row["found"]) for row in saved):
+                raise RuntimeError(f"missing or positive anchor cells {r},{m},{q}")
+            want = saved if a.full_anchors else [row for row in saved if int(row["blue_anchors"]) <= 2]
+            if list(csv.DictReader(measured.stdout.splitlines())) != want:
+                raise RuntimeError(f"different anchor search {r},{m},{q}")
         run(ROOT/"rivals/third/codec/check.go", ["go", "run", "."])
         run(ROOT/"rivals/seventeenth/leaves/main.go", ["go", "run", "."])
         cycle = ROOT/"rivals/seventeenth/cycle/frontier.go"
