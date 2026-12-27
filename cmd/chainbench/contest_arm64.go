@@ -89,6 +89,10 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 		extra := blockfixTrials(p, dst, add, mode == "row-blockfix-pack")
 		return append(trials, extra...)
 	}
+	if mode == "row-recut" || mode == "row-recut-pack" {
+		extra := recutTrials(p, dst, add, mode == "row-recut-pack")
+		return append(trials, extra...)
+	}
 	if mode == "row-coltree" || mode == "row-coltree-pack" {
 		extra := cutsTrials(p, dst, add, mode == "row-coltree-pack")
 		return append(trials, extra...)
