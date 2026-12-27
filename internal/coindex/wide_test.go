@@ -29,7 +29,7 @@ func TestWideRewind(t *testing.T) {
 	}
 	rank[513] = 0
 	old := slices.Clone(rank)
-	s := wide{n: 1, m: len(rows), rows: rows, rank: rank}
+	s := wide{wideCore: wideCore{n: 1, m: len(rows), rows: rows, rank: rank}}
 	for cap := 1; cap <= 256; cap++ {
 		q, n := s.refine(0, 0, cap)
 		if q != 0 || n != cap && !(n == 513 && cap == 256) {
@@ -131,6 +131,11 @@ func TestWideDirect(t *testing.T) {
 				for _, mode := range []Objective{Operations, Storage} {
 					p, stats, ok := SolveWide(rows, n, limit, mode)
 					want := wideDirect(rows, n, limit, mode)
+					alt, tally, scanned, valid := SolveWideSplit(rows, n, limit, mode)
+					if !valid || alt != want || tally.Visited > stats.Visited || tally.Rewound > scanned || scanned > tally.Visited ||
+						tally.Admitted != stats.Admitted || tally.Probed != stats.Probed || tally.RankBytes != m+255 {
+						t.Fatal("rank inheritance", n, m, limit, mode, tally, stats)
+					}
 					if !ok || p != want || !slices.Equal(old, rows) || stats.Rewound > stats.Visited ||
 						stats.Visited-stats.Rewound != uint64(stats.Probed-stats.Admitted) ||
 						stats.Admitted < n || stats.States > (1<<(n-1))+1 {
@@ -154,6 +159,10 @@ func TestWideTieAndInvalid(t *testing.T) {
 	for _, n := range []int{9, 13, 16} {
 		for _, cap := range []int{3, 4, 16} {
 			p, _, ok := SolveWide(make([]byte, 3*n), n, cap, Operations)
+			alt, _, _, valid := SolveWideSplit(make([]byte, 3*n), n, cap, Operations)
+			if !valid || p != alt {
+				t.Fatal("rank inheritance: tie")
+			}
 			// Identical columns have one word on every projection.
 			k := (n + cap - 1) / cap
 			if !ok || k != p.Count || p.Parts[0].Mask != uint16(1<<(n-(k-1)*cap)-1) {

@@ -30,16 +30,20 @@ func label(q, ceiling int) uint16 {
 func support(x uint16) int { return int(byte(x-1)) + 1 }
 func ceiling(x uint16) int { return support(x) + int((x-1)>>8) }
 
-type wide struct {
+type wideCore struct {
 	n, m, limit         int
 	charge, beta, gamma int
 	rows                []byte
 	rank                []byte
 	cells               []uint16
 	values              []uint32
-	table               [512]uint32
-	undo                [16][256]byte
 	stats               WideStats
+}
+
+type wide struct {
+	wideCore
+	table [512]uint32
+	undo  [16][256]byte
 }
 
 // refine numbers (parent rank, new source byte) pairs in order of first
@@ -73,23 +77,28 @@ func (s *wide) refine(col, depth, cap int) (q, changed int) {
 	return q, s.m
 }
 
+func (s *wideCore) bounds(mask int) (int, int) {
+	lo, hi := 1, 256
+	if mask&(mask-1) != 0 {
+		for rem := mask; rem != 0; rem &= rem - 1 {
+			prev := s.cells[mask^(rem&-rem)]
+			if prev == 0 {
+				hi = 0
+				break
+			}
+			lo = max(lo, support(prev))
+			hi = min(hi, ceiling(prev))
+		}
+	}
+	return lo, hi
+}
+
 // Children add a lower bit. Siblings are visited in ascending order.
 // Thus every immediate subset of a mask already has its final entry.
 func (s *wide) grow(prefix, upper, depth int) {
 	for j := 0; j < upper; j++ {
 		mask := prefix | 1<<j
-		lo, hi := 1, 256
-		if prefix != 0 {
-			for rem := mask; rem != 0; rem &= rem - 1 {
-				prev := s.cells[mask^(rem&-rem)]
-				if prev == 0 {
-					hi = 0
-					break
-				}
-				lo = max(lo, support(prev))
-				hi = min(hi, ceiling(prev))
-			}
-		}
+		lo, hi := s.bounds(mask)
 		if lo > hi {
 			continue
 		}
@@ -123,7 +132,7 @@ func prefers(a, b int) bool {
 
 // Only the initial state can contain the lowest source byte. Reuse the
 // same array for all other masks by shifting out that bit.
-func (s *wide) step(mask int) (int, int) {
+func (s *wideCore) step(mask int) (int, int) {
 	pivot := mask & -mask
 	rest := mask ^ pivot
 	best, chosen := int(1<<30), 0
@@ -157,22 +166,36 @@ func (s *wide) step(mask int) (int, int) {
 // A part may contain at most limit source bytes and 256 observed words.
 // No operation changes rows. Stats count reconstruction edge checks too.
 func SolveWide(rows []byte, n, limit int, obj Objective) (WidePlan, WideStats, bool) {
-	var p WidePlan
+	var s wide
+	if !s.start(rows, n, limit, obj) {
+		return WidePlan{}, WideStats{}, false
+	}
+	s.stats.RankBytes = s.m + len(s.undo)*len(s.undo[0])
+	s.grow(0, n, 0)
+	return s.finish()
+}
+
+func (s *wideCore) start(rows []byte, n, limit int, obj Objective) bool {
 	if n < 1 || n > 16 || len(rows) == 0 || len(rows)%n != 0 || limit < 1 || limit > 16 ||
 		obj != Operations && obj != Storage {
-		return p, WideStats{}, false
+		return false
 	}
 	m := len(rows) / n
-	s := wide{n: n, m: m, limit: min(limit, n), rows: rows}
+	*s = wideCore{n: n, m: m, limit: min(limit, n), rows: rows}
 	s.charge, s.beta, s.gamma = min(maxCharge, 6*min(maxCharge, m)), 12, 1
 	if obj == Storage {
 		s.charge, s.beta, s.gamma = min(maxCharge, m)+4, 1, 8
 	}
 	s.rank = make([]byte, m)
 	s.cells = make([]uint16, 1<<n)
-	s.stats.RankBytes = m + len(s.undo)*len(s.undo[0])
+
 	s.stats.CellsBytes = len(s.cells) * 2
-	s.grow(0, n, 0)
+	return true
+}
+
+func (s *wideCore) finish() (WidePlan, WideStats, bool) {
+	var p WidePlan
+	n := s.n
 	s.values = make([]uint32, 1<<(n-1))
 	s.stats.ScoresBytes = len(s.values) * 4
 	s.values[0] = 1
