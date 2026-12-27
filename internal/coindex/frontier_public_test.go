@@ -3,6 +3,7 @@ package coindex
 import (
 	"encoding/csv"
 	"os"
+	"slices"
 	"strconv"
 	"testing"
 )
@@ -12,6 +13,19 @@ func TestFrontierPublic(t *testing.T) {
 	if dest == "" {
 		t.Skip("run tools/row_frontier_arm.py --go after preparing the public panels")
 	}
+	publicProjectionAudit(t, dest, false)
+}
+
+func TestParentPublic(t *testing.T) {
+	dest := os.Getenv("FMATRIX_PARENTS_AUDIT")
+	if dest == "" {
+		t.Skip("run tools/row_parents_arm.py --go after preparing the public panels")
+	}
+	publicProjectionAudit(t, dest, true)
+}
+
+func publicProjectionAudit(t *testing.T, dest string, parents bool) {
+	t.Helper()
 	f, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		t.Fatal(err)
@@ -32,7 +46,11 @@ func TestFrontierPublic(t *testing.T) {
 	}
 	it := strconv.Itoa
 	u := func(v uint64) string { return strconv.FormatUint(v, 10) }
-	write("case", "method", "m", "n", "single_rows", "pair_rows", "passes", "queries", "accepted", "derived", "raw_rows", "reprojected", "extension_checks")
+	if parents {
+		write("case", "method", "m", "n", "candidates", "queries", "raw_rows", "hashed", "skipped")
+	} else {
+		write("case", "method", "m", "n", "single_rows", "pair_rows", "passes", "queries", "accepted", "derived", "raw_rows", "reprojected", "extension_checks")
+	}
 	digest := make(map[string]string)
 	for _, r := range panelRecords(t, "corpus128/cases.csv") {
 		digest[r["case"]] = r["inputs"]
@@ -66,6 +84,27 @@ func TestFrontierPublic(t *testing.T) {
 		m, n := num(r["m"]), num(r["n"])
 		rows, _ := panelBytes(t, name, digest[name], m, n)
 		got := checkFrontier(t, rows, n, table[name])
+		if parents {
+			var base frontier
+			base.start(rows, n, 16, Operations)
+			base.explore(false)
+			want, stats, _ := base.partition()
+			for mode, key := range []string{"plain", "prev", "one", "two"} {
+				var s witnessSearch
+				s.start(rows, n, 16, Operations)
+				s.exploreWitnesses(ParentRule(mode))
+				if !slices.Equal(s.cells, table[name]) || s.log != got[0] {
+					t.Fatal("parent support", name, key)
+				}
+				p, z, ok := s.partition()
+				if !ok || p != want || z != stats {
+					t.Fatal("parent optimum", name, key)
+				}
+				write(name, key, it(m), it(n), u(s.candidates), it(z.Queries), u(z.RawRows), u(s.hashed), u(z.RawRows-s.hashed))
+			}
+			count++
+			continue
+		}
 		for i, mode := range []string{"near", "batch"} {
 			z := got[i]
 			write(name, mode, it(m), it(n), u(z.SingleRows), u(z.PairRows), it(z.Passes), it(z.Queries), it(z.Accepted), it(z.Derived), u(z.RawRows), u(z.Reprojected), u(z.ExtensionChecks))
