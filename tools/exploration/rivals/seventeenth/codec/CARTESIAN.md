@@ -111,7 +111,7 @@ $D_t\ne D_{t+q}$ である位置のうち、$t\ge s$ かつ $t\not\equiv s-1\pmo
 
 $$
 a_{\max}(s)=
-\min\left(\left\lfloor{m-s\over q}\right\rfloor,\ 
+\min\left(\left\lfloor{m-s\over q}\right\rfloor,\quad
 1+\left\lfloor{\tau-s+1\over q}\right\rfloor\right).
 $$
 

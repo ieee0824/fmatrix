@@ -187,7 +187,7 @@ $$
 残りが両側 $x,y$ 語ずつ、直前に取り除いた星の大きさが $p$ のときの上限を $R_j(x,y,p)$ とする。次に外す星を $2\le q\le\min(p,x+y-h_j)$ で動かす。星が $x$ 側にあり $q\le x$ なら
 
 $$
- \min\left(F(x,q)+F(y,q),\ 
+ \min\left(F(x,q)+F(y,q),\quad
  \lfloor q^2/4\rfloor+2(x-q)+R_{j+1}(x-q,y,q)\right)
 $$
 

@@ -315,7 +315,7 @@ $W=4096$ とし、定数は別に持つ。$L_i>W$ の区間の長さ合計と本
 \[
   \min_{\substack{\eta\in\{0,1\}\\\eta\le h}}
    \left(m-D-\eta T+
-      \min_{|J|\le h-\eta}\ 
+      \min_{|J|\le h-\eta}\quad
           \sum_{q<y<x}\max_{\substack{b\notin J\\ y_b=y}}
                        \binom bq\right).                          \tag{9}
 \]
