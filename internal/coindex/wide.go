@@ -176,6 +176,14 @@ func SolveWide(rows []byte, n, limit int, obj Objective) (WidePlan, WideStats, b
 }
 
 func (s *wideCore) start(rows []byte, n, limit int, obj Objective) bool {
+	if !s.initCells(rows, n, limit, obj) {
+		return false
+	}
+	s.rank = make([]byte, s.m)
+	return true
+}
+
+func (s *wideCore) initCells(rows []byte, n, limit int, obj Objective) bool {
 	if n < 1 || n > 16 || len(rows) == 0 || len(rows)%n != 0 || limit < 1 || limit > 16 ||
 		obj != Operations && obj != Storage {
 		return false
@@ -186,7 +194,6 @@ func (s *wideCore) start(rows []byte, n, limit int, obj Objective) bool {
 	if obj == Storage {
 		s.charge, s.beta, s.gamma = min(maxCharge, m)+4, 1, 8
 	}
-	s.rank = make([]byte, m)
 	s.cells = make([]uint16, 1<<n)
 
 	s.stats.CellsBytes = len(s.cells) * 2

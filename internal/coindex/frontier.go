@@ -418,13 +418,17 @@ func SolveFrontier(rows []byte, n int, obj Objective, batch bool) (WidePlan, Fro
 	return s.partition()
 }
 
-func (s *frontier) partition() (WidePlan, FrontierStats, bool) {
+func (s *wideCore) cappedPartition() (WidePlan, WideStats, bool) {
 	for i, v := range s.cells {
 		if v == 257 {
 			s.cells[i] = 0
 		}
 	}
-	plan, stats, ok := s.finish()
+	return s.finish()
+}
+
+func (s *frontier) partition() (WidePlan, FrontierStats, bool) {
+	plan, stats, ok := s.cappedPartition()
 	s.log.States, s.log.Edges = stats.States, stats.Edges
 	return plan, s.log, ok
 }
