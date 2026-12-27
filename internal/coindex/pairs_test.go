@@ -57,6 +57,9 @@ func TestDenseReachability(t *testing.T) {
 func check(t *testing.T, c *Costs, n, price int) {
 	t.Helper()
 	out, ok := Solve(c, n, price)
+	if ring, valid := SolveRing(c, n, price); valid != ok || ring != out {
+		t.Fatal("ring disagrees with full reconstruction", n, price, ring, out)
+	}
 	if !ok {
 		t.Fatal("rejected")
 	}
@@ -141,6 +144,9 @@ func TestAgainstFullTables(t *testing.T) {
 		}
 	}
 	check(t, &c, 16, MinGroups)
+	if testing.AllocsPerRun(5, func() { SolveRing(&c, 16, MinGroups) }) != 0 {
+		t.Fatal("ring allocated")
+	}
 	if testing.AllocsPerRun(5, func() { Solve(&c, 16, MinGroups) }) != 0 {
 		t.Fatal("allocated")
 	}
