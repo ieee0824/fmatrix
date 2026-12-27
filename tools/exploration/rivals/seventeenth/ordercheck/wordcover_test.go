@@ -235,8 +235,8 @@ func coverClaim(n, a, r int) int {
 }
 
 func TestWordCoverDirections(t *testing.T) {
-	// These pieces require all six distinct symbols. In particular, the
-	// third one must be negated, and the second can be read backwards.
+	// These pieces require all six distinct symbols. A six-symbol packing
+	// reverses the second piece and negates the third.
 	w := []coverWord{
 		coverOrbit("abc"), coverOrbit("fed"), coverOrbit("\xe3\xe4\xe5"),
 		coverOrbit("ba"), coverOrbit(""), coverOrbit("cba"),

@@ -565,13 +565,13 @@ func (g *slabGroups) tiny(t *testing.T, p int) {
 			}
 			gain++
 		}
-		if gain >= 0 {
+		if gain >= -1 {
 			t.Fatalf("P/Q seam %v gains %d", kind, gain)
 		}
 	}
 }
 
-// Check the equal-count case without assuming which layer has to split.
+// Check the 513-piece case without assuming which layer has to split.
 // Try deleting whole-layer-in-S options, and banning one-cut witnesses
 // from one or both possible gates. A failed ban forces a fragment in P.
 // For small-S-side witnesses we only need the fact that S has two ends.
@@ -583,16 +583,16 @@ func (g *slabGroups) equalCount(t *testing.T, mask, fullS, room int, x, y slabKi
 		if mask>>k&1 != 0 {
 			continue
 		}
-		if fullS>>k&1 != 0 && g.gain(mask, fullS&^(1<<k), room, x, y, 0, any) < 0 {
+		if fullS>>k&1 != 0 && g.gain(mask, fullS&^(1<<k), room, x, y, 0, any) < -1 {
 			minS = max(minS, g.length[k])
 		}
-		if g.two[k] <= room || g.gain(mask, fullS, room, x, y, k, any) >= 0 {
+		if g.two[k] <= room || g.gain(mask, fullS, room, x, y, k, any) >= -1 {
 			continue
 		}
 		forced[k] = true
 		both[k] = x != y && x != any && y != any &&
-			g.gain(mask, fullS, room, x, y, k, x) < 0 &&
-			g.gain(mask, fullS, room, x, y, k, y) < 0
+			g.gain(mask, fullS, room, x, y, k, x) < -1 &&
+			g.gain(mask, fullS, room, x, y, k, y) < -1
 	}
 	for s := minS; s <= room; s++ {
 		size := [7]int{5: 1209, 6: 1567}
@@ -610,7 +610,7 @@ func (g *slabGroups) equalCount(t *testing.T, mask, fullS, room int, x, y slabKi
 			}
 		}
 		if need := tableLower(active, size[:], g.overlap) + s; need <= 2508 {
-			t.Fatalf("512 pieces: P %b S %d seams %v/%v allow %d words, forced %v both %v", mask, s, x, y, need, forced, both)
+			t.Fatalf("513 pieces: P %b S %d seams %v/%v allow %d words, forced %v both %v", mask, s, x, y, need, forced, both)
 		}
 	}
 }
@@ -652,7 +652,7 @@ func TestSlabsSeams(t *testing.T) {
 				}
 				cases++
 				best = max(best, gain)
-				if gain == 0 && s > 0 {
+				if gain >= -1 && s > 0 {
 					// Reduce the total budget by one and test every
 					// potentially tight relaxed case separately.
 					for k := 2; k <= 6; k++ {
@@ -660,7 +660,7 @@ func TestSlabsSeams(t *testing.T) {
 							allowed &^= 1 << k
 						}
 					}
-					if g.gain(mask, allowed, s-1, x, y, 0, slabKind{}) == 0 {
+					if g.gain(mask, allowed, s-1, x, y, 0, slabKind{}) >= -1 {
 						g.equalCount(t, mask, allowed, s-1, x, y)
 						tightened++
 					}
@@ -674,5 +674,97 @@ func TestSlabsSeams(t *testing.T) {
 	if tightened == 0 {
 		t.Fatal("no tight relaxed cases to check")
 	}
-	t.Logf("%d endpoint relaxations, maximum gain %d; at least %d pieces, %d tight cases ruled out at 2508 words", cases, best, len(g.weight)-best, tightened)
+	t.Logf("%d endpoint relaxations, maximum gain %d; at least %d pieces, %d cases of <=513 pieces ruled out at 2508 words", cases, best, len(g.weight)-best, tightened)
+}
+
+// Upper bounds, independent of contourCost/contourCount. Place actual
+// signed coefficient vectors, check every shared address, then verify
+// the adjacent differences of all 705,432 requested vectors. The first
+// vector of a block fixes its one free translation.
+func TestSlabsEmit(t *testing.T) {
+	rows := masks(22, 11)
+	for _, tc := range []struct {
+		width         [7]int
+		words, pieces int
+	}{
+		{[7]int{0, 12, 12, 13, 13, 13, 13}, 2498, 514},
+		{[7]int{0, 12, 13, 13, 13, 13, 13}, 2509, 512},
+		{[7]int{0, 12, 13, 14, 13, 13, 13}, 2575, 510},
+	} {
+		type form [14]int8
+		var bias [7]form
+		var base [7]int
+		var table []form
+		for k := 1; k <= 6; k++ {
+			bias[k] = bias[k-1]
+			bias[k][tc.width[k]-1]--
+		}
+		for k := 6; k > 0; k-- {
+			for rank, low := range masks(tc.width[k], k) {
+				addr := base[k] + rank
+				if low < 1<<(tc.width[k]-1) {
+					base[k-1] = addr + 1
+				}
+				f := bias[k]
+				for b := low; b != 0; b &= b - 1 {
+					f[bits.TrailingZeros(uint(b))]++
+				}
+				if addr == len(table) {
+					table = append(table, f)
+				} else if addr > len(table) || table[addr] != f {
+					t.Fatalf("layout %+v: layer %d rank %d at %d", tc, k, rank, addr)
+				}
+			}
+		}
+		if len(table) != tc.words {
+			t.Fatalf("layout %+v uses %d", tc, len(table))
+		}
+		delta := make([][2]int, len(table)-1)
+		for i := range delta {
+			for j, x := range table[i] {
+				switch table[i+1][j] - x {
+				case -1:
+					delta[i][0] |= 1 << j
+				case 1:
+					delta[i][1] |= 1 << j
+				case 0:
+				default:
+					t.Fatalf("non-unit step at %d, column %d", i, j)
+				}
+			}
+		}
+		pieces := 0
+		for i := 0; i < len(rows); {
+			L, k, u := 14, 0, 0
+			for ; L > 0; L-- {
+				k = bits.OnesCount(uint(rows[i] & (1<<L - 1)))
+				u = min(k, L-k)
+				if u < len(tc.width) && L <= tc.width[u] {
+					break
+				}
+			}
+			if L == 0 || rows[i]&(1<<L-1) != 1<<k-1 {
+				t.Fatalf("bad group start at row %d", i)
+			}
+			end := i + 1
+			for end < len(rows) && rows[end]>>L == rows[i]>>L {
+				end++
+			}
+			for j := i; j+1 < end; j++ {
+				offset := j - i
+				if k != u {
+					offset = end - 2 - j
+				}
+				if delta[base[u]+offset] != slabDiff(rows[j], rows[j+1]) {
+					t.Fatalf("layout %+v: output %d in [%d,%d)", tc, j, i, end)
+				}
+			}
+			pieces++
+			i = end
+		}
+		if pieces != tc.pieces {
+			t.Fatalf("layout %+v gave %d pieces", tc, pieces)
+		}
+		t.Logf("all %d rows match using %d words in %d pieces", len(rows), len(table), pieces)
+	}
 }
