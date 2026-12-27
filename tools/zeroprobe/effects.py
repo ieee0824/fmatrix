@@ -36,6 +36,14 @@ CENSUS_BANDS = ("paint","strips","wide","cross","toggle-small","toggle-wide")
 
 
 def bands(family, case, m):
+    if family=="pairtrap":
+        if case.startswith("trap-prefix-"):
+            return "trap"
+        if case.startswith("trap-reverse-"):
+            return "reverse"
+        require(case.startswith("corpus-"),"unknown pairtrap case")
+        return "wide" if case in ("corpus-uci-mushroom","corpus-uci-connect","corpus-uci-chess",
+                                  "corpus-mnist-0","corpus-mnist-5") else "other"
     if family=="corpus128":
         if case.startswith("corpus-uci-"):
             return "uci"
@@ -141,6 +149,8 @@ def compare(family, times, pairs, count):
         require(len(rows)==len({c for c,_ in times}),"incomplete pair "+pair)
         records.extend(rows)
         samples = {key:[r for r in rows if r["band"]==key] for key in dict.fromkeys(r["band"] for r in rows)}
+        if family=="pairtrap":
+            samples["public"] = [r for r in rows if r["band"] in ("wide","other")]
         if family=="corpus128":
             samples["no-empty"] = [r for r in rows if active[r["case"]]==16]
             samples["has-empty"] = [r for r in rows if active[r["case"]]<16]
@@ -216,8 +226,11 @@ def setup_bands(rows,count,family="stage23"):
     for pair in FOCUS[family].split():
         a,b = pair.split("/")
         buckets = CENSUS_BANDS if family=="census" else ("fixed","front","patch","spread")
+        if family=="pairtrap":
+            buckets = ("public","wide","other","trap","reverse")
         for group in ("all",*buckets):
-            sample = [keyed[c,a,b] for c in all_cases if group=="all" or bands(family,c,0)==group]
+            sample = [keyed[c,a,b] for c in all_cases if group=="all" or bands(family,c,0)==group
+                      or group=="public" and c.startswith("corpus-")]
             require(sample,"empty setup group")
             def mid(k):
                 vals = [float(r[k]) for r in sample if r[k]!=""]
@@ -241,7 +254,7 @@ def main(family, check):
     result = compare(family,times,pairs,count)
     if family=="boundary":
         result.update(boundary(times,pairs,count))
-    if family in ("stage23","census"):
+    if family in ("stage23","census","pairtrap"):
         result["setup_bands"] = setup_bands(read(folder/"setup_pairs.csv"),count,family)
     for name,rows in result.items():
         output(folder/(name+".csv"),rows,check)
@@ -250,7 +263,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
