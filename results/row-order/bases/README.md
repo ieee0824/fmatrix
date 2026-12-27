@@ -1,6 +1,6 @@
 # 空の和を使えない8表の動的命令数
 
-[事前計画](../../../experiments/2026-12-28-zero-bases.md) ・ [配置の証明](../../../docs/PACKED_LANES.md) ・ [入力](cases.csv) ・ [構成と作業表](plans.csv) ・ [ARM1176のQEMU計数](arm/counts.csv)
+[事前計画](../../../experiments/2026-12-28-zero-bases.md) ・ [配置の証明](../../../docs/PACKED_LANES.md) ・ [原点を共有する条件](../../../docs/SIGNED_BASES.md) ・ [入力](cases.csv) ・ [構成と作業表](plans.csv) ・ [ARM1176のQEMU計数](arm/counts.csv)
 
 128列の二値行列を16列ずつ8群に分け、各群で出現したビット列に1バイトの番号を付ける。各群で256種類以下の場合に限る。右の符号付き8ビット4列から8表を作り、左の1行ごとに表の値を足して32ビットの結果を4個書く。行順は変えない。
 
