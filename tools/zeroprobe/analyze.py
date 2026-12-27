@@ -1,0 +1,269 @@
+"""Audit the on-board experiment against the fixed schedule and publish paired ratios."""
+import argparse
+from collections import defaultdict
+import csv
+import gzip
+from itertools import zip_longest, combinations
+import json
+from math import ceil, floor, sqrt
+from statistics import median
+
+from build_probe import inventory, require, NAMES
+from schedule import BASE, HEADER, PASSES, PAIRS, paths, schedule
+from row_order import output
+
+FOCUS = {
+    "paint": ("paint16/plus16 paint12/plus12 pocket/pick16 paint12/paint16 "
+              "paint16/pick16 paint12/pocket pick16/pick24"),
+    "colex": "half/broom half/lookup half/short long/half half/tree half/star broom/path",
+    "routes": "both/fence both8/both both/front4 both/carry both8/probe8 both8/price2",
+    "biaxis": "dual-i/left-r dual-i-work/left-work dual/ragged dual-work/ragged-work dual-i/quick-r",
+}
+EXTRA = {"paint":"lut8/pick16 lut8/lut4 paint12/pick16"}
+GATE = 1.05
+
+
+def fmt(x):
+    return "" if x is None else f"{x:.6f}"
+
+
+def percentile95(a):
+    return sorted(a)[ceil(len(a)*.95)-1]
+
+
+def fold(x):
+    return max(x,1/x)
+
+
+def read_run(folder, cases, num):
+    raw, info = paths(folder,num)
+    meta = json.loads(info.read_text())
+    require(meta["series"] == num and meta["family"] == folder.name and
+            meta["checked"] == sum(len(c["methods"]) for c in cases) and
+            meta["began"] < meta["ended"], "series identity")
+    values = {}
+    with gzip.open(raw,"rt",encoding="ascii") as f:
+        reader = csv.reader(f)
+        require(next(reader)==HEADER, "unknown columns")
+        for row, job in zip_longest(reader, schedule(cases,num)):
+            require(row is not None and job is not None and len(row)==len(HEADER), "incomplete table")
+            pre,c,m = job
+            require(row[:8]==list(map(str,pre)), "jumbled order")
+            _,rnd,_,case,pair,flip,_,name = pre
+            v = list(map(int,row[8:]))
+            require(all(0<=x<2**32 for x in v) and
+                    v[:8]==[c["tag"],m["id"],m["reps"],1,m["left"],m["work"],m["allocated"],c["m"]*4],
+                    "unexpected layout")
+            require(v[13:15]==v[20:22] and v[13]&0xff00fff0==0x4100b760 and v[14]!=0,
+                    "unidentified ARM1176")
+            require((v[12]|v[19])&~0x700==0,"unexpected PMU state")
+            key = case,name,rnd,pair,flip
+            require(key not in values,"duplicate measurement")
+            values[key] = dict(zip(HEADER[8:],v))
+    require(meta["rows"] == len(values) == meta["checked"]*PASSES*PAIRS*2, "measurement count")
+    return meta,values
+
+
+def audit(num, values):
+    rows = list(values.values())
+    ids = {(v["product_midr"],v["product_cachetype"]) for v in rows}
+    require(len(ids)==1,"mixed devices")
+    cpu,cache = ids.pop()
+    for v in rows:
+        us = v["product_us"]
+        v["short"] = us<2000
+        v["overflow"] = v["product_flags"]!=0
+        require(us>0 and (v["overflow"] or v["product_cycles"]>0), "empty timed call")
+        v["mhz"] = v["product_cycles"]/us
+        v["ns"] = 1000*us/v["reps"]
+        v["cycles"] = v["product_cycles"]/v["reps"]
+    clocks = [v["mhz"] for v in rows if not v["short"] and not v["overflow"]]
+    require(clocks, "no usable frequency reference")
+    freq = median(clocks)
+    for v in rows:
+        v["drift"] = abs(v["mhz"]/freq-1)>.02
+        v["bad"] = v["short"] or v["overflow"] or v["drift"]
+    problems = {k:sum(v[k] for v in rows) for k in ("short","overflow","drift","bad")}
+    return dict(series=num, n=len(rows), midr=hex(cpu),cache=hex(cache),
+                low_MHz=fmt(min(clocks)),median_MHz=fmt(freq),high_MHz=fmt(max(clocks)),
+                **problems,setup_overflow=sum(bool(v["setup_flags"]) for v in rows))
+
+
+def med(a):
+    return median(a) if a else None
+
+
+def individual(values, case, m):
+    samples = [values[case,m["method"],i,j,o]
+               for i in range(1,PASSES+1) for j in range(1,PAIRS+1) for o in (0,1)]
+    good = [v for v in samples if not v["bad"]]
+    return dict(ns=median(v["ns"] for v in samples),
+                stable_ns=med([v["ns"] for v in good]),
+                cycles=med([v["cycles"] for v in good]),
+                access=med([v["product_access"]/v["reps"] for v in good]),
+                miss=med([v["product_miss"]/v["reps"] for v in good]),
+                setup_us=med([v["setup_us"] for v in samples if not v["setup_flags"]]),
+                valid=len(good))
+
+
+def decide(ratios):
+    if not ratios:
+        return "held"
+    if min(ratios)>GATE:
+        return "faster"
+    if max(ratios)<1/GATE:
+        return "slower"
+    return "held"
+
+
+def paired(values, case, a, b):
+    all_times, good_times, cycles = [], [], []
+    by_round = [[] for _ in range(PASSES)]
+    by_order = [[],[]]
+    for i in range(1,PASSES+1):
+        for j in range(1,PAIRS+1):
+            va,vb = ([values[case,label,i,j,o] for o in (0,1)] for label in (a,b))
+            ratio = [y["ns"]/x["ns"] for x,y in zip(va,vb)]
+            both = sqrt(ratio[0]*ratio[1])
+            all_times.append(both)
+            if any(v["bad"] for v in va+vb):
+                continue
+            good_times.append(both)
+            by_round[i-1].append(both)
+            for o in (0,1):
+                by_order[o].append(ratio[o])
+            cycles.append(sqrt((vb[0]["cycles"]/va[0]["cycles"])*(vb[1]["cycles"]/va[1]["cycles"])))
+    supported = len(good_times)>=6 and all(by_round)
+    sub = [median(r) for r in by_round+by_order if r]
+    state = decide([median(all_times),median(good_times),median(cycles)]) if supported else "held"
+    if (state=="faster" and min(sub)<=1) or (state=="slower" and max(sub)>=1):
+        state = "held"
+    return dict(speed=median(all_times), stable=med(good_times), cycles=med(cycles),
+                valid=len(good_times),rounds=sum(bool(v) for v in by_round),
+                submin=min(sub,default=None),submax=max(sub,default=None),decision=state)
+
+def labels(cases):
+    family = cases[0]["family"]
+    methods = [a["method"] for a in cases[0]["methods"]]
+    seen = set()
+    for group,listing in [("focus",FOCUS[family]),("extra",EXTRA.get(family,""))]:
+        for pair in listing.split():
+            a,b = pair.split("/")
+            key = frozenset((a,b))
+            require(a in methods and b in methods and len(key)==2 and key not in seen, "pair "+pair)
+            seen.add(key)
+            yield group,a,b
+    if family=="paint":
+        for a in methods:
+            if a.endswith("-go"):
+                yield "control",a[:-3],a
+                seen.add(frozenset((a,a[:-3])))
+    for b,a in combinations(methods,2):
+        if frozenset((a,b)) not in seen:
+            yield "other",a,b
+
+
+def checks(family,cases,series,values):
+    clock = audit(series,values)
+    ratios = []
+    if family=="paint":
+        for c in cases:
+            methods = {m["method"]:m for m in c["methods"]}
+            for group,a,b in labels(cases):
+                if group=="control":
+                    require(methods[b]["insns"]==methods[a]["insns"]+35, "control changed")
+                    ratios.append(fold(paired(values,c["case"],a,b)["speed"]))
+        require(len(ratios)==126,"negative controls")
+    p95 = percentile95(ratios) if ratios else None
+    return dict(clock, control_n=len(ratios),control_p95=fmt(p95),
+                repeat=int(clock["bad"]*100>=15*clock["n"] or bool(p95 and p95>GATE)))
+
+
+def append_series(row,d,series):
+    for k,v in d.items():
+        row[k+str(series)] = fmt(v) if v is None or isinstance(v,float) else v
+
+
+def analyze(cases, runs, eligible):
+    details, comparisons, totals = [], [], []
+    by_pair = defaultdict(list)
+    speeds = defaultdict(list)
+    for case in cases:
+        name = case["case"]
+        book = {m["method"]:m for m in case["methods"]}
+        per = {}
+        base = dict(case=name, m=case["m"], k=case["k"])
+        for label,m in book.items():
+            row = dict(base, method=label, left_B=m["left"], work_B=m["work"],
+                       reps=m["reps"], insns=m["insns"])
+            for i,v in enumerate(runs,1):
+                per[label,i] = individual(v,name,m)
+                append_series(row,per[label,i],i)
+            details.append(row)
+        for group,a,b in labels(cases):
+            code = group,a,b
+            insns = book[b]["insns"]/book[a]["insns"]
+            expected = decide([insns])
+            row = dict(base, group=group, method=a,reference=b,insn_ratio=fmt(insns),insn_decision=expected)
+            states = set()
+            for i,v in enumerate(runs,1):
+                metrics = paired(v,name,a,b)
+                states.add(metrics["decision"])
+                speeds[code,i].append(metrics["speed"])
+                x,y = per[a,i],per[b,i]
+                paid = ""
+                if (None not in (x["setup_us"],y["setup_us"]) and y["ns"]>x["ns"] and
+                        metrics["decision"]=="faster"):
+                    paid = max(1,1+floor(1000*(x["setup_us"]-y["setup_us"])/(y["ns"]-x["ns"])))
+                append_series(row,dict(metrics,first_win=paid),i)
+            result = states.pop() if eligible and len(states)==1 else "held"
+            reverse = {result,expected}=={"faster","slower"}
+            row.update(result=result,reversal=int(reverse))
+            comparisons.append(row)
+            by_pair[code].append(row)
+    for key,records in by_pair.items():
+        group,a,b = key
+        total = dict(group=group,method=a,reference=b,n=len(records),
+                     insn_ratio=fmt(median([int(next(r["insns"] for r in c["methods"] if r["method"]==b)) /
+                                            int(next(r["insns"] for r in c["methods"] if r["method"]==a))
+                                            for c in cases])))
+        for i in range(1,len(runs)+1):
+            total["speed"+str(i)] = fmt(median(speeds[key,i]))
+        for decision in ("faster","slower","held"):
+            total[decision] = sum(r["result"]==decision for r in records)
+        total["reversals"] = sum(r["reversal"] for r in records)
+        totals.append(total)
+    return details, comparisons, totals
+
+
+def run(family, check):
+    folder = BASE/family
+    cases = [c for c in inventory(offline=True) if c["family"]==family]
+    count = 4 if any(p.exists() for i in (3,4) for p in paths(folder,i)) else 2
+    runs,clocks = [],[]
+    identity = set()
+    end = ""
+    for i in range(1,count+1):
+        meta,values = read_run(folder,cases,i)
+        require(meta["began"]>=end,"overlapping runs")
+        end = meta["ended"]
+        runs.append(values)
+        stats = checks(family,cases,i,values)
+        clocks.append(stats)
+        identity.add((meta["sha256"],meta["roster"],stats["midr"],stats["cache"]))
+        print(i,stats)
+    require(len(identity)==1,"image or board changed")
+    needed = any(x["repeat"] for x in clocks[:2])
+    eligible = not needed or count==4
+    report = analyze(cases,runs,eligible)
+    for name,rows in zip(("clock","timings","paired","summary"),(clocks,*report)):
+        output(folder/(name+".csv"),rows,check)
+    require(eligible, "additional pair required, all results withheld")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("family",choices=NAMES)
+    ap.add_argument("--check",action="store_true")
+    args = ap.parse_args()
+    run(args.family,args.check)
