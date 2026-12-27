@@ -11,14 +11,31 @@ import (
 
 // A column constant on stride-length blocks can be assigned to
 // this digit if its sampled values repeat thereafter. Exhaust all
-// radices independently instead of inferring them from a bit pair.
+// radices and all subsets of label differences on small inputs.
+func stepIndependent(x []shiftMask, r, stride int) bool {
+	for set := 1; set < 1<<(r-1); set++ {
+		var v shiftMask
+		for i := 1; i < r; i++ {
+			if set>>(i-1)&1 != 0 {
+				v = shiftXor(v, shiftXor(x[i*stride], x[0]))
+			}
+		}
+		if v == (shiftMask{}) {
+			return false
+		}
+	}
+	return true
+}
+
 func stepOracle(x []shiftMask, k, stride int) bool {
 	n := len(x)
 	if stride >= n {
 		return true
 	}
 	for r := 2; r <= 1+(n-1)/stride; r++ {
-		special := map[int]bool{}
+		if r > k+1 || !stepIndependent(x, r, stride) {
+			continue
+		}
 		var drop shiftMask
 		valid := true
 		for c := 0; c < k; c++ {
@@ -45,18 +62,8 @@ func stepOracle(x []shiftMask, k, stride int) bool {
 				}
 			}
 			drop[c>>6] |= 1 << (c & 63)
-			if len(d) == 1 {
-				special[d[0]] = true
-			}
-			if len(d) == r-1 {
-				for i := 0; i < r; i++ {
-					if !bit(i * stride) {
-						special[i] = true
-					}
-				}
-			}
 		}
-		if !valid || len(special) < r-1 {
+		if !valid {
 			continue
 		}
 		y := slices.Clone(x)
@@ -209,6 +216,11 @@ func TestStepsBlockLimit(t *testing.T) {
 }
 
 func TestStepsCases(t *testing.T) {
+	// 0,1,2,5 has just two singleton indicators, but the three
+	// differences form a binary basis. Repeat with a disjoint bit.
+	for m := 4; m <= 8; m++ {
+		checkStep(t, []shiftMask{{0}, {1}, {2}, {5}, {8}, {9}, {10}, {13}}[:m], 4, true)
+	}
 	x := []shiftMask{{9}, {8}, {10}, {12}, {1}, {0}, {2}, {4}}
 	for m, cost := range map[int]shiftPrice{8: {18, 10}, 7: {16, 9}} {
 		p, s, e := PackSteps(priceMatrix(x[:m], 4), m, 4, -1)

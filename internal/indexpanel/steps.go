@@ -2,6 +2,8 @@
 
 package indexpanel
 
+import "math/bits"
+
 // StepSearch describes whether a prefix of a mixed-radix product was
 // proved. If not, the caller keeps the original pricing guarantees.
 type StepSearch struct {
@@ -12,76 +14,64 @@ type StepSearch struct {
 
 func stepAnd(a, b shiftMask) shiftMask { return shiftMask{a[0] & b[0], a[1] & b[1]} }
 
-// d_i is the XOR against value 0. A bit occurring at every i>0
-// singles out 0. A bit occurring exactly once singles out its row.
-// A single bit can distinguish both values of a binary digit.
-func stepMarkers(x []shiftMask, stride, radix int, allowed shiftMask) (shiftMask, bool) {
-	if radix > 129 || radix < 2 {
-		return shiftMask{}, false
-	}
-	var seen, twice shiftMask
-	all := allowed
-	for i := 1; i < radix; i++ {
-		d := stepAnd(shiftXor(x[stride*i], x[0]), allowed)
-		for j := range d {
-			all[j] &= d[j]
-			twice[j] |= seen[j] & d[j]
-			seen[j] |= d[j]
+// The first r-1 nonzero differences are independent. The first
+// change of the next digit has disjoint support, hence also increases
+// rank. The next row repeats the first change on top of it.
+func stepRadix(x []shiftMask, stride, n int, allowed shiftMask) int {
+	var basis [128]shiftMask
+	for i := 1; i < n; i++ {
+		v := stepAnd(shiftXor(x[i*stride], x[0]), allowed)
+		for {
+			if v == (shiftMask{}) {
+				return i - 1
+			}
+			j := bits.TrailingZeros64(v[0])
+			if j == 64 {
+				j += bits.TrailingZeros64(v[1])
+			}
+			if basis[j] == (shiftMask{}) {
+				basis[j] = v
+				break
+			}
+			v = shiftXor(v, basis[j])
 		}
 	}
-	single := shiftXor(seen, twice)
-	count := 0
-	if all != (shiftMask{}) {
-		count++
-	}
-	for i := 1; i < radix; i++ {
-		if stepAnd(shiftXor(x[stride*i], x[0]), single) != (shiftMask{}) {
-			count++
-		}
-	}
-	return seen, count+1 >= radix
+	return n
 }
 
-// At entry, unassigned bits are constant within each stride-long
-// block. Enforce that invariant for the next digit by checking only
-// block boundaries. The final block may be truncated.
+// A final digit can absorb a single truncated block from a higher
+// digit. Otherwise check the inferred radix against the entire input.
+// Higher digits can change only at the start of a radix-long group.
 func stepDigit(x []shiftMask, stride int, allowed shiftMask) (int, shiftMask, bool) {
 	n := 1 + (len(x)-1)/stride
-	if _, ok := stepMarkers(x, stride, n, allowed); ok {
-		return n, shiftMask{}, true
-	}
-	reset := stepAnd(shiftXor(x[stride], x[0]), allowed)
-	if reset == (shiftMask{}) {
+	r := stepRadix(x, stride, n, allowed)
+	if r < 2 {
 		return 0, allowed, false
 	}
-	for r := 2; r < n && r <= 129; r++ {
-		if stepAnd(shiftXor(x[stride*r], x[0]), reset) != (shiftMask{}) {
-			continue
-		}
-		if r+1 < n && stepAnd(shiftXor(x[stride*(r+1)], x[stride]), reset) != (shiftMask{}) {
-			continue
-		}
-		cols, ok := stepMarkers(x, stride, r, allowed)
-		if !ok {
+	if r == n {
+		return r, shiftMask{}, true
+	}
+	var cols shiftMask
+	for i := 1; i < r; i++ {
+		d := stepAnd(shiftXor(x[i*stride], x[0]), allowed)
+		cols[0] |= d[0]
+		cols[1] |= d[1]
+	}
+	rest := shiftXor(allowed, cols)
+	pos := 0
+	for i := r; i < n; i++ {
+		if stepAnd(shiftXor(x[i*stride], x[(i-r)*stride]), cols) != (shiftMask{}) {
 			return 0, allowed, false
 		}
-		rest := shiftXor(allowed, cols)
-		pos := 0
-		for i := 1; i < n; i++ {
-			pos++
-			if pos == r {
-				pos = 0
-			}
-			if i >= r && stepAnd(shiftXor(x[i*stride], x[(i-r)*stride]), cols) != (shiftMask{}) {
-				return 0, allowed, false
-			}
-			if pos != 0 && stepAnd(shiftXor(x[i*stride], x[(i-1)*stride]), rest) != (shiftMask{}) {
-				return 0, allowed, false
-			}
+		if pos != 0 && stepAnd(shiftXor(x[i*stride], x[(i-1)*stride]), rest) != (shiftMask{}) {
+			return 0, allowed, false
 		}
-		return r, rest, true
+		pos++
+		if pos == r {
+			pos = 0
+		}
 	}
-	return 0, allowed, false
+	return r, rest, true
 }
 
 // A block beginning at d*stride cannot be crossed by any legal
@@ -117,7 +107,7 @@ func stepBlock(x []shiftMask, t, stride int) (shiftMatch, shiftPrice) {
 
 func stepPlan(x []shiftMask, k int) (*TranslatePlan, StepSearch) {
 	// A digit of radix r contributes r-1 blocks and uses at least
-	// r-1 previously unused markers. Store just one choice per block.
+	// r-1 previously unused columns. Store just one choice per block.
 	var steps [1 + 128]shiftMatch
 	steps[0].length = 1
 	used := 1
@@ -148,8 +138,8 @@ func stepPlan(x []shiftMask, k int) (*TranslatePlan, StepSearch) {
 	return shiftEncodeOrdered(x, k, steps[:used], total.size, true), check
 }
 
-// PackSteps recognizes digit indicators, optional complements and
-// arbitrary additional functions of a single digit. Unrecognized
+// PackSteps recognizes digits with affinely independent binary
+// labels. Each column may depend on one digit only. Unrecognized
 // inputs take the same route as PackPriced with period 2.
 func PackSteps(a []int8, m, k, probes int) (*TranslatePlan, StepSearch, error) {
 	if probes < -1 {
