@@ -13,7 +13,7 @@ func TestFrontierPublic(t *testing.T) {
 	if dest == "" {
 		t.Skip("run tools/row_frontier_arm.py --go after preparing the public panels")
 	}
-	publicProjectionAudit(t, dest, false)
+	publicProjectionAudit(t, dest, "frontier")
 }
 
 func TestParentPublic(t *testing.T) {
@@ -21,10 +21,18 @@ func TestParentPublic(t *testing.T) {
 	if dest == "" {
 		t.Skip("run tools/row_parents_arm.py --go after preparing the public panels")
 	}
-	publicProjectionAudit(t, dest, true)
+	publicProjectionAudit(t, dest, "parents")
 }
 
-func publicProjectionAudit(t *testing.T, dest string, parents bool) {
+func TestWarmPublic(t *testing.T) {
+	dest := os.Getenv("FMATRIX_WARM_AUDIT")
+	if dest == "" {
+		t.Skip("run tools/row_warm_arm.py --go after preparing the public panels")
+	}
+	publicProjectionAudit(t, dest, "warm")
+}
+
+func publicProjectionAudit(t *testing.T, dest, family string) {
 	t.Helper()
 	f, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
@@ -46,7 +54,9 @@ func publicProjectionAudit(t *testing.T, dest string, parents bool) {
 	}
 	it := strconv.Itoa
 	u := func(v uint64) string { return strconv.FormatUint(v, 10) }
-	if parents {
+	if family == "warm" {
+		write("case", "method", "m", "n", "candidates", "queries", "raw_rows", "hashed", "skipped", "built", "extensions")
+	} else if family == "parents" {
 		write("case", "method", "m", "n", "candidates", "queries", "raw_rows", "hashed", "skipped")
 	} else {
 		write("case", "method", "m", "n", "single_rows", "pair_rows", "passes", "queries", "accepted", "derived", "raw_rows", "reprojected", "extension_checks")
@@ -84,11 +94,29 @@ func publicProjectionAudit(t *testing.T, dest string, parents bool) {
 		m, n := num(r["m"]), num(r["n"])
 		rows, _ := panelBytes(t, name, digest[name], m, n)
 		got := checkFrontier(t, rows, n, table[name])
-		if parents {
+		if family != "frontier" {
 			var base frontier
 			base.start(rows, n, 16, Operations)
 			base.explore(false)
 			want, stats, _ := base.partition()
+			if family == "warm" {
+				labels := []string{"plain", "two", "all32", "top32", "all64", "top64", "mean32", "mean64"}
+				for mode, key := range labels {
+					var s warmSearch
+					s.start(rows, n, 16, Operations)
+					s.exploreWarm(WarmRule(mode))
+					if !slices.Equal(s.cells, table[name]) || s.log != got[0] {
+						t.Fatal("warm support", name, key)
+					}
+					p, z, ok := s.partition()
+					if !ok || p != want || z != stats {
+						t.Fatal("warm optimum", name, key)
+					}
+					write(name, key, it(m), it(n), u(s.candidates), it(z.Queries), u(z.RawRows), u(s.hashed), u(z.RawRows-s.hashed), it(len(s.parents)), it(s.extensions))
+				}
+				count++
+				continue
+			}
 			for mode, key := range []string{"plain", "prev", "one", "two"} {
 				var s witnessSearch
 				s.start(rows, n, 16, Operations)

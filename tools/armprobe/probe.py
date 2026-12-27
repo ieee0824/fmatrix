@@ -80,7 +80,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     partial = experiment == "partial"
     radii = experiment == "radii"
     census = experiment == "census"
-    parents = experiment == "parents"
+    warm = experiment == "warm"
+    parents = experiment == "parents" or warm
     frontier = experiment == "frontier" or parents
     pairtrap = experiment == "pairtrap" or frontier
     widekeys = experiment == "widekeys" or pairtrap
@@ -212,6 +213,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",frontierprobe"
     if parents:
         tags += ",parentsprobe"
+    if warm:
+        tags += ",warmprobe"
     if radii:
         tags += ",radiiprobe"
     if fast:
@@ -349,7 +352,7 @@ def build(columns=False, *, index=False, groups=False, compact=False, match=Fals
     if "," in str(out):
         raise ValueError("QEMU options require a working path without commas")
     print(f"armprobe files in {out}", file=sys.stderr)
-    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "boundary", "mirror", "shelf", "overlay", "pascal", "translate", "priced", "fence", "partial", "routes", "paint", "layout", "fast", "strips", "twins", "trios", "census", "hop", "rotor", "hinge", "corpus128", "widekeys", "pairtrap", "frontier", "parents", "rows23", "radii", "streams23", "switch23", "switch23into", "stage23"))
+    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "boundary", "mirror", "shelf", "overlay", "pascal", "translate", "priced", "fence", "partial", "routes", "paint", "layout", "fast", "strips", "twins", "trios", "census", "hop", "rotor", "hinge", "corpus128", "widekeys", "pairtrap", "frontier", "parents", "warm", "rows23", "radii", "streams23", "switch23", "switch23into", "stage23"))
     return out, compile_guest(out, columns, index=index, groups=groups, compact=compact, match=match,
                               quota=quota, locality=locality, policy=policy, order=order, nested=nested, ten=ten,
                               adjacent=adjacent, circle=circle, circle_ten=circle_ten, four=four, bands=bands,

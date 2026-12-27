@@ -29,6 +29,13 @@ func TestParentsSameEncoding(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		for mode := coindex.WarmPlain; mode <= coindex.WarmMean64; mode++ {
+			p, err := PackWarm(a, m, k, mode)
+			if err != nil || !slices.Equal(p.data, ref.data) || !slices.Equal(a, orig) {
+				t.Fatal("warm encoding", m, n, mode, err)
+			}
+			verifyWide(t, p, a, 16)
+		}
 		for mode := coindex.ParentPlain; mode <= coindex.ParentTwo; mode++ {
 			p, err := PackParents(a, m, k, mode)
 			if err != nil || !slices.Equal(p.data, ref.data) || !slices.Equal(a, orig) {
@@ -38,6 +45,9 @@ func TestParentsSameEncoding(t *testing.T) {
 		}
 	}
 	for _, a := range [][]int8{nil, {0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, -1, 0}, make([]int8, 136)} {
+		if _, e := PackWarm(a, 1, len(a), coindex.WarmMean32); e != ErrShape {
+			t.Fatal(a)
+		}
 		if _, e := PackParents(a, 1, len(a), coindex.ParentTwo); e != ErrShape {
 			t.Fatal(a)
 		}
