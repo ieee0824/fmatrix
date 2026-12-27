@@ -18,6 +18,11 @@ func checkVotes(t *testing.T, a []int8, m, k int, mode coindex.VoteMode) *VotePl
 	if err != nil || !slices.Equal(original, a) {
 		t.Fatal("preparation", err)
 	}
+	return checkVoteProduct(t, p, original, m, k, int(mode))
+}
+
+func checkVoteProduct(t *testing.T, p *VotePlan, original []int8, m, k, mode int) *VotePlan {
+	t.Helper()
 	if p.Bytes() != p.base.Bytes()+4*len(p.fix) || p.WorkLen4() != p.base.WorkLen4() {
 		t.Fatal("size")
 	}
