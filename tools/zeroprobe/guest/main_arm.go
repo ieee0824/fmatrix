@@ -29,9 +29,9 @@ func region[T any](base uintptr, n int) []T {
 var current method4.Plan
 
 // Include one copy in dense setup for k divisible by 16, as in
-// tools/armprobe/guest. From stage23 onward ID zero is not a dense control.
+// tools/armprobe/guest. IDs 16 through 20 have no dense control.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
-	if s < 16 && id == 0 && k%16 == 0 {
+	if (s < 16 || s == 21) && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
 	}
 	switch s {
@@ -73,8 +73,10 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PrepareHop(id, a, m, k)
 	case 19:
 		return method4.PrepareRotor(id, a, m, k)
-	default:
+	case 20:
 		return method4.PrepareHinge(id, a, m, k)
+	default:
+		return method4.PrepareCorpus128(id, a, m, k)
 	}
 }
 
@@ -109,7 +111,8 @@ func dispatch() {
 		code == 17 && (k%8 != 0 || id < 0 || id >= len(method4.CensusNames)) ||
 		code == 18 && (k != 128 || id < 0 || id >= len(method4.HopNames)) ||
 		code == 19 && (k != 128 || id < 0 || id >= len(method4.RotorNames)) ||
-		code == 20 && (k != 128 || id < 0 || id >= len(method4.HingeNames)) || code < 1 || code > 20 {
+		code == 20 && (k != 128 || id < 0 || id >= len(method4.HingeNames)) ||
+		code == 21 && (k != 128 || id < 0 || id >= len(method4.Corpus128Names)) || code < 1 || code > 21 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)

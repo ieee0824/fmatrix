@@ -36,6 +36,11 @@ CENSUS_BANDS = ("paint","strips","wide","cross","toggle-small","toggle-wide")
 
 
 def bands(family, case, m):
+    if family=="corpus128":
+        if case.startswith("corpus-uci-"):
+            return "uci"
+        require(case.startswith("corpus-mnist-"),"unknown corpus")
+        return "tail" if case=="corpus-mnist-6" else "image"
     if family=="hinge" and case.startswith("twins-"):
         return "twins"
     if family in ("hop","rotor","hinge"):
@@ -102,6 +107,10 @@ def compare(family, times, pairs, count):
     records, groups = [], []
     paired = set()
     candidate = None
+    if family=="corpus128":
+        plans = read(ROOT/"results/row-order"/family/"plans.csv")
+        active = {r["case"]:int(r["groups"]) for r in plans if r["method"]=="active1"}
+        require(set(active)=={c for c,_ in times} and all(1<=v<=16 for v in active.values()),"active groups")
     if family in ("strips","hinge"):
         plans = read(ROOT/"results/row-order"/family/"plans.csv")
         candidate = "pair" if family=="strips" else "join"
@@ -132,6 +141,10 @@ def compare(family, times, pairs, count):
         require(len(rows)==len({c for c,_ in times}),"incomplete pair "+pair)
         records.extend(rows)
         samples = {key:[r for r in rows if r["band"]==key] for key in dict.fromkeys(r["band"] for r in rows)}
+        if family=="corpus128":
+            samples["no-empty"] = [r for r in rows if active[r["case"]]==16]
+            samples["has-empty"] = [r for r in rows if active[r["case"]]<16]
+            require(samples["no-empty"] and samples["has-empty"],"missing counterpart")
         if paired and a==candidate:
             for key,sample in list(samples.items()):
                 part = [r for r in sample if r["case"] in paired]
@@ -237,7 +250,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
