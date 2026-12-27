@@ -65,12 +65,14 @@ func extendTriangleFree(parents []graph, n int) []graph {
 // at least deg(S)-(|N[S]|+|S|-2) times when |N[S]|+|S|-2<r.
 type demand struct{ set, need int }
 
-func pairDemands(g graph) []demand {
+func pairDemands(g graph) []demand { return boundedDemands(g, len(g)) }
+
+func boundedDemands(g graph, limit int) []demand {
 	n := len(g)
 	var d []demand
 	for set := 1; set < 1<<n; set++ {
 		c := bits.OnesCount(uint(set))
-		if c < 2 || 2*c >= n+2 {
+		if c < 2 || c > limit || 2*c >= n+2 {
 			continue
 		}
 		near, total := set, 0
@@ -179,6 +181,7 @@ func TestTriangleFree(t *testing.T) {
 			continue
 		}
 		tried, passing := 0, 0
+		var minimum [14]int
 		expected := map[graphID]bool{}
 		regularTriangleFree(n, func(g graph, x, y int) { expected[canonical(g, 1<<x|1<<y)] = false })
 		regular := len(expected)
@@ -210,6 +213,10 @@ func TestTriangleFree(t *testing.T) {
 					t.Fatal("not diameter two", g)
 				}
 			}
+			bySize := [14][]demand{}
+			for c := 2; c <= n/2; c++ {
+				bySize[c] = boundedDemands(g, c)
+			}
 			d := pairDemands(g)
 			var h *model
 			if n <= 9 {
@@ -220,6 +227,22 @@ func TestTriangleFree(t *testing.T) {
 					tried++
 					mark := 1<<i | 1<<j
 					pass := meetsPair(d, mark)
+					if !pass {
+						first := 0
+						for c := 2; c <= n/2; c++ {
+							if !meetsPair(bySize[c], mark) {
+								first = c
+								break
+							}
+						}
+						if first == 0 {
+							t.Fatal("no small witness", n, g, mark)
+						}
+						minimum[first]++
+						if first >= 5 {
+							t.Fatal("large defect", n, first, g, i, j)
+						}
+					}
 					if h != nil {
 						s := slices.Clone(h.degree)
 						s[i]--
@@ -245,6 +268,7 @@ func TestTriangleFree(t *testing.T) {
 				t.Errorf("missing n=%d key=%v", n, key[:n])
 			}
 		}
+		t.Log("first defect", n, minimum)
 		t.Log("mtf", n, len(parents), tried, passing, regular, len(expected)-regular)
 	}
 }
