@@ -204,6 +204,11 @@ def main():
         checks = run(layer, ["go", "run", "."], stdout=subprocess.PIPE)
         if checks.stdout != layer.with_name("examples.csv").read_bytes():
             raise SystemExit("layer comparisons changed")
+        order = ROOT/"rivals/seventeenth/ordercheck/main.go"
+        run(order, ["go", "test", "-count=1", "."])
+        depth = run(order, ["go", "run", "."], stdout=subprocess.PIPE)
+        if depth != order.with_name("depth.csv").read_bytes():
+            raise SystemExit("changed colex interval or depth minima")
         forest = ROOT/"rivals/seventeenth/forestcheck/main.go"
         # Keep the normal test short. The records remain prefixes of the
         # same exact recurrence and legal one-swap breadth first search.
