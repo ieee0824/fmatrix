@@ -18,6 +18,7 @@ CONTROLS = {
     "priced": " ".join(STUDIES["priced"][0].CONTROLS),
     "colex": " ".join(STUDIES["colex"][0].CONTROLS),
     "mirror": " ".join(STUDIES["mirror"][0].CONTROLS),
+    "shelf": " ".join(STUDIES["shelf"][0].CONTROLS),
     "ragged": " ".join(STUDIES["ragged"][0].CONTROLS),
     "tail": " ".join(STUDIES["tail"][0].CONTROLS),
     "biaxis": " ".join(STUDIES["biaxis"][0].CONTROLS),

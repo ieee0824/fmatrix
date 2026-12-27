@@ -22,6 +22,7 @@ import row_livecut
 import row_cartesian
 import row_colex
 import row_mirror
+import row_shelf
 import row_translate
 import row_priced
 import row_digits
@@ -38,6 +39,7 @@ STUDIES = {
     "priced": (row_priced, row_priced.PRIMARY),
     "colex": (row_colex, row_colex.PRIMARY),
     "mirror": (row_mirror, row_mirror.PRIMARY),
+    "shelf": (row_shelf, row_shelf.PRIMARY),
     "ragged": (row_ragged, row_ragged.PRIMARY),
     "tail": (row_tail, row_tail.PRIMARY),
     "biaxis": (row_biaxis, row_biaxis.PRIMARY),
@@ -87,7 +89,7 @@ def strata(key, r):
             yield "public-unaltered", "yes" if r["layout"]=="original" else "no"
         yield "weight", "regular" if r["minimum"]==r["degree"] else "variable"
         return
-    if key in ("colex","mirror"):
+    if key in ("colex","mirror","shelf"):
         yield "columns", r["k"]
         yield "degree", r["degree"]
         yield "targets", "arm-and-host" if int(r["m"]) <= 16384 else "host-only"
