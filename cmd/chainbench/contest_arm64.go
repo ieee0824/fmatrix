@@ -100,6 +100,10 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 		extra := tailTrials(p, dst, add, mode == "row-tail-pack")
 		return append(trials, extra...)
 	}
+	if mode == "row-streams" || mode == "row-streams-pack" {
+		extra := streamTrials(p, dst, add, mode == "row-streams-pack")
+		return append(trials, extra...)
+	}
 	if mode == "row-biaxis" || mode == "row-biaxis-pack" || mode == "row-biguard-pack" {
 		extra := biaxisTrials(p, dst, add, mode != "row-biaxis", mode == "row-biguard-pack")
 		return append(trials, extra...)

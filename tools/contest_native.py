@@ -68,6 +68,7 @@ import row_ragged
 import row_inside
 import row_biaxis
 import row_biguard
+import row_streams
 import row_tail
 import row_compactcut
 import row_blockfix
@@ -164,6 +165,7 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-inside": 214748418601, "row-inside-pack": 214748419001,
                        "row-biaxis": 214748419401, "row-biaxis-pack": 214748419801,
                        "row-biguard-pack": 214748420201,
+                       "row-streams": 214748420601, "row-streams-pack": 214748421001,
                        "row-recut": 214748411001, "row-recut-pack": 214748411401,
                        "row-coltree": 214748410001, "row-coltree-pack": 214748410401,
                        "row-blockfix": 214748409201, "row-blockfix-pack": 214748409601,
@@ -214,6 +216,7 @@ ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-
               "row-inside": row_inside, "row-inside-pack": row_inside.Pack(),
               "row-biaxis": row_biaxis, "row-biaxis-pack": row_biaxis.Pack(),
               "row-biguard-pack": row_biguard,
+              "row-streams": row_streams, "row-streams-pack": row_streams.Pack(),
               "row-tail": row_tail, "row-tail-pack": row_tail.Pack(),
               "row-recut": row_recut, "row-recut-pack": row_recut.Pack(),
               "row-coltree": row_coltree, "row-coltree-pack": row_coltree.Pack(),
@@ -262,6 +265,7 @@ ROW_COHORT = {**dict.fromkeys(HOLDOUT, "all15"), "row-quartet": "all15",
               "row-ragged": "all12", "row-ragged-pack": "all12",
               "row-inside": "all14", "row-inside-pack": "all14",
               "row-biaxis": "all14", "row-biaxis-pack": "all14", "row-biguard-pack": "all8",
+              "row-streams": "all16", "row-streams-pack": "all10",
               "row-tail": "all12", "row-tail-pack": "all12",
               "row-recut": "all16", "row-recut-pack": "all16",
               "row-coltree": "all16", "row-coltree-pack": "all16",
@@ -369,6 +373,8 @@ def archive(mode, write=False):
         return row_ragged.archive(write)
     if mode in ("row-tail", "row-tail-pack"):
         return row_tail.archive(write)
+    if mode in ("row-streams", "row-streams-pack"):
+        return row_streams.archive(write)
     if mode in ("row-biaxis", "row-biaxis-pack", "row-biguard-pack"):
         return row_biaxis.archive(write)
     if mode in ("row-inside", "row-inside-pack"):
@@ -624,6 +630,8 @@ def validate(job, rows, r, plans=None, mode="contest"):
             cap = row_tail.cap(row["method"], r)
         if mode == "row-biaxis-pack":
             cap = row_biaxis.cap(row["method"], r)
+        if mode == "row-streams-pack":
+            cap = row_streams.cap(row["method"], r)
         if mode == "row-biguard-pack":
             cap = row_biguard.cap(row["method"], r)
         if mode == "row-inside-pack":
