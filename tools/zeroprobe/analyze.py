@@ -13,6 +13,8 @@ from schedule import BASE, HEADER, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 FOCUS = {
+    "trios": ("third/pair ops/pair-ops ops/third space/ops safe/ops ops/solo ops/fast4 "
+              "ops/fast8 ops/direct-or-csr"),
     "twins": ("fast4/lut4 fast8/lut8 fast-tight/tight fast-pair/pair match/fast-pair match/greedy "
               "match/bound rent/match match/fast-tight match/fast4 match/fast8 match/direct-or-csr"),
     "pascal": ("p8/half p8/broom p8/long p8/over8 p8/over10 p8/over12 p8/direct p8/mask8 "

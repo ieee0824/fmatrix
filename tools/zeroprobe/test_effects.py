@@ -28,6 +28,12 @@ class ExtraEndpoints(unittest.TestCase):
         labels = [bands("pascal",r["case"],int(r["m"])) for r in read(COLEX.parent.parent/"pascal/cases.csv")]
         self.assertEqual([labels.count(k) for k in ("prior","boundary","new")],[16,10,25])
 
+    def test_trios_groups(self):
+        cases = read(COLEX.parent.parent/"trios/cases.csv")
+        labels = [bands("trios",r["case"],int(r["m"])) for r in cases]
+        self.assertEqual(labels,[r["band"] for r in cases])
+        self.assertEqual([labels.count(k) for k in ("prior","strips","twins","cross","linked")],[30,18,12,6,6])
+
     def test_groups(self):
         self.assertEqual(bands("biaxis","dual-union-32",1024),"designed")
         self.assertEqual(bands("biaxis","ragged-car-prime",1723),"external")

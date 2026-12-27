@@ -33,6 +33,10 @@ def pascal_groups():
 
 
 def bands(family, case, m):
+    if family=="trios":
+        if case.startswith("trios-"):
+            return "cross" if case.startswith(("trios-four-","trios-three-")) else "linked"
+        return case.split("-")[0] if case.startswith(("strips-","twins-")) else "prior"
     if family=="biaxis":
         return "designed" if case.startswith("dual-") else "external"
     if family=="twins":
@@ -184,7 +188,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
