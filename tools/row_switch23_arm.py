@@ -141,7 +141,9 @@ def main(args):
                 v[1]["profile"] in ("all2","all3","front8","spread9","patch6","spread14")}
     names = NAMES[6:] if args.into else NAMES
     experiment = "switch23into" if args.into else "switch23"
-    path = ROOT/"arm"/("into.csv" if args.into else "counts.csv")
+    require(not args.initial or args.into and args.offline,"--initial requires --into --offline")
+    # The original byte reader is archived at commit 6d0b06a2.
+    path = ROOT/"arm"/("into.csv" if args.initial else "chunk.csv" if args.into else "counts.csv")
     if args.offline:
         rows = read(path)
         counts = {(r["case"],r["phase"],r["method"]):r for r in rows}
@@ -167,6 +169,6 @@ def main(args):
 
 if __name__=="__main__":
     parser = ArgumentParser(description=__doc__)
-    for flag in ("--smoke","--offline","--check","--into"):
+    for flag in ("--smoke","--offline","--check","--into","--initial"):
         parser.add_argument(flag,action="store_true")
     main(parser.parse_args())

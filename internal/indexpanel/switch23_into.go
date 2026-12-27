@@ -2,7 +2,10 @@
 
 package indexpanel
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+	"unsafe"
+)
 
 // Switch23Capacity includes one header per 32767 quartets (round up).
 // A constant-width P stream attains the bound. The caller can reuse all
@@ -87,7 +90,35 @@ func markSwitch23(raw []byte, mode Switch23Mode) {
 	}
 }
 
-// PackSwitch23Into reads a disjoint dense left operand exactly once.
+// Nonzero bytes are decoded in address order on either endianness. Test
+// two aligned words at once, then visit individual bytes only in chunks
+// with a nonzero. The unaligned path makes no word loads.
+func readSwitch23Chunk(row *[128]int8) ([3]byte, bool) {
+	if uintptr(unsafe.Pointer(row))&3 != 0 {
+		return read23(row[:])
+	}
+	words := (*[32]uint32)(unsafe.Pointer(row))
+	var r [3]byte
+	n := 0
+	for j := 0; j < 32; j += 2 {
+		if words[j]|words[j+1] == 0 {
+			continue
+		}
+		for k := 4 * j; k < 4*j+8; k++ {
+			if row[k] == 0 {
+				continue
+			}
+			if row[k] != 1 || n == 3 {
+				return r, false
+			}
+			r[n] = byte(k)
+			n++
+		}
+	}
+	return r, n >= 2
+}
+
+// PackSwitch23Into makes one pass over a disjoint dense left operand.
 // It returns a view into storage and does not retain a. Storage must
 // remain unchanged while the plan is used. Failed conversion may have
 // overwritten storage. There is no allocation or second record array.
@@ -99,7 +130,7 @@ func PackSwitch23Into(storage []byte, a []int8, m, k int, mode Switch23Mode) (Sw
 	out := storage[:need]
 	raw := out[need-3*m:]
 	for i := range m {
-		r, ok := read23(a[128*i : 128*i+128])
+		r, ok := readSwitch23Chunk((*[128]int8)(a[128*i:]))
 		if !ok {
 			return Switch23Plan{}, ErrShape
 		}

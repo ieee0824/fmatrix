@@ -99,6 +99,46 @@ func TestSwitch23IntoPaths(t *testing.T) {
 	}
 }
 
+func TestSwitch23Chunks(t *testing.T) {
+	var a [131]int8
+	for offset := range 4 {
+		row := (*[128]int8)(a[offset:])
+		for x := 0; x < 128; x++ {
+			for y := x + 1; y < 128; y++ {
+				for z := y; z < 128; z++ {
+					row[x], row[y], row[z] = 1, 1, 1
+					got, ok := readSwitch23Chunk(row)
+					want := [3]byte{byte(x), byte(y), 0}
+					if z != y {
+						want[2] = byte(z)
+					}
+					if !ok || got != want {
+						t.Fatal("alphabet", offset, x, y, z, got)
+					}
+					row[x], row[y], row[z] = 0, 0, 0
+				}
+			}
+		}
+		for i := range 128 {
+			for v := -128; v <= 127; v++ {
+				if v == 0 || v == 1 {
+					continue
+				}
+				row[(i+1)%128], row[(i+2)%128], row[i] = 1, 1, int8(v)
+				if _, ok := readSwitch23Chunk(row); ok {
+					t.Fatal("nonbinary", offset, i, v)
+				}
+				clear(row[:])
+			}
+			row[1], row[2], row[3], row[4] = 1, 1, 1, 1
+			if _, ok := readSwitch23Chunk(row); ok {
+				t.Fatal("degree", offset)
+			}
+			clear(row[:])
+		}
+	}
+}
+
 func TestSwitch23IntoRejects(t *testing.T) {
 	if Switch23Capacity(-1) != 0 || Switch23Capacity(0) != 0 || Switch23Capacity(int(^uint(0)>>1)) != 0 {
 		t.Fatal("size")
