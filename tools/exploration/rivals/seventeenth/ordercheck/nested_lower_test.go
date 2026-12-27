@@ -88,42 +88,73 @@ func nestSum(v []int64, k int) int64 {
 	return v[k]
 }
 
-// Optional refinement for adjacent-width demands H and G. Split G
-// at its rightmost unique boundaries. Its first part is H again.
-// Both copies of H have the same threshold. See COLEX_NESTED.md.
+// Refine the price of two demands that share a single strip.
+// Mode 1 uses adjacent widths. Mode 2 allows gaps and different weights.
+// The other alternatives charge an extra cycle, a new repetition or two components.
 type nestPair struct {
 	one, two         int64
 	both, incH, incG []int64
 }
 
-func nestedPairs(b []nestDemand, d []int) []nestPair {
+func nestedPairs(b []nestDemand, d []int, mode int) []nestPair {
 	var out []nestPair
+	var need [64][32]int
+	for i, v := range b {
+		need[v.width][v.weight] = 1 + d[i]
+	}
+	inc := make([][]int64, len(b))
+	bump := func(i int) []int64 {
+		if inc[i] == nil {
+			d[i]++
+			inc[i] = nestTotals(b, d, -1, -1)
+			d[i]--
+		}
+		return inc[i]
+	}
 	for i, H := range b {
 		u := d[i]
 		for j, G := range b {
 			t := d[j]
-			if t < 1 || t < u || t-u >= H.weight || G.weight != H.weight || G.width != H.width+1 {
+			total := H.at(u) + G.at(t)
+			var shared int64
+			switch {
+			case mode >= 2 && u == 0 && t == 0 && i < j:
+				// Only one read per strip for each demand. In an
+				// intersection any nonconstant coordinate varies
+				// in both rows, up to interchanging zeros and ones.
+				x := min(H.weight, G.weight)
+				y := min(H.width-H.weight, G.width-G.weight)
+				shared = total - nestedBinom[x+y][x]
+			case t > 0 && G.weight == H.weight && H.width < G.width && (mode >= 2 || G.width == H.width+1):
+				// First child P of G is another demand in this
+				// problem. Its threshold applies to the new copy too.
+				p, k := G.width-1, G.weight
+				v := need[p][k] - 1
+				s := 1 + t - v
+				if v < 0 || s < 1 || s > k {
+					continue
+				}
+				var w int64
+				for _, P := range b {
+					if P.width == p && P.weight == k {
+						w = P.at(v)
+						break
+					}
+				}
+				shared = H.at(u) + min(w, nestedBinom[G.width-s][k-s])
+			default:
 				continue
 			}
-			h := H.width
-			// k=H.weight, h>=2k+1. The t-u+1 high boundaries of G
-			// are absent from H. Each H forces u parallel edges. Bound
-			// the remaining component by the smallest forced demand.
-			z := min(H.at(u), nestedBinom[h-t+u][H.weight-t+u-1])
-			q := nestPair{one: H.at(u) + z, two: H.at(u) + G.at(t), both: nestTotals(b, d, i, j)}
-			d[i]++
-			q.incH = nestTotals(b, d, -1, -1)
-			d[i]--
-			d[j]++
-			q.incG = nestTotals(b, d, -1, -1)
-			d[j]--
-			out = append(out, q)
+			if t == 0 && shared <= max(H.at(u), G.at(t)) {
+				continue
+			}
+			out = append(out, nestPair{one: shared, two: total, both: nestTotals(b, d, i, j), incH: bump(i), incG: bump(j)})
 		}
 	}
 	return out
 }
 
-func (p nestBills) lower(n, a int, pairs bool) []int64 {
+func (p nestBills) lower(n, a int, mode int) []int64 {
 	switch {
 	case a == 0:
 		return []int64{1}
@@ -168,8 +199,8 @@ func (p nestBills) lower(n, a int, pairs bool) []int64 {
 		}
 		tot := nestTotals(b, d, -1, -1)
 		var both []nestPair
-		if pairs {
-			both = nestedPairs(b, d)
+		if mode > 0 {
+			both = nestedPairs(b, d, mode)
 		}
 		for j := extra; j < g; j++ {
 			// A graph with total excess j has at least len(b)-j
@@ -196,10 +227,10 @@ func TestNestedLower(t *testing.T) {
 	if os.Getenv("FMATRIX_ORDER") == "full" {
 		end = 63
 	}
-	counts := [2]int{}
-	exact := [2]int{}
-	firstGap := [2]string{}
-	var lower = [2]nestBills{{}, {}}
+	counts := [3]int{}
+	exact := [3]int{}
+	firstGap := [3]string{}
+	var lower = [3]nestBills{{}, {}, {}}
 	for n := 1; n <= end; n++ {
 		for a := 0; 2*a <= n; a++ {
 			var upper []nestedChoice
@@ -207,14 +238,14 @@ func TestNestedLower(t *testing.T) {
 				upper = nestedDP(n, a)
 			}
 			for mode, p := range lower {
-				q := p.lower(n, a, mode == 1)
+				q := p.lower(n, a, mode)
 				p[[2]int{n, a}] = q
 				if a < 2 {
 					continue
 				}
 				for j, w := range q {
 					counts[mode]++
-					if mode == 1 && w < lower[0][[2]int{n, a}][j] {
+					if mode >= 1 && w < lower[mode-1][[2]int{n, a}][j] {
 						t.Fatal("weaker", n, a, j, w)
 					}
 					limit := upper[j+1].words
@@ -225,7 +256,7 @@ func TestNestedLower(t *testing.T) {
 						exact[mode]++
 						continue
 					}
-					if n <= 33 || mode == 1 && n <= 38 {
+					if n <= 33 || mode >= 1 && n <= 38 || mode >= 2 && n <= 43 {
 						t.Fatal("lost equality", n, a, j+1, w, limit)
 					}
 					if firstGap[mode] == "" {
