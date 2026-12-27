@@ -23,6 +23,22 @@ def python_checks(public=False):
     for group in ("bits", "columns", "streams", "triples", "windows", "rivals"):
         for path in sorted((ROOT/group).rglob("*.py")):
             flags = []
+            local = path.relative_to(ROOT).as_posix()
+            if local == "rivals/seventeenth/one/check_circuits.py":
+                # The unrestricted 36-gate search intentionally ends with two
+                # survivors. check_last_two.py verifies the remaining data.
+                witness = run(path, [sys.executable, "-B", path.name, "--large", "--budget", "36",
+                                     "--classes", "--forest", "--ordered-cone"], stdout=subprocess.PIPE)
+                if witness.stdout != path.with_name("circuit36.txt").read_bytes():
+                    raise RuntimeError("changed complete circuit search or survivor list")
+                simpler = run(path, [sys.executable, "-B", path.name, "--large", "--budget", "36",
+                                     "--classes", "--ordered-cone"], stdout=subprocess.PIPE)
+                if simpler.stdout.splitlines()[-3:] != witness.stdout.splitlines()[-3:]:
+                    raise RuntimeError("forest filter changed surviving histories")
+            if local == "rivals/seventeenth/codec/check_hard.py":
+                flags.append("--square")
+            if local == "rivals/seventeenth/pricecheck/check.py":
+                flags.append("--large")
             if path.relative_to(ROOT).as_posix() == "rivals/seventeenth/codec/check_cut_pairs.py":
                 if not public:
                     continue
@@ -166,6 +182,10 @@ def main():
         examples = run(routes, ["go", "run", ".", "-examples"], stdout=subprocess.PIPE)
         if examples.stdout != routes.with_name("examples.csv").read_bytes():
             raise SystemExit("route examples changed")
+        price = ROOT/"rivals/seventeenth/pricecheck/main.go"
+        switches = run(price, ["go", "run", ".", "-max", "22"], stdout=subprocess.PIPE)
+        if switches.stdout != price.with_name("switches.txt").read_bytes():
+            raise SystemExit("different shape or repair-price switches")
         shared = ROOT/"rivals/seventeenth/sharedcheck/main.go"
         run(shared, ["go", "test", "-count=1", "."])
         witnesses = run(shared, ["go", "run", ".", "-large"], stdout=subprocess.PIPE)
