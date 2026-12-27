@@ -49,7 +49,7 @@ func TestWidePublic(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	write("case", "mode", "cap", "probed", "admitted", "visited", "rewound", "states", "edges", "rank_B", "cells_B", "scores_B")
+	write("case", "mode", "cap", "probed", "admitted", "visited", "rewound", "states", "edges", "rank_B", "cells_B", "scores_B", "inherit_visited", "inherit_checked", "inherit_rewound", "inherit_rank_B")
 	it := strconv.Itoa
 	num := func(v string) int {
 		x, e := strconv.Atoi(v)
@@ -107,6 +107,12 @@ func TestWidePublic(t *testing.T) {
 		if !ok || st.Visited-st.Rewound != uint64(st.Probed-st.Admitted) {
 			t.Fatal(name, "rewind")
 		}
+		alt, sp, checks, good := SolveWideSplit(rows, n, limit, obj)
+		if !good || plan != alt || sp.Admitted != st.Admitted || sp.Probed != st.Probed ||
+			sp.Visited > st.Visited || sp.Rewound > checks || checks > sp.Visited || sp.RankBytes != m+255 ||
+			sp.States != st.States || sp.Edges != st.Edges {
+			t.Fatal("different label inheritance", name, st, sp, alt, plan)
+		}
 		var chunks, coeffs []string
 		for _, part := range plan.Parts[:plan.Count] {
 			var ids []string
@@ -122,7 +128,8 @@ func TestWidePublic(t *testing.T) {
 			t.Fatal("cover", name, obj, limit, chunks, coeffs, r["cover"], r["sizes"])
 		}
 		write(name, r["mode"], it(limit), it(st.Probed), it(st.Admitted), strconv.FormatUint(st.Visited, 10),
-			strconv.FormatUint(st.Rewound, 10), it(st.States), it(st.Edges), it(st.RankBytes), it(st.CellsBytes), it(st.ScoresBytes))
+			strconv.FormatUint(st.Rewound, 10), it(st.States), it(st.Edges), it(st.RankBytes), it(st.CellsBytes), it(st.ScoresBytes),
+			strconv.FormatUint(sp.Visited, 10), strconv.FormatUint(checks, 10), strconv.FormatUint(sp.Rewound, 10), it(sp.RankBytes))
 	}
 	writer.Flush()
 	if e := writer.Error(); e != nil {
