@@ -137,7 +137,7 @@ def main():
             subprocess.run([sys.executable, "-B", ROOT.parent/"row_recut_wire.py"], check=True)
         anchor = ROOT/"rivals/seventeenth/anchors/main.go"
         run(anchor, ["go", "test", "-count=1", "."])
-        for r, m, q in [(7, 19, 3), (7, 21, 4), (8, 18, 3)]:
+        for r, m, q in [(7, 19, 3), (7, 21, 4), (8, 18, 3), (9, 19, 2)]:
             args = ["go", "run", ".", "-red", str(r), "-blue", str(m), "-q", str(q)]
             if not a.full_anchors:
                 args += ["-to", "2"]

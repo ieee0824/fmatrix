@@ -329,3 +329,33 @@ func TestExchanged(t *testing.T) {
 		t.Log("exchange", r, x.sum(prefix(r)), stats.Heights)
 	}
 }
+
+// Recheck the constructive side separately from the non-existence search.
+// Root 0 is universal. Root 1 joins t other noncentral roots (FAN section 3).
+func TestFanTargets(t *testing.T) {
+	for _, spec := range [][3]int{{7, 5, 22}, {8, 3, 17}, {9, 3, 19}} {
+		r, extra, m := spec[0], spec[1], spec[2]
+		var g graph
+		var x caps
+		x.set(0, r-1)
+		x.set(1, 1+max(0, 2*extra+2-r))
+		for i := 1; i < r; i++ {
+			g[i] |= 1
+			g[0] |= 1 << i
+			if i > 1 {
+				x.set(i, 1)
+				if i <= extra+1 {
+					g[1] |= 1 << i
+					g[i] |= 2
+					x.set(i, 2)
+				}
+			}
+		}
+		var stats counts
+		s := search{r: r, n: r, g: &g, quota: m, stats: &stats}
+		if x.sum(prefix(r)) != m || s.exact(x) {
+			t.Fatal("bad fan", spec, g, x)
+		}
+		t.Log("fan", r, m, r-1+extra+m, stats.Heights)
+	}
+}

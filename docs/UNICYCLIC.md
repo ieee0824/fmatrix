@@ -18,7 +18,7 @@
 
 上の表は全ての r 列を作る場合に限る。初期値を複数許す、一度に2列以上を替える、差の途中値を任意に再結合する、使う項目だけを作るといった方法は範囲外。1手ごとのレジスタやキャッシュへの負担も数えていない。
 
-それより大きい範囲では、[二閉路の判定](../tools/exploration/rivals/seventeenth/cycle/BICYCLE.md)と[青い根の列挙](../tools/exploration/rivals/seventeenth/anchors/)でさらに境界が分かる。例えば赤8点で $n=25$ なら27本、$n=26$ なら29本を要する。
+それより大きい範囲では、[二閉路の判定](../tools/exploration/rivals/seventeenth/cycle/BICYCLE.md)と[青い根の列挙](../tools/exploration/rivals/seventeenth/anchors/)でさらに境界が分かる。例えば赤8点で $n=25$ なら27本、$n=26$ なら29本を要する。赤9点では $n=27$ の28本から、[28列で30本](../tools/exploration/rivals/seventeenth/anchors/r9q2.csv)に増える。
 
 ## なぜ閉路が一つの場合を調べるのか
 
