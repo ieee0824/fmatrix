@@ -8,6 +8,7 @@
 **幅 3 以上の 16,850 個の適格な集合のうち、同時軸版では 11,509 個を
 既に得た表の代表行から数えられる。** [保存済みの 14 入力](../results/row-order/widekeys/keys.csv)
 での計数である。元の行列を使う残りの判定も、共通の軸ごとに 2,077 回にまとめられる。
+元の行に戻るときに、[先行行との一致から重複を飛ばす方法](ROW_PARENTS.md)も調べた。
 ここで比べるのは照会数と処理する行数で、実行時間は測っていない。
 
 ## 一つの照会から確定できる範囲
@@ -79,9 +80,9 @@ O(n² 2ⁿ) である。これとは別に元行列の読取り、候補ごと�
 列を選んで同じ値を持つ行をまとめると、出来上がる集計表の行数が $Q(S)$ である。大きい表から小さい表を作る考え方、上限以下の表の境界を探す考え方には、データベースの先例がある。
 
 - [Hanusse、Maabout、Tofan、EDBT 2009、pp.949–951、定義5と補題3](https://openproceedings.org/2009/conf/edbt/HanusseMT09.pdf#page=5) は、行数がしきい値以下の集計表を選び、そのうち極大な集合に対応する表だけから小さい表も一定の費用以内で計算できることを示した。ここでの256という上限は1バイトの番号を使うことから決まる。
-- [Gunopulos ほか、TODS 2003、`6](https://www.cs.helsinki.fi/u/htoivone/pubs/tods03.pdf#page=18) の AMSS は、残したい条件を満たす限り項目を足して極大なものに達する。`near` はこの考え方を使い、未知の集合をマスク順で探す。許されたときは、その集合の実際の値から小さい集合の正確な種類数も埋める。
-- [Agarwal ほか、VLDB 1996、`2、p.507](https://www.vldb.org/conf/1996/P506.PDF#page=2) は、親の集計表を再利用し、一度の走査で複数の小さい集計を作る。ここでは親の異なるキーを表す行を共用する。子への射影で重複を取り直す。
-- [Papenbrock、Naumann、HyFD、`8、図5](https://hpi.de/oldsite/fileadmin/user_upload/fachgebiete/naumann/publications/PDFs/2016_papenbrock_a.pdf#page=8) は、同じ左辺の関数従属性の候補を同時に検証し、違う値を見つけた候補を外す。`batch` は $Q(S)=256$ のときこれと同じ合否条件になる。256より小さければ、異なる（軸の番号、追加値）が $256-Q(S)$ 個まで増えてよい。
+- [Gunopulos ほか、TODS 2003、第6節](https://www.cs.helsinki.fi/u/htoivone/pubs/tods03.pdf#page=18) の AMSS は、残したい条件を満たす限り項目を足して極大なものに達する。`near` はこの考え方を使い、未知の集合をマスク順で探す。許されたときは、その集合の実際の値から小さい集合の正確な種類数も埋める。
+- [Agarwal ほか、VLDB 1996、第2節、p.507](https://www.vldb.org/conf/1996/P506.PDF#page=2) は、親の集計表を再利用し、一度の走査で複数の小さい集計を作る。ここでは親の異なるキーを表す行を共用する。子への射影で重複を取り直す。
+- [Papenbrock、Naumann、HyFD、第8節、図5](https://hpi.de/oldsite/fileadmin/user_upload/fachgebiete/naumann/publications/PDFs/2016_papenbrock_a.pdf#page=8) は、同じ左辺の関数従属性の候補を同時に検証し、違う値を見つけた候補を外す。`batch` は $Q(S)=256$ のときこれと同じ合否条件になる。256より小さければ、異なる（軸の番号、追加値）が $256-Q(S)$ 個まで増えてよい。
 
 [実際の行からの検証](../experiments/2026-12-28-frontier.md)では、[Goの計数](../results/row-order/frontier/go.csv)と表の見積もりを比べた。単体と対は元の入力から毎回求め直した。幅3以上の元の行への訪問数は `near` で33,838,283、`batch` で13,239,167。後者は同じ行で複数の追加群を調べるため、既出の軸の値に対する追加群の検査が計40,865,156回ある。どちらも、再射影した親の代表行の数は次の表と一致した。
 
