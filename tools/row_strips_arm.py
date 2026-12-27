@@ -36,6 +36,11 @@ def new_case(name,m):
             pos = 128*i+8*g
             left[pos:pos+8] = MASKS[key]
     rhs = array("b",[-128,127,0,1]+[rng.randrange(-128,128) for _ in range(508)])
+    return binary_frame(m,left,rhs)
+
+
+def binary_frame(m,left,rhs):
+    require(len(left)==128*m and len(rhs)==512,"binary frame size")
     want = array("i")
     for i in range(m):
         acc = [0]*4

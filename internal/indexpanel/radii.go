@@ -111,6 +111,9 @@ func PackRadii(a []int8, m, k int, mode RadiusMode) (*RadiusPlan, error) {
 func (p *RadiusPlan) Bytes() int  { return len(p.data) }
 func (*RadiusPlan) WorkLen4() int { return 2 * 16 * 256 }
 
+// Masks returns a copy of the sixteen byte-index XOR constants.
+func (p *RadiusPlan) Masks() [16]byte { return [16]byte(p.data) }
+
 func (p *RadiusPlan) Mul4(dst []int32, b []int8, w []uint32) error {
 	if p == nil || p.m <= 0 || len(dst) != 4*p.m || len(b) != 512 || len(w) < p.WorkLen4() {
 		return ErrShape
