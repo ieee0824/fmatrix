@@ -40,6 +40,7 @@ GROUPS = {"intervals": ("intervals", "interval-grid", "interval-pack"),
           "colex": ("colex","colex-pack"),
           "mirror": ("mirror","mirror-pack"),
           "shelf": ("shelf","shelf-pack"),
+          "overlay": ("overlay","overlay-pack"),
           "translate": ("translate","translate-pack"),
           "priced": ("priced","priced-pack"),
           "inside": ("inside", "inside-pack"),
@@ -87,7 +88,7 @@ if __name__ == "__main__":
     extra = {g for g in GROUPS if g not in ("intervals", "windows", "shapes", "triples") and needs_replication(g)}
     # Supplementary conversion-only checks added after the host load
     # increased during blockfix-pack (see 2026-12-27-setup-load.md).
-    for label in ("blockfix", "coltree", "recut", "livecut", "cartesian", "digits", "axis", "radix", "ragged", "tail", "inside", "biaxis", "streams", "colex", "mirror", "shelf", "translate", "priced"):
+    for label in ("blockfix", "coltree", "recut", "livecut", "cartesian", "digits", "axis", "radix", "ragged", "tail", "inside", "biaxis", "streams", "colex", "mirror", "shelf", "overlay", "translate", "priced"):
         if label in GROUPS and needs_replication(label+"-pack"):
             extra.add(label+"-pack")
     rows = audit(args.binaries, modes=modes, replicated={"intervals", "windows"} | extra)

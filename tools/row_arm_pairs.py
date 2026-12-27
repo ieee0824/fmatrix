@@ -9,10 +9,11 @@ import row_colex
 import row_mirror
 import row_priced
 import row_shelf
+import row_overlay
 import row_translate
 
 
-FAMILIES = {"colex": row_colex, "mirror": row_mirror, "shelf": row_shelf,
+FAMILIES = {"colex": row_colex, "mirror": row_mirror, "shelf": row_shelf, "overlay": row_overlay,
             "translate": row_translate, "priced": row_priced}
 
 

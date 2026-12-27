@@ -72,6 +72,7 @@ import row_streams
 import row_colex
 import row_mirror
 import row_shelf
+import row_overlay
 import row_translate
 import row_priced
 import row_tail
@@ -174,6 +175,7 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-colex": 214748421401, "row-colex-pack": 214748421801,
                        "row-mirror": 214748423001, "row-mirror-pack": 214748423401,
                        "row-shelf": 214748424601, "row-shelf-pack": 214748425001,
+                       "row-overlay": 214748425401, "row-overlay-pack": 214748425801,
                        "row-translate": 214748422201, "row-translate-pack": 214748422601,
                        "row-priced": 214748423801, "row-priced-pack": 214748424201,
                        "row-recut": 214748411001, "row-recut-pack": 214748411401,
@@ -230,6 +232,7 @@ ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-
               "row-colex": row_colex, "row-colex-pack": row_colex.Pack(),
               "row-mirror": row_mirror, "row-mirror-pack": row_mirror.Pack(),
               "row-shelf": row_shelf, "row-shelf-pack": row_shelf.Pack(),
+              "row-overlay": row_overlay, "row-overlay-pack": row_overlay.Pack(),
               "row-translate": row_translate, "row-translate-pack": row_translate.Pack(),
               "row-priced": row_priced, "row-priced-pack": row_priced.Pack(),
               "row-tail": row_tail, "row-tail-pack": row_tail.Pack(),
@@ -284,6 +287,7 @@ ROW_COHORT = {**dict.fromkeys(HOLDOUT, "all15"), "row-quartet": "all15",
               "row-colex": "all19", "row-colex-pack": "all19",
               "row-mirror": "all19", "row-mirror-pack": "all19",
               "row-shelf": "all15", "row-shelf-pack": "all15",
+              "row-overlay": "all19", "row-overlay-pack": "all19",
               "row-translate": "all18", "row-translate-pack": "all18",
               "row-priced": "all15", "row-priced-pack": "all15",
               "row-tail": "all12", "row-tail-pack": "all12",
@@ -403,6 +407,8 @@ def archive(mode, write=False):
         return row_mirror.archive(write)
     if mode in ("row-shelf", "row-shelf-pack"):
         return row_shelf.archive(write)
+    if mode in ("row-overlay", "row-overlay-pack"):
+        return row_overlay.archive(write)
     if mode in ("row-streams", "row-streams-pack"):
         return row_streams.archive(write)
     if mode in ("row-biaxis", "row-biaxis-pack", "row-biguard-pack"):
@@ -670,6 +676,8 @@ def validate(job, rows, r, plans=None, mode="contest"):
             cap = row_mirror.cap(row["method"], r)
         if mode == "row-shelf-pack":
             cap = row_shelf.cap(row["method"], r)
+        if mode == "row-overlay-pack":
+            cap = row_overlay.cap(row["method"], r)
         if mode == "row-streams-pack":
             cap = row_streams.cap(row["method"], r)
         if mode == "row-biguard-pack":
