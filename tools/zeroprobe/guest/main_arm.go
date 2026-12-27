@@ -69,8 +69,10 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PrepareStage23(id, a, m, k)
 	case 17:
 		return method4.PrepareCensus(id, a, m, k)
-	default:
+	case 18:
 		return method4.PrepareHop(id, a, m, k)
+	default:
+		return method4.PrepareRotor(id, a, m, k)
 	}
 }
 
@@ -103,7 +105,8 @@ func dispatch() {
 		code == 15 && (k != 128 || id < 0 || id >= len(method4.Switch23Names)) ||
 		code == 16 && (k != 128 || id < 0 || id >= len(method4.Stage23Names)) ||
 		code == 17 && (k%8 != 0 || id < 0 || id >= len(method4.CensusNames)) ||
-		code == 18 && (k != 128 || id < 0 || id >= len(method4.HopNames)) || code < 1 || code > 18 {
+		code == 18 && (k != 128 || id < 0 || id >= len(method4.HopNames)) ||
+		code == 19 && (k != 128 || id < 0 || id >= len(method4.RotorNames)) || code < 1 || code > 19 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)
