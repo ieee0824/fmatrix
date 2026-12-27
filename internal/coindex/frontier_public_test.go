@@ -40,6 +40,14 @@ func TestEndpointsPublic(t *testing.T) {
 	publicProjectionAudit(t, dest, "endpoints")
 }
 
+func TestBucketsPublic(t *testing.T) {
+	dest := os.Getenv("FMATRIX_BUCKETS_AUDIT")
+	if dest == "" {
+		t.Skip("run tools/row_buckets_arm.py --go after preparing the public panels")
+	}
+	publicProjectionAudit(t, dest, "buckets")
+}
+
 func publicProjectionAudit(t *testing.T, dest, family string) {
 	t.Helper()
 	f, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
@@ -62,7 +70,9 @@ func publicProjectionAudit(t *testing.T, dest, family string) {
 	}
 	it := strconv.Itoa
 	u := func(v uint64) string { return strconv.FormatUint(v, 10) }
-	if family == "endpoints" {
+	if family == "buckets" {
+		write("case", "method", "m", "n", "split", "moved", "ones", "twos", "threes", "adds", "rejected", "subset", "equal")
+	} else if family == "endpoints" {
 		write("case", "query", "mask", "rows", "q")
 	} else if family == "warm" {
 		write("case", "method", "m", "n", "candidates", "queries", "raw_rows", "hashed", "skipped", "built", "extensions")
@@ -124,6 +134,20 @@ func publicProjectionAudit(t *testing.T, dest, family string) {
 			base.start(rows, n, 16, Operations)
 			base.explore(false)
 			want, stats, _ := base.partition()
+			if family == "buckets" {
+				data := checkBuckets(t, rows, n, table[name])
+				for mode, key := range []string{"z1", "z3", "cut1", "cut3", "ord3"} {
+					p, z, ok := SolveBuckets(rows, n, Operations, BucketRule(mode))
+					x := data[mode]
+					x.States, x.Edges = stats.States, stats.Edges
+					if !ok || p != want || z != x {
+						t.Fatal("buckets optimum", name, key)
+					}
+					write(name, key, it(m), it(n), u(z.Split), u(z.Moved), u(z.Emitted[1]), u(z.Emitted[2]), u(z.Emitted[3]), u(z.Transforms), it(z.Rejected), it(z.BySubset), it(z.ByEquality))
+				}
+				count++
+				continue
+			}
 			if family == "warm" {
 				labels := []string{"plain", "two", "all32", "top32", "all64", "top64", "mean32", "mean64"}
 				for mode, key := range labels {

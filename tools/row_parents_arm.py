@@ -44,7 +44,7 @@ def audit(args, root, family, verify):
     if args.go:
         with TemporaryDirectory() as tmp:
             dest = Path(tmp)/"go.csv"
-            subprocess.run(["go","test","./internal/coindex","-run","^Test"+family.rstrip("s").capitalize()+"Public$","-count=1"],
+            subprocess.run(["go","test","./internal/coindex","-run","^Test"+("Parent" if family=="parents" else family.capitalize())+"Public$","-count=1"],
                            cwd=root.parents[2],env={**os.environ,"FMATRIX_"+family.upper()+"_AUDIT":str(dest)},check=True)
             rows = read(dest)
     else:
