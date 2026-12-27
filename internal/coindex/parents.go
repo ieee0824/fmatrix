@@ -108,13 +108,18 @@ func (s *witnessSearch) buildParents(rule ParentRule) {
 	s.buildLast(rule == ParentTwo)
 }
 
+type lastByColumn [16][256]int
+
 func (s *witnessSearch) buildLast(two bool) {
-	// Deduplicate candidate IDs per row before making difference masks.
-	// The uncompressed input fits in the address space of a single ARM core.
-	var last [16][256]int
-	stamp := make([]int, s.m)
+	var last lastByColumn
+	s.extendLast(two, 0, &last, make([]int, s.m))
+}
+
+// Any prefix can be extended in place. Later rows never change the
+// witnesses for an earlier one. The index records one-based row IDs.
+func (s *witnessSearch) extendLast(two bool, from int, last *lastByColumn, stamp []int) {
 	var options [17]uint16
-	for i := range s.packed {
+	for i := from; i < len(s.parents); i++ {
 		n := 0
 		if i > 0 {
 			stamp[i-1] = i
@@ -151,7 +156,7 @@ func (s *witnessSearch) directWords(part int) {
 	clear(s.slots[:])
 	q, hashed := 0, 0
 	for i := range s.packed {
-		if s.parents != nil {
+		if i < len(s.parents) {
 			w := s.parents[i] & check
 			if uint16(w) == 0 || w>>16 == 0 {
 				continue
