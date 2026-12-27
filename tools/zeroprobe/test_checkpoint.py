@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta, timezone
 import unittest
 
-from checkpoint import BASE, intervals, read, results, validate_suite
+from checkpoint import BASE, MEASURED_THROUGH, NAMES, intervals, read, results, validate_suite
 
 
 class Checkpoint(unittest.TestCase):
@@ -14,6 +14,20 @@ class Checkpoint(unittest.TestCase):
                     [(t,t+unit,"a"),(t,t+2*unit,"b")]):
             with self.assertRaises(ValueError):
                 intervals(bad)
+
+    def test_published_range(self):
+        # The QEMU roster has a deliberately longer tail. A board record
+        # is valid only if it refers to exactly the replayed binary.
+        pins = {r["family"]:r for r in read(BASE/"replays.csv")}
+        through = NAMES[:NAMES.index(MEASURED_THROUGH)+1]
+        self.assertEqual(tuple(pins)[:len(through)],through)
+        ledger = read(BASE/"runs.csv")
+        self.assertEqual(tuple(dict.fromkeys(r["family"] for r in ledger)),through)
+        actual = [record for name in through for record in results(name,pins[name],False)]
+        frozen = [{k:str(v) for k,v in record.items()} for record in actual]
+        self.assertEqual(ledger,frozen)
+        intervals([(datetime.fromisoformat(r["began"]),datetime.fromisoformat(r["ended"]),
+                    r["family"]) for r in ledger])
 
     def test_receipts(self):
         pins = {r["family"]:r for r in read(BASE/"replays.csv")}

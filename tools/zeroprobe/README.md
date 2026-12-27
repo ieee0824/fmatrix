@@ -24,15 +24,17 @@ python3 -B tools/zeroprobe/analyze.py paint --check
 
 [QEMUの照合記録](../../results/zero-ram/replays.csv)は、実験ごとのソース、イメージと登録表のSHA-256、確認した件数をまとめた。`suite` が同じ実験は同じイメージを使う。`checked` は入力数と方式数の積で、実機で記録した反復回数とは異なる。
 
-次は `twins` までの13実験を、実機もローカルのビルド資材も使わずに再集計する例。`--through` には記録表にある実験名を指定できる。各ファイルの系列、入力と方式、反復、集計を調べ、実験をまたいで時刻が重なっていないことやCPUとキャッシュの識別値も調べる。同じ型番と識別値だけでは物理的な個体の同一性までは証明できない。
+[実機の時刻とログの一覧](../../results/zero-ram/runs.csv)は `pairtrap` までの22実験を対象とする。ボードやローカルのビルド資材がない環境でも、以下で全登録イメージの台帳と、実測済みの各実験の入力、方式、反復、集計を検査できる。実験の時間帯の重複、CPUとキャッシュの識別値も照合する。これらの識別値だけで物理的な個体の同一性までは証明できない。
 
 ~~~sh
+python3 -B tools/zeroprobe/checkpoint.py --check
+# 次は全件の再集計を省いて圧縮ログと受領記録を照合
+python3 -B tools/zeroprobe/checkpoint.py --receipts-only --check
+# 指定した実験までを再集計し、一覧は更新しない
 python3 -B tools/zeroprobe/checkpoint.py --through twins
 ~~~
 
-`--images` を追加した場合は無視対象の全ビルドと入力が必要。計測時のイメージ、入力と正解、登録表、QEMU全件照合の記録が揃う場合に使う。`--receipts-only` は生ログからの再計算を省略する。`--through` を省略すると全実験を要求し、各系列の圧縮ログと受領記録のSHA-256を含む `runs.csv` を作成する。作成済みの表を比較するときは `--check` を付ける。これらの操作は実機へ接続しない。
-
-`stage23 census pairtrap suffixes votes` では積に加えて準備も対にして比べ、`setup_pairs.csv` と `setup_bands.csv` を保存する。200μs未満の準備、周波数差が2%を超える準備、PMUのオーバーフローは注意印とする。積では短すぎる試料の境界は2,000μs。実行中のプロセスやUSBの往復時間はボードの経過時間に加算しない。`pascal` で形状ごとに以前の8方式のうち最も速いものを後から選んだ結果は `python3 -B tools/zeroprobe/pascal_report.py --check` で検証できる。
+`--images` を追加すると、無視対象の全ビルド、入力と正解、登録表、QEMU全件照合の記録も調べる。`--through` も `--check` も指定しない場合は、ソースで固定した実測範囲の `runs.csv` を生成する。計測が進んでも、全件を検査して `MEASURED_THROUGH` を更新するまでは公開する範囲を変えない。後続の計測前でもQEMUの登録記録は全件検査する。以上の操作は実機へ接続しない。
 
 ## 実験用イメージを組み立てる
 
@@ -93,6 +95,14 @@ python3 -B tools/zeroprobe/run.py --direct --smoke --family trios
 python3 -B tools/zeroprobe/run.py --family trios
 ~~~
 
+`hot` までの各イメージのソースは[台帳の `source` 列](../../results/zero-ram/replays.csv)を参照。`duo`、`tags`、`paths`、`hot` は個別のイメージである。現時点の `bases` 以降の記録はQEMU照合で、実機時間は未収録。たとえば `hot` の組合せは26入力×9方式。開発用資材を別の場所に置く場合、ここでは `build/zeroprobe-local` を例にする。エミュレーションにはその下に `link.ld` と上記と同じディレクトリ構成の資材が必要になる。Gitには含めていない。
+
+~~~sh
+python3 -B tools/zeroprobe/build_probe.py --pillm build/zeroprobe-local --suite hot
+python3 -B tools/zeroprobe/run.py --pillm build/zeroprobe-local --family hot --direct --smoke
+python3 -B tools/zeroprobe/run.py --pillm build/zeroprobe-local --family hot
+~~~
+
 `--direct` でゲストに直接入る。通常の実行は元の開発用カーネルから始める。QEMUではUART、実機ではUSB CDCを使う。古いカーネルの開発用プロトコルで32 KiB以内の断片ごとにCRCを確認し、全体のCRCが一致してモデルの転送を求められなかった場合だけ実行する。QEMUは破損フレーム、登録外の要求、回数の異常、異なる復帰先、PMUの誤使用を拒否する試験も行う。
 
 全件実行と復帰に成功するとイメージと登録入力のSHA-256、検証した件数を `replay-*.json` に残す。この記録を確認してから `--hardware --family paint` を同じプログラムに渡すと実機で2系列を測る。既存の記録は上書きしない。`--replicate` は追加2系列用。実験の間は Pi-LLM と同じ排他ロックを取る。`--hardware --restore` は同一のモニターを識別できた場合だけローカルに保存していた復帰先へ戻す。転送を再開したり別のイメージを送ったりしない。通信不能なら電源再投入でSDの元の起動先に戻る。
@@ -107,7 +117,7 @@ python3 -B tools/zeroprobe/run.py --family trios
 
 Go のコードと静的データは `0x00400000` から `0x00808000` 未満。Go のスタック上端は `0x00d00000`。受信、入力、出力、作業用に `0x01000000` から4 MiBずつ、計16 MiB を確保する。アリーナは `0x02000000` から `0x04000000` 未満。モデルは `0x05000000` から。復帰先のコピーには既存の開発用ローダーの領域を使う。転送先アドレスをホストから指定する機能はない。
 
-[2表と4表の並べ替え実験](../../experiments/2026-12-28-zero-duo.md)の `duo`、[1ビット差の実験](../../experiments/2026-12-28-zero-tags.md)の `tags` と[最小修正の実験](../../experiments/2026-12-28-zero-paths.md)の `paths` では、PMUの第0カウンターだけを `0x02`（データ依存に伴う停止サイクル）に切り替える。列名は `setup_dep`、`product_dep`、集計では `dep1` 等。ビルド時に固定し、ホストはイメージの指定、実機は停止直前のイベント番号を照合する。第1カウンター `0x0B`（データキャッシュミス）は共通。以前の第0カウンター `0x0A`（アクセス回数）とは意味が違う。
+[2表と4表の並べ替え実験](../../experiments/2026-12-28-zero-duo.md)の `duo`、[1ビット差の実験](../../experiments/2026-12-28-zero-tags.md)の `tags` と[最小修正の実験](../../experiments/2026-12-28-zero-paths.md)の `paths`、[頻出語の実験](../../experiments/2026-12-28-zero-hot.md)の `hot` では、PMUの第0カウンターだけを `0x02`（データ依存に伴う停止サイクル）に切り替える。列名は `setup_dep`、`product_dep`、集計では `dep1` 等。ビルド時に固定し、ホストはイメージの指定、実機は停止直前のイベント番号を照合する。第1カウンター `0x0B`（データキャッシュミス）は共通。以前の第0カウンター `0x0A`（アクセス回数）とは意味が違う。
 
 大きい入力の `grid`、`anchor`、`duo`、`tags` は同じ範囲の中で、受信と入力に各10 MiB、出力と作業用に各4 MiB、アリーナに20 MiBを使う。開始位置は順に `0x01000000`、`0x01a00000`、`0x02400000`、`0x02800000`、`0x02c00000`。最大65,536行、入力とコマンドの長さ、出力と作業用の末尾の検査語、準備の確保量を確認する。アリーナ上端とモデル領域は共通。受信幅はイメージのビルド時に固定される。
 

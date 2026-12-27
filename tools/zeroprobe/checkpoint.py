@@ -14,6 +14,10 @@ from row_compact import read
 from row_order import output
 from schedule import BASE, paths
 
+# The public timing index stops here. All QEMU families, including the
+# pending board trials, must still have valid pins and inventories.
+MEASURED_THROUGH = "pairtrap"
+
 
 def digest(p):
     return sha256(p.read_bytes()).hexdigest()
@@ -90,7 +94,7 @@ def main(args):
     pin = {x["family"]:x for x in pins}
     require(len(pins)==len(pin),"duplicate replay")
     validate_suite(pin,args.images)
-    through = args.through or NAMES[-1]
+    through = args.through or MEASURED_THROUGH
     out = []
     for name in NAMES[:NAMES.index(through)+1]:
         rows = list(results(name,pin[name],not args.receipts_only))
@@ -109,7 +113,7 @@ if __name__=="__main__":
     cli = ArgumentParser(description=__doc__)
     cli.add_argument("--images",action="store_true",help="also verify ignored kernels, inputs and QEMU receipts")
     cli.add_argument("--through",choices=NAMES,help="audit an initial subset without writing an index")
-    cli.add_argument("--check",action="store_true",help="compare the full runs.csv instead of writing it")
+    cli.add_argument("--check",action="store_true",help="compare the published runs.csv instead of writing it")
     cli.add_argument("--receipts-only",action="store_true",help="skip full schedule and result recomputation")
     args = cli.parse_args()
     require(not args.receipts_only or args.check or args.through,"a new index needs a full audit")
