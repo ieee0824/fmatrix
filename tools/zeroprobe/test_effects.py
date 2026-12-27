@@ -29,6 +29,11 @@ class ExtraEndpoints(unittest.TestCase):
         self.assertEqual([labels.count(k) for k in ("prior","boundary","new")],[16,10,25])
 
     def test_groups(self):
+        self.assertEqual(bands("biaxis","dual-union-32",1024),"designed")
+        self.assertEqual(bands("biaxis","ragged-car-prime",1723),"external")
+        self.assertEqual(bands("twins","twins-hidden-509",509),"new")
+        self.assertEqual(bands("twins","strips-spike-509",509),"strips")
+        self.assertEqual(bands("twins","tr-paint-sorted-257",257),"prior")
         self.assertEqual(bands("radii","radii-scatter2-4093",4093),"scatter2")
         for profile,band in (("front64","front"),("spread2","spread"),("all2","fixed"),("all3","fixed")):
             for family in ("rows23","streams23"):
