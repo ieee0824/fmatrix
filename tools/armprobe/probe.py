@@ -81,8 +81,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     livecut = experiment == "livecut" or cartesian
     listcut = experiment == "listcut" or livecut
     compactcut = experiment == "compactcut" or listcut
-    overlay = experiment == "overlay"
-    shelf = experiment == "shelf" or overlay
+    shared_layers = experiment == "overlay"
+    shelf = experiment == "shelf" or shared_layers
     mirror = experiment == "mirror" or shelf
     colex = experiment == "colex" or mirror
     recut = experiment == "recut" or compactcut or colex
@@ -130,7 +130,7 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",mirrorprobe"
     if shelf:
         tags += ",shelfprobe"
-    if overlay:
+    if shared_layers:
         tags += ",overlayprobe"
     if translate:
         tags += ",translateprobe"
