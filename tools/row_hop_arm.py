@@ -62,13 +62,13 @@ def shape(name,items):
     return m*stride,8*sum(sizes),0,0,0
 
 
-def verify(jobs,counts):
-    require(len(counts)==2*len(jobs)*len(NAMES),"counter count")
+def verify(jobs,counts,names=NAMES,layout=shape):
+    require(len(counts)==2*len(jobs)*len(names),"counter count")
     for case,items in jobs.items():
         m = int(items[1]["m"])
-        for name in NAMES:
+        for name in names:
             width = int(name[-1])
-            left,work = shape(name,items)[:2]
+            left,work = layout(name,items)[:2]
             ng = 127//width+1
             for phase in ("setup","full"):
                 x = counts[case,phase,name]
