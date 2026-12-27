@@ -25,6 +25,9 @@ class ExtraEndpoints(unittest.TestCase):
         self.assertEqual((row["less_miss"],row["faster_less_miss"]),(1,0))
 
     def test_groups(self):
+        for profile,band in (("front64","front"),("spread2","spread"),("all2","fixed"),("all3","fixed")):
+            self.assertEqual(bands("rows23",f"rows23-{profile}-509",509),band)
+        self.assertEqual(bands("rows23","tr-paint-rare-3840",3840),"prior")
         self.assertEqual(bands("layout","tr-paint-sorted-257",257),"small")
         self.assertEqual(bands("layout","tr-paint-full-3840",3840),"large")
         self.assertEqual(bands("layout","tr-front-4093x128",4093),"other128")

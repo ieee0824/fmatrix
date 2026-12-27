@@ -27,6 +27,14 @@ def values(key, xs):
 
 
 def bands(family, case, m):
+    if family=="rows23":
+        if case.startswith("tr-paint-"):
+            return "prior"
+        profile = case.split("-")[1]
+        if profile in ("all2","all3"):
+            return "fixed"
+        require(profile.startswith(("front","spread")),"unknown profile")
+        return "front" if profile.startswith("front") else "spread"
     if family=="strips":
         return "new" if case.startswith("strips-") else "prior"
     if family=="layout":
@@ -162,7 +170,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
