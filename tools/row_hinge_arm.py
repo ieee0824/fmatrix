@@ -105,11 +105,11 @@ def shape(name,items):
     return ref.shape("fast8" if name=="rot8" else name,items)
 
 
-def verify(jobs,counts):
-    require(len(counts)==2*len(jobs)*len(NAMES),"counter count")
+def verify(jobs,counts,names=NAMES):
+    require(len(counts)==2*len(jobs)*len(names),"counter count")
     for case,items in jobs.items():
         m = int(items[1]["m"])
-        for name in NAMES:
+        for name in names:
             left,work = shape(name,items)[:2]
             for phase in ("setup","full"):
                 r = counts[case,phase,name]
