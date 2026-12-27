@@ -155,6 +155,7 @@ def main():
                 raise RuntimeError(f"different anchor search {r},{m},{q}")
         run(ROOT/"rivals/third/codec/check.go", ["go", "run", "."])
         run(ROOT/"rivals/seventeenth/leaves/main.go", ["go", "run", "."])
+        run(ROOT/"rivals/seventeenth/leaves/defect_test.go", ["go", "test", "-count=1", "."])
         cycle = ROOT/"rivals/seventeenth/cycle/frontier.go"
         run(cycle, ["go", "test", "-count=1", "."])
         run(ROOT/"rivals/seventeenth/levels/levels.go", ["go", "test", "-count=1", "."])
