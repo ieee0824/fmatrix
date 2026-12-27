@@ -153,13 +153,14 @@ def main():
     p.add_argument("--cpp", action="store_true", help="include C++17 codes and cycle search")
     p.add_argument("--all-rotations", action="store_true", help="include C++17 and test all 128 rotations")
     p.add_argument("--only-cpp", action="store_true", help="skip Python checks, run C++17")
+    p.add_argument("--full-trees", action="store_true", help="replay through 38 vertices and BFS the 22-column constructions")
     p.add_argument("--full-anchors", action="store_true", help="rerun all coloured cores (also enables Go checks)")
     p.add_argument("--go", action="store_true", help="also run the block decoder and graph checks")
     p.add_argument("--compiler", default=os.environ.get("CXX", "c++"))
     a = p.parse_args()
     if not a.only_cpp:
         python_checks(a.public)
-    if a.go or a.full_anchors:
+    if a.go or a.full_anchors or a.full_trees:
         if a.public:
             print("checking Go and Python recut byte images", flush=True)
             subprocess.run([sys.executable, "-B", ROOT.parent/"row_recut_wire.py"], check=True)
@@ -203,6 +204,22 @@ def main():
         checks = run(layer, ["go", "run", "."], stdout=subprocess.PIPE)
         if checks.stdout != layer.with_name("examples.csv").read_bytes():
             raise SystemExit("layer comparisons changed")
+        forest = ROOT/"rivals/seventeenth/forestcheck/main.go"
+        # Keep the normal test short. The records remain prefixes of the
+        # same exact recurrence and legal one-swap breadth first search.
+        env = ["env", "FMATRIX_FORESTS=full"] if a.full_trees else []
+        run(forest, env+["go", "test", "-count=1", "."])
+        high = 38 if a.full_trees else 16
+        upper = 22 if a.full_trees else 13
+        for filename, n, cmd in (
+                ("checked.csv", high, ["-hi", str(high)]),
+                ("targets.csv", upper, ["-targets", str(upper)]),
+                ("exact.csv", high, ["-hi", str(high), "-table"])):
+            expected = forest.with_name(filename).read_bytes().splitlines(keepends=True)
+            rows = [line for line in expected[1:] if int(line.split(b",", 1)[0]) <= n]
+            actual = run(forest, ["go", "run", ".", *cmd], stdout=subprocess.PIPE)
+            if actual.stdout != expected[0]+b"".join(rows):
+                raise SystemExit("tree profile mismatch in "+filename)
         dual = ROOT/"rivals/seventeenth/dualcheck/main.go"
         run(dual, ["go", "test", "-count=1", "."])
         rect = ROOT/"rivals/seventeenth/rectcheck/main.go"
