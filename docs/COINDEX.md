@@ -4,6 +4,8 @@
 
 [ペアの比較計画](../experiments/2026-12-27-zero-twins.md)　[3群への拡張](../experiments/2026-12-28-zero-trios.md)　[Goの最適化](../internal/coindex/)　[左の変換](../internal/indexpanel/twins.go)　[ARMv6の積](../internal/indexpanel/twins_arm.s)
 
+[16群までの完全探索](WIDEKEYS.md)　[途中で併合を戻せないときの最悪例](PAIR_TRAP.md)
+
 ## 結合できる条件
 
 群 $i$ の出現種類数を $q_i$、同じ行番号で群 $i,j$ の両方を観測した時の種類数を $q_{ij}$ と書く。$m$ 行なら
