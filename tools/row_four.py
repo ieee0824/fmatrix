@@ -58,7 +58,7 @@ def audit(root, mode):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("--mode", choices=("row-locality", "row-nested", "row-quartet", "row-fragments", "row-aligned",
+    parser.add_argument("--mode", choices=("row-locality", "row-blockfix-pack", "row-coltree-pack", "row-recut-pack", "row-livecut-pack", "row-cartesian-pack", "row-digits-pack", "row-nested", "row-quartet", "row-fragments", "row-aligned",
                                           "row-intervals", "row-windows", "row-rivals", "row-split", "row-offsets",
                                           "row-used", "row-fresh", "row-phases", "row-union", "row-few", "row-pivot", "row-bitstream", "row-gpr", "row-wrap", "row-rounded", "row-projection", "row-holes", "row-verified", "row-compactcut-pack", "row-listcut-pack", "row-cartesian", "row-livecut", "row-recut", "row-coltree", "row-blockfix", "row-suffix", "row-code16", "row-joint", "row-lineage", "row-states", "row-spans", "row-mobility", "row-emit", "row-residue", "row-join", "row-repair", "row-width"), default="row-locality")
     args = parser.parse_args()

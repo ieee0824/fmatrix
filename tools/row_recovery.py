@@ -37,8 +37,10 @@ def first(extra, saving):
     return count
 
 
-def recovery(full_name, pack_name, refs, pairs, recipe=lambda m: m):
+def recovery(full_name, pack_name, refs, pairs, recipe=lambda m: m, *, repeat_setup=False):
     run, pack = (scan_common.folder(name, True) for name in (full_name, pack_name))
+    if repeat_setup:
+        pack = pack/"replication"
     require((run/"program.sha256").read_bytes() == (pack/"program.sha256").read_bytes(), "different binaries")
     use, prepare = times(run, ""), times(pack, "setup-")
     ud, pd = decisions(run, ""), decisions(pack, "setup-")
