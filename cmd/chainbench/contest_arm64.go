@@ -100,6 +100,10 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 		extra := tailTrials(p, dst, add, mode == "row-tail-pack")
 		return append(trials, extra...)
 	}
+	if mode == "row-biaxis" || mode == "row-biaxis-pack" || mode == "row-biguard-pack" {
+		extra := biaxisTrials(p, dst, add, mode != "row-biaxis", mode == "row-biguard-pack")
+		return append(trials, extra...)
+	}
 	if mode == "row-inside" || mode == "row-inside-pack" {
 		extra := insideTrials(p, dst, add, mode == "row-inside-pack")
 		return append(trials, extra...)

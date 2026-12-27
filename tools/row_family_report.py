@@ -24,6 +24,7 @@ import row_digits
 import row_axis
 import row_radix
 import row_inside
+import row_biaxis
 import row_tail
 import row_ragged
 import scan_common
@@ -31,6 +32,7 @@ import scan_common
 STUDIES = {
     "ragged": (row_ragged, row_ragged.PRIMARY),
     "tail": (row_tail, row_tail.PRIMARY),
+    "biaxis": (row_biaxis, row_biaxis.PRIMARY),
     "inside": (row_inside, row_inside.PRIMARY),
     "radix": (row_radix, row_radix.PRIMARY),
     "axis": (row_axis, row_axis.PRIMARY),
@@ -86,6 +88,19 @@ def strata(key, r):
         for method in row_tail.MODES:
             b = int(r[method+"_span"])
             yield method+"-route", "fallback" if not b else ("tail" if int(r["m"])%b else "complete")
+        return
+    if key == "biaxis":
+        yield "dataset", r["source"]
+        yield "crop", r["suite"]
+        designed=r["suite"]=="designed"
+        yield "roster", "designed" if designed else "inherited"
+        yield "source", "designed" if designed else "synthetic" if r["source"] in ("functions","iid") else "public"
+        if designed:
+            yield "size", r["base"]
+        for name,old in row_biaxis.SETS.items():
+            changed=any(r[name+"_"+tag]!=r[old+"_"+tag] for tag in ("span","left","corrected"))
+            yield name+"-route", "fallback" if not int(r[name+"_encoded"]) else "changed" if changed else "same-fields"
+            yield name+"-repairs", "less" if int(r[name+"_corrected"])<int(r[old+"_corrected"]) else "more" if int(r[name+"_corrected"])>int(r[old+"_corrected"]) else "same"
         return
     if key == "inside":
         yield "crop", r["suite"]
