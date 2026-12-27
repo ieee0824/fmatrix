@@ -89,7 +89,54 @@ def plan(name,r):
                 work_write_B=8*(64*8+sum(q)+7*16*int(bias)))
 
 
+def verify(jobs,counts,names=NAMES):
+    hinge.verify(jobs,counts,names)
+    # A regression check for this instruction schedule, derived from
+    # the main set. Tiny widths provide an out-of-sample check.
+    for case,(_,r,_) in jobs.items():
+        m = int(r["m"])
+        q = numbers(r,"pair_sizes")
+        depth = min(7,8-(max(q)-1).bit_length())
+        expected = {"apart":46*m+5667,"offset":43*m+8112,"lane256":43*m+5646,
+                    "lanefit":43*m+5646+2*depth}
+        for name,base in expected.items():
+            got = int(counts[case,"full",name]["insns"])
+            require(got==base+25*sum(q),f"row cost {case} {name} {got} vs {base+25*sum(q)}")
+
+
+def widths():
+    """Exercise every ARM width and both signed extremes outside the timed set."""
+    for d in range(9):
+        w = 1<<d
+        m = 2*w+1
+        raw = bytearray(16*m)
+        for i in range(m):
+            for j in range(8):
+                # First row is all ones. Rotate other ranks within each width.
+                mask = 65535-((i*(2*j+1))%w)
+                raw[16*i+2*j:16*i+2*j+2] = mask.to_bytes(2,"little")
+        rhs = array("b",[-128,127,0,-1]*128)
+        frame = ref.binary_frame(m,b"".join(ref.MASKS[x] for x in raw),rhs)
+        key = f"bases-width-{w}"
+        r = ref.inspect(key,"prior",frame,m)
+        require(numbers(r,"pair_sizes")==[w]*8,"test width")
+        path = FIXTURES/(key+".pmm1")
+        if not path.exists():
+            path.write_bytes(frame)
+        require(path.read_bytes()==frame,"changed width fixture")
+        yield r
+
+
 def main(args):
+    if args.widths:
+        require(not (args.check or args.smoke or args.offline),"width tests use guest")
+        require(tuple(method_names("bases"))==NAMES,"guest methods")
+        jobs = {r["case"]:(None,r,{name:plan(name,r) for name in NAMES[3:]}) for r in widths()}
+        counts,_,_ = measure(jobs,methods=NAMES[3:],replay=False,experiment="bases",
+                             roster=NAMES,layout=hinge.shape)
+        verify(jobs,counts,NAMES[3:])
+        print("checked",len(counts)//2,"extreme products per direction")
+        return
     require(not args.offline or args.check,"--offline needs --check")
     require(not (args.smoke and args.check),"smoke uses guest")
     require(tuple(method_names("bases"))==NAMES,"guest methods")
@@ -102,7 +149,7 @@ def main(args):
         require(len(rows)==len(counts),"duplicate counters")
     else:
         counts,_,_ = measure(jobs,methods=NAMES,replay=False,experiment="bases",roster=NAMES,layout=hinge.shape)
-    hinge.verify(jobs,counts,NAMES)
+    verify(jobs,counts)
     if not args.smoke:
         output(ROOT/"cases.csv",(r for _,r,_ in jobs.values()),args.check)
         output(ROOT/"plans.csv",(p for _,_,plans in jobs.values() for p in plans.values()),args.check)
@@ -112,6 +159,6 @@ def main(args):
 
 if __name__=="__main__":
     cli = ArgumentParser(description=__doc__)
-    for opt in ("--check","--offline","--smoke"):
+    for opt in ("--check","--offline","--smoke","--widths"):
         cli.add_argument(opt,action="store_true")
     main(cli.parse_args())
