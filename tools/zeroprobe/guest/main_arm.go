@@ -1,0 +1,139 @@
+//go:build arm.6 && armprobe && zeroprobe
+
+// Bare-metal entry for the initial Raspberry Pi Zero. Never start this
+// executable under an OS. Only the RAM probe calls board, not runtime.main.
+package main
+
+import (
+	"unsafe"
+
+	"fmatrix/internal/method4"
+)
+
+func board()
+func main() { board() }
+
+const (
+	address = 0x01400000
+	dest    = 0x01800000
+	temp    = 0x01c00000
+	arena   = 0x02000000
+	heapTop = 0x04000000
+	guard   = 0x6b71ac23
+)
+
+func region[T any](base uintptr, n int) []T {
+	return unsafe.Slice((*T)(unsafe.Pointer(base)), n)
+}
+
+var current method4.Plan
+
+// Include one copy in dense setup for k divisible by 16, as in
+// tools/armprobe/guest. No changes to any multiplication kernel.
+func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
+	if id == 0 && k%16 == 0 {
+		a = append([]int8(nil), a...)
+	}
+	switch s {
+	case 1:
+		return method4.PreparePaint(id, a, m, k)
+	case 2:
+		return method4.PrepareColex(id, a, m, k)
+	case 3:
+		return method4.PrepareRoutes(id, a, m, k)
+	default:
+		return method4.PrepareBiaxis(id, a, m, k)
+	}
+}
+
+// Inputs have already passed length, roster and CRC checks in the
+// front end. No host-provided pointer is used by the program.
+func dispatch() {
+	box := region[uint32](0x00e00000, 16)
+	cursor := &region[uint32](0x00e00100, 1)[0]
+	m, k := int(box[1]), int(box[2])
+	code, id, reps := int(box[3]), int(box[4]), int(box[5])
+	box[6] = 1
+	if m < 1 || m > 16384 || k < 1 || k > 128 || reps < 1 || reps > 2048 {
+		return
+	}
+	if code == 1 && (k != 128 || id < 0 || id >= len(method4.PaintNames)) ||
+		code == 2 && (k < 2 || k > 22 || id < 0 || id >= len(method4.ColexNames)) ||
+		code == 3 && (id < 0 || id >= len(method4.RoutesNames)) ||
+		code == 4 && (id < 0 || id >= len(method4.BiaxisNames)) || code < 1 || code > 4 {
+		return
+	}
+	rhs := uintptr(address + 64 + (m*k+31)&^31)
+	expected := rhs + uintptr((4*k+31)&^31)
+	if box[0] == 1 {
+		*cursor = arena
+		p, err := prepare(code, id, region[int8](address+64, m*k), m, k)
+		if err != nil || p == nil || *cursor > heapTop {
+			box[6] = 2
+			return
+		}
+		n := p.WorkLen4()
+		if n < 0 || n >= (temp-dest)/4 {
+			box[6] = 3
+			return
+		}
+		current = p
+		box[7] = uint32(p.Bytes())
+		box[8] = uint32(4 * n)
+		box[9] = *cursor - arena
+		box[6] = 0
+		return
+	}
+	if current == nil || *cursor != arena+box[9] {
+		box[6] = 4
+		return
+	}
+	n := int(box[8]) / 4
+	dst := region[int32](dest, 4*m+1)
+	scratch := region[uint32](temp, n+1)
+	b := region[int8](rhs, k*4)
+	want := region[int32](expected, m*4)
+	vals, w := dst[:m*4:m*4], scratch[:n:n]
+	switch box[0] {
+	case 2:
+		for i := range scratch {
+			scratch[i] = guard
+		}
+		dst[m*4] = guard
+		for i, v := range want {
+			vals[i] = ^v
+		}
+		if current.Mul4(vals, b, w) != nil {
+			box[6] = 5
+			return
+		}
+	case 3:
+		for range reps {
+			if current.Mul4(vals, b, w) != nil {
+				box[6] = 6
+				return
+			}
+		}
+		box[6] = 0
+		return
+	case 4:
+	default:
+		return
+	}
+	if dst[m*4] != guard || scratch[n] != guard || *cursor != arena+box[9] {
+		box[6] = 7
+		return
+	}
+	for i, v := range want {
+		if vals[i] != v {
+			box[6] = 8
+			box[10] = uint32(i + 1)
+			return
+		}
+		// Make a non-writing kernel fail even after a correct warm-up.
+		if box[0] == 2 {
+			vals[i] = ^v
+		}
+	}
+	box[6] = 0
+}
