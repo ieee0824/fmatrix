@@ -15,6 +15,8 @@ const (
 	RecutThree
 	RecutTwoGo
 	RecutPage
+	RecutUnitMany
+	RecutUnitTwo
 )
 
 type RecutPlan struct {
@@ -37,18 +39,24 @@ func (p *RecutPlan) WorkLen4() int {
 }
 func (p *RecutPlan) Width() int {
 	switch RecutMode(p.data[0] - 1) {
-	case RecutTwo, RecutTwoGo:
+	case RecutTwo, RecutTwoGo, RecutUnitTwo:
 		return 2
 	case RecutThree:
 		return 3
 	}
 	return 0
 }
+func (p *RecutPlan) countOffset() int {
+	if RecutMode(p.data[0]-1) >= RecutUnitMany {
+		return 1
+	}
+	return 1 + 2*p.k
+}
 func (p *RecutPlan) Rules() int {
 	if p.fallback != nil {
 		return 0
 	}
-	pos := 1 + 2*p.k
+	pos := p.countOffset()
 	n := int(p.data[pos])
 	if p.Width() != 0 {
 		n += int(p.data[pos+1]) << 8
@@ -181,7 +189,7 @@ func (d *recutLearner) pages(header, size int) []byte {
 // Layout: control, k signed columns, k parents, rule count (one byte or
 // two little-endian bytes for fixed widths), three bytes per rule, rows.
 func PackRecut(a []int8, m, k int, mode RecutMode) (*RecutPlan, error) {
-	if m <= 0 || m > int(^uint(0)>>1)/128 || uint64(m) > 1<<32-1 || k < 1 || k > 128 || len(a) != m*k || mode > RecutPage {
+	if m <= 0 || m > int(^uint(0)>>1)/128 || uint64(m) > 1<<32-1 || k < 1 || k > 128 || len(a) != m*k || mode > RecutUnitTwo {
 		return nil, ErrShape
 	}
 	for _, x := range a {
@@ -190,7 +198,7 @@ func PackRecut(a []int8, m, k int, mode RecutMode) (*RecutPlan, error) {
 		}
 	}
 	p := &RecutPlan{m: m, k: k}
-	t := cutMST(a, m, k, true)
+	var t cutTree
 	d := recutLearner{floor: 4, limit: 255}
 	switch mode {
 	case RecutRaw:
@@ -199,26 +207,37 @@ func PackRecut(a []int8, m, k int, mode RecutMode) (*RecutPlan, error) {
 		d.one = true
 	case RecutThreeHits:
 		d.floor = 3
-	case RecutTwo, RecutThree, RecutTwoGo:
+	case RecutTwo, RecutThree, RecutTwoGo, RecutUnitTwo:
 		d.floor, d.width, d.limit = 1, 2, 512
 		if mode == RecutThree {
 			d.width = 3
 		}
 	}
-	if d.encode(&t, a, m) {
+	prefix := 1
+	var ready bool
+	if mode >= RecutUnitMany {
+		ready = d.units(a, m, k)
+	} else {
+		prefix += 2 * k
+		t = cutMST(a, m, k, true)
+		ready = d.encode(&t, a, m)
+	}
+	if ready {
 		program, ok := d.learn()
 		if ok {
-			header := 2 + 2*k
+			header := prefix + 1
 			if d.width > 0 {
 				header++
 			}
 			p.data = d.emit(header+len(program), mode == RecutPage)
 			p.data[0] = byte(mode) + 1
-			copy(p.data[1:], t.col[:k])
-			copy(p.data[1+k:], t.parent[:k])
-			p.data[1+2*k] = byte(len(program) / 3)
+			if prefix != 1 {
+				copy(p.data[1:], t.col[:k])
+				copy(p.data[1+k:], t.parent[:k])
+			}
+			p.data[prefix] = byte(len(program) / 3)
 			if d.width > 0 {
-				p.data[2+2*k] = byte((len(program) / 3) >> 8)
+				p.data[prefix+1] = byte((len(program) / 3) >> 8)
 			}
 			copy(p.data[header:], program)
 			return p, nil

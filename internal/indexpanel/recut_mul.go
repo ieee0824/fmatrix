@@ -62,15 +62,19 @@ func (p *RecutPlan) Mul4(dst []int32, b []int8, w []uint32) error {
 	mode := RecutMode(p.data[0] - 1)
 	native := mode != RecutTwoGo
 	width := p.Width()
-	header := 2 + 2*p.k
+	header := p.countOffset() + 1
 	if width > 0 {
 		header++
 	}
-	cols, parents := p.data[1:1+p.k], p.data[1+p.k:1+2*p.k]
 	stop := header + 3*p.Rules()
 	program, rows := p.data[header:stop], p.data[stop:]
-	if !native || !cutNativeBuild(w, b, cols, parents) {
-		cutBuildGo(w, b, cols, parents)
+	if mode >= RecutUnitMany {
+		recutInputs(w, b)
+	} else {
+		cols, parents := p.data[1:1+p.k], p.data[1+p.k:1+2*p.k]
+		if !native || !cutNativeBuild(w, b, cols, parents) {
+			cutBuildGo(w, b, cols, parents)
+		}
 	}
 	if len(program) > 0 && (!native || !recutNativeRules(w, program)) {
 		recutRulesGo(w, program)

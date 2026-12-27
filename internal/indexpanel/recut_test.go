@@ -21,7 +21,7 @@ func checkRecut(t *testing.T, a []int8, k int, mode RecutMode) *RecutPlan {
 		t.Fatal(err)
 	}
 	if p.Encoded() {
-		if p.WorkLen4() != 516 || p.Width() != 0 && p.Bytes() != 3+2*k+3*p.Rules()+m*p.Width() {
+		if p.WorkLen4() != 516 || p.Width() != 0 && p.Bytes() != p.countOffset()+2+3*p.Rules()+m*p.Width() {
 			t.Fatal("invalid wire size")
 		}
 	} else if p.Bytes() != 1+m*((k+7)/8) || p.Rules() != 0 || p.Width() != 0 {
@@ -45,7 +45,7 @@ func TestRecut(t *testing.T) {
 					a[i*k+j] = v ^ int8(j&1)
 				}
 			}
-			for mode := RecutRaw; mode <= RecutPage; mode++ {
+			for mode := RecutRaw; mode <= RecutUnitTwo; mode++ {
 				checkRecut(t, a, k, mode)
 			}
 		}
@@ -55,9 +55,9 @@ func TestRecut(t *testing.T) {
 		for i := range a {
 			a[i] = v
 		}
-		for mode := RecutRaw; mode <= RecutPage; mode++ {
+		for mode := RecutRaw; mode <= RecutUnitTwo; mode++ {
 			p := checkRecut(t, a, 128, mode)
-			if !p.Encoded() || p.Rules() != 0 {
+			if mode < RecutUnitMany && (!p.Encoded() || p.Rules() != 0) {
 				t.Fatal("constant", mode)
 			}
 		}
@@ -66,8 +66,8 @@ func TestRecut(t *testing.T) {
 	for i := range a {
 		a[i] = int8(rng.Uint32() & 1)
 	}
-	for mode := RecutRaw; mode <= RecutPage; mode++ {
-		if checkRecut(t, a, 128, mode).Encoded() {
+	for mode := RecutRaw; mode <= RecutUnitTwo; mode++ {
+		if checkRecut(t, a, 128, mode).Encoded() && mode < RecutUnitMany {
 			t.Fatal("expected density guard", mode)
 		}
 	}
@@ -80,7 +80,7 @@ func TestRecutInvalid(t *testing.T) {
 		mode RecutMode
 	}{
 		{nil, 0, 128, 0}, {nil, 1, 0, 0}, {nil, -1, 128, 0}, {[]int8{2}, 1, 1, 0}, {[]int8{-1}, 1, 1, 0},
-		{[]int8{1}, 1, 1, RecutPage + 1}, {nil, int(^uint(0) >> 1), 1, 0}, {make([]int8, 129), 1, 129, 0}, {[]int8{1}, 1, 2, 0},
+		{[]int8{1}, 1, 1, RecutUnitTwo + 1}, {nil, int(^uint(0) >> 1), 1, 0}, {make([]int8, 129), 1, 129, 0}, {[]int8{1}, 1, 2, 0},
 	} {
 		if _, e := PackRecut(item.a, item.m, item.k, item.mode); e != ErrShape {
 			t.Fatal(item)
