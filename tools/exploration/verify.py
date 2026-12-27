@@ -166,6 +166,11 @@ def main():
         examples = run(routes, ["go", "run", ".", "-examples"], stdout=subprocess.PIPE)
         if examples.stdout != routes.with_name("examples.csv").read_bytes():
             raise SystemExit("route examples changed")
+        shared = ROOT/"rivals/seventeenth/sharedcheck/main.go"
+        run(shared, ["go", "test", "-count=1", "."])
+        witnesses = run(shared, ["go", "run", ".", "-large"], stdout=subprocess.PIPE)
+        if witnesses.stdout != shared.with_name("examples.csv").read_bytes():
+            raise SystemExit("shared blue counts changed")
         cycle = ROOT/"rivals/seventeenth/cycle/frontier.go"
         run(cycle, ["go", "test", "-count=1", "."])
         run(ROOT/"rivals/seventeenth/levels/levels.go", ["go", "test", "-count=1", "."])
