@@ -11,10 +11,15 @@ import (
 
 func expectCut(t *testing.T, p *CutPlan, a []int8) {
 	t.Helper()
-	original := slices.Clone(p.data)
-	dst := make([]int32, p.m*4+2)
+	expectColumnProduct(t, p, p.m, p.k, p.data, a)
+}
+
+func expectColumnProduct(t *testing.T, p Product, m, k int, data []byte, a []int8) {
+	t.Helper()
+	original := slices.Clone(data)
+	dst := make([]int32, m*4+2)
 	w := make([]uint32, p.WorkLen4()+2)
-	b := make([]int8, 4*p.k+2)
+	b := make([]int8, 4*k+2)
 	w[0], w[len(w)-1] = 41, 73
 	dst[0], dst[len(dst)-1] = 18, 37
 	for pass := 0; pass < 5; pass++ {
@@ -44,15 +49,15 @@ func expectCut(t *testing.T, p *CutPlan, a []int8) {
 			}
 		}
 		run()
-		if pass == 0 && p.m < 5000 && testing.AllocsPerRun(2, run) != 0 {
+		if pass == 0 && m < 5000 && testing.AllocsPerRun(2, run) != 0 {
 			t.Fatal("allocation")
 		}
-		if !slices.Equal(original, p.data) || dst[0] != 18 || dst[len(dst)-1] != 37 || w[0] != 41 || w[len(w)-1] != 73 {
+		if !slices.Equal(original, data) || dst[0] != 18 || dst[len(dst)-1] != 37 || w[0] != 41 || w[len(w)-1] != 73 {
 			t.Fatal("guard or data")
 		}
-		for i := range p.m {
+		for i := range m {
 			var sum [4]int32
-			for j, x := range a[p.k*i : p.k*(i+1)] {
+			for j, x := range a[k*i : k*(i+1)] {
 				if x != 0 {
 					for c := range 4 {
 						sum[c] += int32(b[1+4*j+c])
@@ -60,7 +65,7 @@ func expectCut(t *testing.T, p *CutPlan, a []int8) {
 				}
 			}
 			if got := *(*[4]int32)(dst[1+4*i:]); got != sum {
-				t.Fatal("wrong product", p.Route(), p.Width(), i, "pass", pass, got, sum)
+				t.Fatal("wrong product", data[0], m, k, i, "pass", pass, got, sum)
 			}
 		}
 	}
