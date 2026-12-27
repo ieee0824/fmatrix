@@ -10,18 +10,41 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"fmatrix/internal/coindex"
 )
+
+type intervalAudit struct {
+	name  string
+	rule  A32Rule
+	limit int
+}
 
 func TestHotAudit(t *testing.T) {
 	if os.Getenv("FMATRIX_HOT_AUDIT") != "1" {
 		t.Skip("requires hot fixtures and Counter plans")
 	}
+	auditIntervals(t, "hot", 26, 104, []intervalAudit{{"once", 0, 1}, {"four", 0, 4}, {"proof", 0, 0}})
+}
+
+func TestA32Audit(t *testing.T) {
+	if os.Getenv("FMATRIX_A32_AUDIT") != "1" {
+		t.Skip("requires a32 fixtures and Counter plans")
+	}
+	auditIntervals(t, "a32", 36, 288, []intervalAudit{
+		{"clean", A32Clean, 0}, {"ham-one", A32Hamming, 1}, {"ham-all", A32Hamming, 0},
+		{"sign-one", A32Signed, 1}, {"sign-all", A32Signed, 0},
+	})
+}
+
+func auditIntervals(t *testing.T, family string, n, entries int, modes []intervalAudit) {
+	t.Helper()
 	plans := map[string]map[string]string{}
-	for _, v := range panelRecords(t, "hot", "plans") {
+	for _, v := range panelRecords(t, family, "plans") {
 		plans[v["case"]+"/"+v["method"]] = v
 	}
-	cases := panelRecords(t, "hot", "cases")
-	if len(cases) != 26 || len(plans) != 104 {
+	cases := panelRecords(t, family, "cases")
+	if len(cases) != n || len(plans) != entries {
 		t.Fatal("coverage")
 	}
 	matched := 0
@@ -45,10 +68,17 @@ func TestHotAudit(t *testing.T) {
 			b[i] = int8(frame[end-512+i])
 		}
 		live := liveHotColumns(a, m)
-		for i, limit := range []int{1, 4, 0} {
-			mode := [...]string{"once", "four", "proof"}[i]
-			key := c + "/" + mode
-			p, plan, err := PackHot(a, m, 128, limit)
+		for _, mode := range modes {
+			key := c + "/" + mode.name
+			var p *VotePlan
+			var plan coindex.HotPlan
+			if family == "a32" {
+				var priced coindex.A32Plan
+				p, priced, err = PackA32(a, m, 128, mode.limit, mode.rule)
+				plan = coindex.HotPlan{SuffixPlan: priced.SuffixPlan, Support: priced.Support, Errors: priced.Repair, Lower: priced.Lower, Rounds: priced.Rounds, Evaluated: priced.Evaluated}
+			} else {
+				p, plan, err = PackHot(a, m, 128, mode.limit)
+			}
 			if err != nil {
 				t.Fatal(key, err)
 			}
@@ -88,7 +118,11 @@ func TestHotAudit(t *testing.T) {
 						t.Fatal(key, j, k, x, want)
 					}
 				}
-				if plus[j]+minus[j] != plan.Errors[j] {
+				charge := plus[j] + minus[j]
+				if family == "a32" {
+					charge = 13*plus[j] + 17*minus[j]
+				}
+				if charge != plan.Errors[j] {
 					t.Fatal(key, "repairs")
 				}
 			}
@@ -104,7 +138,7 @@ func TestHotAudit(t *testing.T) {
 			matched += len(out)
 		}
 	}
-	t.Log("checked", 3*len(cases), "plans and", matched, "output components")
+	t.Log("checked", len(modes)*len(cases), "plans and", matched, "output components")
 }
 
 func liveHotColumns(a []int8, m int) []int {
