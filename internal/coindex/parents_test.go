@@ -86,6 +86,45 @@ func TestParentByteDifferences(t *testing.T) {
 	}
 }
 
+func TestParentOrderCanMissEverySkip(t *testing.T) {
+	// The first direct query is the only one with a repeated key.
+	// Rows 1 and 2 agree with row 3 on more columns, but neither on
+	// the particular set {4,5,6} (one-based) picked by the frontier.
+	rows := []byte{
+		1, 1, 1, 0, 0, 0,
+		0, 0, 0, 0, 1, 1,
+		0, 0, 0, 1, 0, 1,
+		0, 0, 0, 0, 0, 0,
+	}
+	run := func(useOldest bool) *witnessSearch {
+		s := new(witnessSearch)
+		if !s.start(rows, 6, 16, Operations) {
+			t.Fatal("setup")
+		}
+		s.small()
+		s.buildParents(ParentTwo)
+		if s.candidates != 6 || s.parents[3] != 48<<16|40 {
+			t.Fatal("candidate set", s.candidates, s.parents)
+		}
+		if useOldest {
+			s.parents[3] = 48<<16 | 7
+		}
+		var queries []int
+		s.walk(nil, func(part int) {
+			queries = append(queries, part)
+			s.directWords(part)
+		})
+		if !slices.Equal(queries, []int{56, 57, 59, 63}) {
+			t.Fatal(queries)
+		}
+		return s
+	}
+	a, b := run(false), run(true)
+	if a.hashed != 16 || b.hashed != 15 || a.log != b.log || !slices.Equal(a.cells, b.cells) {
+		t.Fatal(a.hashed, b.hashed, a.log, b.log)
+	}
+}
+
 func TestParentEverySupport(t *testing.T) {
 	rng := rand.New(rand.NewPCG(16, 5))
 	for pass := range 45 {
