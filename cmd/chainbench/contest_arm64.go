@@ -19,7 +19,7 @@ func (t threeByte) Mul4(dst []int32, b []int8, _ []uint32) error {
 }
 
 func contestMethods(p *problem, dst []int32, mode string) []trial {
-	if p.count != 1 || p.n != 4 || (p.k%4 != 0 && mode != "row-overlay" && mode != "row-overlay-pack" && mode != "row-shelf" && mode != "row-shelf-pack" && mode != "row-mirror" && mode != "row-mirror-pack" && mode != "row-colex" && mode != "row-colex-pack" && mode != "row-partial" && mode != "row-partial-pack" && mode != "row-fence" && mode != "row-fence-pack" && mode != "row-priced" && mode != "row-priced-pack" && mode != "row-translate" && mode != "row-translate-pack") {
+	if p.count != 1 || p.n != 4 || (p.k%4 != 0 && mode != "row-overlay" && mode != "row-overlay-pack" && mode != "row-shelf" && mode != "row-shelf-pack" && mode != "row-mirror" && mode != "row-mirror-pack" && mode != "row-colex" && mode != "row-colex-pack" && mode != "row-partial" && mode != "row-partial-pack" && mode != "row-routes" && mode != "row-routes-pack" && mode != "row-paint" && mode != "row-paint-pack" && mode != "row-fence" && mode != "row-fence-pack" && mode != "row-priced" && mode != "row-priced-pack" && mode != "row-translate" && mode != "row-translate-pack") {
 		panic("contest requires one aligned four-column product")
 	}
 	if mode == "row-shared" {
@@ -110,6 +110,14 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 	}
 	if mode == "row-fence" || mode == "row-fence-pack" {
 		extra := fenceTrials(p, dst, add, mode == "row-fence-pack")
+		return append(trials, extra...)
+	}
+	if mode == "row-paint" || mode == "row-paint-pack" {
+		extra := paintTrials(p, dst, add, mode == "row-paint-pack")
+		return append(trials, extra...)
+	}
+	if mode == "row-routes" || mode == "row-routes-pack" {
+		extra := routesTrials(p, dst, add, mode == "row-routes-pack")
 		return append(trials, extra...)
 	}
 	if mode == "row-partial" || mode == "row-partial-pack" {

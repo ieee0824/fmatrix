@@ -1,4 +1,4 @@
-//go:build !armprobe || rivalprobe
+//go:build !armprobe || routeprobe
 
 package indexpanel
 

@@ -73,11 +73,13 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     ragged = experiment == "ragged" or tail
     radix = experiment == "radix" or fold or ragged
     axis = experiment == "axis" or radix
-    steps = experiment == "fence"
+    routes = experiment == "routes"
+    steps = experiment == "fence" or routes
     priced = experiment == "priced" or steps
     translate = experiment == "translate" or priced
     partial = experiment == "partial"
-    digits = experiment == "digits" or axis or translate or partial
+    paint = experiment == "paint"
+    digits = experiment == "digits" or axis or translate or partial or paint
     cartesian_fast = experiment == "cartesian-fast" or digits
     cartesian = experiment == "cartesian" or cartesian_fast
     livecut = experiment == "livecut" or cartesian
@@ -140,6 +142,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",pricedprobe"
     if steps:
         tags += ",stepsprobe"
+    if routes:
+        tags += ",routeprobe"
     if compactcut:
         tags += ",compactcutprobe"
     if listcut:
@@ -154,6 +158,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",digitprobe"
     if partial:
         tags += ",partialprobe"
+    if paint:
+        tags += ",paintprobe"
     if axis:
         tags += ",axisprobe"
     if radix:
@@ -277,7 +283,7 @@ def build(columns=False, *, index=False, groups=False, compact=False, match=Fals
     if "," in str(out):
         raise ValueError("QEMU options require a working path without commas")
     print(f"armprobe files in {out}", file=sys.stderr)
-    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "mirror", "shelf", "overlay", "translate", "priced", "fence", "partial"))
+    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "mirror", "shelf", "overlay", "translate", "priced", "fence", "partial", "routes", "paint"))
     return out, compile_guest(out, columns, index=index, groups=groups, compact=compact, match=match,
                               quota=quota, locality=locality, policy=policy, order=order, nested=nested, ten=ten,
                               adjacent=adjacent, circle=circle, circle_ten=circle_ten, four=four, bands=bands,
