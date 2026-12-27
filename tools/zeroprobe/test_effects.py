@@ -25,6 +25,7 @@ class ExtraEndpoints(unittest.TestCase):
         self.assertEqual((row["less_miss"],row["faster_less_miss"]),(1,0))
 
     def test_groups(self):
+        self.assertEqual(bands("radii","radii-scatter2-4093",4093),"scatter2")
         for profile,band in (("front64","front"),("spread2","spread"),("all2","fixed"),("all3","fixed")):
             self.assertEqual(bands("rows23",f"rows23-{profile}-509",509),band)
         self.assertEqual(bands("rows23","tr-paint-rare-3840",3840),"prior")

@@ -13,6 +13,8 @@ from schedule import BASE, HEADER, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 FOCUS = {
+    "radii": ("code/zero code/step fit/code fit/step fit/zero vote/fit box/fit "
+              "fit/lut8 fit/lut4 fit/tight"),
     "rows23": ("raw24/direct-or-csr raw24/ell pred24/raw24 block4/raw24 split4/raw24 "
                "orbit19/raw24 block4/pred24 split4/pred24 orbit19/split4"),
     "paint": ("paint16/plus16 paint12/plus12 pocket/pick16 paint12/paint16 "
