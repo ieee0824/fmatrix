@@ -18,7 +18,7 @@ type idealCell struct {
 
 func idealCells(t *testing.T, b int) []idealCell {
 	var cells []idealCell
-	var id [5][5]int
+	var id [8][8]int
 	index := func(i, j int) int {
 		if i == 0 || j == 0 {
 			return -1
