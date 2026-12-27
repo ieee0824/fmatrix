@@ -76,6 +76,8 @@ import row_overlay
 import row_translate
 import row_priced
 import row_fence
+import row_paint
+import row_routes
 import row_partial
 import row_tail
 import row_compactcut
@@ -181,6 +183,8 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-translate": 214748422201, "row-translate-pack": 214748422601,
                        "row-priced": 214748423801, "row-priced-pack": 214748424201,
                        "row-fence": 214748426201, "row-fence-pack": 214748426601,
+                       "row-paint": 214748428601, "row-paint-pack": 214748429001,
+                       "row-routes": 214748427801, "row-routes-pack": 214748428201,
                        "row-partial": 214748427001, "row-partial-pack": 214748427401,
                        "row-recut": 214748411001, "row-recut-pack": 214748411401,
                        "row-coltree": 214748410001, "row-coltree-pack": 214748410401,
@@ -240,6 +244,8 @@ ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-
               "row-translate": row_translate, "row-translate-pack": row_translate.Pack(),
               "row-priced": row_priced, "row-priced-pack": row_priced.Pack(),
               "row-fence": row_fence, "row-fence-pack": row_fence.Pack(),
+              "row-paint": row_paint, "row-paint-pack": row_paint.Pack(),
+              "row-routes": row_routes, "row-routes-pack": row_routes.Pack(),
               "row-partial": row_partial, "row-partial-pack": row_partial.Pack(),
               "row-tail": row_tail, "row-tail-pack": row_tail.Pack(),
               "row-recut": row_recut, "row-recut-pack": row_recut.Pack(),
@@ -297,6 +303,8 @@ ROW_COHORT = {**dict.fromkeys(HOLDOUT, "all15"), "row-quartet": "all15",
               "row-translate": "all18", "row-translate-pack": "all18",
               "row-priced": "all15", "row-priced-pack": "all15",
               "row-fence": "all13", "row-fence-pack": "all13",
+              "row-paint": "all18", "row-paint-pack": "all18",
+              "row-routes": "all14", "row-routes-pack": "all14",
               "row-partial": "all15", "row-partial-pack": "all15",
               "row-tail": "all12", "row-tail-pack": "all12",
               "row-recut": "all16", "row-recut-pack": "all16",
@@ -411,6 +419,10 @@ def archive(mode, write=False):
         return row_priced.archive(write)
     if mode in ("row-fence", "row-fence-pack"):
         return row_fence.archive(write)
+    if mode in ("row-paint", "row-paint-pack"):
+        return row_paint.archive(write)
+    if mode in ("row-routes", "row-routes-pack"):
+        return row_routes.archive(write)
     if mode in ("row-partial", "row-partial-pack"):
         return row_partial.archive(write)
     if mode in ("row-colex", "row-colex-pack"):
@@ -684,6 +696,10 @@ def validate(job, rows, r, plans=None, mode="contest"):
             cap = row_priced.cap(row["method"], r)
         if mode == "row-fence-pack":
             cap = row_fence.cap(row["method"], r)
+        if mode == "row-paint-pack":
+            cap = row_paint.cap(row["method"], r)
+        if mode == "row-routes-pack":
+            cap = row_routes.cap(row["method"], r)
         if mode == "row-partial-pack":
             cap = row_partial.cap(row["method"], r)
         if mode == "row-colex-pack":

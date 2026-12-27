@@ -17,6 +17,8 @@ CONTROLS = {
     "translate": " ".join(STUDIES["translate"][0].CONTROLS),
     "priced": " ".join(STUDIES["priced"][0].CONTROLS),
     "fence": " ".join(STUDIES["fence"][0].CONTROLS),
+    "paint": " ".join(STUDIES["paint"][0].CONTROLS),
+    "routes": " ".join(STUDIES["routes"][0].CONTROLS),
     "partial": " ".join(STUDIES["partial"][0].CONTROLS),
     "colex": " ".join(STUDIES["colex"][0].CONTROLS),
     "mirror": " ".join(STUDIES["mirror"][0].CONTROLS),

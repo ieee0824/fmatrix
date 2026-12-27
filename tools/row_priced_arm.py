@@ -6,6 +6,7 @@ from row_order import output
 from row_states_arm import measure
 import row_priced
 import row_fence
+import row_routes
 from row_translate_arm import RUN as OLD
 
 SMOKE=("tr-alternating-47","tr-priced-mixed","tr-distant-1","tr-nearest-257")
@@ -37,10 +38,13 @@ def verify(family,jobs,counts):
 
 
 def main(args):
-    family={"priced":row_priced,"fence":row_fence}[args.study]
+    family={"priced":row_priced,"fence":row_fence,"routes":row_routes}[args.study]
     require(not args.smoke or not (args.check or args.offline),"smoke only uses guest")
     refs=family.archive(not args.offline)
-    jobs={n:(None,refs[n]) for n in (SMOKE if args.smoke else RUN)}
+    run=RUN
+    if args.study=="routes":
+        run+=("tr-extend-99","tr-rare-48","tr-front-127x8","tr-front-4093x128")
+    jobs={n:(None,refs[n]) for n in (SMOKE if args.smoke else run)}
     path=family.ROOT/"arm"/"counts.csv"
     if args.offline:
         saved=read(path)
@@ -57,7 +61,7 @@ def main(args):
 
 if __name__=="__main__":
     ap=ArgumentParser(description=__doc__)
-    ap.add_argument("--study",choices=("priced","fence"),default="priced")
+    ap.add_argument("--study",choices=("priced","fence","routes"),default="priced")
     ap.add_argument("--smoke",action="store_true")
     ap.add_argument("--offline",action="store_true")
     ap.add_argument("--check",action="store_true")

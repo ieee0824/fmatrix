@@ -27,6 +27,8 @@ import row_overlay
 import row_translate
 import row_priced
 import row_fence
+import row_paint
+import row_routes
 import row_partial
 import row_digits
 import row_axis
@@ -41,6 +43,8 @@ STUDIES = {
     "translate": (row_translate, row_translate.PRIMARY),
     "priced": (row_priced, row_priced.PRIMARY),
     "fence": (row_fence, row_fence.PRIMARY),
+    "paint": (row_paint, row_paint.PRIMARY),
+    "routes": (row_routes, row_routes.PRIMARY),
     "partial": (row_partial, row_partial.PRIMARY),
     "colex": (row_colex, row_colex.PRIMARY),
     "mirror": (row_mirror, row_mirror.PRIMARY),
@@ -87,6 +91,14 @@ STUDIES = {
 def strata(key, r):
     yield "all", "all"
     yield "rows", r["m"]
+    if key=="paint":
+        yield "family", r["suite"]
+        yield "source", r["source"]
+        yield "rows", r["m"]
+        yield "full-set", "yes" if int(r["distinct"])==3840 else "no"
+        yield "order", r["layout"]
+        yield "colors", "none" if not int(r["colored"]) else "all" if r["colored"]==r["m"] else "some"
+        return
     if key=="partial":
         yield "roster", r["suite"]
         yield "source", r["source"]
@@ -94,7 +106,11 @@ def strata(key, r):
         yield "members", "bank" if r["suite"]!="scale" else "new"
         yield "size", "small" if int(r["m"])<1024 else "medium" if int(r["m"])<8192 else "large"
         return
-    if key in ("translate","priced","fence"):
+    if key in ("translate","priced","fence","routes"):
+        if key=="routes":
+            for d in ("fence","front4","carry","both"):
+                yield d+"-path", r[d]["path"]
+            yield "bank", "old92" if r["suite"] != "route" else "extra"
         if key=="fence":
             yield "route", r["fence"]["path"]
         yield "roster", r["suite"]
