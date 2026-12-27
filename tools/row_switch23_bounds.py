@@ -79,7 +79,7 @@ def compare(bits,fee):
     for i,x in enumerate(path):
         switches += int(i>0 and x!=path[i-1])
         shorts += int(not bits[i] and x!=P)
-        if fee>=32:
+        if fee>=8:
             require(switches<=shorts,"prefix overrun")
     return path
 
@@ -103,7 +103,9 @@ def hard(scale,n):
 
 
 def check():
-    for fee in (1,2,4,8,10,14,16,18,24,32,128,512):
+    for fee in (1,2,3,4,5,6,7,8,9,10,14,16,18,24,32,128,512):
+        witness = compare([1,0,1],fee)
+        require(witness==([P,E,P] if fee<8 else [P,P,P]),"header threshold")
         total = 0
         for n in range(1,11):
             for bits in product((0,1),repeat=n):
@@ -114,7 +116,8 @@ def check():
             require(c==[min(16*z,2*fee),min(fee+2*z,2*fee),min(fee+2*z,2*fee),min(2*z,2*fee)],"bridge")
             require(c[0]+c[3]<=c[1]+c[2],"matrix")
         samples = sum(hard(fee//32,n) for n in range(1,6)) if fee>=32 else 0
-        yield dict(fee=fee,orders=total,bridges=fee+1,suffix_orders=samples)
+        yield dict(fee=fee,orders=total,bridges=fee+1,suffix_orders=samples,
+                   witness_101="".join("EPB"[j] for j in witness))
 
 
 if __name__=="__main__":
