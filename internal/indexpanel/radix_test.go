@@ -283,3 +283,51 @@ func TestRadixOracle(t *testing.T) {
 	}
 	t.Log("verified independent radix profiles", len(rows)-1)
 }
+
+// PROJECT section 7: both two-axis splits spend one fewer repair by storing
+// a large irregular function. Allowing a third digit wins overall.
+func TestRadixProjectedCounterexample(t *testing.T) {
+	const prime, half = 13, 6
+	const m = prime * prime * prime
+	x := make([]int8, m)
+	for i := range m {
+		u, v, w := i/(prime*prime), i/prime%prime, i%prime
+		if v < half || v == half && (u == 0 && w <= half || w == 0 && u <= half) {
+			x[i] = 1
+		}
+	}
+	a, err := PackAxis(x, m, 1, AxisMin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Bytes() != 301 || a.Corrections() != 12 || 4*a.WorkLen4() != 1456 {
+		t.Fatal("two-axis irregularity", a.Bytes(), a.Corrections(), 4*a.WorkLen4())
+	}
+	// The paper omits the four common bytes. In the joint format,
+	// storing a two-stage predictor adds two radix fields to AxisPlan.
+	g := newRadixGraph(m, 1, 3)
+	g.prices(x)
+	for id := g.nodes[0].start; id < g.nodes[0].stop; id++ {
+		v := g.nodes[g.edges[id].to]
+		second := v.stop - 1
+		if g.nodes[g.edges[second].to].at != m {
+			t.Fatal("missing last stage")
+		}
+		c := radixChoice{q: v.at, n: 2, edges: [16]int{id, second}, cost: radixBill{1761, 12}}
+		z := &RadixPlan{m: m, k: 1, data: g.encode(x, c, RadixMin)}
+		radixAudit(t, z, x)
+		if z.Bytes() != 305 || 4*z.WorkLen4() != 1456 {
+			t.Fatal("projected bytes", v.at, z.Bytes())
+		}
+	}
+	p, err := PackRadix(x, m, 1, RadixMin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stages, repairs := p.Profile()
+	if p.Bytes() != 94 || 4*p.WorkLen4() != 1456 || stages != 3 || repairs != 13 {
+		t.Fatal("joint choice", p.Bytes(), stages, repairs)
+	}
+	radixAudit(t, p, x)
+	expectColumnProduct(t, p, m, 1, p.data, x)
+}
