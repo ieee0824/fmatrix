@@ -27,6 +27,33 @@ def windows(q,d,p):
             yield z-d+min(j,d//p),z,w,i
 
 
+def upper_hall(jobs):
+    """Check all internal cuts. The jobs are sorted by right endpoint."""
+    if not jobs:
+        return True
+    index = {x:j for j,x in enumerate(sorted({a for a,_,_,_ in jobs}))}
+    n = 1<<(len(index)-1).bit_length()
+    weight = [0]*(2*n)
+    peak = [None]*(2*n)
+    for a,b,w,_ in jobs:
+        j = n+index[a]
+        weight[j] += w
+        peak[j] = a+weight[j]
+        while j>1:
+            j //= 2
+            left,right = 2*j,2*j+1
+            weight[j] = weight[left]+weight[right]
+            if peak[left] is None:
+                peak[j] = peak[right]
+            elif peak[right] is None:
+                peak[j] = peak[left]
+            else:
+                peak[j] = max(peak[left]+weight[right],peak[right])
+        if peak[1]>b:
+            return False
+    return True
+
+
 def span(q,d,p):
     """Return (words,pitch,left tail,right tail), or None. No iteration over slots."""
     h = len(q)//2
@@ -36,13 +63,8 @@ def span(q,d,p):
         return None
     # The original intervals must satisfy all interval Hall inequalities.
     jobs.sort(key=lambda edge:edge[1])
-    for left in {r[0] for r in jobs}:
-        demand = 0
-        for a,b,w,_ in jobs:
-            if a>=left:
-                demand += w
-                if demand>b-left:
-                    return None
+    if not upper_hall(jobs):
+        return None
     # Dropping the left and/or right boundary of a cut gives the other
     # three families after intersecting the original windows with the span.
     low = high = count = 0
