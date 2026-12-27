@@ -1,0 +1,6 @@
+count bound 32 488960000 601080390 2532
+count bound 36 3726352000 7307872110 5822
+count bound 40 54760000000 62852101650 11928
+local cheaper choices excluded 18671
+width and sign choices 872
+OK

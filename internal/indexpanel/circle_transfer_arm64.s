@@ -1,0 +1,233 @@
+//go:build !armprobe && !purego
+
+#include "textflag.h"
+
+// All variants feed R8..R15 in reference order. Preserve the exact
+// same reduction tree, table layout and output stream as circleTenRows.
+#define SUM \
+	FMOVD (R4)(R8<<3),F0; FMOVD (R4)(R9<<3),F1; \
+	FMOVD (R4)(R10<<3),F2; FMOVD (R4)(R11<<3),F3; \
+	FMOVD (R4)(R12<<3),F4; FMOVD (R4)(R13<<3),F5; \
+	FMOVD (R4)(R14<<3),F6; FMOVD (R4)(R15<<3),F7; \
+	VADD V1.H4,V0.H4,V0.H4; VADD V3.H4,V2.H4,V2.H4; \
+	VADD V5.H4,V4.H4,V4.H4; VADD V7.H4,V6.H4,V6.H4; \
+	VADD V2.H4,V0.H4,V0.H4; VADD V6.H4,V4.H4,V4.H4; \
+	WORD $0x0e640000; VST1.P [V0.S4],16(R0); SUBS $1,R5
+
+#define WIDE \
+	VUSHR $4,V8.B8,V11.B8; VZIP1 V11.B8,V8.B8,V8.B8; VAND V21.B8,V8.B8,V8.B8; \
+	VCMTST V20.B8,V10.B8,V10.B8; VSHL $1,V8.B8,V8.B8; VSUB V10.B8,V8.B8,V8.B8; \
+	VZIP1 V8.B16,V9.B16,V12.B16; VMOV V12.D[0],R6; VMOV V12.D[1],R7; \
+	AND $65535,R6,R8; UBFX $16,R6,$16,R9; UBFX $32,R6,$16,R10; LSR $48,R6,R11; \
+	AND $65535,R7,R12; UBFX $16,R7,$16,R13; UBFX $32,R7,$16,R14; LSR $48,R7,R15
+
+TEXT ·circleTransferRows(SB),NOSPLIT,$0-56
+	MOVD dst+0(FP), R0
+	MOVD low+8(FP), R1
+	MOVD tags+16(FP), R2
+	MOVD high+24(FP), R3
+	MOVD table+32(FP), R4
+	MOVD rows+40(FP), R5
+	MOVD path+48(FP),R6
+	CMP $3,R6
+	BEQ integer
+	MOVD $0x8040201008040201,R7
+	VMOV R7,V20.D[0]
+	VMOVI $15,V21.B8
+	CMP $2,R6
+	BEQ vector
+wide:
+	MOVHU.P 2(R2),R6
+	MOVD.P 8(R1),R7
+	LSR $7,R6,R8
+	FMOVS (R3)(R8<<2),F8
+	AND $255,R7,R9
+	UBFX $8,R7,$8,R10
+	CMP R10,R9
+	CSET HI,R11
+	BFI $7,R11,$1,R6
+	VMOV R7,V9.D[0]
+	VDUP R6,V10.B8
+	WIDE
+	SUM
+	BNE wide
+	RET
+vector:
+	MOVHU.P 2(R2),R6
+	FMOVD.P 8(R1),F9
+	LSR $7,R6,R8
+	FMOVS (R3)(R8<<2),F8
+	VDUP R6,V10.B8
+	// Compare u0 and u1. Only the first lane is used. Rotate it to
+	// lane 7 and get the other seven mask bytes from the tag.
+	VEXT $1,V9.B8,V9.B8,V11.B8
+	VCMHI V11.B8,V9.B8,V12.B8
+	VEXT $1,V12.B8,V10.B8,V10.B8
+	WIDE
+	SUM
+	BNE vector
+	RET
+integer:
+	MOVD $0x0102040810204080,R16
+digits:
+	MOVHU.P 2(R2),R6
+	MOVD.P 8(R1),R7
+	LSR $7,R6,R8
+	MOVWU (R3)(R8<<2),R8
+	// Each of seven copies occupies seven bits and cannot overlap.
+	// The comparison supplies the final byte's high bit.
+	AND $127,R6
+	MUL R16,R6
+	AND $255,R7,R9
+	UBFX $8,R7,$8,R10
+	CMP R10,R9
+	CSET HI,R11
+	ORR R11<<63,R6
+	AND $0x8080808080808080,R6
+	// Spread the eight packed nibbles into eight bytes.
+	ORR R8<<16,R8
+	AND $0x0000ffff0000ffff,R8
+	ORR R8<<8,R8
+	AND $0x00ff00ff00ff00ff,R8
+	ORR R8<<4,R8
+	AND $0x0f0f0f0f0f0f0f0f,R8
+	LSR $7,R6
+	ORR R8<<1,R6
+	// Combine alternating digits into independent 16-bit lanes.
+	AND $0x00ff00ff00ff00ff,R6,R9
+	AND $0xff00ff00ff00ff00,R6
+	AND $0x00ff00ff00ff00ff,R7,R8
+	AND $0xff00ff00ff00ff00,R7
+	ORR R7>>8,R6
+	ORR R9<<8,R8,R7
+	AND $65535,R7,R8
+	AND $65535,R6,R9
+	UBFX $16,R7,$16,R10
+	UBFX $16,R6,$16,R11
+	UBFX $32,R7,$16,R12
+	UBFX $32,R6,$16,R13
+	LSR $48,R7,R14
+	LSR $48,R6,R15
+	SUM
+	BNE digits
+	RET
+
+// Decode 16 ranks at once. Each half of V22 selects seven copies of
+// one tag byte and one comparison byte across the V10/V11 table.
+#define TWOROW \
+	MOVWU.P 4(R2),R6; VLD1.P 16(R1),[V9.B16]; \
+	UBFX $7,R6,$9,R8; LSR $23,R6,R9; \
+	FMOVS (R3)(R8<<2),F8; FMOVS (R3)(R9<<2),F13; \
+	VMOV R6,V10.S[0]; VEXT $1,V9.B16,V9.B16,V11.B16; \
+	VCMHI V11.B16,V9.B16,V11.B16; \
+	VTBL V22.B16,[V10.B16,V11.B16],V10.B16; \
+	VZIP1 V13.S2,V8.S2,V8.S2; VUSHR $4,V8.B8,V11.B8; \
+	VZIP1 V11.B16,V8.B16,V8.B16; VAND V21.B16,V8.B16,V8.B16; \
+	VCMTST V20.B16,V10.B16,V10.B16; VSHL $1,V8.B16,V8.B16; \
+	VSUB V10.B16,V8.B16,V8.B16; \
+	VZIP1 V8.B16,V9.B16,V12.B16; VZIP2 V8.B16,V9.B16,V13.B16
+#define FIRSTFOUR \
+	AND $65535,R6,R8; UBFX $16,R6,$16,R9; UBFX $32,R6,$16,R10; LSR $48,R6,R11; \
+	FMOVD (R4)(R8<<3),F0; FMOVD (R4)(R9<<3),F1; \
+	FMOVD (R4)(R10<<3),F2; FMOVD (R4)(R11<<3),F3
+#define LASTFOUR \
+	AND $65535,R7,R12; UBFX $16,R7,$16,R13; UBFX $32,R7,$16,R14; LSR $48,R7,R15; \
+	FMOVD (R4)(R12<<3),F4; FMOVD (R4)(R13<<3),F5; \
+	FMOVD (R4)(R14<<3),F6; FMOVD (R4)(R15<<3),F7
+#define LOWSUM \
+	VADD V1.H4,V0.H4,V0.H4; VADD V3.H4,V2.H4,V2.H4; VADD V2.H4,V0.H4,V0.H4
+#define HIGHSUM \
+	VADD V5.H4,V4.H4,V4.H4; VADD V7.H4,V6.H4,V6.H4; VADD V6.H4,V4.H4,V4.H4
+#define STORE \
+	WORD $0x0e640000; VST1.P [V0.S4],16(R0)
+
+TEXT ·circleDualRows(SB),NOSPLIT,$0-56
+	MOVD dst+0(FP),R0
+	MOVD low+8(FP),R1
+	MOVD tags+16(FP),R2
+	MOVD high+24(FP),R3
+	MOVD table+32(FP),R4
+	MOVD rows+40(FP),R5
+	MOVD path+48(FP),R6
+	MOVD $0x8040201008040201,R7
+	VDUP R7,V20.D2
+	VMOVI $15,V21.B16
+	MOVD $0x1000000000000000,R7
+	VMOV R7,V22.D[0]
+	MOVD $0x1802020202020202,R7
+	VMOV R7,V22.D[1]
+	CMP $2,R5
+	BLT tail
+	CMP $5,R6
+	BEQ interleaved
+serial:
+	TWOROW
+	VMOV V12.D[0],R6
+	VMOV V12.D[1],R7
+	FIRSTFOUR
+	LASTFOUR
+	LOWSUM
+	HIGHSUM
+	STORE
+	VMOV V13.D[0],R6
+	VMOV V13.D[1],R7
+	FIRSTFOUR
+	LASTFOUR
+	LOWSUM
+	HIGHSUM
+	STORE
+	SUB $2,R5
+	CMP $2,R5
+	BGE serial
+	B tail
+interleaved:
+	TWOROW
+	VMOV V12.D[0],R6
+	VMOV V12.D[1],R7
+	VMOV V13.D[0],R16
+	VMOV V13.D[1],R17
+	FIRSTFOUR
+	LASTFOUR
+	AND $65535,R16,R8
+	UBFX $16,R16,$16,R9
+	UBFX $32,R16,$16,R10
+	LSR $48,R16,R11
+	FMOVD (R4)(R8<<3),F12
+	FMOVD (R4)(R9<<3),F13
+	FMOVD (R4)(R10<<3),F14
+	FMOVD (R4)(R11<<3),F15
+	LOWSUM
+	AND $65535,R17,R12
+	UBFX $16,R17,$16,R13
+	UBFX $32,R17,$16,R14
+	LSR $48,R17,R15
+	FMOVD (R4)(R12<<3),F16
+	FMOVD (R4)(R13<<3),F17
+	FMOVD (R4)(R14<<3),F18
+	FMOVD (R4)(R15<<3),F19
+	HIGHSUM
+	STORE
+	VADD V13.H4,V12.H4,V0.H4
+	VADD V15.H4,V14.H4,V2.H4
+	VADD V17.H4,V16.H4,V4.H4
+	VADD V19.H4,V18.H4,V6.H4
+	VADD V2.H4,V0.H4,V0.H4
+	VADD V6.H4,V4.H4,V4.H4
+	STORE
+	SUB $2,R5
+	CMP $2,R5
+	BGE interleaved
+tail:
+	CBZ R5,done
+	MOVHU (R2),R6
+	FMOVD (R1),F9
+	LSR $7,R6,R8
+	FMOVS (R3)(R8<<2),F8
+	VDUP R6,V10.B8
+	VEXT $1,V9.B8,V9.B8,V11.B8
+	VCMHI V11.B8,V9.B8,V12.B8
+	VEXT $1,V12.B8,V10.B8,V10.B8
+	WIDE
+	SUM
+done:
+	RET

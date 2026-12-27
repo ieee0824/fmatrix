@@ -25,11 +25,17 @@ def shape(method, specs):
     return tuple(int(r[k]) for k in ("LeftB", "WorkB", "Added", "Panels", "Steps"))
 
 
-def evaluate(out, markers, jobs, reverse, *, names=NAMES, layout=shape, fixtures=compact.FIXTURES):
+def evaluate(out, markers, jobs, reverse, *, names=NAMES, layout=shape, fixtures=compact.FIXTURES,
+             variant=None, lines=None, every_access=False, static_left=0):
+    # Shared read-only decoder bytes count toward the reported plan
+    # footprint but never come from the guest's allocation arena.
+    require(static_left == 0 or (static_left > 0 and len(names) == 1), "shared decoder")
     body = bytearray(32)
     for key, items in jobs.items():
         data = bytearray((fixtures/(key+".pmm1")).read_bytes()[32:])
         struct.pack_into("<I", data, 24, int(items[1]["degree"]))
+        if variant is not None:
+            struct.pack_into("<I", data, 28, variant)
         body.extend(data)
     require(len(body) <= 96 << 20, "ARM input capacity")
     struct.pack_into("<4I", body, 0, 0x31584449, len(body), len(jobs), reverse)
@@ -45,7 +51,7 @@ def evaluate(out, markers, jobs, reverse, *, names=NAMES, layout=shape, fixtures
             for idx, method in enumerate(names):
                 got, allocated, added, panels, steps = words(5)
                 left, work, a, p, s = layout(method, items)
-                require(idx == got and (a, p, s) == (added, panels, steps) and allocated >= left, key+": setup")
+                require(idx == got and (a, p, s) == (added, panels, steps) and allocated+static_left >= left, key+": setup")
                 measured[key, "setup", method] = dict(labels, phase="setup", method=method, left_B=left,
                                                    work_B=work, allocated_B=allocated)
             for method in names[::direction]:
@@ -57,7 +63,10 @@ def evaluate(out, markers, jobs, reverse, *, names=NAMES, layout=shape, fixtures
                 measured[key, "full", method] = dict(labels, phase="full", method=method, left_B=left,
                                                     work_B=work, allocated_B=0)
     mode = "reverse" if reverse else "forward"
-    counts = probe.boot(out, markers, mode, path, receive, timeout=900, shift=1 if reverse else 3, detail=True)
+    if variant is not None:
+        mode += "-"+str(variant)
+    counts = probe.boot(out, markers, mode, path, receive, timeout=900, shift=1 if reverse else 3,
+                        detail=True, lines=lines, every_access=every_access)
     for r, stats in zip(measured.values(), counts[3:], strict=True):
         r.update(stats)
     print(mode, len(measured)//2, "plans and products checked", flush=True)

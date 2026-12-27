@@ -1,0 +1,113 @@
+//go:build !armprobe && !purego
+
+#include "textflag.h"
+
+// Consecutive 128-entry diagonals. The copied prefix lets each stream
+// advance without a wrap check. The last band uses only even starts.
+#define BAND \
+	VLD1.P 16(R3), [V0.B16]; VLD1.P 16(R4), [V1.B16]; \
+	WORD $0x0e200022; WORD $0x4e200023; \
+	VST1.P [V2.H8,V3.H8], 32(R0)
+TEXT ·circleFill(SB),NOSPLIT,$0-16
+	MOVD out+0(FP), R0
+	MOVD ext+8(FP), R1
+	MOVD R1, R2
+	MOVD $56, R5
+band:
+	ADD $4, R2
+	MOVD R1, R3
+	MOVD R2, R4
+	MOVD $8, R6
+sixteen:
+	BAND
+	BAND
+	BAND
+	BAND
+	SUBS $1, R6
+	BNE sixteen
+	SUBS $1, R5
+	BNE band
+	ADD $4, R2
+	MOVD $16, R6
+even:
+	VLD2.P 32(R1), [V0.S4,V1.S4]
+	VLD2.P 32(R2), [V4.S4,V5.S4]
+	WORD $0x0e200082 // SADDL V2.8H,V4.8B,V0.8B
+	WORD $0x4e200083 // SADDL2 V3.8H,V4.16B,V0.16B
+	VST1.P [V2.H8,V3.H8], 32(R0)
+	SUBS $1, R6
+	BNE even
+	RET
+
+TEXT ·circlePack(SB),NOSPLIT,$0-33
+	MOVD dst+0(FP), R0
+	MOVD cols+8(FP), R1
+	MOVD control+16(FP), R2
+	MOVD rows+24(FP), R3
+	VLD1.P 64(R2), [V16.B16,V17.B16,V18.B16,V19.B16]
+	MOVD $127,R4
+	VDUP R4,V20.H8
+	MOVD $57,R4
+	VDUP R4,V21.H8
+	MOVD $1,R4
+	VDUP R4,V22.H8
+	MOVD $64,R4
+	VDUP R4,V23.H8
+	VMOVI $128,V28.B16
+	VEOR V29.B16,V29.B16,V29.B16
+pack:
+	VLD1.P 16(R1),[V0.B16]
+	VEXT $1,V28.B16,V0.B16,V1.B16
+	VCMHS V1.B16,V0.B16,V2.B16
+	VORR V2.B16,V29.B16,V29.B16
+	// Rotate every position by one for the alternative matching.
+	VEXT $1,V0.B16,V0.B16,V1.B16
+	VSUB V0.H8,V1.H8,V2.H8
+	VAND V20.B16,V2.B16,V2.B16
+	// Penalize an odd start at distance 57. In that case the sum
+	// is at least 64, so rotation is always legal.
+	VCMEQ V21.H8,V2.H8,V3.H8
+	VAND V0.B16,V3.B16,V3.B16
+	VAND V22.B16,V3.B16,V3.B16
+	VADD V2.H8,V3.H8,V3.H8
+	VADDV V3.H8,V3
+	VDUP V3.H[0],V3.H8
+	VCMHI V23.H8,V3.H8,V3.H8
+	VBSL V0.B16,V1.B16,V3.B16
+	// x,y are now consecutive bytes in the selected orientation.
+	VUSHR $8,V3.H8,V4.H8
+	VAND V20.B16,V3.B16,V3.B16
+	VSUB V3.H8,V4.H8,V5.H8
+	VAND V20.B16,V5.B16,V5.B16
+	VSHL $3,V5.H8,V6.H8
+	VORR V16.B16,V6.B16,V6.B16
+	WORD $0x6e71a8c7 // UMINV H7,V6.8H
+	WORD $0x6e70a8c8 // UMAXV H8,V6.8H
+	VCMEQ V21.H8,V5.H8,V9.H8
+	VUSHR $1,V3.H8,V10.H8
+	VBSL V3.B16,V10.B16,V9.B16
+	VSUB V22.H8,V5.H8,V5.H8
+	VSHL $7,V5.H8,V5.H8
+	VORR V9.B16,V5.B16,V13.B16
+	VMOV V7.H[0],R4
+	VMOV V8.H[0],R5
+	AND $7,R4
+	AND $7,R5
+	ORR R4<<3,R5
+	ADD R5<<4,R2,R6
+	VLD1 (R6),[V14.B16]
+	VTBL V14.B16,[V13.B16],V15.B16
+	VUSHL V17.S4,V15.S4,V2.S4
+	VBIT V18.B16,V2.B16,V15.B16
+	VTBL V19.B16,[V15.B16],V14.B16
+	FMOVD.P F14,8(R0)
+	VMOV V14.S[2],R4
+	MOVW.P R4,4(R0)
+	SUBS $1,R3
+	BNE pack
+	VADDV V29.B16,V29
+	VMOV V29.B[0],R4
+	CMP $0,R4
+	CSET EQ,R4
+	MOVB R4,ok+32(FP)
+	RET

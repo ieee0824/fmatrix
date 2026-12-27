@@ -1,0 +1,2 @@
+study,batches,first_start,last_start,cpu_outside_5,thread_outside_5,probe_over_110,any_flag
+row-lookup-series,1920,2026-12-26T10:01:53.06393Z,2026-12-26T10:02:14.88877Z,6,6,20,24

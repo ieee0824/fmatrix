@@ -1,0 +1,4 @@
+rank 206163737 blocks 21 tables 7901 local entries [37941, 1898, 3958] round trips 714
+bounds D 15 [273, 91, 28, 6, 1] 399 A 24 carry 67 product bits 20
+bounds D 16 [364, 112, 32, 6, 1] 515 A 23 carry 61 product bits 20
+OK

@@ -1,0 +1,13 @@
+suite,case,method,reference,decision,speed1,speed2,minimum,maximum,passed1,passed2,windows1,windows2,decision1,decision2
+random,random-4096,direct16-24,dense-24,unresolved,0.97031220,0.97829470,0.97031220,0.97829470,19,20,4,4,inconclusive,inconclusive
+random,random-65536,direct16-24,dense-24,unresolved,0.97079636,0.96920241,0.96920241,0.97079636,19,21,4,4,inconclusive,inconclusive
+random,random-4096,quota6-24,dense-24,unresolved,0.96976429,0.96727629,0.96727629,0.96976429,21,19,4,4,inconclusive,inconclusive
+random,random-65536,quota6-24,dense-24,slower,0.93833092,0.93731384,0.93731384,0.93833092,18,17,4,4,slower,slower
+random,random-4096,quota6-24,direct16-24,unresolved,0.99923448,0.99792456,0.99792456,0.99923448,17,19,4,4,inconclusive,inconclusive
+random,random-65536,quota6-24,direct16-24,unresolved,0.96385858,0.96941015,0.96385858,0.96941015,16,19,4,4,inconclusive,inconclusive
+random,random-4096,vector6-24,dense-24,faster,1.71604415,1.70939756,1.70939756,1.71604415,21,20,4,4,faster,faster
+random,random-65536,vector6-24,dense-24,faster,1.74254106,1.75660817,1.74254106,1.75660817,17,17,4,4,faster,faster
+random,random-4096,vector6-24,direct16-24,faster,1.76503806,1.75849168,1.75849168,1.76503806,18,21,4,4,faster,faster
+random,random-65536,vector6-24,direct16-24,faster,1.80799739,1.80824679,1.80799739,1.80824679,16,18,4,4,faster,faster
+random,random-4096,vector6-24,quota6-24,faster,1.77440466,1.76147340,1.76147340,1.77440466,19,20,4,4,faster,faster
+random,random-65536,vector6-24,quota6-24,unresolved,1.85522963,1.87011599,1.85522963,1.87011599,16,14,4,3,faster,insufficient

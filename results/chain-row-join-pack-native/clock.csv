@@ -1,0 +1,2 @@
+study,batches,first_start,last_start,cpu_outside_5,thread_outside_5,probe_over_110,any_flag
+row-join-pack,21888,2026-12-26T18:59:29.001705Z,2026-12-26T19:05:32.01154Z,4,6,228,233

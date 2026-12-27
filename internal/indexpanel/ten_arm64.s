@@ -1,0 +1,86 @@
+//go:build !purego && !armprobe
+
+#include "textflag.h"
+
+// The first 19 bits are a 9-bit block number and 10-bit remainder.
+// The low four nibbles and the singleton rank use an independent chain.
+TEXT ·tenRows(SB),NOSPLIT,$0-80
+	MOVD dst+0(FP), R0
+	MOVD b+8(FP), R1
+	MOVD codes+16(FP), R2
+	MOVD table+24(FP), R3
+	MOVD rows+32(FP), R17
+	MOVD lo+40(FP), R19
+	MOVD meta+48(FP), R20
+	MOVD left+56(FP), R21
+	MOVD right+64(FP), R22
+	MOVD upper+72(FP), R23
+row:
+	LDPW.P 8(R2), (R4,R5)
+	UBFX $10,R4,$9,R7
+	MOVHU (R20)(R7<<1),R7
+	LSRW $24,R5,R6
+	LSRW $31,R4,R8
+	ORRW R8<<8,R6
+	MOVWU (R23)(R6<<2),R6
+	MOVHU.P 2(R19),R16
+	UBFX $5,R7,$4,R8
+	LSRW $9,R7,R9
+	AND $1023,R4,R10
+	ORRW R9<<10,R10
+	LSRW R8,R10,R11
+	LSLW R8,R11,R12
+	EORW R12,R10
+	MOVHU (R21)(R10<<1),R10
+	MOVHU (R22)(R11<<1),R11
+	AND $31,R7
+	UBFX $6,R5,$6,R8
+	ORRW R7<<6,R8
+	FMOVD (R3)(R8<<3),F3
+	UBFX $19,R4,$6,R7
+	UBFX $25,R4,$6,R8
+	AND $63,R5,R9
+	AND $15,R10,R12
+	ORRW R12<<6,R7
+	UBFX $4,R10,$4,R12
+	ORRW R12<<6,R8
+	LSRW $8,R10
+	ORRW R10<<6,R9
+	FMOVD (R3)(R7<<3),F0
+	FMOVD (R3)(R8<<3),F1
+	FMOVD (R3)(R9<<3),F2
+	UBFX $12,R5,$6,R7
+	UBFX $18,R5,$6,R8
+	AND $31,R11,R12
+	ORRW R12<<6,R7
+	LSRW $5,R11
+	ORRW R11<<6,R8
+	FMOVD (R3)(R7<<3),F4
+	FMOVD (R3)(R8<<3),F5
+	ORRW R16<<8, R16
+	ANDW $0x00ff00ff, R16
+	ORRW R16<<4, R16
+	ANDW $0x0f0f0f0f, R16
+	ORRW R16,R6
+	AND $255,R6,R13
+	UBFX $8,R6,$8,R14
+	UBFX $16,R6,$8,R15
+	LSRW $24,R6,R16
+	FMOVS (R1)(R13<<2), F6
+	FMOVS (R1)(R14<<2), F7
+	FMOVS (R1)(R15<<2), F8
+	FMOVS (R1)(R16<<2), F9
+	WORD $0x0e261000 // SADDW V0.8H,V0.8H,V6.8B
+	WORD $0x0e271021
+	WORD $0x0e281042
+	WORD $0x0e291063
+	VADD V1.H4, V0.H4, V0.H4
+	VADD V3.H4, V2.H4, V2.H4
+	VADD V5.H4, V4.H4, V4.H4
+	VADD V2.H4, V0.H4, V0.H4
+	VADD V4.H4, V0.H4, V0.H4
+	VSXTL V0.H4, V0.S4
+	VST1.P [V0.S4], 16(R0)
+	SUBS $1, R17
+	BNE row
+	RET

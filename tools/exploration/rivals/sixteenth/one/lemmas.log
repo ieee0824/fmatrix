@@ -1,0 +1,8 @@
+n 1 component_profiles 2 forest_profiles 2 OK
+n 2 component_profiles 4 forest_profiles 7 OK
+n 3 component_profiles 14 forest_profiles 26 OK
+n 4 component_profiles 51 forest_profiles 104 OK
+n 5 component_profiles 202 forest_profiles 436 OK
+n 6 component_profiles 823 forest_profiles 1887 OK
+n 7 component_profiles 3468 forest_profiles 8230 OK
+n 8 component_profiles 14319 forest_profiles 35589 OK

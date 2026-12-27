@@ -1,0 +1,6 @@
+supports 206163737 local products 274169520 306740520
+mixed 29 local 4944 55455 stores (16, 4944, 6369) sum 11329 product 503813376 margin 33057536
+arithmetic samples 576
+mixed 30 local 4944 55455 stores (201, 2758, 1932) sum 4891 product 1071019656 margin 2722168
+arithmetic samples 576
+OK

@@ -1,0 +1,11 @@
+source,n,chords,cases,equal,hall,feasible
+labelled,1,0,8,3,3,3
+labelled,2,0,145,34,42,42
+labelled,3,0,4886,702,1182,1182
+labelled,3,1,1000,343,504,631
+labelled,4,0,259003,23006,53390,53390
+labelled,4,1,170000,34839,65616,86529
+random,0,0,200,14,50,52
+random,0,1,200,12,70,81
+random,0,2,200,42,101,122
+random,0,3,200,46,115,144

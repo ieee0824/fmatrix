@@ -1,0 +1,7 @@
+suite,case,method,reference,decision,speed1,speed2,minimum,maximum,passed1,passed2,windows1,windows2,decision1,decision2
+random,random-4096,setup-circle10,setup-ten,slower,0.21729123,0.21826908,0.21729123,0.21826908,24,23,4,4,slower,slower
+random,random-65536,setup-circle10,setup-ten,slower,0.20936784,0.20802954,0.20802954,0.20936784,21,24,4,4,slower,slower
+random,random-4096,setup-circle10,setup-circle,slower,0.03007043,0.03019053,0.03007043,0.03019053,24,24,4,4,slower,slower
+random,random-65536,setup-circle10,setup-circle,slower,0.02857308,0.02741255,0.02741255,0.02857308,23,24,4,4,slower,slower
+random,random-4096,setup-circle10,setup-circle-go,slower,0.38295513,0.38695791,0.38295513,0.38695791,24,24,4,4,slower,slower
+random,random-65536,setup-circle10,setup-circle-go,slower,0.37928511,0.37672247,0.37672247,0.37928511,22,24,4,4,slower,slower

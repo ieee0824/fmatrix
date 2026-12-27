@@ -1,0 +1,5 @@
+r,n,limit,uncolored,starts,bfs,classes,steps,cycle
+3,9,4,240,20160,376,2,4,B.B.RB..RB.B..RB..
+3,9,4,240,20160,376,2,4,RB.B..RB.B..RB.B..
+4,12,6,5026,2487870,30610,1,6,RB.B..RB.B..RB.B..RB.B..
+5,15,8,110381,331474143,1986371,1,8,RB.B..RB.B..RB.B..RB.B..RB.B..

@@ -1,0 +1,46 @@
+# 初代 Raspberry Pi Zero の RAM 上で Go の積を測る
+
+[実験の事前計画](../../experiments/2026-12-27-zero-ram.md)と[集計結果](../../results/zero-ram/paint/)を参照。一般の Raspberry Pi 向けインストーラではない。Pi-LLM の開発用カーネル `sara-dev1` が稼働中で、特定の SFM2 モデルを既に読み込み済みの機体に限る。カーネルを RAM で切り替え、同じモデルを保つ。SD のファイルを操作するコマンドはない。モデルを行列積の入力に使うこともない。
+
+## 結果を手元で再集計する
+
+Python 3.11 以降。リポジトリのルートで次を実行する。ボード、モデル、生成済みのバイナリはいずれも不要。
+
+~~~sh
+python3 -B -m unittest discover -s tools/zeroprobe
+python3 -B tools/zeroprobe/analyze.py paint --check
+~~~
+
+`analyze.py` は [元のARM計数](../../results/row-order/paint/arm/counts.csv)とGo側の方式名を突き合わせ、系列番号に対応する実行順を復元する。重複、欠落、配列サイズの変更、起動イメージの混在を拒否する。時刻とボードID、結果の完全性については保存された記録を信頼する。元の計算を独立に再実行する試験は次節を参照。
+
+## 実験用イメージを組み立てる
+
+Go 1.27.5、Clang と LLVM の objcopy、LLD、QEMU の `raspi0` が必要。Go の起動処理を省くため、実験用ゲストは通常のOS用プログラムとして実行できない。`tools/armprobe` と同じ版の Go でメモリ確保を固定領域内の前進だけに置き換え、標準ライブラリ本体は変更しない。Go の実装が異なるときは作成を中止する。
+
+以下のローカル資材が必要で、生成物と一緒に Git から除外した。
+
+* `../pi-llm` の `link.ld` と `build/sarashina/dev-cold` の `start.o`、`cache.o`、`hal.o`、`target/armv6-none-eabihf/release/libsarashina_zero.a`、`boot/kernel.img`。QEMU が起動を再現するための `build/sarashina/dev/boot/MODEL.SFM`。開発用カーネルのダイジェストは `build/zeroprobe/image.json` に残る。
+* `build/row-groups-inputs/*.pmm1`。`row_paint_arm.py`、`row_colex_arm.py`、`row_priced_arm.py --study routes`、`row_biaxis_arm.py` の各計数実験で使った左、右、全出力の正解をまとめたデータ。実行時に1入力だけを計算用領域に置く。
+
+~~~sh
+python3 -B tools/zeroprobe/build_probe.py
+python3 -B tools/zeroprobe/run.py --direct --smoke
+python3 -B tools/zeroprobe/run.py --smoke
+python3 -B tools/zeroprobe/run.py --family paint
+~~~
+
+`--direct` でゲストに直接入る。通常の実行は元の開発用カーネルから始める。QEMUではUART、実機ではUSB CDCを使う。古いカーネルの開発用プロトコルで32 KiB以内の断片ごとにCRCを確認し、全体のCRCが一致してモデルの転送を求められなかった場合だけ実行する。QEMUは破損フレーム、登録外の要求、回数の異常、異なる復帰先、PMUの誤使用を拒否する試験も行う。
+
+全件実行と復帰に成功するとイメージと登録入力のSHA-256、検証した件数を `replay-*.json` に残す。この記録を確認してから `--hardware --family paint` を同じプログラムに渡すと実機で2系列を測る。既存の記録は上書きしない。`--replicate` は追加2系列用。実験の間は Pi-LLM と同じ排他ロックを取る。`--hardware --restore` は同一のモニターを識別できた場合だけローカルに保存していた復帰先へ戻す。転送を再開したり別のイメージを送ったりしない。通信不能なら電源再投入でSDの元の起動先に戻る。
+
+## 測っている区間
+
+1. 登録済みの入力とCRCが一致することを確認する。Go の作業領域の上限はモデル領域より手前に固定した。
+2. 左行列の変換を1回測る。左の保持量、一時作業域、準備時のアリーナ増分を検査する。
+3. 全出力に正解のビット反転を書き、1回暖機して全要素を照合する。もう一度反転して、出力を書かない実装を検出できるようにする。
+4. 同じ右辺で積を所定回数繰り返す。毎回の右表生成と出力書込みも含める。コールと振り分けを含む区間全体を機体のタイマで測り、回数で割る。PMUはその外側でタイマ読出しも含めて測る。USBを処理するポーリングはこの間停止している。
+5. 最後の積で全要素を照合し、出力と作業領域の終端の印、積のアリーナ増分がゼロ、入力のCRCが不変であることを確認する。反復の途中ごとの結果は読み戻さない。失敗した要求には計測結果を返さない。
+
+Go のコードと静的データは `0x00400000` から `0x00808000` 未満。Go のスタック上端は `0x00d00000`。受信、入力、出力、作業用に `0x01000000` から4 MiBずつ、計16 MiB を確保する。アリーナは `0x02000000` から `0x04000000` 未満。モデルは `0x05000000` から。復帰先のコピーには既存の開発用ローダーの領域を使う。転送先アドレスをホストから指定する機能はない。
+
+復帰時は組込み済みの開発用イメージのCRCを転送前後に照合し、RAM起動したカーネルのイメージCRC、モデルCRC、待機状態を確認する。SD起動時のカーネルを読み出したものではなく、同じ形式のローカルビルドを使う。SD起動時のCPUやGPIOの全状態、対話中の一時状態までは再現しない。

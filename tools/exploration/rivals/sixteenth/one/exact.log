@@ -1,0 +1,15 @@
+r 2 n 5 bound 3 candidates 9 cutoff 0 dominated 0 removed 2 kept 8 max_cell 3 pairs 10 EXACT optimum 3 checked
+parent -1 0 1 0 3
+marked 0 1 0 1 0
+r 3 n 8 bound 5 candidates 81 cutoff 0 dominated 29 removed 24 kept 29 max_cell 9 pairs 45 EXACT optimum 5 checked
+parent -1 0 0 2 0 4 0 6
+marked 0 0 1 0 1 0 1 0
+r 4 n 11 bound 7 candidates 362 cutoff 0 dominated 230 removed 62 kept 71 max_cell 10 pairs 135 EXACT optimum 7 checked
+parent -1 0 0 0 3 0 5 0 7 0 9
+marked 0 0 0 1 0 1 0 1 0 1 0
+r 5 n 14 bound 9 candidates 1345 cutoff 0 dominated 1064 removed 149 kept 133 max_cell 12 pairs 301 EXACT optimum 9 checked
+parent -1 0 0 0 0 4 0 6 0 8 0 10 0 12
+marked 0 0 0 0 1 0 1 0 1 0 1 0 1 0
+r 6 n 17 bound 11 candidates 3940 cutoff 0 dominated 3460 removed 247 kept 234 max_cell 14 pairs 584 EXACT optimum 11 checked
+parent -1 0 0 0 0 0 5 0 7 0 9 0 11 0 13 0 15
+marked 0 0 0 0 0 1 0 1 0 1 0 1 0 1 0 1 0

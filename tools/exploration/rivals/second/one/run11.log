@@ -1,0 +1,23 @@
+calibration P=3449 T=8400 total=11977 rows 15549
+cycles 12 visits 12956 leaves 0 minimum 99999 complete
+cycles 10 2 visits 457805 leaves 0 minimum 99999 complete
+cycles 9 3 visits 17432 leaves 0 minimum 99999 complete
+cycles 8 4 visits 83138 leaves 0 minimum 99999 complete
+cycles 8 2 2 visits 667418 leaves 0 minimum 99999 complete
+cycles 7 5 visits 11408 leaves 0 minimum 99999 complete
+cycles 7 3 2 visits 251070 leaves 0 minimum 99999 complete
+cycles 6 6 visits 9068 leaves 0 minimum 99999 complete
+cycles 6 4 2 visits 563939 leaves 0 minimum 99999 complete
+cycles 6 3 3 visits 27559 leaves 0 minimum 99999 complete
+cycles 6 2 2 2 visits 1503165 leaves 6 minimum 99999 complete
+cycles 5 5 2 visits 9984 leaves 0 minimum 99999 complete
+cycles 5 4 3 visits 52924 leaves 0 minimum 99999 complete
+cycles 5 3 2 2 visits 623808 leaves 0 minimum 99999 complete
+cycles 4 4 4 visits 220442 leaves 0 minimum 99999 complete
+cycles 4 4 2 2 visits 1097802 leaves 0 minimum 99999 complete
+cycles 4 3 3 2 visits 471081 leaves 0 minimum 99999 complete
+cycles 4 2 2 2 2 visits 9014839 leaves 60 minimum 99999 complete
+cycles 3 3 3 3 visits 13426 leaves 0 minimum 99999 complete
+cycles 3 3 2 2 2 visits 935589 leaves 0 minimum 99999 complete
+GOOD cost 11977 width10mask 1360 cycles 2,2,2,2,2,2, adj 3074,3073,1080,1076,812,796,2944,2880,752,496,15,195, rows 15549
+cycles 2 2 2 2 2 2 visits 16793387 leaves 3396 minimum 11977 complete

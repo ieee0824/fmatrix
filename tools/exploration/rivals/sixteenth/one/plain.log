@@ -1,0 +1,7 @@
+r 2 n 5 bound 3 candidates 9 cutoff 2 dominated 0 removed 0 kept 8 max_cell 3 pairs 10 CERTIFIED optimum 3 (star)
+r 3 n 8 bound 5 candidates 81 cutoff 18 dominated 25 removed 13 kept 26 max_cell 4 pairs 31 CERTIFIED optimum 5 (star)
+r 4 n 11 bound 7 candidates 355 cutoff 57 dominated 193 removed 43 kept 63 max_cell 9 pairs 89 CERTIFIED optimum 7 (star)
+r 5 n 14 bound 9 candidates 1261 cutoff 211 dominated 833 removed 101 kept 117 max_cell 10 pairs 191 CERTIFIED optimum 9 (star)
+r 6 n 17 bound 11 candidates 3685 cutoff 711 dominated 2597 removed 177 kept 201 max_cell 13 pairs 334 CERTIFIED optimum 11 (star)
+r 7 n 20 bound 13 candidates 9127 cutoff 2022 dominated 6507 removed 300 kept 299 max_cell 13 pairs 512 CERTIFIED optimum 13 (star)
+r 8 n 23 bound 15 candidates 20072 cutoff 4736 dominated 14462 removed 433 kept 442 max_cell 15 pairs 761 CERTIFIED optimum 15 (star)

@@ -17,6 +17,7 @@ static uint64_t begin_pc, end_pc, pause_pc, resume_pc;
 static FILE *output;
 static FILE *lines;
 static uint32_t prior_line;
+static bool every_access;
 
 // Optional trace for alternate set placements. Only the first touch in
 // a run of the same line can miss with write allocation. Keep its type.
@@ -43,6 +44,9 @@ static uint32_t history[0x00800000/4], epoch, pending;
 static struct {
     uint64_t bcc, taken, flips, misses;
     uint64_t arena_read, arena_miss, work_read, work_miss;
+#ifdef TRACE_WORK_WRITES
+    uint64_t work_write;
+#endif
 } d;
 
 // Resolve a direct conditional branch at the next dispatched PC. Only
@@ -149,12 +153,18 @@ static void memory(unsigned cpu, qemu_plugin_meminfo_t info, uint64_t addr, void
     }
     uint64_t misses = t.read_miss;
     for (uint32_t line = addr >> 5; line <= (addr + size - 1) >> 5; ++line) {
-        if (lines && line != prior_line) {
+        // Read-allocate-only replay needs the full sequence, including
+        // successive write misses to a line and store-to-load transitions.
+        if (lines && (every_access || line != prior_line)) {
             put_line(line | ((uint32_t)store << 31));
             prior_line = line;
         }
         touch(line, store);
     }
+#ifdef TRACE_WORK_WRITES
+    if (detail && store && addr >= 0x0e000000 && addr < 0x10000000)
+        d.work_write += size;
+#endif
     if (detail && !store) {
         if (addr >= 0x02000000 && addr < 0x06000000) {
             d.arena_read += size;
@@ -199,6 +209,9 @@ static void marker(unsigned cpu, void *begin) {
                                 d.arena_miss, d.work_read, d.work_miss};
             for (size_t i = 0; i < sizeof(extra)/sizeof(*extra); ++i)
                 fprintf(output, ",%" PRIu64, extra[i]);
+#ifdef TRACE_WORK_WRITES
+            fprintf(output, ",%" PRIu64, d.work_write);
+#endif
         }
         if (direct_words_pc)
             for (int i = 0; i < jump_count(); ++i)
@@ -264,8 +277,9 @@ static void translate(struct qemu_plugin_tb *tb, void *data) {
 QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id,
                                             const qemu_info_t *info,
                                             int argc, char **argv) {
-    if (argc && !strncmp(argv[argc-1], "lines=", 6)) {
-        lines = fopen(argv[argc-1]+6, "wbx");
+    if (argc && (!strncmp(argv[argc-1], "lines=", 6) || !strncmp(argv[argc-1], "access=", 7))) {
+        every_access = !strncmp(argv[argc-1], "access=", 7);
+        lines = fopen(argv[argc-1]+(every_access ? 7 : 6), "wbx");
         if (!lines) return -1;
         --argc;
     }
@@ -307,6 +321,9 @@ QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id,
           "dst_read_B,dst_write_B,l1_rmiss,l1_wmiss,l1_dirty_evictions,l1_dirty_end", output);
     if (detail)
         fputs(",bcc,taken,flips,model_mispredict,arena_read_B,arena_rmiss,work_read_B,work_rmiss", output);
+#ifdef TRACE_WORK_WRITES
+    if (detail) fputs(",work_write_B", output);
+#endif
     if (direct_words_pc)
         for (int i = 0; i < jump_count(); ++i) fprintf(output, ",jump%d", i);
     fputc('\n', output);

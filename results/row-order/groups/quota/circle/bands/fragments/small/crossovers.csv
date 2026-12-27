@@ -1,0 +1,17 @@
+suite,method,first_faster,later_nonwins,m63,m127,m191,m319,m511,m767
+uniform2,local6,319,,slower,slower,slower,faster,faster,faster
+uniform2,circle2,767,,slower,slower,slower,slower,unresolved,faster
+uniform2,radius,319,,slower,slower,slower,faster,faster,faster
+uniform2,part4,191,,slower,unresolved,faster,faster,faster,faster
+arc,local6,319,,slower,slower,slower,faster,faster,faster
+arc,circle2,511,,slower,slower,slower,slower,faster,faster
+arc,radius,127,,unresolved,faster,faster,faster,faster,faster
+arc,part4,63,,faster,faster,faster,faster,faster,faster
+arcperm,local6,319,,slower,slower,slower,faster,faster,faster
+arcperm,circle2,767,,slower,slower,slower,slower,unresolved,faster
+arcperm,radius,319,,slower,slower,slower,faster,faster,faster
+arcperm,part4,127,,slower,faster,faster,faster,faster,faster
+forced,local6,319,,slower,slower,slower,faster,faster,faster
+forced,circle2,767,,slower,slower,slower,slower,slower,faster
+forced,radius,767,,slower,slower,slower,slower,slower,faster
+forced,part4,63,,faster,faster,faster,faster,faster,faster

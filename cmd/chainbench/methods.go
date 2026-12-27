@@ -10,6 +10,7 @@ import (
 )
 
 type trial struct {
+	products int // override input count for a timed series
 	checksum uint32
 	method   single.Method
 	check    func()
@@ -109,13 +110,33 @@ func blas(p *problem) trial {
 	return trial{method: single.Method{Name: "sgemm", Run: func() { batch(1) }, Batch: batch}, check: check, left: 4 * len(a), work: -1}
 }
 
+// Keep validation, help and dispatch in sync as studies are added.
+var compactModes = []string{
+	"row-compact", "row-spread", "row-match", "row-quota", "row-series",
+	"row-locality", "row-eleven", "row-pack", "row-24", "row-nested",
+	"row-ten", "row-adjacent", "row-adj-pack", "row-adj-short", "row-adj-gap",
+	"row-adj-nine", "row-circle", "row-circle-pack", "row-circle-series", "row-circle-ten",
+	"row-circle-ten-pack", "row-transfer", "row-dual", "row-quartet", "row-quartet-pack",
+	"row-lookup-pack", "row-lookup-series", "row-holdout", "row-bands", "row-bands-pack",
+	"row-band-fast", "row-band-build", "row-adj-long", "row-fragments", "row-fragments-pack",
+	"row-grid", "row-part-series",
+	"row-intervals", "row-interval-grid", "row-interval-pack",
+	"row-shapes", "row-shape-grid", "row-shape-pack",
+	"row-triples", "row-triple-pack", "row-triple-parts",
+	"row-split", "row-split-pack",
+	"row-windows", "row-window-pack", "row-rivals", "row-rival-pack", "row-offsets", "row-offset-pack", "row-used", "row-used-pack",
+	"row-phases", "row-phase-pack", "row-union", "row-union-pack", "row-few", "row-few-pack", "row-pivot", "row-pivot-pack", "row-bitstream", "row-bitstream-pack", "row-gpr", "row-wrap", "row-rounded", "row-rounded-pack", "row-projection", "row-projection-pack", "row-holes", "row-holes-pack", "row-verified", "row-verified-pack", "row-ragged", "row-ragged-pack", "row-tail", "row-tail-pack", "row-biaxis", "row-biaxis-pack", "row-biguard-pack", "row-streams", "row-streams-pack", "row-colex", "row-colex-pack", "row-mirror", "row-mirror-pack", "row-shelf", "row-shelf-pack", "row-overlay", "row-overlay-pack", "row-translate", "row-translate-pack", "row-priced", "row-priced-pack", "row-fence", "row-fence-pack", "row-paint", "row-paint-pack", "row-routes", "row-routes-pack", "row-partial", "row-partial-pack", "row-inside", "row-inside-pack", "row-fold-pack", "row-radix", "row-radix-pack", "row-axis", "row-axis-pack", "row-digits", "row-digits-pack", "row-cartesian", "row-cartesian-pack", "row-livecut", "row-livecut-pack", "row-recut", "row-recut-pack", "row-compactcut-pack", "row-listcut-pack", "row-coltree", "row-coltree-pack", "row-blockfix", "row-blockfix-pack", "row-suffix", "row-suffix-pack", "row-code16", "row-code16-pack", "row-joint", "row-joint-pack", "row-lineage", "row-lineage-pack", "row-states", "row-states-pack", "row-spans", "row-spans-pack", "row-mobility", "row-mobility-pack", "row-emit", "row-emit-pack", "row-residue", "row-residue-pack", "row-join", "row-join-pack", "row-repair", "row-repair-pack", "row-width", "row-width-pack",
+}
+
+var contestModes = []string{
+	"contest", "scans", "rebase", "raw", "joint",
+	"scale", "cut", "share", "price", "offers",
+	"bag", "mixbag", "guard", "cursor", "row-order",
+	"row-shared", "row-public", "row-groups",
+}
+
 func contestMode(mode string) bool {
-	switch mode {
-	case "contest", "scans", "rebase", "raw", "joint", "scale", "cut", "share",
-		"price", "offers", "bag", "mixbag", "guard", "cursor", "row-order", "row-shared", "row-public", "row-groups", "row-compact", "row-spread", "row-match":
-		return true
-	}
-	return false
+	return slices.Contains(contestModes, mode) || slices.Contains(compactModes, mode)
 }
 
 func methods(p *problem, mode string, accelerate bool) []trial {

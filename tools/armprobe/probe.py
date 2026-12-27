@@ -43,7 +43,10 @@ def command(*args):
     return subprocess.check_output(args, text=True, cwd=ROOT).strip()
 
 
-def compile_guest(out, columns=False, *, index=False, groups=False, compact=False, match=False):
+def compile_guest(out, columns=False, *, index=False, groups=False, compact=False, match=False, quota=False,
+                  locality=False, policy=False, order=False, nested=False, ten=False, adjacent=False, circle=False,
+                  circle_ten=False, four=False, bands=False, fragments=False, controls=False, intervals=False,
+                  experiment=None):
     version = command("go", "env", "GOVERSION")
     if version != "go1.27.5":
         raise ValueError(f"this experimental arena requires Go 1.27.5, found {version}")
@@ -59,14 +62,190 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     env = dict(os.environ, GOOS="linux", GOARCH="arm", GOARM="6", CGO_ENABLED="0",
                GOEXPERIMENT="noruntimefreegc,nosizespecializedmalloc")
     # GOOS selects an ELF toolchain, not an OS. Leave 4 KiB for the ELF header.
+    joint = experiment == "joint"
+    localpatch = experiment == "blockfix"
+    suffix = experiment == "suffix" or localpatch
+    fold = experiment == "fold"
+    streams = experiment == "streams"
+    dual = experiment == "biaxis" or streams
+    inside = experiment == "inside" or dual
+    tail = experiment == "tail" or inside
+    ragged = experiment == "ragged" or tail
+    radix = experiment == "radix" or fold or ragged
+    axis = experiment == "axis" or radix
+    routes = experiment == "routes"
+    steps = experiment == "fence" or routes
+    priced = experiment == "priced" or steps
+    translate = experiment == "translate" or priced
+    partial = experiment == "partial"
+    paint = experiment == "paint"
+    digits = experiment == "digits" or axis or translate or partial or paint
+    cartesian_fast = experiment == "cartesian-fast" or digits
+    cartesian = experiment == "cartesian" or cartesian_fast
+    livecut = experiment == "livecut" or cartesian
+    listcut = experiment == "listcut" or livecut
+    compactcut = experiment == "compactcut" or listcut
+    shared_layers = experiment == "overlay"
+    shelf = experiment == "shelf" or shared_layers
+    mirror = experiment == "mirror" or shelf
+    colex = experiment == "colex" or mirror
+    recut = experiment == "recut" or compactcut or colex
+    cuts = experiment == "cuts" or recut
+    code16 = experiment == "code16" or suffix or cuts
+    states = experiment == "states" or joint or code16
+    quota = quota or joint
+    if states:
+        compact = True
+        experiment = None
+    order = order or ten
+    circle_ten = circle_ten or four
+    if experiment:
+        if experiment not in ("shape", "triple", "window", "rival", "offset", "used", "phase", "union", "few", "pivot", "maskstream", "split", "holes", "quick", "width", "join", "residue"):
+            raise ValueError("unknown guest")
+        intervals = True
+    fragments = fragments or controls or intervals
+    bands = bands or fragments
+    circle = circle or circle_ten or bands
+    adjacent = adjacent or circle
+    nested = nested or adjacent
+    policy = policy or order or nested
+    locality = locality or policy
+    quota = quota or locality
+    match = match or quota
     compact = compact or match
     tags = "armprobe,columns,indexprobe" if index or groups or compact else "armprobe,columns" if columns else "armprobe"
     if groups or compact:
         tags += ",groupprobe"
     if compact:
         tags += ",colorprobe"
+    if states:
+        tags += ",statesprobe"
+    if joint:
+        tags += ",jointprobe"
+    if code16:
+        tags += ",code16probe"
+    if cuts:
+        tags += ",cutsprobe"
+    if recut:
+        tags += ",recutprobe"
+    if colex:
+        tags += ",colexprobe"
+    if mirror:
+        tags += ",mirrorprobe"
+    if shelf:
+        tags += ",shelfprobe"
+    if shared_layers:
+        tags += ",overlayprobe"
+    if translate:
+        tags += ",translateprobe"
+    if priced:
+        tags += ",pricedprobe"
+    if steps:
+        tags += ",stepsprobe"
+    if routes:
+        tags += ",routeprobe"
+    if compactcut:
+        tags += ",compactcutprobe"
+    if listcut:
+        tags += ",listcutprobe"
+    if livecut:
+        tags += ",livecutprobe"
+    if cartesian:
+        tags += ",cartesianprobe"
+    if cartesian_fast:
+        tags += ",cartesianfastprobe"
+    if digits:
+        tags += ",digitprobe"
+    if partial:
+        tags += ",partialprobe"
+    if paint:
+        tags += ",paintprobe"
+    if axis:
+        tags += ",axisprobe"
+    if radix:
+        tags += ",radixprobe"
+    if fold:
+        tags += ",foldprobe"
+    if ragged:
+        tags += ",raggedprobe"
+    if tail:
+        tags += ",tailprobe,foldprobe"
+    if inside:
+        tags += ",insideprobe"
+    if dual:
+        tags += ",dualprobe"
+    if streams:
+        tags += ",streamprobe"
+    if suffix:
+        tags += ",suffixprobe"
+    if localpatch:
+        tags += ",localpatchprobe"
     if match:
         tags += ",matchprobe"
+    if quota:
+        tags += ",quotaprobe"
+    if locality:
+        tags += ",hotprobe"
+    if policy:
+        tags += ",elevenprobe"
+    if order:
+        tags += ",orderprobe"
+    if nested:
+        tags += ",nestedprobe"
+    if adjacent:
+        tags += ",adjacentprobe"
+    if circle:
+        tags += ",circleprobe"
+    if circle_ten:
+        tags += ",circletenprobe"
+    if fragments:
+        tags += ",fragmentprobe"
+    if controls:
+        tags += ",fragmentcontrolprobe"
+    if intervals:
+        tags += ",intervalprobe"
+    if experiment:
+        tags += ",experimentprobe,shapeprobe"
+        if experiment == "residue":
+            tags += ",repairprobe"
+            experiment = "quick"
+        if experiment == "join":
+            tags += ",joinprobe"
+            experiment = "width"
+        if experiment == "width":
+            tags += ",widthprobe"
+            experiment = "holes"
+        if experiment in ("holes", "quick"):
+            tags += "," + experiment + "probe"
+            experiment = "pivot"
+        if experiment in ("triple", "window", "rival", "offset", "used", "phase", "union", "few", "pivot", "maskstream", "split"):
+            tags += ",tripleprobe"
+        if experiment in ("window", "rival", "offset", "used", "phase", "union", "few", "pivot", "maskstream"):
+            tags += ",windowprobe"
+        if experiment == "split":
+            tags += ",splitprobe"
+        if experiment in ("rival", "offset", "used", "phase", "union", "few", "pivot", "maskstream"):
+            tags += ",rivalprobe"
+        if experiment in ("offset", "used", "phase", "union", "few", "pivot", "maskstream"):
+            tags += ",offsetprobe"
+        if experiment in ("used", "phase", "union", "few", "pivot", "maskstream"):
+            tags += ",usedprobe"
+        if experiment in ("phase", "union", "few", "pivot", "maskstream"):
+            tags += ",phaseprobe"
+        if experiment in ("union", "few", "pivot", "maskstream"):
+            tags += ",unionprobe"
+        if experiment == "few":
+            tags += ",fewprobe"
+        if experiment in ("pivot", "maskstream"):
+            tags += ",pivotprobe"
+        if experiment == "maskstream":
+            tags += ",maskstreamprobe"
+    if bands:
+        tags += ",bandprobe"
+    if four:
+        tags += ",fourprobe"
+    if ten:
+        tags += ",tenprobe"
     subprocess.run(["go", "build", "-p=2", "-trimpath", "-buildvcs=false",
                     "-tags="+tags,
                     "-ldflags=-E main.boot -T 0x101000",
@@ -83,24 +262,32 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     return markers
 
 
-def compile_plugin(out):
+def compile_plugin(out, *, work_writes=False):
     prefix = Path(shutil.which("qemu-system-arm")).resolve().parents[1]
     include = os.environ.get("QEMU_INCLUDE", str(prefix / "include"))
     glib = shlex.split(command("pkg-config", "--cflags", "glib-2.0"))
     flags = ["-bundle", "-undefined", "dynamic_lookup"] if platform.system() == "Darwin" else ["-shared"]
+    if work_writes:
+        flags.append("-DTRACE_WORK_WRITES")
     subprocess.run([os.environ.get("HOST_CC", "cc"), "-std=c11", "-O3", "-Wall",
                     "-Wextra", "-Werror", "-fPIC", *flags, *glib, "-I", include,
                     HERE / "trace.c", "-o", out / "trace.so"], check=True)
 
 
-def build(columns=False, *, index=False, groups=False, compact=False, match=False):
+def build(columns=False, *, index=False, groups=False, compact=False, match=False, quota=False,
+          locality=False, policy=False, order=False, nested=False, ten=False, adjacent=False, circle=False,
+          circle_ten=False, four=False, bands=False, fragments=False, controls=False, intervals=False,
+          experiment=None):
     (ROOT / "build").mkdir(exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix="armprobe.", dir=ROOT / "build"))
     if "," in str(out):
         raise ValueError("QEMU options require a working path without commas")
     print(f"armprobe files in {out}", file=sys.stderr)
-    compile_plugin(out)
-    return out, compile_guest(out, columns, index=index, groups=groups, compact=compact, match=match)
+    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "mirror", "shelf", "overlay", "translate", "priced", "fence", "partial", "routes", "paint"))
+    return out, compile_guest(out, columns, index=index, groups=groups, compact=compact, match=match,
+                              quota=quota, locality=locality, policy=policy, order=order, nested=nested, ten=ten,
+                              adjacent=adjacent, circle=circle, circle_ten=circle_ten, four=four, bands=bands,
+                              fragments=fragments, controls=controls, intervals=intervals, experiment=experiment)
 
 
 def validate(rows):
@@ -116,7 +303,7 @@ def validate(rows):
 
 
 def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3, detail=False, entries=None,
-         lines=None):
+         lines=None, every_access=False):
     start, end = markers[:2]
     stats = out / (name + ".csv")
     args = ["qemu-system-arm", "-M", "raspi0", "-accel", "tcg,thread=single",
@@ -135,7 +322,7 @@ def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3, d
     if lines is not None:
         if "," in str(lines):
             raise ValueError("trace path contains a comma")
-        args[-1] += ",lines="+str(lines)
+        args[-1] += (",access=" if every_access else ",lines=")+str(lines)
     if payload is not None:
         args += ["-device", f"loader,file={payload},addr=0x06000000,force-raw=on"]
     with (out / (name+".log")).open("wb") as log, subprocess.Popen(
@@ -176,11 +363,21 @@ def boot(out, markers, name, payload=None, receive=None, timeout=120, shift=3, d
         if any(any(r.values()) for r in extra[:4]):
             raise ValueError("indirect jump in calibration")
     if detail:
+        # The optional counter is after DETAIL so all older experiments
+        # keep their exact CSV schema. calibrate starts with one MOVW.
+        writes = None
+        if rows and "work_write_B" in rows[0]:
+            writes = [r.pop("work_write_B") for r in rows]
+            if writes[:2] != [0, 4]:
+                raise AssertionError("unexpected scratch writes in calibration")
         if any(tuple(r)[-len(DETAIL):] != DETAIL for r in rows):
             raise ValueError("missing branch counters")
         validate([{k: v for k, v in r.items() if k not in DETAIL} for r in rows])
         if any(rows[0][k] for k in DETAIL) or [rows[1][k] for k in DETAIL] != [0]*6 + [36, 4]:
             raise AssertionError("unexpected extended calibration")
+        if writes is not None:
+            for r, n in zip(rows, writes, strict=True):
+                r["work_write_B"] = n
     else:
         validate(rows)
     if entries:

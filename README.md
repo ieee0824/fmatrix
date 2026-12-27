@@ -2,6 +2,26 @@
 
 一般の長方形の行列積 **C = AB** で、入力を圧縮したまま計算するGoライブラリと実験記録です。FP32の差分、整数の混合差分、桁を詰めた整数の積を扱います。入力は行優先で渡すか、変化点から直接作れます。対応する方式では結果を1行ずつ受け取れます。
 
+## 初代 Raspberry Pi Zero での実測
+
+[128列のうち2〜3個が1になる18入力](results/zero-ram/paint/README.md)では、従来の直接加算が全件で最速でした。密な積に対する速度比の中央値は直接加算が13.13倍、2語を足す `paint16` が7.45倍。15,360行の整列例では、`paint16` の左と作業領域を合わせた容量は直接加算の26.4%です。8列ずつ表を引く方法は4列ずつより命令が少ないのに、実際には遅くなった例が10件ありました。[生データから再集計する手順](tools/zeroprobe/README.md)も掲載しています。
+
+[同じ列を二つの表に入れる実験](results/chain-row-biaxis-native/README.md)では、M2の1スレッドで従来の片側だけを使う方式より60件中6件で速くなりました。6件はいずれも人工入力です。左行列の準備時間を含めると、元を取るにはこの6件の中央値で3,028回の積が必要でした。
+
+## 表を小さくする費用と、積を速くする費用
+
+[12月27日の中間報告](experiments/2026-12-27-rival-checkpoint.md)では、表の置き場と足し方を変えた40入力で、従来の圧縮版に対する積の速度比の中央値がM2の1スレッドで1.118倍と1.172倍でした。両起動で速い15件、遅い0件、保留25件です。[2語で計算する表と直接加算](docs/PAINT.md)、[左の変換経路](docs/ROUTES.md)、[組合せを出す表の最小幅](docs/COLEX_NESTED.md)では、容量、ARM1176のゲスト命令数、数学上の保証を個別に検討しています。
+
+## 16個の位置を8回の参照で足す実験
+
+[12月26日の続き](experiments/2026-12-26-quota-checkpoint.md)では、左が二値で各行128列中16列を一様に選び、右が符号付き8ビットの4列の場合を調べました。左の変換が済んでいれば、Apple M2の1スレッドで65,536行は[円周上で隣り合う列を組にする方法](results/chain-row-circle-native/README.md)が密な整数積の**2.44倍**、前回の27枠の**1.56〜1.58倍**。257行は[ペア和を4件ずつ必要な場所にだけ用意する方法](results/chain-row-fragments-native/README.md)が密の**1.25〜1.27倍**でした。右の準備は毎回含めています。
+
+左の変換から測ると結果が変わります。一様257行では[異なる右を128回使ったとき](results/chain-row-part-series-native/README.md)に密の1.12〜1.13倍で、64回は保留でした。初代Zero向けの[QEMUでの比較](results/row-order/groups/quota/circle/bands/fragments/controls/README.md)では、小さい24入力のうち15件で16位置の直接加算が最少命令でした。
+
+[Goで試す](internal/indexpanel/circle_example_test.go) · [共通表の最小件数](docs/PAIR_QUOTA_EXACT.md) · [距離と始点で右表を小さくする方法](docs/CIRCLE_FRAGMENTS.md) · [10 Bで保持する方法](docs/QUARTET_LOOKUP.md) · [先行研究](docs/literature/PAIR_QUOTA_2026-12-26.md) · [計測履歴](results/row-order/groups/quota/runs.csv)
+
+## 組分けと行順、27枠の辞書
+
 [12月26日の研究まとめ](experiments/2026-12-26-checkpoint.md)では、順位別の組分け、行順を変える差分走査、4ビットの列番号を検証しました。左が二値の65,536行×128列で各行16個の1を一様に選んだ例では、[3候補の辞書](docs/MATCH_PRODUCT.md)で右4列を掛けると、Apple M2 の1スレッドで密な整数積の[1.573〜1.591倍](results/chain-row-match-native/README.md)でした。左の準備は別計測です。256行では密な積の方が速く、初代 Zero の [ARMv6 の計測](results/row-order/groups/match/README.md)でも直接加算より命令数が増えました。
 
 [組分けで節約できる上限](docs/RANK_GAP.md) · [行順と三つの費用の保証](docs/ROW_BALANCE.md) · [公開データでの実時間と準備費](results/chain-row-spread-native/README.md) · [行列全体で例外をなくせる条件](docs/MATCH_RELABEL.md)

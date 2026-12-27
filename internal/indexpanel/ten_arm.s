@@ -1,0 +1,99 @@
+//go:build arm.6 && armprobe && tenprobe && !purego
+
+#include "textflag.h"
+
+// Six low digits, in increasing-ID order. R11 carries three nibbles
+// for the first three highs. R12 carries three five-bit highs.
+#define PAIR10 \
+	WORD $0xe18360d5; WORD $0xe6188f16; WORD $0xe6199f17
+#define SINGLE10 \
+	WORD $0xe7915005; WORD $0xe6888075; WORD $0xe6899475
+#define FOURHIGH \
+	AND $0x1f8,R5; AND $15,R11,R6; ORR R6<<9,R5; MOVW R11>>4,R11
+#define FIVEHIGH \
+	AND $0x1f8,R5; AND $31,R12,R6; ORR R6<<9,R5; MOVW R12>>5,R12
+
+TEXT ·tenRows(SB),NOSPLIT,$4-40
+	MOVW dst+0(FP), R0
+	MOVW b+4(FP), R1
+	MOVW codes+8(FP), R2
+	MOVW table+12(FP), R3
+	MOVW $0,R14
+row:
+	MOVW.P 4(R2),R4
+	MOVW R4>>31,R5
+	MOVW R5,top-4(SP)
+	MOVW R4<<13,R6
+	MOVW R6>>23,R6
+	MOVW meta+24(FP),R5
+	ADD R6<<1,R5
+	MOVHU (R5),R5
+	MOVW R5>>5,R7
+	AND $15,R7
+	MOVW R4<<22,R6
+	MOVW R6>>22,R6
+	MOVW R5>>9,R8
+	ORR R8<<10,R6
+	MOVW R6>>R7,R8
+	EOR R8<<R7,R6,R9
+	MOVW left+28(FP),R11
+	ADD R9<<1,R11
+	MOVHU (R11),R11
+	MOVW right+32(FP),R12
+	ADD R8<<1,R12
+	MOVHU (R12),R12
+	AND $31,R5
+	ORR R12<<5,R5,R12
+	MOVW R4>>16,R5
+	FOURHIGH
+	WORD $0xe18380d5 // LDRD R8,R9,[R3,R5]
+	MOVW R4>>22,R5
+	FOURHIGH
+	PAIR10
+	MOVW.P 4(R2),R4
+	MOVW R4<<3,R5
+	FOURHIGH
+	PAIR10
+	MOVW R4>>3,R5
+	FIVEHIGH
+	PAIR10
+	MOVW R4>>9,R5
+	FIVEHIGH
+	PAIR10
+	MOVW R4>>15,R5
+	FIVEHIGH
+	PAIR10
+	MOVW top-4(SP),R5
+	MOVW R5<<8,R5
+	ORR R4>>24,R5
+	MOVW upper+36(FP),R7
+	WORD $0xe7977105 // LDR R7,[R7,R5,LSL #2]
+	MOVW lo+20(FP), R6
+	ADD R14<<1, R6
+	MOVHU (R6), R4
+	ORR R4<<8,R4
+	MOVW $0x00ff00ff,R6
+	AND R6,R4
+	ORR R4<<4,R4
+	MOVW $0x0f0f0f0f,R6
+	AND R6,R4
+	ORR R7,R4
+	MOVW $0x1fc, R6
+	AND R4<<2,R6,R5
+	SINGLE10
+	AND R4>>6,R6,R5
+	SINGLE10
+	AND R4>>14,R6,R5
+	SINGLE10
+	AND R4>>22,R6,R5
+	SINGLE10
+	WORD $0xe6bf4078 // SXTH R4,R8
+	WORD $0xe6bf5079 // SXTH R5,R9
+	MOVW R8->16,R6
+	MOVW R9->16,R7
+	MOVM.IA.W [R4-R7], (R0)
+	ADD $1,R14
+	MOVW rows+16(FP), R4
+	CMP R4,R14
+	BNE row
+	RET

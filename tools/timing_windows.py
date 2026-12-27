@@ -23,7 +23,7 @@ def summarize(study, rows, count, previous_end=None):
     windows = Counter()
     cpu = thread = probe = any_flag = 0
     for r in rows:
-        require(r["mode"] == study.removesuffix("-repeat"), "unexpected timing method")
+        require(r["mode"] == bench.program_mode(study.removesuffix("-repeat")), "unexpected timing method")
         windows[int(r["window"])] += 1
         now = datetime.fromisoformat(r["start"])
         require(now.tzinfo is not None and now.utcoffset() == timedelta(0), "not UTC")

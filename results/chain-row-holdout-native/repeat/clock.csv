@@ -1,0 +1,2 @@
+study,batches,first_start,last_start,cpu_outside_5,thread_outside_5,probe_over_110,any_flag
+row-holdout,5040,2026-12-26T10:07:54.900064Z,2026-12-26T10:08:44.06635Z,27,27,66,80

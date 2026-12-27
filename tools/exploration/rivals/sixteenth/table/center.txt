@@ -1,0 +1,7 @@
+n 32 move 1 bundle 4 u positions [None, 16, 16] ALU 1302 read8 819 write8 2441 recipeB 41 tree-inplace-B 614
+n 36 move 1 bundle 4 u positions [None, 16, 16] ALU 2626 read8 1485 write8 4915 recipeB 38 tree-inplace-B 730
+n 40 move 1 bundle 4 u positions [None, 21, 20] ALU 5869 read8 3603 write8 11449 recipeB 47 tree-inplace-B 762
+n 32 move 0 bundle 4 u positions [None, 16, 16] ALU 1368 read8 831 write8 2567 recipeB 32 tree-inplace-B 610
+n 36 move 0 bundle 4 u positions [None, 16, 16] ALU 2492 read8 1367 write8 4699 recipeB 29 tree-inplace-B 606
+n 40 move 0 bundle 4 u positions [None, 21, 20] ALU 5869 read8 3603 write8 11449 recipeB 47 tree-inplace-B 762
+OK

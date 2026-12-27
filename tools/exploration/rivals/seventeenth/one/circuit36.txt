@@ -1,0 +1,7 @@
+widths (3, 3, 2, 3, 4, 4, 5, 3) budget 36
+axes 12 waste<= 2 complete after_prefix 105 {'classes': 49, 'ordered_cone': 56}
+axes 11 waste<= 1 complete after_prefix 1739 {'classes': 312, 'ordered_cone': 278, 'Y_cut': 1136, 'forest': 13}
+axes 10 waste<= 0 complete after_prefix 10018 {'gate_order': 529, 'classes': 865, 'Y_cut': 8485, 'forest': 69, 'ordered_cone': 68, 'survived': 2}
+first survivor ((1, 1), (2, 0, 3), (2, 3), (0, 4, 0), (0, 5, 0, 6), (0, 6, 7, 6), (0, 0, 8, 0, 9), (1, 9, 10))
+second survivor ((1, 2), (1, 0, 2), (3, 3), (0, 4, 0), (0, 5, 0, 6), (0, 6, 7, 6), (0, 0, 8, 0, 9), (3, 9, 10))
+not excluded by this check 36

@@ -1,0 +1,71 @@
+calibration P=3449 T=8400 total=11977 rows 14949
+cycles 12 visits 13279 leaves 0 forcedOK 0 within_budget 0 extensions 0 optional 0 valid 0 minimum 99999 complete
+cycles 10 2 visits 506050 leaves 0 forcedOK 0 within_budget 0 extensions 0 optional 0 valid 0 minimum 99999 complete
+cycles 9 3 visits 18610 leaves 0 forcedOK 0 within_budget 0 extensions 0 optional 0 valid 0 minimum 99999 complete
+cycles 8 4 visits 83455 leaves 0 forcedOK 0 within_budget 0 extensions 0 optional 0 valid 0 minimum 99999 complete
+cycles 8 2 2 visits 670379 leaves 0 forcedOK 0 within_budget 0 extensions 0 optional 0 valid 0 minimum 99999 complete
+cycles 7 5 visits 11311 leaves 0 forcedOK 0 within_budget 0 extensions 0 optional 0 valid 0 minimum 99999 complete
+cycles 7 3 2 visits 286902 leaves 0 forcedOK 0 within_budget 0 extensions 0 optional 0 valid 0 minimum 99999 complete
+cycles 6 6 visits 9275 leaves 0 forcedOK 0 within_budget 0 extensions 0 optional 0 valid 0 minimum 99999 complete
+cycles 6 4 2 visits 621445 leaves 0 forcedOK 0 within_budget 0 extensions 0 optional 0 valid 0 minimum 99999 complete
+cycles 6 3 3 visits 29094 leaves 0 forcedOK 0 within_budget 0 extensions 0 optional 0 valid 0 minimum 99999 complete
+cycles 6 2 2 2 visits 1490478 leaves 6 forcedOK 0 within_budget 0 extensions 0 optional 0 valid 0 minimum 99999 complete
+cycles 5 5 2 visits 8498 leaves 0 forcedOK 0 within_budget 0 extensions 0 optional 0 valid 0 minimum 99999 complete
+cycles 5 4 3 visits 53646 leaves 0 forcedOK 0 within_budget 0 extensions 0 optional 0 valid 0 minimum 99999 complete
+cycles 5 3 2 2 visits 635539 leaves 0 forcedOK 0 within_budget 0 extensions 0 optional 0 valid 0 minimum 99999 complete
+cycles 4 4 4 visits 220479 leaves 0 forcedOK 0 within_budget 0 extensions 0 optional 0 valid 0 minimum 99999 complete
+cycles 4 4 2 2 visits 1105448 leaves 0 forcedOK 0 within_budget 0 extensions 0 optional 0 valid 0 minimum 99999 complete
+cycles 4 3 3 2 visits 558907 leaves 0 forcedOK 0 within_budget 0 extensions 0 optional 0 valid 0 minimum 99999 complete
+cycles 4 2 2 2 2 visits 9021086 leaves 60 forcedOK 0 within_budget 0 extensions 0 optional 0 valid 0 minimum 99999 complete
+cycles 3 3 3 3 visits 16394 leaves 0 forcedOK 0 within_budget 0 extensions 0 optional 0 valid 0 minimum 99999 complete
+cycles 3 3 2 2 2 visits 957404 leaves 0 forcedOK 0 within_budget 0 extensions 0 optional 0 valid 0 minimum 99999 complete
+survivor 3074 3073 1080 1076 812 796 2944 2880 752 496 15 195
+GOOD cost 11977 width10mask 1360 cycles 2,2,2,2,2,2, adj 3074,3073,1080,1076,812,796,2944,2880,752,496,15,195,
+survivor 3074 3073 1080 1076 236 220 944 880 2752 2496 15 771
+survivor 3074 3073 1224 1220 2848 2832 908 844 752 496 15 51
+survivor 3074 3073 1224 1220 992 976 188 124 2608 2352 15 771
+survivor 3074 3073 1800 1796 2272 2256 944 880 716 460 15 51
+survivor 3074 3073 1800 1796 992 976 2224 2160 572 316 15 195
+survivor 3074 3073 2104 2100 812 796 1920 1856 752 496 195 15
+survivor 3074 3073 2104 2100 236 220 944 880 1728 1472 771 15
+survivor 3074 3073 2248 2244 1824 1808 908 844 752 496 51 15
+survivor 3074 3073 2248 2244 992 976 188 124 1584 1328 771 15
+survivor 3074 3073 2824 2820 1248 1232 944 880 716 460 51 15
+survivor 3074 3073 2824 2820 992 976 1200 1136 572 316 195 15
+survivor 3074 3073 248 244 812 796 2188 2124 1584 1328 771 195
+survivor 3074 3073 248 244 2092 2076 908 844 1728 1472 771 51
+survivor 3074 3073 248 244 812 796 1164 1100 2608 2352 195 771
+survivor 3074 3073 248 244 1068 1052 908 844 2752 2496 51 771
+survivor 3074 3073 824 820 236 220 1200 1136 2572 2316 195 771
+survivor 3074 3073 824 820 2092 2076 1920 1856 716 460 195 51
+survivor 3074 3073 824 820 236 220 2224 2160 1548 1292 771 195
+survivor 3074 3073 824 820 1068 1052 2944 2880 716 460 51 195
+survivor 3074 3073 968 964 1248 1232 188 124 2572 2316 51 771
+survivor 3074 3073 968 964 1824 1808 2188 2124 572 316 51 195
+survivor 3074 3073 968 964 2272 2256 188 124 1548 1292 771 51
+survivor 3074 3073 968 964 2848 2832 1164 1100 572 316 195 51
+survivor 3330 3329 312 308 236 220 688 624 15 3264 2563 1539
+survivor 3330 3329 312 308 556 540 3712 3648 15 240 2243 1219
+survivor 3330 3329 456 452 736 720 188 124 15 3120 2563 1539
+survivor 3330 3329 456 452 3616 3600 652 588 15 240 2099 1075
+survivor 3330 3329 568 564 236 220 432 368 195 3084 2563 1539
+survivor 3330 3329 568 564 300 284 3712 3648 51 204 2243 1219
+survivor 3330 3329 712 708 480 464 188 124 51 3084 2563 1539
+survivor 3330 3329 712 708 3616 3600 396 332 195 60 2099 1075
+survivor 3330 3329 3592 3588 480 464 688 624 51 204 2063 1039
+survivor 3330 3329 3592 3588 736 720 432 368 195 60 2063 1039
+survivor 3330 3329 248 244 556 540 396 332 195 3120 2563 1539
+survivor 3330 3329 248 244 300 284 652 588 51 3264 2563 1539
+survivor 3840 60 202 198 3106 3090 908 844 705 449 2097 1073
+survivor 3840 60 3082 3078 226 210 944 880 705 449 2061 1037
+survivor 3840 60 202 198 802 786 3212 3148 561 305 2241 1217
+survivor 3840 60 778 774 226 210 3248 3184 525 269 2241 1217
+survivor 3840 204 58 54 812 796 3202 3138 561 305 2241 1217
+survivor 3840 204 3082 3078 992 976 178 114 561 305 2061 1037
+survivor 3840 204 58 54 3116 3100 898 834 705 449 2097 1073
+survivor 3840 204 778 774 3296 3280 178 114 525 269 2097 1073
+survivor 3840 240 824 820 46 30 3202 3138 525 269 2241 1217
+survivor 3840 240 968 964 3106 3090 142 78 525 269 2097 1073
+survivor 3840 240 3128 3124 46 30 898 834 705 449 2061 1037
+survivor 3840 240 3272 3268 802 786 142 78 561 305 2061 1037
+cycles 2 2 2 2 2 2 visits 16830866 leaves 4788 forcedOK 48 within_budget 24 extensions 0 optional 0 valid 24 minimum 11977 complete
