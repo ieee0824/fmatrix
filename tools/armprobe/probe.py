@@ -90,7 +90,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     shared_layers = experiment == "overlay"
     shelf = experiment == "shelf" or shared_layers
     mirror = experiment == "mirror" or shelf
-    colex = experiment == "colex" or mirror
+    boundary = experiment == "boundary"
+    colex = experiment == "colex" or mirror or boundary
     recut = experiment == "recut" or compactcut or colex
     cuts = experiment == "cuts" or recut
     code16 = experiment == "code16" or suffix or cuts
@@ -132,6 +133,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",recutprobe"
     if colex:
         tags += ",colexprobe"
+    if boundary:
+        tags += ",boundaryprobe"
     if mirror:
         tags += ",mirrorprobe"
     if shelf:
@@ -289,7 +292,7 @@ def build(columns=False, *, index=False, groups=False, compact=False, match=Fals
     if "," in str(out):
         raise ValueError("QEMU options require a working path without commas")
     print(f"armprobe files in {out}", file=sys.stderr)
-    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "mirror", "shelf", "overlay", "translate", "priced", "fence", "partial", "routes", "paint", "layout", "fast"))
+    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "boundary", "mirror", "shelf", "overlay", "translate", "priced", "fence", "partial", "routes", "paint", "layout", "fast"))
     return out, compile_guest(out, columns, index=index, groups=groups, compact=compact, match=match,
                               quota=quota, locality=locality, policy=policy, order=order, nested=nested, ten=ten,
                               adjacent=adjacent, circle=circle, circle_ten=circle_ten, four=four, bands=bands,
