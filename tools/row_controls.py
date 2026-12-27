@@ -14,6 +14,7 @@ from row_order import output
 import scan_common
 
 CONTROLS = {
+    "translate": " ".join(STUDIES["translate"][0].CONTROLS),
     "colex": " ".join(STUDIES["colex"][0].CONTROLS),
     "ragged": " ".join(STUDIES["ragged"][0].CONTROLS),
     "tail": " ".join(STUDIES["tail"][0].CONTROLS),
