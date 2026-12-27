@@ -76,9 +76,9 @@ func (s *hotBook) closest(x peelMask, ids []byte) uint16 {
 	return which
 }
 
-func (s *hotBook) evaluate(rows []peelMask, ids []byte, q int) int {
+func (s *hotBook) load(rows []peelMask, ids []byte, q int) bool {
 	if q <= 256 || q > coindex.HotSupport || len(s.id) != len(rows) {
-		return -1
+		return false
 	}
 	var mask peelMask
 	for _, j := range ids {
@@ -91,7 +91,7 @@ func (s *hotBook) evaluate(rows []peelMask, ids []byte, q int) int {
 		h := s.slot(v)
 		if s.slots[h] == 0 {
 			if n >= q {
-				return -1
+				return false
 			}
 			s.words[n], s.order[n], s.count[n] = v, uint16(n), 0
 			n++
@@ -102,12 +102,19 @@ func (s *hotBook) evaluate(rows []peelMask, ids []byte, q int) int {
 		s.count[u]++
 	}
 	if n != q {
-		return -1
+		return false
 	}
 	slices.SortFunc(s.order[:q], s.less)
 	for j, u := range s.order[:q] {
 		s.rank[u] = uint16(j)
 		s.nearest[u] = u
+	}
+	return true
+}
+
+func (s *hotBook) evaluate(rows []peelMask, ids []byte, q int) int {
+	if !s.load(rows, ids, q) {
+		return -1
 	}
 	cost := 0
 	for _, u := range s.order[256:q] {
@@ -116,6 +123,36 @@ func (s *hotBook) evaluate(rows []peelMask, ids []byte, q int) int {
 		cost += int(s.count[u]) * anchorXor(s.words[u], s.words[other]).width()
 	}
 	return cost
+}
+
+func (s *hotBook) writeChanges(packed []byte, fix []uint32, pos, neg int) (int, int, bool) {
+	for row, u := range s.id {
+		v := s.nearest[u]
+		if u == v {
+			continue
+		}
+		for h, w := range anchorXor(s.words[u], s.words[v]) {
+			for w != 0 {
+				if pos >= neg {
+					return pos, neg, false
+				}
+				j := 32*h + bits.TrailingZeros32(w)
+				w &= w - 1
+				at := len(s.id)*(j>>3) + row
+				bit := byte(1) << (j & 7)
+				event := uint32(row)<<8 | uint32(j)
+				if packed[at]&bit != 0 {
+					fix[pos] = event
+					pos++
+				} else {
+					neg--
+					fix[neg] = event
+				}
+				packed[at] ^= bit
+			}
+		}
+	}
+	return pos, neg, true
 }
 
 // Rewrite only exceptional bits of the temporary left matrix. This
@@ -138,47 +175,20 @@ func (s *hotBook) patch(rows []peelMask, packed, ids []byte, plan *coindex.HotPl
 		if s.evaluate(rows, ids[p.Start:p.End], plan.Support[i]) != plan.Errors[i] {
 			return nil, false
 		}
-		for row, u := range s.id {
-			v := s.nearest[u]
-			if u == v {
-				continue
-			}
-			for h, w := range anchorXor(s.words[u], s.words[v]) {
-				for w != 0 {
-					if pos >= neg {
-						return nil, false
-					}
-					j := 32*h + bits.TrailingZeros32(w)
-					w &= w - 1
-					at := len(rows)*(j>>3) + row
-					bit := byte(1) << (j & 7)
-					event := uint32(row)<<8 | uint32(j)
-					if packed[at]&bit != 0 {
-						fix[pos] = event
-						pos++
-					} else {
-						neg--
-						fix[neg] = event
-					}
-					packed[at] ^= bit
-				}
-			}
+		var ok bool
+		pos, neg, ok = s.writeChanges(packed, fix, pos, neg)
+		if !ok {
+			return nil, false
 		}
 	}
 	fix[0] = uint32(pos - 1)
 	return fix, pos == neg
 }
 
-// PackHot retains up to 256 frequent masks per interval and corrects
-// all other rows. A positive budget limits refinements. Zero certifies
-// the optimum for the interval and frequency rule, not over all codes.
-func PackHot(a []int8, m, k, budget int) (*VotePlan, coindex.HotPlan, error) {
-	if m > 16384 || budget < 0 {
-		return nil, coindex.HotPlan{}, ErrShape
-	}
+func hotInput(a []int8, m, k int) ([]peelMask, []byte, []byte, error) {
 	rows, active, err := peelRows(a, m, k)
 	if err != nil {
-		return nil, coindex.HotPlan{}, err
+		return nil, nil, nil, err
 	}
 	packed := make([]byte, m*(k/8))
 	for j := range k / 8 {
@@ -196,6 +206,20 @@ func PackHot(a []int8, m, k, budget int) (*VotePlan, coindex.HotPlan, error) {
 		}
 	}
 	ids := cols[:max(n, 1)]
+	return rows, packed, ids, nil
+}
+
+// PackHot retains up to 256 frequent masks per interval and corrects
+// all other rows. A positive budget limits refinements. Zero certifies
+// the optimum for the interval and frequency rule, not over all codes.
+func PackHot(a []int8, m, k, budget int) (*VotePlan, coindex.HotPlan, error) {
+	if m > 16384 || budget < 0 {
+		return nil, coindex.HotPlan{}, ErrShape
+	}
+	rows, packed, ids, err := hotInput(a, m, k)
+	if err != nil {
+		return nil, coindex.HotPlan{}, err
+	}
 	var book hotBook
 	plan, ok := coindex.PlanHot(packed, m, ids, budget, func(p coindex.Interval) int {
 		if book.id == nil {
