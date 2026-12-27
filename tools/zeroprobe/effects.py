@@ -27,6 +27,8 @@ def values(key, xs):
 
 
 def bands(family, case, m):
+    if family=="strips":
+        return "new" if case.startswith("strips-") else "prior"
     if family=="layout":
         if not case.startswith("tr-paint-"):
             return "other128"
@@ -50,6 +52,10 @@ def miss_counts(row,count):
 
 def compare(family, times, pairs, count):
     records, groups = [], []
+    paired = set()
+    if family=="strips":
+        plans = read(ROOT/"results/row-order/strips/plans.csv")
+        paired = {r["case"] for r in plans if r["method"]=="pair" and r["groups"]=="8"}
     for pair in FOCUS[family].split():
         a,b = pair.split("/")
         rows = []
@@ -75,8 +81,13 @@ def compare(family, times, pairs, count):
                              first_win_all=max(map(int,paid)) if p["result"]=="faster" and all(paid) else ""))
         require(len(rows)==len({c for c,_ in times}),"incomplete pair "+pair)
         records.extend(rows)
-        for key in dict.fromkeys(r["band"] for r in rows):
-            sample = [r for r in rows if r["band"]==key]
+        samples = {key:[r for r in rows if r["band"]==key] for key in dict.fromkeys(r["band"] for r in rows)}
+        if paired and a=="pair":
+            for key,sample in list(samples.items()):
+                part = [r for r in sample if r["case"] in paired]
+                if part:
+                    samples[key+"-eight"] = part
+        for key,sample in samples.items():
             results = Counter(r["result"] for r in sample)
             def mid(name):
                 for i in range(1,count+1):
@@ -151,7 +162,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)

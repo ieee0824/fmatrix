@@ -13,11 +13,12 @@ python3 -B tools/zeroprobe/analyze.py paint --check
 
 `analyze.py` は [元のARM計数](../../results/row-order/paint/arm/counts.csv)とGo側の方式名を突き合わせ、系列番号に対応する実行順を復元する。重複、欠落、配列サイズの変更、起動イメージの混在を拒否する。時刻とボードID、結果の完全性については保存された記録を信頼する。元の計算を独立に再実行する試験は次節を参照。
 
-`routes fast layout biaxis boundary` では `analyze.py` で結果を出した後に `python3 -B tools/zeroprobe/effects.py routes --check` のように対象を指定できる。`effects.py` は主集計を検算した上で、事前に選んだ対について以下を再現する。
+`routes fast layout biaxis boundary strips` では `analyze.py` で結果を出した後に `python3 -B tools/zeroprobe/effects.py routes --check` のように対象を指定できる。`effects.py` は主集計を検算した上で、事前に選んだ対について以下を再現する。
 
 - `effects.csv` は入力別、`bands.csv` は比較群別。速度比と変換時間の比は対照を候補で割る。`saved_us` は対照から候補を引いた左変換の差。`first_win_all` は積の判定が速く、かつ全系列で単独時間から回収回数が求まる場合の最大値である。`paid_all` はこの値のある例の数。左と作業域の合計には呼出側の入出力、変換時の一時領域、構造体は含まない。
 - `less_miss` は全系列で候補のデータキャッシュミス中央値が対照の95%未満になる条件。`faster_less_miss` はさらに時間の判定も速い場合を数える。イベント数と反復数から得る比の丸めが境界を動かさないよう、整数イベント数の中央値が0.5刻みになることを使って比較する。
 - `boundary` はさらに、固定・回転の別に `predictions.csv` と `losses.csv` を出す。予測の正誤は対にした判定で数え、損失は各系列の単独中央値から算出する。保留も損失の計算に含む。
+- `strips` の `-eight` は、該当する群のうち隣接群を全て統合できた入力だけの内訳。集計時に全件の行と足し合わせない。
 
 ## 実験用イメージを組み立てる
 
@@ -58,7 +59,16 @@ python3 -B tools/zeroprobe/run.py --family boundary
 go tool objdump -s '^main.repeatBoundary$' build/zeroprobe-boundary/board.elf
 ~~~
 
-`boundary` は同じ積を出力先だけ変えて呼ぶ。固定・回転に共通の反復ループは `AND $3` で面番号を決め、面間隔を掛けたオフセットを用い、同じ場所から `BLX` で計画を呼ぶ。4面を一巡できるように反復回数は4の倍数。最後に固定なら0面だけが正解で残り3面は反転値、回転なら4面全てが正解のはずである。各面に終端の印を設ける。単独の積を数える `row_boundary_arm.py` は反復の外側の処理を含まない。
+`boundary`（`14d0e85a`）は同じ積を出力先だけ変えて呼ぶ。固定・回転に共通の反復ループは `AND $3` で面番号を決め、面間隔を掛けたオフセットを用い、同じ場所から `BLX` で計画を呼ぶ。4面を一巡できるように反復回数は4の倍数。最後に固定なら0面だけが正解で残り3面は反転値、回転なら4面全てが正解のはずである。各面に終端の印を設ける。単独の積を数える `row_boundary_arm.py` は反復の外側の処理を含まない。
+
+[等間隔の表の実験](../../experiments/2026-12-27-zero-strips.md)には `build/zeroprobe-strips` を使う。今回はローカルの開発用生成物に一部欠落があり、Pi-LLM の `d865307` から別の作業ディレクトリで `SARA_QPU=1 SARA_DEV=1 SARA_DEV_V1=1` の構成を再作成した。開発用モデルは既存コピーとサイズ、CRCを照合した。開発用カーネルには先に保存した `return.bin` を用い、`boundary` のフロントエンドを新しいオブジェクトで再リンクして、以前のものとの全バイト一致を確認した。別のルートを使う場合はイメージ作成とQEMUの両方に `--pillm ディレクトリ` を追加する。
+
+~~~sh
+python3 -B tools/row_strips_arm.py --check
+python3 -B tools/zeroprobe/build_probe.py --suite strips
+python3 -B tools/zeroprobe/run.py --direct --smoke --family strips
+python3 -B tools/zeroprobe/run.py --family strips
+~~~
 
 `--direct` でゲストに直接入る。通常の実行は元の開発用カーネルから始める。QEMUではUART、実機ではUSB CDCを使う。古いカーネルの開発用プロトコルで32 KiB以内の断片ごとにCRCを確認し、全体のCRCが一致してモデルの転送を求められなかった場合だけ実行する。QEMUは破損フレーム、登録外の要求、回数の異常、異なる復帰先、PMUの誤使用を拒否する試験も行う。
 

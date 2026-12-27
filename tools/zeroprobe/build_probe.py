@@ -19,9 +19,9 @@ from armprobe import probe
 from armprobe.report import require
 
 FAMILIES = ("paint", "colex", "translate/priced/fence/routes", "categorical/cartesian/dual",
-            "layout", "fast", "boundary")
-NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary")
-SUITES = {"primary":NAMES[:4], "layout":NAMES[4:6], "boundary":NAMES[6:]}
+            "layout", "fast", "boundary", "strips")
+NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "strips")
+SUITES = {"primary":NAMES[:4], "layout":NAMES[4:6], "boundary":("boundary",), "strips":("strips",)}
 FIXTURES = ROOT / "build/row-groups-inputs"
 OUT = ROOT / "build/zeroprobe"
 PILLM = ROOT.parent / "pi-llm"
@@ -31,7 +31,7 @@ BASE = 0x400000
 TAGS = """armprobe zeroprobe columns indexprobe groupprobe colorprobe statesprobe code16probe
 cutsprobe recutprobe compactcutprobe listcutprobe livecutprobe cartesianprobe cartesianfastprobe
 digitprobe paintprobe colexprobe translateprobe pricedprobe stepsprobe routeprobe axisprobe radixprobe
-foldprobe raggedprobe tailprobe insideprobe dualprobe pitchprobe zerofastprobe boundaryprobe""".split()
+foldprobe raggedprobe tailprobe insideprobe dualprobe pitchprobe zerofastprobe boundaryprobe stripsprobe""".split()
 
 
 def suite_for(family):

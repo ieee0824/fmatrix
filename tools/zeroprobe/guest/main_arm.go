@@ -47,8 +47,10 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PrepareLayout(id, a, m, k)
 	case 6:
 		return method4.PrepareFast(id, a, m, k)
-	default:
+	case 7:
 		return method4.PrepareBoundary(id, a, m, k)
+	default:
+		return method4.PrepareStrips(id, a, m, k)
 	}
 }
 
@@ -70,7 +72,8 @@ func dispatch() {
 		code == 5 && (k != 128 || id < 0 || id >= len(method4.LayoutNames)) ||
 		code == 6 && (k != 128 || id < 0 || id >= len(method4.FastNames)) ||
 		code == 7 && (k < 2 || k > 22 || id < 0 || id >= len(method4.BoundaryNames) ||
-			m*4 >= plane || reps%4 != 0) || code < 1 || code > 7 {
+			m*4 >= plane || reps%4 != 0) ||
+		code == 8 && (k != 128 || id < 0 || id >= len(method4.StripsNames)) || code < 1 || code > 8 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)

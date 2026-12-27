@@ -18,6 +18,8 @@ FOCUS = {
     "colex": "half/broom half/lookup half/short long/half half/tree half/star broom/path",
     "boundary": ("half/broom long/half half-turn/broom-turn long-turn/half-turn "
                  "broom-turn/broom half-turn/half long-turn/long"),
+    "strips": ("peak/room tight/peak tight/room weave/tight pair/tight tight/lut8 "
+               "tight/sign-code tight/lut4 pair/lut8 pair/direct-or-csr"),
     "routes": "both/fence both8/both both/front4 both/carry both8/probe8 both8/price2",
     "biaxis": "dual-i/left-r dual-i-work/left-work dual/ragged dual-work/ragged-work dual-i/quick-r",
     "layout": ("p32/p0 p64/p0 p128/p0 p0-shift/p0 p32-shift/p0-shift "
