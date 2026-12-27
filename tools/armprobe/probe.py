@@ -84,7 +84,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     warm = experiment == "warm" or buckets
     parents = experiment == "parents" or warm
     frontier = experiment == "frontier" or parents
-    tagged = experiment == "tags"
+    paths_case = experiment == "paths"
+    tagged = experiment == "tags" or paths_case
     duo = experiment == "duo" or tagged
     anchor = experiment == "anchor" or duo
     grid = experiment == "grid" or anchor
@@ -234,6 +235,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",duoprobe"
     if tagged:
         tags += ",tagsprobe"
+    if paths_case:
+        tags += ",pathsprobe"
     if frontier:
         tags += ",frontierprobe"
     if parents:
@@ -379,7 +382,7 @@ def build(columns=False, *, index=False, groups=False, compact=False, match=Fals
     if "," in str(out):
         raise ValueError("QEMU options require a working path without commas")
     print(f"armprobe files in {out}", file=sys.stderr)
-    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "boundary", "mirror", "shelf", "overlay", "pascal", "translate", "priced", "fence", "partial", "routes", "paint", "layout", "fast", "strips", "twins", "trios", "census", "hop", "rotor", "hinge", "bases", "corpus128", "widekeys", "pairtrap", "suffixes", "votes", "peel", "grid", "anchor", "duo", "tags", "frontier", "parents", "warm", "buckets", "rows23", "radii", "streams23", "switch23", "switch23into", "stage23"))
+    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "boundary", "mirror", "shelf", "overlay", "pascal", "translate", "priced", "fence", "partial", "routes", "paint", "layout", "fast", "strips", "twins", "trios", "census", "hop", "rotor", "hinge", "bases", "corpus128", "widekeys", "pairtrap", "suffixes", "votes", "peel", "grid", "anchor", "duo", "tags", "paths", "frontier", "parents", "warm", "buckets", "rows23", "radii", "streams23", "switch23", "switch23into", "stage23"))
     return out, compile_guest(out, columns, index=index, groups=groups, compact=compact, match=match,
                               quota=quota, locality=locality, policy=policy, order=order, nested=nested, ten=ten,
                               adjacent=adjacent, circle=circle, circle_ten=circle_ten, four=four, bands=bands,
