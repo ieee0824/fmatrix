@@ -2,7 +2,7 @@
 import unittest
 
 from analyze import audit, decide, labels, paired, percentile95
-from build_probe import inventory, NAMES
+from build_probe import inventory, NAMES, SUITES
 from schedule import schedule
 
 
@@ -56,7 +56,7 @@ class ZeroAnalysis(unittest.TestCase):
         self.assertEqual((r["submin"],r["decision"]),(.5,"held"))
 
     def test_guest_names_and_schedule(self):
-        all_cases = inventory(offline=True)
+        all_cases = [c for suite in SUITES for c in inventory(offline=True,suite=suite)]
         for family in NAMES:
             cases = [c for c in all_cases if c["family"]==family]
             n = len(cases[0]["methods"])

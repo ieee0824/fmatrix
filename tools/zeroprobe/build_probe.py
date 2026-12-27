@@ -18,8 +18,10 @@ sys.path.insert(0, str(ROOT / "tools"))
 from armprobe import probe
 from armprobe.report import require
 
-FAMILIES = ("paint", "colex", "translate/priced/fence/routes", "categorical/cartesian/dual")
-NAMES = ("paint", "colex", "routes", "biaxis")
+FAMILIES = ("paint", "colex", "translate/priced/fence/routes", "categorical/cartesian/dual",
+            "layout", "fast")
+NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast")
+SUITES = {"primary":NAMES[:4], "layout":NAMES[4:6]}
 FIXTURES = ROOT / "build/row-groups-inputs"
 OUT = ROOT / "build/zeroprobe"
 PILLM = ROOT.parent / "pi-llm"
@@ -29,7 +31,11 @@ BASE = 0x400000
 TAGS = """armprobe zeroprobe columns indexprobe groupprobe colorprobe statesprobe code16probe
 cutsprobe recutprobe compactcutprobe listcutprobe livecutprobe cartesianprobe cartesianfastprobe
 digitprobe paintprobe colexprobe translateprobe pricedprobe stepsprobe routeprobe axisprobe radixprobe
-foldprobe raggedprobe tailprobe insideprobe dualprobe""".split()
+foldprobe raggedprobe tailprobe insideprobe dualprobe pitchprobe zerofastprobe""".split()
+
+
+def suite_for(family):
+    return next(k for k,names in SUITES.items() if family in names)
 
 
 def method_names(family):
@@ -42,9 +48,11 @@ def method_names(family):
     return re.findall(r'"([^"]+)"',found[0])
 
 
-def inventory(*, offline=False):
+def inventory(*, offline=False, suite="primary"):
     cases = []
     for code, folder in enumerate(FAMILIES, 1):
+        if NAMES[code-1] not in SUITES[suite]:
+            continue
         path = ROOT / "results/row-order" / folder / "arm/counts.csv"
         with path.open() as f:
             rows = list(csv.DictReader(f))
@@ -125,14 +133,14 @@ def go_image(out):
     return guest_image(elf)
 
 
-def build(pillm, out):
+def build(pillm, out, suite):
     image = pillm / "build/sarashina/dev-cold"
     old = (image/"boot/kernel.img").read_bytes()
     require(old[:12] == b"\x03\x00\x00\xeaPILLMDEV" and struct.unpack_from("<2I", old, 12) == MODEL
             and len(old) % 4 == 0 and old[20:24] != b"\x00\x00\x00\xea", "original SFM developer kernel")
     out.mkdir(exist_ok=True, parents=True)
     entry, program = go_image(out)
-    roster = inventory()
+    roster = inventory(suite=suite)
     header = [
         f"#define GO_ENTRY 0x{entry:08x}",
         "#ifndef __ASSEMBLER__",
@@ -174,7 +182,7 @@ def build(pillm, out):
     data += bytes((-len(data))%4)
     require(len(data) <= 8 << 20, "RAM image length")
     (out/"kernel.img").write_bytes(data)
-    meta = dict(sha256=sha256(data).hexdigest(), crc=CRC(data), size=len(data), go_len=len(program),
+    meta = dict(suite=suite,uart_ready=True,sha256=sha256(data).hexdigest(), crc=CRC(data), size=len(data), go_len=len(program),
                 go_entry=entry, return_crc=CRC(old), return_sha256=sha256(old).hexdigest())
     (out/"image.json").write_text(json.dumps(meta, indent=2)+"\n")
     (out/"inputs.json").write_text(json.dumps(roster, indent=2)+"\n")
@@ -185,6 +193,8 @@ def build(pillm, out):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--pillm", type=Path, default=PILLM)
-    ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--suite",choices=SUITES,default="primary")
+    ap.add_argument("--out", type=Path)
     args = ap.parse_args()
-    build(args.pillm.resolve(), args.out.resolve())
+    dest = OUT if args.suite=="primary" else OUT.with_name("zeroprobe-"+args.suite)
+    build(args.pillm.resolve(),(args.out or dest).resolve(),args.suite)

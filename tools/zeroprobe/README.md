@@ -29,6 +29,19 @@ python3 -B tools/zeroprobe/run.py --smoke
 python3 -B tools/zeroprobe/run.py --family paint
 ~~~
 
+実測時のイメージは組ごとに固定している。最初の `paint colex routes biaxis` は `95ff187a` のソースで作った `build/zeroprobe` を使用した。新しいソースで同じ入力の正しさを検証できても、再ビルドされたイメージの命令配置は異なり得る。異なるイメージの測定値は同一系列に足さない。
+
+表の配置と高速な走査の実験は別の `build/zeroprobe-layout` を使う。先に `python3 -B tools/row_zero_arm.py layout` と `python3 -B tools/row_zero_arm.py fast` で両組の計数を検証する。入力は上記の paint と routes の一部を使う。
+
+~~~sh
+python3 -B tools/zeroprobe/build_probe.py --suite layout
+python3 -B tools/zeroprobe/run.py --direct --smoke --family fast
+python3 -B tools/zeroprobe/run.py --family fast
+python3 -B tools/zeroprobe/run.py --family layout
+~~~
+
+この版からQEMUはシリアルの起動応答を待ってから検査を始める。USB接続時にはシリアル用の端子設定を変更しない。復帰時には整列に関する制御レジスタの2ビットを入場時の値に戻す。
+
 `--direct` でゲストに直接入る。通常の実行は元の開発用カーネルから始める。QEMUではUART、実機ではUSB CDCを使う。古いカーネルの開発用プロトコルで32 KiB以内の断片ごとにCRCを確認し、全体のCRCが一致してモデルの転送を求められなかった場合だけ実行する。QEMUは破損フレーム、登録外の要求、回数の異常、異なる復帰先、PMUの誤使用を拒否する試験も行う。
 
 全件実行と復帰に成功するとイメージと登録入力のSHA-256、検証した件数を `replay-*.json` に残す。この記録を確認してから `--hardware --family paint` を同じプログラムに渡すと実機で2系列を測る。既存の記録は上書きしない。`--replicate` は追加2系列用。実験の間は Pi-LLM と同じ排他ロックを取る。`--hardware --restore` は同一のモニターを識別できた場合だけローカルに保存していた復帰先へ戻す。転送を再開したり別のイメージを送ったりしない。通信不能なら電源再投入でSDの元の起動先に戻る。

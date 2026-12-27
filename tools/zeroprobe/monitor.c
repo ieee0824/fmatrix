@@ -177,13 +177,18 @@ static int process(void) {
 void generate(void) {
   u32 cfg;
   __asm__ volatile("mrc p15,0,%0,c1,c0,0" : "=r"(cfg));
+  const u32 align_bits = 2u | (1u << 22);
+  const u32 original_align = cfg & align_bits;
   cfg = (cfg & ~2u) | (1u << 22);
   __asm__ volatile("mcr p15,0,%0,c1,c0,0\nmcr p15,0,%0,c7,c5,4" ::"r"(cfg)
                    : "memory");
-  init();
   cache_on();
   if (hal_dev_warm())
     hal_connect();
+  // Leave the board's GPIO14/15 configuration alone on the USB path.
+  // Only the raspi0 run needs the fallback polled serial channel.
+  if (!hal_configured())
+    init();
   for (u32 i = 0; i < 256; i++) {
     u32 c = i;
     for (u32 j = 0; j < 8; j++)
@@ -193,6 +198,13 @@ void generate(void) {
   for (u32 i = 0; i < 4096; i++)
     ((u32 *)0x00d80000)[i] = 0;
   sara_reset();
+  if (!hal_configured()) {
+    send('F');
+    send('Z');
+    send('P');
+    send('1');
+    send('\n');
+  }
   u32 remain = 0, at = 0;
   int leave = 0;
   for (;;) {
@@ -218,9 +230,18 @@ void generate(void) {
       at += size;
       if (!remain) {
         if (leave) {
-          while (hal_configured() && !hal_dev_idle())
+          u32 until = NOW;
+          while (hal_configured() && !hal_dev_idle() && NOW - until < 2000000u)
             hal_poll();
-          dev_jump(RETURN_BYTES, RETURN_CRC, 0);
+          if (hal_dev_idle()) {
+            __asm__ volatile("mrc p15,0,%0,c1,c0,0" : "=r"(cfg));
+            cfg = (cfg & ~align_bits) | original_align;
+            __asm__ volatile("mcr p15,0,%0,c1,c0,0\nmcr p15,0,%0,c7,c5,4"
+                             ::"r"(cfg) : "memory");
+            dev_jump(RETURN_BYTES, RETURN_CRC, 0);
+          }
+          // A failed drain leaves the monitor available for --restore.
+          leave = 0;
         }
         sara_reset();
       }

@@ -41,8 +41,12 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PrepareColex(id, a, m, k)
 	case 3:
 		return method4.PrepareRoutes(id, a, m, k)
-	default:
+	case 4:
 		return method4.PrepareBiaxis(id, a, m, k)
+	case 5:
+		return method4.PrepareLayout(id, a, m, k)
+	default:
+		return method4.PrepareFast(id, a, m, k)
 	}
 }
 
@@ -60,7 +64,9 @@ func dispatch() {
 	if code == 1 && (k != 128 || id < 0 || id >= len(method4.PaintNames)) ||
 		code == 2 && (k < 2 || k > 22 || id < 0 || id >= len(method4.ColexNames)) ||
 		code == 3 && (id < 0 || id >= len(method4.RoutesNames)) ||
-		code == 4 && (id < 0 || id >= len(method4.BiaxisNames)) || code < 1 || code > 4 {
+		code == 4 && (id < 0 || id >= len(method4.BiaxisNames)) ||
+		code == 5 && (k != 128 || id < 0 || id >= len(method4.LayoutNames)) ||
+		code == 6 && (k != 128 || id < 0 || id >= len(method4.FastNames)) || code < 1 || code > 6 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)

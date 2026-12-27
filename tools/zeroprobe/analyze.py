@@ -8,7 +8,7 @@ import json
 from math import ceil, floor, sqrt
 from statistics import median
 
-from build_probe import inventory, require, NAMES
+from build_probe import inventory, require, NAMES, suite_for
 from schedule import BASE, HEADER, PASSES, PAIRS, paths, schedule
 from row_order import output
 
@@ -18,6 +18,13 @@ FOCUS = {
     "colex": "half/broom half/lookup half/short long/half half/tree half/star broom/path",
     "routes": "both/fence both8/both both/front4 both/carry both8/probe8 both8/price2",
     "biaxis": "dual-i/left-r dual-i-work/left-work dual/ragged dual-work/ragged-work dual-i/quick-r",
+    "layout": ("p32/p0 p64/p0 p128/p0 p0-shift/p0 p32-shift/p0-shift "
+               "xor-code/xor-zero xor-code/xor-common xor-code/xor-step xor-alt/xor-code "
+               "sign-code/sign-zero sign-code/lut8 xor-code/p32"),
+    "fast": ("arm-pick24/pick24 arm-pick16/pick16 arm-paint16/paint16 arm-paint12/paint12 "
+             "arm-pick24/direct-or-csr arm-pick16/direct-or-csr arm-paint16/direct-or-csr "
+             "arm-paint12/direct-or-csr arm-paint16/arm-pick24 arm-paint16/arm-pick16 "
+             "arm-paint12/arm-paint16 arm-pick16/arm-pick24"),
 }
 EXTRA = {"paint":"lut8/pick16 lut8/lut4 paint12/pick16"}
 GATE = 1.05
@@ -238,7 +245,7 @@ def analyze(cases, runs, eligible):
 
 def run(family, check):
     folder = BASE/family
-    cases = [c for c in inventory(offline=True) if c["family"]==family]
+    cases = [c for c in inventory(offline=True,suite=suite_for(family)) if c["family"]==family]
     count = 4 if any(p.exists() for i in (3,4) for p in paths(folder,i)) else 2
     runs,clocks = [],[]
     identity = set()
