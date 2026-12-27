@@ -32,7 +32,7 @@ python3 -B tools/zeroprobe/checkpoint.py --through twins
 
 `--images` を追加した場合は無視対象の全ビルドと入力が必要。計測時のイメージ、入力と正解、登録表、QEMU全件照合の記録が揃う場合に使う。`--receipts-only` は生ログからの再計算を省略する。`--through` を省略すると全実験を要求し、各系列の圧縮ログと受領記録のSHA-256を含む `runs.csv` を作成する。作成済みの表を比較するときは `--check` を付ける。これらの操作は実機へ接続しない。
 
-`stage23 census pairtrap suffixes` では積に加えて準備も対にして比べ、`setup_pairs.csv` と `setup_bands.csv` を保存する。200μs未満の準備、周波数差が2%を超える準備、PMUのオーバーフローは注意印とする。積では短すぎる試料の境界は2,000μs。実行中のプロセスやUSBの往復時間はボードの経過時間に加算しない。`pascal` で形状ごとに以前の8方式のうち最も速いものを後から選んだ結果は `python3 -B tools/zeroprobe/pascal_report.py --check` で検証できる。
+`stage23 census pairtrap suffixes votes` では積に加えて準備も対にして比べ、`setup_pairs.csv` と `setup_bands.csv` を保存する。200μs未満の準備、周波数差が2%を超える準備、PMUのオーバーフローは注意印とする。積では短すぎる試料の境界は2,000μs。実行中のプロセスやUSBの往復時間はボードの経過時間に加算しない。`pascal` で形状ごとに以前の8方式のうち最も速いものを後から選んだ結果は `python3 -B tools/zeroprobe/pascal_report.py --check` で検証できる。
 
 ## 実験用イメージを組み立てる
 
@@ -84,7 +84,7 @@ python3 -B tools/zeroprobe/run.py --direct --smoke --family strips
 python3 -B tools/zeroprobe/run.py --family strips
 ~~~
 
-以降の実験 `rows23 radii streams23 pascal twins trios switch23 stage23 census hop rotor hinge corpus128 pairtrap bases suffixes` は、それぞれ同じ名前の `--suite` と `--family` を指定し、イメージを分けて保存する。実際に使ったソースのコミットは上の照合記録を参照。最初に各 `tools/row_実験名_arm.py` の計数用の入力を用意する。公開原本については [corpus128 の手順](../../results/row-order/corpus128/)を参照。例として `trios` の場合は次の通り。
+以降の実験 `rows23 radii streams23 pascal twins trios switch23 stage23 census hop rotor hinge corpus128 pairtrap bases suffixes votes` は、それぞれ同じ名前の `--suite` と `--family` を指定し、イメージを分けて保存する。実際に使ったソースのコミットは上の照合記録を参照。最初に各 `tools/row_実験名_arm.py` の計数用の入力を用意する。公開原本については [corpus128 の手順](../../results/row-order/corpus128/)を参照。例として `trios` の場合は次の通り。
 
 ~~~sh
 python3 -B tools/row_trios_arm.py --check
