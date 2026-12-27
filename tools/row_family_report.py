@@ -23,11 +23,13 @@ import row_cartesian
 import row_digits
 import row_axis
 import row_radix
+import row_tail
 import row_ragged
 import scan_common
 
 STUDIES = {
     "ragged": (row_ragged, row_ragged.PRIMARY),
+    "tail": (row_tail, row_tail.PRIMARY),
     "radix": (row_radix, row_radix.PRIMARY),
     "axis": (row_axis, row_axis.PRIMARY),
     "digits": (row_digits, row_digits.PRIMARY),
@@ -71,6 +73,15 @@ def strata(key, r):
         yield "prime", r["prime"]
         yield "source", "synthetic" if r["source"] in ("functions", "iid") else "public"
         for method in row_ragged.MODES:
+            b = int(r[method+"_span"])
+            yield method+"-route", "fallback" if not b else ("tail" if int(r["m"])%b else "complete")
+        return
+    if key == "tail":
+        yield "crop", r["suite"]
+        yield "dataset", r["source"]
+        yield "prime", r["prime"]
+        yield "source", "synthetic" if r["source"] in ("functions", "iid") else "public"
+        for method in row_tail.MODES:
             b = int(r[method+"_span"])
             yield method+"-route", "fallback" if not b else ("tail" if int(r["m"])%b else "complete")
         return

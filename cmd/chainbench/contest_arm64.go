@@ -96,6 +96,10 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 		extra := raggedTrials(p, dst, add, mode == "row-ragged-pack")
 		return append(trials, extra...)
 	}
+	if mode == "row-tail" || mode == "row-tail-pack" {
+		extra := tailTrials(p, dst, add, mode == "row-tail-pack")
+		return append(trials, extra...)
+	}
 	if mode == "row-fold-pack" {
 		return append(trials, foldTrials(p, dst)...)
 	}

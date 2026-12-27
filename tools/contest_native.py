@@ -65,6 +65,7 @@ import row_axis
 import row_radix
 import row_fold
 import row_ragged
+import row_tail
 import row_compactcut
 import row_blockfix
 import row_suffix
@@ -156,6 +157,7 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-radix": 214748415801, "row-radix-pack": 214748416201,
                        "row-fold-pack": 214748416601,
                        "row-ragged": 214748417001, "row-ragged-pack": 214748417401,
+                       "row-tail": 214748417801, "row-tail-pack": 214748418201,
                        "row-recut": 214748411001, "row-recut-pack": 214748411401,
                        "row-coltree": 214748410001, "row-coltree-pack": 214748410401,
                        "row-blockfix": 214748409201, "row-blockfix-pack": 214748409601,
@@ -203,6 +205,7 @@ ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-
               "row-radix": row_radix, "row-radix-pack": row_radix.Pack(),
               "row-fold-pack": row_fold,
               "row-ragged": row_ragged, "row-ragged-pack": row_ragged.Pack(),
+              "row-tail": row_tail, "row-tail-pack": row_tail.Pack(),
               "row-recut": row_recut, "row-recut-pack": row_recut.Pack(),
               "row-coltree": row_coltree, "row-coltree-pack": row_coltree.Pack(),
               "row-blockfix": row_blockfix, "row-blockfix-pack": row_blockfix.Pack(),
@@ -248,6 +251,7 @@ ROW_COHORT = {**dict.fromkeys(HOLDOUT, "all15"), "row-quartet": "all15",
               "row-axis": "all13", "row-axis-pack": "all13",
               "row-radix": "all15", "row-radix-pack": "all15", "row-fold-pack": "all6",
               "row-ragged": "all12", "row-ragged-pack": "all12",
+              "row-tail": "all12", "row-tail-pack": "all12",
               "row-recut": "all16", "row-recut-pack": "all16",
               "row-coltree": "all16", "row-coltree-pack": "all16",
               "row-blockfix": "all14", "row-blockfix-pack": "all14",
@@ -352,6 +356,8 @@ def archive(mode, write=False):
         return row_axis.archive(write)
     if mode in ("row-ragged", "row-ragged-pack"):
         return row_ragged.archive(write)
+    if mode in ("row-tail", "row-tail-pack"):
+        return row_tail.archive(write)
     if mode in ("row-radix", "row-radix-pack", "row-fold-pack"):
         return row_radix.archive(write)
     if mode in ("row-recut", "row-recut-pack", "row-compactcut-pack", "row-listcut-pack"):
@@ -599,6 +605,8 @@ def validate(job, rows, r, plans=None, mode="contest"):
             cap = row_axis.cap(row["method"], r)
         if mode == "row-ragged-pack":
             cap = row_ragged.cap(row["method"], r)
+        if mode == "row-tail-pack":
+            cap = row_tail.cap(row["method"], r)
         if mode == "row-fold-pack":
             cap = row_fold.cap(row["method"], r)
         if mode == "row-radix-pack":
