@@ -83,8 +83,9 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     twins = experiment == "twins" or trios
     strips = experiment == "strips" or radii or twins
     layout = experiment == "layout" or strips
+    switch23 = experiment == "switch23"
     streams23 = experiment == "streams23"
-    rows23 = experiment == "rows23" or streams23
+    rows23 = experiment == "rows23" or streams23 or switch23
     fast = experiment == "fast" or rows23
     paint = experiment == "paint" or layout or fast
     digits = experiment == "digits" or axis or translate or partial or paint
@@ -190,6 +191,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",rows23probe"
     if streams23:
         tags += ",streams23probe"
+    if switch23:
+        tags += ",switch23probe"
     if axis:
         tags += ",axisprobe"
     if radix:
@@ -313,7 +316,7 @@ def build(columns=False, *, index=False, groups=False, compact=False, match=Fals
     if "," in str(out):
         raise ValueError("QEMU options require a working path without commas")
     print(f"armprobe files in {out}", file=sys.stderr)
-    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "boundary", "mirror", "shelf", "overlay", "pascal", "translate", "priced", "fence", "partial", "routes", "paint", "layout", "fast", "strips", "twins", "trios", "rows23", "radii", "streams23"))
+    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "boundary", "mirror", "shelf", "overlay", "pascal", "translate", "priced", "fence", "partial", "routes", "paint", "layout", "fast", "strips", "twins", "trios", "rows23", "radii", "streams23", "switch23"))
     return out, compile_guest(out, columns, index=index, groups=groups, compact=compact, match=match,
                               quota=quota, locality=locality, policy=policy, order=order, nested=nested, ten=ten,
                               adjacent=adjacent, circle=circle, circle_ten=circle_ten, four=four, bands=bands,
