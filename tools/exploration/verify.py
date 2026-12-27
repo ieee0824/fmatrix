@@ -195,6 +195,10 @@ def main():
         checks = run(layer, ["go", "run", "."], stdout=subprocess.PIPE)
         if checks.stdout != layer.with_name("examples.csv").read_bytes():
             raise SystemExit("layer comparisons changed")
+        edge = ROOT/"rivals/seventeenth/edgecheck/main.go"
+        states = run(edge, ["go", "run", "."], stdout=subprocess.PIPE)
+        if states.stdout != edge.with_name("examples.csv").read_bytes():
+            raise SystemExit("blue allocation feasibility changed")
         cycle = ROOT/"rivals/seventeenth/cycle/frontier.go"
         run(cycle, ["go", "test", "-count=1", "."])
         run(ROOT/"rivals/seventeenth/levels/levels.go", ["go", "test", "-count=1", "."])
