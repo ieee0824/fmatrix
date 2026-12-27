@@ -65,12 +65,12 @@ func expectColumnProduct(t *testing.T, p Product, m, k int, data []byte, a []int
 				}
 			}
 			if got := *(*[4]int32)(dst[1+4*i:]); got != sum {
-				t.Fatal("wrong product", data[0], m, k, i, "pass", pass, got, sum)
+				t.Fatal("wrong product", data[:min(1,len(data))], m, k, i, "pass", pass, got, sum)
 			}
 		}
 	}
 	if p.Mul4(dst, b[1:len(b)-1], w) != ErrShape || p.Mul4(dst[1:len(dst)-1], nil, w) != ErrShape ||
-		p.Mul4(dst[1:len(dst)-1], b[1:len(b)-1], w[:p.WorkLen4()-1]) != ErrShape {
+		p.WorkLen4() > 0 && p.Mul4(dst[1:len(dst)-1], b[1:len(b)-1], w[:p.WorkLen4()-1]) != ErrShape {
 		t.Fatal("guard")
 	}
 }
