@@ -170,18 +170,36 @@ def _positions(group, pivot, spare):
     b = Counter(r & pivot.free for r in group.words)
     left = [x for x, hits in a.items() if hits >= need and not x & ~group.free]
     right = [x for x, hits in b.items() if hits >= need]
-    result = []
-    for x, y in product(left, right):
-        hits = sum((r & pivot.free) == y and ((r | x) & ~y) in pivot.words
-                   for r in group.words)
-        if hits >= need:
-            result.append((x, y, hits))
-    return result
+    # For each possible b, d determines both a and r. Count all a at
+    # once. At most 1+floor(spare/beta) values of b can reach need.
+    hits = Counter()
+    for y in right:
+        for d in pivot.words:
+            x = d & group.common
+            if not (x & ~group.free) and ((d ^ x) | y) in group.words:
+                hits[x, y] += 1
+    return [(x, y, hits[x, y]) for x, y in product(left, right)
+            if hits[x, y] >= need]
 
 
-def _dense(groups, pivot, capacity, spare):
+def _potential(x):
+    return 3*x*x - 2*x
+
+
+def _branch_sizes(choices, n, spare, beta):
+    x = 1 + spare//beta
+    sizes = [1 + (spare - n + hits)//beta for _, _, hits in choices]
+    _require(all(1 <= y < x for y in sizes), "dense child size")
+    _require(sum(y*y for y in sizes) <= x*x, "dense leaf budget")
+    _require(x + sum(map(_potential, sizes)) <= _potential(x), "dense work budget")
+    return sizes
+
+
+def _dense_paths(groups, pivot, capacity, spare, beta):
+    """One record per successful leaf, canonical on the nonsingletons."""
     if len(pivot.words) == 1:
-        return [0] * len(groups)
+        yield [0] * len(groups)
+        return
     # A synthetic pivot is a normalized dictionary with an unknown common
     # shift. Its free bits must survive the merge for the next recursion.
     offsets = {}
@@ -192,6 +210,7 @@ def _dense(groups, pivot, capacity, spare):
         if not choices:
             return None
         if len(choices) > 1:
+            _branch_sizes(choices, len(group.words), spare, beta)
             _require(sum(hits*hits for _, _, hits in choices)
                      <= len(group.words)*len(pivot.words), "overlap budget")
             for a, b, hits in choices:
@@ -204,10 +223,8 @@ def _dense(groups, pivot, capacity, spare):
                 _require(reduce(and_, joined) == 0 and
                          not free & reduce(or_, joined), "merged dictionary")
                 child = _Group(free, free, frozenset(joined), reduce(xor, joined))
-                solution = _dense(groups, child, capacity, spare-used)
-                if solution is not None:
-                    return solution
-            return None
+                yield from _dense_paths(groups, child, capacity, spare-used, beta)
+            return
         offsets[i] = choices[0][:2]
 
     # All relative shifts are forced. Remove the common shift shared
@@ -230,7 +247,26 @@ def _dense(groups, pivot, capacity, spare):
                     return None
                 words.add(0)
                 shifts[i] = 0
-    return shifts
+    yield shifts
+
+
+def _dense_leaves(groups, pivot, capacity, spare):
+    beta = min((2*len(g.words) - capacity for g in groups if len(g.words) > 1), default=1)
+    if beta < 1:
+        raise ValueError("non-singleton classes must exceed half the capacity")
+    if spare >= 0:
+        yield from _dense_paths(groups, pivot, capacity, spare, beta)
+
+
+def count_dense(classes, capacity, required=None):
+    """Count all prototype assignments. Singleton classes are excluded."""
+    groups = _prepare(classes, capacity, required)
+    if any(len(g.words) == 1 for g in groups):
+        raise ValueError("counting requires no singleton classes")
+    pivot = max(groups, key=lambda g: len(g.words))
+    paths = _dense_leaves(groups, pivot, capacity, capacity - len(pivot.words))
+    common = reduce(and_, (g.free for g in groups))
+    return sum(1 for _ in paths) << common.bit_count()
 
 
 @dataclass(frozen=True)
@@ -327,7 +363,7 @@ def solve(classes, capacity, required=None, method="auto"):
     if method == "one" and spare <= 1:
         shifts = _one(groups, pivot, spare)
     elif method == "dense" and dense:
-        shifts = _dense(groups, pivot, capacity, spare)
+        shifts = next(_dense_leaves(groups, pivot, capacity, spare), None)
     elif method == "components":
         shifts = _components(groups, pivot, capacity)
     else:
@@ -380,7 +416,9 @@ def _compare(classes, capacity, required, stats):
                              for c, must in zip(classes, required)))
         normalized, remainder = divmod(expected, 1 << free.bit_count())
         beta = 2*min(sizes) - capacity
-        _require(not remainder and normalized**beta <= 4**spare,
+        _require(count_dense(classes, capacity, required) == expected,
+                 ("dense count", classes, required, capacity, expected))
+        _require(not remainder and normalized <= (1+spare//beta)**2,
                  ("dense solution bound", classes, required, capacity, expected))
         stats["bound"] += 1
     stats["feasible"] += int(bool(expected))
@@ -460,7 +498,55 @@ def _check_positions():
                 ambiguous += 1
                 _require(all(n-h >= 2*n-capacity for _, _, h in choices), "branch cost")
                 _require(sum(h*h for _, _, h in choices) <= n*m, "overlap budget")
+                for beta in range(1, 2*n-capacity+1):
+                    _branch_sizes(choices, n, capacity-m, beta)
     print(f"positions: {checked} cases, {ambiguous} ambiguous, maximum {largest} choices")
+
+
+def _sharp_dense():
+    # d distinct projections in each direction, with beta shared tags.
+    # A remainder smaller than beta may enlarge one bucket on both sides.
+    tried = 0
+    families = [(d, b, z) for d in range(2, 9) for b in range(1, 6) for z in range(b)]
+    families.append((64, 2, 1))
+    for d, beta, extra in families:
+        span = 1 << (d-1).bit_length()
+        mask = span-1
+        slots = list(product(range(d), range(beta))) + [(0, beta+j) for j in range(extra)]
+        classes = [
+            [x | mask*span | tag*span*span for x, tag in slots],
+            [mask | x*span | tag*span*span for x, tag in slots],
+        ]
+        capacity = 2*len(slots)-beta
+        groups = _prepare(classes, capacity, None)
+        spare = capacity - len(slots)
+        _require(1+spare//beta == d, "sharp parameters")
+        paths = _dense_leaves(groups, groups[0], capacity, spare)
+        seen = set()
+        for offsets in paths:
+            _require(tuple(offsets) not in seen, "duplicate normalized solution")
+            _verify(classes, capacity, [0, 0], _finish(groups, offsets, capacity))
+            seen.add(tuple(offsets))
+        _require(seen == set(product(range(0, d*span, span), range(d))), "sharp assignments")
+        tried += 1
+    print(f"sharp quadratic bound: {tried} families, K={capacity}, {len(seen)} assignments")
+
+
+def _singleton_counts():
+    # Independent sets, including the two empty-side cases. Compare with
+    # direct prototype enumeration, without using a residual vote formula.
+    tried = 0
+    for left, right in product(range(1, 4), repeat=2):
+        limit = 1 << right
+        for edges in product(range(limit), repeat=left):
+            classes = [[0, limit], *[[limit-1-e] for e in edges]]
+            z = _direct(classes, 3, [0]*(1+left))
+            independent = sum(all(not (take >> i & 1) or not v & e
+                                  for i, e in enumerate(edges))
+                              for take in range(1 << left) for v in range(limit))
+            _require(z + (1 << left) + limit - 2 == independent, "singleton count")
+            tried += 1
+    print(f"singleton counts: {tried} bipartite graphs")
 
 
 def _examples():
@@ -519,3 +605,5 @@ if __name__ == "__main__":
     _exhaustive()
     _check_positions()
     _examples()
+    _sharp_dense()
+    _singleton_counts()
