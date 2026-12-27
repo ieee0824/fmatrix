@@ -191,6 +191,10 @@ def main():
         witnesses = run(shared, ["go", "run", ".", "-large"], stdout=subprocess.PIPE)
         if witnesses.stdout != shared.with_name("examples.csv").read_bytes():
             raise SystemExit("shared blue counts changed")
+        layer = ROOT/"rivals/seventeenth/layercheck/main.go"
+        checks = run(layer, ["go", "run", "."], stdout=subprocess.PIPE)
+        if checks.stdout != layer.with_name("examples.csv").read_bytes():
+            raise SystemExit("layer comparisons changed")
         cycle = ROOT/"rivals/seventeenth/cycle/frontier.go"
         run(cycle, ["go", "test", "-count=1", "."])
         run(ROOT/"rivals/seventeenth/levels/levels.go", ["go", "test", "-count=1", "."])
