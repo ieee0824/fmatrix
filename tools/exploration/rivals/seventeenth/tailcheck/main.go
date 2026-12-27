@@ -18,6 +18,7 @@ type arc struct {
 }
 type answer struct{ score, fix, cut int }
 type ref struct {
+	inside           bool
 	m, k, limit      int
 	input            []byte
 	arcs             [][]arc
@@ -58,6 +59,9 @@ func (r *ref) walk(u, h, work, q, d int, mark bool) {
 			continue
 		}
 		total := h + b + 2 + work
+		if r.inside {
+			total -= work
+		}
 		if mark {
 			r.count++
 		}
@@ -141,6 +145,12 @@ func (r *ref) collect() {
 
 func (r *ref) evaluate(fixed, q, n int) {
 	for p, c := range []int{3, 11} {
+		if r.inside && p == 1 {
+			if n != 2 {
+				continue
+			}
+			c = 3
+		}
 		current := r.best[p]
 		cost, errors := fixed, 0
 		for j := 0; j < r.k && cost <= current.score; j++ {
@@ -163,6 +173,9 @@ func (r *ref) evaluate(fixed, q, n int) {
 
 func main() {
 	in := bufio.NewReader(os.Stdin)
+	// In --inside mode both results have c=3. The first allows any
+	// depth and the second forces two digits, still with width fields.
+	inside := len(os.Args) == 2 && os.Args[1] == "--inside"
 	for {
 		var path string
 		var m, k, u3, u11 int
@@ -178,7 +191,7 @@ func main() {
 		if m < 3 || m > 65535 || k < 1 || k > 128 || u3 <= 0 || u11 <= 0 || len(data) < 64+m*k {
 			panic("invalid case")
 		}
-		r := ref{m: m, k: k, input: data[64 : 64+m*k], limit: max(u3, u11)}
+		r := ref{inside: inside, m: m, k: k, input: data[64 : 64+m*k], limit: max(u3, u11)}
 		r.init()
 		r.walk(1, 4, 1<<28, 0, 0, true)
 		r.collect()
