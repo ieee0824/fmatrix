@@ -172,7 +172,59 @@ func (t *tailSearch) try(e tailBridge, work int) {
 	t.best = g.solveBridge(t.best, work)
 }
 
+// An inexpensive binary path tightens the initial ceiling before any
+// large unbalanced graph is built. One sweep of aligned block counts
+// per scale costs less than 2m+16 rank queries per distinct column.
+func (t *tailSearch) binarySeed() tailChoice {
+	z := tailChoice{axisChoice: axisChoice{score: 4}}
+	bestArea := radixInfinity.units
+	for v := 2; ; v *= 2 {
+		z.widths[z.n] = 2
+		z.n++
+		z.score += 4
+		if v >= t.m {
+			break
+		}
+		area := v + (t.m+v-1)/v
+		if area < bestArea {
+			bestArea = area
+			z.q = v
+		}
+	}
+	z.score += 8 * bestArea
+	for _, j := range t.reps[:t.distinct] {
+		if !z.better(t.best.axisChoice) {
+			return t.best
+		}
+		w := t.ones[j]
+		best := radixBill{priceOfConstant(w, t.m, t.price), min(w, t.m-w)}
+		for step := 1; step < t.m; step *= 2 {
+			left := 0
+			for i := 0; i < t.m; i += 2 * step {
+				left += t.rank(j, min(t.m, i+step)) - t.rank(j, i)
+			}
+			right := min(w, t.m-w) - left
+			a := t.m/(step*2)*step + min(step, t.m%(step*2))
+			var v raggedTally
+			v.add(left, a)
+			v.add(right, t.m-a)
+			f := v.fit(t.price, 2*w > t.m, false)
+			best = cheaperBill(best, radixBill{f.score, f.errors})
+			if best.errors == 0 {
+				break
+			}
+		}
+		z.score += best.units * t.copies[j]
+		z.errors += best.errors * t.copies[j]
+	}
+	if z.better(t.best.axisChoice) {
+		return z
+	}
+	return t.best
+}
+
 func (t *tailSearch) solveTail() tailChoice {
+	t.best = t.binarySeed()
 	m, s := t.m, t.root
 	// Try the split nearest the square root first on either side.
 	// For q<s, q=u and the successor v is a multiple of u with
