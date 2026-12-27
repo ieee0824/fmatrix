@@ -66,7 +66,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     localpatch = experiment == "blockfix"
     suffix = experiment == "suffix" or localpatch
     fold = experiment == "fold"
-    dual = experiment == "biaxis"
+    streams = experiment == "streams"
+    dual = experiment == "biaxis" or streams
     inside = experiment == "inside" or dual
     tail = experiment == "tail" or inside
     ragged = experiment == "ragged" or tail
@@ -143,6 +144,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",insideprobe"
     if dual:
         tags += ",dualprobe"
+    if streams:
+        tags += ",streamprobe"
     if suffix:
         tags += ",suffixprobe"
     if localpatch:
@@ -250,7 +253,7 @@ def build(columns=False, *, index=False, groups=False, compact=False, match=Fals
     if "," in str(out):
         raise ValueError("QEMU options require a working path without commas")
     print(f"armprobe files in {out}", file=sys.stderr)
-    compile_plugin(out, work_writes=experiment in ("inside", "biaxis"))
+    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams"))
     return out, compile_guest(out, columns, index=index, groups=groups, compact=compact, match=match,
                               quota=quota, locality=locality, policy=policy, order=order, nested=nested, ten=ten,
                               adjacent=adjacent, circle=circle, circle_ten=circle_ten, four=four, bands=bands,
