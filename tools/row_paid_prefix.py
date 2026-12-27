@@ -107,7 +107,25 @@ class Prices:
         return pos,builds
 
 
+def tight_integer_case():
+    # L equal-length scans. To improve strictly on 453/257 at every
+    # finite horizon, the first purchase is bounded by 100 and later
+    # ones by 251. The running slope at 251 is exactly the target.
+    b,u,v,L = 2,3,101,257
+    scheme = Prices(b,u,v)
+    target = scheme.rate+scheme.margin/L
+    require(target==Fraction(453,257),"tight ratio")
+    total = 0
+    for t in range(1,257):
+        opt = L*(u*t+(v-u)*min(t,b))
+        allowance = (target*opt-v*t*L)/(v-u)+total
+        require(allowance==(202 if t==1 else 504),"strict purchase limit")
+        total += int(allowance-1)//b
+    require(v*L-(v-u)*251==target*u*L,"limiting slope")
+
+
 def verify():
+    tight_integer_case()
     for b in (*range(1,13),32,64,127):
         for u,v in ((0,1),(1,8),(1,2),(7,8),(127,128)):
             rule = Prices(b,u,v)
