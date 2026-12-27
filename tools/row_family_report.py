@@ -21,6 +21,7 @@ import row_recut
 import row_livecut
 import row_cartesian
 import row_colex
+import row_mirror
 import row_translate
 import row_digits
 import row_axis
@@ -34,6 +35,7 @@ import scan_common
 STUDIES = {
     "translate": (row_translate, row_translate.PRIMARY),
     "colex": (row_colex, row_colex.PRIMARY),
+    "mirror": (row_mirror, row_mirror.PRIMARY),
     "ragged": (row_ragged, row_ragged.PRIMARY),
     "tail": (row_tail, row_tail.PRIMARY),
     "biaxis": (row_biaxis, row_biaxis.PRIMARY),
@@ -83,7 +85,7 @@ def strata(key, r):
             yield "public-unaltered", "yes" if r["layout"]=="original" else "no"
         yield "weight", "regular" if r["minimum"]==r["degree"] else "variable"
         return
-    if key == "colex":
+    if key in ("colex","mirror"):
         yield "columns", r["k"]
         yield "degree", r["degree"]
         yield "targets", "arm-and-host" if int(r["m"]) <= 16384 else "host-only"
