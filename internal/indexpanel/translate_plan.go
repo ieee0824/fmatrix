@@ -17,6 +17,8 @@ const (
 	TranslateWindow                           // all signs and sources, every read at most 64 rows back
 	TranslatePair                             // add period-two shifts to TranslateDelta
 	TranslateBlend                            // union of TranslatePair and TranslateWindow
+	TranslateCount                            // minimum number of records with periods one and two
+	TranslatePrefix                           // only positive, forward references to row zero
 )
 
 const (
@@ -157,11 +159,14 @@ func (w *shiftWindow) choose(x []shiftMask, t int, dp []shiftPrice, choice *shif
 func shiftParse(x []shiftMask, mode TranslateMode) ([]shiftMatch, shiftPrice) {
 	m := len(x)
 	choice := make([]shiftMatch, m)
+	if mode == TranslatePrefix {
+		return choice, shiftPrefixes(x, choice)
+	}
 	var whole, pair []shiftMatch
 	if mode != TranslateLiteral && mode != TranslateWindow {
 		whole = shiftMatches(x, 1, mode != TranslateForward)
 	}
-	if mode == TranslatePair || mode == TranslateBlend {
+	if mode == TranslatePair || mode == TranslateBlend || mode == TranslateCount {
 		pair = shiftMatches(x, 2, true)
 	}
 	if mode <= TranslateSigned {
@@ -177,7 +182,12 @@ func shiftParse(x []shiftMask, mode TranslateMode) ([]shiftMatch, shiftPrice) {
 		}
 		return choice, total
 	}
+	// For record count use (records, bytes - position) as the DP key.
+	// Adding the position in shiftEndScore then cancels it exactly.
 	dp := make([]shiftPrice, m+1)
+	if mode == TranslateCount {
+		dp[m].adds = -m
+	}
 	var deques [2]shiftDeque
 	var win shiftWindow
 	parents := [2][]shiftMatch{whole, pair}
@@ -188,6 +198,9 @@ func shiftParse(x []shiftMask, mode TranslateMode) ([]shiftMatch, shiftPrice) {
 	}
 	for t := m - 1; t >= 0; t-- {
 		dp[t] = shiftLiteralPrice(x[t]).plus(dp[t+1])
+		if mode == TranslateCount {
+			dp[t] = shiftPrice{1 + dp[t+1].size, dp[t+1].adds + 1 + shiftLiteralPrice(x[t]).size}
+		}
 		choice[t].length = 1
 		for i, src := range parents {
 			if src == nil {
@@ -203,6 +216,9 @@ func shiftParse(x []shiftMask, mode TranslateMode) ([]shiftMatch, shiftPrice) {
 				c.flags |= shiftTwo
 			}
 			c, cost := shiftPriceOf(x, t, c, mode != TranslateAnchor)
+			if mode == TranslateCount {
+				cost = shiftPrice{1, cost.size + u - t}
+			}
 			if total := cost.plus(dp[u]); total.less(dp[t]) {
 				dp[t] = total
 				choice[t] = c
@@ -211,6 +227,20 @@ func shiftParse(x []shiftMask, mode TranslateMode) ([]shiftMatch, shiftPrice) {
 		if mode == TranslateWindow || mode == TranslateBlend {
 			win.choose(x, t, dp, &choice[t])
 		}
+	}
+	if mode == TranslateCount {
+		total := shiftPrice{size: dp[0].adds}
+		for t := 0; t < m; {
+			c := choice[t]
+			if c.length == 1 {
+				total.adds += shiftWeight(x[t])
+			} else {
+				_, cost := shiftPriceOf(x, t, c, true)
+				total.adds += cost.adds
+			}
+			t += int(c.length)
+		}
+		return choice, total
 	}
 	return choice, dp[0]
 }

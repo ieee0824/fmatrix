@@ -25,7 +25,7 @@ func TestShiftEndOfPage(t *testing.T) {
 		}
 		dst := bounded(t, make([]int32, 4*m))
 		ref := make([]int32, len(dst))
-		for mode := TranslateLiteral; mode <= TranslateBlend; mode++ {
+		for mode := TranslateLiteral; mode <= TranslatePrefix; mode++ {
 			p, e := PackTranslated(a, m, k, mode)
 			if e != nil {
 				t.Fatal(e)

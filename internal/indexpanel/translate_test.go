@@ -123,6 +123,7 @@ func TestShiftExhaustive(t *testing.T) {
 			}
 			checkShiftMatches(t, x)
 			checkShiftOptimal(t, x)
+			checkShiftAlternating(t, x)
 		}
 	}
 }
@@ -148,7 +149,7 @@ func checkShiftResult(t *testing.T, x []shiftMask, k int) map[TranslateMode]Tran
 	}
 	stats := map[TranslateMode]TranslateStats{}
 	plans := map[TranslateMode]int{}
-	for mode := TranslateLiteral; mode <= TranslateBlend; mode++ {
+	for mode := TranslateLiteral; mode <= TranslatePrefix; mode++ {
 		p, e := PackTranslated(a, m, k, mode)
 		if e != nil || p.WorkLen4() != 0 || p.Bytes() != cap(p.code) {
 			t.Fatalf("mode=%d plan size %v", mode, e)
@@ -210,7 +211,7 @@ func TestShiftBad(t *testing.T) {
 		a    []int8
 		mode TranslateMode
 	}{
-		{1, 1, []int8{1}, 0}, {1, 1, []int8{0}, TranslateBlend + 1}, {65536, 1, nil, 1}, {1, 129, nil, 2}, {0, 1, nil, 2},
+		{1, 1, []int8{1}, 0}, {1, 1, []int8{0}, TranslatePrefix + 1}, {65536, 1, nil, 1}, {1, 129, nil, 2}, {0, 1, nil, 2},
 		{2, 2, []int8{1}, 2}, {1, 1, []int8{-1}, 1}, {1, 1, []int8{2}, 1}, {1, -1, nil, 2},
 	} {
 		if p, err := PackTranslated(bad.a, bad.m, bad.k, bad.mode); p != nil || err != ErrShape {

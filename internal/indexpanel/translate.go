@@ -15,7 +15,7 @@ type TranslatePlan struct {
 // PackTranslated stores the instruction stream only. The caller may
 // reuse or discard a immediately. Row order and all-zero rows survive.
 func PackTranslated(a []int8, m, k int, mode TranslateMode) (*TranslatePlan, error) {
-	if m < 1 || m > 65535 || k < 1 || k > 128 || len(a) != m*k || mode < TranslateLiteral || mode > TranslateBlend {
+	if m < 1 || m > 65535 || k < 1 || k > 128 || len(a) != m*k || mode < TranslateLiteral || mode > TranslatePrefix {
 		return nil, ErrShape
 	}
 	x := make([]shiftMask, m)
