@@ -1,12 +1,13 @@
 // The two-read dictionary of graph/PARTIAL.md, with arbitrary word
 // addresses, counted at full price. one/REVIEW.md gives the incidence
 // and common-neighbour bounds. This check relaxes the colored components
-// as independent, and lets the residual classes reuse the same words.
+// as independent, and ignores conflicts between different image classes.
 // Passing the relaxation is not a construction.
 package main
 
 import (
 	"math/bits"
+	"os"
 	"testing"
 )
 
@@ -196,43 +197,15 @@ func (r paintType) uncolored(b int) int {
 	return lo
 }
 
-// A star is a set of words at distance one, on a private bit,
-// from a common centre. It contains at most one word in each image
-// class. After the first star is removed, classes of sizes q_i can
-// account for at most E[q_i] coloured edges each. Taking out j further
-// stars leaves at least sum(max(q_i-j,0)) words.
+// For 238 words, the two colour-parity
+// parts must support the C4-free graph on 256 edges. Each has >=8 words.
+// For <=50 words in the largest star, only their separate sizes matter.
 const paintT = 238
-const paintDepth = 6
 
-type paintResidues [paintDepth + 1][paintT + 1]int
-
-func paintAfterStars(e *paintRanks) *paintResidues {
-	result := new(paintResidues)
-	for j := 1; j <= paintDepth; j++ {
-		// At most t words, at least m colours (counted with multiplicity).
-		var cost [paintT + 1][paintM + 1]int
-		for t := range cost {
-			for m := 1; m <= paintM; m++ {
-				cost[t][m] = paintMax + 1
-			}
-		}
-		for q := 1; q <= paintT; q++ {
-			for t := q; t <= paintT; t++ {
-				for m := 1; m <= paintM; m++ {
-					cost[t][m] = min(cost[t][m], cost[t-q][max(0, m-e[8][q])]+max(q-j, 0))
-				}
-			}
-		}
-		for t := range cost {
-			result[j][t] = cost[t][paintM]
-		}
-	}
-	return result
-}
-
-// Number of uncoloured edges on t vertices, largest star <=q.
+// Uncoloured edges on t vertices with maximum star at most q.
 // Count length-two paths according to whether the private supports
-// of their two rows intersect. Solve the quadratic with integers.
+// of their two rows intersect. Keep the t^2 factor after clearing
+// both denominators. These products fit a signed 32-bit int.
 func paintWalks(t, q int) int {
 	if q < 2 || t < 2 {
 		return 0
@@ -240,7 +213,7 @@ func paintWalks(t, q int) int {
 	lo, hi := 0, t*t/4
 	for lo < hi {
 		v := (lo + hi + 1) / 2
-		if 2*v*v <= t*(q-1)*v+t*(t-2) {
+		if 4*v*v <= 2*t*(q-1)*v+t*t*(t-2) {
 			lo = v
 		} else {
 			hi = v - 1
@@ -249,52 +222,250 @@ func paintWalks(t, q int) int {
 	return lo
 }
 
-// For each of the next six stars, its actual size cannot exceed
-// that of its predecessor. Smaller stars are allowed at every step.
-func paintSmall(s int, cost *paintResidues) int {
-	n := paintT - s
-	if paintWalks(paintT, s) < 3000 {
-		return paintWalks(paintT, s)
-	}
-	// Keep only states reachable from this n. Zero legal non-trivial
-	// stars implies zero edges as the endpoints of any edge form a star.
-	type state struct{ t, p, j int }
-	memo := map[state]int{}
-	var remove func(int, int, int) int
-	remove = func(t, p, j int) int {
-		if j > paintDepth {
-			return paintWalks(t, p)
+// A cycle whose six edge labels are all distinct. Its six words
+// have maximum star two. A missing factor t/2 gave a false upper
+// bound of five here in the first algebraic translation.
+func TestPaintSixCycle(t *testing.T) {
+	var x int
+	stars := map[int]int{}
+	labels := map[int]bool{}
+	for _, edge := range [][2]int{{0, 0}, {1, 1}, {0, 2}, {2, 1}, {1, 0}, {2, 2}} {
+		for i := 0; i < 6; i++ {
+			y := x ^ (1 << i)
+			stars[y]++
+			if stars[y] > 2 {
+				t.Fatal("not a small star", y)
+			}
 		}
-		p = min(p, t-cost[j][n])
-		if p < 2 {
+		r := 1<<edge[0] | 1<<(edge[1]+3)
+		if labels[r] {
+			t.Fatal("duplicate edge", edge)
+		}
+		labels[r] = true
+		x ^= r
+	}
+	if x != 0 || paintWalks(6, 2) < 6 {
+		t.Fatal(x, paintWalks(6, 2))
+	}
+}
+
+// Exhaust the even component on five private coordinates. A pair may
+// have many witnesses in the dictionary, but only one edge per label
+// is counted. Check every star separately, not just a chosen maximum.
+func TestPaintCube(t *testing.T) {
+	var vertices []int
+	for x := 0; x < 32; x++ {
+		if bits.OnesCount(uint(x))%2 == 0 {
+			vertices = append(vertices, x)
+		}
+	}
+	var centers [32]uint16
+	var adjacent [16]uint16
+	var tags [16][16]uint32
+	for i, x := range vertices {
+		for v := 0; v < 5; v++ {
+			centers[x^(1<<v)] |= 1 << i
+		}
+		for j, y := range vertices {
+			if bits.OnesCount(uint(x^y)) == 2 && bits.OnesCount(uint((x^y)&3)) == 1 {
+				adjacent[i] |= 1 << j
+				tags[i][j] = 1 << (x ^ y)
+			}
+		}
+	}
+	f := paintStarEnvelope()
+	for mask := 0; mask < 1<<len(vertices); mask++ {
+		words := uint16(mask)
+		q := 0
+		for _, neighbors := range centers {
+			star := neighbors & words
+			if star == 0 {
+				continue
+			}
+			q = max(q, bits.OnesCount16(star))
+			for r := words &^ star; r != 0; r &= r - 1 {
+				i := bits.TrailingZeros16(r)
+				if bits.OnesCount16(adjacent[i]&star) > 2 {
+					t.Fatal("too many neighbours into star", words, i, star)
+				}
+			}
+		}
+		var seen uint32
+		for r := words; r != 0; r &= r - 1 {
+			i := bits.TrailingZeros16(r)
+			for z := r & adjacent[i]; z != 0; z &= z - 1 {
+				seen |= tags[i][bits.TrailingZeros16(z)]
+			}
+		}
+		n, m := bits.OnesCount16(words), bits.OnesCount32(seen)
+		if m > paintWalks(n, q) || m > f[n][q] {
+			t.Fatal("cube bound", n, q, m, words, paintWalks(n, q), f[n][q])
+		}
+	}
+	t.Log("checked", 1<<len(vertices), "dictionaries on 2+3 private coordinates")
+}
+
+// Peel a maximum star and bound the rest at its actual size.
+// Every edge is contained in at least one star of size >=2.
+type paintStars [paintT + 1][paintT + 1]int
+
+func paintStarEnvelope() *paintStars {
+	f := new(paintStars)
+	for t := 2; t <= paintT; t++ {
+		for q := 2; q <= t; q++ {
+			f[t][q] = max(f[t][q-1], min(paintWalks(t, q), q*q/4+2*(t-q)+f[t-q][q]))
+		}
+		for q := t + 1; q <= paintT; q++ {
+			f[t][q] = f[t][t]
+		}
+	}
+	return f
+}
+
+// In the n words after the first star, classes of sizes q_i can
+// account for at most E[q_i] coloured edges each. Taking out j further
+// stars leaves at least sum(max(q_i-j,0)) words. Lower-bound that
+// sum using four different nonnegative penalties per class.
+const paintDepth = 3
+
+type paintResidues [paintDepth + 1][4][paintT + 1]int
+
+func paintAfterStars(types *[paintMax + 1][]paintType) *paintResidues {
+	const last = paintT - 51
+	result := new(paintResidues)
+	for j := 1; j <= paintDepth; j++ {
+		for w := 0; w < 4; w++ {
+			// At most t words, at least m coloured edges. Omitted zero-edge
+			// classes cannot decrease a nonnegative cost.
+			var cost [last + 1][paintM + 1]int
+			for t := range cost {
+				for m := 1; m <= paintM; m++ {
+					cost[t][m] = 1000000
+				}
+			}
+			for q := 1; q <= last; q++ {
+				prev := -1
+				for i := len(types[q+1]) - 1; i >= 0; i-- {
+					r := types[q+1][i]
+					penalty := [4]int{0, 3 * r.mu, 5 * r.mu, 3 * max(0, r.mu-1)}[w]
+					// Same penalty, but an earlier type covers at least as many edges.
+					if prev == penalty || r.m == 0 {
+						continue
+					}
+					prev = penalty
+					c := max(q-j, 0) + penalty
+					for t := q; t <= last; t++ {
+						for m := 1; m <= paintM; m++ {
+							cost[t][m] = min(cost[t][m], cost[t-q][max(0, m-r.m)]+c)
+						}
+					}
+				}
+			}
+			for t := range cost {
+				result[j][w][t] = cost[t][paintM]
+			}
+		}
+	}
+	return result
+}
+
+// A second derivation uses one small unbounded knapsack and
+// three integral ratio checks. It is independent of the coloured
+// edge budget in paintAfterStars. A smaller entry is a valid, possibly
+// weaker, lower bound. Use it for all decisions below.
+func paintSimple(t *testing.T, e *paintRanks, types *[paintMax + 1][]paintType) *paintResidues {
+	const last = paintT - 51
+	res := new(paintResidues)
+	for j := 1; j <= paintDepth; j++ {
+		var gain [last + 1]int
+		for q := 1; q <= last; q++ {
+			for _, r := range types[q+1] {
+				u := max(q-j, 0)
+				if r.m > q && q <= j {
+					t.Fatal("free excess", j, q, r)
+				}
+				for _, h := range []int{3, 5} {
+					if 255*(u+h*r.mu) < (120-j+21*h)*r.m {
+						t.Fatal("colour penalty", j, r, h)
+					}
+				}
+				if 138*(u+3*max(0, r.mu-1)) < (181-j)*(r.m-q) {
+					t.Fatal("residual penalty", j, r)
+				}
+			}
+			if q <= j {
+				continue
+			}
+			for i := q - j; i <= last; i++ {
+				gain[i] = max(gain[i], gain[i-q+j]+e[8][q]-q)
+			}
+		}
+		for n := paintT - 83; n <= last; n++ {
+			i := 0
+			for i <= last && gain[i] < paintM-n {
+				i++
+			}
+			res[j][0][n] = i
+			res[j][1][n] = (paintM*(120-j+21*3) + 254) / 255
+			res[j][2][n] = (paintM*(120-j+21*5) + 254) / 255
+			res[j][3][n] = ((181-j)*(paintM-n) + 137) / 138
+		}
+	}
+	return res
+}
+
+func paintSmall(s, b int, cost *paintResidues, f *paintStars) int {
+	a, n := paintT-b, paintT-s
+	var least [paintDepth + 1]int
+	for j := 1; j <= paintDepth; j++ {
+		p := &cost[j]
+		least[j] = max(p[0][n], p[1][n]-3*min(a, b), p[2][n]-5*min(a, b), p[3][n]-3*(a-s))
+	}
+	// Both parts see the same upper limit on star size. A star
+	// belongs to only one part. At each step it may be either one.
+	type state struct{ x, y, lim, j int }
+	memo := map[state]int{}
+	var remove func(int, int, int, int) int
+	remove = func(x, y, lim, j int) int {
+		if j > paintDepth {
+			return f[x][lim] + f[y][lim]
+		}
+		lim = min(lim, x+y-least[j])
+		if lim < 2 {
 			return 0
 		}
-		k := state{t, p, j}
-		if z, ok := memo[k]; ok {
+		key := state{x, y, lim, j}
+		if z, ok := memo[key]; ok {
 			return z
 		}
 		best := 0
-		for q := p; q >= 2; q-- {
-			cap := paintWalks(t, q)
+		for q := lim; q >= 2; q-- {
+			cap := f[x][q] + f[y][q]
 			if cap <= best {
 				break
 			}
-			inc := q*q/4 + 2*(t-q)
-			if inc+paintWalks(t-q, q) > best {
-				best = max(best, min(cap, inc+remove(t-q, q, j+1)))
+			if q <= x {
+				inc := q*q/4 + 2*(x-q)
+				if inc+f[x-q][q]+f[y][q] > best {
+					best = max(best, min(cap, inc+remove(x-q, y, q, j+1)))
+				}
+			}
+			if q <= y {
+				inc := q*q/4 + 2*(y-q)
+				if inc+f[x][q]+f[y-q][q] > best {
+					best = max(best, min(cap, inc+remove(x, y-q, q, j+1)))
+				}
 			}
 		}
-		memo[k] = best
+		memo[key] = best
 		return best
 	}
-	// The eight unit colour differences need at least eight words
-	// outside this star that have a different colour response.
-	return min(paintWalks(paintT, s), s*s/4+2*(n-8)+remove(n, s, 1))
+	return min(f[a][s]+f[b][s], s*s/4+2*(a-s)+remove(a-s, b, s, 1))
 }
 
 type paintBudget struct{ edges, plus int }
 
-// For 95 <= s <= 115. Give the q words of each residual image class
+// For 84 <= s <= 115. Give the q words of each residual image class
 // ONE extra word back for free when bounding their coloured edges.
 // A covers edges within t residual words and to the star. B covers the
 // same plus d times the number of classes, d=120-s. No edge with both
@@ -323,12 +494,9 @@ func paintMiddle(s int, types *[paintMax + 1][]paintType, e *paintRanks) int {
 				u := min(r.uncolored(b), d*b, q*b)
 				// All remaining classes lie on two sides. Only one side
 				// can have neighbours in the current class.
-				parity := paintN
-				if t == n {
-					parity = 0
-					for l := 0; l <= b; l++ {
-						parity = max(parity, min(r.uncolored(l), l*d, l*q)+l*(b-l)+2*b)
-					}
+				parity := 0
+				for l := 0; l <= b; l++ {
+					parity = max(parity, min(r.uncolored(l), l*d, l*q)+l*(b-l)+2*b)
 				}
 				for m := from; m <= to; m++ {
 					need := max(m-r.m, paintM-e[8][n-b])
@@ -416,20 +584,61 @@ func TestPaintBounds(t *testing.T) {
 	e := paintCeilings(t)
 	types := paintTypes(e)
 	paintLarge(t, e)
-	cost := paintAfterStars(e)
+	f := paintStarEnvelope()
+	// Both parity parts of the coloured graph have at least eight words.
 	best, at := 0, 0
-	for s := 2; s <= 94; s++ {
-		got := paintSmall(s, cost)
-		if got > best {
-			best, at = got, s
+	for b := 1; b <= paintT/2; b++ {
+		a := paintT - b
+		if b < 8 {
+			if paintLoad(paintM, a) <= paintPairs(b) {
+				t.Fatal("small side", b)
+			}
+			continue
+		}
+		if z := f[a][50] + f[b][50]; z > best {
+			best, at = z, b
 		}
 	}
-	if best != 3577 || at != 31 {
-		t.Fatal("small", at, best)
+	if best != 3581 || at != 8 {
+		t.Fatal("tiny", best, at)
 	}
-	t.Logf("s=2..94, uncoloured upper bound %d at %d", best, at)
+	t.Logf("s=2..50, uncoloured upper bound %d with smaller part %d", best, at)
+	cost := paintSimple(t, e, &types)
+	if os.Getenv("FMATRIX_ORDER") == "full" {
+		stronger := paintAfterStars(&types)
+		checked := 0
+		for j := 1; j <= paintDepth; j++ {
+			for w := 0; w < 4; w++ {
+				for n := paintT - 83; n <= paintT-51; n++ {
+					if stronger[j][w][n] < cost[j][w][n] {
+						t.Fatal("cost contradiction", n, j, w, stronger[j][w][n], cost[j][w][n])
+					}
+					checked++
+				}
+			}
+		}
+		t.Log("checked penalty bounds", checked)
+	}
 	best = 0
-	for s := 95; s <= 115; s++ {
+	var other int
+	for s := 83; s >= 51; s-- {
+		for b := 8; b <= paintT-s; b++ {
+			a := paintT - b
+			if f[a][s]+f[b][s] <= best {
+				continue
+			}
+			z := paintSmall(s, b, cost, f)
+			if z > best {
+				best, at, other = z, s, b
+			}
+		}
+	}
+	if best != 3550 || at != 83 {
+		t.Fatal("small", at, best, other)
+	}
+	t.Logf("s=51..83, uncoloured upper bound %d at %d with opposite size %d", best, at, other)
+	best = 0
+	for s := 84; s <= 115; s++ {
 		got := paintMiddle(s, &types, e)
 		t.Logf("s=%d bound %d", s, got)
 		if got <= 0 || got >= paintN {
@@ -439,5 +648,8 @@ func TestPaintBounds(t *testing.T) {
 			best, at = got, s
 		}
 	}
-	t.Logf("s=95..115, uncoloured upper bound %d at %d", best, at)
+	if best != 3550 || at != 84 {
+		t.Fatal("middle maximum", best, at)
+	}
+	t.Logf("s=84..115, uncoloured upper bound %d at %d", best, at)
 }
