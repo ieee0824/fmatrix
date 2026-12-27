@@ -35,6 +35,14 @@ def python_checks(public=False):
                                      "--classes", "--ordered-cone"], stdout=subprocess.PIPE)
                 if simpler.stdout.splitlines()[-3:] != witness.stdout.splitlines()[-3:]:
                     raise RuntimeError("forest filter changed surviving histories")
+            if local in ("rivals/seventeenth/codec/check_dual.py",
+                         "rivals/seventeenth/modes/check_dual.py",
+                         "rivals/seventeenth/build/check_dual.py"):
+                flags.append("--all")
+            if local == "rivals/seventeenth/modes/check_dual.py":
+                flags.append("--cell")
+            if local == "rivals/seventeenth/modes/check_product.py":
+                flags.append("--shift")
             if local == "rivals/seventeenth/codec/check_hard.py":
                 flags.append("--square")
             if local == "rivals/seventeenth/pricecheck/check.py":
@@ -195,6 +203,14 @@ def main():
         checks = run(layer, ["go", "run", "."], stdout=subprocess.PIPE)
         if checks.stdout != layer.with_name("examples.csv").read_bytes():
             raise SystemExit("layer comparisons changed")
+        dual = ROOT/"rivals/seventeenth/dualcheck/main.go"
+        run(dual, ["go", "test", "-count=1", "."])
+        rect = ROOT/"rivals/seventeenth/rectcheck/main.go"
+        run(rect, ["go", "test", "-count=1", "."])
+        if a.public:
+            checks = run(rect, ["go", "run", ".", "-root", str(ROOT.parents[1])], stdout=subprocess.PIPE)
+            if checks.stdout != rect.with_name("examples.csv").read_bytes():
+                raise SystemExit("dual guard certificates changed")
         edge = ROOT/"rivals/seventeenth/edgecheck/main.go"
         states = run(edge, ["go", "run", "."], stdout=subprocess.PIPE)
         if states.stdout != edge.with_name("examples.csv").read_bytes():
