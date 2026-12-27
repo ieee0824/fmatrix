@@ -27,6 +27,7 @@ import row_overlay
 import row_translate
 import row_priced
 import row_fence
+import row_partial
 import row_digits
 import row_axis
 import row_radix
@@ -40,6 +41,7 @@ STUDIES = {
     "translate": (row_translate, row_translate.PRIMARY),
     "priced": (row_priced, row_priced.PRIMARY),
     "fence": (row_fence, row_fence.PRIMARY),
+    "partial": (row_partial, row_partial.PRIMARY),
     "colex": (row_colex, row_colex.PRIMARY),
     "mirror": (row_mirror, row_mirror.PRIMARY),
     "shelf": (row_shelf, row_shelf.PRIMARY),
@@ -85,6 +87,13 @@ STUDIES = {
 def strata(key, r):
     yield "all", "all"
     yield "rows", r["m"]
+    if key=="partial":
+        yield "roster", r["suite"]
+        yield "source", r["source"]
+        yield "order", r["layout"]
+        yield "members", "bank" if r["suite"]!="scale" else "new"
+        yield "size", "small" if int(r["m"])<1024 else "medium" if int(r["m"])<8192 else "large"
+        return
     if key in ("translate","priced","fence"):
         if key=="fence":
             yield "route", r["fence"]["path"]

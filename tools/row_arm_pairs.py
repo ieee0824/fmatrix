@@ -9,17 +9,21 @@ import row_colex
 import row_mirror
 import row_priced
 import row_fence
+import row_partial
 import row_shelf
 import row_overlay
 import row_translate
 
 
 FAMILIES = {"colex": row_colex, "mirror": row_mirror, "shelf": row_shelf, "overlay": row_overlay,
-            "translate": row_translate, "priced": row_priced, "fence": row_fence}
+            "translate": row_translate, "priced": row_priced, "fence": row_fence, "partial": row_partial}
 
 
 def cohorts(family, refs):
-    if family in (row_priced, row_translate, row_fence):
+    if family is row_partial:
+        yield "all", list(refs)
+        yield "scale", [n for n in refs if refs[n]["suite"]=="scale"]
+    elif family in (row_priced, row_translate, row_fence):
         main = [n for n in refs if refs[n]["suite"] != "challenge"]
         yield "original", main
         yield "public", [n for n in main if refs[n]["suite"] == "public"]
