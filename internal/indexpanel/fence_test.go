@@ -90,6 +90,7 @@ func TestFenceLimits(t *testing.T) {
 	x := make([]shiftMask, 271)
 	for i := range x {
 		x[i][1] = 1 << 63
+		x[i][0] = uint64(i % 3)
 	}
 	a := priceMatrix(x, 128)
 	for _, cap := range []int{-1, 0, 8} {
@@ -99,6 +100,68 @@ func TestFenceLimits(t *testing.T) {
 			!slices.Equal(p.code, q.code) {
 			t.Fatal(v, s, e, err)
 		}
+		testStepProduct(t, x, p)
+	}
+}
+
+func TestFenceAlternation(t *testing.T) {
+	for _, m := range []int{2, 3, 9, 45, 256, 257, 65535} {
+		if m > 257 && os.Getenv("FMATRIX_STEPS") != "full" {
+			continue
+		}
+		for _, b := range []uint64{255, 0, 85} {
+			x := make([]shiftMask, m)
+			for i := range x {
+				x[i][0] = 255
+				if i&1 != 0 {
+					x[i][0] = b
+				}
+			}
+			p, s := fencePlan(x, 8, 24*m)
+			if p == nil || s.Path != "links" || s.Tests > 24*m || s.Extensions != 0 {
+				t.Fatal(m, b, s)
+			}
+			if m <= 45 {
+				want := checkPriceAll(x, 2)
+				if want.size != p.Bytes() || want.adds != p.Stats().Adds {
+					t.Fatal(m, b, want, s)
+				}
+			}
+			testStepProduct(t, x, p)
+			if m >= 256 {
+				t.Log("alternating", m, b, s.Tests, s.Parents)
+			}
+		}
+	}
+}
+
+// This arrangement collapses an XOR of the low and rotated
+// high halfwords to one bucket for every distinct row.
+func TestFenceOffset(t *testing.T) {
+	for _, n := range []int{19, 257, 32767} {
+		if n > 257 && os.Getenv("FMATRIX_STEPS") != "full" {
+			continue
+		}
+		x := make([]shiftMask, 2*n)
+		for j := range n {
+			u := uint64(j / 2)
+			if j%2 != 0 {
+				u = 65535 - u
+			}
+			w := 3 | u<<7 | u<<32
+			x[2*j], x[2*j+1] = shiftMask{w}, shiftMask{w}
+		}
+		p, s, e := PackFence(priceMatrix(x, 48), len(x), 48, 8)
+		if e != nil || s.Path != "links" || s.Tests > 24*len(x) {
+			t.Fatal(n, s, e)
+		}
+		if n == 19 {
+			want := checkPriceAll(x, 2)
+			if s.Bytes != want.size || s.Adds != want.adds {
+				t.Fatal(s, want)
+			}
+		}
+		t.Log("offset", n, s.Tests, s.Parents, s.Hits)
 		testStepProduct(t, x, p)
 	}
 }

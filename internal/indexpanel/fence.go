@@ -15,19 +15,23 @@ type FenceSearch struct {
 }
 
 type fenceIndex struct {
-	x      []shiftMask
-	table  []uint16
-	link   [2][]uint16
-	first  []uint16
-	parity [2]int
-	limit  int
-	info   FenceSearch
+	x           []shiftMask
+	table       []uint16
+	link        [2][]uint16
+	first       []uint16
+	right, left []uint16
+	parity      [2]int
+	limit       int
+	info        FenceSearch
 }
 
 // hash pairs a change and its negative, since either can start a
 // forward or reversed copy. Equality is always checked in full.
 func fenceHash(a, b uint64) int {
-	h := uint32(a) ^ bits.RotateLeft32(uint32(a>>32), 7) ^ bits.RotateLeft32(uint32(b), 13) ^ bits.RotateLeft32(uint32(b>>32), 19)
+	// Mix the words before folding. A rotated copy of a column
+	// group would otherwise cancel the original on every row.
+	h := uint32(a)*0x9e3779b1 + bits.RotateLeft32(uint32(a>>32)*0x85ebca77, 7)
+	h ^= bits.RotateLeft32(uint32(b)*0xc2b2ae3d, 13) + bits.RotateLeft32(uint32(b>>32)*0x27d4eb2f, 19)
 	h ^= h >> 16
 	h *= 0x7feb352d
 	h ^= h >> 15
@@ -104,6 +108,25 @@ func (g *fenceIndex) history() bool {
 	return true
 }
 
+// After history, reuse the hash table for maximal runs of period
+// two, including constant runs. Both lengths include row i.
+func (g *fenceIndex) runs() {
+	m := len(g.x)
+	g.right, g.left = g.table[:m], g.table[m:2*m]
+	for i, v := range g.x {
+		g.left[i] = uint16(min(i+1, 2))
+		if i >= 2 && v == g.x[i-2] {
+			g.left[i] = g.left[i-1] + 1
+		}
+	}
+	for i := m - 1; i >= 0; i-- {
+		g.right[i] = uint16(min(m-i, 2))
+		if i+2 < m && g.x[i] == g.x[i+2] {
+			g.right[i] = g.right[i+1] + 1
+		}
+	}
+}
+
 func (g *fenceIndex) floor(t, h int) shiftPrice {
 	c := 0
 	for j := 0; j < h; j++ {
@@ -127,6 +150,20 @@ func (g *fenceIndex) extend(t, p, h, reach int, flags byte, s *priceState) bool 
 		reach = min(reach, p+1)
 	}
 	n := h + 1
+	// The best suffix price through the clipped end already
+	// dominates all later choices, regardless of this parent's price.
+	if reach > n {
+		reach = s.upper.minima.end(t+reach) - t
+	}
+	// With period two on both sides, the first signed change
+	// either alternates in sign (h=1) or stays zero (h=2).
+	if n < reach && int(g.right[t]) > n {
+		span := int(g.right[p])
+		if inc < 0 {
+			span = int(g.left[p])
+		}
+		n = max(n, min(span, int(g.right[t]), reach))
+	}
 	for n < reach {
 		if !g.tick() {
 			return false
@@ -158,7 +195,7 @@ func (g *fenceIndex) scan(t, h, reach int, s *priceState) (int, bool) {
 	if q < 0 {
 		return 0, true
 	}
-	reach = max(h, reach) + 1
+	reach = min(t, max(h, reach)+1)
 	_, lower := s.upper.best(t, reach, g.floor(t, h))
 	if !lower.less(s.upper.dp[t]) {
 		return reach, true
@@ -180,7 +217,14 @@ func (g *fenceIndex) scan(t, h, reach int, s *priceState) (int, bool) {
 			}
 		}
 	}
+	// For a wholly two-periodic input, the latest two disjoint
+	// starts cover all residues. For each one the longest reversed
+	// parent is here, the longest forward parent starts at q mod 2.
+	periodic := int(g.right[0]) == len(g.x)
 	for ; q >= 0; q = int(link[q]) - 1 {
+		if periodic && q < t-h-2 {
+			break
+		}
 		if !g.tick() {
 			return 0, false
 		}
@@ -188,6 +232,9 @@ func (g *fenceIndex) scan(t, h, reach int, s *priceState) (int, bool) {
 		z := shiftChange(g.x[q], g.x[q+h])
 		for dir := 0; dir < 2; dir++ {
 			src := q + dir*h
+			if periodic && dir == 0 {
+				src &= 1
+			}
 			f := byte(h-1)*shiftTwo | byte(dir)*shiftReverse
 			if z == d {
 				if !g.extend(t, src, h, reach, f, s) {
@@ -223,6 +270,7 @@ func fencePlan(x []shiftMask, k, budget int) (*TranslatePlan, FenceSearch) {
 	if !g.history() {
 		return nil, g.info
 	}
+	g.runs()
 	s := priceState{x: x, choice: make([]shiftMatch, m), upper: newPriceSuffix(m), limit: -1}
 	var reach [2]int
 	for t := m - 1; t >= 0; t-- {
