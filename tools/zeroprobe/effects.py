@@ -29,7 +29,7 @@ def values(key, xs):
 def bands(family, case, m):
     if family=="radii":
         return case.split("-")[1]
-    if family=="rows23":
+    if family in ("rows23","streams23"):
         if case.startswith("tr-paint-"):
             return "prior"
         profile = case.split("-")[1]
@@ -172,7 +172,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)

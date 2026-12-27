@@ -19,10 +19,11 @@ from armprobe import probe
 from armprobe.report import require
 
 FAMILIES = ("paint", "colex", "translate/priced/fence/routes", "categorical/cartesian/dual",
-            "layout", "fast", "boundary", "strips", "rows23", "radii")
-NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "strips", "rows23", "radii")
+            "layout", "fast", "boundary", "strips", "rows23", "radii", "streams23")
+NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "strips", "rows23", "radii", "streams23")
 SUITES = {"primary":NAMES[:4], "layout":NAMES[4:6], "boundary":("boundary",),
-          "strips":("strips",), "rows23":("rows23",), "radii":("radii",)}
+          "strips":("strips",), "rows23":("rows23",), "radii":("radii",),
+          "streams23":("streams23",)}
 FIXTURES = ROOT / "build/row-groups-inputs"
 OUT = ROOT / "build/zeroprobe"
 PILLM = ROOT.parent / "pi-llm"
@@ -33,7 +34,7 @@ TAGS = """armprobe zeroprobe columns indexprobe groupprobe colorprobe statesprob
 cutsprobe recutprobe compactcutprobe listcutprobe livecutprobe cartesianprobe cartesianfastprobe
 digitprobe paintprobe colexprobe translateprobe pricedprobe stepsprobe routeprobe axisprobe radixprobe
 foldprobe raggedprobe tailprobe insideprobe dualprobe pitchprobe zerofastprobe boundaryprobe stripsprobe
-rows23probe radiiprobe""".split()
+rows23probe radiiprobe streams23probe""".split()
 
 
 def suite_for(family):

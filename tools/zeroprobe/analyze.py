@@ -13,6 +13,9 @@ from schedule import BASE, HEADER, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 FOCUS = {
+    "streams23": ("swap/rowlen branch/rowlen inline4/rowlen byte4/inline4 split4/byte4 "
+                  "split4/swap swap/raw24 swap/ell swap/direct-or-csr inline4/block4 "
+                  "go-fold4/go-raw go-fold8/go-raw go-fold4/go-orbit go-fold8/go-fold4"),
     "radii": ("code/zero code/step fit/code fit/step fit/zero vote/fit box/fit "
               "fit/lut8 fit/lut4 fit/tight"),
     "rows23": ("raw24/direct-or-csr raw24/ell pred24/raw24 block4/raw24 split4/raw24 "

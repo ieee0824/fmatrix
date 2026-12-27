@@ -27,7 +27,8 @@ class ExtraEndpoints(unittest.TestCase):
     def test_groups(self):
         self.assertEqual(bands("radii","radii-scatter2-4093",4093),"scatter2")
         for profile,band in (("front64","front"),("spread2","spread"),("all2","fixed"),("all3","fixed")):
-            self.assertEqual(bands("rows23",f"rows23-{profile}-509",509),band)
+            for family in ("rows23","streams23"):
+                self.assertEqual(bands(family,f"rows23-{profile}-509",509),band)
         self.assertEqual(bands("rows23","tr-paint-rare-3840",3840),"prior")
         self.assertEqual(bands("layout","tr-paint-sorted-257",257),"small")
         self.assertEqual(bands("layout","tr-paint-full-3840",3840),"large")
