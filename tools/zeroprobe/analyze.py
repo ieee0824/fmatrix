@@ -13,6 +13,7 @@ from schedule import BASE, HEADER, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 FOCUS = {
+    "census": "gate/hash rules/hash bits/hash fan/bits gate/fan gate/bits unique/gate unique/hash",
     "stage23": ("chunk-one/one word-one/chunk-one reg-one/word-one reg-one/one "
                 "chunk-dp/dp128 word-dp/chunk-dp reg-dp/word-dp reg-dp/dp128 "
                 "reg-pred/pred24 reg-one/reg-pred reg-dp/reg-pred"),
@@ -209,14 +210,14 @@ def setup_audit(values):
     return dict(setup_short=short,setup_drift=drift,setup_bad=bad)
 
 
-def setup_pairs(cases,runs,eligible):
+def setup_pairs(cases,runs,eligible,family="stage23"):
     # One conversion, no division by the product repetition count.
     series = [{key:dict(ns=1000*v["setup_us"],cycles=v["setup_cycles"],bad=v["setup_bad"])
                for key,v in run.items()} for run in runs]
     for item in cases:
         case = item["case"]
         book = {m["method"]:m for m in item["methods"]}
-        for pair in FOCUS["stage23"].split():
+        for pair in FOCUS[family].split():
             a,b = pair.split("/")
             row = dict(case=case,m=item["m"],method=a,reference=b,
                        left_B=book[a]["left"],reference_left_B=book[b]["left"],
@@ -250,7 +251,7 @@ def checks(family,cases,series,values):
                     ratios.append(fold(paired(values,c["case"],a,b)["speed"]))
         require(len(ratios)==126,"negative controls")
     p95 = percentile95(ratios) if ratios else None
-    if family=="stage23":
+    if family in ("stage23","census"):
         clock.update(setup_audit(values))
     flags = max(clock["bad"],clock.get("setup_bad",0))
     return dict(clock, control_n=len(ratios),control_p95=fmt(p95),
@@ -336,8 +337,8 @@ def run(family, check):
     report = analyze(cases,runs,eligible)
     for name,rows in zip(("clock","timings","paired","summary"),(clocks,*report)):
         output(folder/(name+".csv"),rows,check)
-    if family=="stage23":
-        output(folder/"setup_pairs.csv",setup_pairs(cases,runs,eligible),check)
+    if family in ("stage23","census"):
+        output(folder/"setup_pairs.csv",setup_pairs(cases,runs,eligible,family),check)
     require(eligible, "additional pair required, all results withheld")
 
 

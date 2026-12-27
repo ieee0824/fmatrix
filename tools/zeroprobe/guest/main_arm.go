@@ -29,10 +29,10 @@ func region[T any](base uintptr, n int) []T {
 var current method4.Plan
 
 // Include one copy in dense setup for k divisible by 16, as in
-// tools/armprobe/guest. Stage23 starts at the single-interval
-// planner and has no dense control. It must not copy the left input.
+// tools/armprobe/guest. Stage23 and Census compare builders only.
+// Neither starts with a dense control.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
-	if s != 16 && id == 0 && k%16 == 0 {
+	if s < 16 && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
 	}
 	switch s {
@@ -66,8 +66,10 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PrepareTrios(id, a, m, k)
 	case 15:
 		return method4.PrepareSwitch23(id, a, m, k)
-	default:
+	case 16:
 		return method4.PrepareStage23(id, a, m, k)
+	default:
+		return method4.PrepareCensus(id, a, m, k)
 	}
 }
 
@@ -98,7 +100,8 @@ func dispatch() {
 		code == 13 && (k != 128 || id < 0 || id >= len(method4.TwinsNames)) ||
 		code == 14 && (k != 64 && k != 128 || id < 0 || id >= len(method4.TriosNames)) ||
 		code == 15 && (k != 128 || id < 0 || id >= len(method4.Switch23Names)) ||
-		code == 16 && (k != 128 || id < 0 || id >= len(method4.Stage23Names)) || code < 1 || code > 16 {
+		code == 16 && (k != 128 || id < 0 || id >= len(method4.Stage23Names)) ||
+		code == 17 && (k%8 != 0 || id < 0 || id >= len(method4.CensusNames)) || code < 1 || code > 17 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)

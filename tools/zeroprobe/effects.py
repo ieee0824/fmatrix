@@ -32,7 +32,21 @@ def pascal_groups():
     return {r["case"]:r["group"] for r in read(ROOT/"results/row-order/pascal/cases.csv")}
 
 
+CENSUS_BANDS = ("paint","strips","wide","cross","toggle-small","toggle-wide")
+
+
 def bands(family, case, m):
+    if family=="census":
+        if case.startswith("census-"):
+            return "toggle-small" if case.split("-")[1] in ("6","7") else "toggle-wide"
+        if case.startswith(("trios-three-","trios-four-")):
+            return "cross"
+        if case.startswith(("trios-linked-","trios-loose-")):
+            return "wide"
+        if case.startswith("tr-paint-"):
+            return "paint"
+        require(case.startswith("strips-"),"census case")
+        return "strips"
     if family in ("switch23","stage23"):
         profile = case.split("-")[1].rstrip("0123456789")
         require(profile in ("all","front","patch","spread"),"switch23 case")
@@ -176,14 +190,15 @@ def boundary(times,pairs,count):
     return {"predictions":outcomes,"losses":losses}
 
 
-def setup_bands(rows,count):
+def setup_bands(rows,count,family="stage23"):
     keyed = by_name(rows,("case","method","reference"))
     all_cases = list(dict.fromkeys(k[0] for k in keyed))
     result = []
-    for pair in FOCUS["stage23"].split():
+    for pair in FOCUS[family].split():
         a,b = pair.split("/")
-        for group in ("all","fixed","front","patch","spread"):
-            sample = [keyed[c,a,b] for c in all_cases if group=="all" or bands("stage23",c,0)==group]
+        buckets = CENSUS_BANDS if family=="census" else ("fixed","front","patch","spread")
+        for group in ("all",*buckets):
+            sample = [keyed[c,a,b] for c in all_cases if group=="all" or bands(family,c,0)==group]
             require(sample,"empty setup group")
             def mid(k):
                 vals = [float(r[k]) for r in sample if r[k]!=""]
@@ -194,7 +209,7 @@ def setup_bands(rows,count):
                                faster=freq["faster"],slower=freq["slower"],held=freq["held"],
                                less_arena=sum(int(r["arena_B"])<int(r["reference_arena_B"]) for r in sample),
                                same_left=sum(int(r["left_B"])==int(r["reference_left_B"]) for r in sample)))
-    require(len(keyed)==len(all_cases)*len(FOCUS["stage23"].split()),"setup roster")
+    require(len(keyed)==len(all_cases)*len(FOCUS[family].split()),"setup roster")
     return result
 
 
@@ -207,8 +222,8 @@ def main(family, check):
     result = compare(family,times,pairs,count)
     if family=="boundary":
         result.update(boundary(times,pairs,count))
-    if family=="stage23":
-        result["setup_bands"] = setup_bands(read(folder/"setup_pairs.csv"),count)
+    if family in ("stage23","census"):
+        result["setup_bands"] = setup_bands(read(folder/"setup_pairs.csv"),count,family)
     for name,rows in result.items():
         output(folder/(name+".csv"),rows,check)
         print(family,name,len(rows))
@@ -216,7 +231,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
