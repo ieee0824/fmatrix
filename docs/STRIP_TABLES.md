@@ -93,6 +93,8 @@ $$
 
 [ElgoharyらのDDC1](https://mboehm7.github.io/resources/vldbj2018.pdf#page=7)は列群のタプルを1バイトで参照し、[AWAREの図4(b)](https://mboehm7.github.io/resources/sigmod2023a.pdf#page=10)では右行列と辞書の積を先に作る。ここで検討したのはさらに、辞書の有効項の番号を事前に自由に決め直し、隣接する表の基址を一定間隔に保って空きを埋めることである。
 
+[Baunsgaard らの BWARE、Algorithm 1](https://www.vldb.org/pvldb/vol19/p440-baunsgaard.pdf#page=6)は2本の圧縮済みの添字の組を新しい番号に振り直し、出現した組だけを辞書にする。`pair` に直接関係する先例である。今回の実装では各組を1バイトに制限し、全8組が同じ走査を使える場合だけ切り替える。[初代Zeroの48入力での結果](../results/zero-ram/strips/)では8組にできた31件のうち、16組の `tight` より速いものが24件、遅いものが1件、保留が6件あった。
+
 固定順での最小間隔と同じ一般式が [Le Boudec・Thiran の式(1.33)](https://leboudec.github.io/netcal/latex/netCalBook.pdf#page=72)にある。通信路に時刻ごとに $q_i$ 個のデータが一括到着すると考え、バッファを256個、処理速度を $p$ 個と置くと対応する。区間の割り当ては[Gloverの凸二部グラフのマッチング](https://leeds-faculty.colorado.edu/glover/fred%20pubs/7%20-%20Max%20Match%20Conv%20BiPart%20Graph.pdf#page=3)からも理解できる。最小間隔の式や辞書方式そのものについて新規性は主張しない。
 
 ~~~sh
