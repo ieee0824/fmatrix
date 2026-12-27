@@ -35,6 +35,11 @@ func TestClosed(t *testing.T) {
 					save := (u+1)*(u+2)/2 - v*(v+1)/2 - 1
 					short = min(short, broom(a, q)-min(save, max(0, q-max(u, a-1))))
 				}
+				A := a * a / 4
+				improves := q >= a+A && h*(q-A-1) >= A+1+(h-1)*(h-2)/2
+				if improves != (d < gap) {
+					t.Fatalf("a=%d q=%d h=%d incorrect threshold", a, q, h)
+				}
 				if g != gap || g != got || d != min(gap, short) || j < 2 || j > min(q-1, a) {
 					t.Fatalf("a=%d q=%d h=%d closed=%d,%d jump=%d got=%d expected=%d,%d", a, q, h, g, d, j, got, gap, min(gap, short))
 				}
