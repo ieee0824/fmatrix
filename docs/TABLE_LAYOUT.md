@@ -71,3 +71,7 @@ $$
 [Stroutらの図5](https://static.aminer.org/pdf/PDF/000/542/874/compile_time_composition_of_run_time_data_and_iteration_reorderings.pdf#page=6)にはデータの再配置を間接添字へ反映する例がある。[Vandierendonckらの式2](https://www.cecs.uci.edu/~papers/date08/PAPERS/2006/DATE06/PDFFILES/03E_4.PDF#page=2)はキャッシュ側の索引関数を排他的論理和で構成した場合の競合を扱う。[T-MACの3.1節](https://arxiv.org/pdf/2407.00088#page=4)は低ビットの行列を小群に区切り、部分積表を使う。
 
 ここで具体的に検証するのは、出現する表内ラインの幾何から定数を決め、それをソフトウェアで左と右の双方に反映し、走査の命令数が同じ条件で比べる構成である。各原理は既存研究にも現れる。探索した範囲からこの組合せの優先権は判断しない。
+
+## 使わない項を省く場合
+
+[1バイトの表引きで、隣の表の空きも使う](STRIP_TABLES.md)では、右を受け取るたびに作る部分和を左で使う項に絞り、間隔を一定に保ったまま16個の表を詰める。
