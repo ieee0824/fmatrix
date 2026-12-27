@@ -33,6 +33,10 @@ def pascal_groups():
 
 
 def bands(family, case, m):
+    if family=="switch23":
+        profile = case.split("-")[1].rstrip("0123456789")
+        require(profile in ("all","front","patch","spread"),"switch23 case")
+        return "fixed" if profile=="all" else profile
     if family=="trios":
         if case.startswith("trios-"):
             return "cross" if case.startswith(("trios-four-","trios-three-")) else "linked"
@@ -188,7 +192,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)

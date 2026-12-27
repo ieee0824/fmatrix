@@ -28,6 +28,11 @@ class ExtraEndpoints(unittest.TestCase):
         labels = [bands("pascal",r["case"],int(r["m"])) for r in read(COLEX.parent.parent/"pascal/cases.csv")]
         self.assertEqual([labels.count(k) for k in ("prior","boundary","new")],[16,10,25])
 
+    def test_switch23_groups(self):
+        cases = read(COLEX.parent.parent/"switch23/cases.csv")
+        labels = [bands("switch23",r["case"],int(r["m"])) for r in cases]
+        self.assertEqual([labels.count(k) for k in ("fixed","front","patch","spread")],[6,18,18,18])
+
     def test_trios_groups(self):
         cases = read(COLEX.parent.parent/"trios/cases.csv")
         labels = [bands("trios",r["case"],int(r["m"])) for r in cases]
