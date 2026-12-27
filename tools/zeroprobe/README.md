@@ -84,7 +84,7 @@ python3 -B tools/zeroprobe/run.py --direct --smoke --family strips
 python3 -B tools/zeroprobe/run.py --family strips
 ~~~
 
-以降の実験 `rows23 radii streams23 pascal twins trios switch23 stage23 census hop rotor hinge corpus128 pairtrap bases suffixes votes` は、それぞれ同じ名前の `--suite` と `--family` を指定し、イメージを分けて保存する。実際に使ったソースのコミットは上の照合記録を参照。最初に各 `tools/row_実験名_arm.py` の計数用の入力を用意する。公開原本については [corpus128 の手順](../../results/row-order/corpus128/)を参照。例として `trios` の場合は次の通り。
+以降の実験 `rows23 radii streams23 pascal twins trios switch23 stage23 census hop rotor hinge corpus128 pairtrap bases suffixes votes peel` は、それぞれ同じ名前の `--suite` と `--family` を指定し、イメージを分けて保存する。実際に使ったソースのコミットは上の照合記録を参照。最初に各 `tools/row_実験名_arm.py` の計数用の入力を用意する。公開原本については [corpus128 の手順](../../results/row-order/corpus128/)を参照。例として `trios` の場合は次の通り。
 
 ~~~sh
 python3 -B tools/row_trios_arm.py --check

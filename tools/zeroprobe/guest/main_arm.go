@@ -83,8 +83,10 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PrepareBases(id, a, m, k)
 	case 24:
 		return method4.PrepareSuffixes(id, a, m, k)
-	default:
+	case 25:
 		return method4.PrepareVotes(id, a, m, k)
+	default:
+		return method4.PreparePeel(id, a, m, k)
 	}
 }
 
@@ -124,7 +126,8 @@ func dispatch() {
 		code == 22 && (k != 128 || id < 0 || id >= len(method4.PairtrapNames)) ||
 		code == 23 && (k != 128 || id < 0 || id >= len(method4.BasesNames)) ||
 		code == 24 && (k != 128 || id < 0 || id >= len(method4.SuffixesNames)) ||
-		code == 25 && (k != 128 || id < 0 || id >= len(method4.VotesNames)) || code < 1 || code > 25 {
+		code == 25 && (k != 128 || id < 0 || id >= len(method4.VotesNames)) ||
+		code == 26 && (k != 128 || id < 0 || id >= len(method4.PeelNames)) || code < 1 || code > 26 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)
