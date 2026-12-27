@@ -1,6 +1,7 @@
 """Check the one-choice construction, small XOR lower bounds and in-dst lifetime."""
 from itertools import combinations
 from math import prod
+import sys
 
 
 def targets(widths, m):
@@ -102,7 +103,49 @@ def alias(m, q):
     assert all(mem[2*t:2*t+2] == [("out", t//q), ("out", t % q)] for t in range(m))
 
 
+def shifted_nursery():
+    """Independent coefficient check of the 286-gate upper bound, section 2.5."""
+    widths = (3, 3, 2, 3, 4, 4, 5, 3)
+    n = sum(widths)
+    raw = [tuple(int(i == j) for j in range(n)) for i in range(n)]
+    groups = [raw[sum(widths[:i]):sum(widths[:i+1])] for i in range(len(widths))]
+    ops = 0
+
+    def gate(a, b, sign=1):
+        nonlocal ops
+        ops += 1
+        return tuple(x+sign*y for x, y in zip(a, b))
+
+    lo = [(0,)*n]
+    for group in groups[:5]:
+        old = lo[:]
+        for value in group[1:]:
+            d = gate(value, group[0], -1)
+            lo.append(d)
+            lo.extend(gate(prev, d) for prev in old[1:])
+    assert len(lo) == 216 and ops == 215
+    # The middle digit of the high table has maximal width 5.
+    start = groups[0][0]
+    for i in (1, 2, 3, 4, 5, 7):
+        start = gate(start, groups[i][0])
+    hi = {4*i: gate(start, value) for i, value in enumerate(groups[6])}
+    for group, step in ((groups[5], 1), (groups[7], 20)):
+        old = hi.copy()
+        for j, value in enumerate(group[1:], 1):
+            d = gate(value, group[0], -1)
+            for t, prev in old.items():
+                hi[t+step*j] = gate(prev, d)
+    assert len(hi) == 60 and ops == 286
+    for t, mask in enumerate(targets(widths, prod(widths))):
+        i, j = divmod(t, 216)
+        assert all(a+b == (mask >> s & 1)
+                   for s, (a, b) in enumerate(zip(lo[j], hi[i])))
+    print("shifted 216+60, 286 gates, 12960 rows")
+
+
 if __name__ == "__main__":
+    if "--shift" in sys.argv:
+        shifted_nursery()
     lower = 0
     for shape in ((1, 1, 2), (1, 2, 3), (2, 2, 2), (2, 3, 2), (1, 1, 2, 2)):
         for m in range(1+prod(shape)-prod(shape[:-1]), prod(shape)+1):
