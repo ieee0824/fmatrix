@@ -1,4 +1,4 @@
-//go:build (!armprobe || translateprobe) && (purego || !arm64)
+//go:build (!armprobe || translateprobe) && (purego || (!arm64 && (!arm || !arm.6)))
 
 package indexpanel
 
