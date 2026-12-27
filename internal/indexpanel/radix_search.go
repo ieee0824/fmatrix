@@ -311,6 +311,10 @@ func (g *radixGraph) solve(x []int8, limit int, prune bool) radixChoice {
 		return radixChoice{cost: radixBill{units: limit}}
 	}
 	g.prices(x)
+	return g.quoted(limit, prune)
+}
+
+func (g *radixGraph) quoted(limit int, prune bool) radixChoice {
 	base := g.bounds()
 	w := radixWalk{best: radixChoice{cost: radixBill{units: limit}}, prefix: make([]radixBill, 16*g.k), prune: prune}
 	for i := range g.k {
