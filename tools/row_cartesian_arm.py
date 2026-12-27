@@ -60,9 +60,11 @@ def main():
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--offline", action="store_true")
     ap.add_argument("--smoke", action="store_true")
+    ap.add_argument("--fast", action="store_true", help="use the separate ARMv6 kernel guest")
     args = ap.parse_args()
     require(not (args.smoke and (args.check or args.offline)), "smoke checks use QEMU only")
-    path = ROOT/"counts.csv"
+    path = ROOT/("fast.csv" if args.fast else "counts.csv")
+    experiment = "cartesian-fast" if args.fast else "cartesian"
     inputs = {k: (None, r) for k, r in cart.archive(not args.offline).items() if take(r)}
     require(len(inputs) == 11, "cartesian roster")
     if args.smoke:
@@ -73,7 +75,7 @@ def main():
         counts = {(r["case"], r["phase"], r["method"]): r for r in saved}
         require(len(counts) == len(saved), "duplicate record")
     else:
-        counts, _, _ = measure(inputs, methods=METHODS, replay=False, experiment="cartesian",
+        counts, _, _ = measure(inputs, methods=METHODS, replay=False, experiment=experiment,
                                roster=METHODS, layout=shape)
     verify(inputs, counts)
     if not args.smoke:

@@ -1,4 +1,4 @@
-//go:build (purego || !arm64) && (!armprobe || cartesianprobe)
+//go:build (purego || (!arm64 && (!arm || !arm.6 || (armprobe && !cartesianfastprobe)))) && (!armprobe || cartesianprobe)
 
 package indexpanel
 
