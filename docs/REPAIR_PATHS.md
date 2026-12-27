@@ -77,7 +77,7 @@ $b=1$ なら $p_1=d_1=1,p_0=d_0=0$ として最後の行だけ1回引く。最�
 - [以前の二軸法](DUAL_AXES.md)でも、行番号の商と余りで場所を決め、基準と三値の予測、修正に重みを付けてカットを解いた。ここでは入力から割り当てた任意の二つの番号で同じ組を何回でも使う。二値で単位修正だけを数えるため、矛盾を示す道を元の行で数えられる。
 - 二値の組の費用をカットで表せる条件は [Kolmogorov–Zabih の定理4.1](https://pub.ista.ac.at/~vnk/papers/KZ-PAMI-graph_cuts.pdf)。[辺を共有しない道の定理](https://www.cs.princeton.edu/courses/archive/spring18/cos423/lectures/07NetworkFlowII-2x2.pdf#page=9)も既知である。最小カットそのものに新規性は主張しない。
 - [Babenko–Lempitsky の加法量子化](https://openaccess.thecvf.com/content_cvpr_2014/papers/Babenko_Additive_Quantization_for_2014_CVPR_paper.pdf#page=4)でも、番号を固定した辞書更新を座標ごとに分ける。こちらは二値の語に限定し、残差を全て適用して整数積を正確に保つ。
-- [Zukowski ほか `3.1](https://ir.cwi.nl/pub/15564/15564B.pdf#page=5)は頻出値だけを辞書に入れて例外を別扱いにする。[Aliaga ほか `2.1](https://icl.utk.edu/files/publications/2022/icl-utk-1611-2022.pdf#page=3)は頻出する256個の非零値を引く疎行列積を扱う。ここで最小化したのは語の出現頻度ではなく、2表の和と真値の差を修正する単位操作の数である。
+- [Zukowski ほか、3.1節](https://ir.cwi.nl/pub/15564/15564B.pdf#page=5)は頻出値だけを辞書に入れて例外を別扱いにする。[Aliaga ほか、2.1節](https://icl.utk.edu/files/publications/2022/icl-utk-1611-2022.pdf#page=3)は頻出する256個の非零値を引く疎行列積を扱う。ここで最小化したのは語の出現頻度ではなく、2表の和と真値の差を修正する単位操作の数である。
 
 ## 7. 再現
 
