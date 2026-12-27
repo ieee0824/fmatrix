@@ -19,12 +19,12 @@ from armprobe import probe
 from armprobe.report import require
 
 FAMILIES = ("paint", "colex", "translate/priced/fence/routes", "categorical/cartesian/dual",
-            "layout", "fast", "boundary", "strips", "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23", "census", "hop", "rotor", "hinge", "corpus128", "pairtrap", "bases", "suffixes", "votes", "peel", "grid", "margin", "anchor", "duo")
-NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "strips", "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23", "census", "hop", "rotor", "hinge", "corpus128", "pairtrap", "bases", "suffixes", "votes", "peel", "grid", "margin", "anchor", "duo")
+            "layout", "fast", "boundary", "strips", "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23", "census", "hop", "rotor", "hinge", "corpus128", "pairtrap", "bases", "suffixes", "votes", "peel", "grid", "margin", "anchor", "duo", "tags")
+NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "strips", "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23", "census", "hop", "rotor", "hinge", "corpus128", "pairtrap", "bases", "suffixes", "votes", "peel", "grid", "margin", "anchor", "duo", "tags")
 SUITES = {"primary":NAMES[:4], "layout":NAMES[4:6], "boundary":("boundary",),
           "strips":("strips",), "rows23":("rows23",), "radii":("radii",),
           "streams23":("streams23",), "pascal":("pascal",), "twins":("twins",), "trios":("trios",),
-          "switch23":("switch23",), "stage23":("stage23",), "census":("census",), "hop":("hop",), "rotor":("rotor",), "hinge":("hinge",), "corpus128":("corpus128",), "pairtrap":("pairtrap",), "bases":("bases",), "suffixes":("suffixes",), "votes":("votes",), "peel":("peel",), "grid":("grid",), "margin":("margin",), "anchor":("anchor",), "duo":("duo",)}
+          "switch23":("switch23",), "stage23":("stage23",), "census":("census",), "hop":("hop",), "rotor":("rotor",), "hinge":("hinge",), "corpus128":("corpus128",), "pairtrap":("pairtrap",), "bases":("bases",), "suffixes":("suffixes",), "votes":("votes",), "peel":("peel",), "grid":("grid",), "margin":("margin",), "anchor":("anchor",), "duo":("duo",), "tags":("tags",)}
 FIXTURES = ROOT / "build/row-groups-inputs"
 OUT = ROOT / "build/zeroprobe"
 PILLM = ROOT.parent / "pi-llm"
@@ -36,11 +36,11 @@ cutsprobe recutprobe compactcutprobe listcutprobe livecutprobe cartesianprobe ca
 digitprobe paintprobe colexprobe translateprobe pricedprobe stepsprobe routeprobe axisprobe radixprobe
 foldprobe raggedprobe tailprobe insideprobe dualprobe pitchprobe zerofastprobe boundaryprobe stripsprobe
 rows23probe radiiprobe streams23probe mirrorprobe shelfprobe overlayprobe pascalprobe twinsprobe triosprobe switch23probe
-switch23intoprobe stage23probe censusprobe hopprobe rotorprobe hingeprobe corpus128probe widekeysprobe pairtrapprobe basesprobe suffixesprobe votesprobe peelprobe gridprobe marginprobe anchorprobe duoprobe""".split()
+switch23intoprobe stage23probe censusprobe hopprobe rotorprobe hingeprobe corpus128probe widekeysprobe pairtrapprobe basesprobe suffixesprobe votesprobe peelprobe gridprobe marginprobe anchorprobe duoprobe tagsprobe""".split()
 
 
 def event0(family):
-    return "dep" if family=="duo" else "access"
+    return "dep" if family in ("duo","tags") else "access"
 
 
 def suite_for(family):
@@ -60,7 +60,7 @@ def method_names(family):
 def frame_layout(suite):
     # One contiguous sample copy plus its incoming command, bounded
     # output and scratch areas, then a per-setup arena ending at 64 MiB.
-    large = suite in ("grid","anchor","duo")
+    large = suite in ("grid","anchor","duo","tags")
     frame = (10 if large else 4) << 20
     return frame,65536 if large else 16384,(40 << 20)-2*frame
 

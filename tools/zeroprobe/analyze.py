@@ -13,6 +13,9 @@ from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 FOCUS = {
+    "tags": ("tag/dense select/live-early tag/fixed8 tag/live tag-issue/tag tag-early/tag "
+             "tag-early/tag-issue live-issue/live live-early/live live-early/live-issue "
+             "tag-issue/live-issue tag-early/live-early select/tag-early select/live"),
     "duo": ("issue2/serial2 issue4/serial4 early2/word2 early4/word4 "
             "serial2/base2 issue2/base2 pad2/issue2 word2/pad2 early2/pad2 early2/base2 "
             "serial4/base4 issue4/base4 pad4/issue4 word4/pad4 early4/pad4 early4/base4 "
@@ -285,7 +288,7 @@ def checks(family,cases,series,values):
                     ratios.append(fold(paired(values,c["case"],a,b)["speed"]))
         require(len(ratios)==126,"negative controls")
     p95 = percentile95(ratios) if ratios else None
-    if family in ("stage23","census","pairtrap","suffixes","votes","peel","grid","margin","anchor","duo"):
+    if family in ("stage23","census","pairtrap","suffixes","votes","peel","grid","margin","anchor","duo","tags"):
         clock.update(setup_audit(values))
     flags = max(clock["bad"],clock.get("setup_bad",0))
     return dict(clock, control_n=len(ratios),control_p95=fmt(p95),
@@ -371,7 +374,7 @@ def run(family, check):
     report = analyze(cases,runs,eligible)
     for name,rows in zip(("clock","timings","paired","summary"),(clocks,*report)):
         output(folder/(name+".csv"),rows,check)
-    if family in ("stage23","census","pairtrap","suffixes","votes","peel","grid","margin","anchor","duo"):
+    if family in ("stage23","census","pairtrap","suffixes","votes","peel","grid","margin","anchor","duo","tags"):
         output(folder/"setup_pairs.csv",setup_pairs(cases,runs,eligible,family),check)
     require(eligible, "additional pair required, all results withheld")
 
