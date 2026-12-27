@@ -92,6 +92,10 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 	if mode == "row-compactcut-pack" || mode == "row-listcut-pack" {
 		return append(trials, compactCutTrials(p, dst, mode == "row-listcut-pack")...)
 	}
+	if mode == "row-cartesian" || mode == "row-cartesian-pack" {
+		extra := cartesianTrials(p, dst, add, mode == "row-cartesian-pack")
+		return append(trials, extra...)
+	}
 	if mode == "row-livecut" || mode == "row-livecut-pack" {
 		extra := livecutTrials(p, dst, add, mode == "row-livecut-pack")
 		return append(trials, extra...)

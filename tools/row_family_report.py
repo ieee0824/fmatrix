@@ -19,9 +19,11 @@ import row_blockfix
 import row_coltree
 import row_recut
 import row_livecut
+import row_cartesian
 import scan_common
 
 STUDIES = {
+    "cartesian": (row_cartesian, row_cartesian.PRIMARY),
     "livecut": (row_livecut, " ".join(row_livecut.PRIMARY)),
     "recut": (row_recut, row_recut.PRIMARY),
     "coltree": (row_coltree, row_coltree.PRIMARY),
@@ -55,6 +57,16 @@ STUDIES = {
 def strata(key, r):
     yield "all", "all"
     yield "rows", r["m"]
+    if key == "cartesian":
+        route = "encoded" if int(r["encoded"]) else "fallback"
+        yield "route", route
+        yield "source", r["suite"]
+        yield "layout", r["layout"]
+        yield "dataset", r["source"]
+        yield "population", ("synthetic" if r["source"] == "synth" else "public")+"-"+route
+        if r["source"] == "nursery":
+            yield "nursery", r["m"]+"-"+route
+        return
     if key in ("recut", "livecut"):
         if key == "livecut":
             for name in row_livecut.ORIGINAL:

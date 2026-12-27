@@ -14,6 +14,7 @@ from row_order import output
 import scan_common
 
 CONTROLS = {
+    "cartesian": " ".join(STUDIES["cartesian"][0].CONTROLS),
     "livecut": "dense ones-or-csr direct panel-byte lut4 lut8",
     "recut": "dense ones-or-csr direct panel-byte lut4 lut8 unit-many unit-two",
     "coltree": "dense ones-or-csr direct panel-byte lut4 lut8",
