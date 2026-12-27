@@ -106,6 +106,40 @@ def reverse(q, width, groups=2):
     assert out == list(range(len(out)))
 
 
+def residual(q, s, tail):
+    """One to three whole hi blocks, with or without a short final one."""
+    assert q >= 4 and 1 <= s <= 3 and 0 <= tail < q
+    lengths = [q] * s + ([tail] if tail else [])
+    n = sum(lengths)
+    out = [None] * n
+    phase = [(-i * q) % 4 for i in range(len(lengths))]
+    pos = [min(i * q + x, n) for i, x in enumerate(phase)]
+    queues = [[] for _ in lengths]
+
+    def append(i, h, j):
+        assert 0 <= j < lengths[h]
+        queues[i].append(h * q + j)
+        if len(queues[i]) == 4:
+            write4(out, pos[i], queues[i])
+            pos[i] += 4
+            queues[i].clear()
+
+    for j in range(0, q, 4):
+        for i, size in enumerate(lengths):
+            for u in range(max(j, phase[i]), min(j + 4, size)):
+                append(i, i, u)
+    for i, queue in enumerate(queues):
+        if i + 1 < len(lengths):
+            for u in range(min(phase[i + 1], lengths[i + 1])):
+                assert u < 4  # retained head
+                append(i, i + 1, u)
+        if queue:
+            assert 0 < len(queue) < 4 and pos[i] + len(queue) == n
+            assert out[pos[i]:] == [None] * len(queue)
+            out[pos[i]:] = queue
+    assert out == list(range(n))
+
+
 def sx(x, bits):
     top = 1 << (bits - 1)
     return (x & (top - 1)) - (x & top)
@@ -194,6 +228,11 @@ if __name__ == "__main__":
             share4(q)
         for c in (4, 8, 16):
             reverse(q, c)
+    for q in range(4, 34):
+        for s in (1, 2, 3):
+            for tail in range(q):
+                residual(q, s, tail)
+    residual(217, 2, 1)
     sign_check()
     wide_check()
     for q in (4, 5, 7, 8, 64, 217, 256):
@@ -203,4 +242,5 @@ if __name__ == "__main__":
     old, _, group, *_ = costs(217)
     assert 302 * (old // 4) + 14 == 134706
     assert 82007 + group + old // 2 + 4 == 84080
-    print("OK, q=1..257, reverse widths 4/8/16, A32, ST2/ST4 and wide checks")
+    assert 82007 + group + 435 + ceil4(435) + 2 + 5 + 3 * 26 + 1 + 1 == 83815
+    print("OK, q=1..257, reverse widths 4/8/16, short tails, A32, ST2/ST4 and wide checks")
