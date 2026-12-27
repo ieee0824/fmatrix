@@ -70,17 +70,58 @@ def matching(rows, c):
     return dp[-1]
 
 
+def partition(rows, p, c):
+    den = len(rows)
+    dp = [((p * den, 0), ())]
+    for i in range(1, den + 1):
+        options = []
+        for j in range(1, min(2, i) + 1):
+            group = rows[i - j:i]
+            prev, path = dp[i - j]
+            pair = best(closed(group, p), c, j, den)
+            options.append((add(prev, pair), path + (group,)))
+        dp.append(max(options, key=lambda item: item[0]))
+    return dp[-1]
+
+
 def divided(rows, c):
     den = len(rows)
-    both = []
-    for p in (0, 1):
-        dp = [(p * den, 0)]
-        for i in range(1, den + 1):
-            dp.append(max(add(dp[i - j], best(closed(rows[i - j:i], p), c, j, den))
-                          for j in range(1, min(2, i) + 1)))
-        both.append(dp[-1])
-    unit, err = min(both)
+    unit, err = min(partition(rows, p, c)[0] for p in (0, 1))
     return ceildiv(unit, den), 0 if unit % den else err
+
+
+@lru_cache(None)
+def curve(group, q, p, sign, c):
+    # A short last row still has q slots for the shared count.
+    out = [(10**9, 0)] * (q + 1)
+    for high in product(TRI, repeat=len(group)):
+        terms = sum(map(abs, high))
+        delta = [0] * q
+        err = 0
+        for row, h in zip(group, high):
+            for j, bit in enumerate(row):
+                r = bit - p - h
+                err += abs(r)
+                delta[j] += abs(r - sign) - abs(r)
+        for t, step in enumerate([0] + sorted(delta)):
+            err += step
+            out[t] = min(out[t], (terms + c * err, err))
+    return out
+
+
+def common_count(rows, c, singles=False):
+    q = len(rows[0])
+    ans = (10**9, 0)
+    for p in (0, 1):
+        groups = [(row,) for row in rows] if singles else partition(rows, p, c)[1]
+        for sign in (-1, 1):
+            curves = [curve(g, q, p, sign, c) for g in groups]
+            for t in range(q + 1):
+                value = (p + t, 0)
+                for part in curves:
+                    value = add(value, part[t])
+                ans = min(ans, value)
+    return ans
 
 
 def two_rows(rows, c):
@@ -127,7 +168,9 @@ def check_column(x, q):
     for c in (3, 11):
         optimum = best(records, c, 1, 1)
         lower = divided(rows, c)
-        assert matching(rows, c) <= lower[0] and lower <= optimum
+        shared = common_count(rows, c)
+        assert matching(rows, c) <= lower[0] and lower <= shared <= optimum
+        assert common_count(rows, c, singles=True) <= shared
         if len(rows) == 2:
             assert lower == two_rows(rows, c) == optimum
         for b, d in windows:
@@ -147,6 +190,10 @@ def main():
     args = parser.parse_args()
     assert bounds(8192, 15, 6900, 2850, 4, 3) == (426, 1298)
     assert bounds(65535, 19, 55400, 19000, 4, 3) == (2809, 8699)
+    demo = ((1, 1, 0, 0),) * 2 + ((0, 0, 1, 1),) * 2
+    assert common_count(demo, 3, singles=True) == (2, 0)
+    assert divided(demo, 3) == (13, 4)
+    assert common_count(demo, 3) == (14, 4)
     count = 0
     for m in range(3, 10 if args.all else 8):
         for x in product((0, 1), repeat=m):
