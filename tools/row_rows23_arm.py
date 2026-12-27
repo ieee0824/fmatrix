@@ -117,12 +117,12 @@ def shape(name,items):
     return *sizes[name],0,0,0
 
 
-def verify(jobs,names,counts):
+def verify(jobs,names,counts,geometry=shape):
     require(len(counts)==2*len(jobs)*len(names),"counter coverage")
     for case,items in jobs.items():
         m = int(items[1]["m"])
         for name in names:
-            left,work = shape(name,items)[:2]
+            left,work = geometry(name,items)[:2]
             for phase in ("setup","full"):
                 r = counts[case,phase,name]
                 for k,expected in (("m",m),("k",128),("left_B",left),("work_B",work),
