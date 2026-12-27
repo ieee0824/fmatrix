@@ -73,9 +73,11 @@ func shiftPriceOf(x []shiftMask, t int, c shiftMatch, sparse bool) (shiftMatch, 
 }
 
 // For fixed t and source, an end u costs dp[u]+(0,u) plus a constant.
-// A suffix of a legal match is legal. Consequently the last possible
-// end never moves right when t decreases. Keep a monotone deque per
-// period and evaluate all prefixes of each longest match in linear time.
+// A suffix remains legal as long as it has at least step+1 rows.
+// Thus max(t+step,t+length[t]) never moves right when t decreases.
+// For a missing match the code uses hi=t instead: either bound empties
+// the deque since all retained ends exceed t+step. A deque per period
+// evaluates every prefix of the longest match in linear time.
 type shiftDeque struct {
 	indices []int
 	first   int

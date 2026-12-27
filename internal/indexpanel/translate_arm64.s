@@ -1,4 +1,4 @@
-//go:build !armprobe && !purego
+//go:build !purego && (!armprobe || translateprobe)
 
 #include "textflag.h"
 
