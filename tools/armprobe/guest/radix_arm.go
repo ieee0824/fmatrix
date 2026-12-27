@@ -1,4 +1,4 @@
-//go:build arm.6 && armprobe && indexprobe && code16probe && recutprobe && radixprobe && !foldprobe && !purego
+//go:build arm.6 && armprobe && indexprobe && code16probe && recutprobe && radixprobe && !foldprobe && !raggedprobe && !purego
 
 package main
 
