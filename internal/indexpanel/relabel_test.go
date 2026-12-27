@@ -1,3 +1,5 @@
+//go:build !armprobe
+
 package indexpanel
 
 import (
