@@ -1,4 +1,4 @@
-"""Small, standalone checks for DUAL.md. --all covers every m < 10."""
+"""Checks for DUAL.md. --all covers every m < 10. --cell checks section 7."""
 from collections import deque
 from itertools import product
 import sys
@@ -199,8 +199,43 @@ def examples():
     print("three signs, double corrections and short tail")
 
 
+def check_cell():
+    """Equal input rows and columns may be tied, preserving any one violation."""
+    truth = ((0, 0, 1, 0), (0, 0, 1, 1), (1, 1, 0, 0), (0, 1, 0, 1))
+    for size in ((2, 2, 3, 1), (6, 6, 8, 1)):
+        n = sum(size)
+        stated = {}
+        count = {}
+        winner = {}
+        for p in (0, 1):
+            for labels in product((-1, 0, 1), repeat=8):
+                u, v = labels[:4], labels[4:]
+                w = p + sum(r*(abs(a)+abs(b)) for r, a, b in zip(size, u, v))
+                y = [p+a+b for a in u for b in v]
+                for flip in (0, 1):
+                    wrong = sum(size[i]*size[j] for i in range(4) for j in range(4)
+                                if y[4*i+j] != (truth[i][j] ^ flip))
+                    for c in (3, 11):
+                        key = (flip, c)
+                        score = (w+c*wrong, wrong)
+                        if key not in stated or score < stated[key]:
+                            stated[key] = score
+                            count[key] = 0
+                            winner[key] = (p, u, v)
+                        count[key] += int(score == stated[key])
+        for (flip, c), score in stated.items():
+            optimum = (0, 0, 1-2*flip, 2*flip-1)
+            assert count[flip, c] == 1
+            assert winner[flip, c] == (flip, optimum, optimum)
+            e = 18 if n == 8 else 89
+            assert score == (2*(size[2]+1)+flip+c*e, e)
+        print(n, "cell charge, unique layouts for both prices and complements")
+
+
 if __name__ == "__main__":
     examples()
+    if "--cell" in sys.argv:
+        check_cell()
     for m in range(3, 10 if "--all" in sys.argv else 7):
         n = 0
         for q in range(2, m):
