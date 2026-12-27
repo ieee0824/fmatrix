@@ -1,4 +1,4 @@
-//go:build arm.6 && armprobe && indexprobe && digitprobe && paintprobe && pitchprobe && stripsprobe && !radiiprobe && twinsprobe && triosprobe && hopprobe && rotorprobe && hingeprobe && corpus128probe && widekeysprobe && pairtrapprobe && suffixesprobe && votesprobe && peelprobe && gridprobe && anchorprobe && duoprobe && tagsprobe && pathsprobe && frequentprobe && !frontierprobe && !censusprobe && !purego
+//go:build arm.6 && armprobe && indexprobe && digitprobe && paintprobe && pitchprobe && stripsprobe && !radiiprobe && twinsprobe && triosprobe && hopprobe && rotorprobe && hingeprobe && corpus128probe && widekeysprobe && pairtrapprobe && suffixesprobe && votesprobe && peelprobe && gridprobe && anchorprobe && duoprobe && tagsprobe && pathsprobe && frequentprobe && !a32probe && !frontierprobe && !censusprobe && !purego
 
 package main
 
