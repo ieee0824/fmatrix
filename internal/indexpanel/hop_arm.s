@@ -1,0 +1,260 @@
+//go:build arm.6 && armprobe && cutsprobe && pitchprobe && stripsprobe && twinsprobe && triosprobe && hopprobe && !purego
+
+#include "textflag.h"
+
+// One dispatch per matrix. R2, R3 are independent table cursors.
+// LDRD R6,R7,[R2,R5] and LDRD R4,R5,[R3,R11] with bit 21 set
+// only in the difference loops. Load the first pair before overwriting
+// R5 with the second one. R8:R9 holds four exact signed half sums.
+#define SINGLE MOVBU.P 1(R1),R5
+#define BOTH SINGLE; MOVBU.P 1(R1),R11
+#define SCALE MOVW R5<<3,R5
+#define SCALES SCALE; MOVW R11<<3,R11
+#define SUMA WORD $0xe6188f16; WORD $0xe6199f17
+#define SUMB WORD $0xe6188f14; WORD $0xe6199f15
+#define LOOK WORD $0xe18260d5; SUMA
+#define HOP WORD $0xe1a260d5; SUMA
+#define LEAD WORD $0xe18260d5; WORD $0xe18340db; SUMA; SUMB
+#define PAIR WORD $0xe1a260d5; WORD $0xe1a340db; SUMA; SUMB
+#define ADDR MOVHU.P 2(R1),R5; WORD $0xe18c60d5; SUMA
+
+#define STEP4 SINGLE; LOOK; ADD $128,R2
+#define STEP6 SINGLE; SCALE; LOOK; ADD $512,R2
+#define STEP7 SINGLE; SCALE; LOOK; ADD $1024,R2
+#define STEP8 SINGLE; SCALE; LOOK; ADD $2048,R2
+#define LEAD4 BOTH; LEAD; ADD $128,R2; ADD $128,R3
+#define LEAD6 BOTH; SCALES; LEAD; ADD $512,R2; ADD $512,R3
+#define LEAD7 BOTH; SCALES; LEAD; ADD $1024,R2; ADD $1024,R3
+#define LEAD8 BOTH; SCALES; LEAD; ADD $2048,R2; ADD $2048,R3
+#define HOP4 SINGLE; HOP
+#define HOPS SINGLE; SCALE; HOP
+#define PAIR4 BOTH; PAIR
+#define PAIRS BOTH; SCALES; PAIR
+
+#define INIT MOVW $0,R8; MOVW $0,R9
+#define ENDROW(label) \
+    WORD $0xe6bf6078; MOVW R8->16,R7; WORD $0xe6bf8079; MOVW R9->16,R9; \
+    MOVM.IA.W [R6-R9],(R0); SUB.S $1,R14; BNE label; RET
+
+TEXT ·hopReadARM(SB),NOSPLIT,$4-20
+    MOVW dst+0(FP),R0
+    MOVW rows+4(FP),R1
+    MOVW w+8(FP),R12
+    MOVW m+12(FP),R14
+    MOVW selector+16(FP),R4
+    CMP $6,R4
+    BEQ step6
+    CMP $7,R4
+    BEQ step7
+    CMP $8,R4
+    BEQ step8
+    CMP $20,R4
+    BEQ lead4
+    CMP $22,R4
+    BEQ lead6
+    CMP $23,R4
+    BEQ lead7
+    CMP $24,R4
+    BEQ lead8
+    CMP $36,R4
+    BEQ hop4
+    CMP $38,R4
+    BEQ hop6
+    CMP $39,R4
+    BEQ hop7
+    CMP $52,R4
+    BEQ pair4
+    CMP $54,R4
+    BEQ pair6
+    CMP $55,R4
+    BEQ pair7
+    CMP $68,R4
+    BEQ addr4
+    CMP $70,R4
+    BEQ addr6
+    CMP $71,R4
+    BEQ addr7
+    CMP $72,R4
+    BEQ addr8
+
+step4:
+    INIT
+    MOVW R12,R2
+    STEP4; STEP4; STEP4; STEP4
+    STEP4; STEP4; STEP4; STEP4
+    STEP4; STEP4; STEP4; STEP4
+    STEP4; STEP4; STEP4; STEP4
+    STEP4; STEP4; STEP4; STEP4
+    STEP4; STEP4; STEP4; STEP4
+    STEP4; STEP4; STEP4; STEP4
+    STEP4; STEP4; STEP4; STEP4
+    ENDROW(step4)
+
+step6:
+    INIT
+    MOVW R12,R2
+    STEP6; STEP6; STEP6; STEP6
+    STEP6; STEP6; STEP6; STEP6
+    STEP6; STEP6; STEP6; STEP6
+    STEP6; STEP6; STEP6; STEP6
+    STEP6; STEP6; STEP6; STEP6
+    STEP6; STEP6
+    ENDROW(step6)
+
+step7:
+    INIT
+    MOVW R12,R2
+    STEP7; STEP7; STEP7; STEP7
+    STEP7; STEP7; STEP7; STEP7
+    STEP7; STEP7; STEP7; STEP7
+    STEP7; STEP7; STEP7; STEP7
+    STEP7; STEP7; STEP7
+    ENDROW(step7)
+
+step8:
+    INIT
+    MOVW R12,R2
+    STEP8; STEP8; STEP8; STEP8
+    STEP8; STEP8; STEP8; STEP8
+    STEP8; STEP8; STEP8; STEP8
+    STEP8; STEP8; STEP8; STEP8
+    ENDROW(step8)
+
+lead4:
+    INIT
+    MOVW R12,R2
+    ADD $2048,R12,R3
+    LEAD4; LEAD4; LEAD4; LEAD4
+    LEAD4; LEAD4; LEAD4; LEAD4
+    LEAD4; LEAD4; LEAD4; LEAD4
+    LEAD4; LEAD4; LEAD4; LEAD4
+    ENDROW(lead4)
+
+lead6:
+    INIT
+    MOVW R12,R2
+    ADD $5632,R12,R3
+    LEAD6; LEAD6; LEAD6; LEAD6
+    LEAD6; LEAD6; LEAD6; LEAD6
+    LEAD6; LEAD6; LEAD6
+    ENDROW(lead6)
+
+lead7:
+    INIT
+    MOVW R12,R2
+    ADD $10240,R12,R3
+    LEAD7; LEAD7; LEAD7; LEAD7
+    LEAD7; LEAD7; LEAD7; LEAD7
+    LEAD7
+    STEP7
+    ENDROW(lead7)
+
+lead8:
+    INIT
+    MOVW R12,R2
+    ADD $16384,R12,R3
+    LEAD8; LEAD8; LEAD8; LEAD8
+    LEAD8; LEAD8; LEAD8; LEAD8
+    ENDROW(lead8)
+
+hop4:
+    INIT
+    MOVW R12,R2
+    HOP4; HOP4; HOP4; HOP4
+    HOP4; HOP4; HOP4; HOP4
+    HOP4; HOP4; HOP4; HOP4
+    HOP4; HOP4; HOP4; HOP4
+    HOP4; HOP4; HOP4; HOP4
+    HOP4; HOP4; HOP4; HOP4
+    HOP4; HOP4; HOP4; HOP4
+    HOP4; HOP4; HOP4; HOP4
+    ENDROW(hop4)
+
+hop6:
+    INIT
+    MOVW R12,R2
+    HOPS; HOPS; HOPS; HOPS
+    HOPS; HOPS; HOPS; HOPS
+    HOPS; HOPS; HOPS; HOPS
+    HOPS; HOPS; HOPS; HOPS
+    HOPS; HOPS; HOPS; HOPS
+    HOPS; HOPS
+    ENDROW(hop6)
+
+hop7:
+    INIT
+    MOVW R12,R2
+    HOPS; HOPS; HOPS; HOPS
+    HOPS; HOPS; HOPS; HOPS
+    HOPS; HOPS; HOPS; HOPS
+    HOPS; HOPS; HOPS; HOPS
+    HOPS; HOPS; HOPS
+    ENDROW(hop7)
+
+pair4:
+    INIT
+    MOVW R12,R2
+    ADD $2048,R12,R3
+    PAIR4; PAIR4; PAIR4; PAIR4
+    PAIR4; PAIR4; PAIR4; PAIR4
+    PAIR4; PAIR4; PAIR4; PAIR4
+    PAIR4; PAIR4; PAIR4; PAIR4
+    ENDROW(pair4)
+
+pair6:
+    INIT
+    MOVW R12,R2
+    ADD $5632,R12,R3
+    PAIRS; PAIRS; PAIRS; PAIRS
+    PAIRS; PAIRS; PAIRS; PAIRS
+    PAIRS; PAIRS; PAIRS
+    ENDROW(pair6)
+
+pair7:
+    INIT
+    MOVW R12,R2
+    ADD $10240,R12,R3
+    PAIRS; PAIRS; PAIRS; PAIRS
+    PAIRS; PAIRS; PAIRS; PAIRS
+    PAIRS
+    HOPS
+    ENDROW(pair7)
+
+addr4:
+    INIT
+    ADDR; ADDR; ADDR; ADDR
+    ADDR; ADDR; ADDR; ADDR
+    ADDR; ADDR; ADDR; ADDR
+    ADDR; ADDR; ADDR; ADDR
+    ADDR; ADDR; ADDR; ADDR
+    ADDR; ADDR; ADDR; ADDR
+    ADDR; ADDR; ADDR; ADDR
+    ADDR; ADDR; ADDR; ADDR
+    ENDROW(addr4)
+
+addr6:
+    INIT
+    ADDR; ADDR; ADDR; ADDR
+    ADDR; ADDR; ADDR; ADDR
+    ADDR; ADDR; ADDR; ADDR
+    ADDR; ADDR; ADDR; ADDR
+    ADDR; ADDR; ADDR; ADDR
+    ADDR; ADDR
+    ENDROW(addr6)
+
+addr7:
+    INIT
+    ADDR; ADDR; ADDR; ADDR
+    ADDR; ADDR; ADDR; ADDR
+    ADDR; ADDR; ADDR; ADDR
+    ADDR; ADDR; ADDR; ADDR
+    ADDR; ADDR; ADDR
+    ENDROW(addr7)
+
+addr8:
+    INIT
+    ADDR; ADDR; ADDR; ADDR
+    ADDR; ADDR; ADDR; ADDR
+    ADDR; ADDR; ADDR; ADDR
+    ADDR; ADDR; ADDR; ADDR
+    ENDROW(addr8)
