@@ -48,6 +48,7 @@ func tailHeaders(s int) []int {
 type tailFloor struct{ axis, first int }
 
 type tailSearch struct {
+	borrow bool
 	*raggedBuilder
 	root                  int
 	headers, exact, start []int
@@ -191,7 +192,9 @@ func (t *tailSearch) binarySeed() tailChoice {
 			z.q = v
 		}
 	}
-	z.score += 8 * bestArea
+	if !t.borrow {
+		z.score += 8 * bestArea
+	}
 	for _, j := range t.reps[:t.distinct] {
 		if !z.better(t.best.axisChoice) {
 			return t.best
@@ -238,6 +241,18 @@ func (t *tailSearch) solveTail() tailChoice {
 		for q := first; q >= 2 && q < m; q += step {
 			a := (m + q - 1) / q
 			work := 8 * (q + a)
+			if t.borrow {
+				work = 0
+				// For q>=s the predecessor p of the central edge either equals 1
+				// or p*(q+1)<m. Its largest possible value never grows with q.
+				// The central width is q/p, so it alone can end the sweep.
+				if q >= s {
+					p := max(1, min(s-1, (m-1)/(q+1)))
+					if 4+2+(q+p-1)/p > t.best.score {
+						break
+					}
+				}
+			}
 			if 4+work+8 > t.best.score {
 				break
 			}

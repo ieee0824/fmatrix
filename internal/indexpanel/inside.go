@@ -8,15 +8,15 @@ import "unsafe"
 // temporary halfword tables borrow the destination before it is filled.
 // Inputs, output and plan must be disjoint as for the original methods.
 type InsidePlan struct {
-	p             *AxisPlan
-	digits, quick bool
+	p                      *AxisPlan
+	digits, quick, streams bool
 }
 
 func (p *RaggedPlan) Inside(quick bool) *InsidePlan {
-	return &InsidePlan{(*AxisPlan)(p), false, quick}
+	return &InsidePlan{(*AxisPlan)(p), false, quick, quick}
 }
 func (p *TailPlan) Inside(quick bool) *InsidePlan {
-	return &InsidePlan{(*AxisPlan)(p), true, quick}
+	return &InsidePlan{(*AxisPlan)(p), true, quick, quick}
 }
 func (z *InsidePlan) Encoded() bool { return z.p.Encoded() }
 func (z *InsidePlan) Span() int     { return z.p.Span() }
@@ -74,16 +74,16 @@ func (z *InsidePlan) Mul4(dst []int32, b []int8, w []uint32) error {
 	n := int(p.data[3])
 	base := axisAccumulate(cartVec{}, b, p.data[4:4+n])
 	d := p.data[4+n:]
-	fast := AxisMode(p.data[0]) != AxisMinGo
+	fast := AxisMode(p.data[0]&0x7f) != AxisMinGo
 	cross := fast
 	if z.digits {
-		mode := RadixMode(p.data[0])
+		mode := RadixMode(p.data[0] & 0x7f)
 		fast = mode == RadixMin || mode == RadixWork
 		cross = mode != RadixGo
 		d = radixHalf(lo, cartVec{}, b, d, fast)
 		d = tailUpper(hi, base, b, d, fast)
 	} else {
-		if z.quick && fast {
+		if z.streams && fast {
 			d = insideLines(hi, base, b, d)
 			d = insideLines(lo, cartVec{}, b, d)
 		} else {
@@ -93,7 +93,7 @@ func (z *InsidePlan) Mul4(dst []int32, b []int8, w []uint32) error {
 	}
 	insideCross(dst, hi, lo, cross, z.quick)
 	if len(d) != 0 {
-		if fast && z.quick && insideNativePatch(dst, b, d) {
+		if fast && z.streams && insideNativePatch(dst, b, d) {
 			return nil
 		}
 		if !fast || !radixNativePatch(dst, b, d) {

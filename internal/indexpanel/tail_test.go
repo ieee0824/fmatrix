@@ -11,7 +11,9 @@ import (
 
 // All paths, all split positions, no bridge decomposition, no bounds.
 // For very short columns even the bit pattern and base are exhaustive.
-func literalTail(x []int8, m, k, price int) axisChoice {
+func literalTail(x []int8, m, k, price int) axisChoice { return literalWithWork(x, m, k, price, 8) }
+
+func literalWithWork(x []int8, m, k, price, unit int) axisChoice {
 	type pair struct{ step, width int }
 	cache := map[pair][]radixBill{}
 	fees := func(u, r int) []radixBill {
@@ -85,11 +87,16 @@ func literalTail(x []int8, m, k, price int) axisChoice {
 				h += b.units
 				e += b.errors
 			}
+			area, cut := 1<<28, 0
 			for _, q := range splits[:depth] {
-				a := axisChoice{h + 8*(q+(m+q-1)/q), e, q}
-				if a.better(best) {
-					best = a
+				n := q + (m+q-1)/q
+				if n < area {
+					area, cut = n, q
 				}
+			}
+			a := axisChoice{h + unit*area, e, cut}
+			if a.better(best) {
+				best = a
 			}
 		}
 	}
