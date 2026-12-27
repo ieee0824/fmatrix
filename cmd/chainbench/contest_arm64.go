@@ -19,7 +19,7 @@ func (t threeByte) Mul4(dst []int32, b []int8, _ []uint32) error {
 }
 
 func contestMethods(p *problem, dst []int32, mode string) []trial {
-	if p.count != 1 || p.n != 4 || (p.k%4 != 0 && mode != "row-colex" && mode != "row-colex-pack") {
+	if p.count != 1 || p.n != 4 || (p.k%4 != 0 && mode != "row-colex" && mode != "row-colex-pack" && mode != "row-translate" && mode != "row-translate-pack") {
 		panic("contest requires one aligned four-column product")
 	}
 	if mode == "row-shared" {
@@ -98,6 +98,10 @@ func contestMethods(p *problem, dst []int32, mode string) []trial {
 	}
 	if mode == "row-tail" || mode == "row-tail-pack" {
 		extra := tailTrials(p, dst, add, mode == "row-tail-pack")
+		return append(trials, extra...)
+	}
+	if mode == "row-translate" || mode == "row-translate-pack" {
+		extra := translateTrials(p, dst, add, mode == "row-translate-pack")
 		return append(trials, extra...)
 	}
 	if mode == "row-colex" || mode == "row-colex-pack" {
