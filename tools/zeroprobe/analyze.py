@@ -13,6 +13,8 @@ from schedule import BASE, HEADER, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 FOCUS = {
+    "bases": ("apart/fast-pair offset/apart lane256/apart lanefit/lane256 lanefit/offset "
+              "lanefit/fast-pair offset/fast-pair lanefit/join offset/join lanefit/direct-or-csr"),
     "pairtrap": ("guard/gain guard/graph graph/gain guard/active3 gain/active3 guard/direct-or-csr "
                   "guard/fast4 guard/rot8 gain/direct-or-csr active3/direct-or-csr"),
     "corpus128": ("active3/active1 active3/active2 active3/ops active3/direct-or-csr active3/fast4 "

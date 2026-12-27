@@ -36,6 +36,13 @@ CENSUS_BANDS = ("paint","strips","wide","cross","toggle-small","toggle-wide")
 
 
 def bands(family, case, m):
+    if family=="bases":
+        if case.startswith(("tr-paint-","strips-","twins-")):
+            return "prior"
+        require(case.startswith("bases-"),"unknown base case")
+        profile = case.split("-")[1]
+        require(profile in ("empty","full","near","half","stair","locked"),"unknown base profile")
+        return "split" if profile in ("full","stair","locked") else "kept"
     if family=="pairtrap":
         if case.startswith("trap-prefix-"):
             return "trap"
@@ -263,7 +270,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
