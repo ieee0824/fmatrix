@@ -63,6 +63,7 @@ import row_cartesian
 import row_digits
 import row_axis
 import row_radix
+import row_fold
 import row_compactcut
 import row_blockfix
 import row_suffix
@@ -152,6 +153,7 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-digits": 214748414201, "row-digits-pack": 214748414601,
                        "row-axis": 214748415001, "row-axis-pack": 214748415401,
                        "row-radix": 214748415801, "row-radix-pack": 214748416201,
+                       "row-fold-pack": 214748416601,
                        "row-recut": 214748411001, "row-recut-pack": 214748411401,
                        "row-coltree": 214748410001, "row-coltree-pack": 214748410401,
                        "row-blockfix": 214748409201, "row-blockfix-pack": 214748409601,
@@ -197,6 +199,7 @@ ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-
               "row-digits": row_digits, "row-digits-pack": row_digits.Pack(),
               "row-axis": row_axis, "row-axis-pack": row_axis.Pack(),
               "row-radix": row_radix, "row-radix-pack": row_radix.Pack(),
+              "row-fold-pack": row_fold,
               "row-recut": row_recut, "row-recut-pack": row_recut.Pack(),
               "row-coltree": row_coltree, "row-coltree-pack": row_coltree.Pack(),
               "row-blockfix": row_blockfix, "row-blockfix-pack": row_blockfix.Pack(),
@@ -240,7 +243,7 @@ ROW_COHORT = {**dict.fromkeys(HOLDOUT, "all15"), "row-quartet": "all15",
               "row-cartesian": "all12", "row-cartesian-pack": "all12",
               "row-digits": "all13", "row-digits-pack": "all13",
               "row-axis": "all13", "row-axis-pack": "all13",
-              "row-radix": "all15", "row-radix-pack": "all15",
+              "row-radix": "all15", "row-radix-pack": "all15", "row-fold-pack": "all6",
               "row-recut": "all16", "row-recut-pack": "all16",
               "row-coltree": "all16", "row-coltree-pack": "all16",
               "row-blockfix": "all14", "row-blockfix-pack": "all14",
@@ -343,7 +346,7 @@ def archive(mode, write=False):
         return row_digits.archive(write)
     if mode in ("row-axis", "row-axis-pack"):
         return row_axis.archive(write)
-    if mode in ("row-radix", "row-radix-pack"):
+    if mode in ("row-radix", "row-radix-pack", "row-fold-pack"):
         return row_radix.archive(write)
     if mode in ("row-recut", "row-recut-pack", "row-compactcut-pack", "row-listcut-pack"):
         return row_recut.archive(write)
@@ -588,6 +591,8 @@ def validate(job, rows, r, plans=None, mode="contest"):
             cap = row_digits.cap(row["method"], r)
         if mode == "row-axis-pack":
             cap = row_axis.cap(row["method"], r)
+        if mode == "row-fold-pack":
+            cap = row_fold.cap(row["method"], r)
         if mode == "row-radix-pack":
             cap = row_radix.cap(row["method"], r)
         if mode == "row-recut-pack":
