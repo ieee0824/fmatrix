@@ -63,7 +63,6 @@ def cases(smoke):
 
 
 def materialize(name,shape,order,m,axes):
-    left,right = axes
     pairs = coordinates_used(axes,shape)
     rng = Random(202612281800+100000*int(shape=="parity")+m)
     b = array("b",[-128,127]+[rng.randrange(-128,128) for _ in range(510)])
@@ -73,6 +72,11 @@ def materialize(name,shape,order,m,axes):
         pairs = common+rng.sample([(x,y) for x,y in pairs if x and y],m-511)
     if order!="sorted":
         rng.shuffle(pairs)
+    return assemble(name,shape,order,m,axes,pairs,b)
+
+
+def assemble(name,shape,order,m,axes,pairs,b):
+    left,right = axes
     words = [left[x]|right[y] for x,y in pairs]
     require(len(words)==m and reduce(or_,words)==LIMIT and all(set(a)<=set(words) for a in axes),"grid size")
     data = bytearray()
