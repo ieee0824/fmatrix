@@ -1,0 +1,2 @@
+study,batches,first_start,last_start,cpu_outside_5,thread_outside_5,probe_over_110,any_flag
+row-tail,23040,2026-12-27T09:18:13.245519Z,2026-12-27T09:21:57.732975Z,5,5,94,98
