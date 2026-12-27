@@ -132,6 +132,9 @@ def main():
     if not a.only_cpp:
         python_checks(a.public)
     if a.go or a.full_anchors:
+        if a.public:
+            print("checking Go and Python recut byte images", flush=True)
+            subprocess.run([sys.executable, "-B", ROOT.parent/"row_recut_wire.py"], check=True)
         anchor = ROOT/"rivals/seventeenth/anchors/main.go"
         run(anchor, ["go", "test", "-count=1", "."])
         for r, m, q in [(7, 19, 3), (7, 21, 4), (8, 18, 3)]:
