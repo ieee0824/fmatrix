@@ -1,6 +1,5 @@
-// Package coindex selects disjoint pairs of at most 16 dictionaries.
-// A pair consumes one lookup and a single dictionary of its own.
-// Costs count only active entries and a fixed price per lookup.
+// Package coindex plans disjoint groups of up to 16 dictionaries.
+// Each selected part consumes one lookup and one combined table.
 package coindex
 
 import "math/bits"
