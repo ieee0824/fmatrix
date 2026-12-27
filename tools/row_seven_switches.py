@@ -34,6 +34,31 @@ def gadget(t,enabled):
     return rows
 
 
+# Orbit representative, exterior slopes and relabelings. The witness
+# was found by finite constraint search. No solver is needed to check it.
+PATTERNS = (
+    ((0,1,2),(0,2,1,2),(0,1,2,3,0,4,1,6,7,4,5,3)),
+    ((1,3,0),(2,2,0,1),(10,2,0,8,7,10,10,2,8,2,0,8)),
+    ((1,4,0),(2,0,1,2),(1,6,4,8,7,6,0,4,3,0,10,9)),
+    ((0,1,5),(2,0,1,2),(7,8,5,4,5,7,9,2,5,7,8,6)),
+    ((0,2,4),(0,2,2,1),(2,9,1,4,5,3,9,10,3,1,6,0)),
+)
+
+
+def cyclic(t,enabled):
+    (x,y,z),slopes,symbols,h = next((u,s,c,j) for u,s,c in PATTERNS for j in POINTS
+                                    if tuple(sorted((i+j)%7 for i in u))==t)
+    out = [k for k in POINTS if k not in (x,y,z)]
+    rows = []
+    for side,j in product(range(2),range(3)):
+        row = [0]*7
+        row[x],row[y],row[z] = side^int(not enabled),j,(j+side)%3
+        for l,(k,shift) in enumerate(zip(out,slopes,strict=True)):
+            row[k] = 3+symbols[l*3+(j+shift*side)%3]
+        rows.append(tuple(row[(k-h)%7] for k in POINTS))
+    return rows
+
+
 def extras(blocks):
     q = 11
     # All symbols are in [3,q+2], so a forbidden projection must
@@ -52,8 +77,8 @@ def extras(blocks):
     return safe
 
 
-def family():
-    blocks = [(gadget(t,False),gadget(t,True)) for t in TRIPLES]
+def family(build=gadget):
+    blocks = [(build(t,False),build(t,True)) for t in TRIPLES]
     extra = extras(blocks)
     fixed = [(0,)*7]+extra[:256-6*N]
     require(len(fixed)==47,"fixed rows")
@@ -98,10 +123,11 @@ def samples(fixed,blocks):
                    pair_max=max(map(len,hist)),sha256=sha256(body).hexdigest())
 
 
-def run():
-    fixed,blocks,available = family()
+def run(build=gadget):
+    fixed,blocks,available = family(build)
     data = list(samples(fixed,blocks))
-    require(all(row["symbols"]=="21 21 21 21 21 21 21" for row in data),"alphabet sizes")
+    symbols = " ".join(["21" if build==gadget else "14"]*7)
+    require(all(row["symbols"]==symbols for row in data),"alphabet sizes")
     print(available,"safe fillers,",len(data),"materialized inputs,",2**N-1,"three-table masks, 1 four-table mask")
     return data
 
@@ -111,3 +137,4 @@ if __name__=="__main__":
     parser.add_argument("--check",action="store_true")
     args = parser.parse_args()
     output(REPORT/"twins/seven.csv",run(),args.check)
+    output(REPORT/"twins/seven14.csv",run(cyclic),args.check)
