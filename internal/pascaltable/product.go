@@ -98,36 +98,6 @@ func addMask(s [4]int16, b []int8, mask uint64) [4]int16 {
 	return s
 }
 
-func nextMask(x uint64) uint64 {
-	y := x + (x & -x)
-	return y | ((x^y)>>2)>>bits.TrailingZeros64(x)
-}
-
-// Fill only new suffixes. At a join, the old suffix fixed the highest
-// old.i-new.i positions. Include them once more in the accumulated
-// offset, even if a later subset also selects one of those positions.
-// The total number of terms, counting repetitions, never exceeds 31.
-func (p *Plan) build(b []int8, w [][4]int16) {
-	if len(p.layers) == 0 {
-		w[0] = [4]int16{}
-		return
-	}
-	var offset [4]int16
-	for k, s := range p.layers {
-		mask := low(s.i)
-		if k > 0 {
-			prev := p.layers[k-1]
-			first := s.i + prev.j
-			offset = addMask(offset, b, low(prev.i+prev.j)^low(first))
-			mask = uint64(1)<<first | low(s.i-1)
-		}
-		for j := s.skip; j < choose(s.i+s.j, s.i); j++ {
-			w[s.start+j] = addMask(offset, b, mask)
-			mask = nextMask(mask)
-		}
-	}
-}
-
 // Mul4 multiplies all k-subsets by n signed 4-lane rows. It is a
 // reference evaluator of the witness. It charges one caller-owned
 // [4]int16 per word and never reads the output. It recomputes the
@@ -136,7 +106,9 @@ func (p *Plan) Mul4(dst []int32, b []int8, w [][4]int16) bool {
 	if p == nil || len(b) != 4*p.n || uint64(len(dst)) != 4*choose(p.n, p.k) || uint64(len(w)) < p.point.Words {
 		return false
 	}
-	p.build(b, w)
+	if !p.Build4(w, b) {
+		return false
+	}
 	at := 0
 	ok := p.Visit(func(r Run) bool {
 		first := addMask([4]int16{}, b, r.First)
