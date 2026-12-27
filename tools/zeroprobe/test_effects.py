@@ -24,6 +24,10 @@ class ExtraEndpoints(unittest.TestCase):
         row = compare("routes",times,pairs,2)["effects"][0]
         self.assertEqual((row["less_miss"],row["faster_less_miss"]),(1,0))
 
+    def test_pascal_groups(self):
+        labels = [bands("pascal",r["case"],int(r["m"])) for r in read(COLEX.parent.parent/"pascal/cases.csv")]
+        self.assertEqual([labels.count(k) for k in ("prior","boundary","new")],[16,10,25])
+
     def test_groups(self):
         self.assertEqual(bands("radii","radii-scatter2-4093",4093),"scatter2")
         for profile,band in (("front64","front"),("spread2","spread"),("all2","fixed"),("all3","fixed")):

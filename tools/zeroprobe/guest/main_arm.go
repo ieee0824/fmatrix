@@ -55,8 +55,10 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PrepareRows23(id, a, m, k)
 	case 10:
 		return method4.PrepareRadii(id, a, m, k)
-	default:
+	case 11:
 		return method4.PrepareStreams23(id, a, m, k)
+	default:
+		return method4.PreparePascal(id, a, m, k)
 	}
 }
 
@@ -82,7 +84,8 @@ func dispatch() {
 		code == 8 && (k != 128 || id < 0 || id >= len(method4.StripsNames)) ||
 		code == 9 && (k != 128 || id < 0 || id >= len(method4.Rows23Names)) ||
 		code == 10 && (k != 128 || id < 0 || id >= len(method4.RadiiNames)) ||
-		code == 11 && (k != 128 || id < 0 || id >= len(method4.Streams23Names)) || code < 1 || code > 11 {
+		code == 11 && (k != 128 || id < 0 || id >= len(method4.Streams23Names)) ||
+		code == 12 && (k < 8 || k > 22 || id < 0 || id >= len(method4.PascalNames)) || code < 1 || code > 12 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)

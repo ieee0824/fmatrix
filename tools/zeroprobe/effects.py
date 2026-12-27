@@ -3,6 +3,7 @@ from argparse import ArgumentParser
 from collections import Counter
 from statistics import median
 from fractions import Fraction
+from functools import cache
 
 from analyze import BASE, FOCUS, fmt, run
 from build_probe import ROOT, require
@@ -26,7 +27,14 @@ def values(key, xs):
     return {key+str(i):fmt(x) for i,x in enumerate(xs,1)}
 
 
+@cache
+def pascal_groups():
+    return {r["case"]:r["group"] for r in read(ROOT/"results/row-order/pascal/cases.csv")}
+
+
 def bands(family, case, m):
+    if family=="pascal":
+        return pascal_groups()[case]
     if family=="radii":
         return case.split("-")[1]
     if family in ("rows23","streams23"):
@@ -172,7 +180,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
