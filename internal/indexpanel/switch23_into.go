@@ -136,6 +136,10 @@ func PackSwitch23Into(storage []byte, a []int8, m, k int, mode Switch23Mode) (Sw
 		}
 		copy(raw[3*i:], r[:])
 	}
+	return finishSwitch23(out, raw, m, mode), nil
+}
+
+func finishSwitch23(out, raw []byte, m int, mode Switch23Mode) Switch23Plan {
 	markSwitch23(raw, mode)
 	// For every completed prefix, savings of one word per short
 	// quartet cover at least all changes of mode. The leading gap
@@ -183,5 +187,5 @@ func PackSwitch23Into(storage []byte, a []int8, m, k int, mode Switch23Mode) (Sw
 		binary.LittleEndian.PutUint32(out[header:], h)
 	}
 	at += copy(out[at:], raw[12*(m/4):])
-	return Switch23Plan{m: m, code: out[:at:at]}, nil
+	return Switch23Plan{m: m, code: out[:at:at]}
 }
