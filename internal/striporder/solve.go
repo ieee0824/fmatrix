@@ -122,7 +122,9 @@ func endpoint(q []int, step int, work []byte) (int, int) {
 	panic("empty subset")
 }
 
-func unpack(q []int, step int, work []byte) Plan {
+type score func([]int, int, []byte) (int, int)
+
+func unpack(q []int, step int, work []byte, eval score) Plan {
 	result := Plan{Step: step}
 	var sizes [maxGroups]int
 	var ids [maxGroups]uint8
@@ -131,7 +133,7 @@ func unpack(q []int, step int, work []byte) Plan {
 		ids[i] = uint8(i)
 	}
 	for n := len(q); n > 0; n-- {
-		end, j := endpoint(sizes[:n], step, work)
+		end, j := eval(sizes[:n], step, work)
 		if n == len(q) {
 			result.Words = end
 		}
@@ -145,6 +147,10 @@ func unpack(q []int, step int, work []byte) Plan {
 // shortest layout at any step (ties by step), and a small-memory greedy
 // comparison. The two exact optima do not have to agree.
 func Solve(q []int) (narrow, short, quick Plan, ok bool) {
+	return solve(q, func(n int) int { return 1 << (n - 1) }, endpoint)
+}
+
+func solve(q []int, size func(int) int, eval score) (narrow, short, quick Plan, ok bool) {
 	n := len(q)
 	if n < 1 || n > maxGroups {
 		return
@@ -164,28 +170,28 @@ func Solve(q []int) (narrow, short, quick Plan, ok bool) {
 		// these pitches and the final window is the tightest constraint.
 		return quick, quick, quick, true
 	}
-	work := make([]byte, 1<<(n-1))
+	work := make([]byte, size(n))
 	hi := quick.Step
 	for lo < hi {
 		mid := (lo + hi) / 2
-		if _, last := endpoint(q, mid, work); last < 0 {
+		if _, last := eval(q, mid, work); last < 0 {
 			lo = mid + 1
 		} else {
 			hi = mid
 		}
 	}
-	narrow = unpack(q, lo, work)
+	narrow = unpack(q, lo, work, eval)
 	best, step := narrow.Words, lo
 	// Later steps do not necessarily improve the best final endpoint.
 	// They cannot help once even a last table of minimum size is too far.
 	for p := lo + 1; p <= limit && best > total && (n-1)*p+smallest < best; p++ {
-		if end, j := endpoint(q, p, work); j >= 0 && end < best {
+		if end, j := eval(q, p, work); j >= 0 && end < best {
 			best, step = end, p
 		}
 	}
 	short = narrow
 	if step != lo {
-		short = unpack(q, step, work)
+		short = unpack(q, step, work, eval)
 	}
 	return narrow, short, quick, true
 }
