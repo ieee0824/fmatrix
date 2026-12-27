@@ -53,7 +53,25 @@ def method_names(family):
     return re.findall(r'"([^"]+)"',found[0])
 
 
+def frame_layout(suite):
+    # One contiguous sample copy plus its incoming command, bounded
+    # output and scratch areas, then a per-setup arena ending at 64 MiB.
+    large = suite in ("grid",)
+    frame = (10 if large else 4) << 20
+    return frame,65536 if large else 16384,(40 << 20)-2*frame
+
+
+def checked_size(m,k,suite):
+    frame,rows,_ = frame_layout(suite)
+    require(0 < m <= rows and 0 < k <= 128,"guest shape")
+    pad = lambda x: (x+31) & ~31
+    size = 64+pad(m*k)+pad(k*4)+pad(m*16)
+    require(size+20<=frame and 16*m+4<=4<<20,"frame too large")
+    return size
+
+
 def inventory(*, offline=False, suite="primary"):
+    _,_,budget = frame_layout(suite)
     cases = []
     for code, folder in enumerate(FAMILIES, 1):
         if NAMES[code-1] not in SUITES[suite]:
@@ -66,10 +84,7 @@ def inventory(*, offline=False, suite="primary"):
         for case in dict.fromkeys(r["case"] for r in rows):
             recs = [r for r in rows if r["case"] == case]
             m, k = (int(recs[0][a]) for a in ("m", "k"))
-            require(0 < m <= 16384 and 0 < k <= 128, case)
-            pad = lambda x: (x+31) & ~31
-            size = 64+pad(m*k)+pad(k*4)+pad(m*16)
-            require(size < (4 << 20)-20, case)
+            size = checked_size(m,k,suite)
             if not offline:
                 data = (FIXTURES / (case + ".pmm1")).read_bytes()
                 require(len(data)==size and struct.unpack_from("<4I", data)==(0x314d4d50,size,1,0)
@@ -77,8 +92,8 @@ def inventory(*, offline=False, suite="primary"):
             methods = []
             for i, name in enumerate(all_names):
                 ref = {r["phase"]: r for r in recs if r["method"] == name}
-                require(set(ref) == {"full", "setup"} and int(ref["setup"]["allocated_B"]) < 32 << 20
-                        and int(ref["full"]["work_B"]) < 4 << 20 and int(ref["full"]["allocated_B"]) == 0, case)
+                require(set(ref) == {"full", "setup"} and 0 <= int(ref["setup"]["allocated_B"]) < budget
+                        and 0 <= int(ref["full"]["work_B"]) < 4 << 20 and int(ref["full"]["allocated_B"]) == 0, case)
                 insn = int(ref["full"]["insns"])
                 reps = min(2048, (5000000+insn-1)//insn)
                 if folder=="boundary":
@@ -120,14 +135,15 @@ def guest_image(elf):
     return entry, bytes(mem)
 
 
-def go_image(out):
+def go_image(out,suite):
+    tags = TAGS+(["largeframeprobe"] if frame_layout(suite)[0]>(4<<20) else [])
     version = probe.command("go", "env", "GOVERSION")
     require(version == "go1.27.5", "Go 1.27.5 required for the arena overlay")
     src = Path(probe.command("go", "env", "GOROOT")) / "src/runtime/malloc.go"
     text = src.read_text()
     require(text.count(probe.MALLOC) == 1, "allocator signature")
     # Keep the Pi-LLM archive at 0x05000000 intact. The arena is reset
-    # between known plans and has >6 times the largest checked allocation.
+    # between known plans. Validate each allocation against the suite budget.
     arena = probe.ARENA.replace("0x01000000", "0x00e00100").replace("0x06000000", "0x04000000")
     shadow = out/"arena.gosrc"
     shadow.write_text(text.replace(probe.MALLOC, probe.MALLOC+arena))
@@ -135,7 +151,7 @@ def go_image(out):
     env = dict(os.environ, GOOS="linux", GOARCH="arm", GOARM="6", CGO_ENABLED="0",
                GOEXPERIMENT="noruntimefreegc,nosizespecializedmalloc")
     elf = out/"board.elf"
-    subprocess.run(["go", "build", "-p=2", "-trimpath", "-buildvcs=false", "-tags="+",".join(TAGS),
+    subprocess.run(["go", "build", "-p=2", "-trimpath", "-buildvcs=false", "-tags="+",".join(tags),
                     "-ldflags=-w -E main.board -T 0x401000 -buildid=", "-overlay", out/"overlay.json",
                     "-o", elf, "./tools/zeroprobe/guest"], cwd=ROOT, env=env, check=True)
     return guest_image(elf)
@@ -147,10 +163,11 @@ def build(pillm, out, suite):
     require(old[:12] == b"\x03\x00\x00\xeaPILLMDEV" and struct.unpack_from("<2I", old, 12) == MODEL
             and len(old) % 4 == 0 and old[20:24] != b"\x00\x00\x00\xea", "original SFM developer kernel")
     out.mkdir(exist_ok=True, parents=True)
-    entry, program = go_image(out)
+    entry, program = go_image(out,suite)
     roster = inventory(suite=suite)
     header = [
         f"#define GO_ENTRY 0x{entry:08x}",
+        f"#define FRAME_BYTES {frame_layout(suite)[0]}u",
         "#ifndef __ASSEMBLER__",
         f"#define MODEL_BYTES {MODEL[0]}u",
         f"#define MODEL_CRC {MODEL[1]}u",

@@ -18,9 +18,12 @@ extern const byte return_kernel[];
 __attribute__((used, section(".dev_header")))
 const u32 model_signature[2] = {MODEL_BYTES, MODEL_CRC};
 
-enum { MAGIC = 0x31505a46, MAX_FRAME = 4 << 20, CAP = 40 };
+enum { MAGIC = 0x31505a46, MAX_FRAME = FRAME_BYTES, CAP = 40 };
 #define RX ((byte *)0x01000000)
-#define SAMPLE ((byte *)0x01400000)
+#define SAMPLE ((byte *)(0x01000000u + MAX_FRAME))
+_Static_assert(MAX_FRAME == (4 << 20) || MAX_FRAME == (10 << 20), "frame span");
+_Static_assert(0x01000000u + 2 * MAX_FRAME + (8 << 20) <= 0x02c00000u,
+               "input plus output/work invade the minimum arena");
 #define MAIL ((volatile u32 *)0x00e00000)
 static u32 lut[256], reply[CAP], used, wanted, last_rx, selected;
 static int ready;
@@ -70,7 +73,7 @@ static u32 load(const u32 *in, u32 len, u32 *out) {
     return 0;
   const struct spec *v = &cases[in[0]];
   const u32 *f = in + 1;
-  if (len != v->size + 4 || f[0] != 0x314d4d50 || f[1] != v->size ||
+  if (v->size > MAX_FRAME - 20 || len != v->size + 4 || f[0] != 0x314d4d50 || f[1] != v->size ||
       f[2] != 1 || f[3] || f[8] != v->size - 32 || f[9] != v->m ||
       f[10] != v->k || f[11] != 4 || f[12] ||
       digest((const byte *)f, v->size) != v->crc)
