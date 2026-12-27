@@ -17,9 +17,11 @@ import row_code16
 import row_suffix
 import row_blockfix
 import row_coltree
+import row_recut
 import scan_common
 
 STUDIES = {
+    "recut": (row_recut, row_recut.PRIMARY),
     "coltree": (row_coltree, row_coltree.PRIMARY),
     "blockfix": (row_blockfix, row_blockfix.PRIMARY),
     "suffix": (row_suffix, row_suffix.PRIMARY),
@@ -51,6 +53,17 @@ STUDIES = {
 def strata(key, r):
     yield "all", "all"
     yield "rows", r["m"]
+    if key == "recut":
+        yield "source", r["group"]
+        yield "style", r["suite"].split("-")[0]
+        if r["group"] == "public":
+            yield "columns", r["suite"].split("-")[-1]
+        for method in ("unit-many", "unit-two", "many", "pair2", "pair3"):
+            how = "admitted" if int(r[method+"_rules"]) >= 0 else "fallback"
+            yield method+"-fit", how
+            yield method+"-source", r["group"]+"-"+how
+        yield "two-common", "both" if min(int(r[n+"_rules"]) for n in ("unit-two", "pair2")) >= 0 else "other"
+        return
     if key == "coltree":
         yield "style", r["suite"]
         yield "source", "synthetic" if int(r["seed"]) else "public"
