@@ -2,7 +2,7 @@
 import argparse
 from collections import defaultdict
 import csv
-from itertools import combinations,combinations_with_replacement
+from itertools import combinations,combinations_with_replacement,islice,repeat
 from pathlib import Path
 from random import Random
 
@@ -36,7 +36,52 @@ def optimal(q):
     ids = sorted(range(n),key=q.__getitem__)
     if n==2:
         return q[0]+q[1]+1,1,0,1
-    gap_count = n//2-1
+    k = n//2-1
+    windows = [(ids[j:j+3],ids[n-j-3:n-j][::-1]) for j in range(k)]
+    return sweep(q,windows,ids[k:k+2])
+
+
+def compressed(q):
+    """Byte alphabets. Collapse equal six-value windows; never sort a list of n entries."""
+    n = len(q)
+    if n<2 or n%2 or min(q)<0 or max(q)>255:
+        raise ValueError("an even number of byte lengths is required")
+    if n==2:
+        return q[0]+q[1]+1,1,0,1
+    count,first,second = [0]*256,[-1]*256,[-1]*256
+    for i,v in enumerate(q):
+        if count[v]==0:
+            first[v] = i
+        elif count[v]==1:
+            second[v] = i
+        count[v] += 1
+
+    def indices(values):
+        for v in values:
+            yield from repeat(first[v],count[v])
+    left = indices(range(256))
+    right = indices(range(255,-1,-1))
+    lo,hi = tuple(islice(left,2)),tuple(islice(right,2))
+    windows = []
+    for _ in range(n//2-1):
+        a,b = lo+(next(left),),hi+(next(right),)
+        if not windows or windows[-1]!=(a,b):
+            windows.append((a,b))
+        lo,hi = a[1:],b[1:]
+    if len(windows)>1+6*(sum(v>0 for v in count)-1):
+        raise AssertionError("run count")
+    words,pitch,x,y = sweep(q,windows,lo)
+    # Equal lengths have the same first ID throughout the sweep. Only
+    # selecting two of that length can require the next occurrence.
+    if x==y:
+        y = second[q[x]]
+        if y<0:
+            raise AssertionError("no second occurrence")
+    return words,pitch,x,y
+
+
+def sweep(q,windows,terminal):
+    gap_count = len(q)//2-1
 
     def charge(js):
         return sum(q[t] for t in js),tuple(sorted(js))
@@ -44,20 +89,18 @@ def optimal(q):
     # At stage k a pair has to fit between the k-th and the next zero.
     # An edge becomes legal exactly once as pitch increases.
     events = defaultdict(list)
-    for k in range(gap_count):
+    for k,(small,large) in enumerate(windows):
         for a,b in STATES:
-            i,j = k+a,n-1-k-b
-            threshold = 1+q[ids[i]]+q[ids[j]]
+            threshold = 1+q[small[a]]+q[large[b]]
             for l,r in STATES:
                 if l<=a and r<=b:
-                    cost = charge(ids[k+l:i]+ids[j+1:n-k-r])
+                    cost = charge(small[l:a]+large[r:b])
                     events[threshold].append((k,((l,r),(a,b)),cost))
-    size = 1<<gap_count.bit_length()  # gaps plus the terminal transition
+    size = 1<<len(windows).bit_length()  # retained gaps plus terminal
     tree = [{} for _ in range(2*size)]
     for l,r in STATES:
-        js = ids[gap_count+l:n-gap_count-r]
-        tree[size+gap_count][(l,r),END] = charge(js)
-    for index in range(size+gap_count+1,2*size):
+        tree[size+len(windows)][(l,r),END] = charge(terminal[l:2-r])
+    for index in range(size+len(windows)+1,2*size):
         tree[index] = IDENTITY
     for index in range(size-1,0,-1):
         tree[index] = product(tree[2*index],tree[2*index+1])
@@ -104,6 +147,8 @@ def quadratic_candidates(q):
 def verify(q,measured=None):
     w,p,order = layout(q)
     direct = quadratic_candidates(q)
+    if max(q)<=255 and compressed(q)!=direct:
+        raise AssertionError((q,compressed(q),direct))
     if (w,p,order[0],order[-1])!=direct or sorted(order)!=list(range(len(q))):
         raise AssertionError((q,w,p,order,direct))
     if any(q[order[j]]+q[order[j+1]]>=p for j in range(1,len(q)-1,2)):
@@ -126,6 +171,12 @@ def check():
             for _ in range(5):
                 verify([rng.randrange(scale) for _ in range(n)])
                 large += 1
+    for _ in range(40):
+        q = [rng.choice((0,1,3,3,3,3,100,255)) for _ in range(256)]
+        if compressed(q)!=optimal(q):
+            raise AssertionError("large run collapse")
+    if compressed([37]*100000)!=(3750000,75,0,1):
+        raise AssertionError("constant long run")
     for q in ([],[1],[1,2,3],[0,-1]):
         try:
             optimal(q)
@@ -145,7 +196,7 @@ def check():
                 archive += 1
     if (small,large,archive)!=(1035,60,78):
         raise AssertionError((small,large,archive))
-    print("verified",small,"multisets,",large,"additional inputs and",archive,"ARM layouts")
+    print("verified",small,"multisets,",large,"additional inputs and",archive,"ARM layouts; 41 long runs passed")
 
 
 if __name__=="__main__":
