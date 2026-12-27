@@ -47,7 +47,7 @@ def corpus(write=False):
         yield meta
 
 
-def encode(raw, m, k):
+def column_tree(raw, m, k):
     # Rebuild the Prim tree from arbitrary-size Python bit vectors.
     require(unpack_from("<3I", raw, 36) == (m, k, 4), "wire shape")
     a = raw[64:64+m*k]
@@ -64,6 +64,12 @@ def encode(raw, m, k):
         v = min(live, key=lambda x: (live[x][0], x))
         _, parent, sign = live.pop(v)
         tree.append((v, parent, sign))
+    return tree
+
+
+def encode(raw, m, k):
+    a = raw[64:64+m*k]
+    tree = column_tree(raw, m, k)
     signed, units = [], []
     for i in range(m):
         row = a[i*k:(i+1)*k]

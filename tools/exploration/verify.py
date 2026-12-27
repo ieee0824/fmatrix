@@ -29,6 +29,8 @@ def python_checks(public=False):
                 flags.append("--regenerate")
             if path.relative_to(ROOT).as_posix() == "rivals/seventeenth/one/check_equality.py":
                 flags.append("--extended")
+            if path.relative_to(ROOT).as_posix() == "rivals/seventeenth/modes/check_full.py":
+                run(path, [sys.executable, "-B", path.name, "--fixed"])
             if path.relative_to(ROOT).as_posix() == "rivals/seventeenth/cycle/check_bicycle.py":
                 flags.append("--offline")
             if path.relative_to(ROOT).as_posix() == "rivals/seventeenth/modes/attached_cert.py":
@@ -137,6 +139,7 @@ def main():
         if a.public:
             print("checking Go and Python recut byte images", flush=True)
             subprocess.run([sys.executable, "-B", ROOT.parent/"row_recut_wire.py"], check=True)
+            subprocess.run([sys.executable, "-B", ROOT.parent/"row_livecut.py", "--go", "--check"], check=True)
         anchor = ROOT/"rivals/seventeenth/anchors/main.go"
         run(anchor, ["go", "test", "-count=1", "."])
         for r, m, q in [(7, 19, 3), (7, 21, 4), (8, 18, 3), (9, 19, 2)]:
