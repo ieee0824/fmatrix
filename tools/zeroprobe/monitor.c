@@ -18,9 +18,12 @@ extern const byte return_kernel[];
 __attribute__((used, section(".dev_header")))
 const u32 model_signature[2] = {MODEL_BYTES, MODEL_CRC};
 
-enum { MAGIC = 0x31505a46, MAX_FRAME = 4 << 20, CAP = 40 };
+enum { MAGIC = 0x31505a46, MAX_FRAME = FRAME_BYTES, CAP = 40 };
 #define RX ((byte *)0x01000000)
-#define SAMPLE ((byte *)0x01400000)
+#define SAMPLE ((byte *)(0x01000000u + MAX_FRAME))
+_Static_assert(MAX_FRAME == (4 << 20) || MAX_FRAME == (10 << 20), "frame span");
+_Static_assert(0x01000000u + 2 * MAX_FRAME + (8 << 20) <= 0x02c00000u,
+               "input plus output/work invade the minimum arena");
 #define MAIL ((volatile u32 *)0x00e00000)
 static u32 lut[256], reply[CAP], used, wanted, last_rx, selected;
 static int ready;
@@ -70,7 +73,7 @@ static u32 load(const u32 *in, u32 len, u32 *out) {
     return 0;
   const struct spec *v = &cases[in[0]];
   const u32 *f = in + 1;
-  if (len != v->size + 4 || f[0] != 0x314d4d50 || f[1] != v->size ||
+  if (v->size > MAX_FRAME - 20 || len != v->size + 4 || f[0] != 0x314d4d50 || f[1] != v->size ||
       f[2] != 1 || f[3] || f[8] != v->size - 32 || f[9] != v->m ||
       f[10] != v->k || f[11] != 4 || f[12] ||
       digest((const byte *)f, v->size) != v->crc)
@@ -95,9 +98,11 @@ static int timed(u32 phase, int pmu, u32 *out) {
   u32 elapsed = NOW - begin;
   if (pmu)
     profile_stop(&counters);
+  if (counters.flags & 0x80000000u)
+    return 0;
   out[0] = elapsed;
   out[1] = counters.cycles;
-  out[2] = counters.access;
+  out[2] = counters.access; // raw event 0, data stalls in the duo image
   out[3] = counters.miss;
   out[4] = counters.flags;
   out[5] = counters.midr;
@@ -177,13 +182,18 @@ static int process(void) {
 void generate(void) {
   u32 cfg;
   __asm__ volatile("mrc p15,0,%0,c1,c0,0" : "=r"(cfg));
+  const u32 align_bits = 2u | (1u << 22);
+  const u32 original_align = cfg & align_bits;
   cfg = (cfg & ~2u) | (1u << 22);
   __asm__ volatile("mcr p15,0,%0,c1,c0,0\nmcr p15,0,%0,c7,c5,4" ::"r"(cfg)
                    : "memory");
-  init();
   cache_on();
   if (hal_dev_warm())
     hal_connect();
+  // Leave the board's GPIO14/15 configuration alone on the USB path.
+  // Only the raspi0 run needs the fallback polled serial channel.
+  if (!hal_configured())
+    init();
   for (u32 i = 0; i < 256; i++) {
     u32 c = i;
     for (u32 j = 0; j < 8; j++)
@@ -193,6 +203,13 @@ void generate(void) {
   for (u32 i = 0; i < 4096; i++)
     ((u32 *)0x00d80000)[i] = 0;
   sara_reset();
+  if (!hal_configured()) {
+    send('F');
+    send('Z');
+    send('P');
+    send('1');
+    send('\n');
+  }
   u32 remain = 0, at = 0;
   int leave = 0;
   for (;;) {
@@ -218,9 +235,18 @@ void generate(void) {
       at += size;
       if (!remain) {
         if (leave) {
-          while (hal_configured() && !hal_dev_idle())
+          u32 until = NOW;
+          while (hal_configured() && !hal_dev_idle() && NOW - until < 2000000u)
             hal_poll();
-          dev_jump(RETURN_BYTES, RETURN_CRC, 0);
+          if (hal_dev_idle()) {
+            __asm__ volatile("mrc p15,0,%0,c1,c0,0" : "=r"(cfg));
+            cfg = (cfg & ~align_bits) | original_align;
+            __asm__ volatile("mcr p15,0,%0,c1,c0,0\nmcr p15,0,%0,c7,c5,4"
+                             ::"r"(cfg) : "memory");
+            dev_jump(RETURN_BYTES, RETURN_CRC, 0);
+          }
+          // A failed drain leaves the monitor available for --restore.
+          leave = 0;
         }
         sara_reset();
       }

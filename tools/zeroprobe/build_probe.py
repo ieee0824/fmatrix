@@ -18,8 +18,13 @@ sys.path.insert(0, str(ROOT / "tools"))
 from armprobe import probe
 from armprobe.report import require
 
-FAMILIES = ("paint", "colex", "translate/priced/fence/routes", "categorical/cartesian/dual")
-NAMES = ("paint", "colex", "routes", "biaxis")
+FAMILIES = ("paint", "colex", "translate/priced/fence/routes", "categorical/cartesian/dual",
+            "layout", "fast", "boundary", "strips", "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23", "census", "hop", "rotor", "hinge", "corpus128", "pairtrap", "bases", "suffixes", "votes", "peel", "grid", "margin", "anchor", "duo", "tags", "paths", "hot")
+NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "strips", "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23", "census", "hop", "rotor", "hinge", "corpus128", "pairtrap", "bases", "suffixes", "votes", "peel", "grid", "margin", "anchor", "duo", "tags", "paths", "hot")
+SUITES = {"primary":NAMES[:4], "layout":NAMES[4:6], "boundary":("boundary",),
+          "strips":("strips",), "rows23":("rows23",), "radii":("radii",),
+          "streams23":("streams23",), "pascal":("pascal",), "twins":("twins",), "trios":("trios",),
+          "switch23":("switch23",), "stage23":("stage23",), "census":("census",), "hop":("hop",), "rotor":("rotor",), "hinge":("hinge",), "corpus128":("corpus128",), "pairtrap":("pairtrap",), "bases":("bases",), "suffixes":("suffixes",), "votes":("votes",), "peel":("peel",), "grid":("grid",), "margin":("margin",), "anchor":("anchor",), "duo":("duo",), "tags":("tags",), "paths":("paths",), "hot":("hot",)}
 FIXTURES = ROOT / "build/row-groups-inputs"
 OUT = ROOT / "build/zeroprobe"
 PILLM = ROOT.parent / "pi-llm"
@@ -29,7 +34,17 @@ BASE = 0x400000
 TAGS = """armprobe zeroprobe columns indexprobe groupprobe colorprobe statesprobe code16probe
 cutsprobe recutprobe compactcutprobe listcutprobe livecutprobe cartesianprobe cartesianfastprobe
 digitprobe paintprobe colexprobe translateprobe pricedprobe stepsprobe routeprobe axisprobe radixprobe
-foldprobe raggedprobe tailprobe insideprobe dualprobe""".split()
+foldprobe raggedprobe tailprobe insideprobe dualprobe pitchprobe zerofastprobe boundaryprobe stripsprobe
+rows23probe radiiprobe streams23probe mirrorprobe shelfprobe overlayprobe pascalprobe twinsprobe triosprobe switch23probe
+switch23intoprobe stage23probe censusprobe hopprobe rotorprobe hingeprobe corpus128probe widekeysprobe pairtrapprobe basesprobe suffixesprobe votesprobe peelprobe gridprobe marginprobe anchorprobe duoprobe tagsprobe pathsprobe frequentprobe""".split()
+
+
+def event0(family):
+    return "dep" if family in ("duo","tags","paths","hot") else "access"
+
+
+def suite_for(family):
+    return next(k for k,names in SUITES.items() if family in names)
 
 
 def method_names(family):
@@ -42,9 +57,29 @@ def method_names(family):
     return re.findall(r'"([^"]+)"',found[0])
 
 
-def inventory(*, offline=False):
+def frame_layout(suite):
+    # One contiguous sample copy plus its incoming command, bounded
+    # output and scratch areas, then a per-setup arena ending at 64 MiB.
+    large = suite in ("grid","anchor","duo","tags")
+    frame = (10 if large else 4) << 20
+    return frame,65536 if large else 16384,(40 << 20)-2*frame
+
+
+def checked_size(m,k,suite):
+    frame,rows,_ = frame_layout(suite)
+    require(0 < m <= rows and 0 < k <= 128,"guest shape")
+    pad = lambda x: (x+31) & ~31
+    size = 64+pad(m*k)+pad(k*4)+pad(m*16)
+    require(size+20<=frame and 16*m+4<=4<<20,"frame too large")
+    return size
+
+
+def inventory(*, offline=False, suite="primary"):
+    _,_,budget = frame_layout(suite)
     cases = []
     for code, folder in enumerate(FAMILIES, 1):
+        if NAMES[code-1] not in SUITES[suite]:
+            continue
         path = ROOT / "results/row-order" / folder / "arm/counts.csv"
         with path.open() as f:
             rows = list(csv.DictReader(f))
@@ -53,10 +88,7 @@ def inventory(*, offline=False):
         for case in dict.fromkeys(r["case"] for r in rows):
             recs = [r for r in rows if r["case"] == case]
             m, k = (int(recs[0][a]) for a in ("m", "k"))
-            require(0 < m <= 16384 and 0 < k <= 128, case)
-            pad = lambda x: (x+31) & ~31
-            size = 64+pad(m*k)+pad(k*4)+pad(m*16)
-            require(size < (4 << 20)-20, case)
+            size = checked_size(m,k,suite)
             if not offline:
                 data = (FIXTURES / (case + ".pmm1")).read_bytes()
                 require(len(data)==size and struct.unpack_from("<4I", data)==(0x314d4d50,size,1,0)
@@ -64,10 +96,13 @@ def inventory(*, offline=False):
             methods = []
             for i, name in enumerate(all_names):
                 ref = {r["phase"]: r for r in recs if r["method"] == name}
-                require(set(ref) == {"full", "setup"} and int(ref["setup"]["allocated_B"]) < 32 << 20
-                        and int(ref["full"]["work_B"]) < 4 << 20 and int(ref["full"]["allocated_B"]) == 0, case)
+                require(set(ref) == {"full", "setup"} and 0 <= int(ref["setup"]["allocated_B"]) < budget
+                        and 0 <= int(ref["full"]["work_B"]) < 4 << 20 and int(ref["full"]["allocated_B"]) == 0, case)
                 insn = int(ref["full"]["insns"])
                 reps = min(2048, (5000000+insn-1)//insn)
+                if folder=="boundary":
+                    require(m<16384,"room for plane guard")
+                    reps = (reps+3)&~3
                 methods.append(dict(method=name, id=i, reps=reps, insns=insn,
                                     left=int(ref["full"]["left_B"]), work=int(ref["full"]["work_B"]),
                                     allocated=int(ref["setup"]["allocated_B"])))
@@ -104,14 +139,15 @@ def guest_image(elf):
     return entry, bytes(mem)
 
 
-def go_image(out):
+def go_image(out,suite):
+    tags = TAGS+(["largeframeprobe"] if frame_layout(suite)[0]>(4<<20) else [])
     version = probe.command("go", "env", "GOVERSION")
     require(version == "go1.27.5", "Go 1.27.5 required for the arena overlay")
     src = Path(probe.command("go", "env", "GOROOT")) / "src/runtime/malloc.go"
     text = src.read_text()
     require(text.count(probe.MALLOC) == 1, "allocator signature")
     # Keep the Pi-LLM archive at 0x05000000 intact. The arena is reset
-    # between known plans and has >6 times the largest checked allocation.
+    # between known plans. Validate each allocation against the suite budget.
     arena = probe.ARENA.replace("0x01000000", "0x00e00100").replace("0x06000000", "0x04000000")
     shadow = out/"arena.gosrc"
     shadow.write_text(text.replace(probe.MALLOC, probe.MALLOC+arena))
@@ -119,22 +155,23 @@ def go_image(out):
     env = dict(os.environ, GOOS="linux", GOARCH="arm", GOARM="6", CGO_ENABLED="0",
                GOEXPERIMENT="noruntimefreegc,nosizespecializedmalloc")
     elf = out/"board.elf"
-    subprocess.run(["go", "build", "-p=2", "-trimpath", "-buildvcs=false", "-tags="+",".join(TAGS),
+    subprocess.run(["go", "build", "-p=2", "-trimpath", "-buildvcs=false", "-tags="+",".join(tags),
                     "-ldflags=-w -E main.board -T 0x401000 -buildid=", "-overlay", out/"overlay.json",
                     "-o", elf, "./tools/zeroprobe/guest"], cwd=ROOT, env=env, check=True)
     return guest_image(elf)
 
 
-def build(pillm, out):
+def build(pillm, out, suite):
     image = pillm / "build/sarashina/dev-cold"
     old = (image/"boot/kernel.img").read_bytes()
     require(old[:12] == b"\x03\x00\x00\xeaPILLMDEV" and struct.unpack_from("<2I", old, 12) == MODEL
             and len(old) % 4 == 0 and old[20:24] != b"\x00\x00\x00\xea", "original SFM developer kernel")
     out.mkdir(exist_ok=True, parents=True)
-    entry, program = go_image(out)
-    roster = inventory()
+    entry, program = go_image(out,suite)
+    roster = inventory(suite=suite)
     header = [
         f"#define GO_ENTRY 0x{entry:08x}",
+        f"#define FRAME_BYTES {frame_layout(suite)[0]}u",
         "#ifndef __ASSEMBLER__",
         f"#define MODEL_BYTES {MODEL[0]}u",
         f"#define MODEL_CRC {MODEL[1]}u",
@@ -153,10 +190,12 @@ def build(pillm, out):
     ld = os.environ.get("LD_LLD", shutil.which("ld.lld") or "/opt/homebrew/opt/lld@20/bin/ld.lld")
     def run(*args):
         subprocess.run(args, cwd=out, check=True)
+    counter, = {event0(f) for f in SUITES[suite]}
+    flags = ["-DFZP_DEPENDENCY_STALLS"] if counter=="dep" else []
     for unit in ("monitor.c", "call.S"):
         run(llvm/"clang", "--target=arm-none-eabi", "-mcpu=arm1176jzf-s", "-mfpu=vfp", "-mfloat-abi=hard",
             "-ffreestanding", "-fno-builtin", "-fno-strict-aliasing", "-Wall", "-Wextra", "-Werror",
-            "-Wno-unused-function", "-O3", "-I.", "-I", ROOT/"firmware", "-c", HERE/unit, "-o", unit+".o")
+            "-Wno-unused-function", "-O3", *flags, "-I.", "-I", ROOT/"firmware", "-c", HERE/unit, "-o", unit+".o")
     # The existing launcher handles the warm handoff, the CDC endpoint and
     # the read-only model layout. Only compiler builtins are needed from Rust.
     script = (pillm/"link.ld").read_text().replace("/DISCARD/", """
@@ -174,8 +213,10 @@ def build(pillm, out):
     data += bytes((-len(data))%4)
     require(len(data) <= 8 << 20, "RAM image length")
     (out/"kernel.img").write_bytes(data)
-    meta = dict(sha256=sha256(data).hexdigest(), crc=CRC(data), size=len(data), go_len=len(program),
+    meta = dict(suite=suite,uart_ready=True,sha256=sha256(data).hexdigest(), crc=CRC(data), size=len(data), go_len=len(program),
                 go_entry=entry, return_crc=CRC(old), return_sha256=sha256(old).hexdigest())
+    if counter=="dep":
+        meta["counter0"] = "dep"
     (out/"image.json").write_text(json.dumps(meta, indent=2)+"\n")
     (out/"inputs.json").write_text(json.dumps(roster, indent=2)+"\n")
     print(meta)
@@ -185,6 +226,8 @@ def build(pillm, out):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--pillm", type=Path, default=PILLM)
-    ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--suite",choices=SUITES,default="primary")
+    ap.add_argument("--out", type=Path)
     args = ap.parse_args()
-    build(args.pillm.resolve(), args.out.resolve())
+    dest = OUT if args.suite=="primary" else OUT.with_name("zeroprobe-"+args.suite)
+    build(args.pillm.resolve(),(args.out or dest).resolve(),args.suite)

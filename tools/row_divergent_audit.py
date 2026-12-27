@@ -106,6 +106,9 @@ if __name__ == "__main__":
     for name, labels in groups.items():
         studies = {"row-"+k for k in labels}
         require(len({r["program_sha256"] for r in rows if r["study"] in studies}) == 1, name+": executable changed")
-    row_order.output(row_intervals.ROOT.parent/"exploration-clocks.csv", rows, args.check)
+    # Keep both rosters reproducible. The expanded run cannot replace the
+    # frozen 192-run clock table that scripts and the first report verify.
+    report = "exploration-clocks-all.csv" if args.all else "exploration-clocks.csv"
+    row_order.output(row_intervals.ROOT.parent/report, rows, args.check)
     print("Audited", len(rows), "runs,", sum(int(r["batches"]) for r in rows), "batches,",
           sum(int(r["any_flag"]) for r in rows), "flagged")

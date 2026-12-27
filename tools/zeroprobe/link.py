@@ -120,7 +120,13 @@ class Link:
         require(ready==old[:7]+["ready"]+label.split()+[f"{size:08x}","00000000"],
                 "verified kernel required, no model transfer")
         require(self.dev(f"run {crc:08x}")==f"DEV go {crc:08x}", "RAM handoff")
-        time.sleep(.4)
+        self.ready(meta)
+
+    def ready(self,meta):
+        if not self.hardware and meta.get("uart_ready"):
+            require(self.line(30)=="FZP1","missing probe greeting")
+        else:
+            time.sleep(.45 if self.hardware else 2)
 
     def call(self, op, data=b"", error=0, timeout=30, *, corrupt=False):
         require(not corrupt or not self.hardware, "negative tests only in QEMU")
@@ -216,7 +222,6 @@ def simulation(out,pillm,meta,*,handoff=True):
     with subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,bufsize=0) as p:
         try:
             os.set_blocking(p.stdin.fileno(),False)
-            time.sleep(.55)
             yield Link(p.stdout.fileno(),p.stdin.fileno(),False)
         finally:
             if p.poll() is None:

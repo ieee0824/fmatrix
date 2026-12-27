@@ -14,10 +14,10 @@ func board()
 func main() { board() }
 
 const (
-	address = 0x01400000
-	dest    = 0x01800000
-	temp    = 0x01c00000
-	arena   = 0x02000000
+	address = 0x01000000 + frameBytes
+	dest    = address + frameBytes
+	temp    = dest + (4 << 20)
+	arena   = temp + (4 << 20)
 	heapTop = 0x04000000
 	guard   = 0x6b71ac23
 )
@@ -29,9 +29,9 @@ func region[T any](base uintptr, n int) []T {
 var current method4.Plan
 
 // Include one copy in dense setup for k divisible by 16, as in
-// tools/armprobe/guest. No changes to any multiplication kernel.
+// tools/armprobe/guest. IDs 16 through 20 and 22 through 32 have no dense control.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
-	if id == 0 && k%16 == 0 {
+	if (s < 16 || s == 21) && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
 	}
 	switch s {
@@ -41,8 +41,66 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PrepareColex(id, a, m, k)
 	case 3:
 		return method4.PrepareRoutes(id, a, m, k)
-	default:
+	case 4:
 		return method4.PrepareBiaxis(id, a, m, k)
+	case 5:
+		return method4.PrepareLayout(id, a, m, k)
+	case 6:
+		return method4.PrepareFast(id, a, m, k)
+	case 7:
+		return method4.PrepareBoundary(id, a, m, k)
+	case 8:
+		return method4.PrepareStrips(id, a, m, k)
+	case 9:
+		return method4.PrepareRows23(id, a, m, k)
+	case 10:
+		return method4.PrepareRadii(id, a, m, k)
+	case 11:
+		return method4.PrepareStreams23(id, a, m, k)
+	case 12:
+		return method4.PreparePascal(id, a, m, k)
+	case 13:
+		return method4.PrepareTwins(id, a, m, k)
+	case 14:
+		return method4.PrepareTrios(id, a, m, k)
+	case 15:
+		return method4.PrepareSwitch23(id, a, m, k)
+	case 16:
+		return method4.PrepareStage23(id, a, m, k)
+	case 17:
+		return method4.PrepareCensus(id, a, m, k)
+	case 18:
+		return method4.PrepareHop(id, a, m, k)
+	case 19:
+		return method4.PrepareRotor(id, a, m, k)
+	case 20:
+		return method4.PrepareHinge(id, a, m, k)
+	case 21:
+		return method4.PrepareCorpus128(id, a, m, k)
+	case 22:
+		return method4.PreparePairtrap(id, a, m, k)
+	case 23:
+		return method4.PrepareBases(id, a, m, k)
+	case 24:
+		return method4.PrepareSuffixes(id, a, m, k)
+	case 25:
+		return method4.PrepareVotes(id, a, m, k)
+	case 26:
+		return method4.PreparePeel(id, a, m, k)
+	case 27:
+		return method4.PrepareGrid(id, a, m, k)
+	case 28:
+		return method4.PrepareMargin(id, a, m, k)
+	case 29:
+		return method4.PrepareAnchor(id, a, m, k)
+	case 30:
+		return method4.PrepareDuo(id, a, m, k)
+	case 31:
+		return method4.PrepareTags(id, a, m, k)
+	case 32:
+		return method4.PreparePaths(id, a, m, k)
+	default:
+		return method4.PrepareHot(id, a, m, k)
 	}
 }
 
@@ -54,17 +112,50 @@ func dispatch() {
 	m, k := int(box[1]), int(box[2])
 	code, id, reps := int(box[3]), int(box[4]), int(box[5])
 	box[6] = 1
-	if m < 1 || m > 16384 || k < 1 || k > 128 || reps < 1 || reps > 2048 {
+	if m < 1 || m > maxRows || m > 16384 && code != 27 && code != 29 && code != 30 && code != 31 || k < 1 || k > 128 || reps < 1 || reps > 2048 {
 		return
 	}
 	if code == 1 && (k != 128 || id < 0 || id >= len(method4.PaintNames)) ||
 		code == 2 && (k < 2 || k > 22 || id < 0 || id >= len(method4.ColexNames)) ||
 		code == 3 && (id < 0 || id >= len(method4.RoutesNames)) ||
-		code == 4 && (id < 0 || id >= len(method4.BiaxisNames)) || code < 1 || code > 4 {
+		code == 4 && (id < 0 || id >= len(method4.BiaxisNames)) ||
+		code == 5 && (k != 128 || id < 0 || id >= len(method4.LayoutNames)) ||
+		code == 6 && (k != 128 || id < 0 || id >= len(method4.FastNames)) ||
+		code == 7 && (k < 2 || k > 22 || id < 0 || id >= len(method4.BoundaryNames) ||
+			m*4 >= plane || reps%4 != 0) ||
+		code == 8 && (k != 128 || id < 0 || id >= len(method4.StripsNames)) ||
+		code == 9 && (k != 128 || id < 0 || id >= len(method4.Rows23Names)) ||
+		code == 10 && (k != 128 || id < 0 || id >= len(method4.RadiiNames)) ||
+		code == 11 && (k != 128 || id < 0 || id >= len(method4.Streams23Names)) ||
+		code == 12 && (k < 8 || k > 22 || id < 0 || id >= len(method4.PascalNames)) ||
+		code == 13 && (k != 128 || id < 0 || id >= len(method4.TwinsNames)) ||
+		code == 14 && (k != 64 && k != 128 || id < 0 || id >= len(method4.TriosNames)) ||
+		code == 15 && (k != 128 || id < 0 || id >= len(method4.Switch23Names)) ||
+		code == 16 && (k != 128 || id < 0 || id >= len(method4.Stage23Names)) ||
+		code == 17 && (k%8 != 0 || id < 0 || id >= len(method4.CensusNames)) ||
+		code == 18 && (k != 128 || id < 0 || id >= len(method4.HopNames)) ||
+		code == 19 && (k != 128 || id < 0 || id >= len(method4.RotorNames)) ||
+		code == 20 && (k != 128 || id < 0 || id >= len(method4.HingeNames)) ||
+		code == 21 && (k != 128 || id < 0 || id >= len(method4.Corpus128Names)) ||
+		code == 22 && (k != 128 || id < 0 || id >= len(method4.PairtrapNames)) ||
+		code == 23 && (k != 128 || id < 0 || id >= len(method4.BasesNames)) ||
+		code == 24 && (k != 128 || id < 0 || id >= len(method4.SuffixesNames)) ||
+		code == 25 && (k != 128 || id < 0 || id >= len(method4.VotesNames)) ||
+		code == 26 && (k != 128 || id < 0 || id >= len(method4.PeelNames)) ||
+		code == 27 && (k != 128 || id < 0 || id >= len(method4.GridNames)) ||
+		code == 28 && (k != 128 || id < 0 || id >= len(method4.MarginNames)) ||
+		code == 29 && (k != 128 || id < 0 || id >= len(method4.AnchorNames)) ||
+		code == 30 && (k != 128 || id < 0 || id >= len(method4.DuoNames)) ||
+		code == 31 && (k != 128 || id < 0 || id >= len(method4.TagsNames)) ||
+		code == 32 && (k != 128 || id < 0 || id >= len(method4.PathsNames)) ||
+		code == 33 && (k != 128 || id < 0 || id >= len(method4.HotNames)) || code < 1 || code > 33 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)
 	expected := rhs + uintptr((4*k+31)&^31)
+	if expected+uintptr(16*m) > dest || 16*m+4 > temp-dest {
+		return
+	}
 	if box[0] == 1 {
 		*cursor = arena
 		p, err := prepare(code, id, region[int8](address+64, m*k), m, k)
@@ -73,7 +164,7 @@ func dispatch() {
 			return
 		}
 		n := p.WorkLen4()
-		if n < 0 || n >= (temp-dest)/4 {
+		if n < 0 || n >= (arena-temp)/4 {
 			box[6] = 3
 			return
 		}
@@ -93,6 +184,10 @@ func dispatch() {
 	scratch := region[uint32](temp, n+1)
 	b := region[int8](rhs, k*4)
 	want := region[int32](expected, m*4)
+	if code == 7 {
+		runBoundary(box, cursor, b, scratch, want)
+		return
+	}
 	vals, w := dst[:m*4:m*4], scratch[:n:n]
 	switch box[0] {
 	case 2:

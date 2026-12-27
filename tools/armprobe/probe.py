@@ -78,17 +78,52 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     priced = experiment == "priced" or steps
     translate = experiment == "translate" or priced
     partial = experiment == "partial"
-    paint = experiment == "paint"
+    radii = experiment == "radii"
+    census = experiment == "census"
+    buckets = experiment == "buckets"
+    warm = experiment == "warm" or buckets
+    parents = experiment == "parents" or warm
+    frontier = experiment == "frontier" or parents
+    a32 = experiment == "a32"
+    hot = experiment == "hot" or a32
+    paths_case = experiment == "paths" or hot
+    tagged = experiment == "tags" or paths_case
+    duo = experiment == "duo" or tagged
+    anchor = experiment == "anchor" or duo
+    grid = experiment == "grid" or anchor
+    peel = experiment == "peel" or grid
+    votes = experiment == "votes" or peel
+    suffixes = experiment == "suffixes" or votes
+    pairtrap = experiment == "pairtrap" or frontier or suffixes
+    widekeys = experiment == "widekeys" or pairtrap
+    corpus128 = experiment == "corpus128" or widekeys
+    bases = experiment == "bases"
+    hinge = experiment == "hinge" or corpus128 or bases
+    rotor = experiment == "rotor" or hinge
+    hop = experiment == "hop" or rotor
+    trios = experiment == "trios" or census or hop
+    twins = experiment == "twins" or trios
+    strips = experiment == "strips" or radii or twins
+    layout = experiment == "layout" or strips
+    stage23 = experiment == "stage23"
+    switch23into = experiment == "switch23into" or stage23
+    switch23 = experiment == "switch23" or switch23into
+    streams23 = experiment == "streams23"
+    rows23 = experiment == "rows23" or streams23 or switch23
+    fast = experiment == "fast" or rows23
+    paint = experiment == "paint" or layout or fast
     digits = experiment == "digits" or axis or translate or partial or paint
     cartesian_fast = experiment == "cartesian-fast" or digits
     cartesian = experiment == "cartesian" or cartesian_fast
     livecut = experiment == "livecut" or cartesian
     listcut = experiment == "listcut" or livecut
     compactcut = experiment == "compactcut" or listcut
-    shared_layers = experiment == "overlay"
+    pascal = experiment == "pascal"
+    shared_layers = experiment == "overlay" or pascal
     shelf = experiment == "shelf" or shared_layers
     mirror = experiment == "mirror" or shelf
-    colex = experiment == "colex" or mirror
+    boundary = experiment == "boundary"
+    colex = experiment == "colex" or mirror or boundary
     recut = experiment == "recut" or compactcut or colex
     cuts = experiment == "cuts" or recut
     code16 = experiment == "code16" or suffix or cuts
@@ -130,12 +165,16 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",recutprobe"
     if colex:
         tags += ",colexprobe"
+    if boundary:
+        tags += ",boundaryprobe"
     if mirror:
         tags += ",mirrorprobe"
     if shelf:
         tags += ",shelfprobe"
     if shared_layers:
         tags += ",overlayprobe"
+    if pascal:
+        tags += ",pascalprobe"
     if translate:
         tags += ",translateprobe"
     if priced:
@@ -160,6 +199,72 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",partialprobe"
     if paint:
         tags += ",paintprobe"
+    if layout:
+        tags += ",pitchprobe"
+    if strips:
+        tags += ",stripsprobe"
+    if twins:
+        tags += ",twinsprobe"
+    if trios:
+        tags += ",triosprobe"
+    if census:
+        tags += ",censusprobe"
+    if hop:
+        tags += ",hopprobe"
+    if rotor:
+        tags += ",rotorprobe"
+    if hinge:
+        tags += ",hingeprobe"
+    if bases:
+        tags += ",basesprobe"
+    if corpus128:
+        tags += ",corpus128probe"
+    if widekeys:
+        tags += ",widekeysprobe"
+    if pairtrap:
+        tags += ",pairtrapprobe"
+    if suffixes:
+        tags += ",suffixesprobe"
+    if votes:
+        tags += ",votesprobe"
+    if peel:
+        tags += ",peelprobe"
+    if grid:
+        tags += ",gridprobe"
+    if anchor:
+        tags += ",anchorprobe"
+    if duo:
+        tags += ",duoprobe"
+    if tagged:
+        tags += ",tagsprobe"
+    if paths_case:
+        tags += ",pathsprobe"
+    if hot:
+        tags += ",frequentprobe"
+    if a32:
+        tags += ",a32probe"
+    if frontier:
+        tags += ",frontierprobe"
+    if parents:
+        tags += ",parentsprobe"
+    if warm:
+        tags += ",warmprobe"
+    if buckets:
+        tags += ",bucketsprobe"
+    if radii:
+        tags += ",radiiprobe"
+    if fast:
+        tags += ",zerofastprobe"
+    if rows23:
+        tags += ",rows23probe"
+    if streams23:
+        tags += ",streams23probe"
+    if switch23:
+        tags += ",switch23probe"
+    if switch23into:
+        tags += ",switch23intoprobe"
+    if stage23:
+        tags += ",stage23probe"
     if axis:
         tags += ",axisprobe"
     if radix:
@@ -283,7 +388,7 @@ def build(columns=False, *, index=False, groups=False, compact=False, match=Fals
     if "," in str(out):
         raise ValueError("QEMU options require a working path without commas")
     print(f"armprobe files in {out}", file=sys.stderr)
-    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "mirror", "shelf", "overlay", "translate", "priced", "fence", "partial", "routes", "paint"))
+    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "boundary", "mirror", "shelf", "overlay", "pascal", "translate", "priced", "fence", "partial", "routes", "paint", "layout", "fast", "strips", "twins", "trios", "census", "hop", "rotor", "hinge", "bases", "corpus128", "widekeys", "pairtrap", "suffixes", "votes", "peel", "grid", "anchor", "duo", "tags", "paths", "hot", "a32", "frontier", "parents", "warm", "buckets", "rows23", "radii", "streams23", "switch23", "switch23into", "stage23"))
     return out, compile_guest(out, columns, index=index, groups=groups, compact=compact, match=match,
                               quota=quota, locality=locality, policy=policy, order=order, nested=nested, ten=ten,
                               adjacent=adjacent, circle=circle, circle_ten=circle_ten, four=four, bands=bands,

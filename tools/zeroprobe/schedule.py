@@ -6,7 +6,7 @@ import io
 import json
 import random
 
-from build_probe import require, ROOT
+from build_probe import event0, require, ROOT
 
 BASE = ROOT / "results/zero-ram"
 PASSES = 4
@@ -15,6 +15,10 @@ INFO = "tag id reps pmu left_B work_B allocated_B words".split()
 METRICS = "us cycles access miss flags midr cachetype".split()
 HEADER = ("series round position case pair order rank method".split() + INFO +
           [name + "_" + field for name in ("setup","product") for field in METRICS])
+
+
+def header(family):
+    return [name.replace("_access","_"+event0(family)) for name in HEADER]
 
 
 def schedule(cases, series):
@@ -49,7 +53,7 @@ def acquire(link, cases, proof, start, folder):
         with tmp.open("xb") as fd, gzip.GzipFile(fileobj=fd, filename="", mode="wb", mtime=0) as z, \
                 io.TextIOWrapper(z, newline="", encoding="ascii") as f:
             writer = csv.writer(f,lineterminator="\n")
-            writer.writerow(HEADER)
+            writer.writerow(header(proof["family"]))
             for prefix,case,m in schedule(cases,series):
                 if prefix[4:7]==[1,0,1]:
                     link.load(case)

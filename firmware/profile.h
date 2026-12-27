@@ -13,10 +13,16 @@ static inline void pmcr_write(u32 x) {
   __asm__ volatile("mcr p15,0,%0,c15,c12,0" ::"r"(x) : "memory");
 }
 static inline void profile_enable(int divide64) {
-  // Counter 0: L1D accesses. Counter 1: L1D misses. PMCR.D selects
-  // every 64th cycle for long products. Event counts are not divided.
+  // Counter 0: L1D accesses by default, or dependency stall cycles in
+  // a dedicated image. Counter 1: L1D misses. PMCR.D selects every 64th
+  // cycle for long products. Event counts are not divided.
   // Reset both event counters, the cycle counter and all overflow flags.
-  pmcr_write((0xau << 20) | (0xbu << 12) | 0x707 | (divide64 ? 8 : 0));
+#ifdef FZP_DEPENDENCY_STALLS
+  const u32 event0 = 0x2u; // ARM DDI 0301H, Table 3-137
+#else
+  const u32 event0 = 0xau;
+#endif
+  pmcr_write((event0 << 20) | (0xbu << 12) | 0x707 | (divide64 ? 8 : 0));
 }
 static int profile_begin(profile *p, int divide64) {
   __asm__ volatile("mrc p15,0,%0,c0,c0,0" : "=r"(p->midr));
@@ -34,6 +40,11 @@ static void profile_stop(profile *p) {
   u32 state = pmcr_read();
   pmcr_write(state & ~0x701u);
   p->flags = pmcr_read() & 0x700;
+#ifdef FZP_DEPENDENCY_STALLS
+  // Fail closed on a wrong selector. The RAM transport rejects this bit.
+  if ((state & 0x0ffff001u) != ((0x2u << 20) | (0xbu << 12) | 1u))
+    p->flags |= 0x80000000u;
+#endif
   __asm__ volatile("mrc p15,0,%0,c15,c12,1" : "=r"(p->cycles));
   __asm__ volatile("mrc p15,0,%0,c15,c12,2" : "=r"(p->access));
   __asm__ volatile("mrc p15,0,%0,c15,c12,3" : "=r"(p->miss));

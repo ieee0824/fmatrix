@@ -1,0 +1,13 @@
+group,mode,rule,n,hit,miss,held,median_loss1,median_loss2,max_loss1,max_loss2
+holdout,fixed,switch,10,6,4,0,0.000000,0.000000,0.432348,0.432492
+holdout,fixed,broom,10,,,,0.000000,0.000000,0.522961,0.523238
+holdout,fixed,half,10,,,,0.244884,0.245132,0.553242,0.553413
+repeat,fixed,switch,5,5,0,0,0.000000,0.000000,0.000000,0.000000
+repeat,fixed,broom,5,,,,0.053448,0.053289,2.724021,2.741055
+repeat,fixed,half,5,,,,0.000000,0.000000,0.602585,0.602458
+holdout,turn,switch,10,6,4,0,0.000000,0.000000,0.709654,0.709990
+holdout,turn,broom,10,,,,0.694519,0.695786,1.045328,1.048776
+holdout,turn,half,10,,,,0.000000,0.000000,0.000000,0.000000
+repeat,turn,switch,5,3,2,0,0.000000,0.000000,0.470395,0.470532
+repeat,turn,broom,5,,,,0.572516,0.573096,3.685291,3.685427
+repeat,turn,half,5,,,,0.000000,0.000000,0.000000,0.000000

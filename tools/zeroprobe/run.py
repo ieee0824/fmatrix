@@ -4,7 +4,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-from build_probe import CRC, FIXTURES, NAMES, OUT, PILLM, inventory, require
+from build_probe import CRC, FIXTURES, NAMES, OUT, PILLM, event0, inventory, require, suite_for
 from link import board, simulation, words
 from schedule import acquire, prepare_folder
 
@@ -19,7 +19,9 @@ def inspect_images(out, *, restore_only=False):
             CRC(back)==meta["return_crc"] and data.count(back)==1, "inconsistent local images")
     cases = json.loads(roster)
     if not restore_only:
-        require(cases == inventory(), "changed inputs or ARM instruction references")
+        require({event0(c["family"]) for c in cases}=={meta.get("counter0","access")},
+                "wrong counter for this image")
+        require(cases == inventory(suite=meta.get("suite","primary")), "changed inputs or ARM instruction references")
     return meta, data, cases, sha256(roster).hexdigest()
 
 
@@ -37,6 +39,8 @@ def negative(link, meta, case):
     link.call(3, words(case["tag"],0,0,0), error=1)
     link.call(3, words(case["tag"],0,case["methods"][0]["reps"]+1,0), error=1)
     link.call(3, words(case["tag"],0,1,1), error=1)
+    if case["family"]=="boundary":
+        link.call(3, words(case["tag"],0,3,0), error=1)
 
 
 def replay(link, meta, cases, smoke):
@@ -47,7 +51,7 @@ def replay(link, meta, cases, smoke):
         for m in case["methods"]:
             if smoke:
                 print("  checking",m["method"],flush=True)
-            link.measure(case,m,1 if smoke else m["reps"])
+            link.measure(case,m,1 if smoke and case["family"]!="boundary" else m["reps"])
             total += 1
         print("verified",case["case"],total,flush=True)
     return total
@@ -62,14 +66,17 @@ def main():
     ap.add_argument("--smoke",action="store_true",help="quick QEMU launch and return check")
     ap.add_argument("--family",choices=NAMES,default="paint")
     ap.add_argument("--pillm",type=Path,default=PILLM)
-    ap.add_argument("--out",type=Path,default=OUT)
+    ap.add_argument("--out",type=Path)
     args = ap.parse_args()
     require(not args.hardware or not (args.smoke or args.direct), "use full replay for hardware")
     require(not args.restore or args.hardware, "restore requires a real RAM session")
     require(not args.replicate or (args.hardware and not args.restore), "replication requires hardware")
-    out = args.out.resolve()
+    suite = suite_for(args.family)
+    dest = OUT if suite=="primary" else OUT.with_name("zeroprobe-"+suite)
+    out = (args.out or dest).resolve()
     meta,data,roster,digest = inspect_images(out, restore_only=args.restore)
     cases = [c for c in roster if c["family"]==args.family]
+    require(cases and meta.get("suite","primary")==suite,"wrong guest for this suite")
     if args.smoke:
         cases = cases[:1]
     receipt = out / ("replay-"+args.family+".json")
@@ -87,6 +94,8 @@ def main():
             return
         if not args.direct:
             link.start(data,meta)
+        else:
+            link.ready(meta)
         try:
             require(link.identify(meta,roster)==0,"unexpected resident input")
             if args.hardware:

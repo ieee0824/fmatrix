@@ -8,16 +8,87 @@ import json
 from math import ceil, floor, sqrt
 from statistics import median
 
-from build_probe import inventory, require, NAMES
-from schedule import BASE, HEADER, PASSES, PAIRS, paths, schedule
+from build_probe import event0, inventory, require, NAMES, suite_for
+from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 FOCUS = {
+    "hot": ("once/price four/price once/both4 proof/price proof/once four/once "
+            "proof/four both4/price once/live once/direct-or-csr once/rot8 once/fast4"),
+    "paths": ("one-early/tag-early one-early/zero-early seven-early/one-early safe/select "
+              "seven-early/seven seven/tag zero-early/tag-early seven-early/tag-early "
+              "seven-early/live-early safe/live-early seven-early/direct-or-csr safe/direct-or-csr"),
+    "tags": ("tag/dense select/live-early tag/fixed8 tag/live tag-issue/tag tag-early/tag "
+             "tag-early/tag-issue live-issue/live live-early/live live-early/live-issue "
+             "tag-issue/live-issue tag-early/live-early select/tag-early select/live"),
+    "duo": ("issue2/serial2 issue4/serial4 early2/word2 early4/word4 "
+            "serial2/base2 issue2/base2 pad2/issue2 word2/pad2 early2/pad2 early2/base2 "
+            "serial4/base4 issue4/base4 pad4/issue4 word4/pad4 early4/pad4 early4/base4 "
+            "base2/base4 serial2/serial4 issue2/issue4 pad2/pad4 word2/word4 early2/early4"),
+    "anchor": ("full/fixed8 dense/fixed8 dense/full fixed8/peel0 dense/peel0 dense/prefix0 "
+               "dense/live dense/rot8 dense/direct-or-csr"),
+    "margin": ("peel16/raw4 known2/raw4 walsh2/raw4 walsh2/known2 peel16/known2"),
+    "grid": ("peel0/prefix0 peel16/prefix16 peel16/peel0 prefix0/long peel16/live peel16/raw4 "
+             "known2/raw4 peel16/known2 walsh2/known2 walsh2/raw4 peel16/rot8 peel16/fast4 peel16/direct-or-csr"),
+    "peel": ("peel0/prefix0 peel16/prefix16 peel16/peel0 prefix0/long peel0/long peel0/live "
+             "peel16/live peel0/guard peel0/rot8 peel0/fast4 peel0/direct-or-csr"),
+    "votes": ("price/live right4/single right4/flat4 both4/right4 both4/left4 both4/price both4/live "
+              "both4/guard both4/active3 both4/rot8 both4/fast4 both4/direct-or-csr lower/both4 upper/both4"),
+    "suffixes": ("edge1/edge8 live/edge1 live/long live/active3 live/gain live/guard "
+                 "live/rot8 live/fast4 live/direct-or-csr edge8/active3"),
+    "bases": ("apart/fast-pair offset/apart lane256/apart lanefit/lane256 lanefit/offset "
+              "lanefit/fast-pair offset/fast-pair lanefit/join offset/join lanefit/direct-or-csr"),
+    "pairtrap": ("guard/gain guard/graph graph/gain guard/active3 gain/active3 guard/direct-or-csr "
+                  "guard/fast4 guard/rot8 gain/direct-or-csr active3/direct-or-csr"),
+    "corpus128": ("active3/active1 active3/active2 active3/ops active3/direct-or-csr active3/fast4 "
+                   "active3/rot8 active1/solo active1/direct-or-csr active2/match ops/match ops/direct-or-csr "
+                   "space/ops match/greedy match/fast-pair fit/fast-tight join/fast-pair rot8/fast8 "
+                   "active3/dense"),
+    "hinge": ("fit/fast-tight fit/rot8 fit/byte fit/fixed fixed/room fit/room fit/fast8 fit/fast4 "
+               "fit/direct-or-csr join/fit join/fast-pair join/match join/rot8 join/direct-or-csr"),
+    "rotor": ("rot6/pos6 rot6/pair6 rot6/addr6 rot6/fast8 bulk6/rot6 ten6/rot6 tight6/rot6 tight6/pair6 "
+               "rot7/pos7 rot7/pair7 rot7/addr7 rot7/fast8 bulk7/rot7 ten7/rot7 tight7/rot7 tight7/pair7 "
+               "rot8/pos8 rot8/addr8 rot8/fast8 bulk8/rot8 ten8/rot8"),
+    "hop": ("hop6/step6 pair6/lead6 pair6/hop6 lead6/step6 addr6/step6 "
+            "hop4/step4 pair4/lead4 pair4/hop4 lead4/step4 addr4/step4 "
+            "hop7/step7 pair7/lead7 pair7/hop7 lead7/step7 addr7/step7 "
+            "lead8/step8 addr8/step8 step8/fast8 addr8/fast8 "
+            "pair4/fast4 pair4/fast8 pair6/fast4 pair6/fast8 pair7/fast4 pair7/fast8"),
+    "census": "gate/hash rules/hash bits/hash fan/bits gate/fan gate/bits unique/gate unique/hash",
+    "stage23": ("chunk-one/one word-one/chunk-one reg-one/word-one reg-one/one "
+                "chunk-dp/dp128 word-dp/chunk-dp reg-dp/word-dp reg-dp/dp128 "
+                "reg-pred/pred24 reg-one/reg-pred reg-dp/reg-pred"),
+    "switch23": ("one/block4 one/pred24 dp128/one dp128/block4 dp128/pred24 dp128/ell "
+                 "dp128/direct-or-csr dp32/dp128 dp512/dp128"),
+    "trios": ("third/pair ops/pair-ops ops/third space/ops safe/ops ops/solo ops/fast4 "
+              "ops/fast8 ops/direct-or-csr"),
+    "twins": ("fast4/lut4 fast8/lut8 fast-tight/tight fast-pair/pair match/fast-pair match/greedy "
+              "match/bound rent/match match/fast-tight match/fast4 match/fast8 match/direct-or-csr"),
+    "pascal": ("p8/half p8/broom p8/long p8/over8 p8/over10 p8/over12 p8/direct p8/mask8 "
+               "p2/p8 p4/p8 p16/p8 p8-go/half-go"),
+    "streams23": ("swap/rowlen branch/rowlen inline4/rowlen byte4/inline4 split4/byte4 "
+                  "split4/swap swap/raw24 swap/ell swap/direct-or-csr inline4/block4 "
+                  "go-fold4/go-raw go-fold8/go-raw go-fold4/go-orbit go-fold8/go-fold4"),
+    "radii": ("code/zero code/step fit/code fit/step fit/zero vote/fit box/fit "
+              "fit/lut8 fit/lut4 fit/tight"),
+    "rows23": ("raw24/direct-or-csr raw24/ell pred24/raw24 block4/raw24 split4/raw24 "
+               "orbit19/raw24 block4/pred24 split4/pred24 orbit19/split4"),
     "paint": ("paint16/plus16 paint12/plus12 pocket/pick16 paint12/paint16 "
               "paint16/pick16 paint12/pocket pick16/pick24"),
     "colex": "half/broom half/lookup half/short long/half half/tree half/star broom/path",
+    "boundary": ("half/broom long/half half-turn/broom-turn long-turn/half-turn "
+                 "broom-turn/broom half-turn/half long-turn/long"),
+    "strips": ("peak/room tight/peak tight/room weave/tight pair/tight tight/lut8 "
+               "tight/sign-code tight/lut4 pair/lut8 pair/direct-or-csr"),
     "routes": "both/fence both8/both both/front4 both/carry both8/probe8 both8/price2",
     "biaxis": "dual-i/left-r dual-i-work/left-work dual/ragged dual-work/ragged-work dual-i/quick-r",
+    "layout": ("p32/p0 p64/p0 p128/p0 p0-shift/p0 p32-shift/p0-shift "
+               "xor-code/xor-zero xor-code/xor-common xor-code/xor-step xor-alt/xor-code "
+               "sign-code/sign-zero sign-code/lut8 xor-code/p32"),
+    "fast": ("arm-pick24/pick24 arm-pick16/pick16 arm-paint16/paint16 arm-paint12/paint12 "
+             "arm-pick24/direct-or-csr arm-pick16/direct-or-csr arm-paint16/direct-or-csr "
+             "arm-paint12/direct-or-csr arm-paint16/arm-pick24 arm-paint16/arm-pick16 "
+             "arm-paint12/arm-paint16 arm-pick16/arm-pick24"),
 }
 EXTRA = {"paint":"lut8/pick16 lut8/lut4 paint12/pick16"}
 GATE = 1.05
@@ -44,9 +115,10 @@ def read_run(folder, cases, num):
     values = {}
     with gzip.open(raw,"rt",encoding="ascii") as f:
         reader = csv.reader(f)
-        require(next(reader)==HEADER, "unknown columns")
+        columns = header(folder.name)
+        require(next(reader)==columns, "unknown columns")
         for row, job in zip_longest(reader, schedule(cases,num)):
-            require(row is not None and job is not None and len(row)==len(HEADER), "incomplete table")
+            require(row is not None and job is not None and len(row)==len(columns), "incomplete table")
             pre,c,m = job
             require(row[:8]==list(map(str,pre)), "jumbled order")
             _,rnd,_,case,pair,flip,_,name = pre
@@ -59,7 +131,7 @@ def read_run(folder, cases, num):
             require((v[12]|v[19])&~0x700==0,"unexpected PMU state")
             key = case,name,rnd,pair,flip
             require(key not in values,"duplicate measurement")
-            values[key] = dict(zip(HEADER[8:],v))
+            values[key] = dict(zip(columns[8:],v))
     require(meta["rows"] == len(values) == meta["checked"]*PASSES*PAIRS*2, "measurement count")
     return meta,values
 
@@ -93,14 +165,14 @@ def med(a):
     return median(a) if a else None
 
 
-def individual(values, case, m):
+def individual(values, case, m, counter="access"):
     samples = [values[case,m["method"],i,j,o]
                for i in range(1,PASSES+1) for j in range(1,PAIRS+1) for o in (0,1)]
     good = [v for v in samples if not v["bad"]]
     return dict(ns=median(v["ns"] for v in samples),
                 stable_ns=med([v["ns"] for v in good]),
                 cycles=med([v["cycles"] for v in good]),
-                access=med([v["product_access"]/v["reps"] for v in good]),
+                **{counter:med([v["product_"+counter]/v["reps"] for v in good])},
                 miss=med([v["product_miss"]/v["reps"] for v in good]),
                 setup_us=med([v["setup_us"] for v in samples if not v["setup_flags"]]),
                 valid=len(good))
@@ -163,6 +235,52 @@ def labels(cases):
             yield "other",a,b
 
 
+def setup_audit(values):
+    # The reference comes from the long product samples, independently
+    # of whether short conversions are valid. Require positive time for
+    # clock checks, but keep a missing measurement as a held comparison.
+    freq = median(v["mhz"] for v in values.values() if not v["short"] and not v["overflow"])
+    short = drift = bad = 0
+    for v in values.values():
+        us,cycles = v["setup_us"],v["setup_cycles"]
+        brief = us<200
+        moved = us>0 and abs(cycles/us/freq-1)>.02
+        short += brief
+        drift += moved
+        v["setup_bad"] = bool(brief or moved or v["setup_flags"])
+        bad += v["setup_bad"]
+    return dict(setup_short=short,setup_drift=drift,setup_bad=bad)
+
+
+def setup_pairs(cases,runs,eligible,family="stage23"):
+    # One conversion, no division by the product repetition count.
+    series = [{key:dict(ns=1000*v["setup_us"],cycles=v["setup_cycles"],bad=v["setup_bad"])
+               for key,v in run.items()} for run in runs]
+    for item in cases:
+        case = item["case"]
+        book = {m["method"]:m for m in item["methods"]}
+        for pair in FOCUS[family].split():
+            a,b = pair.split("/")
+            row = dict(case=case,m=item["m"],method=a,reference=b,
+                       left_B=book[a]["left"],reference_left_B=book[b]["left"],
+                       arena_B=book[a]["allocated"],reference_arena_B=book[b]["allocated"])
+            verdicts = set()
+            for j,samples in enumerate(series,1):
+                data = [[samples[case,label,r,p,o] for r in range(1,PASSES+1)
+                         for p in range(1,PAIRS+1) for o in (0,1)] for label in (a,b)]
+                if any(not v["ns"] for group in data for v in group):
+                    metrics = dict(speed=None,stable=None,cycles=None,valid=0,rounds=0,
+                                   submin=None,submax=None,decision="held")
+                else:
+                    metrics = paired(samples,case,a,b)
+                verdicts.add(metrics["decision"])
+                for k,group in zip(("us","ref_us"),data):
+                    metrics[k] = med([v["ns"]/1000 for v in group if not v["bad"]])
+                append_series(row,metrics,j)
+            row["result"] = verdicts.pop() if eligible and len(verdicts)==1 else "held"
+            yield row
+
+
 def checks(family,cases,series,values):
     clock = audit(series,values)
     ratios = []
@@ -175,8 +293,11 @@ def checks(family,cases,series,values):
                     ratios.append(fold(paired(values,c["case"],a,b)["speed"]))
         require(len(ratios)==126,"negative controls")
     p95 = percentile95(ratios) if ratios else None
+    if family in ("stage23","census","pairtrap","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot"):
+        clock.update(setup_audit(values))
+    flags = max(clock["bad"],clock.get("setup_bad",0))
     return dict(clock, control_n=len(ratios),control_p95=fmt(p95),
-                repeat=int(clock["bad"]*100>=15*clock["n"] or bool(p95 and p95>GATE)))
+                repeat=int(flags*100>=15*clock["n"] or bool(p95 and p95>GATE)))
 
 
 def append_series(row,d,series):
@@ -197,7 +318,7 @@ def analyze(cases, runs, eligible):
             row = dict(base, method=label, left_B=m["left"], work_B=m["work"],
                        reps=m["reps"], insns=m["insns"])
             for i,v in enumerate(runs,1):
-                per[label,i] = individual(v,name,m)
+                per[label,i] = individual(v,name,m,event0(case["family"]))
                 append_series(row,per[label,i],i)
             details.append(row)
         for group,a,b in labels(cases):
@@ -238,7 +359,7 @@ def analyze(cases, runs, eligible):
 
 def run(family, check):
     folder = BASE/family
-    cases = [c for c in inventory(offline=True) if c["family"]==family]
+    cases = [c for c in inventory(offline=True,suite=suite_for(family)) if c["family"]==family]
     count = 4 if any(p.exists() for i in (3,4) for p in paths(folder,i)) else 2
     runs,clocks = [],[]
     identity = set()
@@ -258,6 +379,8 @@ def run(family, check):
     report = analyze(cases,runs,eligible)
     for name,rows in zip(("clock","timings","paired","summary"),(clocks,*report)):
         output(folder/(name+".csv"),rows,check)
+    if family in ("stage23","census","pairtrap","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot"):
+        output(folder/"setup_pairs.csv",setup_pairs(cases,runs,eligible,family),check)
     require(eligible, "additional pair required, all results withheld")
 
 
