@@ -190,6 +190,24 @@ func TestStepsRandom(t *testing.T) {
 	}
 }
 
+// Every additional digit value uses one marker but this example
+// emits 256 literal records. The compact workspace has only 129 blocks.
+func TestStepsBlockLimit(t *testing.T) {
+	x := make([]shiftMask, 256)
+	for d := range 128 {
+		if d < 127 {
+			x[2*d][(d+1)>>6] = 1 << ((d + 1) & 63)
+		}
+		x[2*d+1] = x[2*d]
+		x[2*d][0] |= 1
+	}
+	p, s, e := PackSteps(priceMatrix(x, 128), len(x), 128, -1)
+	if e != nil || !s.Recognized || s.Digits != 2 || s.Blocks != 129 || s.Bytes != 638 || s.Adds != 382 || p.Stats().Literals != 256 {
+		t.Fatal(s, e)
+	}
+	testStepProduct(t, x, p)
+}
+
 func TestStepsCases(t *testing.T) {
 	x := []shiftMask{{9}, {8}, {10}, {12}, {1}, {0}, {2}, {4}}
 	for m, cost := range map[int]shiftPrice{8: {18, 10}, 7: {16, 9}} {

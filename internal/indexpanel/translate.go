@@ -48,8 +48,9 @@ func shiftEncode(x []shiftMask, k int, choice []shiftMatch, size int) *Translate
 	return shiftEncodeOrdered(x, k, choice, size, false)
 }
 
-// A compact path lists one match per emitted record. A dynamic
-// program instead records a successor for every possible start.
+// A compact path stores one choice per block. For a literal the
+// unused from field then counts additional consecutive literals.
+// A dynamic program stores a successor for every possible start.
 func shiftEncodeOrdered(x []shiftMask, k int, choice []shiftMatch, size int, compact bool) *TranslatePlan {
 	m := len(x)
 	stream := make([]byte, 0, size)
@@ -59,10 +60,15 @@ func shiftEncodeOrdered(x []shiftMask, k int, choice []shiftMatch, size int, com
 			idx = j
 		}
 		c := choice[idx]
+		advance, lists := int(c.length), shiftStep(c.flags)
+		if compact && c.length == 1 {
+			advance += int(c.from)
+			lists = advance
+		}
 		if c.length > 1 {
 			stream = append(stream, shiftTag+c.flags, byte(c.from), byte(c.from>>8), byte(c.length), byte(c.length>>8))
 		}
-		for j := 0; j < shiftStep(c.flags); j++ {
+		for j := 0; j < lists; j++ {
 			v := x[t+j]
 			z := v
 			if c.flags&(shiftRaw<<j) != 0 {
@@ -81,7 +87,7 @@ func shiftEncodeOrdered(x []shiftMask, k int, choice []shiftMatch, size int, com
 				}
 			}
 		}
-		t += int(c.length)
+		t += advance
 	}
 	if len(stream) != size {
 		panic("translation size")

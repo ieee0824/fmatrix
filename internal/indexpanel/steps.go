@@ -116,9 +116,9 @@ func stepBlock(x []shiftMask, t, stride int) (shiftMatch, shiftPrice) {
 }
 
 func stepPlan(x []shiftMask, k int) (*TranslatePlan, StepSearch) {
-	// Each digit uses r-1 distinct marker columns and each block
-	// takes at most four records. No row-sized choice array is needed.
-	var steps [1 + 4*128]shiftMatch
+	// A digit of radix r contributes r-1 blocks and uses at least
+	// r-1 previously unused markers. Store just one choice per block.
+	var steps [1 + 128]shiftMatch
 	steps[0].length = 1
 	used := 1
 	total := shiftLiteralPrice(x[0])
@@ -135,14 +135,11 @@ func stepPlan(x []shiftMask, k int) (*TranslatePlan, StepSearch) {
 		for t := stride; t < r*stride; t += stride {
 			c, cost := stepBlock(x, t, stride)
 			total = total.plus(cost)
-			n := 1
 			if c.length == 1 {
-				n = min(stride, len(x)-t)
+				c.from = uint16(min(stride, len(x)-t) - 1)
 			}
-			for range n {
-				steps[used] = c
-				used++
-			}
+			steps[used] = c
+			used++
 		}
 		stride *= r
 	}
