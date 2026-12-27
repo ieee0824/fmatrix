@@ -140,18 +140,22 @@ func (p *VotePlan) Mul4(dst []int32, b []int8, w []uint32) error {
 	if err := p.base.Mul4(dst, b, w); err != nil {
 		return err
 	}
-	if len(p.fix) == 0 || voteNative(dst, b, p.fix) {
-		return nil
+	applyVoteFix(dst, b, p.fix)
+	return nil
+}
+
+func applyVoteFix(dst []int32, b []int8, fix []uint32) {
+	if len(fix) == 0 || voteNative(dst, b, fix) {
+		return
 	}
-	for i, x := range p.fix[1:] {
+	for i, x := range fix[1:] {
 		row, col := 4*int(x>>8), 4*int(x&127)
 		for d := range 4 {
 			v := int32(b[col+d])
-			if i >= int(p.fix[0]) {
+			if i >= int(fix[0]) {
 				v = -v
 			}
 			dst[row+d] += v
 		}
 	}
-	return nil
 }
