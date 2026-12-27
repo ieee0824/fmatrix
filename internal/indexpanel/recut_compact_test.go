@@ -27,6 +27,10 @@ func compareCompact(t *testing.T, a []int8, m, k int, mode RecutMode) (*RecutPla
 		}
 		t.Fatalf("%dx%d mode=%d at byte=%d sizes=%d/%d rules=%d/%d", m, k, mode, i, p.Bytes(), q.Bytes(), p.Rules(), q.Rules())
 	}
+	z, err3 := PackRecutLists(a, m, k, mode)
+	if err3 != nil || !bytes.Equal(p.data, z.data) || !reflect.DeepEqual(p.fallback, z.fallback) {
+		t.Fatalf("postings mismatch %dx%d mode=%d error=%v", m, k, mode, err3)
+	}
 	return p, q
 }
 
