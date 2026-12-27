@@ -20,9 +20,11 @@ import row_coltree
 import row_recut
 import row_livecut
 import row_cartesian
+import row_digits
 import scan_common
 
 STUDIES = {
+    "digits": (row_digits, row_digits.PRIMARY),
     "cartesian": (row_cartesian, row_cartesian.PRIMARY),
     "livecut": (row_livecut, " ".join(row_livecut.PRIMARY)),
     "recut": (row_recut, row_recut.PRIMARY),
@@ -57,6 +59,18 @@ STUDIES = {
 def strata(key, r):
     yield "all", "all"
     yield "rows", r["m"]
+    if key == "digits":
+        yield "source", r["suite"]
+        yield "dataset", r["source"]
+        yield "layout", r["layout"]
+        yield "cartesian", "yes" if int(r["encoded"]) else "no"
+        yield "edits", r["edits"]
+        yield "price", ("less" if int(r["work_proposal_writes"]) < int(r["mix_proposal_writes"]) else "same")
+        for method in row_digits.MODES:
+            route = ("fallback" if not int(r[method+"_encoded"]) else
+                     "repairs" if int(r[method+"_patches"]) else "exact")
+            yield method+"-route", route
+        return
     if key == "cartesian":
         route = "encoded" if int(r["encoded"]) else "fallback"
         yield "route", route

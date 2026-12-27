@@ -60,6 +60,7 @@ import row_coltree
 import row_recut
 import row_livecut
 import row_cartesian
+import row_digits
 import row_compactcut
 import row_blockfix
 import row_suffix
@@ -146,6 +147,7 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-compactcut-pack": 214748411801, "row-listcut-pack": 214748412201,
                        "row-livecut": 214748412601, "row-livecut-pack": 214748413001,
                        "row-cartesian": 214748413401, "row-cartesian-pack": 214748413801,
+                       "row-digits": 214748414201, "row-digits-pack": 214748414601,
                        "row-recut": 214748411001, "row-recut-pack": 214748411401,
                        "row-coltree": 214748410001, "row-coltree-pack": 214748410401,
                        "row-blockfix": 214748409201, "row-blockfix-pack": 214748409601,
@@ -188,6 +190,7 @@ ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-
               "row-compactcut-pack": row_compactcut.Pack(), "row-listcut-pack": row_compactcut.ListPack(),
               "row-livecut": row_livecut, "row-livecut-pack": row_livecut.Pack(),
               "row-cartesian": row_cartesian, "row-cartesian-pack": row_cartesian.Pack(),
+              "row-digits": row_digits, "row-digits-pack": row_digits.Pack(),
               "row-recut": row_recut, "row-recut-pack": row_recut.Pack(),
               "row-coltree": row_coltree, "row-coltree-pack": row_coltree.Pack(),
               "row-blockfix": row_blockfix, "row-blockfix-pack": row_blockfix.Pack(),
@@ -229,6 +232,7 @@ ROW_COHORT = {**dict.fromkeys(HOLDOUT, "all15"), "row-quartet": "all15",
               "row-compactcut-pack": "all12", "row-listcut-pack": "all18",
               "row-livecut": "all24", "row-livecut-pack": "all24",
               "row-cartesian": "all12", "row-cartesian-pack": "all12",
+              "row-digits": "all13", "row-digits-pack": "all13",
               "row-recut": "all16", "row-recut-pack": "all16",
               "row-coltree": "all16", "row-coltree-pack": "all16",
               "row-blockfix": "all14", "row-blockfix-pack": "all14",
@@ -327,6 +331,8 @@ def archive(mode, write=False):
         return row_livecut.archive(write)
     if mode in ("row-cartesian", "row-cartesian-pack"):
         return row_cartesian.archive(write)
+    if mode in ("row-digits", "row-digits-pack"):
+        return row_digits.archive(write)
     if mode in ("row-recut", "row-recut-pack", "row-compactcut-pack", "row-listcut-pack"):
         return row_recut.archive(write)
     if mode in ("row-coltree", "row-coltree-pack"):
@@ -566,6 +572,8 @@ def validate(job, rows, r, plans=None, mode="contest"):
             cap = row_livecut.cap(row["method"], r)
         if mode == "row-cartesian-pack":
             cap = row_cartesian.cap(row["method"], r)
+        if mode == "row-digits-pack":
+            cap = row_digits.cap(row["method"], r)
         if mode == "row-recut-pack":
             cap = row_recut.cap(row["method"], r)
         if mode == "row-coltree-pack":
