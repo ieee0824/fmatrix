@@ -44,12 +44,12 @@ def controls(smoke,first):
         yield case,(None,r,schedules)
 
 
-def verify(jobs,counts,names):
+def verify(jobs,counts,names,layout=corpus.signed.shape):
     require(len(counts)==2*len(jobs)*len(names),"missing interval")
     for case,items in jobs.items():
         m = int(items[1]["m"])
         for name in names:
-            left,work = corpus.signed.shape(name,items)[:2]
+            left,work = layout(name,items)[:2]
             for phase in ("setup","full"):
                 x = counts[case,phase,name]
                 expected = dict(m=m,k=128,left_B=left,work_B=work,dst_read_B=0,dst_write_B=0)
