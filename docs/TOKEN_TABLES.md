@@ -178,6 +178,7 @@ L=2、r≥3 に絞るとさらに分かる。星より1手短い D=2r−2 で使
 ### 初期点がさらに多いとき
 
 - [二閉路の探索と上下界](../tools/exploration/rivals/seventeenth/cycle/BICYCLE.md)で r=7 の m=15,16 は順に24,25本、r=8 の m=17 は27本。青を1点だけ減らした場合と同じ数の余分な辺では足りない境目がある。
+- [青を根に残して全体を列挙する判定](../tools/exploration/rivals/seventeenth/anchors/)により、赤7点では青15〜18点で $m+9$ 本、19〜20点で $m+10$ 本、21〜22点で $m+11$ 本。赤8点では青18〜22点で $m+11$ 本と確定した。例えば26列から8列を取る全ての和を、初期値一つから14手以内で用意するには、列差がちょうど29種類必要である。青を全て赤の葉に限る必要はない。
 - r≥6、r²−3r+3≤m≤r(r−1) では [高密度側の証明](../tools/exploration/rivals/seventeenth/graph/DENSE_ROOTS.md)と[その直前の1点](../tools/exploration/rivals/seventeenth/one/DENSE_NEXT.md)から m+max(⌈r(r−2)/2⌉,⌈m/2⌉)。例外は **r=7、m=31** のみで、49本から1本減らして48本となる。上限の具体例は赤を3点、2点、1点、1点に分け、別の部にだけ赤の辺を引き、各部の各点に順に3、5、6、6枚の青葉を付ける。
 - [部ごとの葉数の最適化](../tools/exploration/rivals/seventeenth/codec/MULTIPARTITE.md)と[完全多部での境界](../tools/exploration/rivals/seventeenth/graph/MULTIPARTITE_LIMIT.md)は、赤同士の辺の形を制限した場合の別の結論である。[構成の独立検算](../tools/exploration/rivals/seventeenth/codec/check_multipartite.py)では r=6〜10 の高密度側70組、完全多部の上限を達成した6構成などの最悪距離を調べる。一般グラフでの下限はそれぞれの証明を必要とする。
 
