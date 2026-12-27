@@ -256,11 +256,11 @@ def jobs_for(rows,plans,work):
     return jobs
 
 
-def verify(jobs,counts):
-    require(len(counts)==len(jobs)*2*len(NAMES),"incomplete ARM counts")
+def verify(jobs,counts,names=NAMES):
+    require(len(counts)==len(jobs)*2*len(names),"incomplete ARM counts")
     for case,items in jobs.items():
         m = int(items[1]["m"])
-        for name in NAMES:
+        for name in names:
             left,work = corpus.signed.shape(name,items)[:2]
             for phase in ("setup","full"):
                 x = counts[case,phase,name]
