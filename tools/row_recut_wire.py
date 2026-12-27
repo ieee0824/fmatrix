@@ -8,8 +8,11 @@ from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import row_coltree
+import row_match
+import row_recut
 
 ROOT = Path(__file__).resolve().parents[1]
 ORACLE = ROOT/"tools/exploration/rivals/seventeenth/codec/check_cut_pairs.py"
@@ -43,6 +46,13 @@ def check(work):
     subprocess.run(["go", "test", "-count=1", "-run", "^TestRecutPublic$", "./internal/indexpanel"],
                    cwd=ROOT, env=env, check=True)
     print(len(MODES)*len(suites), "Go payloads matched Python on the padded public controls.")
+    fixtures = work / "compact"
+    with patch.object(row_match, "FIXTURES", fixtures):
+        row_recut.archive(True)
+    env["FMATRIX_RECUT_INPUTS"] = str(fixtures)
+    subprocess.run(["go", "test", "-count=1", "-run", "^TestRecutCompactFixtures$", "./internal/indexpanel"],
+                   cwd=ROOT, env=env, check=True)
+    print("420 compact and original plans matched on 60 native-width inputs.")
 
 
 if __name__ == "__main__":
