@@ -79,7 +79,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     translate = experiment == "translate" or priced
     partial = experiment == "partial"
     radii = experiment == "radii"
-    trios = experiment == "trios"
+    census = experiment == "census"
+    trios = experiment == "trios" or census
     twins = experiment == "twins" or trios
     strips = experiment == "strips" or radii or twins
     layout = experiment == "layout" or strips
@@ -185,6 +186,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",twinsprobe"
     if trios:
         tags += ",triosprobe"
+    if census:
+        tags += ",censusprobe"
     if radii:
         tags += ",radiiprobe"
     if fast:
@@ -322,7 +325,7 @@ def build(columns=False, *, index=False, groups=False, compact=False, match=Fals
     if "," in str(out):
         raise ValueError("QEMU options require a working path without commas")
     print(f"armprobe files in {out}", file=sys.stderr)
-    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "boundary", "mirror", "shelf", "overlay", "pascal", "translate", "priced", "fence", "partial", "routes", "paint", "layout", "fast", "strips", "twins", "trios", "rows23", "radii", "streams23", "switch23", "switch23into", "stage23"))
+    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "boundary", "mirror", "shelf", "overlay", "pascal", "translate", "priced", "fence", "partial", "routes", "paint", "layout", "fast", "strips", "twins", "trios", "census", "rows23", "radii", "streams23", "switch23", "switch23into", "stage23"))
     return out, compile_guest(out, columns, index=index, groups=groups, compact=compact, match=match,
                               quota=quota, locality=locality, policy=policy, order=order, nested=nested, ten=ten,
                               adjacent=adjacent, circle=circle, circle_ten=circle_ten, four=four, bands=bands,

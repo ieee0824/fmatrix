@@ -19,12 +19,12 @@ from armprobe import probe
 from armprobe.report import require
 
 FAMILIES = ("paint", "colex", "translate/priced/fence/routes", "categorical/cartesian/dual",
-            "layout", "fast", "boundary", "strips", "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23")
-NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "strips", "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23")
+            "layout", "fast", "boundary", "strips", "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23", "census")
+NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "strips", "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23", "census")
 SUITES = {"primary":NAMES[:4], "layout":NAMES[4:6], "boundary":("boundary",),
           "strips":("strips",), "rows23":("rows23",), "radii":("radii",),
           "streams23":("streams23",), "pascal":("pascal",), "twins":("twins",), "trios":("trios",),
-          "switch23":("switch23",), "stage23":("stage23",)}
+          "switch23":("switch23",), "stage23":("stage23",), "census":("census",)}
 FIXTURES = ROOT / "build/row-groups-inputs"
 OUT = ROOT / "build/zeroprobe"
 PILLM = ROOT.parent / "pi-llm"
@@ -36,7 +36,7 @@ cutsprobe recutprobe compactcutprobe listcutprobe livecutprobe cartesianprobe ca
 digitprobe paintprobe colexprobe translateprobe pricedprobe stepsprobe routeprobe axisprobe radixprobe
 foldprobe raggedprobe tailprobe insideprobe dualprobe pitchprobe zerofastprobe boundaryprobe stripsprobe
 rows23probe radiiprobe streams23probe mirrorprobe shelfprobe overlayprobe pascalprobe twinsprobe triosprobe switch23probe
-switch23intoprobe stage23probe""".split()
+switch23intoprobe stage23probe censusprobe""".split()
 
 
 def suite_for(family):
