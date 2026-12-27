@@ -44,6 +44,15 @@ func TestDualRectangles(t *testing.T) {
 	}
 }
 
+func TestGuardedInsideFallback(t *testing.T) {
+	x := []int8{0, 1, 1, 0}
+	a, e := PackInside(x, 2, 2, InsideRows)
+	b, f := PackLeftGuarded(x, 2, 2, AxisMin)
+	if e != nil || f != nil || a.Encoded() || !reflect.DeepEqual(a, b) {
+		t.Fatal("left-r fallback", a, b, e, f)
+	}
+}
+
 func TestDualRejection(t *testing.T) {
 	rng := rand.New(rand.NewPCG(20261227, 272))
 	n := 0

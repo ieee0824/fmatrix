@@ -113,5 +113,5 @@ func PackLeftGuarded(x []int8, m, k int, mode AxisMode) (*InsidePlan, error) {
 	if e != nil {
 		return nil, e
 	}
-	return p.Inside(true), nil
+	return p.Inside(p.Encoded()), nil
 }
