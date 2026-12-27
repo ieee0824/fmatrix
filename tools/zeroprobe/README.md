@@ -13,6 +13,12 @@ python3 -B tools/zeroprobe/analyze.py paint --check
 
 `analyze.py` は [元のARM計数](../../results/row-order/paint/arm/counts.csv)とGo側の方式名を突き合わせ、系列番号に対応する実行順を復元する。重複、欠落、配列サイズの変更、起動イメージの混在を拒否する。時刻とボードID、結果の完全性については保存された記録を信頼する。元の計算を独立に再実行する試験は次節を参照。
 
+`routes fast layout biaxis boundary` では `analyze.py` で結果を出した後に `python3 -B tools/zeroprobe/effects.py routes --check` のように対象を指定できる。`effects.py` は主集計を検算した上で、事前に選んだ対について以下を再現する。
+
+- `effects.csv` は入力別、`bands.csv` は比較群別。速度比と変換時間の比は対照を候補で割る。`saved_us` は対照から候補を引いた左変換の差。`first_win_all` は積の判定が速く、かつ全系列で単独時間から回収回数が求まる場合の最大値である。`paid_all` はこの値のある例の数。左と作業域の合計には呼出側の入出力、変換時の一時領域、構造体は含まない。
+- `less_miss` は全系列で候補のデータキャッシュミス中央値が対照の95%未満になる条件。`faster_less_miss` はさらに時間の判定も速い場合を数える。イベント数と反復数から得る比の丸めが境界を動かさないよう、整数イベント数の中央値が0.5刻みになることを使って比較する。
+- `boundary` はさらに、固定・回転の別に `predictions.csv` と `losses.csv` を出す。予測の正誤は対にした判定で数え、損失は各系列の単独中央値から算出する。保留も損失の計算に含む。
+
 ## 実験用イメージを組み立てる
 
 Go 1.27.5、Clang と LLVM の objcopy、LLD、QEMU の `raspi0` が必要。Go の起動処理を省くため、実験用ゲストは通常のOS用プログラムとして実行できない。`tools/armprobe` と同じ版の Go でメモリ確保を固定領域内の前進だけに置き換え、標準ライブラリ本体は変更しない。Go の実装が異なるときは作成を中止する。

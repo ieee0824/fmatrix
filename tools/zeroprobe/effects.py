@@ -1,0 +1,157 @@
+"""Secondary endpoints for the Zero table, routing, scan and plane experiments."""
+from argparse import ArgumentParser
+from collections import Counter
+from statistics import median
+from fractions import Fraction
+
+from analyze import BASE, FOCUS, fmt, run
+from build_probe import ROOT, require
+from row_compact import read
+from row_order import output
+
+COLEX = ROOT/"results/row-order/boundary/cases.csv"
+
+
+def by_name(rows, keys):
+    d = {tuple(r[k] for k in keys):r for r in rows}
+    require(len(d)==len(rows),"duplicate record")
+    return d
+
+
+def nums(row, key, count):
+    return [float(row[key+str(i)]) for i in range(1,count+1)]
+
+
+def values(key, xs):
+    return {key+str(i):fmt(x) for i,x in enumerate(xs,1)}
+
+
+def bands(family, case, m):
+    if family=="layout":
+        if not case.startswith("tr-paint-"):
+            return "other128"
+        return "large" if m>=3840 else "small"
+    if family=="fast":
+        return str(m)
+    return "all"
+
+
+def miss_counts(row,count):
+    # A median of integer events is an integer or half-integer. Reversing
+    # the six-decimal display is unambiguous even at 2,048 repetitions.
+    scale = 2*int(row["reps"])
+    result = []
+    for x in nums(row,"miss",count):
+        ticks = round(x*scale)
+        require(0<scale<=4096 and abs(x*scale-ticks)<.003,"miss precision")
+        result.append(Fraction(ticks,scale))
+    return result
+
+
+def compare(family, times, pairs, count):
+    records, groups = [], []
+    for pair in FOCUS[family].split():
+        a,b = pair.split("/")
+        rows = []
+        for (case,method,ref),p in pairs.items():
+            if method!=a or ref!=b:
+                continue
+            x,y = times[case,a],times[case,b]
+            m = int(x["m"])
+            space = lambda r:int(r["left_B"])+int(r["work_B"])
+            ax,ay = nums(x,"miss",count),nums(y,"miss",count)
+            # Evaluate the strict 95% criterion using raw event medians.
+            # Ratios are display fields only, not used for classification.
+            reduced = all(20*u<19*v for u,v in zip(miss_counts(x,count),miss_counts(y,count)))
+            setup = [v/u if u else None for u,v in zip(nums(x,"setup_us",count),nums(y,"setup_us",count))]
+            saved = [v-u for u,v in zip(nums(x,"setup_us",count),nums(y,"setup_us",count))]
+            paid = [p["first_win"+str(i)] for i in range(1,count+1)]
+            rows.append(dict(case=case,band=bands(family,case,m),m=m,method=a,reference=b,
+                             stored_and_work_B=space(x),reference_B=space(y),
+                             **values("speed",nums(p,"speed",count)),result=p["result"],
+                             **values("miss",ax),**values("ref_miss",ay),less_miss=int(reduced),
+                             faster_less_miss=int(reduced and p["result"]=="faster"),
+                             **values("setup_ratio",setup),**values("saved_us",saved),
+                             first_win_all=max(map(int,paid)) if p["result"]=="faster" and all(paid) else ""))
+        require(len(rows)==len({c for c,_ in times}),"incomplete pair "+pair)
+        records.extend(rows)
+        for key in dict.fromkeys(r["band"] for r in rows):
+            sample = [r for r in rows if r["band"]==key]
+            results = Counter(r["result"] for r in sample)
+            def mid(name):
+                for i in range(1,count+1):
+                    col = name+str(i)
+                    data = [float(r[col]) for r in sample if r[col]!=""]
+                    yield median(data) if data else None
+            groups.append(dict(band=key,method=a,reference=b,n=len(sample),
+                               **values("speed",mid("speed")),faster=results["faster"],
+                               slower=results["slower"],held=results["held"],
+                               less_space=sum(r["stored_and_work_B"]<r["reference_B"] for r in sample),
+                               less_miss=sum(r["less_miss"] for r in sample),
+                               faster_less_miss=sum(r["faster_less_miss"] for r in sample),
+                               **values("setup_ratio",mid("setup_ratio")),
+                               **values("saved_us",mid("saved_us")),
+                               paid_all=sum(r["first_win_all"]!="" for r in sample)))
+    return {"effects":records,"bands":groups}
+
+
+def boundary(times,pairs,count):
+    shapes = read(COLEX)
+    require(len(shapes)==15 and len({r["case"] for r in shapes})==15,"boundary roster")
+    outcomes,losses = [],[]
+    for mode in ("fixed","turn"):
+        suffix = "" if mode=="fixed" else "-turn"
+        for group,n in (("holdout",10),("repeat",5)):
+            subset = [r for r in shapes if r["group"]==group]
+            require(len(subset)==n,"incorrect division of shapes")
+            results = Counter()
+            penalties = {k:[[] for _ in range(count)] for k in ("switch","broom","half")}
+            for r in subset:
+                case,m = r["case"],int(r["m"])
+                choice = "broom" if m<=1024 else "half"
+                require(choice==r["predict"],"rule changed")
+                a,b = "half"+suffix,"broom"+suffix
+                p = pairs[case,a,b]
+                faster = {"faster":"half","slower":"broom","held":"held"}[p["result"]]
+                status = "held" if faster=="held" else "hit" if faster==choice else "miss"
+                results[status] += 1
+                row = dict(group=group,mode=mode,case=case,m=m,out_B=16*m,choice=choice,
+                           winner=faster,status=status,**values("half_speed",nums(p,"speed",count)))
+                for i in range(count):
+                    ns = {k:float(times[case,k+suffix]["ns"+str(i+1)]) for k in ("half","broom")}
+                    best = min(ns.values())
+                    for method in penalties:
+                        ratio = ns[choice if method=="switch" else method]/best-1
+                        penalties[method][i].append(ratio)
+                        row[method+"_loss"+str(i+1)] = fmt(ratio)
+                outcomes.append(row)
+            for method,loss in penalties.items():
+                losses.append(dict(group=group,mode=mode,rule=method,n=n,
+                                   hit=results["hit"] if method=="switch" else "",
+                                   miss=results["miss"] if method=="switch" else "",
+                                   held=results["held"] if method=="switch" else "",
+                                   **values("median_loss",map(median,loss)),
+                                   **values("max_loss",map(max,loss))))
+    return {"predictions":outcomes,"losses":losses}
+
+
+def main(family, check):
+    folder = BASE/family
+    run(family,True)
+    times = by_name(read(folder/"timings.csv"),("case","method"))
+    pairs = by_name(read(folder/"paired.csv"),("case","method","reference"))
+    count = len(read(folder/"clock.csv"))
+    result = compare(family,times,pairs,count)
+    if family=="boundary":
+        result.update(boundary(times,pairs,count))
+    for name,rows in result.items():
+        output(folder/(name+".csv"),rows,check)
+        print(family,name,len(rows))
+
+
+if __name__=="__main__":
+    ap = ArgumentParser(description=__doc__)
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary"))
+    ap.add_argument("--check",action="store_true")
+    args = ap.parse_args()
+    main(args.family,args.check)

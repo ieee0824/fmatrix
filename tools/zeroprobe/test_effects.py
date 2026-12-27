@@ -1,0 +1,53 @@
+"""Run secondary endpoint tests without a board or saved wall times."""
+from fractions import Fraction
+import unittest
+
+from effects import COLEX, FOCUS, bands, boundary, compare, miss_counts
+from row_compact import read
+
+
+class ExtraEndpoints(unittest.TestCase):
+    def test_half_event_and_strict_miss_cut(self):
+        self.assertEqual(miss_counts({"reps":2048,"miss1":"0.000244"},1), [Fraction(1,4096)])
+        pairs,times = {},{}
+        for pair in FOCUS["routes"].split():
+            a,b = pair.split("/")
+            pairs["q",a,b] = dict(m=1,result="held",speed1="1",speed2="1",
+                                 first_win1="42",first_win2="12")
+            for method in (a,b):
+                times["q",method] = dict(m=1,reps=4,miss1="20",miss2="20",
+                                         left_B=1,work_B=0,setup_us1=10,setup_us2=12)
+        times["q","both"].update(miss1="19",miss2="18")
+        row = compare("routes",times,pairs,2)["effects"][0]
+        self.assertEqual((row["less_miss"],row["first_win_all"]),(0,""))
+        times["q","both"]["miss1"] = "18.875"
+        row = compare("routes",times,pairs,2)["effects"][0]
+        self.assertEqual((row["less_miss"],row["faster_less_miss"]),(1,0))
+
+    def test_groups(self):
+        self.assertEqual(bands("layout","tr-paint-sorted-257",257),"small")
+        self.assertEqual(bands("layout","tr-paint-full-3840",3840),"large")
+        self.assertEqual(bands("layout","tr-front-4093x128",4093),"other128")
+        self.assertEqual(bands("fast","tr-paint-shuffled-15360",15360),"15360")
+
+    def test_constant_winner_and_held(self):
+        pairs,times = {},{}
+        for r in read(COLEX):
+            c = r["case"]
+            for s in ("","-turn"):
+                a,b = "half"+s,"broom"+s
+                pairs[c,a,b] = dict(result="held" if s else "faster",speed1="2",speed2="2")
+                times[c,a] = dict(ns1=1,ns2=2)
+                times[c,b] = dict(ns1=2,ns2=4)
+        out = boundary(times,pairs,2)
+        self.assertEqual(len(out["predictions"]),30)
+        switch = [r for r in out["losses"] if r["group"]=="holdout" and r["rule"]=="switch"]
+        self.assertEqual([r["hit"] for r in switch],[6,0])
+        self.assertEqual([r["held"] for r in switch],[0,10])
+        self.assertEqual([r["miss"] for r in switch],[4,0])
+        self.assertEqual(switch[0]["max_loss1"],"1.000000")
+        self.assertEqual(switch[0]["median_loss2"],"0.000000")
+
+
+if __name__=="__main__":
+    unittest.main()
