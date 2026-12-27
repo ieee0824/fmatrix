@@ -90,6 +90,15 @@ def sorted_scan(q,ids):
     return best
 
 
+def permutation_test(x):
+    """Reduction for the unbounded affine-comparison model, including odd test values."""
+    m = len(x)
+    if m<3 or min(x)<2 or max(x)>2*m:
+        raise ValueError("permutation test domain")
+    q = list(x)+[8*m-2*j for j in range(1,m+1)]+[20*m,20*m]
+    return linear(q)[0]==sum(q)+m+1
+
+
 def check():
     rng = Random(2026122818)
     count = 0
@@ -120,6 +129,15 @@ def check():
         except ValueError:
             continue
         raise AssertionError(q)
+    domain = hits = 0
+    for m in range(3,6):
+        for x in product(range(2,2*m+1),repeat=m):
+            ok = permutation_test(x)
+            if ok!=(sorted(x)==list(range(2,2*m+1,2))):
+                raise AssertionError(("permutation",x,ok))
+            domain += 1
+            hits += ok
+    print("lower-bound inputs",domain,"accepted",hits)
     print("passed",ordered,"ordered words,",other,"shuffled multisets and",count-other-ordered,"tree checks")
 
 
