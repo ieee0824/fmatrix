@@ -187,6 +187,8 @@ def costs(r):
 
 
 def cap(method, r):
+    if method.removeprefix("setup-") == "dense":
+        return 2048
     m = int(r["m"])
     estimate = (8*m*128+(64 << 10) if method.removeprefix("setup-") in NAMES[:3] else 64*m+(8 << 10))
     return max(1, min(2048, (24 << 20)//estimate))

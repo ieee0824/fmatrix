@@ -3,9 +3,24 @@
 package main
 
 import (
+	"unsafe"
+
 	"fmatrix/internal/indexpanel"
 	"fmatrix/internal/method4"
 )
+
+// Dense binds an aligned unpadded source by reference. Budget only the
+// descriptor in this case so the timing batch can span several CPU ticks.
+// Retain the full copy bound when the binder needs tail padding.
+func denseBindingEstimate(p *problem, fallback int) int {
+	if p.k%16 != 0 {
+		return fallback
+	}
+	if uintptr(unsafe.Pointer(&p.a[0]))&3 != 0 {
+		panic("unaligned dense control in setup corpus")
+	}
+	return 1024
+}
 
 func code16Trials(p *problem, dst []int32, add func(string, method4.Plan, error), pack bool) []trial {
 	m, k := p.m, p.k
@@ -17,7 +32,11 @@ func code16Trials(p *problem, dst []int32, add func(string, method4.Plan, error)
 	}
 	var specs []seriesPlan
 	for _, name := range []string{"dense", "csr", "ones-or-csr"} {
-		specs = append(specs, seriesPlan{name: name, estimate: 8*m*k + (64 << 10), build: func() method4.Plan { return must(method4.Prepare(name, p.a, m, k)) }})
+		estimate := 8*m*k + (64 << 10)
+		if name == "dense" {
+			estimate = denseBindingEstimate(p, estimate)
+		}
+		specs = append(specs, seriesPlan{name: name, estimate: estimate, build: func() method4.Plan { return must(method4.Prepare(name, p.a, m, k)) }})
 	}
 	// Every competitor, including the variable-width control, starts
 	// at the same dense binary input. All inference is inside setup.

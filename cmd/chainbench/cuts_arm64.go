@@ -8,6 +8,9 @@ func cutsTrials(p *problem, dst []int32, add func(string, method4.Plan, error), 
 	var specs []seriesPlan
 	for id, name := range method4.ColumnCutNames {
 		estimate := 8*p.m*p.k + (64 << 10)
+		if id == 0 {
+			estimate = denseBindingEstimate(p, estimate)
+		}
 		if id >= 4 {
 			estimate = 128*p.m + (128 << 10)
 		}
