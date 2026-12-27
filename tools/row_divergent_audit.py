@@ -30,6 +30,7 @@ GROUPS = {"intervals": ("intervals", "interval-grid", "interval-pack"),
           "holes": ("holes", "holes-pack"),
           "verified": ("verified", "verified-pack"),
           "compactcut-pack": ("compactcut-pack",),
+          "listcut-pack": ("listcut-pack",),
           "recut": ("recut", "recut-pack"),
           "coltree": ("coltree", "coltree-pack"),
           "blockfix": ("blockfix", "blockfix-pack"),
@@ -49,8 +50,8 @@ GROUPS = {"intervals": ("intervals", "interval-grid", "interval-pack"),
 
 def needs_replication(label):
     # Registered decision before inspecting timings, including the
-    # "at least" case. The compactcut study times only construction, so
-    # its prespecified replication gate applies to the pack study itself.
+    # "at least" case. The builder studies time only construction, so
+    # each prespecified replication gate applies to the pack study itself.
     folder = scan_common.folder("row-"+label, True)
     rows = []
     for directory in (folder, folder/"repeat"):

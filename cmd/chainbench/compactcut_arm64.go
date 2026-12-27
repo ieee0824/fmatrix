@@ -4,11 +4,15 @@ package main
 
 import "fmatrix/internal/method4"
 
-func compactCutTrials(p *problem, dst []int32) []trial {
-	specs := make([]seriesPlan, 0, len(method4.CompactCutNames))
-	for id, name := range method4.CompactCutNames {
+func compactCutTrials(p *problem, dst []int32, lists bool) []trial {
+	names, prepare := method4.CompactCutNames[:], method4.PrepareCompactCut
+	if lists {
+		names, prepare = method4.ListCutNames[:], method4.PrepareListCut
+	}
+	specs := make([]seriesPlan, 0, len(names))
+	for id, name := range names {
 		s := seriesPlan{name: name, estimate: (640 << 10) + p.m*128, build: func() method4.Plan {
-			v, err := method4.PrepareCompactCut(id, p.a, p.m, p.k)
+			v, err := prepare(id, p.a, p.m, p.k)
 			if err != nil {
 				panic(err)
 			}

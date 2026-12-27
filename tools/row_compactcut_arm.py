@@ -10,19 +10,18 @@ from row_states_arm import measure
 
 
 ROOT = row_compactcut.ROOT / "arm"
-METHODS = row_compactcut.NAMES
 
 
 def shape(method, items):
-    return row_recut_arm.shape(method.removeprefix("bits-"), items)
+    return row_recut_arm.shape(row_compactcut.underlying(method), items)
 
 
-def verify(inputs, counts):
-    require(len(counts) == len(inputs) * len(METHODS) * 2, "ARM compactcut roster")
+def verify(inputs, counts, methods):
+    require(len(counts) == len(inputs) * len(methods) * 2, "ARM compactcut roster")
     for case, items in inputs.items():
         m, k = int(items[1]["m"]), int(items[1]["k"])
-        for label in METHODS:
-            base = label.removeprefix("bits-")
+        for label in methods:
+            base = row_compactcut.underlying(label)
             left, work, route, _, rules = shape(label, items)
             for phase in ("setup", "full"):
                 r = counts[case, phase, label]
@@ -45,9 +44,12 @@ def main():
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--offline", action="store_true")
     ap.add_argument("--smoke", action="store_true", help="check four inputs without writing results")
+    ap.add_argument("--lists", action="store_true", help="include the row-list encoder in the crossover")
     args = ap.parse_args()
+    methods = row_compactcut.LIST_NAMES if args.lists else row_compactcut.NAMES
+    experiment = "listcut" if args.lists else "compactcut"
     require(not (args.smoke and (args.offline or args.check)), "smoke checks use QEMU only")
-    path = ROOT / "counts.csv"
+    path = ROOT / ("lists.csv" if args.lists else "counts.csv")
     inputs = {k: (None, r) for k, r in row_compactcut.archive(not args.offline).items()}
     require(len(inputs) == 60, "compactcut input roster")
     if args.smoke:
@@ -60,9 +62,9 @@ def main():
         counts = {(r["case"], r["phase"], r["method"]): r for r in saved}
         require(len(saved) == len(counts), "duplicate record")
     else:
-        counts, _, _ = measure(inputs, methods=METHODS, replay=False, experiment="compactcut",
-                               roster=METHODS, layout=shape)
-    verify(inputs, counts)
+        counts, _, _ = measure(inputs, methods=methods, replay=False, experiment=experiment,
+                               roster=methods, layout=shape)
+    verify(inputs, counts, methods)
     if not args.smoke:
         output(path, counts.values(), args.check)
     print("verified", len(inputs), "inputs,", len(counts)//2, "products per boot")

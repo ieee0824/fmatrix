@@ -65,7 +65,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     joint = experiment == "joint"
     localpatch = experiment == "blockfix"
     suffix = experiment == "suffix" or localpatch
-    compactcut = experiment == "compactcut"
+    listcut = experiment == "listcut"
+    compactcut = experiment == "compactcut" or listcut
     recut = experiment == "recut" or compactcut
     cuts = experiment == "cuts" or recut
     code16 = experiment == "code16" or suffix or cuts
@@ -107,6 +108,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",recutprobe"
     if compactcut:
         tags += ",compactcutprobe"
+    if listcut:
+        tags += ",listcutprobe"
     if suffix:
         tags += ",suffixprobe"
     if localpatch:
