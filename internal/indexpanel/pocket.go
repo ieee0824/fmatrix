@@ -27,6 +27,8 @@ func PackPocket(a []int8, m, k, left, right int) (*PocketPlan, error) {
 	p := &PocketPlan{m: m, k: k, left: left, right: right, code: make([]byte, m+(m+1)/2), side: make([]byte, 4*left)}
 	// Only needed while packing. A side byte itself need not distinguish
 	// pairs whose color differs in bit 2: the row already stores this bit.
+	// Store the local slots as planes. If left == 64, the entire index
+	// is then just the low byte of the 12-bit row.
 	var used [64]uint8
 	end := left + right
 	for i := range m {
@@ -39,14 +41,14 @@ func PackPocket(a []int8, m, k, left, right int) (*PocketPlan, error) {
 			c -= end
 			key := byte(y | (c&3)<<6)
 			t := 0
-			for t < int(used[l]) && p.side[l*4+t] != key {
+			for t < int(used[l]) && p.side[l+t*left] != key {
 				t++
 			}
 			if t == 4 {
 				return nil, ErrPaintCompact
 			}
 			if t == int(used[l]) {
-				p.side[l*4+t] = key
+				p.side[l+t*left] = key
 				used[l]++
 			}
 			y = 56 + (c & 4) + t
@@ -70,7 +72,7 @@ func (p *PocketPlan) pocketRow(dst []int32, b []int8, w uint16) {
 	x, y := int(w&63), int((w>>6)&63)
 	z := 0
 	if y >= 56 {
-		v := p.side[x*4+(y&3)]
+		v := p.side[x+p.left*(y&3)]
 		z = p.left + p.right + (y & 4) + int(v>>6)
 		y = int(v & 63)
 	}
