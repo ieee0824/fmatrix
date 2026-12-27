@@ -29,7 +29,7 @@ func region[T any](base uintptr, n int) []T {
 var current method4.Plan
 
 // Include one copy in dense setup for k divisible by 16, as in
-// tools/armprobe/guest. IDs 16 through 20 and 22 through 28 have no dense control.
+// tools/armprobe/guest. IDs 16 through 20 and 22 through 29 have no dense control.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 	if (s < 16 || s == 21) && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
@@ -89,8 +89,10 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PreparePeel(id, a, m, k)
 	case 27:
 		return method4.PrepareGrid(id, a, m, k)
-	default:
+	case 28:
 		return method4.PrepareMargin(id, a, m, k)
+	default:
+		return method4.PrepareAnchor(id, a, m, k)
 	}
 }
 
@@ -102,7 +104,7 @@ func dispatch() {
 	m, k := int(box[1]), int(box[2])
 	code, id, reps := int(box[3]), int(box[4]), int(box[5])
 	box[6] = 1
-	if m < 1 || m > maxRows || m > 16384 && code < 27 || k < 1 || k > 128 || reps < 1 || reps > 2048 {
+	if m < 1 || m > maxRows || m > 16384 && code != 27 && code != 29 || k < 1 || k > 128 || reps < 1 || reps > 2048 {
 		return
 	}
 	if code == 1 && (k != 128 || id < 0 || id >= len(method4.PaintNames)) ||
@@ -133,7 +135,8 @@ func dispatch() {
 		code == 25 && (k != 128 || id < 0 || id >= len(method4.VotesNames)) ||
 		code == 26 && (k != 128 || id < 0 || id >= len(method4.PeelNames)) ||
 		code == 27 && (k != 128 || id < 0 || id >= len(method4.GridNames)) ||
-		code == 28 && (k != 128 || id < 0 || id >= len(method4.MarginNames)) || code < 1 || code > 28 {
+		code == 28 && (k != 128 || id < 0 || id >= len(method4.MarginNames)) ||
+		code == 29 && (k != 128 || id < 0 || id >= len(method4.AnchorNames)) || code < 1 || code > 29 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)

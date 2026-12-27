@@ -36,6 +36,16 @@ CENSUS_BANDS = ("paint","strips","wide","cross","toggle-small","toggle-wide")
 
 
 def bands(family, case, m):
+    if family=="anchor":
+        if case.startswith("anchor-g"):
+            gap = int(case.split("-")[2][1:])
+            require(gap in (0,1,32,85,86),"unknown anchor gap")
+            return "tight" if gap==0 else ("outside" if gap==86 else "near")
+        for prefix,group in (("corpus-","public"),("trap-","prior"),("suffixes-","prior"),("grid-","grid"),
+                             ("anchor-triples-","triples"),("anchor-mixed-","mixed")):
+            if case.startswith(prefix):
+                return group
+        raise ValueError("unknown anchor case")
     if family=="margin":
         tag = case.split("-")[1] if case.startswith("margin-") else None
         require(tag in ("q28","q38","q136","parity"),"unknown grid support")
@@ -256,6 +266,8 @@ def setup_bands(rows,count,family="stage23"):
             buckets = ("public","wide","other","trap","reverse")
         if family in ("suffixes","peel"):
             buckets = ("public","trap","reverse","local","plane")
+        if family=="anchor":
+            buckets = ("public","prior","grid","triples","mixed","tight","near","outside")
         if family=="margin":
             buckets = ("q28","q38","q136","parity")
         if family=="grid":
@@ -288,7 +300,7 @@ def main(family, check):
     result = compare(family,times,pairs,count)
     if family=="boundary":
         result.update(boundary(times,pairs,count))
-    if family in ("stage23","census","pairtrap","suffixes","votes","peel","grid","margin"):
+    if family in ("stage23","census","pairtrap","suffixes","votes","peel","grid","margin","anchor"):
         result["setup_bands"] = setup_bands(read(folder/"setup_pairs.csv"),count,family)
     for name,rows in result.items():
         output(folder/(name+".csv"),rows,check)
@@ -297,7 +309,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
