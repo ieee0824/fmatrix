@@ -68,26 +68,34 @@ func colexNext(x uint32) uint32 {
 // discarding the left operand. No sorting or silent fallback. The bound
 // n<=22 also makes all row offsets, binomials, and byte counts fit ARM32.
 func PackColex(left []int8, m, n int, mode ColexMode) (*ColexPlan, error) {
-	if n < 2 || n > colexLimit || m < 1 || m > len(left)/n || len(left) != m*n || mode < ColexPath || mode > ColexLong {
+	if mode < ColexPath || mode > ColexLong {
 		return nil, ErrShape
+	}
+	return NewColex(n, colexWeight(left, m, n), mode)
+}
+
+// Return zero for any malformed shape, value or row order.
+func colexWeight(left []int8, m, n int) int {
+	if n < 2 || n > colexLimit || m < 1 || m > len(left)/n || len(left) != m*n {
+		return 0
 	}
 	a := 0
 	for _, v := range left[:n] {
 		a += int(v)
 	}
 	if a < 1 || 2*a > n || m != colexBinomial(n, a) {
-		return nil, ErrShape
+		return 0
 	}
 	mask := uint32(1)<<a - 1
 	for i := range m {
 		for j, v := range left[n*i : n*(i+1)] {
 			if v != int8(mask>>j&1) {
-				return nil, ErrShape
+				return 0
 			}
 		}
 		mask = colexNext(mask)
 	}
-	return NewColex(n, a, mode)
+	return a
 }
 
 // NewColex constructs the transform from its mathematical definition,
