@@ -69,6 +69,11 @@ GROUPS = {"intervals": ("intervals", "interval-grid", "interval-pack"),
           "repair": ("repair", "repair-pack"),
           "width": ("width", "width-pack")}
 
+# The first hardware checkpoint closes with biaxis. Keep the list fixed:
+# an absent log for a committed study must fail the audit, never shrink it.
+AFTER_BIAXIS = {"biguard-pack", "streams", "colex", "mirror", "shelf", "overlay",
+                "translate", "priced", "fence", "paint", "routes", "partial"}
+
 
 def needs_replication(label):
     # Registered decision before inspecting timings, including the
@@ -87,16 +92,18 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--binaries", type=Path)
+    parser.add_argument("--all", action="store_true", help="also require the twelve follow-up groups")
     args = parser.parse_args()
-    modes = [label for group in GROUPS.values() for label in group]
-    extra = {g for g in GROUPS if g not in ("intervals", "windows", "shapes", "triples") and needs_replication(g)}
+    groups = {k:v for k,v in GROUPS.items() if args.all or k not in AFTER_BIAXIS}
+    modes = [label for group in groups.values() for label in group]
+    extra = {g for g in groups if g not in ("intervals", "windows", "shapes", "triples") and needs_replication(g)}
     # Supplementary conversion-only checks added after the host load
     # increased during blockfix-pack (see 2026-12-27-setup-load.md).
     for label in ("blockfix", "coltree", "recut", "livecut", "cartesian", "digits", "axis", "radix", "ragged", "tail", "inside", "biaxis", "streams", "colex", "mirror", "shelf", "overlay", "translate", "priced", "fence", "partial", "routes", "paint"):
-        if label in GROUPS and needs_replication(label+"-pack"):
+        if label in groups and needs_replication(label+"-pack"):
             extra.add(label+"-pack")
     rows = audit(args.binaries, modes=modes, replicated={"intervals", "windows"} | extra)
-    for name, labels in GROUPS.items():
+    for name, labels in groups.items():
         studies = {"row-"+k for k in labels}
         require(len({r["program_sha256"] for r in rows if r["study"] in studies}) == 1, name+": executable changed")
     row_order.output(row_intervals.ROOT.parent/"exploration-clocks.csv", rows, args.check)
