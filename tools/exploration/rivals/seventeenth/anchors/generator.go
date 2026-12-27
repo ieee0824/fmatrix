@@ -5,7 +5,10 @@ package main
 
 import "math/bits"
 
-const bound = 18
+const (
+	bound  = 20
+	maxRed = 9
+)
 
 type graph [bound]uint32
 type perm [bound]byte

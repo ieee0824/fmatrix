@@ -70,7 +70,7 @@ func (s *search) graphPass(g *graph, n int, r, m int, reduce bool, tally *counts
 	}
 	tally.Headroom++
 	s.tests = append(s.tests[:0], s.single[:n]...)
-	return s.try(u, caps{}, u[0]|u[1]|u[2], total, 0)
+	return s.try(u, caps{}, u[0]|u[1]|u[2]|u[3], total, 0)
 }
 
 // Try small unions of distance cones first, then the exact enumeration.
@@ -102,7 +102,7 @@ func (s *search) refute(x caps) bool {
 // parent. All intermediate levels occur on some shortest path, so once
 // r distinct core points are above a threshold, lower levels are irrelevant.
 func (s *search) exact(x caps) bool {
-	var d [8][bound]int
+	var d [maxRed][bound]int
 	for i := range s.r {
 		a := uint32(1 << i)
 		for j := 1; a != prefix(s.n); j++ {

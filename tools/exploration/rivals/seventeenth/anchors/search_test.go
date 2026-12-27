@@ -9,7 +9,7 @@ func allGraphs(n int, visit func(*graph, int)) {
 	var g graph
 	var generate func(int, int, int)
 	generate = func(i, j, used int) {
-		if used > n+2 {
+		if used > n+3 {
 			return
 		}
 		if i == n {
@@ -99,7 +99,7 @@ func TestActivationCensus(t *testing.T) {
 			if n == 7 && (r < 3 || r > 5) {
 				continue
 			}
-			byEdges := make([]map[uint64]bool, n+3)
+			byEdges := make([]map[uint64]bool, n+4)
 			for i := range byEdges {
 				byEdges[i] = map[uint64]bool{}
 			}
@@ -110,7 +110,7 @@ func TestActivationCensus(t *testing.T) {
 				cases++
 				byEdges[edges][orbit(g, n, r)] = true
 			})
-			for budget := n - 1; budget <= n+2; budget++ {
+			for budget := n - 1; budget <= n+3; budget++ {
 				want := byEdges[budget]
 				e := enumerator{red: r, minBlue: n - r, maxBlue: n - r, visit: func(g *graph, m int) {
 					signature := orbit(g, n, r)
@@ -272,5 +272,60 @@ func TestWithinLayerBreaksSymmetry(t *testing.T) {
 		if hits != 1 {
 			t.Fatal(lo, hits)
 		}
+	}
+}
+
+// A star and a path exercise the fourth cap bit and the ninth ball.
+func TestNine(t *testing.T) {
+	var star, path graph
+	for i := 1; i < 9; i++ {
+		star[0] |= 1 << i
+		star[i] = 1
+		path[i-1] |= 1 << i
+		path[i] |= 1 << (i - 1)
+	}
+	var x caps
+	x.set(0, 8)
+	for i := 1; i < 9; i++ {
+		x.set(i, 1)
+	}
+	if x.sum(prefix(9)) != 16 || x.sum(1) != 8 || path.cone(1, 9).count != 9 {
+		t.Fatal(x, path.cone(1, 9))
+	}
+	var s search
+	var stats counts
+	if !s.graphPass(&star, 9, 9, 16, true, &stats) || s.result != x ||
+		s.graphPass(&star, 9, 9, 17, true, &stats) {
+		t.Fatal("bad tree boundary", s.result, stats)
+	}
+}
+
+// The theta construction has r-4 common neighbours and one extra
+// path of length three. Test both sides of the proposed edge budget
+// directly on this fixed graph, independent of the enumeration order.
+func TestExchanged(t *testing.T) {
+	for r := 6; r <= 9; r++ {
+		var g graph
+		for i := 2; i < r; i++ {
+			for j := 0; j <= 1; j++ {
+				if i == 2+j {
+					continue
+				}
+				g[j] |= 1 << i
+				g[i] |= 1 << j
+			}
+		}
+		g[2] |= 1 << 3
+		g[3] |= 1 << 2
+		var x caps
+		for i := range r {
+			x.set(i, bits.OnesCount32(g[i]))
+		}
+		var stats counts
+		s := search{r: r, n: r, g: &g, quota: 4*r - 10, stats: &stats}
+		if s.exact(x) || s.graphPass(&g, r, r, 4*r-9, false, &stats) {
+			t.Fatal("bad exchange boundary", r, g, x, stats)
+		}
+		t.Log("exchange", r, x.sum(prefix(r)), stats.Heights)
 	}
 }

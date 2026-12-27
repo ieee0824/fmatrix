@@ -6,8 +6,8 @@ import "math/bits"
 // Each term j loses shortage[j] from an ideal sum of r heights equal to
 // 1, then recovers one per leaf in ball[j] up to that shortage.
 type cone struct {
-	ball     [9]uint32
-	shortage [9]uint8
+	ball     [maxRed]uint32
+	shortage [maxRed]uint8
 	count    int
 	budget   int
 }
@@ -37,15 +37,15 @@ func (g *graph) cone(c uint32, r int) cone {
 
 // A cap is at most r-1: an anchor with r leaves could be the centre
 // of r targets with cost at least r+(r-1). Bit planes permit rapid
-// addition over an arbitrary subset of the at most 18 anchors.
-type caps [3]uint32
+// addition over an arbitrary subset of the at most 20 anchors.
+type caps [4]uint32
 
 func (x *caps) sum(m uint32) int {
-	return bits.OnesCount32(x[0]&m) + 2*bits.OnesCount32(x[1]&m) + 4*bits.OnesCount32(x[2]&m)
+	return bits.OnesCount32(x[0]&m) + 2*bits.OnesCount32(x[1]&m) + 4*bits.OnesCount32(x[2]&m) + 8*bits.OnesCount32(x[3]&m)
 }
 func (x *caps) set(i, n int) {
 	bit := uint32(1) << i
-	for k := range 3 {
+	for k := range x {
 		x[k] &^= bit
 		if n&(1<<k) != 0 {
 			x[k] |= bit
@@ -88,7 +88,7 @@ func (v *cone) maxHere(hi int) int {
 // each distance in one pass. For balls not containing a vertex, the
 // previous mandatory count remains a valid (possibly loose) bound.
 func (v *cone) revise(u *caps, total, quota int) (int, bool) {
-	var lower [9]int
+	var lower [maxRed]int
 	slack := v.budget
 	for j := 0; j < v.count; j++ {
 		lower[j] = min(int(v.shortage[j]), max(0, quota-total+u.sum(v.ball[j])))

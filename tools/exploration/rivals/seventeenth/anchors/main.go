@@ -9,7 +9,7 @@ import (
 // Individual h runs only exclude minimal counterexamples of that h.
 // See README.md for the separate prerequisite on the previous blue count.
 func main() {
-	red := flag.Int("red", 8, "number of red points (3..8)")
+	red := flag.Int("red", 8, "number of red points (3..9)")
 	blue := flag.Int("blue", -1, "number of blue points (default: one beyond the fan bound)")
 	surplus := flag.Int("q", 3, "edges in excess of a tree")
 	hmin := flag.Int("from", 0, "first possible number of retained blue anchors")
@@ -20,7 +20,7 @@ func main() {
 	noReduce := flag.Bool("all-leaves", false, "omit degree and colour-exchange leaf restrictions")
 	flag.Parse()
 	r, q := *red, *surplus
-	if r < 3 || r > 8 || q < 0 || q > bound-2*r+1 {
+	if r < 3 || r > maxRed || q < 0 || q > bound-2*r+1 {
 		panic("unsupported sizes")
 	}
 	budget := r - 1 + q
