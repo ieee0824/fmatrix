@@ -37,6 +37,8 @@ def negative(link, meta, case):
     link.call(3, words(case["tag"],0,0,0), error=1)
     link.call(3, words(case["tag"],0,case["methods"][0]["reps"]+1,0), error=1)
     link.call(3, words(case["tag"],0,1,1), error=1)
+    if case["family"]=="boundary":
+        link.call(3, words(case["tag"],0,3,0), error=1)
 
 
 def replay(link, meta, cases, smoke):
@@ -47,7 +49,7 @@ def replay(link, meta, cases, smoke):
         for m in case["methods"]:
             if smoke:
                 print("  checking",m["method"],flush=True)
-            link.measure(case,m,1 if smoke else m["reps"])
+            link.measure(case,m,1 if smoke and case["family"]!="boundary" else m["reps"])
             total += 1
         print("verified",case["case"],total,flush=True)
     return total

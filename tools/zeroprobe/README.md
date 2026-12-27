@@ -40,7 +40,19 @@ python3 -B tools/zeroprobe/run.py --family fast
 python3 -B tools/zeroprobe/run.py --family layout
 ~~~
 
-この版からQEMUはシリアルの起動応答を待ってから検査を始める。USB接続時にはシリアル用の端子設定を変更しない。復帰時には整列に関する制御レジスタの2ビットを入場時の値に戻す。
+この版（`12c41de9`）からQEMUはシリアルの起動応答を待ってから検査を始める。USB接続時にはシリアル用の端子設定を変更しない。復帰時には整列に関する制御レジスタの2ビットを起動時の値に戻す。
+
+出力の[再利用と切替点の試験](../../experiments/2026-12-27-zero-boundary.md)は `build/zeroprobe-boundary` に分けてある。
+
+~~~sh
+python3 -B tools/row_boundary_arm.py --check
+python3 -B tools/zeroprobe/build_probe.py --suite boundary
+python3 -B tools/zeroprobe/run.py --direct --smoke --family boundary
+python3 -B tools/zeroprobe/run.py --family boundary
+go tool objdump -s '^main.repeatBoundary$' build/zeroprobe-boundary/board.elf
+~~~
+
+`boundary` は同じ積を出力先だけ変えて呼ぶ。固定・回転に共通の反復ループは `AND $3` で面番号を決め、面間隔を掛けたオフセットを用い、同じ場所から `BLX` で計画を呼ぶ。4面を一巡できるように反復回数は4の倍数。最後に固定なら0面だけが正解で残り3面は反転値、回転なら4面全てが正解のはずである。各面に終端の印を設ける。単独の積を数える `row_boundary_arm.py` は反復の外側の処理を含まない。
 
 `--direct` でゲストに直接入る。通常の実行は元の開発用カーネルから始める。QEMUではUART、実機ではUSB CDCを使う。古いカーネルの開発用プロトコルで32 KiB以内の断片ごとにCRCを確認し、全体のCRCが一致してモデルの転送を求められなかった場合だけ実行する。QEMUは破損フレーム、登録外の要求、回数の異常、異なる復帰先、PMUの誤使用を拒否する試験も行う。
 

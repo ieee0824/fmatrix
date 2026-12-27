@@ -19,9 +19,9 @@ from armprobe import probe
 from armprobe.report import require
 
 FAMILIES = ("paint", "colex", "translate/priced/fence/routes", "categorical/cartesian/dual",
-            "layout", "fast")
-NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast")
-SUITES = {"primary":NAMES[:4], "layout":NAMES[4:6]}
+            "layout", "fast", "boundary")
+NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary")
+SUITES = {"primary":NAMES[:4], "layout":NAMES[4:6], "boundary":NAMES[6:]}
 FIXTURES = ROOT / "build/row-groups-inputs"
 OUT = ROOT / "build/zeroprobe"
 PILLM = ROOT.parent / "pi-llm"
@@ -31,7 +31,7 @@ BASE = 0x400000
 TAGS = """armprobe zeroprobe columns indexprobe groupprobe colorprobe statesprobe code16probe
 cutsprobe recutprobe compactcutprobe listcutprobe livecutprobe cartesianprobe cartesianfastprobe
 digitprobe paintprobe colexprobe translateprobe pricedprobe stepsprobe routeprobe axisprobe radixprobe
-foldprobe raggedprobe tailprobe insideprobe dualprobe pitchprobe zerofastprobe""".split()
+foldprobe raggedprobe tailprobe insideprobe dualprobe pitchprobe zerofastprobe boundaryprobe""".split()
 
 
 def suite_for(family):
@@ -76,6 +76,9 @@ def inventory(*, offline=False, suite="primary"):
                         and int(ref["full"]["work_B"]) < 4 << 20 and int(ref["full"]["allocated_B"]) == 0, case)
                 insn = int(ref["full"]["insns"])
                 reps = min(2048, (5000000+insn-1)//insn)
+                if folder=="boundary":
+                    require(m<16384,"room for plane guard")
+                    reps = (reps+3)&~3
                 methods.append(dict(method=name, id=i, reps=reps, insns=insn,
                                     left=int(ref["full"]["left_B"]), work=int(ref["full"]["work_B"]),
                                     allocated=int(ref["setup"]["allocated_B"])))

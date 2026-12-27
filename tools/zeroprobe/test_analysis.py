@@ -70,6 +70,19 @@ class ZeroAnalysis(unittest.TestCase):
                     self.assertEqual((c,m,p[:5],p[6]+q[6]),(d,w,q[:5],n+1))
                     self.assertEqual((p[5],q[5]),(0,1))
 
+    def test_rotated_planes(self):
+        cases = inventory(suite="boundary",offline=True)
+        self.assertEqual(len(cases),15)
+        for c in cases:
+            self.assertLess(c["m"]*4,65536)
+            data = {m["method"]:m for m in c["methods"]}
+            self.assertEqual(len(data),8)
+            for name,m in data.items():
+                self.assertTrue(4<=m["reps"]<=2048 and m["reps"]%4==0)
+                if name.endswith("-turn"):
+                    for k in ("left","work","allocated","reps","insns"):
+                        self.assertEqual(m[k],data[name[:-5]][k])
+
 
 if __name__ == "__main__":
     unittest.main()
