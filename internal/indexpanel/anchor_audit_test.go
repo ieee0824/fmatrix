@@ -15,7 +15,12 @@ import (
 
 func anchorRecords(t *testing.T, file string) []map[string]string {
 	t.Helper()
-	f, err := os.Open("../../results/row-order/anchor/" + file + ".csv")
+	return panelRecords(t, "anchor", file)
+}
+
+func panelRecords(t *testing.T, family, file string) []map[string]string {
+	t.Helper()
+	f, err := os.Open("../../results/row-order/" + family + "/" + file + ".csv")
 	if err != nil {
 		t.Fatal(err)
 	}

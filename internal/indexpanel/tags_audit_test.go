@@ -3,6 +3,7 @@
 package indexpanel
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
@@ -88,4 +89,102 @@ func TestTagAudit(t *testing.T) {
 		t.Fatal("coverage", states, answers)
 	}
 	t.Log(states, prototypes, "matched first masks", answers, "exact outputs")
+}
+
+func TestTagBoardInputs(t *testing.T) {
+	if os.Getenv("FMATRIX_TAG_AUDIT") != "1" {
+		t.Skip("requires local fixtures for tags")
+	}
+	plans := map[string]map[string]string{}
+	for _, r := range panelRecords(t, "tags", "plans") {
+		plans[r["case"]] = r
+	}
+	cases := panelRecords(t, "tags", "cases")
+	if len(cases) != 37 || len(plans) != len(cases) {
+		t.Fatal("coverage")
+	}
+	total, bits, flips := 0, 0, 0
+	var partner []byte
+	for _, r := range cases {
+		c := r["case"]
+		m, err := strconv.Atoi(r["m"])
+		if err != nil || m < 1 || m > 65536 {
+			t.Fatal("shape", c)
+		}
+		body, err := os.ReadFile("../../build/row-groups-inputs/" + c + ".pmm1")
+		end := 576 + 128*m
+		if err != nil || len(body) < end+16*m || fmt.Sprintf("%x", sha256.Sum256(body[64:end])) != r["inputs"] ||
+			fmt.Sprintf("%x", sha256.Sum256(body[end:end+16*m])) != r["answer"] {
+			t.Fatal("fixture", c, err)
+		}
+		a, b := make([]int8, 128*m), make([]int8, 512)
+		for i := range a {
+			a[i] = int8(body[64+i])
+		}
+		for i := range b {
+			b[i] = int8(body[end-512+i])
+		}
+		p, state, err := PackTags(a, m, 128, false)
+		rec := plans[c]
+		if err != nil || state == TagUnknown || (state == TagSolved) != (rec["hit"] == "1") ||
+			anchorDigest(t, p, rec) != rec["first"] {
+			t.Fatal("plan", c, state, err)
+		}
+		classes, err := strconv.Atoi(rec["classes"])
+		if err != nil || classes < 1 {
+			t.Fatal("classes", c)
+		}
+		bits += 128 * classes
+		if r["band"] == "boundary" {
+			if state != TagSolved || p.Groups() != 2 {
+				t.Fatal(c, state)
+			}
+			partner = body[64:end]
+		} else if r["band"] == "flip" {
+			if state != TagConflict || p.Groups() != 3 || len(partner) != end-64 {
+				t.Fatal("pair", c, state)
+			}
+			delta := 0
+			for i, x := range partner {
+				if body[64+i] != x {
+					if i >= 128*m || x != 0 || body[64+i] != 1 {
+						t.Fatal("perturbation", c, i)
+					}
+					delta++
+				}
+			}
+			if delta != 1 {
+				t.Fatal("distance", c, delta)
+			}
+			flips++
+			partner = nil
+		}
+		q, status, err := PackTags(a, m, 128, true)
+		if err != nil || state != status {
+			t.Fatal("fallback", c, status, err)
+		}
+		ref := p
+		if state != TagSolved {
+			ref, err = PackSuffixes(a, m, 128, SuffixLive)
+		}
+		if err != nil || !bytes.Equal(q.data, ref.data) {
+			t.Fatal("selection", c)
+		}
+		for _, plan := range []*BitCutPlan{p, q} {
+			dst := make([]int32, 4*m)
+			if err := plan.Mul4(dst, b, make([]uint32, plan.WorkLen4())); err != nil {
+				t.Fatal(c, err)
+			}
+			for j, x := range dst {
+				if x != int32(binary.LittleEndian.Uint32(body[end+4*j:])) {
+					t.Fatal("output", c, j)
+				}
+			}
+			total += len(dst)
+		}
+	}
+	if flips != 6 || partner != nil {
+		t.Fatal("missing flip")
+	}
+	t.Log(flips, "single-bit pairs;", bits, "prototype bits;", total, "exact outputs")
 }
