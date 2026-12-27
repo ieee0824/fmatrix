@@ -19,6 +19,9 @@ CONTROLS = ("dense","direct","lut8","lookup")
 RUNS = ("path","broom","wide","jump")
 NAMES = CONTROLS+RUNS+tuple(v+"-table" for v in RUNS)+("star","tree","short","half","long","broom-go","half-go")
 PAIRS = [(x,y) if not x.endswith("-go") else (y,x) for i,x in enumerate(NAMES) for y in NAMES[:i]]
+# Retain all 171 directions on the fixed 22 shapes. The four controls
+# do not assume that rows enumerate all masks of the same weight.
+PRIMARY = " ".join(a+"/"+b for a,b in PAIRS)
 SEED = 2026122721
 
 
@@ -136,7 +139,12 @@ if __name__=="__main__":
     ap=ArgumentParser(description=__doc__)
     ap.add_argument("--prepare",action="store_true")
     ap.add_argument("--check",action="store_true")
+    ap.add_argument("--recovery",action="store_true")
     args=ap.parse_args()
     if args.prepare:
         output(ROOT/"cases.csv",generate(),args.check)
-    print("validated",len(archive()),"colex shapes")
+    refs=archive()
+    if args.recovery:
+        import row_recovery
+        output(ROOT/"recovery.csv",row_recovery.recovery("row-colex","row-colex-pack",refs,PAIRS),args.check)
+    print("validated",len(refs),"colex shapes")

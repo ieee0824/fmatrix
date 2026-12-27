@@ -20,6 +20,7 @@ import row_coltree
 import row_recut
 import row_livecut
 import row_cartesian
+import row_colex
 import row_digits
 import row_axis
 import row_radix
@@ -30,6 +31,7 @@ import row_ragged
 import scan_common
 
 STUDIES = {
+    "colex": (row_colex, row_colex.PRIMARY),
     "ragged": (row_ragged, row_ragged.PRIMARY),
     "tail": (row_tail, row_tail.PRIMARY),
     "biaxis": (row_biaxis, row_biaxis.PRIMARY),
@@ -71,6 +73,11 @@ STUDIES = {
 def strata(key, r):
     yield "all", "all"
     yield "rows", r["m"]
+    if key == "colex":
+        yield "columns", r["k"]
+        yield "degree", r["degree"]
+        yield "targets", "arm-and-host" if int(r["m"]) <= 16384 else "host-only"
+        return
     if key == "ragged":
         yield "crop", r["suite"]
         yield "dataset", r["source"]
