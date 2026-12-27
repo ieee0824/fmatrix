@@ -152,6 +152,13 @@ func PackTrios(a []int8, m, k int, mode TrioMode) (*TrioPlan, error) {
 	var s trioSet
 	var c coindex.TripleCosts
 	s.costs(src.rows, stride, mode, &c)
+	return s.emitTrios(src, mode, &c)
+}
+
+// emitTrios is shared by observers with different counting strategies.
+// The dictionary and the row codes always follow the original input.
+func (s *trioSet) emitTrios(src *BinaryLUT, mode TrioMode, c *coindex.TripleCosts) (*TrioPlan, error) {
+	m, k, stride := src.m, src.k, src.k/8
 	obj := coindex.Operations
 	if mode == TrioSpace {
 		obj = coindex.Storage
@@ -159,7 +166,7 @@ func PackTrios(a []int8, m, k int, mode TrioMode) (*TrioPlan, error) {
 	if mode == TrioPair || mode == TrioThird {
 		obj = coindex.Lookups
 	}
-	part, ok := coindex.SolveTriples(&c, stride, trioLimit(mode), m, obj)
+	part, ok := coindex.SolveTriples(c, stride, trioLimit(mode), m, obj)
 	if !ok {
 		return nil, ErrShape
 	}
@@ -168,7 +175,7 @@ func PackTrios(a []int8, m, k int, mode TrioMode) (*TrioPlan, error) {
 	header := stripHeader + 4*n
 	end, large := header, 0
 	for i, g := range part.Parts[:n] {
-		q[i] = partWords(&c, g)
+		q[i] = partWords(c, g)
 		end += q[i] * int(g.Size)
 		large = max(large, int(g.Size))
 	}
