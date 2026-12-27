@@ -36,6 +36,12 @@ CENSUS_BANDS = ("paint","strips","wide","cross","toggle-small","toggle-wide")
 
 
 def bands(family, case, m):
+    if family=="suffixes":
+        for prefix,group in (("corpus-","public"),("trap-prefix-","trap"),("trap-reverse-","reverse"),
+                             ("suffixes-local-","local"),("suffixes-plane-","plane")):
+            if case.startswith(prefix):
+                return group
+        raise ValueError("unknown suffix case")
     if family=="bases":
         if case.startswith(("tr-paint-","strips-","twins-")):
             return "prior"
@@ -235,6 +241,8 @@ def setup_bands(rows,count,family="stage23"):
         buckets = CENSUS_BANDS if family=="census" else ("fixed","front","patch","spread")
         if family=="pairtrap":
             buckets = ("public","wide","other","trap","reverse")
+        if family=="suffixes":
+            buckets = ("public","trap","reverse","local","plane")
         for group in ("all",*buckets):
             sample = [keyed[c,a,b] for c in all_cases if group=="all" or bands(family,c,0)==group
                       or group=="public" and c.startswith("corpus-")]
@@ -261,7 +269,7 @@ def main(family, check):
     result = compare(family,times,pairs,count)
     if family=="boundary":
         result.update(boundary(times,pairs,count))
-    if family in ("stage23","census","pairtrap"):
+    if family in ("stage23","census","pairtrap","suffixes"):
         result["setup_bands"] = setup_bands(read(folder/"setup_pairs.csv"),count,family)
     for name,rows in result.items():
         output(folder/(name+".csv"),rows,check)
@@ -270,7 +278,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)

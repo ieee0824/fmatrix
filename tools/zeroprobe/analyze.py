@@ -13,6 +13,8 @@ from schedule import BASE, HEADER, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 FOCUS = {
+    "suffixes": ("edge1/edge8 live/edge1 live/long live/active3 live/gain live/guard "
+                 "live/rot8 live/fast4 live/direct-or-csr edge8/active3"),
     "bases": ("apart/fast-pair offset/apart lane256/apart lanefit/lane256 lanefit/offset "
               "lanefit/fast-pair offset/fast-pair lanefit/join offset/join lanefit/direct-or-csr"),
     "pairtrap": ("guard/gain guard/graph graph/gain guard/active3 gain/active3 guard/direct-or-csr "
@@ -269,7 +271,7 @@ def checks(family,cases,series,values):
                     ratios.append(fold(paired(values,c["case"],a,b)["speed"]))
         require(len(ratios)==126,"negative controls")
     p95 = percentile95(ratios) if ratios else None
-    if family in ("stage23","census","pairtrap"):
+    if family in ("stage23","census","pairtrap","suffixes"):
         clock.update(setup_audit(values))
     flags = max(clock["bad"],clock.get("setup_bad",0))
     return dict(clock, control_n=len(ratios),control_p95=fmt(p95),
@@ -355,7 +357,7 @@ def run(family, check):
     report = analyze(cases,runs,eligible)
     for name,rows in zip(("clock","timings","paired","summary"),(clocks,*report)):
         output(folder/(name+".csv"),rows,check)
-    if family in ("stage23","census","pairtrap"):
+    if family in ("stage23","census","pairtrap","suffixes"):
         output(folder/"setup_pairs.csv",setup_pairs(cases,runs,eligible,family),check)
     require(eligible, "additional pair required, all results withheld")
 
