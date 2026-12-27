@@ -66,6 +66,14 @@ pz16one:
 pz16done:
 	RET
 
+TEXT ·paintZero12ARM(SB),NOSPLIT,$4-32
+	MOVW dst+0(FP),R0
+	MOVW rows+4(FP),R1
+	MOVW w+8(FP),R2
+	MOVW m+12(FP),R3
+	MOVW left+16(FP),R12
+	MOVW right+20(FP),R14
+
 // Ordinary indices address w[i] and w[left+j]. Only a colored
 // selector needs the neighbor list, so an empty lookup is safe.
 // On entry i is the left discovery number, j=right+neighbor.
@@ -74,13 +82,6 @@ pz16done:
 	MUL R6,R4,R8; SUB R14,R5; ADD R8,R7; ADD R5,R7; \
 	ADD R12,R4; ADD R14,R4; MOVBU (R7),R5
 
-TEXT ·paintZero12ARM(SB),NOSPLIT,$4-32
-	MOVW dst+0(FP),R0
-	MOVW rows+4(FP),R1
-	MOVW w+8(FP),R2
-	MOVW m+12(FP),R3
-	MOVW left+16(FP),R12
-	MOVW right+20(FP),R14
 pz12first:
 	// First code: b0 and the low nibble of b1. Keep b1 for the
 	// second row; an odd final row has only these two bytes.
