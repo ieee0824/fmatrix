@@ -20,7 +20,17 @@
 
 n≥2r とし、n 点の全ての r 点集合を求める。1個の種 R を自由に選べる。D<r では R と交わらない目標に到達できない。D≥2r−1 なら n−1 本が最小。連結でなければ各連結成分にある選択点の個数が不変である。上限には星の中心を含む R を使う。中心を残すなら移動先ごとに高々2手、残さないなら最後の1回が1手となる。[星の半径と直径](https://arxiv.org/pdf/2611.11191#page=9)も参照。
 
-この間を L=2r−D で指定する。全目標が外点の場合には少なくとも L 個を直接移せなければならない。以下では C(x,y) を二項係数と書く。
+**最少の n−1 本でどこまで短くできるかも全ての n,r で決まる。** $m=n-r,\ 1\le r\le m$ と書く。連結な n−1 辺のグラフは木であり、木の形と初期集合を一緒に選べば、必要な最大手数の最小値は
+
+$$
+ D_{\rm tree}=\min\left(2r-1,\ r+\left\lfloor\frac{m-1}{2}\right\rfloor\right).
+$$
+
+初期の中心1点に、初期の点から外点へ延びる長さ2の腕を $r-1$ 本、外点だけの葉を $m-r+1$ 枚付ける。これが[上限の構成](../tools/exploration/rivals/seventeenth/modes/WOOD.md)である。例えば22列から11列ずつ取る705,432通りの和は、21種類の差で最長16手にできる。全ての初期点を外点へ変える目標はこの木で11手にしかならず、最悪の目標には初期の点も含まれる。
+
+下界は[森で隣り合う目標数を組にする証明](../tools/exploration/rivals/seventeenth/forestcheck/SHARP.md)と[遠い目標を巡回順から作る証明](../tools/exploration/rivals/seventeenth/build/WOOD.md)を別に検討した。森の一つの部分に何点入るか変動するときも、[個々の目標数と区間に対する最小値](../tools/exploration/rivals/seventeenth/one/WOOD.md)が求められる。[38列までの動的計画法と小さい全ラベル木の検算](../tools/exploration/rivals/seventeenth/forestcheck/README.md)では、これらの目標数の違いを区別した。ここでの深さは最悪の1項に必要な依存関係の長さである。全表の作成時間には並べ方と書き出しも関わる。
+
+以下では D<2r−1 の範囲を L=2r−D で指定する。全目標が外点の場合には少なくとも L 個を直接移せなければならない。以下では C(x,y) を二項係数と書く。
 
 | 条件 | 必要な列差の本数の下限 | その本数で足りる範囲 |
 |---|---:|---|
@@ -185,6 +195,18 @@ L=2、r≥3 に絞るとさらに分かる。星より1手短い D=2r−2 で使
 木の閾値については、片側の初期点数と目標点数の差の絶対値を辺ごとに足す既知の式から、枝を合併していく二通りの帰納法を照合した。**最も遠い目標が初期の点を一部含む場合がある**。初期と交わらない目標だけを考えると、閾値の直上でも見逃しがある。[木での反例](../tools/exploration/rivals/sixteenth/graph/THRESHOLD.md)と[先行研究の位置付け](../tools/exploration/rivals/sixteenth/graph/RELATED.md)を参照。
 
 別に[森を統合する動的計画法](../tools/exploration/rivals/sixteenth/one/README.md)で、n=3r−1、r=2,…,26 を検査した。同じ大きさと初期点数を持つ森で全ての目標数に対して費用が下回るものがあれば、それで置き換える。個々の木を列挙する必要はない。[枝刈りを使わない小さい森の照合](../tools/exploration/rivals/sixteenth/one/lemmas.log)では8点で35,589通りの異なる状態を調べた。星と同じ値を取る木は複数存在する。
+
+### 余分な辺を何本まで減らせるか
+
+ここで全辺数を $m+e$ と書く。$D\le2r-2$ のときに常に $m\le2e$ かは残る問題である。木では上の式から $m\le 2r-2=2e$。木以外では、[青の間の辺を制限した場合](../tools/exploration/rivals/seventeenth/one/GAP.md)や[根に隣接する点の条件](../tools/exploration/rivals/seventeenth/graph/GAP.md)を調べた。
+
+独立閉路数 $q=e-r+1\ge1$ を固定し、この予想に反例があると仮定する。[付属する木と閉路部分の評価、12〜13節](../tools/exploration/rivals/seventeenth/graph/CORE.md)によると、同じ $q$ のまま
+
+$$
+ 2\le r<138\max(1,q-1)+52,\qquad m=2r+2q-1
+$$
+
+を満たす反例に絞れる。全ての反例の頂点数をこの式で抑えたわけではなく、小さい反例が少なくとも一つ存在するという条件である。[別の縮約と核の青数の上界](../tools/exploration/rivals/seventeenth/one/CORE.md)は全反例の中での最小性を使う。その条件を固定 $q$ の探索にそのまま重ねることはできない。
 
 ## 全目標を作らずに最大手数を検算する
 
