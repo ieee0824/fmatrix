@@ -58,6 +58,7 @@ import row_holes
 import row_verified
 import row_coltree
 import row_recut
+import row_livecut
 import row_compactcut
 import row_blockfix
 import row_suffix
@@ -142,6 +143,7 @@ TIMED_SEEDS = SEEDS | {"row-order": 214748366001, "row-shared": 214748366401, "r
                        "row-holes": 214748398001, "row-holes-pack": 214748398401,
                        "row-verified": 214748398801, "row-verified-pack": 214748399201,
                        "row-compactcut-pack": 214748411801, "row-listcut-pack": 214748412201,
+                       "row-livecut": 214748412601, "row-livecut-pack": 214748413001,
                        "row-recut": 214748411001, "row-recut-pack": 214748411401,
                        "row-coltree": 214748410001, "row-coltree-pack": 214748410401,
                        "row-blockfix": 214748409201, "row-blockfix-pack": 214748409601,
@@ -182,6 +184,7 @@ ROW_CUSTOM = {**HOLDOUT, "row-grid": row_grid, "row-aligned": row_aligned, "row-
               "row-holes": row_holes, "row-holes-pack": row_holes.Pack(),
               "row-verified": row_verified, "row-verified-pack": row_verified.Pack(),
               "row-compactcut-pack": row_compactcut.Pack(), "row-listcut-pack": row_compactcut.ListPack(),
+              "row-livecut": row_livecut, "row-livecut-pack": row_livecut.Pack(),
               "row-recut": row_recut, "row-recut-pack": row_recut.Pack(),
               "row-coltree": row_coltree, "row-coltree-pack": row_coltree.Pack(),
               "row-blockfix": row_blockfix, "row-blockfix-pack": row_blockfix.Pack(),
@@ -221,6 +224,7 @@ ROW_COHORT = {**dict.fromkeys(HOLDOUT, "all15"), "row-quartet": "all15",
               "row-holes": "all21", "row-holes-pack": "all21",
               "row-verified": "all35", "row-verified-pack": "all35",
               "row-compactcut-pack": "all12", "row-listcut-pack": "all18",
+              "row-livecut": "all24", "row-livecut-pack": "all24",
               "row-recut": "all16", "row-recut-pack": "all16",
               "row-coltree": "all16", "row-coltree-pack": "all16",
               "row-blockfix": "all14", "row-blockfix-pack": "all14",
@@ -315,6 +319,8 @@ def comparisons(mode, native=True):
 
 
 def archive(mode, write=False):
+    if mode in ("row-livecut", "row-livecut-pack"):
+        return row_livecut.archive(write)
     if mode in ("row-recut", "row-recut-pack", "row-compactcut-pack", "row-listcut-pack"):
         return row_recut.archive(write)
     if mode in ("row-coltree", "row-coltree-pack"):
@@ -550,6 +556,8 @@ def validate(job, rows, r, plans=None, mode="contest"):
             cap = row_verified.cap(row["method"], r)
         if mode in ("row-compactcut-pack", "row-listcut-pack"):
             cap = row_compactcut.cap(row["method"], r)
+        if mode == "row-livecut-pack":
+            cap = row_livecut.cap(row["method"], r)
         if mode == "row-recut-pack":
             cap = row_recut.cap(row["method"], r)
         if mode == "row-coltree-pack":

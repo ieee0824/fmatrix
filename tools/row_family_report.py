@@ -18,9 +18,11 @@ import row_suffix
 import row_blockfix
 import row_coltree
 import row_recut
+import row_livecut
 import scan_common
 
 STUDIES = {
+    "livecut": (row_livecut, " ".join(row_livecut.PRIMARY)),
     "recut": (row_recut, row_recut.PRIMARY),
     "coltree": (row_coltree, row_coltree.PRIMARY),
     "blockfix": (row_blockfix, row_blockfix.PRIMARY),
@@ -53,7 +55,11 @@ STUDIES = {
 def strata(key, r):
     yield "all", "all"
     yield "rows", r["m"]
-    if key == "recut":
+    if key in ("recut", "livecut"):
+        if key == "livecut":
+            for name in row_livecut.ORIGINAL:
+                route = "fallback" if int(r[name+"_rules"]) < 0 else ("shared" if int(r["live-"+name+"_shared"]) else "two")
+                yield name+"-route", r["group"]+"-"+route
         yield "source", r["group"]
         yield "style", r["suite"].split("-")[0]
         if r["group"] == "public":
