@@ -120,9 +120,6 @@ func (u *dualSearch) try(best axisChoice, s raggedShape, unit int) axisChoice {
 // unit=9 incorporates the external tables. unit=1 counts only the
 // predictor lengths, since all table space is borrowed from the output.
 func (u *dualSearch) solve(limit, unit int) (axisChoice, bool) {
-	if u.dualReject(limit, unit) {
-		return axisChoice{score: limit}, true
-	}
 	var best axisChoice
 	if unit == 1 {
 		best = u.leftRows(limit)
@@ -217,8 +214,8 @@ func (u *dualSearch) encode(c axisChoice, unit int, mode AxisMode) []byte {
 	return data
 }
 
-func packDual(x []int8, m, k int, mode AxisMode, unit int) (*RaggedPlan, error) {
-	if m < 1 || m > 65535 || k < 1 || k > 128 || len(x) != m*k || mode < AxisMin || mode > AxisMinGo {
+func packDual(x []int8, m, k int, mode AxisMode, unit int, single bool, guard DualGuard) (*RaggedPlan, error) {
+	if guard > GuardBoth || m < 1 || m > 65535 || k < 1 || k > 128 || len(x) != m*k || mode < AxisMin || mode > AxisMinGo {
 		return nil, ErrShape
 	}
 	price := 3
@@ -236,7 +233,20 @@ func packDual(x []int8, m, k int, mode AxisMode, unit int) (*RaggedPlan, error) 
 	p := &RaggedPlan{m: m, k: k}
 	if m >= 3 && limit > 0 {
 		u := dualSearch{raggedBuilder: newRagged(b), x: x}
-		if c, old := u.solve(limit, unit); c.q != 0 {
+		var c axisChoice
+		old := single
+		if u.reject(limit, unit, guard) {
+			c = axisChoice{score: limit}
+		} else if single {
+			if unit == 1 {
+				c = u.leftRows(limit)
+			} else {
+				c = u.solveAll(limit, true)
+			}
+		} else {
+			c, old = u.solve(limit, unit)
+		}
+		if c.q != 0 {
 			if old {
 				c.score += (9 - unit) * (c.q + (m+c.q-1)/c.q)
 				p.data = u.encodeRagged(x, c, mode)
@@ -257,13 +267,13 @@ func packDual(x []int8, m, k int, mode AxisMode, unit int) (*RaggedPlan, error) 
 // PackDual minimizes signed-list bytes plus scratch for all widths,
 // or that cost plus eight bytes per unit repair in AxisWork.
 func PackDual(x []int8, m, k int, mode AxisMode) (*RaggedPlan, error) {
-	return packDual(x, m, k, mode, 9)
+	return packDual(x, m, k, mode, 9, false, GuardBoth)
 }
 
 // PackDualInside uses the same predictor model, charging zero for
 // scratch when the tables can occupy the output.
 func PackDualInside(x []int8, m, k int, mode AxisMode) (*InsidePlan, error) {
-	z, e := packDual(x, m, k, mode, 1)
+	z, e := packDual(x, m, k, mode, 1, false, GuardBoth)
 	if e != nil {
 		return nil, e
 	}
