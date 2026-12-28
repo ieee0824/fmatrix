@@ -8,6 +8,8 @@ from build_probe import require
 REPETITIONS = (1,2,4,8,16,32,64,128)
 # Includes re-encoding raw rows from a frozen recipe. Recipe selection is
 # a separate host task and does not appear in these board-only totals.
+RIBBON_TOTALS = ("cross/together","expand/cross","greedy/cross","greedy/sized","cross/sized",
+                 "expand/sized","cross/early","cross/index","cross/word4","cross/word-rot","cross/choose")
 SPROUT_TOTALS = ("block/jump","sized/block","twice/block","sweep/block","sized/early","sized/index",
                  "sized/word4","sized/word-rot","sized/choose","sized/tile-jump","block/early",
                  "block/choose","block/word-rot")

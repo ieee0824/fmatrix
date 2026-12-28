@@ -51,6 +51,18 @@ def shape(name,items):
     return sprout.shape(name,items[:4])
 
 
+def arena(name,items):
+    # On the ARM probe the bump allocator rounds each object to 8 bytes.
+    # Include both plans and the first stream even after repacking it.
+    align = lambda n:(n+7)&~7
+    n = sprout.arena("sized",items[:4])+32
+    if name=="plain":
+        return n
+    m = int(items[1]["m"])
+    return (n+align(int(items[1]["hint"]))+align(4*(m+1))+8*(m+1)
+            +align(int(items[4][name]["left_B"])))
+
+
 def save_plans(jobs,check):
     output(ROOT/"cases.csv",[v[1] for v in jobs.values()],check)
     output(ROOT/"plans.csv",[x for v in jobs.values() for x in v[4].values()],check)
@@ -70,6 +82,8 @@ def verify(jobs,counts):
                 require(int(x["dst_read_B"])==0,"destination read")
                 if phase=="setup":
                     require(int(x["allocated_B"])>=left and not int(x["dst_write_B"]),"setup data")
+                    if name in SCANS:
+                        require(int(x["allocated_B"])==arena(name,items),"scan allocation")
                     continue
                 require(int(x["allocated_B"])==0 and int(x["dst_write_B"])==16*m,"destination")
                 if name not in SCANS:
