@@ -174,16 +174,20 @@ func Pack(a []int8, m, k int, o Options) (*Plan, error) {
 		(o.TableBytes != 2048 && o.TableBytes != 4096) {
 		return nil, ErrShape
 	}
-	for _, x := range a {
-		if x < -1 || x > 1 {
-			return nil, ErrValue
-		}
-	}
 	directTail := o.Strategy == Vector
 	if o.Strategy == Auto {
 		o.Strategy = Fixed
 		if nativeVector {
 			o.Strategy = Vector
+		}
+	}
+	// Full vector tiles and both tail readers validate every digit while
+	// packing. Search strategies require valid input *before* scoring it.
+	if o.Strategy != Vector {
+		for _, x := range a {
+			if x < -1 || x > 1 {
+				return nil, ErrValue
+			}
 		}
 	}
 	nr := (m-1)/o.Rows + 1
@@ -214,11 +218,18 @@ func Pack(a []int8, m, k int, o Options) (*Plan, error) {
 			}
 			t, err := packTail(x, h, w, o.TableBytes)
 			if err != nil {
+				// h, w, input length and the table budget were checked above.
+				if err == trittail.ErrShape {
+					return nil, ErrValue
+				}
 				return nil, err
 			}
 			b = block{plan: t, method: "tail"}
 		case o.Strategy == Vector:
 			t, err := tritvector.Pack(x, h, o.TableBytes)
+			if err == tritvector.ErrTrit {
+				return nil, ErrValue
+			}
 			if err != nil {
 				return nil, err
 			}
