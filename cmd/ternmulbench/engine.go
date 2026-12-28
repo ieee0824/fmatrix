@@ -39,6 +39,10 @@ func must(err error) {
 // still measures the effect of constructing the same plan a second time.
 func scheduledEngine(x *input, name string, earlier map[string]*engine) *engine {
 	switch name {
+	case "copycover":
+		v := *earlier["cover"]
+		v.name = name
+		return &v
 	case "look", "shift", "samelook", "look10", "look30", "look40", "sh10", "sh30", "sh40", "same30":
 		return radixEngine(x, name, earlier)
 	case "nine18", "nine36", "same9", "b16", "b48", "same48", "s10", "s30", "f10", "f40", "o30", "o40":
@@ -66,6 +70,13 @@ func build(x *input, name string) *engine {
 	c := make([]int32, m*n)
 	e.c = c
 	switch name {
+	case "cover":
+		var p *tritcarry.CoverPlan
+		e.pack = func() { p = checked(tritcarry.PackCover(x.a, m, k)) }
+		e.pack()
+		w := make([]int8, p.WorkLen(n))
+		e.left, e.scratch = int64(p.Bytes()), int64(len(w))
+		e.run = func(i int) { must(p.Mul(c, x.right(i), n, w)) }
 	case "auto", "alias", "direct", "added", "four", "fixed", "pooled":
 		opts := ternary.Options{}
 		if name == "direct" {

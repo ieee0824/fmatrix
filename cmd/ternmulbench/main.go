@@ -20,6 +20,17 @@ import (
 
 func methods(s shape, blas bool) []string {
 	switch s.band {
+	case "cover":
+		v := []string{"auto", "alias", "nine18", "nine36", "cover", "copycover", "s10", "s30", "o30", "b16", "b48", "row8", "dense"}
+		if s.n == 2 {
+			return append(v, "tile8")
+		}
+		if s.k == 128 {
+			return append(v, "pinned", "balanced")
+		}
+		return append(v, "vec8")
+	case "cover4":
+		return []string{"auto", "alias", "nine18", "cover", "copycover", "pair", "base4", "six", "over6", "dense", "tile8"}
 	case "nine":
 		v := []string{"auto", "alias", "nine18", "nine36", "same9", "b16", "b48", "s10", "s30", "look30", "sh30", "carry", "row8", "dense"}
 		if s.k == 128 {
@@ -145,7 +156,7 @@ func methods(s shape, blas bool) []string {
 }
 
 func main() {
-	set := flag.String("set", "pilot", "check, pilot, lanes, tails, streaming, duets, spans, edge3, carry, carrylong, wing, wingtail, strips, stripedge, sum2, radix, radwide, nine, nine4, burst, positions, fold or confirm")
+	set := flag.String("set", "pilot", "check, pilot, lanes, tails, streaming, duets, spans, edge3, carry, carrylong, wing, wingtail, strips, stripedge, sum2, radix, radwide, nine, nine4, cover, cover4, burst, positions, fold or confirm")
 	phase := flag.String("phase", "verify", "verify, mul or pack")
 	series := flag.Uint64("series", 1, "order series number")
 	pairs := flag.Int("pairs", 4, "shuffled then reversed pairs per case")
@@ -161,6 +172,9 @@ func main() {
 	stop := single.Start()
 	defer stop()
 	seed := uint64(2026122807)
+	if *set == "cover" || *set == "cover4" {
+		seed = 2026122909
+	}
 	if *set == "confirm" {
 		seed = 2026122857
 	}
