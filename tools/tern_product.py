@@ -1,0 +1,167 @@
+"""Audit changing-right single-thread products. Preserve every observation."""
+import argparse
+import csv
+import gzip
+import io
+import math
+from datetime import datetime
+from pathlib import Path
+from statistics import median
+
+from single import collect, probes
+
+
+ROOT = Path(__file__).resolve().parents[1] / "results/row-order/ternary"
+# Name maps to (number of shapes, seed, [(phase, series count, pairs)]).
+SCHEDULES = {
+    "pilot": (66, 2026122807, [("mul", 2, 4), ("pack", 1, 3)]),
+}
+CLOCKS = ("wall_ns", "thread_ns", "cpu_ns")
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def save(path, items, check):
+    dst = io.StringIO()
+    w = csv.DictWriter(dst, fieldnames=list(items[0]), lineterminator="\n")
+    w.writeheader()
+    w.writerows(items)
+    data = dst.getvalue().encode()
+    if check:
+        require(path.read_bytes() == data, "stale " + str(path))
+    else:
+        path.write_bytes(data)
+
+
+def flag(r, ref):
+    wall = int(r["wall_ns"])
+    return ((not .95 <= int(r["thread_ns"]) / wall <= 1.05),
+            (not .95 <= int(r["cpu_ns"]) / wall <= 1.05),
+            max(probes(r)) > 1.10 * ref)
+
+
+def elapsed(r, clock):
+    return int(r[clock]) / (int(r["reps"]) * int(r["per_rep"]))
+
+
+def paired(group, count, name, ref, clock, clean):
+    # Pair samples with the same direction *and* the reversed pass.
+    # Drop the entire quartet if any of the four bracketing tests fail.
+    ratios = []
+    for i in range(count):
+        w = [group[i, side][m] for side in (0, 1) for m in (name, ref)]
+        if clean and any(s["flag"] for s in w):
+            continue
+        a, b, c, d = (elapsed(s, clock) for s in w)
+        ratios.append(math.sqrt((b / a) * (d / c)))
+    return ratios
+
+
+def shape_methods(suite, m, k, n):
+    if suite == "pilot":
+        names = {"auto", "dense", "vec2", "blas"}
+        names.update(("vec4", "vec8") if n == 1 else ("tile4", "tile8"))
+        if n == 1 and k == 128:
+            names.add("pinned")
+        if n < 4:
+            names.add("four")
+        if k % 128:
+            names.add("direct")
+        return names
+    raise ValueError("suite")
+
+
+def audit(rows, suite, phase, series, pairs):
+    count, seed, _ = SCHEDULES[suite]
+    groups = collect(rows)
+    require(len(groups) == count and len({k[0] for k in groups}) == count, "case count")
+    controls = sorted(x for r in rows for x in probes(r))
+    ref = controls[len(controls) // 5]
+    stamps = []
+    for r in rows:
+        require(int(r["series"]) == series and r["phase"] == phase, "phase or series")
+        require(int(r["seed"]) == seed and int(r["per_rep"]) == (4 if phase == "mul" else 1), "seed or work")
+        require(all(int(r[x]) > 0 for x in CLOCKS), "missing clock")
+        require(len(bytes.fromhex(r["sha256"])) == 32, "digest")
+        r["flags"] = flag(r, ref)
+        r["flag"] = any(r["flags"])
+        stamps.append(datetime.fromisoformat(r["start"].replace("Z", "+00:00")))
+    require(all(x < y for x, y in zip(stamps, stamps[1:])), "clock order")
+    meta = {}
+    times, comparisons = [], []
+    for key, group in sorted(groups.items()):
+        case = key[0]
+        first = group[0, 0]
+        base = first["auto"]
+        m, k, n = (int(base[h]) for h in ("m", "k", "n"))
+        require(case == f"{base['band']}-{m}x{k}x{n}", "shape")
+        require(set(first) == shape_methods(suite, m, k, n), "method set " + case)
+        require(len(group) == 2 * pairs, "pair count")
+        require(0 < int(base["left_B"]) <= m * ((k+3)//4), "payload cap")
+        for method, info in sorted(first.items()):
+            items = [g[method] for g in group.values()]
+            for r in items:
+                require(all(r[h] == base[h] for h in ("sha256", "band", "m", "k", "n")), "input changed")
+                require(all(r[h] == info[h] for h in ("left_B", "work_B", "probe_reps")), "allocation or control changed")
+                require(int(r["left_B"]) > 0 and int(r["work_B"]) >= 0, "invalid bytes")
+            meta[case, method] = (info["sha256"], info["left_B"], info["work_B"])
+            row = dict(case=case, phase=phase, series=series, method=method,
+                       left_B=info["left_B"], work_B=info["work_B"], samples=len(items),
+                       flags=sum(r["flag"] for r in items))
+            for clock in CLOCKS:
+                row[clock] = "%.4f" % median(elapsed(s, clock) for s in items)
+            times.append(row)
+        for reference in sorted(set(first) - {"auto"}):
+            row = dict(case=case, phase=phase, series=series, candidate="auto", reference=reference)
+            for clock in CLOCKS:
+                all_ratios = paired(group, pairs, "auto", reference, clock, False)
+                good = paired(group, pairs, "auto", reference, clock, True)
+                row["clean_pairs"] = len(good)
+                row[clock[:-3]] = "%.6f" % median(all_ratios)
+                row[clock[:-3]+"_clean"] = "%.6f" % median(good) if good else ""
+            comparisons.append(row)
+    summary = dict(phase=phase, series=series, cases=count, intervals=len(rows),
+                   probe_p20_ns="%.4f" % ref, flagged=sum(r["flag"] for r in rows),
+                   thread=sum(r["flags"][0] for r in rows), process=sum(r["flags"][1] for r in rows),
+                   probe=sum(r["flags"][2] for r in rows))
+    return summary, meta, times, comparisons, stamps[0], stamps[-1]
+
+
+def report(suite, check=False, root=ROOT):
+    folder = root / suite
+    times, comparisons, controls, spans = [], [], [], []
+    anchor = None
+    expected = set()
+    for phase, runs, pairs in SCHEDULES[suite][2]:
+        for i in range(1, runs+1):
+            src = folder / f"{phase}{i}.csv.gz"
+            expected.add(src)
+            with gzip.open(src, "rt") as f:
+                rows = list(csv.DictReader(f))
+            a, meta, t, c, begin, end = audit(rows, suite, phase, i, pairs)
+            if anchor is None:
+                anchor = meta
+            require(anchor == meta, "series inputs, plan bytes or scratch changed")
+            require(all(end < lo or begin > hi for lo, hi in spans), "series overlap")
+            spans.append((begin, end))
+            controls.append(a)
+            times.extend(t)
+            comparisons.extend(c)
+    require(set(folder.glob("*.csv.gz")) == expected, "unexpected logs")
+    save(folder/"audit.csv", controls, check)
+    save(folder/"times.csv", times, check)
+    save(folder/"comparisons.csv", comparisons, check)
+    print(suite, sum(a["intervals"] for a in controls), "intervals",
+          sum(a["flagged"] for a in controls), "flagged",
+          len(comparisons), "comparisons")
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("suite", choices=SCHEDULES)
+    cli.add_argument("--check", action="store_true")
+    args = cli.parse_args()
+    report(args.suite, args.check)
