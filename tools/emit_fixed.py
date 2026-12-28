@@ -85,48 +85,53 @@ def cases():
     roster = records(SAVED/"cases.csv")
     require(len(roster)==len(extra)==42,"fixture roster")
     for rec,er in zip(roster,extra,strict=True):
-        name,m = rec["case"],int(rec["m"])
-        raw = (RAW/(name+".pmm1")).read_bytes()
-        end = 64+128*m
-        at = end+512+((16*m+31)&~31)
-        book = raw[at:at+4*272]
-        right = raw[end:end+512]
-        answer = raw[end+512:end+512+16*m]
-        require(m>0 and rec["k"]=="128" and len(book)==4*272 and
-                sha256(raw[64:end+512]).hexdigest()==rec["inputs"] and
-                sha256(answer).hexdigest()==rec["answer"] and
-                sha256(book).hexdigest()==rec["recipe_sha"],name+" digest")
-        before,after,n = unpack_from("<IIH",book)
-        d = book[544]
-        require((before,after,n)==tuple(int(rec[k]) for k in ("hint","after","extra"))
-                and d<=127 and not book[545] and n<=256 and (not n or d==127)
-                and er["case"]==name and int(er["base"])==d and int(er["count"])==n
-                and er["hex"]==book[10:10+2*n].hex(),name+" recipe")
-        origin = int.from_bytes(book[546:562],"little")
-        planes = [0]
-        all_rows = (1<<m)-1
-        for j in range(128):
-            v = int(raw[64+j:end:128].translate(BIN)[::-1],2)
-            planes.append(v ^ (all_rows if origin>>j&1 else 0))
-        base = tuple((x+1,y+1) for x,y in iter_unpack("BB",book[562:562+2*d]))
-        for x,y in base:
-            require(1<=x<y<len(planes),name+" invalid center")
-            hit = planes[x]&planes[y]
-            planes[x] ^= hit
-            planes[y] ^= hit
-            planes.append(hit)
-        planes.extend([0]*(256-len(planes)))
-        rows = [bytearray() for _ in range(m)]
-        for v,mask in enumerate(planes):
-            for i in members(mask):
-                rows[i].append(v)
-        require(sum(map(len,rows))==before,name+" old term count")
-        edges = tuple((x+1,y+1) for x,y in iter_unpack("BB",book[10:10+2*n]))
-        _,full_hits = assignment(planes,edges)
-        require(before-sum(v.bit_count() for v in full_hits)==after,name+" full term count")
-        band = rec["band"]
-        band = "pieces" if band.startswith("piece") else band if band in ("public","columns") else "held"
-        yield Case(name,band,m,d,tuple(map(bytes,rows)),edges,tuple(planes),base,origin,right,answer)
+        raw = (RAW/(rec["case"]+".pmm1")).read_bytes()
+        yield read_case(rec,er,raw)
+
+
+def read_case(rec,er,raw):
+    """Independently reproduce a single signed center from its input and recipe."""
+    name,m = rec["case"],int(rec["m"])
+    end = 64+128*m
+    at = end+512+((16*m+31)&~31)
+    book = raw[at:at+4*272]
+    right = raw[end:end+512]
+    answer = raw[end+512:end+512+16*m]
+    require(m>0 and rec["k"]=="128" and len(book)==4*272 and
+            sha256(raw[64:end+512]).hexdigest()==rec["inputs"] and
+            sha256(answer).hexdigest()==rec["answer"] and
+            sha256(book).hexdigest()==rec["recipe_sha"],name+" digest")
+    before,after,n = unpack_from("<IIH",book)
+    d = book[544]
+    require((before,after,n)==tuple(int(rec[k]) for k in ("hint","after","extra"))
+            and d<=127 and not book[545] and n<=256 and (not n or d==127)
+            and er["case"]==name and int(er["base"])==d and int(er["count"])==n
+            and er["hex"]==book[10:10+2*n].hex(),name+" recipe")
+    origin = int.from_bytes(book[546:562],"little")
+    planes = [0]
+    all_rows = (1<<m)-1
+    for j in range(128):
+        v = int(raw[64+j:end:128].translate(BIN)[::-1],2)
+        planes.append(v ^ (all_rows if origin>>j&1 else 0))
+    base = tuple((x+1,y+1) for x,y in iter_unpack("BB",book[562:562+2*d]))
+    for x,y in base:
+        require(1<=x<y<len(planes),name+" invalid center")
+        hit = planes[x]&planes[y]
+        planes[x] ^= hit
+        planes[y] ^= hit
+        planes.append(hit)
+    planes.extend([0]*(256-len(planes)))
+    rows = [bytearray() for _ in range(m)]
+    for v,mask in enumerate(planes):
+        for i in members(mask):
+            rows[i].append(v)
+    require(sum(map(len,rows))==before,name+" old term count")
+    edges = tuple((x+1,y+1) for x,y in iter_unpack("BB",book[10:10+2*n]))
+    _,full_hits = assignment(planes,edges)
+    require(before-sum(v.bit_count() for v in full_hits)==after,name+" full term count")
+    band = rec["band"]
+    band = "pieces" if band.startswith("piece") else band if band in ("public","columns") else "held"
+    return Case(name,band,m,d,tuple(map(bytes,rows)),edges,tuple(planes),base,origin,right,answer)
 
 
 def assignment(masks, edges):

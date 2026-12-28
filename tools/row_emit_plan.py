@@ -60,36 +60,42 @@ def record(name,reader,d,stages,packet,wire):
                 packet_sha=digest(packet),left_B=len(wire),left_sha=digest(wire))
 
 
+def readers(c,name,row,plans,stages):
+    """Append the nine canonical readers and return the four wire packets."""
+    frozen = before(c)
+    by_task = packets(c)
+    require(tuple(by_task)==METHODS,"packet order")
+    for task,(p,data) in by_task.items():
+        a,h,stats = audit(c,p,data,frozen)
+        assembly_counts(p,stats)
+        parts = []
+        start = 0
+        for group in p.stages:
+            parts.append((group.stop-start,Counter(len(ids) for _,ids in group.rows)))
+            start = group.stop
+        ss = list(stage_rows(name,task,parts))
+        stages.extend(ss)
+        for code,raw in (("A",a),("C",h)):
+            r = record(name,task+"-"+code.lower(),c.d,ss,data,raw)
+            require(r["rows"]==c.m and r["terms"]==p.terms and r["commands"]==p.n
+                    and r["bodies"]==stats["body_"+code],"reader totals")
+            plans.append(r)
+    raw,hist = global_wire(c)
+    ss = list(stage_rows(name,"global",[(0,hist)]))
+    stages.extend(ss)
+    g = record(name,"global",c.d+len(c.edges),ss,b"",raw)
+    require(g["rows"]==c.m and g["terms"]==int(row["after"]),"full assignment")
+    plans.append(g)
+    chunks = [v[1] for v in by_task.values()]
+    return chunks
+
+
 def main(check,materialize):
     roster,plans,stages = [],[],[]
     for row,c in zip(read(OLD/"cases.csv"),cases(),strict=True):
         name = "emit-"+row["source"]
         require(c.name=="pairs512-"+row["source"] and c.m==int(row["m"]), "fixture")
-        frozen = before(c)
-        by_task = packets(c)
-        require(tuple(by_task)==METHODS,"packet order")
-        for task,(p,data) in by_task.items():
-            a,h,stats = audit(c,p,data,frozen)
-            assembly_counts(p,stats)
-            parts = []
-            start = 0
-            for group in p.stages:
-                parts.append((group.stop-start,Counter(len(ids) for _,ids in group.rows)))
-                start = group.stop
-            ss = list(stage_rows(name,task,parts))
-            stages.extend(ss)
-            for code,raw in (("A",a),("C",h)):
-                r = record(name,task+"-"+code.lower(),c.d,ss,data,raw)
-                require(r["rows"]==c.m and r["terms"]==p.terms and r["commands"]==p.n
-                        and r["bodies"]==stats["body_"+code],"reader totals")
-                plans.append(r)
-        raw,hist = global_wire(c)
-        ss = list(stage_rows(name,"global",[(0,hist)]))
-        stages.extend(ss)
-        g = record(name,"global",c.d+len(c.edges),ss,b"",raw)
-        require(g["rows"]==c.m and g["terms"]==int(row["after"]),"full assignment")
-        plans.append(g)
-        chunks = [v[1] for v in by_task.values()]
+        chunks = readers(c,name,row,plans,stages)
         frame,aux = make_frame(row,chunks)
         if materialize:
             path = FIXTURES/(name+".pmm1")
