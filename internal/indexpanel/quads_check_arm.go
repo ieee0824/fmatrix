@@ -12,6 +12,11 @@ func CheckQuadsARM() bool {
 	if quadsChecked {
 		return true
 	}
+	quadsChecked = checkQuadScans(quadScans[:], true)
+	return quadsChecked
+}
+
+func checkQuadScans(scans []func(*int32, *byte, *uint32, *uint32, int), original bool) bool {
 	var table [514]uint32
 	w := table[:]
 	if uintptr(unsafe.Pointer(&table[0]))&7 != 0 {
@@ -43,8 +48,12 @@ func CheckQuadsARM() bool {
 		}
 		copy(want[4*row:], sum[:])
 	}
-	for mode, fn := range quadScans {
-		p := quadStream(raw, 0, m, QuadsMode(mode))
+	for id, fn := range scans {
+		mode := QuadsPrime
+		if original {
+			mode = QuadsMode(id)
+		}
+		p := quadStream(raw, 0, m, mode)
 		out := make([]int32, 4*m+2)
 		for i := range out {
 			out[i] = -123456789
@@ -59,6 +68,5 @@ func CheckQuadsARM() bool {
 			}
 		}
 	}
-	quadsChecked = true
 	return true
 }
