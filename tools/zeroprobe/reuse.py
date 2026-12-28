@@ -6,6 +6,8 @@ from analyze import append_series, fmt, med, paired
 from build_probe import require
 
 REPETITIONS = (1,2,4,8,16,32,64,128)
+ALTERNATING_TOTALS = ("shared/split","shared/index","shared/direct-or-csr",
+                      "shared/word4","shared/word-rot")
 OCTET_TOTALS = ("word4/dense","word4/direct-or-csr","word8/word4",
                 "word-rot/word4","word-rot/dense")
 
