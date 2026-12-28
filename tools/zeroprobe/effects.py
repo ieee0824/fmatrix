@@ -6,7 +6,7 @@ from fractions import Fraction
 from functools import cache
 
 from analyze import BASE, FOCUS, SETUP_FAMILIES, fmt, run
-from build_probe import ROOT, event0, require, INTEGRATED
+from build_probe import ROOT, event0, require, INTEGRATED, RECIPE_FAMILIES
 from row_compact import read
 from row_order import output
 
@@ -36,7 +36,7 @@ CENSUS_BANDS = ("paint","strips","wide","cross","toggle-small","toggle-wide")
 
 
 def bands(family, case, m):
-    if family in ("arbor","bias","tiles"):
+    if family in RECIPE_FAMILIES:
         if not case.startswith("arbor-"):
             raise ValueError("missing arbor prefix")
         for name in ("few","cloud","iid"):
@@ -275,7 +275,7 @@ def compare(family, times, pairs, count):
                 part = [r for r in sample if r["case"] in paired]
                 if part:
                     samples[key+"-eight"] = part
-        if family in ("arbor","bias","tiles"):
+        if family in RECIPE_FAMILIES:
             for name in ("uci","mnist"):
                 samples[name] = [r for r in samples["public"] if r["case"].startswith("arbor-corpus-"+name+"-")]
                 require(len(samples[name])==7,"arbor public group")
@@ -352,7 +352,7 @@ def setup_bands(rows,count,family="stage23"):
             buckets = ("public","wide","other","trap","reverse")
         if family in ("suffixes","peel"):
             buckets = ("public","trap","reverse","local","plane")
-        if family in ("arbor","bias","tiles"):
+        if family in RECIPE_FAMILIES:
             buckets = ("public","columns","piece8","piece4","piece2","piece1","few","cloud","iid")
         if family in ("turns","overlap","shifts"):
             buckets = ("public","columns","piece8","piece4","piece2","piece1","dots","holes","mixed","reverse")
@@ -412,6 +412,9 @@ def main(family, check):
     if family=="overlap":
         from reuse import OVERLAP_TOTALS, report
         result.update(report(cases,runs,OVERLAP_TOTALS,bands))
+    if family=="quads":
+        from reuse import QUADS_TOTALS, report
+        result.update(report(cases,runs,QUADS_TOTALS,bands))
     if family=="tiles":
         from reuse import TILES_TOTALS, report
         result.update(report(cases,runs,TILES_TOTALS,bands))
@@ -437,7 +440,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
