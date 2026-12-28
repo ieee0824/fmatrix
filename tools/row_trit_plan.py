@@ -88,8 +88,9 @@ def frame(c,info,specs):
     b = bytes(v&255 for row in c.b for v in row)
     y = b"".join(pack("<4i",*row) for row in c.expected)
     require(digest(a+b)==info["inputs"] and digest(y)==info["answer"],"source")
-    hint = pack("<16I",*(r["left_B"] for r,_ in specs))+b"".join(v for _,v in specs)
-    require(len(hint)==64+18*m,"hints")
+    count = len(specs)
+    hint = pack(f"<{count}I",*(r["left_B"] for r,_ in specs))+b"".join(v for _,v in specs)
+    require(len(hint)==4*count+sum(r["plan_B"] for r,_ in specs),"hints")
     buf = bytearray(bytes(64)+a+b+y+bytes(-len(y)%32)+hint+bytes(-len(hint)%32))
     pack_into("<3I",buf,0,0x314d4d50,len(buf),1)
     pack_into("<5I",buf,32,len(buf)-32,m,128,4,len(hint))
@@ -99,13 +100,13 @@ def frame(c,info,specs):
                     fours=sum(sum(x!=0 for x in row)//4 for row in c.rows))
 
 
-def build(items,roster,root,check,materialize):
+def build(items,roster,root,check,materialize,assemble=material):
     out,plans = [],[]
     if materialize:
         FIXTURES.mkdir(parents=True,exist_ok=True)
     for c,r in zip(items,roster,strict=True):
         require(r=={k:str(v) for k,v in summary(c).items()},"frozen input")
-        specs = list(material(c))
+        specs = list(assemble(c))
         buf,v = frame(c,r,specs)
         out.append(v)
         plans.extend(x for x,_ in specs)

@@ -176,8 +176,26 @@ func TestTritAudit(t *testing.T) {
 		t.Skip("optional local ternary frames")
 	}
 	names := []string{"dense", "csr", "raw", "split", "half", "wide", "ref-zero", "prev", "ref2", "ref4", "straight", "unique", "step2", "step4", "path2", "path4"}
+	testTritFrames(t, "trit", names, func(id int) TritMode { return TritMode(id - 2) })
+}
+
+func TestSpliceAudit(t *testing.T) {
+	if os.Getenv("FMATRIX_SPLICE_AUDIT") != "1" {
+		t.Skip("optional local splice frames")
+	}
+	names := []string{"dense", "csr", "straight", "unique", "step2", "step4", "path2", "path4", "join2", "join4", "fold2", "fold4", "fwd2", "fwd4", "turn2", "turn4", "flat2", "flat4", "mix2", "mix4"}
+	testTritFrames(t, "splice", names, func(id int) TritMode {
+		if id >= 4 && id%2 == 1 {
+			return TritPath4
+		}
+		return TritPath2
+	})
+}
+
+func testTritFrames(t *testing.T, family string, names []string, mode func(int) TritMode) {
+	t.Helper()
 	read := func(name string) [][]string {
-		f, e := os.Open("../../results/row-order/trit/" + name + ".csv")
+		f, e := os.Open("../../results/row-order/" + family + "/" + name + ".csv")
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -221,8 +239,8 @@ func TestTritAudit(t *testing.T) {
 		y0 := b0 + 512
 		h0 := y0 + ((16*m + 31) &^ 31)
 		a, b := signed(data[64:b0]), signed(data[b0:y0])
-		want, h := data[y0:y0+16*m], data[h0:h0+64+18*m]
-		off := 64
+		want, h := data[y0:y0+16*m], data[h0:h0+value(r[11])]
+		off := 4 * len(names)
 		for id, n := range names {
 			p := plans[ci*len(names)+id]
 			size := int(binary.LittleEndian.Uint32(h[4*id:]))
@@ -234,7 +252,7 @@ func TestTritAudit(t *testing.T) {
 			if id < 2 {
 				continue
 			}
-			v, e := PackTrit(a, m, 128, TritMode(id-2), size, plan)
+			v, e := PackTrit(a, m, 128, mode(id), size, plan)
 			if e != nil || v.Bytes() != size || v.BackingBytes() != size || 4*v.WorkLen4() != value(p[8]) ||
 				hash(v.data) != p[11] {
 				t.Fatal(c, n, "packed", e)
@@ -255,7 +273,7 @@ func TestTritAudit(t *testing.T) {
 			t.Fatal("hint end")
 		}
 	}
-	if total != 1945328 || layouts != 364 {
+	if total != 4*34738*(len(names)-2) || layouts != len(cases)*(len(names)-2) {
 		t.Fatal(total, layouts)
 	}
 	t.Log("layouts", layouts, "answers", total)
