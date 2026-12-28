@@ -13,9 +13,11 @@ from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol")
 
 FOCUS = {
+    "guardcol": ("one/dense raw/dense fewopt/dense pick/dense sample/dense guard/dense guard/pick "
+                 "guard/census census/pick sample/pick guard/sample guard/one guard/raw guard/fewopt sample/one"),
     "onecol": ("raw/dense one/dense few/dense fewopt/dense pick/dense sample/dense "
                "fewopt/few fewopt/one pick/one sample/one pick/fewopt sample/pick "
                "pick/raw raw/padraw one/padfive pick/padraw pick/padfive "

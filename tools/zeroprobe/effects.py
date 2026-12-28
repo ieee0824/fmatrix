@@ -46,13 +46,13 @@ def recipe_prefix(family):
 
 
 @cache
-def onecol_groups():
-    return {r["case"]:(r["band"],int(r["m"])) for r in read(ROOT/"results/row-order/onecol/cases.csv")}
+def onecol_groups(family):
+    return {r["case"]:(r["band"],int(r["m"])) for r in read(ROOT/"results/row-order"/family/"cases.csv")}
 
 
 def bands(family, case, m):
-    if family=="onecol":
-        panel = onecol_groups().get(case)
+    if family in ("onecol","guardcol"):
+        panel = onecol_groups(family).get(case)
         require(panel is not None and (not m or m==panel[1]),"single-column panel")
         return panel[0]
     if family=="bipolar":
@@ -435,6 +435,8 @@ def setup_bands(rows,count,family="stage23"):
             buckets = ("multiple","spoken","letters","width","mixed")
         elif family=="bipolar":
             buckets = ("sign","independent","eight","changes")
+        elif family=="guardcol":
+            buckets = ("source","stress")
         elif family in ("gray","narrow","onecol"):
             buckets = ("difference","light","middle","uniform","sign","group","echo",
                        "multiple","spoken","letters","width","latent","copies")
@@ -502,6 +504,9 @@ def main(family, check):
     if family=="overlap":
         from reuse import OVERLAP_TOTALS, report
         result.update(report(cases,runs,OVERLAP_TOTALS,bands))
+    if family=="guardcol":
+        from reuse import GUARDCOL_TOTALS, report
+        result.update(report(cases,runs,GUARDCOL_TOTALS,bands,free=("guard/dense","sample/dense","pick/dense")))
     if family=="onecol":
         from reuse import ONECOL_TOTALS, report
         result.update(report(cases,runs,ONECOL_TOTALS,bands))
@@ -584,7 +589,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
