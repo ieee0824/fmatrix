@@ -22,6 +22,8 @@ SCHEDULES = {
     "duets": (44, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "spans": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "edge3": (90, 2026122807, [("mul", 3, 8)]),
+    "carry": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "carrylong": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
 }
 CLOCKS = ("wall_ns", "thread_ns", "cpu_ns")
 
@@ -68,6 +70,20 @@ def paired(group, count, name, ref, clock, clean):
 
 
 def shape_methods(suite, m, k, n):
+    if suite in ("carry", "carrylong"):
+        require(n in (1, 2, 4), "carry width")
+        if suite == "carry":
+            require(k == 128 and m in (9, 10, 11, 16, 19, 20, 21, 30, 40, 80, 160, 320, 509, 510, 512, 1020, 1024, 1530, 1536, 2040, 2048, 3070, 3072, 4090, 4096), "carry panel")
+        else:
+            require((m in (30, 80, 509, 2040, 4090) and k in (256, 384, 1024, 4096))
+                    or (m in (16380, 65530, 131070) and k == 1024)
+                    or (m in (20, 80) and k == 65408), "carry depth")
+        methods = {"auto", "alias", "dense", "carry"}
+        if n == 4:
+            return methods | {"span", "tile8"}
+        if k == 128:
+            return methods | {"balanced", "pinned" if n == 1 else "tile8"}
+        return methods | {"vec8" if n == 1 else "tile8"}
     if suite == "duets":
         require(m in (4,7,8,9,15,16,17,24,31,32,64,127,128,256,509,512,768,1024,1536,2048,3072,4096) and k==128 and n in (1,2), "duet shape")
         return {"auto","alias","dense","body","duo","balanced"} | ({"pinned","rows"} if n==1 else {"tile8"})
@@ -126,13 +142,17 @@ def audit(rows, suite, phase, series, pairs):
         require(case == f"{base['band']}-{m}x{k}x{n}", "shape")
         require(set(first) == shape_methods(suite, m, k, n), "method set " + case)
         require(len(group) == 2 * pairs, "pair count")
-        if suite in ("duets", "spans", "edge3"):
+        if suite in ("duets", "spans", "edge3", "carry", "carrylong"):
             require(base["band"] == suite, "family")
             for h in ("left_B", "work_B"):
                 require(first["alias"][h] == base[h], "identity control")
             for name in {"span", "pair", "duo", "balanced"} & set(first):
                 require(int(first[name]["left_B"]) == m*k//4 and
-                        int(first[name]["work_B"]) == (4*k if suite=="spans" else 0), "prefix layout")
+                        int(first[name]["work_B"]) == (4*k if name in ("span", "pair") else 0), "prefix layout")
+            if "carry" in first:
+                q, r = divmod(m, 10)
+                require(int(first["carry"]["left_B"]) == 2*q*k + r*(k//4), "five-row bytes")
+                require(int(first["carry"]["work_B"]) == (k*n if q and n > 1 else 0), "carry workspace")
         require(0 < int(base["left_B"]) <= m * ((k+3)//4), "payload cap")
         for method, info in sorted(first.items()):
             items = [g[method] for g in group.values()]

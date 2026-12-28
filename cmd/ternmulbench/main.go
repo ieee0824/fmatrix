@@ -20,6 +20,21 @@ import (
 
 func methods(s shape, blas bool) []string {
 	switch s.band {
+	case "carry", "carrylong":
+		base := []string{"auto", "alias", "carry", "dense"}
+		if s.n == 4 {
+			return append(base, "span", "tile8")
+		}
+		if s.k == 128 {
+			if s.n == 1 {
+				return append(base, "balanced", "pinned")
+			}
+			return append(base, "balanced", "tile8")
+		}
+		if s.n == 1 {
+			return append(base, "vec8")
+		}
+		return append(base, "tile8")
 	case "duets":
 		if s.n == 1 {
 			return []string{"auto", "alias", "body", "rows", "duo", "balanced", "dense", "pinned"}
@@ -72,7 +87,7 @@ func methods(s shape, blas bool) []string {
 }
 
 func main() {
-	set := flag.String("set", "pilot", "check, pilot, lanes, tails, streaming, duets, spans, edge3 or confirm")
+	set := flag.String("set", "pilot", "check, pilot, lanes, tails, streaming, duets, spans, edge3, carry, carrylong or confirm")
 	phase := flag.String("phase", "verify", "verify, mul or pack")
 	series := flag.Uint64("series", 1, "order series number")
 	pairs := flag.Int("pairs", 4, "shuffled then reversed pairs per case")

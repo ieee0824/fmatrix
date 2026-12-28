@@ -5,6 +5,7 @@ import (
 	"runtime"
 
 	"fmatrix/internal/single"
+	"fmatrix/internal/tritcarry"
 	"fmatrix/internal/tritdense"
 	"fmatrix/internal/tritduo"
 	"fmatrix/internal/tritlane"
@@ -96,6 +97,25 @@ func build(x *input, name string) *engine {
 			e.run = func(i int) { must(p.Mul4Wide(c, x.right(i))) }
 		default:
 			e.run = func(i int) { must(p.Mul4(c, x.right(i), nil)) }
+		}
+	case "carry":
+		var p *tritcarry.Plan
+		e.pack = func() { p = checked(tritcarry.Pack(x.a, m, k)) }
+		e.pack()
+		e.left = int64(p.Bytes())
+		switch n {
+		case 1:
+			e.run = func(i int) { must(p.Mul1(c, x.right(i))) }
+		case 2:
+			w := make([]int8, p.WorkLen2())
+			e.scratch = int64(len(w))
+			e.run = func(i int) { must(p.Mul2(c, x.right(i), w)) }
+		case 4:
+			w := make([]int8, p.WorkLen4())
+			e.scratch = int64(len(w))
+			e.run = func(i int) { must(p.Mul4(c, x.right(i), w)) }
+		default:
+			panic("carry expects one, two, or four columns")
 		}
 	case "duo", "balanced":
 		if k != 128 || n > 2 {

@@ -10,6 +10,14 @@ from tern_product import CLOCKS, ROOT, SCHEDULES, audit, elapsed, paired, report
 
 
 def contrasts(suite, n, k=None):
+    if suite in ("carry", "carrylong"):
+        pairs = ["alias/auto", "carry/auto", "carry/dense", "auto/dense"]
+        ctrl = "tile8" if n > 1 else ("pinned" if k == 128 else "vec8")
+        pairs += ["carry/" + ctrl, ctrl + "/dense"]
+        if n == 4 or k == 128:
+            alt = "span" if n == 4 else "balanced"
+            pairs += ["carry/" + alt, alt + "/dense", alt + "/" + ctrl]
+        return pairs
     if suite == "duets":
         base = ["alias/auto", "auto/body", "auto/dense", "balanced/duo", "balanced/body",
                 "balanced/dense", "duo/dense"]
@@ -132,7 +140,7 @@ def calculate(suite, check):
     detail, summary = aggregate(entries)
     save(folder/"paired.csv", detail, check)
     save(folder/"summary.csv", summary, check)
-    if suite in ("duets", "spans", "edge3"):
+    if suite in ("duets", "spans", "edge3", "carry", "carrylong"):
         save(folder/"matched.csv", matched(detail, summary), check)
     print(len(detail), "series decisions", len(summary), "groups")
 

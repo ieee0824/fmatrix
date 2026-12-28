@@ -28,6 +28,10 @@ class TernSeriesTests(unittest.TestCase):
         self.assertIn("auto/vec8", contrasts("streaming", 1))
         self.assertNotIn("auto/vec8", contrasts("streaming", 4))
         self.assertIn("auto/four", contrasts("lanes", 2))
+        self.assertIn("carry/pinned", contrasts("carry", 1, 128))
+        self.assertIn("carry/vec8", contrasts("carrylong", 1, 1024))
+        self.assertIn("carry/span", contrasts("carrylong", 4, 384))
+        self.assertNotIn("carry/balanced", contrasts("carrylong", 2, 256))
         with self.assertRaises(ValueError):
             contrasts("invalid", 1)
 
