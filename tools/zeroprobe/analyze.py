@@ -13,9 +13,13 @@ from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes")
 
 FOCUS = {
+    "passes": ("planes4/signs44 planes4/rows4 p256/signs44 rawpass/signs44 rawpass/planes4 "
+               "rawpass/p256 rawpass/rawrow rawrow/signs44 steppass/rawpass steppass/steprow "
+               "steppass/signs44 steppass/planes4 steppass/p256 steprow/rawrow rawpass/signs42 "
+               "steppass/signs42"),
     "circuit": ("last/stagger tail/stagger both/stagger both/last both/tail lead4/both lead4/stagger "
                 "ring/chain ring/both ring/stagger ring/tuned both/tuned both/index both/direct-or-csr "
                 "both/dense ring/index ring/direct-or-csr ring/dense pipe/ring pipe/both pipe/stagger "

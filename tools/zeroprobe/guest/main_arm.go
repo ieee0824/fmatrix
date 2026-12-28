@@ -30,7 +30,7 @@ func region[T any](base uintptr, n int) []T {
 var current method4.Plan
 
 // Include one copy in dense setup for k divisible by 16, as in
-// tools/armprobe/guest. IDs 16–20, 22–34, and 64–66 have no dense control.
+// tools/armprobe/guest. IDs 16–20, 22–34, 64–66 and 68 have no dense control.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 	if (s < 16 || s == 21 || (s >= 35 && s <= 59) || (s >= 61 && s <= 63) || s == 67) && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
@@ -174,6 +174,8 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PrepareSignbands(id, a, m, k)
 	case 67:
 		return method4.PrepareCircuit(id, a, m, k)
+	case 68:
+		return method4.PreparePasses(id, a, m, k)
 	case 57:
 		offset := 64 + m*128 + 512 + (16*m+31)&^31
 		return method4.PrepareTrit(id, a, m, k, region[byte](uintptr(address+offset), 64+18*m))
@@ -274,7 +276,8 @@ func dispatch() {
 		code == 65 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.GuardcolNames)) ||
 		code == 66 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.SignbandsNames)) ||
 		code == 67 && (k != 128 || id < 0 || id >= len(method4.CircuitNames)) ||
-		code < 1 || code == 60 || code > 67 {
+		code == 68 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.PassesNames)) ||
+		code < 1 || code == 60 || code > 68 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)
@@ -292,7 +295,7 @@ func dispatch() {
 		n := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 48))))
 		size := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 4))))
 		if code == 57 && n != uintptr(64+18*m) || code == 58 && n != uintptr(80+36*m) ||
-			(code == 64 || code == 65 || code == 66 || code == 67) && n != 0 || (code == 59 || code >= 61 && code <= 63) && (n < 320 || n > 1<<20) || code < 57 && n < 1104 ||
+			(code >= 64 && code <= 68) && n != 0 || (code == 59 || code >= 61 && code <= 63) && (n < 320 || n > 1<<20) || code < 57 && n < 1104 ||
 			n > frameBytes || size > frameBytes-20 || off+((n+31)&^31) != size {
 			return
 		}

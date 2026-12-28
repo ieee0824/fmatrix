@@ -22,12 +22,12 @@ from armprobe.report import require
 NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "strips",
          "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23",
          "census", "hop", "rotor", "hinge", "corpus128", "pairtrap", "bases", "suffixes",
-         "votes", "peel", "grid", "margin", "anchor", "duo", "tags", "paths", "hot", "a32", "octets", "alternating", "opening", "turns", "braid", "arbor", "overlap", "shifts", "bias", "tiles", "quads", "sprout", "ribbon", "thread", "pairs512", "gate", "position", "compact512", "reclaim", "unfold", "emit", "transfer", "trit", "splice", "book", "hold", "gray", "narrow", "bipolar", "onecol", "guardcol", "signbands", "circuit")
+         "votes", "peel", "grid", "margin", "anchor", "duo", "tags", "paths", "hot", "a32", "octets", "alternating", "opening", "turns", "braid", "arbor", "overlap", "shifts", "bias", "tiles", "quads", "sprout", "ribbon", "thread", "pairs512", "gate", "position", "compact512", "reclaim", "unfold", "emit", "transfer", "trit", "splice", "book", "hold", "gray", "narrow", "bipolar", "onecol", "guardcol", "signbands", "circuit", "passes")
 # For these trials every timed repetition rewinds the arena and prepares
 # a new plan before one multiplication. Keep in sync with guest phase 3.
 INTEGRATED = ("opening","braid")
 RECIPE_FAMILIES = ("arbor","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer")
-SIGNED_HINTS = {"trit":(64,18), "splice":(80,36), "onecol":(0,0), "guardcol":(0,0), "signbands":(0,0)}
+SIGNED_HINTS = {"trit":(64,18), "splice":(80,36), "onecol":(0,0), "guardcol":(0,0), "signbands":(0,0), "passes":(0,0)}
 BOOK_FAMILIES = ("book","hold","gray","narrow","bipolar")
 # The new corpus changes the monitor's input allowlist, never the reader.
 # The host enumerator keeps its own position so later protocol codes stay stable.
@@ -47,7 +47,7 @@ digitprobe paintprobe colexprobe translateprobe pricedprobe stepsprobe routeprob
 foldprobe raggedprobe tailprobe insideprobe dualprobe pitchprobe zerofastprobe boundaryprobe stripsprobe
 rows23probe radiiprobe streams23probe mirrorprobe shelfprobe overlayprobe pascalprobe twinsprobe triosprobe switch23probe
 switch23intoprobe stage23probe censusprobe hopprobe rotorprobe hingeprobe corpus128probe widekeysprobe pairtrapprobe basesprobe suffixesprobe votesprobe peelprobe gridprobe marginprobe anchorprobe duoprobe tagsprobe pathsprobe frequentprobe a32probe octetprobe alternatingprobe openingprobe turnsprobe braidprobe arborprobe overlapprobe shiftsprobe biasprobe tilesprobe quadsprobe sproutprobe ribbonprobe claspprobe reedprobe threadprobe pairs512probe gateprobe positionprobe compact512probe reclaimprobe unfoldprobe emitprobe transferprobe tritprobe spliceprobe bookprobe grayprobe maskprobe walkprobe digit3probe
-narrowprobe bytebookprobe escapeprobe fiveprobe bipolarprobe signsprobe onecolprobe circuitprobe""".split()
+narrowprobe bytebookprobe escapeprobe fiveprobe bipolarprobe signsprobe onecolprobe circuitprobe passesprobe""".split()
 
 
 def event0(family):
