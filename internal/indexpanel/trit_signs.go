@@ -62,8 +62,20 @@ func PackTritSigns(a []int8, m, k, mode int) (*TritSigns, error) {
 		return p, nil
 	}
 	p.data = make([]byte, 20*m)
+	if !p.writeDisplacements(a, false) {
+		return nil, ErrShape
+	}
+	return p, nil
+}
+
+func (p *TritSigns) writeDisplacements(a []int8, planes bool) bool {
+	m, mode := p.m, p.mode
 	for start := 0; start < 20; {
 		pass := signsLayout(mode, start)
+		baseAt, stride := start, 20
+		if planes {
+			baseAt, stride = start*m, pass.groups
+		}
 		cur := [2]int{1 << pass.width, 3 << pass.width}
 		for i := range m {
 			for j := range pass.groups {
@@ -80,7 +92,7 @@ func PackTritSigns(a []int8, m, k, mode int) (*TritSigns, error) {
 				s := 0
 				for t, x := range a[base : base+pass.width] {
 					if x != 1 && x != -1 {
-						return nil, ErrShape
+						return false
 					}
 					s |= int((x+1)>>1) << uint(t)
 				}
@@ -93,13 +105,13 @@ func PackTritSigns(a []int8, m, k, mode int) (*TritSigns, error) {
 				if d < 0 {
 					d = -d
 				}
-				p.data[20*i+start+j] = byte(d)
+				p.data[baseAt+i*stride+j] = byte(d)
 				cur[ptr] = pos
 			}
 		}
 		start += pass.groups
 	}
-	return p, nil
+	return true
 }
 
 // Mul4 multiplies by an int8[128][4] right and writes int32[m][4] in
@@ -142,6 +154,9 @@ func signsTable(w []uint32, b []int8, pass signsPass) {
 }
 
 func (p *TritSigns) signsGo(dst []int32, b []int8, w []uint32) {
+	p.signsGoLayout(dst, b, w, false)
+}
+func (p *TritSigns) signsGoLayout(dst []int32, b []int8, w []uint32, planes bool) {
 	tmp := dst[2*p.m:]
 	for start := 0; start < p.limit(); {
 		pass := signsLayout(p.mode, start)
@@ -158,7 +173,11 @@ func (p *TritSigns) signsGo(dst []int32, b []int8, w []uint32) {
 					x := p.data[16*i+(start+j)/2]
 					slot = 16*j + int((x>>uint(4*(j&1)))&15)
 				} else {
-					d := int(p.data[20*i+start+j])
+					at := 20*i + start + j
+					if planes {
+						at = start*p.m + i*pass.groups + j
+					}
+					d := int(p.data[at])
 					c := 0
 					if pass.width == 7 {
 						c = j / 2
