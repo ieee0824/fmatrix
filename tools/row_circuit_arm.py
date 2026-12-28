@@ -84,8 +84,11 @@ def verify(jobs,counts):
                 require(int(rec["insns"])>0,"empty trace")
                 for k,v in expect.items():
                     require(int(rec[k])==v,f"{c} {name} {phase} {k} got {rec[k]}, expected {v}")
+    # The direct pilots and archived full traces agree on the wrapper
+    # and table generation cost. Also reject a uniform shift in all cases.
     for name,values in fixed.items():
-        require(len(values)==1 and min(values)>0,f"nonconstant {name} overhead: {sorted(values)[:10]}")
+        expected = {"ring": 2312, "pipe": 2316}.get(name, 2313)
+        require(values == {expected}, f"unexpected {name} overhead: {sorted(values)[:10]}")
     print("fixed overhead",fixed)
 
 

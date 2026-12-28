@@ -56,6 +56,10 @@ class CircuitBoard(unittest.TestCase):
                 verify(jobs,counts)
         finally:
             target["insns"] = old
+        shifted = {key: dict(r, insns=str(int(r["insns"])+1))
+                   if key[1:] == ("full","stagger") else r for key,r in counts.items()}
+        with self.assertRaises(ValueError):
+            verify(jobs,shifted)
 
 
 if __name__=="__main__":
