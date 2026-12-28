@@ -351,7 +351,11 @@ def fixtures(verbose=False):
             charges = sum(charge(b-a) for a, b in zip((0,)+chosen, chosen))
             print(c.name, key, new_peak, chosen, "rows", tuple(len(s.rows) for s in sol.stages),
                   "setup", charges, "single", charge(g.n), "reused", check["reused"])
-            summary.update(moved=1, minimum=3, maximum=count, solved=int(count==3))
+            if count>3:
+                from emit_bound import TARGET, certify, labels
+                assert count==4 and c.name==TARGET
+                certify(labels(g))
+            summary.update(moved=1, minimum=count, maximum=count, solved=1)
         if not summary["impossible"]:
             summary.update(fit=1, terms=sum(x.bit_count() for x in g.left+g.usage),
                            saved=sum(x.bit_count() for x in g.usage))
@@ -361,6 +365,7 @@ def fixtures(verbose=False):
         print(band, dict(cnt))
     t = stats["all"]
     assert (t["cases"], t["fixed"], t["moved"], t["impossible"])==(42, 24, 2, 16)
+    assert (t["solved"],t["minimum"],t["maximum"])==(26,33,33)
 
 
 if __name__=="__main__":
