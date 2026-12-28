@@ -50,3 +50,4 @@ tags,tag,fixed8,1ビット増えても表に収める
 paths,seven-early,one-early,近い7行を使って誤差を直す
 hot,once,price,頻出する語を優先して残す
 a32,sign-one,once,正負の補正を分けて数える
+compact512,fast-half,half,16ビットの位置を中間配列なしでまとめる
