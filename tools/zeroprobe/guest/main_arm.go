@@ -32,7 +32,7 @@ var current method4.Plan
 // Include one copy in dense setup for k divisible by 16, as in
 // tools/armprobe/guest. IDs 16 through 20 and 22 through 34 have no dense control.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
-	if (s < 16 || s == 21 || s == 35 || s == 36 || s == 37 || s == 38 || s == 39 || s == 40 || s == 41 || s == 42 || s == 43 || s == 44 || s == 45 || s == 46 || s == 47 || s == 48 || s == 49 || s == 50 || s == 51 || s == 52 || s == 53 || s == 54 || s == 55 || s == 56) && id == 0 && k%16 == 0 {
+	if (s < 16 || s == 21 || s == 35 || s == 36 || s == 37 || s == 38 || s == 39 || s == 40 || s == 41 || s == 42 || s == 43 || s == 44 || s == 45 || s == 46 || s == 47 || s == 48 || s == 49 || s == 50 || s == 51 || s == 52 || s == 53 || s == 54 || s == 55 || s == 56 || s == 57) && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
 	}
 	switch s {
@@ -158,7 +158,7 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 	case 54:
 		offset := 64 + m*128 + 512 + (16*m+31)&^31
 		return method4.PrepareUnfold(id, a, m, k, region[byte](uintptr(address+offset), arbor.Size*arbor.Choices))
-	default:
+	case 55, 56:
 		offset := 64 + m*128 + 512 + (16*m+31)&^31
 		size := int(*(*uint32)(unsafe.Pointer(uintptr(address + 48))))
 		packet := region[byte](uintptr(address+offset), size)
@@ -166,6 +166,9 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 			return method4.PrepareEmit(id, a, m, k, packet)
 		}
 		return method4.PrepareTransfer(id, a, m, k, packet)
+	default:
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		return method4.PrepareTrit(id, a, m, k, region[byte](uintptr(address+offset), 64+18*m))
 	}
 }
 
@@ -236,7 +239,8 @@ func dispatch() {
 		code == 53 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.ReclaimNames)) ||
 		code == 54 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.UnfoldNames)) ||
 		code == 55 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.EmitNames)) ||
-		code == 56 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.TransferNames)) || code < 1 || code > 56 {
+		code == 56 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.TransferNames)) ||
+		code == 57 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.TritNames)) || code < 1 || code > 57 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)
@@ -247,13 +251,14 @@ func dispatch() {
 	if (code == 40 || code == 43 || code == 44 || code == 45 || code == 46 || code == 47 || code == 48 || code == 49 || code == 50 || code == 51 || code == 52 || code == 53 || code == 54 || code == 55 || code == 56) && expected+uintptr((16*m+31)&^31)+arbor.Size*arbor.Choices > dest {
 		return
 	}
-	if code == 55 || code == 56 {
+	if code == 55 || code == 56 || code == 57 {
 		// A compact list of schedules can exceed the older per-row reserve.
 		// Check the whole frame before prepare forms the variable-size slice.
 		off := expected + uintptr((16*m+31)&^31) - address
 		n := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 48))))
 		size := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 4))))
-		if n < 1104 || n > frameBytes || size > frameBytes-20 || off+((n+31)&^31) != size {
+		if code == 57 && n != uintptr(64+18*m) || code != 57 && n < 1104 ||
+			n > frameBytes || size > frameBytes-20 || off+((n+31)&^31) != size {
 			return
 		}
 	}

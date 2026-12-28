@@ -46,6 +46,13 @@ def recipe_prefix(family):
 
 
 def bands(family, case, m):
+    if family=="trit":
+        if case.startswith("trit-corpus-"):
+            return "difference"
+        for label in ("light","middle","uniform","sign","group","echo"):
+            if case in ("trit-"+label+"-509","trit-"+label+"-4093") and (not m or case.endswith("-"+str(m))):
+                return label
+        raise ValueError("unknown ternary input")
     if family=="transfer":
         for key,label in (("fac","multiple"),("pix","multiple"),("isolet","spoken"),("letters","letters"),
                           ("width","width"),("mixed","mixed")):
@@ -302,7 +309,7 @@ def compare(family, times, pairs, count):
                 part = [r for r in sample if r["case"] in paired]
                 if part:
                     samples[key+"-eight"] = part
-        if family in RECIPE_FAMILIES and family not in ("gate","position"):
+        if family in RECIPE_FAMILIES and family not in ("gate","position","transfer"):
             for name in ("uci","mnist"):
                 samples[name] = [r for r in samples["public"] if r["case"].startswith(recipe_prefix(family)+"corpus-"+name+"-")]
                 require(len(samples[name])==7,"arbor public group")
@@ -383,6 +390,10 @@ def setup_bands(rows,count,family="stage23"):
             buckets = ("original","near","far")
         elif family=="gate":
             buckets = ("flat","ramp","four","five")
+        elif family=="transfer":
+            buckets = ("multiple","spoken","letters","width","mixed")
+        elif family=="trit":
+            buckets = ("difference","light","middle","uniform","sign","group","echo")
         elif family in RECIPE_FAMILIES:
             buckets = ("public","columns","piece8","piece4","piece2","piece1","few","cloud","iid")
         if family in ("turns","overlap","shifts"):
@@ -443,6 +454,9 @@ def main(family, check):
     if family=="overlap":
         from reuse import OVERLAP_TOTALS, report
         result.update(report(cases,runs,OVERLAP_TOTALS,bands))
+    if family=="trit":
+        from reuse import TRIT_TOTALS, report
+        result.update(report(cases,runs,TRIT_TOTALS,bands))
     if family=="transfer":
         from reuse import TRANSFER_TOTALS, report
         result.update(report(cases,runs,TRANSFER_TOTALS,bands))
@@ -504,7 +518,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
