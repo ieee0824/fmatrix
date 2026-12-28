@@ -24,8 +24,8 @@ def check_frame(c,r,book):
     h = raw[at:at+aux]
     require(digest(raw[64:end])==r["inputs"] and digest(raw[end:end+16*m])==r["answer"]
             and len(h)==aux and not any(raw[at+aux:]),"operands")
-    require(unpack_from("<16I",h)==tuple(int(p["left_B"]) for p in book.values()),"reservations")
-    off = 64
+    require(unpack_from(f"<{len(book)}I",h)==tuple(int(p["left_B"]) for p in book.values()),"reservations")
+    off = 4*len(book)
     for name,p in book.items():
         size = int(p["plan_B"])
         require(digest(h[off:off+size])==p["plan_sha"],"hint "+name)
