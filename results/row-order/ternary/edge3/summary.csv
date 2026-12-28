@@ -1,0 +1,7 @@
+phase,n,method,reference,cases,all_wall,clean_wall,faster,slower,held,insufficient
+mul,3,alias,auto,90,0.998934,0.999208,0,0,90,0
+mul,3,auto,dense,90,0.634973,0.639836,17,66,6,1
+mul,3,auto,four,90,2.499051,2.498058,88,0,0,2
+mul,3,direct,auto,90,1.290967,1.298294,49,4,33,4
+mul,3,direct,dense,90,0.750428,0.752082,27,56,5,2
+mul,3,direct,four,90,3.624710,3.619034,88,0,0,2
