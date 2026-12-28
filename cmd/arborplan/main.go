@@ -1,7 +1,9 @@
 // arborplan reads a stream of little-endian uint32 (rows, columns)
 // followed by the raw binary matrix. Each response is four fixed-width
 // recipes by default. With -sized, write a uint32 hint followed by
-// just the centered recipe. No B or reference output enters this protocol.
+// just the centered recipe. With -extend, write two uint32 counts,
+// a uint16 number of extra pairs, the centered recipe and those pairs.
+// No B or reference output enters this protocol.
 package main
 
 import (
@@ -14,7 +16,21 @@ import (
 	"fmatrix/internal/arbor"
 )
 
-func run(r io.Reader, w io.Writer, sized bool) error {
+func writeBytes(w io.Writer, p []byte) error {
+	n, e := w.Write(p)
+	if e != nil {
+		return e
+	}
+	if n != len(p) {
+		return io.ErrShortWrite
+	}
+	return nil
+}
+
+func run(r io.Reader, w io.Writer, sized, extended bool) error {
+	if sized && extended {
+		return fmt.Errorf("-sized and -extend are exclusive")
+	}
 	for {
 		var shape [2]uint32
 		if err := binary.Read(r, binary.LittleEndian, &shape); err != nil {
@@ -31,7 +47,7 @@ func run(r io.Reader, w io.Writer, sized bool) error {
 		if e := binary.Read(r, binary.LittleEndian, a); e != nil {
 			return e
 		}
-		if sized {
+		if sized || extended {
 			rec, n, e := arbor.DesignSized(a, m, k)
 			if e != nil {
 				return e
@@ -42,10 +58,30 @@ func run(r io.Reader, w io.Writer, sized bool) error {
 			if e = binary.Write(w, binary.LittleEndian, uint32(n)); e != nil {
 				return e
 			}
-			if m, e := w.Write(rec[:]); e != nil {
+			var pairs []byte
+			if extended {
+				var after int
+				pairs, after, e = arbor.ExtendSized(a, m, k, &rec, n)
+				if e != nil {
+					return e
+				}
+				if len(pairs) > 512 || len(pairs)%2 != 0 || after < 0 || after > n {
+					return fmt.Errorf("extension limits")
+				}
+				if e = binary.Write(w, binary.LittleEndian, uint32(after)); e != nil {
+					return e
+				}
+				if e = binary.Write(w, binary.LittleEndian, uint16(len(pairs)/2)); e != nil {
+					return e
+				}
+			}
+			if e = writeBytes(w, rec[:]); e != nil {
 				return e
-			} else if m != len(rec) {
-				return io.ErrShortWrite
+			}
+			if len(pairs) > 0 {
+				if e = writeBytes(w, pairs); e != nil {
+					return e
+				}
 			}
 			continue
 		}
@@ -57,18 +93,17 @@ func run(r io.Reader, w io.Writer, sized bool) error {
 			if !rec.Valid(k, i) {
 				return fmt.Errorf("invalid recipe %d", i)
 			}
-			if n, e := w.Write(rec[:]); e != nil {
+			if e = writeBytes(w, rec[:]); e != nil {
 				return e
-			} else if n < len(rec) {
-				return io.ErrShortWrite
 			}
 		}
 	}
 }
 func main() {
 	sized := flag.Bool("sized", false, "emit a term count and a centered recipe only")
+	extend := flag.Bool("extend", false, "add a second count and up to 256 pairs of old IDs")
 	flag.Parse()
-	if err := run(os.Stdin, os.Stdout, *sized); err != nil {
+	if err := run(os.Stdin, os.Stdout, *sized, *extend); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
