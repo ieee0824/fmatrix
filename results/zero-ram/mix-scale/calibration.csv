@@ -1,0 +1,2 @@
+events,bound,excess_pct,lower,upper,price,first,last,cross_first,cross_last,loss_other,loss_mix
+104,69199134199/66115044248,4.664732,1446/1999,10957/14879,8/11,book-corpus-uci-mushroom/4096/series1,book-middle-4093/4096/series1,21514/30465,550852/776665,69199134199/66115044248,3335142857143/3076900000000
