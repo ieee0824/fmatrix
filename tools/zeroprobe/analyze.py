@@ -13,9 +13,14 @@ from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim")
 
 FOCUS = {
+    "reclaim": ("reuse4/four reuse3/old3 top3/oldtop top4/old4top old3/four "
+                "reuse3/reuse4 old4top/four top4/reuse4 oldtop/old4top top3/top4 "
+                "pack-old/four pack-reuse/reuse4 pack-reuse/pack-old pack-reuse/bridge "
+                "pack-reuse/sized pack-reuse/index pack-reuse/word4 pack-reuse/fast-half "
+                "top4/fast-top top3/triple reuse4/half pack-reuse/dense"),
     "compact512": ("fast-serial/serial fast-half/half fast-top/batch fast-top/top fast-ahead/ahead "
                    "fast-ahead/fast-serial fast-half/fast-serial fast-half/fast-ahead fast-top/fast-half "
                    "fast-half/bridge fast-serial/bridge fast-top/bridge fast-half/sized fast-serial/sized fast-top/sized "

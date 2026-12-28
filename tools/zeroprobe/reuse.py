@@ -8,6 +8,9 @@ from build_probe import require
 REPETITIONS = (1,2,4,8,16,32,64,128)
 # Includes re-encoding raw rows from a frozen recipe. Recipe selection is
 # a separate host task and does not appear in these board-only totals.
+RECLAIM_TOTALS = ("reuse4/four","top4/old4top","top4/reuse4","top3/top4","pack-old/four",
+                  "pack-reuse/reuse4","pack-reuse/pack-old","pack-reuse/bridge","pack-reuse/sized",
+                  "pack-reuse/index","pack-reuse/word4","pack-reuse/fast-half","top4/fast-top","top3/triple")
 COMPACT512_TOTALS = ("fast-serial/serial","fast-half/half","fast-top/batch","fast-top/top","fast-ahead/ahead",
                      "fast-ahead/fast-serial","fast-half/fast-serial","fast-half/fast-ahead","fast-top/fast-half",
                      "fast-half/bridge","fast-serial/bridge","fast-top/bridge","fast-half/sized","fast-serial/sized","fast-top/sized",
