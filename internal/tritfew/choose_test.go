@@ -93,3 +93,40 @@ func TestSelectChecksUnsampledRows(t *testing.T) {
 		}
 	}
 }
+
+// A biased set of eight strata can completely conceal the empty rows.
+// Six dense records and two partials force the first feasible multiple
+// of three above the one-reader threshold, 1329, not merely 1328.
+func TestSampleMaximumLoss(t *testing.T) {
+	const m = 4096
+	a := make([]int8, m*128)
+	for i := range 8 {
+		j := (2*i + 1) * m / 16
+		for z := range 128 {
+			group := 3*(z/8) + (z%8)/3
+			if i < 6 || group < 20+5*(i-6) {
+				a[128*j+z] = 1
+			}
+		}
+	}
+	full, err := Choose(a, m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	alt, err := Sample(a, m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chosen, ok := alt.(*tritone.Plan)
+	if !ok || chosen.Signs() {
+		t.Fatal("sample should select the ordinary 32-byte reader")
+	}
+	few, ok := full.(*Plan)
+	if !ok {
+		t.Fatal("need mixed rows")
+	}
+	r, s := few.Cost()
+	if r+s != 43087 || 876+166*m != 680812 {
+		t.Fatal(r, s, few.Stats())
+	}
+}
