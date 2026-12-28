@@ -61,9 +61,9 @@ class TritBoard(unittest.TestCase):
                 r[k] = old
 
     def test_distinct_bands(self):
-        # Pure in-memory placeholders. The two families use variable-length
-        # hints but neither has the nine historical binary input groups.
-        for family in ("transfer","trit"):
+        # Pure in-memory placeholders. These families use variable-length
+        # hints but none has the nine historical binary input groups.
+        for family in ("transfer","trit","splice"):
             roster = inventory(offline=True,suite=family)
             groups = Counter(bands(family,r["case"],r["m"]) for r in roster)
             times,pairs = {},{}

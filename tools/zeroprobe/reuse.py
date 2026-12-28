@@ -8,6 +8,10 @@ from build_probe import require
 REPETITIONS = (1,2,4,8,16,32,64,128)
 # Includes re-encoding raw rows from a frozen recipe. Recipe selection is
 # a separate host task and does not appear in these board-only totals.
+SPLICE_TOTALS = ("join2/path2","join4/path4","fold2/join2","fold4/join4","fwd2/join2","fwd4/join4",
+                 "turn2/fwd2","turn4/fwd4","flat2/fwd2","flat4/fwd4","mix2/turn2","mix4/turn4",
+                 "mix2/flat2","mix4/flat4","mix2/path2","mix4/path4","mix2/unique","mix4/unique",
+                 "mix4/mix2","mix2/csr","mix4/csr","unique/straight")
 TRIT_TOTALS = ("raw/dense","raw/csr","half/raw","split/raw","half/split","wide/half","ref-zero/half",
                "prev/ref-zero","ref2/prev","ref4/ref2","straight/half","unique/straight","step2/straight",
                "path2/step2","path4/step4","path2/unique","path4/unique","path2/ref2","path4/ref4",

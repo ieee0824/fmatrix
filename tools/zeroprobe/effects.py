@@ -46,6 +46,9 @@ def recipe_prefix(family):
 
 
 def bands(family, case, m):
+    if family=="splice":
+        require(case.startswith("splice-"),"splice prefix")
+        return bands("trit","trit-"+case[7:],m)
     if family=="trit":
         if case.startswith("trit-corpus-"):
             return "difference"
@@ -392,7 +395,7 @@ def setup_bands(rows,count,family="stage23"):
             buckets = ("flat","ramp","four","five")
         elif family=="transfer":
             buckets = ("multiple","spoken","letters","width","mixed")
-        elif family=="trit":
+        elif family in ("trit","splice"):
             buckets = ("difference","light","middle","uniform","sign","group","echo")
         elif family in RECIPE_FAMILIES:
             buckets = ("public","columns","piece8","piece4","piece2","piece1","few","cloud","iid")
@@ -454,6 +457,9 @@ def main(family, check):
     if family=="overlap":
         from reuse import OVERLAP_TOTALS, report
         result.update(report(cases,runs,OVERLAP_TOTALS,bands))
+    if family=="splice":
+        from reuse import SPLICE_TOTALS, report
+        result.update(report(cases,runs,SPLICE_TOTALS,bands))
     if family=="trit":
         from reuse import TRIT_TOTALS, report
         result.update(report(cases,runs,TRIT_TOTALS,bands))
@@ -518,7 +524,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)

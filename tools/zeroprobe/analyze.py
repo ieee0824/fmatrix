@@ -13,9 +13,14 @@ from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice")
 
 FOCUS = {
+    "splice": ("path2/step2 path4/step4 join2/path2 join4/path4 fold2/join2 fold4/join4 "
+               "fwd2/join2 fwd4/join4 turn2/fwd2 turn4/fwd4 flat2/fwd2 flat4/fwd4 "
+               "mix2/turn2 mix4/turn4 flat2/fold2 flat4/fold4 mix2/flat2 mix4/flat4 "
+               "mix2/fold2 mix4/fold4 mix2/path2 mix4/path4 mix2/unique mix4/unique "
+               "mix4/mix2 mix2/csr mix4/csr mix2/dense mix4/dense unique/straight"),
     "trit": ("raw/dense raw/csr half/raw split/raw half/split wide/half ref-zero/half "
              "prev/ref-zero ref2/ref-zero ref2/prev ref4/ref2 straight/half unique/straight "
              "step2/straight step4/step2 path2/step2 path4/step4 path2/unique path4/unique "
