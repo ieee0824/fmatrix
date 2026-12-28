@@ -10,6 +10,19 @@ from tern_product import CLOCKS, ROOT, SCHEDULES, audit, elapsed, paired, report
 
 
 def contrasts(suite, n, k=None):
+    if suite=="cover":
+        ctrl="tile8" if n==2 else "pinned" if k==128 else "vec8"
+        pairs=["alias/auto","copycover/cover","nine36/nine18","s30/s10","o30/s30","b48/b16",
+               "cover/nine36","cover/nine18","cover/b48","cover/s30","cover/o30","nine36/s30","nine36/b48"]
+        if n==1 and k==128:
+            pairs.extend(["cover/balanced","nine36/balanced"])
+        return pairs+[a+"/"+b for a in ("cover","nine36","o30","b48","s30")
+                      for b in ("auto","dense","row8",ctrl)]
+    if suite=="cover4":
+        pairs=["alias/auto","copycover/cover","cover/nine18","cover/pair","cover/base4","cover/six",
+               "cover/over6","nine18/pair","over6/six","pair/base4"]
+        return pairs+[a+"/"+b for a in ("cover","nine18","pair","over6")
+                      for b in ("auto","dense","tile8")]
     if suite=="nine":
         ctrl="tile8" if n==2 else "pinned" if k==128 else "vec8"
         pairs=["alias/auto","same9/nine18","nine36/nine18","b48/b16","s30/s10","look30/sh30",
@@ -207,7 +220,7 @@ def calculate(suite, check, root=ROOT, offsets=None):
     detail, summary = aggregate(entries)
     save(folder/"paired.csv", detail, check)
     save(folder/"summary.csv", summary, check)
-    if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide", "nine", "nine4"):
+    if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide", "nine", "nine4", "cover", "cover4"):
         save(folder/"matched.csv", matched(detail, summary), check)
     print(len(detail), "series decisions", len(summary), "groups")
     return meta

@@ -26,6 +26,8 @@ SCHEDULES = {
     "carrylong": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "radix": (160, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "radwide": (135, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "cover": (184, 2026122909, [("mul", 3, 8), ("pack", 2, 6)]),
+    "cover4": (92, 2026122909, [("mul", 3, 8), ("pack", 2, 6)]),
     "nine": (150, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "nine4": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "sum2": (73, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
@@ -79,6 +81,17 @@ def paired(group, count, name, ref, clock, clean):
 
 
 def shape_methods(suite, m, k, n):
+    if suite in ("cover","cover4"):
+        require((72<=m<=89 and k in (128,1024)) or (720<=m<=737 and k in (128,4096))
+                or (m in (18,19,21,25,35,36,37,51,53,61,62,63,64,65,67) and k==1024)
+                or (m in (35,37,79,239,721) and k==65408),"cover shape")
+        common={"auto","alias","cover","copycover","nine18","dense"}
+        if suite=="cover4":
+            require(n==4,"cover wide")
+            return common|{"pair","base4","six","over6","tile8"}
+        require(n in (1,2),"cover stream")
+        ctrl={"tile8"} if n==2 else {"pinned","balanced"} if k==128 else {"vec8"}
+        return common|{"nine36","s10","s30","o30","b16","b48","row8"}|ctrl
     if suite in ("nine", "nine4"):
         require((m == 720 and k in (128,256,384,512,768,1024,1152,1536,1664,2048,4096,6400,8192,12288,24576,65408))
                 or (m in (18,19,35,36,37,70,144,180,238,240,509,719,721,1440,2040,2880,4096)
@@ -217,7 +230,7 @@ def audit(rows, suite, phase, series, pairs):
         require(case == f"{base['band']}-{m}x{k}x{n}", "shape")
         require(set(first) == shape_methods(suite, m, k, n), "method set " + case)
         require(len(group) == 2 * pairs, "pair count")
-        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide", "nine", "nine4"):
+        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide", "nine", "nine4", "cover", "cover4"):
             require(base["band"] == suite, "family")
             for h in ("left_B", "work_B"):
                 require(first["alias"][h] == base[h], "identity control")
@@ -240,6 +253,13 @@ def audit(rows, suite, phase, series, pairs):
                     size=2*(q+1)*k
                 require(int(first[name]["left_B"])==size and int(first[name]["work_B"])==0,
                         "strip bytes "+name)
+            for name in {"cover","copycover"} & set(first):
+                q,r=divmod(m,18)
+                cap=16*q+r
+                u=cap//8
+                units=cap if 10*u<m else 8*u
+                require(int(first[name]["left_B"])==units*(k//4) and
+                        int(first[name]["work_B"])==(4*k if n==4 else 0),"cover layout "+name)
             for name in {"nine18", "nine36", "same9"} & set(first):
                 q, r = divmod(m,18)
                 require(int(first[name]["left_B"]) == 4*q*k + r*(k//4) and

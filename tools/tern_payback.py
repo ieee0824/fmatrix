@@ -19,6 +19,8 @@ STREAM = (("b48","best8"), ("f40","best8"), ("s30","best8"),
 EDGE = (("o40","best8"), ("o30","best8"), ("b48","best8"),
         ("o40","f40"), ("o30","s30"), ("o40","b48"), ("o30","b48"))
 SUITES = {"wing":WIDE, "wingtail":TAIL, "strips":STREAM, "stripedge":EDGE,
+          "cover": tuple(("cover",b) for b in ("all8","nine36","b48","s30","o30"))+ (("nine36","all8"),),
+          "cover4": tuple(("cover",b) for b in ("best8","nine18","pair","six","over6"))+ (("nine18","best8"),),
           "nine": tuple((a,b) for a in ("nine18","nine36")
                         for b in ("all8","s30","look30","b48","auto")) +
                   (("nine36","nine18"),("s30","all8"),("look30","all8"),("b48","all8")),
@@ -67,7 +69,7 @@ ROW_ONLY = 2
 
 
 def preparation_modes(suite, reference):
-    if reference=="all8" and suite in ("radix","nine"):
+    if reference=="all8" and suite in ("radix","nine","cover"):
         return (0,1,ROW_ONLY)
     return (0,1) if reference in ("best8","all8") else (0,)
 
