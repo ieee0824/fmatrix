@@ -22,13 +22,13 @@ from armprobe.report import require
 NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "strips",
          "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23",
          "census", "hop", "rotor", "hinge", "corpus128", "pairtrap", "bases", "suffixes",
-         "votes", "peel", "grid", "margin", "anchor", "duo", "tags", "paths", "hot", "a32", "octets", "alternating", "opening", "turns", "braid", "arbor", "overlap", "shifts", "bias", "tiles", "quads", "sprout", "ribbon", "thread", "pairs512", "gate", "position", "compact512", "reclaim", "unfold", "emit", "transfer", "trit", "splice", "book", "hold", "gray")
+         "votes", "peel", "grid", "margin", "anchor", "duo", "tags", "paths", "hot", "a32", "octets", "alternating", "opening", "turns", "braid", "arbor", "overlap", "shifts", "bias", "tiles", "quads", "sprout", "ribbon", "thread", "pairs512", "gate", "position", "compact512", "reclaim", "unfold", "emit", "transfer", "trit", "splice", "book", "hold", "gray", "narrow", "bipolar")
 # For these trials every timed repetition rewinds the arena and prepares
 # a new plan before one multiplication. Keep in sync with guest phase 3.
 INTEGRATED = ("opening","braid")
 RECIPE_FAMILIES = ("arbor","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer")
 SIGNED_HINTS = {"trit":(64,18), "splice":(80,36)}
-BOOK_FAMILIES = ("book","hold","gray")
+BOOK_FAMILIES = ("book","hold","gray","narrow","bipolar")
 # The new corpus changes the monitor's input allowlist, never the reader.
 # The host enumerator keeps its own position so later protocol codes stay stable.
 READERS = {"hold":"book"}
@@ -46,7 +46,8 @@ cutsprobe recutprobe compactcutprobe listcutprobe livecutprobe cartesianprobe ca
 digitprobe paintprobe colexprobe translateprobe pricedprobe stepsprobe routeprobe axisprobe radixprobe
 foldprobe raggedprobe tailprobe insideprobe dualprobe pitchprobe zerofastprobe boundaryprobe stripsprobe
 rows23probe radiiprobe streams23probe mirrorprobe shelfprobe overlayprobe pascalprobe twinsprobe triosprobe switch23probe
-switch23intoprobe stage23probe censusprobe hopprobe rotorprobe hingeprobe corpus128probe widekeysprobe pairtrapprobe basesprobe suffixesprobe votesprobe peelprobe gridprobe marginprobe anchorprobe duoprobe tagsprobe pathsprobe frequentprobe a32probe octetprobe alternatingprobe openingprobe turnsprobe braidprobe arborprobe overlapprobe shiftsprobe biasprobe tilesprobe quadsprobe sproutprobe ribbonprobe claspprobe reedprobe threadprobe pairs512probe gateprobe positionprobe compact512probe reclaimprobe unfoldprobe emitprobe transferprobe tritprobe spliceprobe bookprobe grayprobe maskprobe walkprobe digit3probe""".split()
+switch23intoprobe stage23probe censusprobe hopprobe rotorprobe hingeprobe corpus128probe widekeysprobe pairtrapprobe basesprobe suffixesprobe votesprobe peelprobe gridprobe marginprobe anchorprobe duoprobe tagsprobe pathsprobe frequentprobe a32probe octetprobe alternatingprobe openingprobe turnsprobe braidprobe arborprobe overlapprobe shiftsprobe biasprobe tilesprobe quadsprobe sproutprobe ribbonprobe claspprobe reedprobe threadprobe pairs512probe gateprobe positionprobe compact512probe reclaimprobe unfoldprobe emitprobe transferprobe tritprobe spliceprobe bookprobe grayprobe maskprobe walkprobe digit3probe
+narrowprobe bytebookprobe escapeprobe fiveprobe bipolarprobe signsprobe""".split()
 
 
 def event0(family):
@@ -66,6 +67,10 @@ def method_names(family):
     found = re.findall(pattern,src)
     require(len(found)==1, "cannot locate guest dispatch table: "+family)
     return re.findall(r'"([^"]+)"',found[0])
+
+
+def method_capacity(suite):
+    return 27 if suite=="narrow" else 20
 
 
 def frame_layout(suite):
@@ -145,7 +150,7 @@ def inventory(*, offline=False, suite="primary"):
                 methods.append(dict(method=name, id=i, reps=reps, insns=insn,
                                     left=int(ref["full"]["left_B"]), work=int(ref["full"]["work_B"]),
                                     allocated=int(ref["setup"]["allocated_B"])))
-            require(len(methods) <= 20 and len(recs) == 2*len(methods), case)
+            require(len(methods) <= method_capacity(suite) and len(recs) == 2*len(methods), case)
             cases.append(dict(tag=len(cases), family=family, code=wire_code, case=case, m=m, k=k,
                               size=size, crc=None if offline else CRC(data),
                               sha256=None if offline else sha256(data).hexdigest(), methods=methods))
@@ -217,7 +222,7 @@ def build(pillm, out, suite):
         f"#define RETURN_BYTES {len(old)}u",
         f"#define RETURN_CRC {CRC(old)}u",
         f"#define NUM_INPUTS {len(roster)}u",
-        "struct spec { unsigned family,m,k,count,size,crc,limit[20]; };",
+        f"struct spec {{ unsigned family,m,k,count,size,crc,limit[{method_capacity(suite)}]; }};",
         "static const struct spec cases[NUM_INPUTS]={",
     ]
     for r in roster:

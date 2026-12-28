@@ -32,7 +32,7 @@ var current method4.Plan
 // Include one copy in dense setup for k divisible by 16, as in
 // tools/armprobe/guest. IDs 16 through 20 and 22 through 34 have no dense control.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
-	if (s < 16 || s == 21 || (s >= 35 && s <= 59) || s == 61) && id == 0 && k%16 == 0 {
+	if (s < 16 || s == 21 || (s >= 35 && s <= 59) || (s >= 61 && s <= 63)) && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
 	}
 	switch s {
@@ -175,6 +175,12 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 	default:
 		offset := 64 + m*128 + 512 + (16*m+31)&^31
 		size := int(*(*uint32)(unsafe.Pointer(uintptr(address + 48))))
+		if s == 63 {
+			return method4.PrepareBipolar(id, a, m, k, region[byte](uintptr(address+offset), size))
+		}
+		if s == 62 {
+			return method4.PrepareNarrow(id, a, m, k, region[byte](uintptr(address+offset), size))
+		}
 		if s == 61 {
 			return method4.PrepareGray(id, a, m, k, region[byte](uintptr(address+offset), size))
 		}
@@ -254,7 +260,9 @@ func dispatch() {
 		code == 58 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.SpliceNames)) ||
 		code == 59 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.BookNames)) ||
 		code == 61 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.GrayNames)) ||
-		code < 1 || code == 60 || code > 61 {
+		code == 62 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.NarrowNames)) ||
+		code == 63 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.BipolarNames)) ||
+		code < 1 || code == 60 || code > 63 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)
@@ -272,7 +280,7 @@ func dispatch() {
 		n := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 48))))
 		size := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 4))))
 		if code == 57 && n != uintptr(64+18*m) || code == 58 && n != uintptr(80+36*m) ||
-			(code == 59 || code == 61) && (n < 320 || n > 1<<20) || code < 57 && n < 1104 ||
+			(code == 59 || code >= 61) && (n < 320 || n > 1<<20) || code < 57 && n < 1104 ||
 			n > frameBytes || size > frameBytes-20 || off+((n+31)&^31) != size {
 			return
 		}

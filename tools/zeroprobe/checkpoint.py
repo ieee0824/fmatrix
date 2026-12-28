@@ -108,7 +108,7 @@ def results(family, pin, full):
                     import book_report
                     book_report.main(family,True,True)
                     book_report.main(family,True)
-                if family=="gray":
+                if family in ("gray","narrow","bipolar"):
                     import limits_report
                     limits_report.main(family,True,True)
                     limits_report.main(family,True)

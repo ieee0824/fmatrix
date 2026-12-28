@@ -13,9 +13,30 @@ from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar")
 
 FOCUS = {
+    "bipolar": ("signs42/signs44 signs672/signs674 signs672/signs42 signs674/signs44 "
+                "signs42/walk2 signs44/walk4 signs672/walk2 signs674/walk4 "
+                "signs42/mask2 signs44/mask4 signs672/mask2 signs674/mask4 "
+                "signs42/five2 signs44/five4 signs672/five2 signs674/five4 "
+                "signs42/tile2 signs44/tile4 signs672/tile2 signs674/tile4 "
+                "signs42/byte2 signs44/byte4 signs672/byte2 signs674/byte4 "
+                "signs42/ref2 signs44/ref4 signs672/ref2 signs674/ref4 "
+                "signs42/raw signs44/raw signs672/raw signs674/raw "
+                "signs42/dense signs44/dense signs672/dense signs674/dense "
+                "walk4/five4 walk2/five2 tile2/byte2 tile4/byte4"),
+    "narrow": ("byte2/tile2 byte4/tile4 bytedual2/tdual2 bytedual4/tdual4 "
+               "byte2/byte4 bytedual2/bytedual4 bytedual2/byte2 bytedual4/byte4 "
+               "byte2/skip2 byte4/skip4 byte2/walk2 byte4/walk4 byte2/raw byte4/raw "
+               "escape/raw escaperef/raw escaperef/escape escaperef/ref2 escaperef/ref4 "
+               "escape/skip2 escaperef/skip2 escape/skip4 escaperef/skip4 "
+               "escaperef/mix2 escaperef/mix4 escaperef/byte2 escaperef/byte4 "
+               "five2/five4 five2/walk2 five4/walk4 five2/delta2 five4/delta4 "
+               "five2/tri2 five4/tri4 five2/byte2 five4/byte4 "
+               "five2/tile2 five4/tile4 five2/escaperef five4/escaperef "
+               "five2/raw five4/raw byte4/dense byte4/csr escaperef/dense escaperef/csr five4/dense five4/csr "
+               "walk2/walk4 skip2/skip4 tile2/ref2 tile4/ref4 tile2/raw tile4/raw"),
     "gray": ("mask2/mask4 skip2/mask2 skip4/mask4 skip2/skip4 walk2/mask2 walk4/mask4 "
              "walk2/walk4 walk20/walk4 delta2/tri2 delta4/tri4 delta2/mask2 delta4/mask4 "
              "tri2/mask2 tri4/mask4 walk2/delta2 walk4/delta4 delta2/delta4 tri2/tri4 "

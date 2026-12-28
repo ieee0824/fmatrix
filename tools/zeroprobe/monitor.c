@@ -78,7 +78,9 @@ static int bad_schedule(const struct spec *v, u32 n) {
     case 57: return n != 64u + 18u*v->m;
     case 58: return n != 80u + 36u*v->m;
     case 59:
-    case 61: return n < 320u || n > (1u<<20);
+    case 61:
+    case 62:
+    case 63: return n < 320u || n > (1u<<20);
     default: return 1;
   }
 }
