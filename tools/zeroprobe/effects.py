@@ -35,14 +35,19 @@ def pascal_groups():
 CENSUS_BANDS = ("paint","strips","wide","cross","toggle-small","toggle-wide")
 
 
+def recipe_prefix(family):
+    return "sprout-" if family=="sprout" else "arbor-"
+
+
 def bands(family, case, m):
     if family in RECIPE_FAMILIES:
-        if not case.startswith("arbor-"):
-            raise ValueError("missing arbor prefix")
+        prefix = recipe_prefix(family)
+        if not case.startswith(prefix):
+            raise ValueError("missing "+prefix+" prefix")
         for name in ("few","cloud","iid"):
-            if case.startswith("arbor-held-"+name+"-"):
+            if case.startswith(prefix+"held-"+name+"-"):
                 return name
-        return bands("alternating",case[6:],m)
+        return bands("alternating",case[len(prefix):],m)
     if family in ("turns","overlap","shifts"):
         for name in ("dots","holes","mixed","reverse"):
             if case.startswith("turns-"+name+"-"):
@@ -277,7 +282,7 @@ def compare(family, times, pairs, count):
                     samples[key+"-eight"] = part
         if family in RECIPE_FAMILIES:
             for name in ("uci","mnist"):
-                samples[name] = [r for r in samples["public"] if r["case"].startswith("arbor-corpus-"+name+"-")]
+                samples[name] = [r for r in samples["public"] if r["case"].startswith(recipe_prefix(family)+"corpus-"+name+"-")]
                 require(len(samples[name])==7,"arbor public group")
         for key,sample in samples.items():
             results = Counter(r["result"] for r in sample)
@@ -412,6 +417,9 @@ def main(family, check):
     if family=="overlap":
         from reuse import OVERLAP_TOTALS, report
         result.update(report(cases,runs,OVERLAP_TOTALS,bands))
+    if family=="sprout":
+        from reuse import SPROUT_TOTALS, report
+        result.update(report(cases,runs,SPROUT_TOTALS,bands))
     if family=="quads":
         from reuse import QUADS_TOTALS, report
         result.update(report(cases,runs,QUADS_TOTALS,bands))
@@ -440,7 +448,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)

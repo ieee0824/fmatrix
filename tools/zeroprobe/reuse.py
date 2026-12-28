@@ -8,6 +8,9 @@ from build_probe import require
 REPETITIONS = (1,2,4,8,16,32,64,128)
 # Includes re-encoding raw rows from a frozen recipe. Recipe selection is
 # a separate host task and does not appear in these board-only totals.
+SPROUT_TOTALS = ("block/jump","sized/block","twice/block","sweep/block","sized/early","sized/index",
+                 "sized/word4","sized/word-rot","sized/choose","sized/tile-jump","block/early",
+                 "block/choose","block/word-rot")
 QUADS_TOTALS = ("pair/early","hide/early","jump/early","prime/early","jump/index","jump/word4",
                 "jump/word-rot","tile-jump/choose","tile-jump/jump")
 TILES_TOTALS = ("choose/sample","exact/choose","choose/scalar","paired/choose","ahead/paired",
