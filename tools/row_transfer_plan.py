@@ -39,6 +39,8 @@ def transform(rec,a,b,y,plans,stages):
 
 def main(check,materialize):
     subprocess.run(["go","build","-o",EXE,"./cmd/arborplan"],cwd=BASE,check=True)
+    if materialize:
+        FIXTURES.mkdir(parents=True,exist_ok=True)
     roster,plans,stages = [],[],[]
     for data,rec in zip(cases(),read(ROOT/"inputs.csv"),strict=True):
         name,band,a,b,y = data
