@@ -1,0 +1,5 @@
+series,go,system,arch,n,control20_ns,gap,busy,flags,eligible
+1,go1.27.5,darwin,arm64,3136,1238667,7,541,544,326
+2,go1.27.5,darwin,arm64,3136,1238583,41,568,576,328
+3,go1.27.5,darwin,arm64,3136,1243875,39,421,435,357
+4,go1.27.5,darwin,arm64,3136,1236750,21,438,446,350
