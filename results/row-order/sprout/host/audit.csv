@@ -1,0 +1,7 @@
+series,go,system,arch,samples,control20_ns,gap,busy,flagged,eligible
+1,go1.27.5,darwin,arm64,2016,1406208,2,102,103,249
+2,go1.27.5,darwin,arm64,2016,1250958,6,323,326,208
+3,go1.27.5,darwin,arm64,2016,1293292,8,541,541,169
+4,go1.27.5,darwin,arm64,2016,1265000,0,883,883,97
+5,go1.27.5,darwin,arm64,2016,1239834,0,207,207,238
+6,go1.27.5,darwin,arm64,2016,1317416,2,1543,1544,0
