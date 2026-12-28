@@ -14,9 +14,19 @@ from row_compact import read
 from row_order import output
 from schedule import BASE, paths
 
-# The public timing index stops here. All QEMU families, including the
-# pending board trials, must still have valid pins and inventories.
-MEASURED_THROUGH = "pairtrap"
+# Dispatch IDs are append-only. New hypotheses can be measured before
+# older queued trials, without weakening the check on the complete roster.
+MEASURED_THROUGH = "bases"
+ADDITIONAL = ("octets",)
+
+
+def published(through=None):
+    initial = NAMES[:NAMES.index(through or MEASURED_THROUGH)+1]
+    if through:
+        return initial
+    require(not set(initial).intersection(ADDITIONAL) and
+            tuple(x for x in NAMES if x in ADDITIONAL)==ADDITIONAL,"extra family roster")
+    return initial+ADDITIONAL
 
 
 def digest(p):
@@ -94,9 +104,8 @@ def main(args):
     pin = {x["family"]:x for x in pins}
     require(len(pins)==len(pin),"duplicate replay")
     validate_suite(pin,args.images)
-    through = args.through or MEASURED_THROUGH
     out = []
-    for name in NAMES[:NAMES.index(through)+1]:
+    for name in published(args.through):
         rows = list(results(name,pin[name],not args.receipts_only))
         out.extend(rows)
         print(name,len(rows),sum(r["batches"] for r in rows),flush=True)
