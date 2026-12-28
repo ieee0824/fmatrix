@@ -1,0 +1,158 @@
+//go:build arm64 && !purego
+
+#include "textflag.h"
+
+// P = 64*a[r] + 16*a[r+2] + 4*a[r+4] + a[r+6].
+// The registers hold 16 consecutive K values, stored in octets.
+#define TILE(o,u,f) \
+	FMOVQ o(R1),F0; FMOVQ (o+256)(R1),F1; FMOVQ (o+512)(R1),F2; FMOVQ (o+768)(R1),f; \
+	VABS V0.B16,V4.B16; VABS V1.B16,V5.B16; VABS V2.B16,V6.B16; VABS u.B16,V7.B16; \
+	VUMAX V4.B16,V28.B16,V28.B16; VUMAX V5.B16,V29.B16,V29.B16; \
+	VUMAX V6.B16,V30.B16,V30.B16; VUMAX V7.B16,V31.B16,V31.B16; \
+	VMLA V24.B16,V0.B16,u.B16; VMLA V25.B16,V1.B16,u.B16; VMLA V26.B16,V2.B16,u.B16
+
+TEXT ·signedPackNEON(SB),NOSPLIT,$0-25
+	MOVD dst+0(FP),R0
+	MOVD a+8(FP),R1
+	MOVD m+16(FP),R2
+	VMOVI $64,V24.B16
+	VMOVI $16,V25.B16
+	VMOVI $4,V26.B16
+	VMOVI $1,V27.B16
+	VMOVI $0,V28.B16
+	VMOVI $0,V29.B16
+	VMOVI $0,V30.B16
+	VMOVI $0,V31.B16
+next:
+	CMP $16,R2
+	BLO short
+	MOVD $8,R3
+block:
+	TILE(0,V8,F8)
+	TILE(128,V9,F9)
+	TILE(1024,V10,F10)
+	TILE(1152,V11,F11)
+	VST4.P [V8.D2,V9.D2,V10.D2,V11.D2],64(R0)
+	ADD $16,R1
+	SUBS $1,R3
+	BNE block
+	ADD $1920,R1
+	SUB $16,R2
+	B next
+short:
+	CBZ R2,valid
+	MOVD $8,R3
+tail:
+	TILE(0,V8,F8)
+	TILE(128,V9,F9)
+	VST2.P [V8.D2,V9.D2],32(R0)
+	ADD $16,R1
+	SUBS $1,R3
+	BNE tail
+valid:
+	VUMAX V29.B16,V28.B16,V28.B16
+	VUMAX V31.B16,V30.B16,V30.B16
+	VUMAX V30.B16,V28.B16,V28.B16
+	VCMHI V27.B16,V28.B16,V28.B16
+	VADDV V28.B16,V28
+	VMOV V28.B[0],R3
+	CMP $0,R3
+	CSET EQ,R3
+	MOVB R3,ret+24(FP)
+	RET
+
+#define DOT(d,n,m) WORD $(0x4e809400+((m)<<16)+((n)<<5)+(d))
+#define MM(d,n,m) WORD $(0x4e80a400+((m)<<16)+((n)<<5)+(d))
+#define DUP_B \
+	VLD4R.P 32(R2),[V16.D2,V17.D2,V18.D2,V19.D2]; \
+	VLD4R.P 32(R2),[V20.D2,V21.D2,V22.D2,V23.D2]; \
+	VLD4R.P 32(R2),[V24.D2,V25.D2,V26.D2,V27.D2]; \
+	VLD4R.P 32(R2),[V28.D2,V29.D2,V30.D2,V31.D2]
+#define COLS(x,y) \
+	VLD2.P 32(R2),[V0.B16,V1.B16]; \
+	VZIP1 V1.D2,V0.D2,x.D2; VZIP2 V1.D2,V0.D2,y.D2
+#define PAIR_B \
+	COLS(V16,V17); COLS(V18,V19); COLS(V20,V21); COLS(V22,V23); \
+	COLS(V24,V25); COLS(V26,V27); COLS(V28,V29); COLS(V30,V31)
+
+#define CLEAR \
+	VMOVI $0,V0.B16; VMOVI $0,V1.B16; VMOVI $0,V2.B16; VMOVI $0,V3.B16; \
+	VMOVI $0,V4.B16; VMOVI $0,V5.B16; VMOVI $0,V6.B16; VMOVI $0,V7.B16
+// Discard one, two, or three low balanced digits by rounded shifts.
+#define STEP(op,v,r,b,d) \
+	VSRSHR $6,v.B16,V12.B16; VSRSHR $4,v.B16,V13.B16; VSRSHR $2,v.B16,V14.B16; \
+	op(d,12,b); op((d)+1,13,b); op((d)+2,14,b); op((d)+3,r,b)
+#define GROUP(op,w,x,y,z) \
+	VLD1.P 64(R1),[V8.B16,V9.B16,V10.B16,V11.B16]; \
+	STEP(op,V8,8,w,0); STEP(op,V9,9,x,4); STEP(op,V10,10,y,0); STEP(op,V11,11,z,4)
+#define BODY(op) \
+	GROUP(op,16,16,17,17); GROUP(op,18,18,19,19); GROUP(op,20,20,21,21); GROUP(op,22,22,23,23); \
+	GROUP(op,24,24,25,25); GROUP(op,26,26,27,27); GROUP(op,28,28,29,29); GROUP(op,30,30,31,31)
+#define HALF(op) \
+	GROUP(op,16,17,18,19); GROUP(op,20,21,22,23); GROUP(op,24,25,26,27); GROUP(op,28,29,30,31); \
+	VADD V4.S4,V0.S4,V0.S4; VADD V5.S4,V1.S4,V1.S4; \
+	VADD V6.S4,V2.S4,V2.S4; VADD V7.S4,V3.S4,V3.S4
+// Subtract four times the adjacent prefix. Descending order matters.
+#define UNDO(a,b,c,d) \
+	VMLS V15.S4,c.S4,d.S4; VMLS V15.S4,b.S4,c.S4; VMLS V15.S4,a.S4,b.S4
+
+TEXT ·signedOne(SB),NOSPLIT,$0-32
+	MOVD dst+0(FP),R0
+	MOVD a+8(FP),R1
+	MOVD b+16(FP),R2
+	MOVD m+24(FP),R3
+	DUP_B
+	MOVD $4,R4
+	VDUP R4,V15.S4
+next:
+	CMP $16,R3
+	BLO short
+	CLEAR
+	BODY(DOT)
+	UNDO(V0,V1,V2,V3)
+	UNDO(V4,V5,V6,V7)
+	VADDP V1.S4,V0.S4,V0.S4
+	VADDP V3.S4,V2.S4,V1.S4
+	VADDP V5.S4,V4.S4,V2.S4
+	VADDP V7.S4,V6.S4,V3.S4
+	VST1.P [V0.S4,V1.S4,V2.S4,V3.S4],64(R0)
+	SUB $16,R3
+	B next
+short:
+	CBZ R3,done
+	CLEAR
+	HALF(DOT)
+	UNDO(V0,V1,V2,V3)
+	VADDP V1.S4,V0.S4,V0.S4
+	VADDP V3.S4,V2.S4,V1.S4
+	VST1.P [V0.S4,V1.S4],32(R0)
+done:
+	RET
+
+TEXT ·signedTwo(SB),NOSPLIT,$0-32
+	MOVD dst+0(FP),R0
+	MOVD a+8(FP),R1
+	MOVD b+16(FP),R2
+	MOVD m+24(FP),R3
+	PAIR_B
+	MOVD $4,R4
+	VDUP R4,V15.S4
+next:
+	CMP $16,R3
+	BLO short
+	CLEAR
+	BODY(MM)
+	UNDO(V0,V1,V2,V3)
+	UNDO(V4,V5,V6,V7)
+	VST1.P [V0.S4,V1.S4,V2.S4,V3.S4],64(R0)
+	VST1.P [V4.S4,V5.S4,V6.S4,V7.S4],64(R0)
+	SUB $16,R3
+	B next
+short:
+	CBZ R3,done
+	CLEAR
+	HALF(MM)
+	UNDO(V0,V1,V2,V3)
+	VST1.P [V0.S4,V1.S4,V2.S4,V3.S4],64(R0)
+done:
+	RET
