@@ -183,13 +183,14 @@ def audit(rows, suite, phase, series, pairs):
     return summary, meta, times, comparisons, stamps[0], stamps[-1]
 
 
-def report(suite, check=False, root=ROOT):
+def report(suite, check=False, root=ROOT, offsets=None):
     folder = root / suite
     times, comparisons, controls, spans = [], [], [], []
     anchor = None
     expected = set()
     for phase, runs, pairs in SCHEDULES[suite][2]:
-        for i in range(1, runs+1):
+        start = (offsets or {}).get(phase, 0)
+        for i in range(start+1, start+runs+1):
             src = folder / f"{phase}{i}.csv.gz"
             expected.add(src)
             with gzip.open(src, "rt") as f:
@@ -210,6 +211,7 @@ def report(suite, check=False, root=ROOT):
     print(suite, sum(a["intervals"] for a in controls), "intervals",
           sum(a["flagged"] for a in controls), "flagged",
           len(comparisons), "comparisons")
+    return anchor, spans
 
 
 if __name__ == "__main__":

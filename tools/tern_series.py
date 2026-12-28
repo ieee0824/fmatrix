@@ -113,12 +113,13 @@ def matched(detail, summary):
     return data
 
 
-def calculate(suite, check):
-    report(suite, check)
+def calculate(suite, check, root=ROOT, offsets=None):
+    meta = report(suite, check, root, offsets)
     entries = defaultdict(list)
-    folder = ROOT/suite
+    folder = root/suite
     for phase, nruns, pairs in SCHEDULES[suite][2]:
-        for series in range(1, nruns+1):
+        start = (offsets or {}).get(phase, 0)
+        for series in range(start+1, start+nruns+1):
             with gzip.open(folder/f"{phase}{series}.csv.gz", "rt") as f:
                 rows = list(csv.DictReader(f))
             audit(rows, suite, phase, series, pairs)
@@ -143,6 +144,7 @@ def calculate(suite, check):
     if suite in ("duets", "spans", "edge3", "carry", "carrylong"):
         save(folder/"matched.csv", matched(detail, summary), check)
     print(len(detail), "series decisions", len(summary), "groups")
+    return meta
 
 
 if __name__ == "__main__":
