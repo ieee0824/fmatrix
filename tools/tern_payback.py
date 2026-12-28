@@ -1,0 +1,113 @@
+"""Estimate the total for one left conversion and a fixed number of fresh rights."""
+import argparse
+import csv
+import gzip
+from collections import Counter, defaultdict
+from statistics import median
+
+from single import collect
+from tern_product import ROOT, CLOCKS, SCHEDULES, audit, elapsed, require, save
+from tern_series import classify
+
+COUNTS = (1,2,4,8,16,32,64,128,512,2048)
+WIDE = (("halves","base4"), ("halves","six"), ("halves","best8"),
+        ("base4","best8"), ("halves","auto"))
+TAIL = (("over5","halves"), ("over5","base4"), ("over5","best8"), ("base4","best8"))
+SUITES = {"wing":WIDE, "wingtail":TAIL}
+
+
+def show(value):
+    return "%.6f"%value
+
+
+def estimates(group,names,pairs):
+    """Per-method median of forward/reverse averages in the same pairs."""
+    sample=[[group[i,j][x] for j in (0,1) for x in names] for i in range(pairs)]
+    keep=[i for i,q in enumerate(sample) if not any(v["flag"] for v in q)]
+    values={}
+    for rule,indices in (("all",range(pairs)),("clean",keep)):
+        if len(indices)<2:
+            continue
+        for clock in CLOCKS:
+            values[rule,clock]=tuple(
+                median((elapsed(group[i,0][x],clock)+elapsed(group[i,1][x],clock))/2
+                       for i in indices) for x in names)
+    return len(keep),values
+
+
+def ratios(pack,product,uses,free=False):
+    require(uses>0 and len(pack)==len(product)>=2,"invalid amortization")
+    trial=pack[0]+uses*product[0]
+    reference=min((0 if free else p)+uses*t for p,t in zip(pack[1:],product[1:],strict=True))
+    return reference/trial
+
+
+def combine(prep,mul,uses,free):
+    rows=defaultdict(list)
+    for p in prep:
+        for t in mul:
+            for key in sorted(p.keys()&t.keys()):
+                rows[key].append(ratios(p[key],t[key],uses,free))
+    enough=all(len(rows[r,c])==len(prep)*len(mul) for r in ("all","clean") for c in CLOCKS)
+    raw=rows["all","wall_ns"]
+    require(len(raw)==len(prep)*len(mul),"incomplete raw trial")
+    vals=[r for row in rows.values() for r in row]
+    return dict(raw=show(median(raw)),
+                clean=show(median(rows["clean","wall_ns"])) if enough else "",
+                minimum=show(min(vals)) if enough else "",maximum=show(max(vals)) if enough else "",
+                result=classify(enough,vals))
+
+
+def aggregate(rows):
+    collection=defaultdict(list)
+    for r in rows:
+        for width in (0,r["n"]):
+            key=(r["method"],r["reference"],r["free"],r["uses"],width)
+            collection[key].append(r)
+    for (a,b,free,uses,n),pool in sorted(collection.items()):
+        counts=Counter(r["result"] for r in pool)
+        valid=[r for r in pool if r["clean"]]
+        yield dict(method=a,reference=b,free=free,uses=uses,n=n,cases=len(pool),
+                   all_wall=show(median(float(r["raw"]) for r in pool)),
+                   same_wall=show(median(float(r["raw"]) for r in valid)) if valid else "",
+                   clean_wall=show(median(float(r["clean"]) for r in valid)) if valid else "",
+                   **{v:counts[v] for v in ("faster","slower","held","insufficient")})
+
+
+def report(suite,check):
+    data = defaultdict(list)
+    folder = ROOT/suite
+    for phase, runs, pairs in SCHEDULES[suite][2]:
+        for i in range(1,runs+1):
+            with gzip.open(folder/f"{phase}{i}.csv.gz", "rt") as f:
+                rows = list(csv.DictReader(f))
+            audit(rows,suite,phase,i,pairs)
+            for key,group in collect(rows).items():
+                first = group[0,0]
+                m,k,n = [int(first["auto"][x]) for x in ("m","k","n")]
+                for a,b in SUITES[suite]:
+                    refs=("dense","tile8") if b=="best8" else (b,)
+                    data[key[0],m,k,n,a,b,phase].append(estimates(group,(a,*refs),pairs))
+    out=[]
+    cases=sorted({key[:-1] for key in data})
+    require(len(cases)==SCHEDULES[suite][0]*len(SUITES[suite]),"incomplete suite")
+    for key in cases:
+        c,m,k,n,a,b=key
+        prep,mul=[data[key+(phase,)] for phase in ("pack","mul")]
+        require(len(prep)==2 and len(mul)==3,"series count")
+        for free in ([0,1] if b=="best8" else [0]):
+            for uses in COUNTS:
+                result=combine([v for _,v in prep],[v for _,v in mul],uses,free)
+                out.append(dict(case=c,m=m,k=k,n=n,method=a,reference=b,free=free,uses=uses,
+                                prep_kept=min(i for i,_ in prep),mul_kept=min(i for i,_ in mul),**result))
+    save(folder/"totals.csv",out,check)
+    save(folder/"reuse.csv",list(aggregate(out)),check)
+    print(suite,len(out),"modeled totals")
+
+
+if __name__=="__main__":
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--check",action="store_true")
+    args=cli.parse_args()
+    for name in SUITES:
+        report(name,args.check)
