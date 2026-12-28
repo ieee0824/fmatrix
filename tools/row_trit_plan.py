@@ -41,13 +41,14 @@ def split_wire(rows):
     return bytes(offsets+headers[::-1])
 
 
-def material(c):
+def material(c,names=NAMES):
     m = c.m
     nnz = sum(v!=0 for r in c.rows for v in r)
     zero = sum(not any(r) for r in c.rows)
-    chosen = routes(c)
-    long,short = (sparse.nearest(c.rows,n) for n in (256,1))
-    for name in NAMES:
+    chosen = routes(c) if set(names).intersection(ROUTES) else {}
+    long = sparse.nearest(c.rows,256) if set(names).intersection(("ref2","ref4")) else None
+    short = sparse.nearest(c.rows,1) if "prev" in names else None
+    for name in names:
         groups,refs,terms,reverse = m,0,nnz,0
         plan = data = b""
         work = 4096 if name in WIDE else 2048

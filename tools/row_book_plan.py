@@ -44,13 +44,13 @@ def stored(folder,keys):
     return result
 
 
-def book(c,controls):
+def book(c,controls,*,family="book"):
     from trit_book_basis import plans as basis
     from trit_book_lut import plans as lut
     new = {**basis(c),**lut(c)}
     require(set(new)==set(BASE),"column methods")
     info = summary(c)
-    name = "book-"+c.name[5:]
+    name = family+"-"+c.name.split("-",1)[1]
     m = c.m
     meta = bytearray(HEADER)
     rows = []

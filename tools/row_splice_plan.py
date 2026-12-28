@@ -15,11 +15,13 @@ def inputs():
         yield replace(c,name="splice-"+c.name[5:])
 
 
-def material(c):
-    streams = {**routes(c),**probes(c)}
+def material(c,names=NAMES):
+    streams = routes(c) if set(names).intersection(BASE[2:]) else {}
+    if set(names).intersection(PROBES):
+        streams.update(probes(c))
     nnz = sum(v!=0 for row in c.rows for v in row)
     zero = sum(not any(row) for row in c.rows)
-    for n in NAMES:
+    for n in names:
         plan = data = b""
         g,t,d,neg = c.m,nnz,0,0
         if n in ("dense","csr"):
