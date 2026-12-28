@@ -24,10 +24,11 @@ python3 -B tools/zeroprobe/analyze.py paint --check
 
 [QEMUの照合記録](../../results/zero-ram/replays.csv)は、実験ごとのソース、イメージと登録表のSHA-256、確認した件数をまとめた。`suite` が同じ実験は同じイメージを使う。`checked` は入力数と方式数の積で、実機で記録した反復回数とは異なる。
 
-[実機の時刻とログの一覧](../../results/zero-ram/runs.csv)は `pairtrap` までの22実験を対象とする。ボードやローカルのビルド資材がない環境でも、以下で全登録イメージの台帳と、実測済みの各実験の入力、方式、反復、集計を検査できる。実験の時間帯の重複、CPUとキャッシュの識別値も照合する。これらの識別値だけで物理的な個体の同一性までは証明できない。
+[実機の時刻とログの一覧](../../results/zero-ram/runs.csv)は、[比較表](../../results/zero-ram/README.md)に掲載した計測済みの実験を対象とする。ボードやローカルのビルド資材がない環境でも、以下で全登録イメージの台帳と、実測済みの各実験の入力、方式、反復、集計を検査できる。実験の時間帯の重複、CPUとキャッシュの識別値も照合する。これらの識別値だけで物理的な個体の同一性までは証明できない。
 
 ~~~sh
 python3 -B tools/zeroprobe/checkpoint.py --check
+python3 -B tools/zeroprobe/table.py --check
 # 次は全件の再集計を省いて圧縮ログと受領記録を照合
 python3 -B tools/zeroprobe/checkpoint.py --receipts-only --check
 # 指定した実験までを再集計し、一覧は更新しない
@@ -86,7 +87,7 @@ python3 -B tools/zeroprobe/run.py --direct --smoke --family strips
 python3 -B tools/zeroprobe/run.py --family strips
 ~~~
 
-以降の実験 `rows23 radii streams23 pascal twins trios switch23 stage23 census hop rotor hinge corpus128 pairtrap bases suffixes votes peel grid margin anchor duo tags paths` は、それぞれ同じ名前の `--suite` と `--family` を指定し、イメージを分けて保存する。実際に使ったソースのコミットは上の照合記録を参照。最初に各 `tools/row_実験名_arm.py` の計数用の入力を用意する。公開原本については [corpus128 の手順](../../results/row-order/corpus128/)を参照。例として `trios` の場合は次の通り。
+`rows23` 以降の実験は、それぞれ同じ名前の `--suite` と `--family` を指定し、イメージを分けて保存する。実際に使ったソースのコミットは上の照合記録を参照。最初に各 `tools/row_実験名_arm.py` の計数用の入力を用意する。公開原本については [corpus128 の手順](../../results/row-order/corpus128/)を参照。例として `trios` の場合は次の通り。
 
 ~~~sh
 python3 -B tools/row_trios_arm.py --check

@@ -11,48 +11,59 @@
 - **命令が減っても逆転する。** [6列ごとに引く表](rotor/README.md)では、番号をまとめて読んで命令数を減らした `rot6` が `pair6` より全27件で遅かった。8列の場合の比較相手 `fast8` に対する `rot8` の結果は異なる。
 - **準備だけの改善もある。** [4行ずつ読み方を決める実験](stage23/README.md)では、同じ圧縮結果を作る処理の速度比が2.8158倍と2.8154倍で60件全て速くなった。積の速度差は60件全て保留だった。
 
-## 実機で終えた22実験
+## 実機で終えた33実験
 
-実験ごとに、どの要因を変えたかが分かる比較を一つ抜き出した。各報告には他の基準を含めた勝敗、準備と容量、元ログがある。表の速度比は**基準の積の時間÷候補の積の時間**を入力ごとに求めた中央値。1より大きい方が速い。両系列で5%幅を越え、時計、順序、巡の方向までそろったものに限り勝敗を付けた。保留には小差も含む。実験をまたいで入力を再使用しているため、合計件数は独立な標本数を表さない。
+[集計する比較](highlights.csv)を実験ごとに一つ選んだ。速度比は同じ入力での**基準の時間÷候補の時間**の中央値。1より大きいと候補が速い。通常は毎回の右表作成と積、出力を含む。`opening` と `braid` は左の準備から1回の積までを続けて計測した。USB転送は全ての時間から除いた。
 
-| 実験 | 比べたこと | 候補 / 基準 | 入力数 | 速度比 系列1 / 2 | 速い / 遅い / 保留 |
-|---|---|---|---:|---:|---:|
-| [paint](paint/README.md) | 同じ疎な行で使わない和を作る量を変える | `paint16` / `plus16` | 18 | 1.0348 / 1.0348 | 0 / 4 / 14 |
-| [colex](colex/README.md) | 前の出力の読み直し方を変える | `half` / `broom` | 16 | 0.9706 / 0.9709 | 8 / 8 / 0 |
-| [routes](routes/README.md) | 左の探索経路を絞る | `both8` / `price2` | 30 | 1.0000 / 1.0000 | 1 / 0 / 29 |
-| [biaxis](biaxis/README.md) | 一つの列を二つの表に使う | `dual-i` / `left-r` | 18 | 1.0038 / 1.0039 | 8 / 0 / 10 |
-| [layout](layout/README.md) | 同じ容量の表を違う位置から引く | `xor-code` / `xor-zero` | 30 | 1.3302 / 1.3304 | 24 / 0 / 6 |
-| [fast](fast/README.md) | 2〜3項をレジスタで読む | `arm-pick24` / `direct-or-csr` | 18 | 3.3729 / 3.3729 | 18 / 0 / 0 |
-| [boundary](boundary/README.md) | 出力先を4面で回す | `half-turn` / `broom-turn` | 15 | 1.6874 / 1.6885 | 15 / 0 / 0 |
-| [strips](strips/README.md) | 短い辞書の間隔を詰める | `tight` / `room` | 48 | 1.8447 / 1.8453 | 39 / 0 / 9 |
-| [rows23](rows23/README.md) | 各行で2点か3点を読む | `raw24` / `ell` | 42 | 0.9640 / 0.9639 | 12 / 18 / 12 |
-| [radii](radii/README.md) | 表の置き場所を選ぶ | `fit` / `code` | 24 | 1.0115 / 1.0118 | 8 / 0 / 16 |
-| [streams23](streams23/README.md) | 4行の番号をまとめて読む | `split4` / `byte4` | 42 | 1.0919 / 1.0919 | 42 / 0 / 0 |
-| [pascal](pascal/README.md) | 全組合せで部分和を共有する | `p8` / `half` | 51 | 1.2995 / 1.2995 | 44 / 4 / 3 |
-| [twins](twins/README.md) | 2群ずつの組分けを最適化する | `match` / `greedy` | 60 | 1.0001 / 1.0001 | 2 / 1 / 57 |
-| [trios](trios/README.md) | 離れた3群の統合も許す | `ops` / `pair-ops` | 72 | 1.0187 / 1.0189 | 34 / 0 / 38 |
-| [switch23](switch23/README.md) | 4行ごとに読出し方を選ぶ | `dp128` / `one` | 60 | 1.0000 / 1.0001 | 6 / 0 / 54 |
-| [stage23](stage23/README.md) | 準備時にレジスタで番号を取り出す | `reg-dp` / `dp128` | 60 | 1.0001 / 1.0000 | 0 / 0 / 60 |
-| [census](census/README.md) | 統合後の種類数を早めに判定する | `gate` / `hash` | 46 | 1.0000 / 1.0000 | 0 / 0 / 46 |
-| [hop](hop/README.md) | 二つの表引きを交互に進める | `pair6` / `hop6` | 27 | 1.3915 / 1.3911 | 27 / 0 / 0 |
-| [rotor](rotor/README.md) | 6ビットの番号をまとめて読む | `rot6` / `pair6` | 27 | 0.8374 / 0.8378 | 0 / 27 / 0 |
-| [hinge](hinge/README.md) | 同じ命令列で短い表の間隔を詰める | `fixed` / `room` | 39 | 1.9212 / 1.9174 | 34 / 0 / 5 |
-| [corpus128](corpus128/README.md) | 公開行列の空の群を除き最大3群を束ねる | `active3` / `direct-or-csr` | 14 | 2.7795 / 2.7774 | 13 / 1 / 0 |
-| [pairtrap](pairtrap/README.md) | 次にもう1群を足せる候補を優先する | `guard` / `gain` | 24 | 1.0000 / 1.0000 | 6 / 1 / 17 |
+各系列で5%の幅を越え、時計、順序、巡の方向までそろったものに限り勝敗を付けた。保留には小差も含む。実験をまたいで入力を再使用しているため、合計件数は独立な標本数を表さない。各報告に他の基準を含めた勝敗、準備と容量、元ログがある。
 
-実測はARM1176JZF-Sの1コア、OSなし。日本時間の2026年12月27日21時11分から28日8時49分までに記録した44系列、317,824バッチを再集計した。積の計測時間が短すぎた例、二つの時計がずれた例、カウンターのあふれはいずれも0件だった。
+| 実験 | 比べたこと | 候補 / 基準 | 計時 | 入力数 | 速度比 系列順 | 速い / 遅い / 保留 |
+|---|---|---|---|---:|---:|---:|
+| [paint](paint/README.md) | 同じ疎な行で使わない和を作る量を変える | `paint16` / `plus16` | 積 | 18 | 1.0348 / 1.0348 | 0 / 4 / 14 |
+| [colex](colex/README.md) | 前の出力の読み直し方を変える | `half` / `broom` | 積 | 16 | 0.9706 / 0.9709 | 8 / 8 / 0 |
+| [routes](routes/README.md) | 左の探索経路を絞る | `both8` / `price2` | 積 | 30 | 1.0000 / 1.0000 | 1 / 0 / 29 |
+| [fast](fast/README.md) | 2〜3項をレジスタで読む | `arm-pick24` / `direct-or-csr` | 積 | 18 | 3.3729 / 3.3729 | 18 / 0 / 0 |
+| [layout](layout/README.md) | 同じ容量の表を違う位置から引く | `xor-code` / `xor-zero` | 積 | 30 | 1.3302 / 1.3304 | 24 / 0 / 6 |
+| [boundary](boundary/README.md) | 出力先を4面で回す | `half-turn` / `broom-turn` | 積 | 15 | 1.6874 / 1.6885 | 15 / 0 / 0 |
+| [strips](strips/README.md) | 短い辞書の間隔を詰める | `tight` / `room` | 積 | 48 | 1.8447 / 1.8453 | 39 / 0 / 9 |
+| [biaxis](biaxis/README.md) | 一つの列を二つの表に使う | `dual-i` / `left-r` | 積 | 18 | 1.0038 / 1.0039 | 8 / 0 / 10 |
+| [rows23](rows23/README.md) | 各行で2点か3点を読む | `raw24` / `ell` | 積 | 42 | 0.9640 / 0.9639 | 12 / 18 / 12 |
+| [radii](radii/README.md) | 表の置き場所を選ぶ | `fit` / `code` | 積 | 24 | 1.0115 / 1.0118 | 8 / 0 / 16 |
+| [streams23](streams23/README.md) | 4行の番号をまとめて読む | `split4` / `byte4` | 積 | 42 | 1.0919 / 1.0919 | 42 / 0 / 0 |
+| [pascal](pascal/README.md) | 全組合せで部分和を共有する | `p8` / `half` | 積 | 51 | 1.2995 / 1.2995 | 44 / 4 / 3 |
+| [twins](twins/README.md) | 2群ずつの組分けを最適化する | `match` / `greedy` | 積 | 60 | 1.0001 / 1.0001 | 2 / 1 / 57 |
+| [trios](trios/README.md) | 離れた3群の統合も許す | `ops` / `pair-ops` | 積 | 72 | 1.0187 / 1.0189 | 34 / 0 / 38 |
+| [switch23](switch23/README.md) | 4行ごとに読出し方を選ぶ | `dp128` / `one` | 積 | 60 | 1.0000 / 1.0001 | 6 / 0 / 54 |
+| [stage23](stage23/README.md) | 準備時にレジスタで番号を取り出す | `reg-dp` / `dp128` | 積 | 60 | 1.0001 / 1.0000 | 0 / 0 / 60 |
+| [census](census/README.md) | 統合後の種類数を早めに判定する | `gate` / `hash` | 積 | 46 | 1.0000 / 1.0000 | 0 / 0 / 46 |
+| [hop](hop/README.md) | 二つの表引きを交互に進める | `pair6` / `hop6` | 積 | 27 | 1.3915 / 1.3911 | 27 / 0 / 0 |
+| [rotor](rotor/README.md) | 6ビットの番号をまとめて読む | `rot6` / `pair6` | 積 | 27 | 0.8374 / 0.8378 | 0 / 27 / 0 |
+| [hinge](hinge/README.md) | 同じ命令列で短い表の間隔を詰める | `fixed` / `room` | 積 | 39 | 1.9212 / 1.9174 | 34 / 0 / 5 |
+| [corpus128](corpus128/README.md) | 公開行列の空の群を除き最大3群を束ねる | `active3` / `direct-or-csr` | 積 | 14 | 2.7795 / 2.7774 | 13 / 1 / 0 |
+| [pairtrap](pairtrap/README.md) | 次にもう1群を足せる候補を優先する | `guard` / `gain` | 積 | 24 | 1.0000 / 1.0000 | 6 / 1 / 17 |
+| [bases](bases/README.md) | 8表に256通りの非空の形を置く | `lane256` / `apart` | 積 | 30 | 1.0257 / 1.0251 | 2 / 1 / 27 |
+| [octets](octets/README.md) | 同じ4列表の積で左の検査と圧縮をまとめる | `word4` / `fast4` | 積 | 27 | 0.9842 / 0.9838 | 0 / 0 / 27 |
+| [alternating](alternating/README.md) | 正負の端点を交互に読み列を一つにする | `shared` / `split` | 積 | 33 | 1.0348 / 1.0352 | 12 / 0 / 21 |
+| [opening](opening/README.md) | 初回に左を保存する処理を省く | `stream4` / `word4` | 準備込み | 27 | 1.2810 / 1.2812 | 27 / 0 / 0 |
+| [braid](braid/README.md) | 表から得た値を使う順を変える | `issue32` / `fold32` | 準備込み | 27 | 1.0439 / 1.0416 | 10 / 0 / 17 |
+| [turns](turns/README.md) | 長い区間の中の穴を引く | `signed` / `split` | 積 | 45 | 1.0188 / 1.0187 | 12 / 0 / 33 |
+| [arbor](arbor/README.md) | 列ごとの多数派からの差を使う | `center` / `positive` | 積 | 42 | 1.0020 / 1.0019 | 5 / 0 / 37 |
+| [bias](bias/README.md) | 同じ12命令で次の表参照を早める | `early` / `control` | 積 | 42 | 1.1687 / 1.1685 | 37 / 0 / 5 |
+| [tiles](tiles/README.md) | 8列ごとに表の分け方を選ぶ | `choose` / `sample` | 積 | 42 | 1.0067 / 1.0068 | 10 / 0 / 32 |
+| [quads](quads/README.md) | 2項ずつ読む方式と4項ずつ読む方式を比べる | `jump` / `early` | 積 | 42 | 0.9400 / 0.9401 | 17 / 21 / 4 |
+| [sprout](sprout/README.md) | 同じ積のまま左の準備を32行ずつに変える | `block` / `jump` | 積 | 42 | 1.0001 / 1.0002 | 0 / 0 / 42 |
+
+ARM1176JZF-Sの1コア、OSなし。日本時間2026年12月27日 21:11から2026年12月28日 14:31までに記録した66系列、463,168バッチを再集計した。積に注意印が付いたバッチは0件、準備でカウンターがあふれたのは0件。[各系列の時刻と検査結果](runs.csv)を参照。
 
 各系列で入力と方式の順序を正逆に入れ替え、同じ積の反復を測った。反復の途中で毎回出力を読むと計測が変わるため、計測前の暖機とバッチの最後に、出力の全成分、入力のCRC、領域の境界などを検査する。計測時のRAMイメージは実験ごとに固定し、切替時には開発用の互換イメージへRAM上で復帰する。SD上の起動ファイルは変更しない。
 
 ## 実機の時間と区別した記録
 
-[QEMUでRAMの起動と復帰を確認した台帳](replays.csv)には29イメージ、33実験、入力と方式の組が13,673件ある。うち実機の測定も終えたのは上記9,932件。次の11実験、計3,741件はQEMU照合までで、初代Zeroでの速度は未確定である。
+[QEMUでRAMの起動と復帰を確認した台帳](replays.csv)には47イメージ、51実験、入力と方式の組が23,054件ある。実機の測定まで終えたのは14,474件。次の18実験、計8,580件はQEMU照合までで、初代Zeroでの速度は未確定。
 
-- [符号と基点](../row-order/bases/) · [ビットの区切り](../row-order/suffixes/) · [端の予測と補正](../row-order/votes/)
-- [共通列の抽出](../row-order/peel/) · [列を分け直す例](../row-order/grid/) · [切替点](../row-order/margin/) · [共通部分と残差](../row-order/anchor/)
-- [命令の順序](../row-order/duo/) · [同じ番号の使い分け](../row-order/tags/) · [最小の修正](../row-order/paths/) · [頻度で残す語](../row-order/hot/)
+[suffixes](../row-order/suffixes/) · [votes](../row-order/votes/) · [peel](../row-order/peel/) · [grid](../row-order/grid/) · [margin](../row-order/margin/) · [anchor](../row-order/anchor/) · [duo](../row-order/duo/) · [tags](../row-order/tags/) · [paths](../row-order/paths/) · [hot](../row-order/hot/) · [a32](../row-order/a32/) · [overlap](../row-order/overlap/) · [shifts](../row-order/shifts/) · [ribbon](../row-order/ribbon/) · [thread](../row-order/thread/) · [pairs512](../row-order/pairs512/) · [gate](../row-order/gate/) · [position](../row-order/position/)
 
-これらと別に、[正負の加減を区別する区切り方](../row-order/a32/)は、QEMUで積の命令数を調べるゲストまで。上のRAMイメージの件数には含めない。公開行列以外にも、理論の上限を確かめるための人工入力が多い。一般のFP32行列積や学習全体、モデルの処理速度への換算は行わない。
+公開行列以外に、理論の上限を確かめるための人工入力も使う。一般のFP32行列積や学習全体、モデルの処理速度への換算は行わない。
 
 ## 手元で再集計する
 
@@ -61,6 +72,7 @@
 ~~~sh
 python3 -B -m unittest discover -s tools/zeroprobe
 python3 -B tools/zeroprobe/checkpoint.py --check
+python3 -B tools/zeroprobe/table.py --check
 python3 -B tools/row_a32_price.py --check
 python3 -B tools/row_a32_plan.py --offline --check
 python3 -B tools/row_a32_arm.py --offline --check
