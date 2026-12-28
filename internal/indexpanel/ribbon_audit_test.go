@@ -18,6 +18,27 @@ func TestRibbonAudit(t *testing.T) {
 	if os.Getenv("FMATRIX_RIBBON_AUDIT") != "1" {
 		t.Skip("optional matrix fixtures")
 	}
+	n := [...]string{"plain", "single", "lines", "repeat", "together", "cross", "expand", "greedy"}
+	ribbonCompareSaved(t, "ribbon", n, func(id int, a []int8, m int, rec *arbor.Recipe, hint int) (*Ribbon, error) {
+		return PackRibbon(a, m, 128, RibbonMode(id), rec, hint)
+	})
+}
+
+func TestThreadStreams(t *testing.T) {
+	if os.Getenv("FMATRIX_THREAD_AUDIT") != "1" {
+		t.Skip("optional matrix fixtures")
+	}
+	n := [...]string{"clasp", "reed-go", "reed", "thread", "bridge", "gap", "protect", "pair"}
+	ribbonCompareSaved(t, "thread", n, func(id int, a []int8, m int, rec *arbor.Recipe, hint int) (*Ribbon, error) {
+		fn := [...]func([]int8, int, int, *arbor.Recipe, int) (*Ribbon, error){
+			PackClasp, PackReedGo, PackReed, PackThread, PackThreadFast, PackThreadGap, PackThreadProtect, PackThreadPair,
+		}
+		return fn[id](a, m, 128, rec, hint)
+	})
+}
+
+func ribbonCompareSaved(t *testing.T, suite string, labels [8]string,
+	build func(int, []int8, int, *arbor.Recipe, int) (*Ribbon, error)) {
 	load := func(name string) [][]string {
 		f, e := os.Open("../../results/row-order/" + name + ".csv")
 		if e != nil {
@@ -31,7 +52,7 @@ func TestRibbonAudit(t *testing.T) {
 		return r[1:]
 	}
 	digest := func(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
-	cases, plans := load("ribbon/cases"), load("ribbon/plans")
+	cases, plans := load(suite+"/cases"), load(suite+"/plans")
 	if len(cases) != 42 || len(plans) != 8*len(cases) {
 		t.Fatal("incomplete inputs")
 	}
@@ -60,11 +81,15 @@ func TestRibbonAudit(t *testing.T) {
 		dst := make([]int32, 4*m)
 		var w [512]uint32
 		hint := int(binary.LittleEndian.Uint32(raw[at:]))
-		for mode := RibbonPlain; mode <= RibbonGreedy; mode++ {
-			x := plans[8*i+int(mode)]
-			p, err := PackRibbon(a, m, 128, mode, rec, hint)
-			if err != nil || x[0] != c || x[1] != [...]string{"plain", "single", "lines", "repeat", "together", "cross", "expand", "greedy"}[mode] || strconv.Itoa(hint) != r[17] || strconv.Itoa(p.Bytes()) != x[2] || digest(p.data) != x[3] {
-				t.Fatal(c, "packed data", mode, err)
+		for mode, label := range labels {
+			x := plans[8*i+mode]
+			p, err := build(mode, a, m, rec, hint)
+			if err != nil || x[0] != c || x[1] != label || strconv.Itoa(hint) != r[17] ||
+				strconv.Itoa(p.Bytes()) != x[2] || digest(p.data) != x[3] {
+				t.Fatal(c, "packed data", label, err)
+			}
+			if suite == "thread" && strconv.Itoa(p.BackingBytes()) != x[15] {
+				t.Fatal(c, "backing", label, p.BackingBytes(), x[15])
 			}
 			for j := range dst {
 				dst[j] = 0x7fffffff
