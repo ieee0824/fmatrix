@@ -7,10 +7,15 @@ from collections import defaultdict
 from book_report import (ROOT, BASE, PUBLIC, choose, counters, fmt, output, read,
                          require, score, timings, unique)
 from row_gray_plan import CONTROLS, ADDED
+from row_narrow_plan import NAMES as NARROW, SIGNS
 
 CAPS = (2048,4096)
-LEFT = (0,30,32)  # zero means no limit
-SCOPES = {"gray":{"old":CONTROLS,"new":ADDED,"all":CONTROLS+ADDED}}
+# Zero means no left limit. Split the consecutive rosters only at the
+# boundary between previously measured readers and the new candidates.
+LEFT = {"gray":(0,30,32),"narrow":(0,26,30,32),"bipolar":(0,16,20,32)}
+SCOPES = {"gray":{"old":CONTROLS,"new":ADDED,"all":CONTROLS+ADDED},
+          "narrow":{"old":NARROW[:-8],"new":NARROW[-8:],"all":NARROW},
+          "bipolar":{"old":SIGNS[:-4],"new":SIGNS[-4:],"all":SIGNS}}
 
 
 def eligible(names,plans,m,cap,limit):
@@ -36,7 +41,7 @@ def choices(family,panels,plans):
                             int(v["work_B"])>=0 for v in data.values()),"plan bounds")
         kind = "public" if row["band"] in PUBLIC else "synthetic"
         for cap in CAPS:
-            for limit in LEFT:
+            for limit in LEFT[family]:
                 for scope,names in scopes.items():
                     legal = eligible(names,data,m,cap,limit)
                     chosen = pick(legal,data)
