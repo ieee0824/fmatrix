@@ -23,6 +23,24 @@ class Host(unittest.TestCase):
             with self.assertRaises(ValueError):
                 audit(self.cases,rows,i,SPROUT)
 
+    def test_zero_bytes(self):
+        rows = [dict(self.rows[0],**dict(zip(KEYS,map(str,k)))) for k in order(self.cases,1,SPROUT)]
+        def set_zero(case,method):
+            next(r for r in rows if r["case"]=="arbor-corpus-"+case and r["method"]==method)["allocated_B"]="0"
+        set_zero("uci-tic","extend")
+        audit(self.cases,rows,1,SPROUT)
+        set_zero("mnist-2","extend")
+        with self.assertRaises(ValueError):
+            audit(self.cases,rows,1,SPROUT)
+        for r in rows:
+            r["allocated_B"]="1"
+        set_zero("uci-tic","joined")
+        with self.assertRaises(ValueError):
+            audit(self.cases,rows,1,SPROUT)
+        self.rows[0]["allocated_B"]="0"
+        with self.assertRaises(ValueError):
+            audit(self.cases,self.rows,1)
+
     def test_roundtrip(self):
         stats,scores = audit(self.cases,self.rows,1)
         self.assertEqual((stats["flagged"],stats["eligible"]),(0,210))

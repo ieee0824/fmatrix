@@ -37,12 +37,23 @@ def audit(cases,rows,series,methods=METHODS):
     data = defaultdict(list)
     controls = []
     platform = set()
+    # ExtendSized validates A without allocating the incidence matrix
+    # if the original dictionary has fewer than 127 pairs.
+    stack_only = set()
+    if methods==SPROUT:
+        extra = read(BASE.parent/"pairs512/extra.csv")
+        for old,x in zip(cases,extra,strict=True):
+            require(x["case"]=="pairs512-"+old["source"],"wrong extension reference")
+            if int(x["base"])<127:
+                require(int(x["count"])==0 and not x["hex"],"unexpected extension")
+                stack_only.add(old["case"])
     for record,key in zip_longest(rows,order(cases,series,methods)):
         require(record and key and tuple(record[k] for k in KEYS)==tuple(map(str,key)),"schedule mismatch")
         platform.add(tuple(record[k] for k in ("go","os","arch")))
         fields = ("reps","wall_ns","cpu_ns","control_before_ns","control_after_ns","allocated_B")
         reps,w,c,u,v,z = (int(record[k]) for k in fields)
-        require(1<=reps<=64 and min(w,c,u,v,z)>0,"invalid reading")
+        require(1<=reps<=64 and min(w,c,u,v)>0 and
+                (z>0 or z==0 and key[6]=="extend" and key[4] in stack_only),"invalid reading")
         data[key[4],key[6]].append((key[2],reps,w,c,u,v,z))
         controls.extend((u,v))
     require(len(platform)==1 and len(data)==42*len(methods),"host or inventory")
