@@ -87,15 +87,13 @@ type block struct {
 // Plan owns its compressed streams. It does not retain the input. Different
 // calls may run concurrently with separate, non-overlapping buffers.
 type Plan struct {
-	m, k, rows                   int
-	strategy                     Strategy
-	blocks                       []block // inner tiles, then row tiles
-	size, work, oneWords         int
-	one, two                     bool
-	splitTailRows, addPairRows   int
-	maxColumns, maxRows, addRows int
-	cost, bound                  int64
-	exact                        bool
+	m, k, rows  int
+	strategy    Strategy
+	blocks      []block // inner tiles, then row tiles
+	size        int
+	scratch     [5]Sizes // 0 is strided n>4, otherwise index by n
+	cost, bound int64
+	exact       bool
 }
 
 // Bytes reports retained payload bytes including all programs, indices and
@@ -155,7 +153,6 @@ func (p *Plan) install(i int, b block, o Options) error {
 			return errLayout
 		}
 		p.size += size
-		p.work = max(p.work, w)
 	}
 	p.blocks[i] = b
 	return nil
@@ -257,50 +254,36 @@ func Pack(a []int8, m, k int, o Options) (*Plan, error) {
 }
 
 // A leading zero inner tile need not clear a later result. The first
-// nonzero tile can write directly to a contiguous four-column output.
+// nonzero tile can write directly to any supported contiguous output.
 func (p *Plan) staging(nr int) {
-	p.one, p.two = true, true
+	p.scratch = [5]Sizes{}
 	for i := range nr {
 		seen := false
 		rows := min(p.rows, p.m-i*p.rows)
 		for j := i; j < len(p.blocks); j += nr {
 			b := &p.blocks[j]
+			b.first = false
 			if b.plan == nil {
 				continue
 			}
-			switch r := b.plan.(type) {
-			case shortReader:
-				p.oneWords = max(p.oneWords, r.WorkLen1())
-			case oneReader:
-				// This reader needs no table for a single column.
-			default:
-				p.one = false
-			}
-			full := p.k-(j/nr)*width >= width
-			if _, ok := b.plan.(twoReader); !ok {
-				if full {
-					p.two = false
-				} else {
-					p.splitTailRows = max(p.splitTailRows, rows)
+			b.first = !seen
+			k := min(width, p.k-(j/nr)*width)
+			for n := range p.scratch {
+				s := &p.scratch[n]
+				lanes := p.lanes(k, n)
+				s.Table = max(s.Table, words(b.plan, lanes))
+				if lanes != n {
+					s.Right = max(s.Right, k*lanes)
+				}
+				if lanes != n || seen {
+					s.Output = max(s.Output, rows*lanes)
 				}
 			}
-			if full && seen {
-				p.addPairRows = max(p.addPairRows, rows)
-			}
-			b.first = !seen
-			if seen {
-				p.addRows = max(p.addRows, rows)
-			}
 			seen = true
-			p.maxRows = max(p.maxRows, rows)
-			p.maxColumns = max(p.maxColumns, min(width, p.k-(j/nr)*width))
 		}
 		if !seen {
 			p.blocks[i].first = true
 		}
-	}
-	if p.splitTailRows > 0 && !p.one {
-		p.two = false
 	}
 }
 

@@ -36,7 +36,7 @@ func TestParentsAreLocalToTheInnerTile(t *testing.T) {
 			t.Fatal(n, err)
 		}
 		p.blocks[1] = b
-		p.work = info.Table / 4
+		p.staging(1)
 		for _, n := range []int{1, 4, 5} {
 			right := make([]int8, k*n)
 			for j := range right {
@@ -216,12 +216,12 @@ func TestShortPanels(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
-		for _, n := range []int{1, 2, 5, 6, 9, 10} {
+		for _, n := range []int{1, 2, 3, 5, 6, 7, 9, 10, 11} {
 			s, e := p.Sizes(n)
 			if e != nil {
 				t.Fatal(e)
 			}
-			if n <= 2 {
+			if n <= 3 {
 				want := 0
 				if k > 128 {
 					want = n * 4096
@@ -286,11 +286,11 @@ func TestShortTail(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
-		want := m
-		if k >= 256 {
+		want := 0
+		if k > 128 {
 			want = 2 * m
 		}
-		if s.Right != k%128 || s.Output != want || s.Table > 1024 {
+		if s.Right != 0 || s.Output != want || s.Table > 512 {
 			t.Fatal(k, s)
 		}
 		for _, n := range []int{1, 2, 4, 5, 6, 10} {

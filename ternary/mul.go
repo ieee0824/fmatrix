@@ -30,27 +30,10 @@ func (p *Plan) Sizes(n int) (Sizes, error) {
 	if p == nil || p.m == 0 || p.k == 0 || n < 1 || n > math.MaxInt/p.k || n > (math.MaxInt/4)/p.m {
 		return Sizes{}, ErrShape
 	}
-	if p.size == 0 {
-		return Sizes{}, nil
+	if n > 4 {
+		return p.scratch[0], nil
 	}
-	if n == 1 && p.one {
-		return Sizes{Table: p.oneWords, Output: p.addRows}, nil
-	}
-	if n == 2 && p.two {
-		if p.splitTailRows != 0 {
-			return Sizes{Right: p.k % width, Table: p.oneWords, Output: max(2*p.addPairRows, p.splitTailRows)}, nil
-		}
-		return Sizes{Output: 2 * p.addRows}, nil
-	}
-	s := Sizes{Table: p.work, Output: 4 * p.addRows}
-	if n != 4 {
-		if n%4 == 1 && p.one || n%4 == 2 && p.two && p.splitTailRows > 0 {
-			s.Table = max(s.Table, p.oneWords)
-		}
-		s.Right = 4 * p.maxColumns
-		s.Output = 4 * p.maxRows
-	}
-	return s, nil
+	return p.scratch[n], nil
 }
 
 // Mul computes dst=A*b with row-major b of shape k×n and dst of shape
@@ -66,14 +49,15 @@ func (p *Plan) Mul(dst []int32, b []int8, n int, w Workspace) error {
 		clear(dst)
 		return nil
 	}
+	if len(p.blocks) == 1 && n <= 4 && p.lanes(p.k, n) == n {
+		return runBlock(p.blocks[0].plan, dst, b, w.Table, n)
+	}
 	nr := (p.m-1)/p.rows + 1
 	for j := 0; j < n; j += 4 {
 		cols := min(4, n-j)
-		if cols == 1 && p.one || cols == 2 && p.two {
-			return p.short(dst[j:], b[j:], n, cols, w, nr)
-		}
 		for k0 := 0; k0 < p.k; k0 += width {
 			k := min(width, p.k-k0)
+			lanes := p.lanes(k, cols)
 			var right []int8
 			first := (k0 / width) * nr
 			for i := range nr {
@@ -88,33 +72,47 @@ func (p *Plan) Mul(dst []int32, b []int8, n int, w Workspace) error {
 					continue
 				}
 				if right == nil {
-					if n == 4 {
-						right = b[4*k0 : 4*(k0+k)]
+					if n == lanes {
+						right = b[n*k0 : n*(k0+k)]
 					} else {
-						right = w.Right[:4*k]
-						gather(right, b[k0*n+j:], n, cols)
+						right = w.Right[:lanes*k]
+						gather(right, b[k0*n+j:], n, cols, lanes)
 					}
 				}
-				if n == 4 && block.first {
-					if err := block.plan.Mul4(target[:4*m], right, w.Table); err != nil {
-						return err
-					}
-					continue
+				// Only the first contribution can go directly to dst.
+				// Each parent must see this tile's own partial sums.
+				stage := n != lanes || !block.first
+				var out []int32
+				if stage {
+					out = w.Output[:lanes*m]
+				} else {
+					out = target[:lanes*m]
 				}
-				// A parent refers only to this tile's partial output.
-				// Reconstruct all rows before adding previous inner tiles.
-				out := w.Output[:4*m]
-				if err := block.plan.Mul4(out, right, w.Table); err != nil {
+				if err := runBlock(block.plan, out, right, w.Table, lanes); err != nil {
 					return err
 				}
-				scatter(target, out, n, cols, !block.first)
+				if stage {
+					scatter(target, out, n, cols, lanes, !block.first)
+				}
 			}
 		}
 	}
 	return nil
 }
 
-func gather(dst, src []int8, stride, cols int) {
+func gather(dst, src []int8, stride, cols, lanes int) {
+	if lanes < 4 {
+		for j, h := 0, 0; j < len(dst); j, h = j+lanes, h+stride {
+			dst[j] = src[h]
+			if lanes >= 2 {
+				dst[j+1] = src[h+1]
+			}
+			if lanes == 3 {
+				dst[j+2] = src[h+2]
+			}
+		}
+		return
+	}
 	if stride == 1 {
 		for i, v := range src[:len(dst)/4] {
 			d := dst[i*4 : i*4+4]
@@ -147,27 +145,28 @@ func zero(dst []int32, m, stride, cols int) {
 	}
 }
 
-func scatter(dst, src []int32, stride, cols int, add bool) {
-	if stride == 1 {
+func scatter(dst, src []int32, stride, cols, lanes int, add bool) {
+	if stride == lanes {
 		if add {
-			for i := range len(src) / 4 {
-				dst[i] += src[i*4]
+			for i, x := range src {
+				dst[i] += x
 			}
 		} else {
-			for i := range len(src) / 4 {
-				dst[i] = src[i*4]
+			copy(dst, src)
+		}
+		return
+	}
+	if stride == 1 {
+		for i := range len(src) / 4 {
+			if add {
+				dst[i] += src[4*i]
+			} else {
+				dst[i] = src[4*i]
 			}
 		}
 		return
 	}
-	if add && stride == 4 {
-		for i, v := range src {
-			dst[i] += v
-		}
-		return
-	}
-	for i := 0; i < len(src); i += 4 {
-		j := (i / 4) * stride
+	for i, j := 0, 0; i < len(src); i, j = i+lanes, j+stride {
 		row := dst[j : j+cols]
 		if add {
 			for h := range row {
