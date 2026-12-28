@@ -12,6 +12,8 @@ const (
 	ShiftBatch
 	ShiftLocal
 	ShiftCached
+	ShiftBypass // no change to the initial shortest path
+	ShiftPath   // same DP as WindowTuned through the common conversion path
 )
 
 // The two changed covering coefficients are equal before the move.
@@ -110,7 +112,7 @@ func (v *turnParts) adjust(mode ShiftMode) {
 }
 
 func PackShifts(a []int8, m, k int, mode ShiftMode) (*SignedWindow, error) {
-	if k < 1 || k > 128 || m < 1 || m > len(a)/k || len(a) != m*k || mode > ShiftCached ||
+	if k < 1 || k > 128 || m < 1 || m > len(a)/k || len(a) != m*k || mode > ShiftPath ||
 		m > (int(^uint(0)>>1)-514)/(k+3) {
 		return nil, ErrShape
 	}
@@ -135,10 +137,16 @@ func PackShifts(a []int8, m, k int, mode ShiftMode) (*SignedWindow, error) {
 		n += v.plus + v.minus
 	}
 	out := windowWriter{make([]byte, n), 0, n}
+	writer := WindowAligned
+	if mode == ShiftPath {
+		writer = WindowTuned
+	}
 	for r := rows; len(r) > 0; r = r[step:] {
 		v := turnMark(r[:step])
-		v.adjust(mode)
-		out.write(&v, k, WindowAligned, 0)
+		if mode <= ShiftCached {
+			v.adjust(mode)
+		}
+		out.write(&v, k, writer, 0)
 	}
 	if out.lo != out.hi || out.lo&3 != 0 {
 		return nil, ErrShape

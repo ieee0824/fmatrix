@@ -156,7 +156,7 @@ func TestShiftMoves(t *testing.T) {
 
 func TestShiftReject(t *testing.T) {
 	a := make([]int8, 128)
-	for _, v := range [][3]int{{1, 0, 0}, {0, 128, 0}, {1, 129, 1}, {1, 128, 4}, {2, 128, 0}, {-1, 1, 0}} {
+	for _, v := range [][3]int{{1, 0, 0}, {0, 128, 0}, {1, 129, 1}, {1, 128, 6}, {2, 128, 0}, {-1, 1, 0}} {
 		if _, e := PackShifts(a, v[0], v[1], ShiftMode(v[2])); e == nil {
 			t.Fatal(v)
 		}

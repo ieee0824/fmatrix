@@ -1,6 +1,7 @@
 package indexpanel
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/csv"
@@ -86,6 +87,15 @@ func TestShiftAudit(t *testing.T) {
 		o, e := PackSignedWindow(a, m, 128, WindowTuned)
 		if e != nil {
 			t.Fatal(e)
+		}
+		for _, matched := range []struct {
+			mode ShiftMode
+			plan *SignedWindow
+		}{{ShiftBypass, g}, {ShiftPath, o}} {
+			got, err := PackShifts(a, m, 128, matched.mode)
+			if err != nil || !bytes.Equal(got.data, matched.plan.data) {
+				t.Fatal("control drift", key, matched.mode, err)
+			}
 		}
 		base, want := shiftHeaders(t, g), shiftHeaders(t, o)
 		for mode := ShiftSingle; mode <= ShiftCached; mode++ {

@@ -10,7 +10,7 @@ from row_paths_arm import contents
 import row_overlap_arm as prior
 
 ROOT = prior.ROOT.parent/"shifts"
-NAMES = ("dense","index","signed","aligned","tuned","book","stagger","single","batch","local","cached")
+NAMES = ("dense","index","signed","aligned","tuned","book","stagger","single","batch","local","cached","bypass","path")
 ODD = 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 
@@ -59,7 +59,7 @@ def jobs_for(smoke=False,offline=False,saved=False):
 
 
 def shape(name,items):
-    as_prior = {"single":"aligned","batch":"aligned","local":"tuned","cached":"book"}
+    as_prior = {"single":"aligned","batch":"aligned","local":"tuned","cached":"book","bypass":"aligned","path":"tuned"}
     return prior.shape(as_prior.get(name,name),items)
 
 
@@ -85,7 +85,7 @@ def verify(jobs,counts):
                     require(int(t[k])==v,f"{c} {name} {phase} {k} got {t[k]}, expected {v}")
         def cost(name):
             return int(counts[c,"full",name]["insns"])
-        for name,saved in (("single",single),("batch",batch),("tuned",best),("local",best)):
+        for name,saved in (("single",single),("batch",batch),("tuned",best),("local",best),("bypass",0),("path",best)):
             require(cost("aligned")-cost(name)==9*saved,f"{c} {name} tail savings")
         require(cost("cached")==cost("book"),"header cost")
     if len(jobs)==45:

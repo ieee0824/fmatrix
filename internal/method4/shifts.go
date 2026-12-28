@@ -4,7 +4,7 @@ package method4
 
 import "fmatrix/internal/indexpanel"
 
-var ShiftsNames = [...]string{"dense", "index", "signed", "aligned", "tuned", "book", "stagger", "single", "batch", "local", "cached"}
+var ShiftsNames = [...]string{"dense", "index", "signed", "aligned", "tuned", "book", "stagger", "single", "batch", "local", "cached", "bypass", "path"}
 
 func PrepareShifts(id int, a []int8, m, k int) (Plan, error) {
 	if id < 0 || id >= len(ShiftsNames) || k != 128 {
