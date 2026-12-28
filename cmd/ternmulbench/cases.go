@@ -38,6 +38,10 @@ func cases(set string) []shape {
 		}
 		for _, m := range []int{509, 2040, 4096, 4800} {
 			for _, k := range []int{128, 384, 1024, 4096} {
+				if m == 4800 && k == 128 { // balanced is limited to 4096 rows.
+					add(set, 3840, k, 1, 2)
+					continue
+				}
 				add(set, m, k, 1, 2)
 			}
 		}

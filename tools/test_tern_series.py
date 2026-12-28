@@ -61,6 +61,9 @@ class TernSeriesTests(unittest.TestCase):
         self.assertIn("o40/f40", contrasts("stripedge",2,12288))
         self.assertNotIn("o40/f40", contrasts("strips",2,1024))
         self.assertNotIn("b48/balanced", contrasts("strips",2,1024))
+        self.assertIn("balanced",shape_methods("radix",3840,128,1))
+        with self.assertRaises(ValueError):
+            shape_methods("radix",4800,128,2)
         with self.assertRaises(ValueError):
             contrasts("invalid", 1)
 

@@ -80,7 +80,8 @@ def shape_methods(suite, m, k, n):
     if suite=="radix":
         require(n in (1,2), "radix stream width")
         extra = ((m in (238,239,241) and k in (128,1024,12288))
-                 or (m in (509,2040,4096,4800) and k in (128,384,1024,4096))
+                 or (m in (509,2040,4096,3840) and k==128)
+                 or (m in (509,2040,4096,4800) and k in (384,1024,4096))
                  or (m==240 and k==384) or (m==70 and k in (128,1024,12288,65408)))
         if not extra:
             shape_methods("strips",m,k,n)

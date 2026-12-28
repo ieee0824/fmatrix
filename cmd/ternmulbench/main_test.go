@@ -15,6 +15,9 @@ func TestSchedules(t *testing.T) {
 			if seen[q.id()] || q.m < 1 || q.k < 1 || q.n < 1 || q.k > 131071 {
 				t.Fatal(set, q)
 			}
+			if q.m > 4096 && (set == "radix" || set == "strips" || set == "stripedge") && q.k == 128 {
+				t.Fatal("balanced panel too tall", q)
+			}
 			seen[q.id()] = true
 		}
 		if len(seen) != count {
