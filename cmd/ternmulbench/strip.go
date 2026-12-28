@@ -12,6 +12,14 @@ import (
 func stripEngine(x *input, name string, earlier map[string]*engine) *engine {
 	anchor, rows := name, 10
 	switch name {
+	case "same9":
+		v := *earlier["nine18"]
+		v.name = name
+		return &v
+	case "nine18":
+		rows = 18
+	case "nine36":
+		anchor, rows = "nine18", 36
 	case "same48":
 		v := *earlier["b48"]
 		v.name = name
@@ -40,7 +48,14 @@ func stripEngine(x *input, name string, earlier map[string]*engine) *engine {
 	} else {
 		c := make([]int32, m*n)
 		e.c = c
-		if name == "b16" {
+		if name == "nine18" {
+			var p *tritcarry.NinePlan
+			e.pack = func() { p = checked(tritcarry.PackNine(x.a, m, k)) }
+			e.pack()
+			w := make([]int8, p.WorkLen(n))
+			e.left, e.scratch = int64(p.Bytes()), int64(len(w))
+			e.stream = func(i, h int) { must(p.Mul(c, x.right(i), n, h, w)) }
+		} else if name == "b16" {
 			var p *tritspan.Plan
 			e.pack = func() { p = checked(tritspan.Pack(x.a, m, k)) }
 			e.pack()

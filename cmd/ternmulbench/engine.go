@@ -41,7 +41,7 @@ func scheduledEngine(x *input, name string, earlier map[string]*engine) *engine 
 	switch name {
 	case "look", "shift", "samelook", "look10", "look30", "look40", "sh10", "sh30", "sh40", "same30":
 		return radixEngine(x, name, earlier)
-	case "b16", "b48", "same48", "s10", "s30", "f10", "f40", "o30", "o40":
+	case "nine18", "nine36", "same9", "b16", "b48", "same48", "s10", "s30", "f10", "f40", "o30", "o40":
 		return stripEngine(x, name, earlier)
 	}
 	if name == "again" {

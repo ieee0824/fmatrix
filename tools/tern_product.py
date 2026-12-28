@@ -26,6 +26,8 @@ SCHEDULES = {
     "carrylong": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "radix": (160, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "radwide": (135, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "nine": (150, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "nine4": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "sum2": (73, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "strips": (100, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "stripedge": (72, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
@@ -77,6 +79,20 @@ def paired(group, count, name, ref, clock, clean):
 
 
 def shape_methods(suite, m, k, n):
+    if suite in ("nine", "nine4"):
+        require((m == 720 and k in (128,256,384,512,768,1024,1152,1536,1664,2048,4096,6400,8192,12288,24576,65408))
+                or (m in (18,19,35,36,37,70,144,180,238,240,509,719,721,1440,2040,2880,4096)
+                    and k in (128,1024,4096)) or (m,k) in (
+                    (144,1536),(144,1664),(288,4992),(288,5120),(432,17408),(432,17536),
+                    (36,65408),(240,65408)), "nine shape")
+        if suite=="nine4":
+            require(n == 4, "nine panel width")
+            return {"auto","alias","nine18","same9","base4","pair","look","shift",
+                    "halves","six","short","dense","tile8"}
+        require(n in (1,2), "nine stream width")
+        ctrl = "tile8" if n==2 else "pinned" if k==128 else "vec8"
+        return {"auto","alias","nine18","nine36","same9","b16","b48","s10","s30",
+                "look30","sh30","carry","row8","dense",ctrl} | ({"balanced"} if k==128 else set())
     if suite=="radix":
         require(n in (1,2), "radix stream width")
         extra = ((m in (238,239,241) and k in (128,1024,12288))
@@ -201,7 +217,7 @@ def audit(rows, suite, phase, series, pairs):
         require(case == f"{base['band']}-{m}x{k}x{n}", "shape")
         require(set(first) == shape_methods(suite, m, k, n), "method set " + case)
         require(len(group) == 2 * pairs, "pair count")
-        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide"):
+        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide", "nine", "nine4"):
             require(base["band"] == suite, "family")
             for h in ("left_B", "work_B"):
                 require(first["alias"][h] == base[h], "identity control")
@@ -224,6 +240,10 @@ def audit(rows, suite, phase, series, pairs):
                     size=2*(q+1)*k
                 require(int(first[name]["left_B"])==size and int(first[name]["work_B"])==0,
                         "strip bytes "+name)
+            for name in {"nine18", "nine36", "same9"} & set(first):
+                q, r = divmod(m,18)
+                require(int(first[name]["left_B"]) == 4*q*k + r*(k//4) and
+                        int(first[name]["work_B"]) == (4*k if n==4 and q else 0), "nine layout "+name)
             for name in {"span", "pair", "duo", "balanced"} & set(first):
                 require(int(first[name]["left_B"]) == m*k//4 and
                         int(first[name]["work_B"]) == (4*k if name in ("span", "pair") else 0), "prefix layout")

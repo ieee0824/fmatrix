@@ -27,6 +27,28 @@ func cases(set string) []shape {
 		}
 	}
 	switch set {
+	case "nine", "nine4":
+		cols := []int{1, 2}
+		if set == "nine4" {
+			cols = []int{4}
+		}
+		// 720 is divisible by 10, 16, 18, 30, 36, 40 and 48.
+		for _, k := range []int{128, 256, 384, 512, 768, 1024, 1152, 1536, 1664, 2048, 4096, 8192, 12288, 24576, 65408} {
+			add(set, 720, k, cols...)
+		}
+		for _, m := range []int{18, 19, 35, 36, 37, 70, 144, 180, 238, 240, 509, 719, 721, 1440, 2040, 2880, 4096} {
+			for _, k := range []int{128, 1024, 4096} {
+				add(set, m, k, cols...)
+			}
+		}
+		// Bracket each static instruction crossover for the four-column pair.
+		for _, q := range [][2]int{{144, 1664}, {288, 5120}, {432, 17536}} {
+			add(set, q[0], q[1]-128, cols...)
+			add(set, q[0], q[1], cols...)
+		}
+		for _, q := range [][2]int{{36, 65408}, {240, 65408}, {720, 6400}} {
+			add(set, q[0], q[1], cols...)
+		}
 	case "radix":
 		for _, s := range cases("strips") {
 			add(set, s.m, s.k, s.n)

@@ -77,6 +77,29 @@ class TernSeriesTests(unittest.TestCase):
         self.assertEqual((line["all_wall"],line["matched_wall"],line["clean_wall"]),
                          ("1.100000","1.150000","1.250000"))
 
+    def test_nine_panels(self):
+        from tern_product import shape_methods
+        from tern_load import comparisons
+        from tern_payback import SUITES
+        for suite,m,k,n in (("nine",18,128,1),("nine",35,1024,2),("nine",720,65408,1),
+                            ("nine4",144,1664,4),("nine4",719,128,4),("nine4",432,17408,4)):
+            names = shape_methods(suite,m,k,n)
+            rules = list(comparisons(suite,n,k,names))
+            seen = {(a,b) for a,b,_ in rules}
+            self.assertEqual(len(rules),len(seen))
+            for a,_,refs in rules:
+                self.assertIn(a,names)
+                self.assertNotIn(a,refs)
+                self.assertTrue(set(refs)<=names)
+            self.assertIn(("same9","nine18"),seen)
+            self.assertIn(("nine18","pair") if n==4 else ("nine36","all8"),seen)
+            self.assertTrue(set(SUITES[suite])<=seen)
+        self.assertNotIn(("pair","best8"),[(a,b) for a,b,_ in
+            comparisons("spans",4,128,shape_methods("spans",16,128,4))])
+        for args in (("nine4",720,128,1),("nine",720,128,4),("nine",17,128,2),("nine",720,64,1)):
+            with self.assertRaises(ValueError):
+                shape_methods(*args)
+
     def test_trials(self):
         for suite in ("lanes", "tails", "repeat", "streaming", "duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2"):
             with self.subTest(suite=suite):
