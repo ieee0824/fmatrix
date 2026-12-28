@@ -204,6 +204,11 @@ func extendPairs[N uint16 | int](s *extendState, live []byte, terms int) ([]byte
 			}
 		}
 	}
+	return extendFromOffers(s, h, terms)
+}
+
+// Both replay and the integrated search supply exact initial frequencies.
+func extendFromOffers[N uint16 | int](s *extendState, h []extendOffer[N], terms int) ([]byte, int) {
 	for i := len(h)/2 - 1; i >= 0; i-- {
 		extendDown(h, i)
 	}
