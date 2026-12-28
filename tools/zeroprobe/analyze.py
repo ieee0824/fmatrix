@@ -13,9 +13,18 @@ from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray")
 
 FOCUS = {
+    "gray": ("mask2/mask4 skip2/mask2 skip4/mask4 skip2/skip4 walk2/mask2 walk4/mask4 "
+             "walk2/walk4 walk20/walk4 delta2/tri2 delta4/tri4 delta2/mask2 delta4/mask4 "
+             "tri2/mask2 tri4/mask4 walk2/delta2 walk4/delta4 delta2/delta4 tri2/tri4 "
+             "mask2/raw mask4/raw mask2/tile2 mask4/tile4 mask4/csr mask4/dense "
+             "skip2/raw skip4/raw skip2/tile2 skip4/tile4 skip4/csr skip4/dense "
+             "walk2/raw walk4/raw walk2/tile2 walk4/tile4 walk4/csr walk4/dense "
+             "delta2/raw delta4/raw delta2/tile2 delta4/tile4 delta4/csr delta4/dense "
+             "tri2/raw tri4/raw tri2/tile2 tri4/tile4 tri4/csr tri4/dense "
+             "walk20/tile4 walk20/raw skip4/walk4 skip2/walk2 tile4/ref4 tile4/mix4"),
     "book": ("plain2/split plain4/plain2 pdual2/half pdual4/pdual2 pdual4/plain2 "
              "lut2/split lut4/lut2 lut4dual/lut2 lut2/plain2 lut4/plain4 lut4dual/pdual4 "
              "plain2/half plain4/half pdual4/half lut2/half lut4/half lut4dual/half "

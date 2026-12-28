@@ -175,6 +175,9 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 	default:
 		offset := 64 + m*128 + 512 + (16*m+31)&^31
 		size := int(*(*uint32)(unsafe.Pointer(uintptr(address + 48))))
+		if s == 61 {
+			return method4.PrepareGray(id, a, m, k, region[byte](uintptr(address+offset), size))
+		}
 		return method4.PrepareBook(id, a, m, k, region[byte](uintptr(address+offset), size))
 	}
 }
@@ -249,7 +252,9 @@ func dispatch() {
 		code == 56 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.TransferNames)) ||
 		code == 57 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.TritNames)) ||
 		code == 58 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.SpliceNames)) ||
-		code == 59 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.BookNames)) || code < 1 || code > 59 {
+		code == 59 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.BookNames)) ||
+		code == 61 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.GrayNames)) ||
+		code < 1 || code == 60 || code > 61 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)
@@ -267,7 +272,7 @@ func dispatch() {
 		n := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 48))))
 		size := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 4))))
 		if code == 57 && n != uintptr(64+18*m) || code == 58 && n != uintptr(80+36*m) ||
-			code == 59 && (n < 320 || n > 1<<20) || code < 57 && n < 1104 ||
+			(code == 59 || code == 61) && (n < 320 || n > 1<<20) || code < 57 && n < 1104 ||
 			n > frameBytes || size > frameBytes-20 || off+((n+31)&^31) != size {
 			return
 		}
