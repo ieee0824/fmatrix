@@ -13,9 +13,17 @@ from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands")
 
 FOCUS = {
+    "signbands": ("signs674/signs44 signs672/signs42 rows2/signs672 rows4/signs674 planes2/rows2 planes4/rows4 "
+                  "p256s/r256s r256s/rows2 p256s/planes2 p256s/signs42 p256s/signs44 r256s/signs42 "
+                  "p256/p256s planes4/signs44 p128/r128 p128/planes4 r128/rows4 p128/signs44 "
+                  "r128/signs44 p256/r256 p256/planes4 r256/rows4 p256/signs44 r256/signs44 "
+                  "p384/r384 p384/planes4 r384/rows4 p384/signs44 r384/signs44 p512/r512 "
+                  "p512/planes4 r512/rows4 p512/signs44 r512/signs44 p768/r768 p768/planes4 "
+                  "r768/rows4 p768/signs44 r768/signs44 p256/p128 r256/r128 p256/p384 "
+                  "r256/r384 p256/p512 r256/r512 p256/p768 r256/r768"),
     "guardcol": ("one/dense raw/dense fewopt/dense pick/dense sample/dense guard/dense guard/pick "
                  "guard/census census/pick sample/pick guard/sample guard/one guard/raw guard/fewopt sample/one"),
     "onecol": ("raw/dense one/dense few/dense fewopt/dense pick/dense sample/dense "

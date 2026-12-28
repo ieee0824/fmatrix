@@ -22,12 +22,12 @@ from armprobe.report import require
 NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "strips",
          "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23",
          "census", "hop", "rotor", "hinge", "corpus128", "pairtrap", "bases", "suffixes",
-         "votes", "peel", "grid", "margin", "anchor", "duo", "tags", "paths", "hot", "a32", "octets", "alternating", "opening", "turns", "braid", "arbor", "overlap", "shifts", "bias", "tiles", "quads", "sprout", "ribbon", "thread", "pairs512", "gate", "position", "compact512", "reclaim", "unfold", "emit", "transfer", "trit", "splice", "book", "hold", "gray", "narrow", "bipolar", "onecol", "guardcol")
+         "votes", "peel", "grid", "margin", "anchor", "duo", "tags", "paths", "hot", "a32", "octets", "alternating", "opening", "turns", "braid", "arbor", "overlap", "shifts", "bias", "tiles", "quads", "sprout", "ribbon", "thread", "pairs512", "gate", "position", "compact512", "reclaim", "unfold", "emit", "transfer", "trit", "splice", "book", "hold", "gray", "narrow", "bipolar", "onecol", "guardcol", "signbands")
 # For these trials every timed repetition rewinds the arena and prepares
 # a new plan before one multiplication. Keep in sync with guest phase 3.
 INTEGRATED = ("opening","braid")
 RECIPE_FAMILIES = ("arbor","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer")
-SIGNED_HINTS = {"trit":(64,18), "splice":(80,36), "onecol":(0,0), "guardcol":(0,0)}
+SIGNED_HINTS = {"trit":(64,18), "splice":(80,36), "onecol":(0,0), "guardcol":(0,0), "signbands":(0,0)}
 BOOK_FAMILIES = ("book","hold","gray","narrow","bipolar")
 # The new corpus changes the monitor's input allowlist, never the reader.
 # The host enumerator keeps its own position so later protocol codes stay stable.
