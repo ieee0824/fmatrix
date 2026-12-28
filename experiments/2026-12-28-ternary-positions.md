@@ -29,3 +29,7 @@ python3 -B tools/tern_position.py --check
 ## この時点での実行範囲
 
 実装は `c04a9c0dfabed18cf9d2b6fe7e9e67a5761e5329`。コミット前に同じソースでビルドした `build/tern-place` の SHA-256 は `977069b93a01fb6e79ec17e31a504d5f823ec9b73b568c0a1871a27abf39e9aa`。`-phase verify` で系列1と2の割当て順について各8件の出力を検査した。計時と結果の保存は未実施。上の `--check` は計時ログを `results/row-order/ternary/positions/mul1.csv.gz` から `mul4.csv.gz` に圧縮保存し、まず `python3 -B tools/tern_position.py` で集計してから実行する。
+
+## 実施記録
+
+前記と同一の SHA-256 を確認してから4系列を計時した。[実測と結果の範囲](../results/row-order/ternary/positions/README.md)を参照。
