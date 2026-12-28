@@ -11,19 +11,21 @@ from row_order import output
 
 BASE = Path(__file__).resolve().parents[1]/"results/row-order/arbor"
 METHODS = ("tree","positive","center","hybrid","all")
+SPROUT = ("center","sized","quick","extend","combined","joined")
 KEYS = ("series","round","reverse","order","case","m","method")
 
 
-def order(cases,series):
-    require(len(cases)==42,"input roster")
+def order(cases,series,methods=METHODS):
+    require(len(cases)==42 and methods in (METHODS,SPROUT),"input roster")
+    n = len(methods)
     for turn in range(4):
         for j in range(42):
             i = (11*j+5*turn+13*(series-1))%42
             r = cases[i]
             for direction in range(2):
                 rev = direction^((turn+i+series)&1)
-                for k in range(5):
-                    method = METHODS[((4-k if rev else k)+i+turn+2*(series-1))%5]
+                for k in range(n):
+                    method = methods[((n-1-k if rev else k)+i+turn+2*(series-1))%n]
                     yield (series,turn+1,rev,k+1,r["case"],int(r["m"]),method)
 
 
@@ -31,11 +33,11 @@ def decimal(n):
     return "" if n is None else f"{n:.3f}"
 
 
-def audit(cases,rows,series):
+def audit(cases,rows,series,methods=METHODS):
     data = defaultdict(list)
     controls = []
     platform = set()
-    for record,key in zip_longest(rows,order(cases,series)):
+    for record,key in zip_longest(rows,order(cases,series,methods)):
         require(record and key and tuple(record[k] for k in KEYS)==tuple(map(str,key)),"schedule mismatch")
         platform.add(tuple(record[k] for k in ("go","os","arch")))
         fields = ("reps","wall_ns","cpu_ns","control_before_ns","control_after_ns","allocated_B")
@@ -43,7 +45,7 @@ def audit(cases,rows,series):
         require(1<=reps<=64 and min(w,c,u,v,z)>0,"invalid reading")
         data[key[4],key[6]].append((key[2],reps,w,c,u,v,z))
         controls.extend((u,v))
-    require(len(platform)==1 and len(data)==210,"host or inventory")
+    require(len(platform)==1 and len(data)==42*len(methods),"host or inventory")
     base = sorted(controls)[(len(controls)-1)//5]
     flags = Counter()
     scores = {}
@@ -72,10 +74,10 @@ def audit(cases,rows,series):
                 eligible=sum(s["eligible"] for s in scores.values())),scores
 
 
-def paired(cases,one,two):
+def paired(cases,one,two,methods=METHODS):
     rows = []
     for r in cases:
-        for method in METHODS:
+        for method in methods:
             item = r["case"],method
             a,b = one[item],two[item]
             ready = a["eligible"] and b["eligible"]
@@ -106,11 +108,12 @@ def combine(pairs):
 
 
 def main(args):
-    root = args.root
+    methods = SPROUT if args.sprout else METHODS
+    root = args.root or (BASE.parent/"sprout/host" if args.sprout else BASE/"host")
     cases = read(BASE/"cases.csv")
     audits,sets = [],[]
     for series in range(1,args.series+1):
-        stats,rows = audit(cases,read(root/f"run{series}.csv"),series)
+        stats,rows = audit(cases,read(root/f"run{series}.csv"),series,methods)
         print(stats)
         audits.append(stats)
         sets.append(rows)
@@ -118,7 +121,7 @@ def main(args):
     output(root/"audit.csv",audits,args.check)
     pairs = []
     for j in range(0,args.series,2):
-        summary = paired(cases,sets[j],sets[j+1])
+        summary = paired(cases,sets[j],sets[j+1],methods)
         print("pair",j//2+1,"accepted",sum(r["accepted"] for r in summary),len(summary))
         output(root/f"pair{j//2+1}.csv",summary,args.check)
         pairs.append(summary)
@@ -129,7 +132,8 @@ def main(args):
 
 if __name__=="__main__":
     p = ArgumentParser(description=__doc__)
-    p.add_argument("--root",type=Path,default=BASE/"host")
+    p.add_argument("--root",type=Path)
+    p.add_argument("--sprout",action="store_true")
     p.add_argument("--series",type=int,choices=(2,4,6),default=2)
     p.add_argument("--check",action="store_true")
     main(p.parse_args())

@@ -21,16 +21,17 @@ import (
 	"fmatrix/internal/arbor"
 )
 
-const methods = arbor.Choices + 1
+const maxMethods = 6
 
-var labels = [methods]string{"tree", "positive", "center", "hybrid", "all"}
+var labels = []string{"tree", "positive", "center", "hybrid", "all"}
 
 type problem struct {
-	name string
-	m    int
-	a    []int8
-	want arbor.Bundle
-	reps [methods]int
+	name   string
+	m      int
+	a      []int8
+	want   arbor.Bundle
+	reps   [maxMethods]int
+	sprout *sproutAnswer
 }
 
 func insist(ok bool, s string) {
@@ -107,6 +108,9 @@ type sample struct {
 }
 
 func (p *problem) run(id, reps int) sample {
+	if p.sprout != nil {
+		return p.runSprout(id, reps)
+	}
 	var a, b runtime.MemStats
 	var buf [64]arbor.Bundle
 	runtime.GC()
@@ -146,7 +150,7 @@ func (p *problem) run(id, reps int) sample {
 }
 
 func (p *problem) warm() {
-	for id := range methods {
+	for id := range labels {
 		q := p.run(id, 1)
 		byTime := (8_000_000 + q.used - 1) / max(1, q.used)
 		bySize := (24 << 20) / max(1, q.allocated)
@@ -157,6 +161,7 @@ func (p *problem) warm() {
 func main() {
 	series := flag.Int("series", 0, "positive series number")
 	verify := flag.Bool("verify", false, "only check the algorithms against the recipe digests")
+	sprout := flag.Bool("sprout", false, "measure centered plans and extended pairs against the frozen outputs")
 	flag.Parse()
 	if *series < 1 && !*verify {
 		flag.Usage()
@@ -166,6 +171,10 @@ func main() {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	data := inputs()
+	if *sprout {
+		bindSprout(data)
+	}
+	methods := len(labels)
 	debug.SetGCPercent(-1)
 	for i := range data {
 		data[i].warm()

@@ -1,7 +1,7 @@
 """Synthetic load and schedule checks without a live timer or private inputs."""
 import unittest
 
-from arbor_host import BASE, KEYS, audit, combine, order, paired, read
+from arbor_host import BASE, KEYS, SPROUT, audit, combine, order, paired, read
 
 
 class Host(unittest.TestCase):
@@ -10,6 +10,18 @@ class Host(unittest.TestCase):
         self.rows = [dict(zip(KEYS,map(str,key)),reps="4",wall_ns="4000000",cpu_ns="3999000",
                           control_before_ns="1000",control_after_ns="1100",allocated_B="4096",
                           go="test",os="test",arch="test") for key in order(self.cases,1)]
+
+    def test_sprout_roster(self):
+        for i in range(1,7):
+            rows = [dict(self.rows[0],**dict(zip(KEYS,map(str,k)))) for k in order(self.cases,i,SPROUT)]
+            stats,a = audit(self.cases,rows,i,SPROUT)
+            self.assertEqual((stats["samples"],stats["eligible"]),(2016,252))
+            self.assertEqual(sum(x["accepted"] for x in paired(self.cases,a,a,SPROUT)),252)
+            with self.assertRaises(ValueError):
+                audit(self.cases,rows,i)
+            rows[1]["method"] = rows[0]["method"]
+            with self.assertRaises(ValueError):
+                audit(self.cases,rows,i,SPROUT)
 
     def test_roundtrip(self):
         stats,scores = audit(self.cases,self.rows,1)
