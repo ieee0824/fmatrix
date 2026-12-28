@@ -17,6 +17,12 @@ WIDTHS = {"flat4":(4,)*8,"pipe4":(4,)*8,"pipe65":(5,)*4+(6,6),"pipe64":(4,4)+(6,
           "pipe67":(6,6,6,7,7),"pipe74":(4,7,7,7,7)}
 SPARSE = NAMES[6:9]
 
+# Register counts from this exact guest. Slopes omit nonzero terms and
+# the extra CLZ per nonempty block, which are verified separately below.
+PRICES = {"fold32":(205,313,87),"issue32":(205,312,87),"carry32":(205,313,87),
+          "flat4":(203,4464,218),"pipe4":(203,4466,218),"pipe65":(205,7521,190),
+          "pipe64":(201,8290,188),"pipe67":(203,12109,171),"pipe74":(202,14029,170)}
+
 
 def cases(smoke,offline):
     if offline:
@@ -46,6 +52,11 @@ def verify(jobs,counts):
             for phase in ("setup","full"):
                 r = counts[c,phase,name]
                 expected = dict(m=m,k=128,left_B=left,work_B=work,dst_read_B=0,dst_write_B=0)
+                if name in PRICES:
+                    setup,base,slope = PRICES[name]
+                    per_bit = 6*z if name in SPARSE else 0
+                    extra = ne if name=="carry32" else 0
+                    expected["insns"] = setup if phase=="setup" else base+slope*m+per_bit+extra
                 if phase=="full":
                     expected.update(allocated_B=0,dst_write_B=16*m)
                     if name in SPARSE:
