@@ -26,6 +26,8 @@ SCHEDULES = {
     "carrylong": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "radix": (160, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "radwide": (135, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "edgerule": (288, 2026122911, [("mul", 3, 8), ("pack", 2, 6)]),
+    "edgerule4": (144, 2026122911, [("mul", 3, 8), ("pack", 2, 6)]),
     "cover": (184, 2026122909, [("mul", 3, 8), ("pack", 2, 6)]),
     "cover4": (92, 2026122909, [("mul", 3, 8), ("pack", 2, 6)]),
     "nine": (150, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
@@ -80,7 +82,26 @@ def paired(group, count, name, ref, clock, clean):
     return ratios
 
 
+EDGE_BLOCKS = ((36,384), (54,2048), (90,896), (90,1152),
+               (126,8192), (432,2048), (900,512), (1440,2048))
+
+
+def edge_reader(m, k, n):
+    r = m % 18
+    if r in (16,17) or (k >= 1024 and r in range(8,13 if n == 2 else 16)):
+        return "cover"
+    return "nine18" if n == 4 else "nine36"
+
+
 def shape_methods(suite, m, k, n):
+    if suite in ("edgerule", "edgerule4"):
+        require((m-m%18,k) in EDGE_BLOCKS, "edgerule shape")
+        common = {"auto","alias","cover","copycover","route","nine18","dense"}
+        if suite=="edgerule4":
+            require(n==4, "edgerule wide")
+            return common | {"tile8"}
+        require(n in (1,2), "edgerule stream")
+        return common | {"row8","nine36","vec8" if n==1 else "tile8"}
     if suite in ("cover","cover4"):
         require((72<=m<=89 and k in (128,1024)) or (720<=m<=737 and k in (128,4096))
                 or (m in (18,19,21,25,35,36,37,51,53,61,62,63,64,65,67) and k==1024)
@@ -230,13 +251,19 @@ def audit(rows, suite, phase, series, pairs):
         require(case == f"{base['band']}-{m}x{k}x{n}", "shape")
         require(set(first) == shape_methods(suite, m, k, n), "method set " + case)
         require(len(group) == 2 * pairs, "pair count")
-        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide", "nine", "nine4", "cover", "cover4"):
+        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide", "nine", "nine4", "cover", "cover4", "edgerule", "edgerule4"):
             require(base["band"] == suite, "family")
             for h in ("left_B", "work_B"):
                 require(first["alias"][h] == base[h], "identity control")
             if "row8" in first:
                 require(int(first["row8"]["left_B"])==m*k and int(first["row8"]["work_B"])==0,
                         "direct INT8 payload")
+            if suite in ("edgerule","edgerule4"):
+                choice = edge_reader(m,k,n)
+                if choice == "cover":
+                    require(10*(2*(m//18)+(m%18)//8) >= m, "infeasible edgerule")
+                for h in ("left_B","work_B"):
+                    require(first["route"][h]==first[choice][h], "edgerule size "+h)
             if suite=="sum2":
                 for name in ("direct","added","again"):
                     require(first[name]["left_B"]==first["direct"]["left_B"],"vector payload")

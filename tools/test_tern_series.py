@@ -129,6 +129,35 @@ class TernSeriesTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 shape_methods(*shape)
 
+    def test_edgerule(self):
+        from collections import Counter
+        from tern_product import EDGE_BLOCKS, SCHEDULES, edge_reader, shape_methods
+        from tern_load import comparisons
+        from tern_payback import SUITES
+        chosen = Counter()
+        for suite, widths in (("edgerule",(1,2)), ("edgerule4",(4,))):
+            found = set()
+            for start,k in EDGE_BLOCKS:
+                for m in range(start,start+18):
+                    for n in widths:
+                        found.add((m,k,n))
+                        group = shape_methods(suite,m,k,n)
+                        pairs = list(comparisons(suite,n,k,group))
+                        seen = {(a,b) for a,b,_ in pairs}
+                        self.assertEqual(len(seen),len(pairs))
+                        self.assertTrue(set(SUITES[suite])<=seen)
+                        self.assertIn(("route","nine18" if n==4 else "nine36"),seen)
+                        for a,_,refs in pairs:
+                            self.assertIn(a,group)
+                            self.assertNotIn(a,refs)
+                            self.assertTrue(set(refs)<=group)
+                        chosen[n] += edge_reader(m,k,n)=="cover"
+            self.assertEqual(len(found),SCHEDULES[suite][0])
+        self.assertEqual(chosen,{1:56, 2:41, 4:56})
+        for shape in (("edgerule",36,384,4),("edgerule4",36,384,1),("edgerule",54,384,2)):
+            with self.assertRaises(ValueError):
+                shape_methods(*shape)
+
     def test_trials(self):
         for suite in ("lanes", "tails", "repeat", "streaming", "duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide", "nine", "nine4", "cover", "cover4"):
             with self.subTest(suite=suite):
