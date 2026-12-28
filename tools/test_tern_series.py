@@ -101,7 +101,7 @@ class TernSeriesTests(unittest.TestCase):
                 shape_methods(*args)
 
     def test_trials(self):
-        for suite in ("lanes", "tails", "repeat", "streaming", "duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2"):
+        for suite in ("lanes", "tails", "repeat", "streaming", "duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide"):
             with self.subTest(suite=suite):
                 calculate(suite, True)
 
