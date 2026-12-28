@@ -24,6 +24,7 @@ type engine struct {
 	c             []int32
 	fp            []float32
 	blocked       func(int)
+	scans         [3]func(int)
 	stream        func(idx, rows int)
 	views         *radixViews
 }
@@ -40,6 +41,25 @@ func must(err error) {
 // still measures the effect of constructing the same plan a second time.
 func scheduledEngine(x *input, name string, earlier map[string]*engine) *engine {
 	switch name {
+	case "apart", "pairs", "together", "copytogether":
+		key := "fringe"
+		if name == "copytogether" {
+			key = "together"
+		}
+		v := *earlier[key]
+		v.name = name
+		if name != "copytogether" {
+			switch name {
+			case "apart":
+				v.run = v.scans[0]
+			case "pairs":
+				v.run = v.scans[1]
+			case "together":
+				v.run = v.scans[2]
+			}
+			v.batch = v.repeat
+		}
+		return &v
 	case "copyfringe", "fringe128":
 		// Keep even the output and scratch addresses fixed when
 		// changing only the number of columns per accumulation.
@@ -89,6 +109,9 @@ func build(x *input, name string) *engine {
 		e.left, e.scratch = int64(p.Bytes()), int64(len(w))
 		e.run = func(i int) { must(p.Mul(c, x.right(i), n, w)) }
 		e.blocked = func(i int) { must(p.MulChunked(c, x.right(i), n, w)) }
+		e.scans[0] = func(i int) { must(p.MulApart(c, x.right(i), n, w)) }
+		e.scans[1] = func(i int) { must(p.MulPairs(c, x.right(i), n, w)) }
+		e.scans[2] = func(i int) { must(p.MulTogether(c, x.right(i), n, w)) }
 	case "route":
 		var p *tritcarry.EdgePlan
 		e.pack = func() { p = checked(tritcarry.PackEdge(x.a, m, k, n)) }
