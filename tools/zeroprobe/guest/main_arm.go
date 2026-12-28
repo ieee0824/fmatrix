@@ -32,7 +32,7 @@ var current method4.Plan
 // Include one copy in dense setup for k divisible by 16, as in
 // tools/armprobe/guest. IDs 16 through 20 and 22 through 34 have no dense control.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
-	if (s < 16 || s == 21 || s == 35 || s == 36 || s == 37 || s == 38 || s == 39 || s == 40 || s == 41 || s == 42 || s == 43 || s == 44 || s == 45 || s == 46 || s == 47 || s == 48 || s == 49 || s == 50 || s == 51 || s == 52 || s == 53 || s == 54 || s == 55 || s == 56 || s == 57 || s == 58) && id == 0 && k%16 == 0 {
+	if (s < 16 || s == 21 || s == 35 || s == 36 || s == 37 || s == 38 || s == 39 || s == 40 || s == 41 || s == 42 || s == 43 || s == 44 || s == 45 || s == 46 || s == 47 || s == 48 || s == 49 || s == 50 || s == 51 || s == 52 || s == 53 || s == 54 || s == 55 || s == 56 || s == 57 || s == 58 || s == 59) && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
 	}
 	switch s {
@@ -169,9 +169,13 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 	case 57:
 		offset := 64 + m*128 + 512 + (16*m+31)&^31
 		return method4.PrepareTrit(id, a, m, k, region[byte](uintptr(address+offset), 64+18*m))
-	default:
+	case 58:
 		offset := 64 + m*128 + 512 + (16*m+31)&^31
 		return method4.PrepareSplice(id, a, m, k, region[byte](uintptr(address+offset), 80+36*m))
+	default:
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		size := int(*(*uint32)(unsafe.Pointer(uintptr(address + 48))))
+		return method4.PrepareBook(id, a, m, k, region[byte](uintptr(address+offset), size))
 	}
 }
 
@@ -244,7 +248,8 @@ func dispatch() {
 		code == 55 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.EmitNames)) ||
 		code == 56 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.TransferNames)) ||
 		code == 57 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.TritNames)) ||
-		code == 58 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.SpliceNames)) || code < 1 || code > 58 {
+		code == 58 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.SpliceNames)) ||
+		code == 59 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.BookNames)) || code < 1 || code > 59 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)
@@ -262,7 +267,7 @@ func dispatch() {
 		n := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 48))))
 		size := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 4))))
 		if code == 57 && n != uintptr(64+18*m) || code == 58 && n != uintptr(80+36*m) ||
-			code < 57 && n < 1104 ||
+			code == 59 && (n < 320 || n > 1<<20) || code < 57 && n < 1104 ||
 			n > frameBytes || size > frameBytes-20 || off+((n+31)&^31) != size {
 			return
 		}

@@ -8,6 +8,11 @@ from build_probe import require
 REPETITIONS = (1,2,4,8,16,32,64,128)
 # Includes re-encoding raw rows from a frozen recipe. Recipe selection is
 # a separate host task and does not appear in these board-only totals.
+BOOK_TOTALS = ("plain2/split","plain4/plain2","pdual4/plain2","lut2/split","lut4/lut2","lut4dual/lut2",
+               "lut2/plain2","lut4/plain4","lut4dual/pdual4","tile2/plain2","tile4/plain4",
+               "tdual2/pdual2","tdual4/pdual4","plain2/ref2","plain4/ref4","lut2/ref2","lut4/ref4",
+               "tile2/ref2","tile4/ref4","tile2/csr","tile4/csr","lut2/csr","lut4/csr",
+               "tile2/dense","tile4/dense","lut2/dense","lut4/dense")
 SPLICE_TOTALS = ("join2/path2","join4/path4","fold2/join2","fold4/join4","fwd2/join2","fwd4/join4",
                  "turn2/fwd2","turn4/fwd4","flat2/fwd2","flat4/fwd4","mix2/turn2","mix4/turn4",
                  "mix2/flat2","mix4/flat4","mix2/path2","mix4/path4","mix2/unique","mix4/unique",

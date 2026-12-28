@@ -13,9 +13,16 @@ from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book")
 
 FOCUS = {
+    "book": ("plain2/split plain4/plain2 pdual2/half pdual4/pdual2 pdual4/plain2 "
+             "lut2/split lut4/lut2 lut4dual/lut2 lut2/plain2 lut4/plain4 lut4dual/pdual4 "
+             "plain2/half plain4/half pdual4/half lut2/half lut4/half lut4dual/half "
+             "plain2/ref2 plain4/ref4 pdual4/ref4 lut2/ref2 lut4/ref4 lut4dual/ref4 "
+             "plain2/mix2 plain4/mix4 lut2/mix2 lut4/mix4 tile2/plain2 tile4/plain4 "
+             "tdual2/pdual2 tdual4/pdual4 plain2/csr plain4/csr lut2/csr lut4/csr "
+             "plain2/dense plain4/dense lut2/dense lut4/dense plain2/raw lut2/raw"),
     "splice": ("path2/step2 path4/step4 join2/path2 join4/path4 fold2/join2 fold4/join4 "
                "fwd2/join2 fwd4/join4 turn2/fwd2 turn4/fwd4 flat2/fwd2 flat4/fwd4 "
                "mix2/turn2 mix4/turn4 flat2/fold2 flat4/fold4 mix2/flat2 mix4/flat4 "
