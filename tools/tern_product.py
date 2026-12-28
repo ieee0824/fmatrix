@@ -24,6 +24,7 @@ SCHEDULES = {
     "edge3": (90, 2026122807, [("mul", 3, 8)]),
     "carry": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "carrylong": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "sum2": (73, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "strips": (100, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "stripedge": (72, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "wing": (87, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
@@ -74,6 +75,12 @@ def paired(group, count, name, ref, clock, clean):
 
 
 def shape_methods(suite, m, k, n):
+    if suite=="sum2":
+        require(n==2 and ((m in (23,80,509,2040,4096,4097,16320)
+                           and k in (128,256,257,384,416,509,1024,1025,4096,4127))
+                          or (m in (2032,2048,2056) and k==384)), "sum2 shape")
+        base={"auto","alias","direct","added","again","row8","dense","tile8"}
+        return base if k%128 else base|{"b16","b48","f10","f40","s10","s30"}
     if suite in ("strips","stripedge"):
         require(n in (1,2),"stream width")
         base={"auto","alias","b16","b48","same48","f10","f40","s10","s30","carry","dense"}
@@ -173,10 +180,19 @@ def audit(rows, suite, phase, series, pairs):
         require(case == f"{base['band']}-{m}x{k}x{n}", "shape")
         require(set(first) == shape_methods(suite, m, k, n), "method set " + case)
         require(len(group) == 2 * pairs, "pair count")
-        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge"):
+        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2"):
             require(base["band"] == suite, "family")
             for h in ("left_B", "work_B"):
                 require(first["alias"][h] == base[h], "identity control")
+            if "row8" in first:
+                require(int(first["row8"]["left_B"])==m*k and int(first["row8"]["work_B"])==0,
+                        "direct INT8 payload")
+            if suite=="sum2":
+                for name in ("direct","added","again"):
+                    require(first[name]["left_B"]==first["direct"]["left_B"],"vector payload")
+                    staged=(k>128 if name=="direct" else k%128!=0)
+                    require(int(first[name]["work_B"])==(8*min(m,4096) if staged else 0),
+                            "vector workspace "+name)
             for name in {"b16","b48","same48","s10","s30","f10","f40","o30","o40"} & set(first):
                 q, r = divmod(m,10)
                 size = 2*q*k+r*(k//4)

@@ -9,7 +9,7 @@ import (
 )
 
 func TestSchedules(t *testing.T) {
-	for set, count := range map[string]int{"check": 648, "pilot": 66, "confirm": 103, "lanes": 96, "tails": 300, "streaming": 12, "duets": 44, "spans": 75, "edge3": 90, "carry": 75, "carrylong": 75, "wing": 87, "wingtail": 48, "strips": 100, "stripedge": 72} {
+	for set, count := range map[string]int{"check": 648, "pilot": 66, "confirm": 103, "lanes": 96, "tails": 300, "streaming": 12, "duets": 44, "spans": 75, "edge3": 90, "carry": 75, "carrylong": 75, "wing": 87, "wingtail": 48, "strips": 100, "stripedge": 72, "sum2": 73} {
 		seen := map[string]bool{}
 		for _, q := range cases(set) {
 			if seen[q.id()] || q.m < 1 || q.k < 1 || q.n < 1 || q.k > 131071 {
@@ -32,7 +32,7 @@ func TestControls(t *testing.T) {
 		{"carrylong", 80, 384, 1}, {"carrylong", 509, 256, 2}, {"carrylong", 30, 1024, 4},
 		{"wing", 80, 384, 4}, {"wing", 20, 1024, 6}, {"wing", 40, 128, 8},
 		{"wingtail", 18, 128, 4}, {"wingtail", 79, 1024, 6}, {"wingtail", 509, 128, 8},
-		{"strips", 10, 128, 1}, {"strips", 480, 256, 2}, {"stripedge", 39, 128, 2}, {"stripedge", 78, 1024, 1},
+		{"strips", 10, 128, 1}, {"strips", 480, 256, 2}, {"stripedge", 39, 128, 2}, {"stripedge", 78, 1024, 1}, {"sum2", 23, 256, 2}, {"sum2", 80, 257, 2},
 	} {
 		x := makeInput(q, 172)
 		impl := map[string]*engine{}
@@ -44,6 +44,18 @@ func TestControls(t *testing.T) {
 				}
 			}
 			impl[name] = e
+			if q.band == "sum2" && (name == "added" || name == "direct" || name == "again") {
+				want := int64(0)
+				if q.k > 128 && (name == "direct" || q.k%128 != 0) {
+					want = int64(8 * min(q.m, 4096))
+				}
+				if e.scratch != want {
+					t.Fatal(q, name, "workspace", e.scratch, want)
+				}
+			}
+			if name == "again" && &e.c[0] != &impl["added"].c[0] {
+				t.Fatal("add control")
+			}
 			if name == "twin" && &e.c[0] != &impl["short"].c[0] {
 				t.Fatal("twin output")
 			}

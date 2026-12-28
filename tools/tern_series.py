@@ -10,6 +10,13 @@ from tern_product import CLOCKS, ROOT, SCHEDULES, audit, elapsed, paired, report
 
 
 def contrasts(suite, n, k=None):
+    if suite=="sum2":
+        pairs=["alias/auto","again/added","added/direct","added/auto","direct/auto",
+               "added/dense","added/tile8","direct/dense","direct/tile8","tile8/dense",
+               "added/row8","direct/row8","row8/dense","row8/tile8"]
+        if k%128==0:
+            pairs.extend(name+"/"+ref for name in ("b48","s30","f40") for ref in ("added","dense","tile8","row8"))
+        return pairs
     if suite in ("strips","stripedge"):
         ctrl="tile8" if n==2 else "pinned" if k==128 else "vec8"
         tests=["b48","f40","s30","carry"]
@@ -166,7 +173,7 @@ def calculate(suite, check, root=ROOT, offsets=None):
     detail, summary = aggregate(entries)
     save(folder/"paired.csv", detail, check)
     save(folder/"summary.csv", summary, check)
-    if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge"):
+    if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2"):
         save(folder/"matched.csv", matched(detail, summary), check)
     print(len(detail), "series decisions", len(summary), "groups")
     return meta

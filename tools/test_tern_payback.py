@@ -8,6 +8,9 @@ class Amortized(unittest.TestCase):
         for alt in ("vec8","tile8","pinned"):
             self.assertEqual(references({"dense",alt,"auto"},"best8"), ("dense",alt))
         self.assertEqual(references({"dense","tile8"},"dense"), ("dense",))
+        self.assertEqual(references({"dense","tile8","row8"},"all8"),("dense","tile8","row8"))
+        with self.assertRaises(ValueError):
+            references({"dense","tile8"},"all8")
         for bad in ({"dense"}, {"vec8"}, {"dense","vec8","tile8"}):
             with self.assertRaises(ValueError):
                 references(bad,"best8")

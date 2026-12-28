@@ -27,6 +27,15 @@ func cases(set string) []shape {
 		}
 	}
 	switch set {
+	case "sum2":
+		for _, m := range []int{23, 80, 509, 2040, 4096, 4097, 16320} {
+			for _, k := range []int{128, 256, 257, 384, 416, 509, 1024, 1025, 4096, 4127} {
+				add(set, m, k, 2)
+			}
+		}
+		for _, m := range []int{2032, 2048, 2056} {
+			add(set, m, 384, 2)
+		}
 	case "strips":
 		for _, m := range []int{10, 16, 20, 30, 40, 48, 80, 240, 480, 960, 4080} {
 			add(set, m, 128, 1, 2)

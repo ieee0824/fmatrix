@@ -35,6 +35,9 @@ class TernSeriesTests(unittest.TestCase):
         self.assertIn("twin/short", contrasts("wing",6,128))
         self.assertIn("over84/short", contrasts("wingtail",8,1024))
         self.assertNotIn("six/carry", contrasts("wing",8,128))
+        self.assertIn("b48/added", contrasts("sum2",2,384))
+        self.assertNotIn("b48/added", contrasts("sum2",2,416))
+        self.assertIn("added/direct", contrasts("sum2",2,416))
         self.assertIn("b48/pinned", contrasts("strips",1,128))
         self.assertIn("f40/vec8", contrasts("strips",1,1024))
         self.assertIn("s30/tile8", contrasts("strips",2,128))
@@ -55,7 +58,7 @@ class TernSeriesTests(unittest.TestCase):
                          ("1.100000","1.150000","1.250000"))
 
     def test_trials(self):
-        for suite in ("lanes", "tails", "repeat", "streaming", "duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail"):
+        for suite in ("lanes", "tails", "repeat", "streaming", "duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge"):
             with self.subTest(suite=suite):
                 calculate(suite, True)
 

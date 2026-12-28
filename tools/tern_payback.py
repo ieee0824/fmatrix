@@ -18,14 +18,18 @@ STREAM = (("b48","best8"), ("f40","best8"), ("s30","best8"),
           ("f40","b48"), ("f40","s30"), ("s30","b48"))
 EDGE = (("o40","best8"), ("o30","best8"), ("b48","best8"),
         ("o40","f40"), ("o30","s30"), ("o40","b48"), ("o30","b48"))
-SUITES = {"wing":WIDE, "wingtail":TAIL, "strips":STREAM, "stripedge":EDGE}
+SUITES = {"wing":WIDE, "wingtail":TAIL, "strips":STREAM, "stripedge":EDGE,
+          "sum2":(("added","direct"),("added","auto"),("added","best8"),("added","all8"))}
 
 
 def references(first, name):
-    if name != "best8":
+    if name not in ("best8","all8"):
         return (name,)
     choices = [key for key in ("pinned","vec8","tile8") if key in first]
     require("dense" in first and len(choices)==1,"INT8 reference roster")
+    if name=="all8":
+        require("row8" in first,"direct INT8 control")
+        return "dense",choices[0],"row8"
     return "dense",choices[0]
 
 
@@ -108,7 +112,7 @@ def report(suite,check):
         c,m,k,n,a,b=key
         prep,mul=[data[key+(phase,)] for phase in ("pack","mul")]
         require(len(prep)==2 and len(mul)==3,"series count")
-        for free in ([0,1] if b=="best8" else [0]):
+        for free in ([0,1] if b in ("best8","all8") else [0]):
             for uses in COUNTS:
                 result=combine([v for _,v in prep],[v for _,v in mul],uses,free)
                 out.append(dict(case=c,m=m,k=k,n=n,method=a,reference=b,free=free,uses=uses,

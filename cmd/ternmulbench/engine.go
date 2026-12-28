@@ -41,6 +41,11 @@ func scheduledEngine(x *input, name string, earlier map[string]*engine) *engine 
 	case "b16", "b48", "same48", "s10", "s30", "f10", "f40", "o30", "o40":
 		return stripEngine(x, name, earlier)
 	}
+	if name == "again" {
+		v := *earlier["added"]
+		v.name = name
+		return &v
+	}
 	if name != "twin" {
 		return build(x, name)
 	}
@@ -58,10 +63,13 @@ func build(x *input, name string) *engine {
 	c := make([]int32, m*n)
 	e.c = c
 	switch name {
-	case "auto", "alias", "direct", "four", "fixed", "pooled":
+	case "auto", "alias", "direct", "added", "four", "fixed", "pooled":
 		opts := ternary.Options{}
 		if name == "direct" {
 			opts.Strategy = ternary.Vector
+		}
+		if name == "added" {
+			opts.Strategy = ternary.VectorAdd
 		}
 		if name == "fixed" {
 			opts.Strategy = ternary.Fixed
@@ -220,6 +228,14 @@ func build(x *input, name string) *engine {
 		e.pack()
 		e.left = int64(p.Bytes())
 		e.run = func(idx int) { must(p.MulPinned(c, x.right(idx))) }
+	case "row8":
+		// The owned baseline keeps the original order. A caller that
+		// already owns A can also call MulRows directly without the copy.
+		var a []int8
+		e.pack = func() { a = append([]int8(nil), x.a...) }
+		e.pack()
+		e.left = int64(len(a))
+		e.run = func(i int) { must(tritdense.MulRows(c, a, x.right(i), m, k, n)) }
 	case "dense":
 		var p *tritdense.Plan
 		e.pack = func() { p = checked(tritdense.Pack(x.a, m, k)) }
