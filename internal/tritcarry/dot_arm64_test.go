@@ -52,7 +52,7 @@ func TestDotNative(t *testing.T) {
 	}
 	for _, tc := range [][2]int{{10, 128}, {20, 128}, {30, 128}, {50, 128},
 		{10, 256}, {20, 256}, {30, 384}, {40, 512}, {50, 1024}, {60, 1024}, {70, 256},
-		{10, MaxInner}, {20, MaxInner}} {
+		{4090, 128}, {500, 1024}, {10, MaxInner}, {20, MaxInner}} {
 		m, k := tc[0], tc[1]
 		z, b, want := dotFixture(m, k)
 		origZ, origB := slices.Clone(z), slices.Clone(b)
@@ -64,6 +64,36 @@ func TestDotNative(t *testing.T) {
 		if !slices.Equal(dst[1:m+1], want) || !slices.Equal(z, origZ) || !slices.Equal(b, origB) ||
 			dst[0] != 1<<30 || dst[m+1] != -1<<30 {
 			t.Fatalf("m=%d k=%d got=%v want=%v", m, k, dst[1:m+1], want)
+		}
+	}
+}
+
+// Include every remainder and a nonconstant long RHS. The last partial
+// panel has to add back every 128-column chunk, whereas a whole block
+// recovers the carries once at the end.
+func TestDotMixedTail(t *testing.T) {
+	if !cpu.ARM64.HasASIMDDP {
+		t.Skip("requires DotProd")
+	}
+	for _, k := range []int{128, 384, 1024, 4096} {
+		b := make([]int8, k)
+		for i := range b {
+			b[i] = int8(133*i - 128 + i/1021)
+		}
+		for m := 9; m <= 31; m++ {
+			a := make([]int8, m*k)
+			want, got := make([]int32, m), make([]int32, m)
+			for i := range m {
+				for j := range k {
+					x := int8((i*7+j/13+i*j/61+j/8)%3 - 1)
+					a[i*k+j] = x
+					want[i] += int32(x) * int32(b[j])
+				}
+			}
+			p, err := Pack(a, m, k)
+			if err != nil || p.Mul1(got, b) != nil || !slices.Equal(got, want) {
+				t.Fatal(m, k, err, got, want)
+			}
 		}
 	}
 }
