@@ -13,9 +13,14 @@ from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer")
 
 FOCUS = {
+    "transfer": ("bridge/sized expand/bridge bank/expand bank/bridge round/round8 pad/pad7 "
+                 "round/bank pad/bridge fast-half/bridge fast-top/fast-half global/fast-half "
+                 "fixed-a/single-a drop-a/fixed-a advance-a/drop-a drop-c/drop-a advance-c/advance-a "
+                 "advance-c/drop-c advance-c/global advance-a/global advance-a/fast-top advance-a/bank "
+                 "advance-a/bridge advance-a/index advance-a/word4 advance-a/dense fast-half/index fast-half/word4"),
     "emit": ("single-a/top4 single-c/single-a fixed-a/single-a fixed-c/single-c fixed-c/fixed-a "
              "drop-a/fixed-a drop-c/fixed-c drop-c/drop-a advance-a/drop-a advance-c/drop-c "
              "advance-c/advance-a drop-a/single-a drop-c/single-c global/half global/fast-half "

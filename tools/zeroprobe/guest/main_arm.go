@@ -32,7 +32,7 @@ var current method4.Plan
 // Include one copy in dense setup for k divisible by 16, as in
 // tools/armprobe/guest. IDs 16 through 20 and 22 through 34 have no dense control.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
-	if (s < 16 || s == 21 || s == 35 || s == 36 || s == 37 || s == 38 || s == 39 || s == 40 || s == 41 || s == 42 || s == 43 || s == 44 || s == 45 || s == 46 || s == 47 || s == 48 || s == 49 || s == 50 || s == 51 || s == 52 || s == 53 || s == 54 || s == 55) && id == 0 && k%16 == 0 {
+	if (s < 16 || s == 21 || s == 35 || s == 36 || s == 37 || s == 38 || s == 39 || s == 40 || s == 41 || s == 42 || s == 43 || s == 44 || s == 45 || s == 46 || s == 47 || s == 48 || s == 49 || s == 50 || s == 51 || s == 52 || s == 53 || s == 54 || s == 55 || s == 56) && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
 	}
 	switch s {
@@ -161,7 +161,11 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 	default:
 		offset := 64 + m*128 + 512 + (16*m+31)&^31
 		size := int(*(*uint32)(unsafe.Pointer(uintptr(address + 48))))
-		return method4.PrepareEmit(id, a, m, k, region[byte](uintptr(address+offset), size))
+		packet := region[byte](uintptr(address+offset), size)
+		if s == 55 {
+			return method4.PrepareEmit(id, a, m, k, packet)
+		}
+		return method4.PrepareTransfer(id, a, m, k, packet)
 	}
 }
 
@@ -231,7 +235,8 @@ func dispatch() {
 		code == 52 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.Compact512Names)) ||
 		code == 53 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.ReclaimNames)) ||
 		code == 54 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.UnfoldNames)) ||
-		code == 55 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.EmitNames)) || code < 1 || code > 55 {
+		code == 55 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.EmitNames)) ||
+		code == 56 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.TransferNames)) || code < 1 || code > 56 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)
@@ -239,10 +244,10 @@ func dispatch() {
 	if expected+uintptr(16*m) > dest || 16*m+4 > temp-dest {
 		return
 	}
-	if (code == 40 || code == 43 || code == 44 || code == 45 || code == 46 || code == 47 || code == 48 || code == 49 || code == 50 || code == 51 || code == 52 || code == 53 || code == 54 || code == 55) && expected+uintptr((16*m+31)&^31)+arbor.Size*arbor.Choices > dest {
+	if (code == 40 || code == 43 || code == 44 || code == 45 || code == 46 || code == 47 || code == 48 || code == 49 || code == 50 || code == 51 || code == 52 || code == 53 || code == 54 || code == 55 || code == 56) && expected+uintptr((16*m+31)&^31)+arbor.Size*arbor.Choices > dest {
 		return
 	}
-	if code == 55 {
+	if code == 55 || code == 56 {
 		// A compact list of schedules can exceed the older per-row reserve.
 		// Check the whole frame before prepare forms the variable-size slice.
 		off := expected + uintptr((16*m+31)&^31) - address

@@ -46,6 +46,12 @@ def recipe_prefix(family):
 
 
 def bands(family, case, m):
+    if family=="transfer":
+        for key,label in (("fac","multiple"),("pix","multiple"),("isolet","spoken"),("letters","letters"),
+                          ("width","width"),("mixed","mixed")):
+            if case.startswith("transfer-"+key+"-"):
+                return label
+        raise ValueError("unknown transfer input")
     if family=="position":
         for label in ("original","near","far"):
             if case.startswith("position-"+label+"-"):
@@ -437,6 +443,9 @@ def main(family, check):
     if family=="overlap":
         from reuse import OVERLAP_TOTALS, report
         result.update(report(cases,runs,OVERLAP_TOTALS,bands))
+    if family=="transfer":
+        from reuse import TRANSFER_TOTALS, report
+        result.update(report(cases,runs,TRANSFER_TOTALS,bands))
     if family=="emit":
         from reuse import EMIT_TOTALS, report
         result.update(report(cases,runs,EMIT_TOTALS,bands))
@@ -495,7 +504,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)

@@ -76,7 +76,7 @@ static u32 load(const u32 *in, u32 len, u32 *out) {
   if (v->size > MAX_FRAME - 20 || len != v->size + 4 || f[0] != 0x314d4d50 || f[1] != v->size ||
       f[2] != 1 || f[3] || f[8] != v->size - 32 || f[9] != v->m ||
       f[10] != v->k || f[11] != 4 ||
-      (v->family == 55 ? (f[12] < 1104u || f[12] > v->size ||
+      ((v->family == 55 || v->family == 56) ? (f[12] < 1104u || f[12] > v->size ||
        576u + v->m*128u + ((16u*v->m+31u)&~31u) + ((f[12]+31u)&~31u) != v->size) :
        f[12] != ((v->family == 40 || v->family == 43 || v->family == 44 || v->family == 45 || v->family == 46 || v->family == 47 || v->family == 48 || v->family == 49 || v->family == 50 || v->family == 51 || v->family == 52 || v->family == 53 || v->family == 54) ? 1088u : 0u)) ||
       digest((const byte *)f, v->size) != v->crc)
