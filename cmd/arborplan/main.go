@@ -3,7 +3,9 @@
 // recipes by default. With -sized, write a uint32 hint followed by
 // just the centered recipe. With -extend, write two uint32 counts,
 // a uint16 number of extra pairs, the centered recipe and those pairs.
-// No B or reference output enters this protocol.
+// With -reclaim and width 128, append a uint32 remaining-term count,
+// a uint16 number of overwrites and that many 1-based (x,y,z) triples
+// to the -extend response. No B or reference output enters this protocol.
 package main
 
 import (
@@ -27,10 +29,11 @@ func writeBytes(w io.Writer, p []byte) error {
 	return nil
 }
 
-func run(r io.Reader, w io.Writer, sized, extended bool) error {
-	if sized && extended {
-		return fmt.Errorf("-sized and -extend are exclusive")
+func run(r io.Reader, w io.Writer, sized, extended, reclaim bool) error {
+	if sized && (extended || reclaim) || extended && reclaim {
+		return fmt.Errorf("-sized, -extend and -reclaim are exclusive")
 	}
+	extended = extended || reclaim
 	for {
 		var shape [2]uint32
 		if err := binary.Read(r, binary.LittleEndian, &shape); err != nil {
@@ -40,7 +43,7 @@ func run(r io.Reader, w io.Writer, sized, extended bool) error {
 			return err
 		}
 		m, k := int(shape[0]), int(shape[1])
-		if m < 1 || m > 65536 || k < 1 || k > arbor.MaxK {
+		if m < 1 || m > 65536 || k < 1 || k > arbor.MaxK || reclaim && k != arbor.MaxK {
 			return fmt.Errorf("unsupported size %dx%d", m, k)
 		}
 		a := make([]int8, m*k)
@@ -83,6 +86,23 @@ func run(r io.Reader, w io.Writer, sized, extended bool) error {
 					return e
 				}
 			}
+			if reclaim {
+				program, before, after, ok := arbor.ReclaimPrefix(a, m, &rec, pairs)
+				if !ok || before != n || after > n || len(program) > 254*3 || len(program)%3 != 0 || len(program) > 0 && rec.Count() != 127 {
+					return fmt.Errorf("invalid overwrite plan")
+				}
+				var head [6]byte
+				binary.LittleEndian.PutUint32(head[:], uint32(after))
+				binary.LittleEndian.PutUint16(head[4:], uint16(len(program)/3))
+				if e = writeBytes(w, head[:]); e != nil {
+					return e
+				}
+				if len(program) > 0 {
+					if e = writeBytes(w, program); e != nil {
+						return e
+					}
+				}
+			}
 			continue
 		}
 		recipes, e := arbor.Design(a, m, k)
@@ -102,8 +122,9 @@ func run(r io.Reader, w io.Writer, sized, extended bool) error {
 func main() {
 	sized := flag.Bool("sized", false, "emit a term count and a centered recipe only")
 	extend := flag.Bool("extend", false, "add a second count and up to 256 pairs of old IDs")
+	reclaim := flag.Bool("reclaim", false, "include the safe overwrite prefix for a 128-column operand")
 	flag.Parse()
-	if err := run(os.Stdin, os.Stdout, *sized, *extend); err != nil {
+	if err := run(os.Stdin, os.Stdout, *sized, *extend, *reclaim); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
