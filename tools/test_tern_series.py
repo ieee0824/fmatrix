@@ -129,6 +129,33 @@ class TernSeriesTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 shape_methods(*shape)
 
+    def test_fringe(self):
+        from tern_product import SCHEDULES, shape_methods
+        from tern_load import comparisons
+        from tern_payback import SUITES
+        sizes = [(m,k) for m in range(1,5) for k in (128,256,2048,8192,65408)]
+        sizes += [(m,k) for m in range(36,54) for k in (128,256,2048,8192)]
+        sizes += [(m,2048) for m in range(720,738)]
+        sizes += [(144+r,65408) for r in (0,1,2,3,4,7,9,16,17)]
+        for suite, widths in (("fringe",(1,2)), ("fringe4",(4,))):
+            self.assertEqual(len(set(sizes))*len(widths),SCHEDULES[suite][0])
+            for m,k in sizes:
+                for n in widths:
+                    group = shape_methods(suite,m,k,n)
+                    pairs = list(comparisons(suite,n,k,group))
+                    seen = {(a,b) for a,b,_ in pairs}
+                    self.assertEqual(len(seen),len(pairs))
+                    self.assertTrue(set(SUITES[suite])<=seen)
+                    self.assertIn(("copyfringe","fringe"),seen)
+                    for a,_,refs in pairs:
+                        self.assertIn(a,group)
+                        self.assertNotIn(a,refs)
+                        self.assertTrue(set(refs)<=group)
+        for shape in (("fringe",1,128,4),("fringe4",36,128,1),("fringe",5,128,2),
+                      ("fringe",36,65408,1),("fringe4",149,65408,4),("fringe4",720,8192,4)):
+            with self.assertRaises(ValueError):
+                shape_methods(*shape)
+
     def test_edgerule(self):
         from collections import Counter
         from tern_product import EDGE_BLOCKS, SCHEDULES, edge_reader, shape_methods

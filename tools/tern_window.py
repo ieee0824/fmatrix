@@ -98,7 +98,7 @@ def analyze(suite,check):
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("suites",nargs="+",choices=("radix","radwide","nine","nine4","cover","cover4","edgerule","edgerule4"))
+    parser.add_argument("suites",nargs="+",choices=("radix","radwide","nine","nine4","cover","cover4","edgerule","edgerule4","fringe","fringe4"))
     parser.add_argument("--check",action="store_true")
     args=parser.parse_args()
     for name in args.suites:

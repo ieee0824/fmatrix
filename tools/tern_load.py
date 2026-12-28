@@ -56,7 +56,7 @@ def comparisons(suite, n, k, group):
     if "dense" in group and len(refs) == 1:
         for method in ("carry", "balanced", "span", "halves", "six", "base4", "over5", "over6", "short", "over84",
                        "b48", "f40", "s30", "o30", "o40", "added", "direct",
-                       "look", "shift", "look30", "sh30", "look40", "sh40", "nine18", "nine36", "pair", "cover", "route"):
+                       "look", "shift", "look30", "sh30", "look40", "sh40", "nine18", "nine36", "pair", "cover", "route", "fringe"):
             if method == "pair" and suite not in ("nine4","cover4"):  # Preserve the archived spans comparisons.
                 continue
             if method in group and method+"/dense" in pairs and method+"/"+refs[0] in pairs:
