@@ -7,6 +7,7 @@ package main
 import (
 	"unsafe"
 
+	"fmatrix/internal/arbor"
 	"fmatrix/internal/method4"
 )
 
@@ -31,7 +32,7 @@ var current method4.Plan
 // Include one copy in dense setup for k divisible by 16, as in
 // tools/armprobe/guest. IDs 16 through 20 and 22 through 34 have no dense control.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
-	if (s < 16 || s == 21 || s == 35 || s == 36 || s == 37 || s == 38 || s == 39) && id == 0 && k%16 == 0 {
+	if (s < 16 || s == 21 || s == 35 || s == 36 || s == 37 || s == 38 || s == 39 || s == 40) && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
 	}
 	switch s {
@@ -111,8 +112,12 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PrepareOpening(id, a, m, k)
 	case 38:
 		return method4.PrepareTurns(id, a, m, k)
-	default:
+	case 39:
 		return method4.PrepareBraid(id, a, m, k)
+	default:
+		// With k=128 both A and B already end on 32-byte boundaries.
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		return method4.PrepareArbor(id, a, m, k, region[byte](uintptr(address+offset), arbor.Size*arbor.Choices))
 	}
 }
 
@@ -166,12 +171,16 @@ func dispatch() {
 		code == 36 && (k != 128 || id < 0 || id >= len(method4.AlternatingNames)) ||
 		code == 37 && (k != 128 || id < 0 || id >= len(method4.OpeningNames)) ||
 		code == 38 && (k != 128 || id < 0 || id >= len(method4.TurnsNames)) ||
-		code == 39 && (k != 128 || id < 0 || id >= len(method4.BraidNames)) || code < 1 || code > 39 {
+		code == 39 && (k != 128 || id < 0 || id >= len(method4.BraidNames)) ||
+		code == 40 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.ArborNames)) || code < 1 || code > 40 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)
 	expected := rhs + uintptr((4*k+31)&^31)
 	if expected+uintptr(16*m) > dest || 16*m+4 > temp-dest {
+		return
+	}
+	if code == 40 && expected+uintptr((16*m+31)&^31)+arbor.Size*arbor.Choices > dest {
 		return
 	}
 	if box[0] == 1 {

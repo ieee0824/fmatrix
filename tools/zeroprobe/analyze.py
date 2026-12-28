@@ -13,9 +13,13 @@ from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor")
 
 FOCUS = {
+    "arbor": ("tree/signed positive/index center/positive hybrid/tree hybrid/signed hybrid/positive "
+              "hybrid/center narrow/hybrid lengths/hybrid lengths/narrow narrow/positive narrow/center "
+              "narrow/index narrow/shared narrow/word4 narrow/word-rot narrow/direct-or-csr narrow/dense "
+              "center/index center/word4"),
     "braid": ("fold32/sparse issue32/fold32 carry32/issue32 issue32/stream4 issue32/borrow "
               "issue32/word4 flat4/stream4 pipe4/flat4 pipe4/stream4 pipe4/borrow pipe65/pipe4 "
               "pipe64/pipe65 pipe67/pipe65 pipe74/pipe67 pipe67/stream8 pipe67/borrow "

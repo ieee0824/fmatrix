@@ -75,7 +75,7 @@ static u32 load(const u32 *in, u32 len, u32 *out) {
   const u32 *f = in + 1;
   if (v->size > MAX_FRAME - 20 || len != v->size + 4 || f[0] != 0x314d4d50 || f[1] != v->size ||
       f[2] != 1 || f[3] || f[8] != v->size - 32 || f[9] != v->m ||
-      f[10] != v->k || f[11] != 4 || f[12] ||
+      f[10] != v->k || f[11] != 4 || f[12] != (v->family == 40 ? 1088u : 0u) ||
       digest((const byte *)f, v->size) != v->crc)
     return 0;
   for (u32 i = 0; i < v->size / 4; i++)

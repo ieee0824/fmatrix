@@ -22,7 +22,7 @@ from armprobe.report import require
 NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "strips",
          "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23",
          "census", "hop", "rotor", "hinge", "corpus128", "pairtrap", "bases", "suffixes",
-         "votes", "peel", "grid", "margin", "anchor", "duo", "tags", "paths", "hot", "a32", "octets", "alternating", "opening", "turns", "braid")
+         "votes", "peel", "grid", "margin", "anchor", "duo", "tags", "paths", "hot", "a32", "octets", "alternating", "opening", "turns", "braid", "arbor")
 # For these trials every timed repetition rewinds the arena and prepares
 # a new plan before one multiplication. Keep in sync with guest phase 3.
 INTEGRATED = ("opening","braid")
@@ -39,11 +39,11 @@ cutsprobe recutprobe compactcutprobe listcutprobe livecutprobe cartesianprobe ca
 digitprobe paintprobe colexprobe translateprobe pricedprobe stepsprobe routeprobe axisprobe radixprobe
 foldprobe raggedprobe tailprobe insideprobe dualprobe pitchprobe zerofastprobe boundaryprobe stripsprobe
 rows23probe radiiprobe streams23probe mirrorprobe shelfprobe overlayprobe pascalprobe twinsprobe triosprobe switch23probe
-switch23intoprobe stage23probe censusprobe hopprobe rotorprobe hingeprobe corpus128probe widekeysprobe pairtrapprobe basesprobe suffixesprobe votesprobe peelprobe gridprobe marginprobe anchorprobe duoprobe tagsprobe pathsprobe frequentprobe a32probe octetprobe alternatingprobe openingprobe turnsprobe braidprobe""".split()
+switch23intoprobe stage23probe censusprobe hopprobe rotorprobe hingeprobe corpus128probe widekeysprobe pairtrapprobe basesprobe suffixesprobe votesprobe peelprobe gridprobe marginprobe anchorprobe duoprobe tagsprobe pathsprobe frequentprobe a32probe octetprobe alternatingprobe openingprobe turnsprobe braidprobe arborprobe""".split()
 
 
 def event0(family):
-    return "dep" if family in ("duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid") else "access"
+    return "dep" if family in ("duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor") else "access"
 
 
 def suite_for(family):
@@ -73,6 +73,9 @@ def checked_size(m,k,suite):
     require(0 < m <= rows and 0 < k <= 128,"guest shape")
     pad = lambda x: (x+31) & ~31
     size = 64+pad(m*k)+pad(k*4)+pad(m*16)
+    if suite=="arbor":
+        require(k==128 and m>=272,"arbor recipe block")
+        size += pad(4*m)
     require(size+20<=frame and 16*m+4<=4<<20,"frame too large")
     return size
 
@@ -95,7 +98,7 @@ def inventory(*, offline=False, suite="primary"):
             if not offline:
                 data = (FIXTURES / (case + ".pmm1")).read_bytes()
                 require(len(data)==size and struct.unpack_from("<4I", data)==(0x314d4d50,size,1,0)
-                        and struct.unpack_from("<5I", data, 32)==(size-32,m,k,4,0),case)
+                        and struct.unpack_from("<5I", data, 32)==(size-32,m,k,4,1088 if folder=="arbor" else 0),case)
             methods = []
             for i, name in enumerate(all_names):
                 ref = {r["phase"]: r for r in recs if r["method"] == name}

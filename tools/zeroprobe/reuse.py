@@ -6,6 +6,11 @@ from analyze import append_series, fmt, med, paired
 from build_probe import require
 
 REPETITIONS = (1,2,4,8,16,32,64,128)
+# Includes re-encoding raw rows from a frozen recipe. Recipe selection is
+# a separate host task and does not appear in these board-only totals.
+ARBOR_TOTALS = ("positive/index","center/positive","center/index","center/word4",
+                "narrow/positive","narrow/center","narrow/index","narrow/word4",
+                "narrow/direct-or-csr","narrow/dense","lengths/narrow")
 TURNS_TOTALS = ("signed/split","order/signed","flip/shared","signed/index","signed/word4","flip/word4")
 ALTERNATING_TOTALS = ("shared/split","shared/index","shared/direct-or-csr",
                       "shared/word4","shared/word-rot")
