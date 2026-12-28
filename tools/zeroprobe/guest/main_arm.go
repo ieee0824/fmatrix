@@ -32,7 +32,7 @@ var current method4.Plan
 // Include one copy in dense setup for k divisible by 16, as in
 // tools/armprobe/guest. IDs 16 through 20 and 22 through 34 have no dense control.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
-	if (s < 16 || s == 21 || s == 35 || s == 36 || s == 37 || s == 38 || s == 39 || s == 40 || s == 41 || s == 42 || s == 43 || s == 44 || s == 45 || s == 46 || s == 47 || s == 48 || s == 49) && id == 0 && k%16 == 0 {
+	if (s < 16 || s == 21 || s == 35 || s == 36 || s == 37 || s == 38 || s == 39 || s == 40 || s == 41 || s == 42 || s == 43 || s == 44 || s == 45 || s == 46 || s == 47 || s == 48 || s == 49 || s == 50) && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
 	}
 	switch s {
@@ -140,9 +140,12 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 	case 48:
 		offset := 64 + m*128 + 512 + (16*m+31)&^31
 		return method4.PrepareThread(id, a, m, k, region[byte](uintptr(address+offset), arbor.Size*arbor.Choices))
-	default:
+	case 49:
 		offset := 64 + m*128 + 512 + (16*m+31)&^31
 		return method4.PreparePairs512(id, a, m, k, region[byte](uintptr(address+offset), arbor.Size*arbor.Choices))
+	default:
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		return method4.PrepareGate(id, a, m, k, region[byte](uintptr(address+offset), arbor.Size*arbor.Choices))
 	}
 }
 
@@ -206,7 +209,8 @@ func dispatch() {
 		code == 46 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.SproutNames)) ||
 		code == 47 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.RibbonNames)) ||
 		code == 48 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.ThreadNames)) ||
-		code == 49 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.Pairs512Names)) || code < 1 || code > 49 {
+		code == 49 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.Pairs512Names)) ||
+		code == 50 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.GateNames)) || code < 1 || code > 50 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)
@@ -214,7 +218,7 @@ func dispatch() {
 	if expected+uintptr(16*m) > dest || 16*m+4 > temp-dest {
 		return
 	}
-	if (code == 40 || code == 43 || code == 44 || code == 45 || code == 46 || code == 47 || code == 48 || code == 49) && expected+uintptr((16*m+31)&^31)+arbor.Size*arbor.Choices > dest {
+	if (code == 40 || code == 43 || code == 44 || code == 45 || code == 46 || code == 47 || code == 48 || code == 49 || code == 50) && expected+uintptr((16*m+31)&^31)+arbor.Size*arbor.Choices > dest {
 		return
 	}
 	if box[0] == 1 {

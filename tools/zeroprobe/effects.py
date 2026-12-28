@@ -42,6 +42,11 @@ def recipe_prefix(family):
 
 
 def bands(family, case, m):
+    if family=="gate":
+        for label in ("flat","ramp","four","five"):
+            if case.startswith("gate-"+label+"-"):
+                return label
+        raise ValueError("unknown gate partition")
     if family in RECIPE_FAMILIES:
         prefix = recipe_prefix(family)
         if not case.startswith(prefix):
@@ -282,7 +287,7 @@ def compare(family, times, pairs, count):
                 part = [r for r in sample if r["case"] in paired]
                 if part:
                     samples[key+"-eight"] = part
-        if family in RECIPE_FAMILIES:
+        if family in RECIPE_FAMILIES and family!="gate":
             for name in ("uci","mnist"):
                 samples[name] = [r for r in samples["public"] if r["case"].startswith(recipe_prefix(family)+"corpus-"+name+"-")]
                 require(len(samples[name])==7,"arbor public group")
@@ -359,7 +364,9 @@ def setup_bands(rows,count,family="stage23"):
             buckets = ("public","wide","other","trap","reverse")
         if family in ("suffixes","peel"):
             buckets = ("public","trap","reverse","local","plane")
-        if family in RECIPE_FAMILIES:
+        if family=="gate":
+            buckets = ("flat","ramp","four","five")
+        elif family in RECIPE_FAMILIES:
             buckets = ("public","columns","piece8","piece4","piece2","piece1","few","cloud","iid")
         if family in ("turns","overlap","shifts"):
             buckets = ("public","columns","piece8","piece4","piece2","piece1","dots","holes","mixed","reverse")
@@ -419,6 +426,9 @@ def main(family, check):
     if family=="overlap":
         from reuse import OVERLAP_TOTALS, report
         result.update(report(cases,runs,OVERLAP_TOTALS,bands))
+    if family=="gate":
+        from reuse import GATE_TOTALS, report
+        result.update(report(cases,runs,GATE_TOTALS,bands))
     if family=="pairs512":
         from reuse import PAIRS512_TOTALS, report
         result.update(report(cases,runs,PAIRS512_TOTALS,bands))
@@ -459,7 +469,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
