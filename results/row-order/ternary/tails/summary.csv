@@ -1,0 +1,13 @@
+phase,n,method,reference,cases,all_wall,clean_wall,faster,slower,held,insufficient
+mul,1,auto,dense,75,0.411948,0.413782,5,45,0,25
+mul,1,direct,auto,75,1.018736,1.276161,27,9,12,27
+mul,1,direct,dense,75,0.623260,0.602537,4,45,0,26
+mul,2,auto,dense,75,0.577180,0.405031,4,36,1,34
+mul,2,direct,auto,75,1.004075,1.010235,23,13,12,27
+mul,2,direct,dense,75,0.578817,0.571063,7,35,1,32
+mul,3,auto,dense,75,0.208691,0.215042,0,50,0,25
+mul,3,direct,auto,75,0.995253,0.995733,3,20,31,21
+mul,3,direct,dense,75,0.169887,0.168901,0,57,0,18
+mul,4,auto,dense,75,0.518867,0.521418,9,43,1,22
+mul,4,direct,auto,75,0.993090,0.994123,7,20,22,26
+mul,4,direct,dense,75,0.372751,0.297876,7,38,0,30
