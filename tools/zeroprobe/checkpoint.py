@@ -95,6 +95,9 @@ def results(family, pin, full):
                 if family=="gate":
                     import gate_report
                     gate_report.main(True)
+                if family=="position":
+                    import position_report
+                    position_report.main(True)
     clock = read(root/"clock.csv")
     require(len(clock) in (2,4) and (len(clock)==4)==any(int(x["repeat"]) for x in clock[:2]),
             "repeat rule "+family)
