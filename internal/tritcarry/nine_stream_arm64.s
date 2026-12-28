@@ -50,17 +50,20 @@
 // MOVI .4S constants 3,4,5. SQDMULH computes floor(3*(W+84)/256).
 // U is a multiple of 4, so adding floor(U/256) with SSRA is exact.
 // The W-3V numerator retains 84, discarded by the signed shift.
+// Start R-Q in parallel with the high product; its chain through 5H
+// meets U-I only after the original I has been consumed.
 #define FACTORS \
 	WORD $0x4f00047c; WORD $0x4f00049d; WORD $0x4f0004be; \
 	VSHL $23,V28.S4,V31.S4
 #define RECOVER(d,p,w,v,u,q,h,s,r,i) \
-	WORD $(0x4ebfb412+(((d)+1)<<5)); WORD $(0x4f381412+(((d)+3)<<5)); \
-	VMLS V28.S4,v.S4,w.S4; VMLS V28.S4,u.S4,v.S4; \
-	VMLS V29.S4,i.S4,v.S4; VSUB i.S4,u.S4,i.S4; VMLS V29.S4,p.S4,u.S4; \
-	VSUB q.S4,r.S4,V22.S4; VSUB s.S4,V22.S4,V22.S4; VMLA V30.S4,h.S4,V22.S4; \
-	VSUB i.S4,V22.S4,V22.S4; VMLS V28.S4,s.S4,h.S4; \
-	VMLS V28.S4,r.S4,s.S4; VMLS V28.S4,q.S4,r.S4; \
-	VSSHR $8,w.S4,V19.S4; VSSHR $8,v.S4,V20.S4; VSSHR $8,u.S4,V21.S4; \
+	WORD $(0x4ebfb412+(((d)+1)<<5)); VSUB q.S4,r.S4,V22.S4; \
+	VMLS V28.S4,v.S4,w.S4; WORD $(0x4f381412+(((d)+3)<<5)); \
+	VMLS V28.S4,u.S4,v.S4; VSUB s.S4,V22.S4,V22.S4; \
+	VSSHR $8,w.S4,V19.S4; VMLS V29.S4,i.S4,v.S4; \
+	VMLA V30.S4,h.S4,V22.S4; VSUB i.S4,u.S4,i.S4; \
+	VMLS V28.S4,s.S4,h.S4; VMLS V29.S4,p.S4,u.S4; \
+	VSUB i.S4,V22.S4,V22.S4; VMLS V28.S4,r.S4,s.S4; \
+	VSSHR $8,v.S4,V20.S4; VMLS V28.S4,q.S4,r.S4; VSSHR $8,u.S4,V21.S4; \
 	VSSHR $8,V22.S4,q.S4; VSSHR $8,h.S4,h.S4; VSSHR $8,s.S4,s.S4; \
 	VSSHR $8,r.S4,r.S4; VSSHR $7,i.S4,i.S4
 #define LOW RECOVER(0,V0,V1,V2,V3,V4,V5,V6,V7,V8)
