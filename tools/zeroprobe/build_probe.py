@@ -22,7 +22,10 @@ from armprobe.report import require
 NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "strips",
          "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23",
          "census", "hop", "rotor", "hinge", "corpus128", "pairtrap", "bases", "suffixes",
-         "votes", "peel", "grid", "margin", "anchor", "duo", "tags", "paths", "hot", "a32", "octets", "alternating", "opening", "turns")
+         "votes", "peel", "grid", "margin", "anchor", "duo", "tags", "paths", "hot", "a32", "octets", "alternating", "opening", "turns", "braid")
+# For these trials every timed repetition rewinds the arena and prepares
+# a new plan before one multiplication. Keep in sync with guest phase 3.
+INTEGRATED = ("opening","braid")
 FAMILIES = NAMES[:2] + ("translate/priced/fence/routes", "categorical/cartesian/dual") + NAMES[4:]
 SUITES = {"primary":NAMES[:4], "layout":NAMES[4:6], **{name:(name,) for name in NAMES[6:]}}
 FIXTURES = ROOT / "build/row-groups-inputs"
@@ -36,11 +39,11 @@ cutsprobe recutprobe compactcutprobe listcutprobe livecutprobe cartesianprobe ca
 digitprobe paintprobe colexprobe translateprobe pricedprobe stepsprobe routeprobe axisprobe radixprobe
 foldprobe raggedprobe tailprobe insideprobe dualprobe pitchprobe zerofastprobe boundaryprobe stripsprobe
 rows23probe radiiprobe streams23probe mirrorprobe shelfprobe overlayprobe pascalprobe twinsprobe triosprobe switch23probe
-switch23intoprobe stage23probe censusprobe hopprobe rotorprobe hingeprobe corpus128probe widekeysprobe pairtrapprobe basesprobe suffixesprobe votesprobe peelprobe gridprobe marginprobe anchorprobe duoprobe tagsprobe pathsprobe frequentprobe a32probe octetprobe alternatingprobe openingprobe turnsprobe""".split()
+switch23intoprobe stage23probe censusprobe hopprobe rotorprobe hingeprobe corpus128probe widekeysprobe pairtrapprobe basesprobe suffixesprobe votesprobe peelprobe gridprobe marginprobe anchorprobe duoprobe tagsprobe pathsprobe frequentprobe a32probe octetprobe alternatingprobe openingprobe turnsprobe braidprobe""".split()
 
 
 def event0(family):
-    return "dep" if family in ("duo","tags","paths","hot","a32","octets","alternating","opening","turns") else "access"
+    return "dep" if family in ("duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid") else "access"
 
 
 def suite_for(family):
@@ -99,7 +102,7 @@ def inventory(*, offline=False, suite="primary"):
                 require(set(ref) == {"full", "setup"} and 0 <= int(ref["setup"]["allocated_B"]) < budget
                         and 0 <= int(ref["full"]["work_B"]) < 4 << 20 and int(ref["full"]["allocated_B"]) == 0, case)
                 insn = int(ref["full"]["insns"])
-                if folder=="opening":
+                if folder in INTEGRATED:
                     insn += int(ref["setup"]["insns"])
                 reps = min(2048, (5000000+insn-1)//insn)
                 if folder=="boundary":

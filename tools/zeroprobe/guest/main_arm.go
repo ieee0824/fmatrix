@@ -31,7 +31,7 @@ var current method4.Plan
 // Include one copy in dense setup for k divisible by 16, as in
 // tools/armprobe/guest. IDs 16 through 20 and 22 through 34 have no dense control.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
-	if (s < 16 || s == 21 || s == 35 || s == 36 || s == 37 || s == 38) && id == 0 && k%16 == 0 {
+	if (s < 16 || s == 21 || s == 35 || s == 36 || s == 37 || s == 38 || s == 39) && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
 	}
 	switch s {
@@ -109,8 +109,10 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PrepareAlternating(id, a, m, k)
 	case 37:
 		return method4.PrepareOpening(id, a, m, k)
-	default:
+	case 38:
 		return method4.PrepareTurns(id, a, m, k)
+	default:
+		return method4.PrepareBraid(id, a, m, k)
 	}
 }
 
@@ -163,7 +165,8 @@ func dispatch() {
 		code == 35 && (k != 128 || id < 0 || id >= len(method4.OctetsNames)) ||
 		code == 36 && (k != 128 || id < 0 || id >= len(method4.AlternatingNames)) ||
 		code == 37 && (k != 128 || id < 0 || id >= len(method4.OpeningNames)) ||
-		code == 38 && (k != 128 || id < 0 || id >= len(method4.TurnsNames)) || code < 1 || code > 38 {
+		code == 38 && (k != 128 || id < 0 || id >= len(method4.TurnsNames)) ||
+		code == 39 && (k != 128 || id < 0 || id >= len(method4.BraidNames)) || code < 1 || code > 39 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)
@@ -218,7 +221,7 @@ func dispatch() {
 			return
 		}
 	case 3:
-		if code == 37 {
+		if code == 37 || code == 39 {
 			// First product from a raw matrix. Each plan lives only until
 			// the next rewind. Phase 4 checks dst and guards without using
 			// the old plan referenced by current.

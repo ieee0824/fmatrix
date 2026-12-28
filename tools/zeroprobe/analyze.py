@@ -8,7 +8,7 @@ import json
 from math import ceil, floor, sqrt
 from statistics import median
 
-from build_probe import event0, inventory, require, NAMES, suite_for
+from build_probe import INTEGRATED, event0, inventory, require, NAMES, suite_for
 from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
@@ -16,6 +16,10 @@ SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid"
                   "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns")
 
 FOCUS = {
+    "braid": ("fold32/sparse issue32/fold32 carry32/issue32 issue32/stream4 issue32/borrow "
+              "issue32/word4 flat4/stream4 pipe4/flat4 pipe4/stream4 pipe4/borrow pipe65/pipe4 "
+              "pipe64/pipe65 pipe67/pipe65 pipe74/pipe67 pipe67/stream8 pipe67/borrow "
+              "issue32/pipe4 issue32/pipe65"),
     "turns": ("signed/split order/signed order/shared flip/plain plain/shared flip/shared flip/signed "
               "signed/shared signed/index signed/word4 signed/word-rot flip/index flip/word4 "
               "flip/word-rot signed/dense"),
@@ -333,7 +337,7 @@ def analyze(cases, runs, eligible):
         for label,m in book.items():
             row = dict(base, method=label, left_B=m["left"], work_B=m["work"],
                        reps=m["reps"], insns=m["insns"])
-            if case["family"]=="opening":
+            if case["family"] in INTEGRATED:
                 row["arena_B"] = m["allocated"]
             for i,v in enumerate(runs,1):
                 per[label,i] = individual(v,name,m,event0(case["family"]))
@@ -351,7 +355,7 @@ def analyze(cases, runs, eligible):
                 speeds[code,i].append(metrics["speed"])
                 x,y = per[a,i],per[b,i]
                 paid = ""
-                if (case["family"]!="opening" and None not in (x["setup_us"],y["setup_us"]) and y["ns"]>x["ns"] and
+                if (case["family"] not in INTEGRATED and None not in (x["setup_us"],y["setup_us"]) and y["ns"]>x["ns"] and
                         metrics["decision"]=="faster"):
                     paid = max(1,1+floor(1000*(x["setup_us"]-y["setup_us"])/(y["ns"]-x["ns"])))
                 append_series(row,dict(metrics,first_win=paid),i)

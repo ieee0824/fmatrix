@@ -6,7 +6,7 @@ from fractions import Fraction
 from functools import cache
 
 from analyze import BASE, FOCUS, SETUP_FAMILIES, fmt, run
-from build_probe import ROOT, event0, require
+from build_probe import ROOT, event0, require, INTEGRATED
 from row_compact import read
 from row_order import output
 
@@ -48,7 +48,7 @@ def bands(family, case, m):
         if case.startswith(("corpus-","a32-columns-")):
             return bands("a32",case,m)
         raise ValueError("unknown alternating case")
-    if family in ("octets","opening"):
+    if family in ("octets",*INTEGRATED):
         if case.startswith("octets-four-"):
             return "four"
         if case.startswith("octets-random-"):
@@ -228,7 +228,7 @@ def compare(family, times, pairs, count):
             # plus everything allocated while preparing the plan, including
             # copies, padding and temporary arrays, plus the right table.
             def space(r):
-                left = m*128+int(r["arena_B"]) if family=="opening" else int(r["left_B"])
+                left = m*128+int(r["arena_B"]) if family in INTEGRATED else int(r["left_B"])
                 return left+int(r["work_B"])
             ax,ay = nums(x,"miss",count),nums(y,"miss",count)
             # Evaluate the strict 95% criterion using raw event medians.
@@ -236,7 +236,7 @@ def compare(family, times, pairs, count):
             reduced = all(20*u<19*v for u,v in zip(miss_counts(x,count),miss_counts(y,count)))
             if event0(family)=="dep":
                 less_dep = all(20*u<19*v for u,v in zip(miss_counts(x,count,"dep"),miss_counts(y,count,"dep")))
-            if family=="opening":
+            if family in INTEGRATED:
                 # The timed product already includes the plan construction.
                 setup = saved = [None]*count
             else:
@@ -409,7 +409,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
