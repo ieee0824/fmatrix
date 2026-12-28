@@ -11,10 +11,17 @@ func (p *Plan) Mul2(dst []int32, b []int8) error {
 }
 
 func mul2Go(dst []int32, data []byte, b []int8, m int) {
+	update2Go(dst, data, b, m, false)
+}
+
+func update2Go(dst []int32, data []byte, b []int8, m int, add bool) {
 	for i := 0; i < m; i += 2 {
 		n := min(2, m-i)
 		for r := range n {
 			var low, high int32
+			if add {
+				low, high = dst[2*(i+r)], dst[2*(i+r)+1]
+			}
 			for h := range 2 {
 				for t := range 2 {
 					x := data[i*32+n*(h*16+t*8)+8*r:][:8]

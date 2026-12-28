@@ -44,59 +44,31 @@ TEXT ·twoMM(SB),NOSPLIT,$0-32
 	MOVD b+16(FP),R2
 	MOVD m+24(FP),R3
 	RIGHT_MM
-next:
-	CMP $8,R3
-	BLO tail
-	ZERO4
-	FLDPQ 0(R1),(F4,F5)
-	FLDPQ 64(R1),(F6,F7)
-	FLDPQ 128(R1),(F8,F9)
-	FLDPQ 192(R1),(F10,F11)
-	LOWER(MM8)
-	FLDPQ 32(R1),(F4,F5)
-	FLDPQ 96(R1),(F6,F7)
-	FLDPQ 160(R1),(F8,F9)
-	FLDPQ 224(R1),(F10,F11)
-	UPPER(MM8)
-	VST1.P [V0.S4,V1.S4,V2.S4,V3.S4],64(R0)
-	ADD $256,R1
-	SUB $8,R3
-	B next
-tail:
-	TBZ $2,R3,pair
-	ZERO2
-	FLDPQ 0(R1),(F4,F5)
-	FLDPQ 64(R1),(F6,F7)
-	LOWER(MM4)
-	FLDPQ 32(R1),(F4,F5)
-	FLDPQ 96(R1),(F6,F7)
-	UPPER(MM4)
-	VST1.P [V0.S4,V1.S4],32(R0)
-	ADD $128,R1
-	SUB $4,R3
-pair:
-	CBZ R3,done
-	ZERO2
-	CMP $1,R3
-	BEQ odd
-	FLDPQ 0(R1),(F4,F5)
-	LOWER(MM2)
-	FLDPQ 32(R1),(F4,F5)
-	UPPER(MM2)
-	VADD V1.S4,V0.S4,V12.S4
-	FMOVQ.P F12,16(R0)
-	ADD $64,R1
-	SUB $2,R3
-	B pair
-odd:
-	FLDPD 0(R1),(F4,F5)
-	LOWER(MM2)
-	FLDPD 16(R1),(F4,F5)
-	UPPER(MM2)
-	VADD V1.S4,V0.S4,V12.S4
-	FMOVD F12,(R0)
-done:
-	RET
+#define INIT8 ZERO4
+#define INIT4 ZERO2
+#define INIT2 ZERO2
+#define INIT1 ZERO2
+#include "two_mm.h"
+#undef INIT8
+#undef INIT4
+#undef INIT2
+#undef INIT1
+
+TEXT ·addTwoMM(SB),NOSPLIT,$0-32
+	MOVD dst+0(FP),R0
+	MOVD data+8(FP),R1
+	MOVD b+16(FP),R2
+	MOVD m+24(FP),R3
+	RIGHT_MM
+#define INIT8 VLD1 (R0),[V0.S4,V1.S4,V2.S4,V3.S4]
+#define INIT4 VLD1 (R0),[V0.S4,V1.S4]
+#define INIT2 FMOVQ (R0),F0; VMOVI $0,V1.B16
+#define INIT1 FMOVD (R0),F0; VMOVI $0,V1.B16
+#include "two_mm.h"
+#undef INIT8
+#undef INIT4
+#undef INIT2
+#undef INIT1
 
 // Two-column fallback keeps the same B and A layout for all rows.
 #define ZIP_A \
