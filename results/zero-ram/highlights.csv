@@ -57,3 +57,4 @@ emit,drop-a,fixed-a,一部の和を諦めて次の和を置く
 transfer,drop-a,fixed-a,新しい入力で途中出力の割当を比較
 trit,path2,unique,前行をレジスタに残す走査と同じ答えの共有を比較
 splice,mix2,path2,256行の区画をつなぎ、同じ出力を全体で共有する
+book,tile4,plain4,16行まとめる準備と1行ずつの準備を同じ積で比較
