@@ -51,7 +51,9 @@ def evaluate(out, markers, jobs, reverse, *, names=NAMES, layout=shape, fixtures
             for idx, method in enumerate(names):
                 got, allocated, added, panels, steps = words(5)
                 left, work, a, p, s = layout(method, items)
-                require(idx == got and (a, p, s) == (added, panels, steps) and allocated+static_left >= left, key+": setup")
+                require(idx == got and (a, p, s) == (added, panels, steps) and allocated+static_left >= left,
+                        f"{key} {method}: setup {(got,allocated,added,panels,steps)}, "
+                        f"expected {(idx,left-static_left,a,p,s)} (allocation is a lower bound)")
                 measured[key, "setup", method] = dict(labels, phase="setup", method=method, left_B=left,
                                                    work_B=work, allocated_B=allocated)
             for method in names[::direction]:
