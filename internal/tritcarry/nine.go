@@ -24,7 +24,7 @@ func PackNine(a []int8, m, k int) (*NinePlan, error) {
 	}
 	bulk := m / 18 * 18
 	p := &NinePlan{m: m, k: k, data: make([]int8, bulk/9*2*k)}
-	if bulk != 0 && !packNineGo(p.data, a[:bulk*k:bulk*k], bulk, k) {
+	if bulk != 0 && !packNine(p.data, a[:bulk*k:bulk*k], bulk, k) {
 		return nil, ErrTrit
 	}
 	if rem := m - bulk; rem != 0 {
@@ -79,13 +79,19 @@ func (p *NinePlan) Mul(dst []int32, b []int8, n, rows int, w []int8) error {
 	if bulk != 0 {
 		out := dst[: bulk*n : bulk*n]
 		right := b[:len(b):len(b)]
+		var ok bool
 		if n == 4 {
 			right = w[: n*p.k : n*p.k]
 			if !wideRight(right, b, p.k, 4) {
 				rightGo(right, b, p.k, 4)
 			}
+			ok = wideNine(out, p.data, right, bulk, p.k)
+		} else {
+			ok = streamNine(out, p.data, right, bulk, p.k, n, rows)
 		}
-		mulNineGo(out, p.data, right, bulk, p.k, n)
+		if !ok {
+			mulNineGo(out, p.data, right, bulk, p.k, n)
+		}
 	}
 	if bulk == p.m {
 		return nil
