@@ -64,3 +64,4 @@ narrow,five4,walk4,4桁の巡回から5桁の番号へ
 bipolar,signs674,signs44,1行16 Bから20 Bに増やして参照を減らす
 onecol,pick,dense,右を1列ずつ受け取り三値の読み方を選ぶ
 guardcol,guard,pick,非零数を並列に集計して読み方を決める
+signbands,p256,signs44,符号の表を256行ごとに作り直す

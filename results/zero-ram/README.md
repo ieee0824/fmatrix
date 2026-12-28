@@ -78,9 +78,9 @@ ARM1176JZF-Sの1コア、OSなし。日本時間2026年12月27日 21:11から202
 
 ## 実機の時間と区別した記録
 
-[QEMUでRAMの起動と復帰を確認した台帳](replays.csv)には61イメージ、65実験、入力と方式の組が33,012件ある。実機の測定まで終えたのは27,897件。次の13実験、計5,115件はQEMU照合までで、初代Zeroでの速度は未確定。
+[QEMUでRAMの起動と復帰を確認した台帳](replays.csv)には62イメージ、66実験、入力と方式の組が33,852件ある。実機の測定まで終えたのは27,897件。次の14実験、計5,955件はQEMU照合までで、初代Zeroでの速度は未確定。
 
-[suffixes](../row-order/suffixes/) · [votes](../row-order/votes/) · [peel](../row-order/peel/) · [grid](../row-order/grid/) · [margin](../row-order/margin/) · [anchor](../row-order/anchor/) · [duo](../row-order/duo/) · [tags](../row-order/tags/) · [paths](../row-order/paths/) · [hot](../row-order/hot/) · [a32](../row-order/a32/) · [overlap](../row-order/overlap/) · [shifts](../row-order/shifts/)
+[suffixes](../row-order/suffixes/) · [votes](../row-order/votes/) · [peel](../row-order/peel/) · [grid](../row-order/grid/) · [margin](../row-order/margin/) · [anchor](../row-order/anchor/) · [duo](../row-order/duo/) · [tags](../row-order/tags/) · [paths](../row-order/paths/) · [hot](../row-order/hot/) · [a32](../row-order/a32/) · [overlap](../row-order/overlap/) · [shifts](../row-order/shifts/) · [signbands](../row-order/signbands/)
 
 公開行列以外に、理論の上限を確かめるための人工入力も使う。一般のFP32行列積や学習全体、モデルの処理速度への換算は行わない。
 
