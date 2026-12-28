@@ -27,6 +27,30 @@ func cases(set string) []shape {
 		}
 	}
 	switch set {
+	case "strips":
+		for _, m := range []int{10, 16, 20, 30, 40, 48, 80, 240, 480, 960, 4080} {
+			add(set, m, 128, 1, 2)
+		}
+		for _, m := range []int{80, 480, 1200} {
+			for _, k := range []int{256, 1024, 4096} {
+				add(set, m, k, 1, 2)
+			}
+		}
+		for _, k := range []int{256, 32768, 65408} {
+			add(set, 240, k, 1, 2)
+		}
+		for k := 1024; k <= 24576; k += 1024 {
+			add(set, 240, k, 1, 2)
+		}
+		for _, m := range []int{16320, 65280, 131040} {
+			add(set, m, 1024, 1, 2)
+		}
+	case "stripedge":
+		for _, m := range []int{38, 39, 40, 41, 78, 79, 80, 81, 238, 239, 240, 241} {
+			for _, k := range []int{128, 1024, 12288} {
+				add(set, m, k, 1, 2)
+			}
+		}
 	case "wing":
 		for _, m := range []int{10, 20, 40, 80, 160, 320, 480, 2040, 4080} {
 			add(set, m, 128, 4, 6, 8)

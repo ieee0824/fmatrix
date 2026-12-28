@@ -35,6 +35,12 @@ class TernSeriesTests(unittest.TestCase):
         self.assertIn("twin/short", contrasts("wing",6,128))
         self.assertIn("over84/short", contrasts("wingtail",8,1024))
         self.assertNotIn("six/carry", contrasts("wing",8,128))
+        self.assertIn("b48/pinned", contrasts("strips",1,128))
+        self.assertIn("f40/vec8", contrasts("strips",1,1024))
+        self.assertIn("s30/tile8", contrasts("strips",2,128))
+        self.assertIn("o40/f40", contrasts("stripedge",2,12288))
+        self.assertNotIn("o40/f40", contrasts("strips",2,1024))
+        self.assertNotIn("b48/balanced", contrasts("strips",2,1024))
         with self.assertRaises(ValueError):
             contrasts("invalid", 1)
 

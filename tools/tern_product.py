@@ -24,6 +24,8 @@ SCHEDULES = {
     "edge3": (90, 2026122807, [("mul", 3, 8)]),
     "carry": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "carrylong": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "strips": (100, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "stripedge": (72, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "wing": (87, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "wingtail": (48, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
 }
@@ -72,6 +74,22 @@ def paired(group, count, name, ref, clock, clean):
 
 
 def shape_methods(suite, m, k, n):
+    if suite in ("strips","stripedge"):
+        require(n in (1,2),"stream width")
+        base={"auto","alias","b16","b48","same48","f10","f40","s10","s30","carry","dense"}
+        if suite=="strips":
+            require((m in (10,16,20,30,40,48,80,240,480,960,4080) and k==128) or
+                    (m in (80,480,1200) and k in (256,1024,4096)) or
+                    (m==240 and (k in (256,32768,65408) or k in range(1024,24577,1024))) or
+                    (m in (16320,65280,131040) and k==1024),"strip dimensions")
+        else:
+            require(m in (38,39,40,41,78,79,80,81,238,239,240,241) and k in (128,1024,12288),
+                    "strip edge dimensions")
+            base.update(("o30","o40"))
+        if k==128:
+            base.add("balanced")
+        base.add("tile8" if n==2 else "pinned" if k==128 else "vec8")
+        return base
     if suite in ("wing", "wingtail"):
         require(n in (4,6,8),"wing width")
         primary = {"auto", "alias", "halves", "short", "six", "base4", "dense", "tile8"}
@@ -155,10 +173,19 @@ def audit(rows, suite, phase, series, pairs):
         require(case == f"{base['band']}-{m}x{k}x{n}", "shape")
         require(set(first) == shape_methods(suite, m, k, n), "method set " + case)
         require(len(group) == 2 * pairs, "pair count")
-        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail"):
+        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge"):
             require(base["band"] == suite, "family")
             for h in ("left_B", "work_B"):
                 require(first["alias"][h] == base[h], "identity control")
+            for name in {"b16","b48","same48","s10","s30","f10","f40","o30","o40"} & set(first):
+                q, r = divmod(m,10)
+                size = 2*q*k+r*(k//4)
+                if name in ("b16","b48","same48"):
+                    size=m*k//4
+                if name in ("o30","o40") and r>=8:
+                    size=2*(q+1)*k
+                require(int(first[name]["left_B"])==size and int(first[name]["work_B"])==0,
+                        "strip bytes "+name)
             for name in {"span", "pair", "duo", "balanced"} & set(first):
                 require(int(first[name]["left_B"]) == m*k//4 and
                         int(first[name]["work_B"]) == (4*k if name in ("span", "pair") else 0), "prefix layout")

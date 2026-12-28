@@ -54,7 +54,8 @@ def comparisons(suite, n, k, group):
         yield a, b, (b,)
     refs = [ref for ref in ("pinned", "vec8", "tile8") if ref in group]
     if "dense" in group and len(refs) == 1:
-        for method in ("carry", "balanced", "span", "halves", "six", "base4", "over5", "over6", "short", "over84"):
+        for method in ("carry", "balanced", "span", "halves", "six", "base4", "over5", "over6", "short", "over84",
+                       "b48", "f40", "s30", "o30", "o40"):
             if method in group and method+"/dense" in pairs and method+"/"+refs[0] in pairs:
                 yield method, "best8", ("dense", refs[0])
 
