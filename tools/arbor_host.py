@@ -1,0 +1,113 @@
+"""Audit per-matrix planning time on a single Mac thread before combining clocks."""
+from argparse import ArgumentParser
+from collections import Counter, defaultdict
+from itertools import zip_longest
+from pathlib import Path
+from statistics import median
+
+from armprobe.report import require
+from row_compact import read
+from row_order import output
+
+BASE = Path(__file__).resolve().parents[1]/"results/row-order/arbor"
+METHODS = ("tree","positive","center","hybrid","all")
+KEYS = ("series","round","reverse","order","case","m","method")
+
+
+def order(cases,series):
+    require(len(cases)==42,"input roster")
+    for turn in range(4):
+        for j in range(42):
+            i = (11*j+5*turn+13*(series-1))%42
+            r = cases[i]
+            for direction in range(2):
+                rev = direction^((turn+i+series)&1)
+                for k in range(5):
+                    method = METHODS[((4-k if rev else k)+i+turn+2*(series-1))%5]
+                    yield (series,turn+1,rev,k+1,r["case"],int(r["m"]),method)
+
+
+def decimal(n):
+    return "" if n is None else f"{n:.3f}"
+
+
+def audit(cases,rows,series):
+    data = defaultdict(list)
+    controls = []
+    platform = set()
+    for record,key in zip_longest(rows,order(cases,series)):
+        require(record and key and tuple(record[k] for k in KEYS)==tuple(map(str,key)),"schedule mismatch")
+        platform.add(tuple(record[k] for k in ("go","os","arch")))
+        fields = ("reps","wall_ns","cpu_ns","control_before_ns","control_after_ns","allocated_B")
+        reps,w,c,u,v,z = (int(record[k]) for k in fields)
+        require(1<=reps<=64 and min(w,c,u,v,z)>0,"invalid reading")
+        data[key[4],key[6]].append((key[2],reps,w,c,u,v,z))
+        controls.extend((u,v))
+    require(len(platform)==1 and len(data)==210,"host or inventory")
+    base = sorted(controls)[(len(controls)-1)//5]
+    flags = Counter()
+    scores = {}
+    for item,sample in data.items():
+        require(len(sample)==8 and len({t[1] for t in sample})==1,"trials")
+        clean = []
+        for rev,reps,w,c,u,v,z in sample:
+            gap = 20*c<19*w or 20*c>21*w
+            busy = 10*max(u,v)>11*base
+            flags["gap"] += gap
+            flags["busy"] += busy
+            flags["held"] += gap or busy
+            if not (gap or busy):
+                clean.append((rev,w/reps,c/reps))
+        left = sum(v[0]==0 for v in clean)
+        right = len(clean)-left
+        cpu = median(v[2] for v in clean) if clean else None
+        typical = median(v[1] for v in clean) if clean else None
+        eligible = len(clean)>=6 and min(left,right)>=2
+        scores[item] = dict(wall_all_ns=decimal(median(t[2]/t[1] for t in sample)),
+                            wall_ns=decimal(typical),cpu_ns=decimal(cpu),allocated_B=decimal(median(t[6]/t[1] for t in sample)),
+                            ok_forward=left,ok_reverse=right,eligible=int(eligible))
+    go,system,arch = next(iter(platform))
+    return dict(series=series,go=go,system=system,arch=arch,samples=len(rows),control20_ns=base,
+                gap=flags["gap"],busy=flags["busy"],flagged=flags["held"],
+                eligible=sum(s["eligible"] for s in scores.values())),scores
+
+
+def paired(cases,one,two):
+    rows = []
+    for r in cases:
+        for method in METHODS:
+            item = r["case"],method
+            a,b = one[item],two[item]
+            ready = a["eligible"] and b["eligible"]
+            if ready:
+                x,y = float(a["wall_ns"]),float(b["wall_ns"])
+                ready = 9*y<=10*x<=11*y
+            rows.append(dict(case=item[0],band=r["band"],method=item[1],
+                             **{k+"1":v for k,v in a.items()},**{k+"2":v for k,v in b.items()},
+                             accepted=int(ready),representative_ns=decimal((x+y)/2 if ready else None)))
+    return rows
+
+
+def main(args):
+    root = args.root
+    cases = read(BASE/"cases.csv")
+    audits,sets = [],[]
+    for series in range(1,args.series+1):
+        stats,rows = audit(cases,read(root/f"run{series}.csv"),series)
+        print(stats)
+        audits.append(stats)
+        sets.append(rows)
+    require(len({(v["go"],v["system"],v["arch"]) for v in audits})==1,"changed platform")
+    output(root/"audit.csv",audits,args.check)
+    for j in range(0,args.series,2):
+        summary = paired(cases,sets[j],sets[j+1])
+        print("pair",j//2+1,"accepted",sum(r["accepted"] for r in summary),len(summary))
+        output(root/f"pair{j//2+1}.csv",summary,args.check)
+
+
+if __name__=="__main__":
+    p = ArgumentParser(description=__doc__)
+    p.add_argument("--root",type=Path,default=BASE/"host")
+    p.add_argument("--series",type=int,choices=(2,4,6),default=2)
+    p.add_argument("--check",action="store_true")
+    main(p.parse_args())
