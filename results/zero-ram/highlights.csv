@@ -59,3 +59,4 @@ trit,path2,unique,前行をレジスタに残す走査と同じ答えの共有�
 splice,mix2,path2,256行の区画をつなぎ、同じ出力を全体で共有する
 book,tile4,plain4,16行まとめる準備と1行ずつの準備を同じ積で比較
 hold,plain4,ref4,未使用の30入力で列の和差と前の行の答えを比べる
+gray,walk4,mask4,三値4個を1回の参照で読む

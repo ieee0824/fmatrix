@@ -64,9 +64,9 @@ ARM1176JZF-Sの1コア、OSなし。日本時間2026年12月27日 21:11から202
 
 ## 実機の時間と区別した記録
 
-[QEMUでRAMの起動と復帰を確認した台帳](replays.csv)には56イメージ、60実験、入力と方式の組が28,720件ある。実機の測定まで終えたのは17,939件。次の22実験、計10,781件はQEMU照合までで、初代Zeroでの速度は未確定。
+[QEMUでRAMの起動と復帰を確認した台帳](replays.csv)には57イメージ、61実験、入力と方式の組が29,840件ある。実機の測定まで終えたのは17,939件。次の23実験、計11,901件はQEMU照合までで、初代Zeroでの速度は未確定。
 
-[suffixes](../row-order/suffixes/) · [votes](../row-order/votes/) · [peel](../row-order/peel/) · [grid](../row-order/grid/) · [margin](../row-order/margin/) · [anchor](../row-order/anchor/) · [duo](../row-order/duo/) · [tags](../row-order/tags/) · [paths](../row-order/paths/) · [hot](../row-order/hot/) · [a32](../row-order/a32/) · [overlap](../row-order/overlap/) · [shifts](../row-order/shifts/) · [compact512](../row-order/compact512/) · [reclaim](../row-order/reclaim/) · [unfold](../row-order/unfold/) · [emit](../row-order/emit/) · [transfer](../row-order/transfer/) · [trit](../row-order/trit/) · [splice](../row-order/splice/) · [book](../row-order/book/) · [hold](../row-order/hold/)
+[suffixes](../row-order/suffixes/) · [votes](../row-order/votes/) · [peel](../row-order/peel/) · [grid](../row-order/grid/) · [margin](../row-order/margin/) · [anchor](../row-order/anchor/) · [duo](../row-order/duo/) · [tags](../row-order/tags/) · [paths](../row-order/paths/) · [hot](../row-order/hot/) · [a32](../row-order/a32/) · [overlap](../row-order/overlap/) · [shifts](../row-order/shifts/) · [compact512](../row-order/compact512/) · [reclaim](../row-order/reclaim/) · [unfold](../row-order/unfold/) · [emit](../row-order/emit/) · [transfer](../row-order/transfer/) · [trit](../row-order/trit/) · [splice](../row-order/splice/) · [book](../row-order/book/) · [hold](../row-order/hold/) · [gray](../row-order/gray/)
 
 公開行列以外に、理論の上限を確かめるための人工入力も使う。一般のFP32行列積や学習全体、モデルの処理速度への換算は行わない。
 
