@@ -92,7 +92,8 @@ def generate(row,recipes):
     if not path.exists():
         path.write_bytes(data)
     require(path.read_bytes()==data,"changed input")
-    return dict(row,case=name,source=row["case"],recipe_sha=sha256(recipes).hexdigest())
+    signed = sum(independent.reference(x) for x in independent.read_fixture(row)[0])
+    return dict(row,case=name,source=row["case"],recipe_sha=sha256(recipes).hexdigest(),signed=signed)
 
 
 def main(check=False,saved=False):
