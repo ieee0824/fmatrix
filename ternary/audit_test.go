@@ -71,6 +71,7 @@ func TestArchive(t *testing.T) {
 		return a
 	}
 	joined := make([]int8, 509*256)
+	mnist := make([]int8, 509*129)
 	var s searcher
 	for _, family := range []string{"narrow", "bipolar"} {
 		rows := csvRows(family + "/cases")
@@ -86,6 +87,12 @@ func TestArchive(t *testing.T) {
 			}
 			end := 64 + 128*m
 			a, b, y := signed(frame[64:end]), signed(frame[end:end+512]), frame[end+512:end+512+16*m]
+			if id == "book-corpus-mnist-2" {
+				for i := range m {
+					copy(mnist[i*129:], a[128*i:128*i+128])
+					mnist[i*129+128] = int8(i%3) - 1
+				}
+			}
 			if id == "book-corpus-uci-connect" || id == "book-middle-509" {
 				col := 0
 				if id == "book-middle-509" {
@@ -167,7 +174,7 @@ func TestArchive(t *testing.T) {
 		x    int8
 		cost int64
 		size int
-	}{{0, 81422, 32709}, {-1, 82481, 33018}} {
+	}{{0, 81422, 32709}, {-1, 81422, 32811}} {
 		wider[256] = q.x
 		p, e := Pack(wider, 509, 257, Options{Strategy: Pooled})
 		if e != nil {
@@ -178,5 +185,45 @@ func TestArchive(t *testing.T) {
 			t.Fatal(q, p.size, p.cost)
 		}
 		product(t, p, wider, 5)
+	}
+	// Under a 2 KiB table cap this full panel needs 388 extra bytes.
+	// At two bits per coefficient the final column only releases 381.
+	for _, q := range []struct {
+		strategy Strategy
+		ops      int64
+		size     int
+		method   string
+	}{
+		{Reuse, 50895, 9638, "byte2"}, {Pooled, 39739, 16778, "plain2"},
+	} {
+		o := Options{Strategy: q.strategy, TableBytes: 2048}
+		p, e := Pack(mnist, 509, 129, o)
+		if e != nil {
+			t.Fatal(e)
+		}
+		layout(t, p, o)
+		h, _ := p.Tile(0)
+		t.Log("mnist-2", q.strategy, p.size, p.cost, h)
+		if !p.exact || p.size != q.size || p.cost != q.ops || h.Method != q.method {
+			t.Fatal(q, p.size, p.cost, h)
+		}
+		for _, n := range []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10} {
+			product(t, p, mnist, n)
+		}
+	}
+	for k := 258; k <= 259; k++ {
+		a := values(k*509, true, 2099)
+		for i := range 509 {
+			copy(a[i*k:], joined[i*256:(i+1)*256])
+		}
+		p, e := Pack(a, 509, k, Options{Strategy: Pooled})
+		if e != nil {
+			t.Fatal(e)
+		}
+		want := 32709 + map[int]int{258: 255, 259: 319}[k]
+		if !p.exact || p.cost != 81422 || p.Bytes() != want {
+			t.Fatal(k, p.size, p.cost, want)
+		}
+		product(t, p, a, 9)
 	}
 }

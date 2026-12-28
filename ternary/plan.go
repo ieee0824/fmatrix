@@ -9,6 +9,7 @@ import (
 	"math"
 
 	"fmatrix/internal/tritbudget"
+	"fmatrix/internal/tritslim"
 	"fmatrix/internal/trittail"
 	"fmatrix/internal/tritvector"
 )
@@ -42,6 +43,7 @@ const (
 	Reuse
 	// Pooled can spend the bytes saved in one tile on another. The bounded
 	// search minimizes the same estimate across all full-width tiles.
+	// Remainders of one to three inner columns are packed across rows.
 	Pooled
 )
 
@@ -202,6 +204,12 @@ func Pack(a []int8, m, k int, o Options) (*Plan, error) {
 		switch {
 		case allZero(x):
 			b.method = "zero"
+		case w <= 3 && o.Strategy == Pooled:
+			t, err := tritslim.Pack(x, h, w)
+			if err != nil {
+				return nil, err
+			}
+			b = block{plan: t, method: "slim"}
 		case w < width:
 			packTail := trittail.Pack
 			if directTail {
