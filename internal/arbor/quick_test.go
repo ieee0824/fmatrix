@@ -57,11 +57,11 @@ func TestQuickSized(t *testing.T) {
 
 func TestQuickExtensionOrder(t *testing.T) {
 	// 127 distinct pairs of frequency 12 outrank the final frequency-11
-	// pair. Column 1 is followed by many inactive IDs in the compact table.
+	// pair. Compact positions 0 and 1 must map back to 35 and 38.
 	const m = 2048
 	a := make([]int8, m*MaxK)
 	for i := range 11 {
-		a[i*MaxK], a[i*MaxK+1] = 1, 1
+		a[i*MaxK+35], a[i*MaxK+38] = 1, 1
 	}
 	for j := range 127 {
 		for i := range 12 {
@@ -72,7 +72,7 @@ func TestQuickExtensionOrder(t *testing.T) {
 	}
 	quickSame(t, a, m, MaxK)
 	base, before, extra, after, err := QuickExtended(a, m, MaxK)
-	if err != nil || base.Count() != 127 || !bytes.Equal(extra, []byte{0, 1}) || before-after != 11 {
+	if err != nil || base.Count() != 127 || !bytes.Equal(extra, []byte{35, 38}) || before-after != 11 {
 		t.Fatal("extension order", err, base.Count(), before, after, extra)
 	}
 }
@@ -277,7 +277,7 @@ func (w *quickWork) count(in quickInput) {
 			rows[y][j] ^= v
 		}
 	}
-	if last == extendIDs-1 && r.Count() == MaxK-1 {
+	if r.Count() == MaxK-1 {
 		w.replay += words * pairs()
 	}
 }
