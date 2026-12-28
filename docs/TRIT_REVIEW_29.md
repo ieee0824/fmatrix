@@ -120,4 +120,3 @@ GOMAXPROCS=1 GOCACHE="$PWD/.local/cache-go" go run -p 1 tools/trit_review_29.go
 ```
 
 [Python版](../tools/trit_review_29.py) は球の有理数比較、余因子の平面上限、全符号と境界例を検査する。オプションで第28回の隅と各価格式も突合する。[Go版](../tools/trit_review_29.go) は半差と10行の有限部分を独立に列挙し、実装の公開入口を11形状、23,760出力で整数64ビットの直接積と照合する。通常版と purego で対象パッケージの Nine テストも抜粋して確認した。
-
