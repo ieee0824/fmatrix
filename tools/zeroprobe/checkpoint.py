@@ -114,6 +114,8 @@ def results(family, pin, full):
                     limits_report.main(family,True)
                     import budget_path
                     budget_path.main(family,True)
+                    import choice_gap
+                    choice_gap.main(family,True)
     clock = read(root/"clock.csv")
     require(len(clock) in (2,4) and (len(clock)==4)==any(int(x["repeat"]) for x in clock[:2]),
             "repeat rule "+family)
