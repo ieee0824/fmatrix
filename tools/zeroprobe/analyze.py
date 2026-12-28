@@ -16,6 +16,9 @@ SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid"
                   "margin","anchor","duo","tags","paths","hot","a32","octets","alternating")
 
 FOCUS = {
+    "opening": ("word4/dense word4/borrow word4/direct-or-csr stream4/word4 keep4/word4 "
+                "keep4/stream4 stream8/stream4 stream4/borrow keep4/borrow sparse/borrow "
+                "sparse/stream4 sparse/index sparse/direct-or-csr stream8/word8 stream8/word-rot"),
     "alternating": ("shared/split shared/separate shared/runs shared/single single/index "
                     "index/direct-or-csr shared/index shared/direct-or-csr shared/word4 "
                     "shared/word-rot shared/dense"),
@@ -327,6 +330,8 @@ def analyze(cases, runs, eligible):
         for label,m in book.items():
             row = dict(base, method=label, left_B=m["left"], work_B=m["work"],
                        reps=m["reps"], insns=m["insns"])
+            if case["family"]=="opening":
+                row["arena_B"] = m["allocated"]
             for i,v in enumerate(runs,1):
                 per[label,i] = individual(v,name,m,event0(case["family"]))
                 append_series(row,per[label,i],i)
@@ -343,7 +348,7 @@ def analyze(cases, runs, eligible):
                 speeds[code,i].append(metrics["speed"])
                 x,y = per[a,i],per[b,i]
                 paid = ""
-                if (None not in (x["setup_us"],y["setup_us"]) and y["ns"]>x["ns"] and
+                if (case["family"]!="opening" and None not in (x["setup_us"],y["setup_us"]) and y["ns"]>x["ns"] and
                         metrics["decision"]=="faster"):
                     paid = max(1,1+floor(1000*(x["setup_us"]-y["setup_us"])/(y["ns"]-x["ns"])))
                 append_series(row,dict(metrics,first_win=paid),i)

@@ -43,7 +43,7 @@ def bands(family, case, m):
         if case.startswith(("corpus-","a32-columns-")):
             return bands("a32",case,m)
         raise ValueError("unknown alternating case")
-    if family=="octets":
+    if family in ("octets","opening"):
         if case.startswith("octets-four-"):
             return "four"
         if case.startswith("octets-random-"):
@@ -219,15 +219,24 @@ def compare(family, times, pairs, count):
                 continue
             x,y = times[case,a],times[case,b]
             m = int(x["m"])
-            space = lambda r:int(r["left_B"])+int(r["work_B"])
+            # First-use plans receive the same raw input. Count that once
+            # plus everything allocated while preparing the plan, including
+            # copies, padding and temporary arrays, plus the right table.
+            def space(r):
+                left = m*128+int(r["arena_B"]) if family=="opening" else int(r["left_B"])
+                return left+int(r["work_B"])
             ax,ay = nums(x,"miss",count),nums(y,"miss",count)
             # Evaluate the strict 95% criterion using raw event medians.
             # Ratios are display fields only, not used for classification.
             reduced = all(20*u<19*v for u,v in zip(miss_counts(x,count),miss_counts(y,count)))
             if event0(family)=="dep":
                 less_dep = all(20*u<19*v for u,v in zip(miss_counts(x,count,"dep"),miss_counts(y,count,"dep")))
-            setup = [v/u if u else None for u,v in zip(nums(x,"setup_us",count),nums(y,"setup_us",count))]
-            saved = [v-u for u,v in zip(nums(x,"setup_us",count),nums(y,"setup_us",count))]
+            if family=="opening":
+                # The timed product already includes the plan construction.
+                setup = saved = [None]*count
+            else:
+                setup = [v/u if u else None for u,v in zip(nums(x,"setup_us",count),nums(y,"setup_us",count))]
+                saved = [v-u for u,v in zip(nums(x,"setup_us",count),nums(y,"setup_us",count))]
             paid = [p["first_win"+str(i)] for i in range(1,count+1)]
             rows.append(dict(case=case,band=bands(family,case,m),m=m,method=a,reference=b,
                              stored_and_work_B=space(x),reference_B=space(y),
@@ -390,7 +399,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
