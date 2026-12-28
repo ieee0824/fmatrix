@@ -44,3 +44,16 @@ func recover28(p, a, t, c, b int32) [5]int32 {
 	e := (a + 3*p) >> 8
 	return [5]int32{(z + 3*b) >> 8, (b + 3*c) >> 8, (c + 7*z) >> 8, (t >> 4) - 3*e, e}
 }
+
+// WithRadix28 returns another view of the same immutable packed bytes.
+// Only the reconstruction changes. The overlap and any two-bit remainder
+// are shared. Other alphabets require packing the original left again.
+func (p *WidePlan) WithRadix28(code WideCode) (WidePlan, error) {
+	if p == nil || p.core == nil || (p.code != Lookup28 && p.code != Shift28) ||
+		(code != Lookup28 && code != Shift28) {
+		return WidePlan{}, ErrShape
+	}
+	q := *p
+	q.code = code
+	return q, nil
+}

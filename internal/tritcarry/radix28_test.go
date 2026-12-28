@@ -165,3 +165,37 @@ func TestRadix28Invalid(t *testing.T) {
 		}
 	}
 }
+
+func TestRadix28SharedView(t *testing.T) {
+	for _, rows := range []int{7, 10, 18, 29, 80} {
+		a := make([]int8, 128*rows)
+		for j := range a {
+			a[j] = int8((j*7+j/41)%3) - 1
+		}
+		for _, overlap := range []bool{false, true} {
+			for _, code := range []WideCode{Lookup28, Shift28, Six, Half87, Half84} {
+				p, err := PackColumns(a, rows, 128, code, overlap)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, target := range []WideCode{Lookup28, Shift28, Six, Half87, Half84, 255} {
+					q, err := p.WithRadix28(target)
+					if (code != Lookup28 && code != Shift28) || (target != Lookup28 && target != Shift28) {
+						if err != ErrShape || q.core != nil {
+							t.Fatal(code, target, err)
+						}
+						continue
+					}
+					if err != nil || p.code != code || q.code != target || q.core != p.core || q.overlap != p.overlap {
+						t.Fatal(rows, code, target, err)
+					}
+				}
+			}
+		}
+	}
+	for _, p := range []*WidePlan{nil, {}, {code: Lookup28}} {
+		if _, err := p.WithRadix28(Shift28); err != ErrShape {
+			t.Fatal(err)
+		}
+	}
+}
