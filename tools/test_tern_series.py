@@ -1,0 +1,55 @@
+import unittest
+
+from tern_series import aggregate, calculate, classify, contrasts, matched
+
+
+class TernSeriesTests(unittest.TestCase):
+    def test_all_clocks_and_rejections(self):
+        self.assertEqual(classify(True, [1.05, 1.1]), "held")
+        self.assertEqual(classify(True, [1/1.05, 0.8]), "held")
+        self.assertEqual(classify(True, [1.06, 1.1]), "faster")
+        self.assertEqual(classify(True, [0.92, 0.94]), "slower")
+        self.assertEqual(classify(False, []), "insufficient")
+        def run(*observations):
+            data = {("mul", "case", 128, 128, 1, "auto", "dense"): observations}
+            detail, stats = aggregate(data)
+            self.assertEqual(stats[0][detail[0]["result"]], 1)
+            return detail[0]
+        a = dict(raw=[1.2]*3, clean=[1.2]*3, pairs=3, a_ns=1, b_ns=1.2)
+        self.assertEqual(run(a, a, a)["result"], "faster")
+        self.assertEqual(run(a, dict(a, clean=[1.2, 1.2, 0.93]), a)["result"], "held")
+        rejected = run(a, dict(a, pairs=1), a)
+        self.assertEqual(rejected["raw"], "1.200000")
+        self.assertEqual(rejected["clean"], "")
+        self.assertEqual(rejected["result"], "insufficient")
+        self.assertEqual(run(a, dict(a, pairs=0, clean=[]))["result"], "insufficient")
+
+    def test_comparators(self):
+        self.assertIn("auto/vec8", contrasts("streaming", 1))
+        self.assertNotIn("auto/vec8", contrasts("streaming", 4))
+        self.assertIn("auto/four", contrasts("lanes", 2))
+        self.assertIn("carry/pinned", contrasts("carry", 1, 128))
+        self.assertIn("carry/vec8", contrasts("carrylong", 1, 1024))
+        self.assertIn("carry/span", contrasts("carrylong", 4, 384))
+        self.assertNotIn("carry/balanced", contrasts("carrylong", 2, 256))
+        with self.assertRaises(ValueError):
+            contrasts("invalid", 1)
+
+    def test_matched_shapes(self):
+        observations = {}
+        for cid, raw, clean, pairs in [("a",0.2,0.3,1), ("b",1.1,1.2,2), ("c",1.2,1.3,4)]:
+            observations["mul",cid,128,128,1,"auto","dense"] = [
+                dict(raw=[raw]*3, clean=[clean]*3, pairs=pairs, a_ns=1, b_ns=raw)]
+        line, = matched(*aggregate(observations))
+        self.assertEqual((line["cases"],line["matched_cases"]),(3,2))
+        self.assertEqual((line["all_wall"],line["matched_wall"],line["clean_wall"]),
+                         ("1.100000","1.150000","1.250000"))
+
+    def test_trials(self):
+        for suite in ("lanes", "tails", "repeat", "streaming", "duets", "spans", "edge3", "carry", "carrylong"):
+            with self.subTest(suite=suite):
+                calculate(suite, True)
+
+
+if __name__ == "__main__":
+    unittest.main()

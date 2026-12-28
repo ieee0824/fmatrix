@@ -1,0 +1,141 @@
+//go:build !purego
+
+#include "textflag.h"
+
+// For width n=5..8, lane i of column j reads offset i*n+j.
+// The mask of a padding column is out of range, and VTBL writes zero.
+DATA ·mask5<>+0(SB)/8,$0x231e19140f0a0500
+DATA ·mask5<>+8(SB)/8,$0x241f1a15100b0601
+DATA ·mask5<>+16(SB)/8,$0x25201b16110c0702
+DATA ·mask5<>+24(SB)/8,$0x26211c17120d0803
+DATA ·mask5<>+32(SB)/8,$0x27221d18130e0904
+DATA ·mask5<>+40(SB)/8,$0xffffffffffffffff
+GLOBL ·mask5<>(SB),RODATA|NOPTR,$48
+DATA ·mask6<>+0(SB)/8,$0x2a241e18120c0600
+DATA ·mask6<>+8(SB)/8,$0x2b251f19130d0701
+DATA ·mask6<>+16(SB)/8,$0x2c26201a140e0802
+DATA ·mask6<>+24(SB)/8,$0x2d27211b150f0903
+DATA ·mask6<>+32(SB)/8,$0x2e28221c16100a04
+DATA ·mask6<>+40(SB)/8,$0x2f29231d17110b05
+GLOBL ·mask6<>(SB),RODATA|NOPTR,$48
+DATA ·mask7<>+0(SB)/8,$0x312a231c150e0700
+DATA ·mask7<>+8(SB)/8,$0x322b241d160f0801
+DATA ·mask7<>+16(SB)/8,$0x332c251e17100902
+DATA ·mask7<>+24(SB)/8,$0x342d261f18110a03
+DATA ·mask7<>+32(SB)/8,$0x352e272019120b04
+DATA ·mask7<>+40(SB)/8,$0x362f28211a130c05
+DATA ·mask7<>+48(SB)/8,$0x373029221b140d06
+DATA ·mask7<>+56(SB)/8,$0xffffffffffffffff
+GLOBL ·mask7<>(SB),RODATA|NOPTR,$64
+DATA ·mask8<>+0(SB)/8,$0x3830282018100800
+DATA ·mask8<>+8(SB)/8,$0x3931292119110901
+DATA ·mask8<>+16(SB)/8,$0x3a322a221a120a02
+DATA ·mask8<>+24(SB)/8,$0x3b332b231b130b03
+DATA ·mask8<>+32(SB)/8,$0x3c342c241c140c04
+DATA ·mask8<>+40(SB)/8,$0x3d352d251d150d05
+DATA ·mask8<>+48(SB)/8,$0x3e362e261e160e06
+DATA ·mask8<>+56(SB)/8,$0x3f372f271f170f07
+GLOBL ·mask8<>(SB),RODATA|NOPTR,$64
+
+#define SHUFFLE6 \
+	VTBL V16.B16,[V0.B16,V1.B16,V2.B16],V8.B16; \
+	VTBL V17.B16,[V0.B16,V1.B16,V2.B16],V9.B16; \
+	VTBL V18.B16,[V0.B16,V1.B16,V2.B16],V10.B16; \
+	VST1.P [V8.B16,V9.B16,V10.B16],48(R0)
+#define SHUFFLE8 \
+	VTBL V16.B16,[V0.B16,V1.B16,V2.B16,V3.B16],V8.B16; \
+	VTBL V17.B16,[V0.B16,V1.B16,V2.B16,V3.B16],V9.B16; \
+	VTBL V18.B16,[V0.B16,V1.B16,V2.B16,V3.B16],V10.B16; \
+	VTBL V19.B16,[V0.B16,V1.B16,V2.B16,V3.B16],V11.B16; \
+	VST1.P [V8.B16,V9.B16,V10.B16,V11.B16],64(R0)
+
+TEXT ·rightNEON(SB),NOSPLIT,$0-40
+	MOVD dst+0(FP),R0
+	MOVD src+8(FP),R1
+	MOVD blocks+16(FP),R2
+	MOVD stride+24(FP),R3
+	MOVD cols+32(FP),R4
+	CMP $4,R4
+	BEQ pack4
+	CMP $8,R4
+	BEQ eight
+	CMP $5,R4
+	BEQ five
+	CMP $6,R4
+	BEQ six
+	CMP $7,R4
+	BEQ seven
+	CMP $2,R4
+	BEQ pack2
+	VMOVI $0,V3.B8
+pack3:
+	VLD3.P 24(R1),[V0.B8,V1.B8,V2.B8]
+	VST1.P [V0.B8,V1.B8,V2.B8,V3.B8],32(R0)
+	SUBS $1,R2
+	BNE pack3
+	RET
+pack2:
+	VLD2.P 16(R1),[V0.B8,V1.B8]
+	VST1.P [V0.B8,V1.B8],16(R0)
+	SUBS $1,R2
+	BNE pack2
+	RET
+pack4:
+	VLD4.P 32(R1),[V0.B8,V1.B8,V2.B8,V3.B8]
+	VST1.P [V0.B8,V1.B8,V2.B8,V3.B8],32(R0)
+	SUBS $1,R2
+	BNE pack4
+	RET
+five:
+	MOVD $·mask5<>(SB),R5
+	VLD1 (R5),[V16.B16,V17.B16,V18.B16]
+pack5:
+	VLD1.P 32(R1),[V0.B16,V1.B16]
+	VLD1.P 8(R1),[V2.B8]
+	SHUFFLE6
+	SUBS $1,R2
+	BNE pack5
+	RET
+six:
+	MOVD $·mask6<>(SB),R5
+	VLD1 (R5),[V16.B16,V17.B16,V18.B16]
+pack6:
+	VLD1.P 48(R1),[V0.B16,V1.B16,V2.B16]
+	SHUFFLE6
+	SUBS $1,R2
+	BNE pack6
+	RET
+seven:
+	MOVD $·mask7<>(SB),R5
+	VLD1 (R5),[V16.B16,V17.B16,V18.B16,V19.B16]
+pack7:
+	VLD1.P 48(R1),[V0.B16,V1.B16,V2.B16]
+	VLD1.P 8(R1),[V3.B8]
+	SHUFFLE8
+	SUBS $1,R2
+	BNE pack7
+	RET
+eight:
+	MOVD $·mask8<>(SB),R5
+	VLD1 (R5),[V16.B16,V17.B16,V18.B16,V19.B16]
+	CMP $8,R3
+	BNE strided
+pack8:
+	VLD1.P 64(R1),[V0.B16,V1.B16,V2.B16,V3.B16]
+	SHUFFLE8
+	SUBS $1,R2
+	BNE pack8
+	RET
+strided:
+	VLD1.P (R1)(R3),V0.D[0]
+	VLD1.P (R1)(R3),V0.D[1]
+	VLD1.P (R1)(R3),V1.D[0]
+	VLD1.P (R1)(R3),V1.D[1]
+	VLD1.P (R1)(R3),V2.D[0]
+	VLD1.P (R1)(R3),V2.D[1]
+	VLD1.P (R1)(R3),V3.D[0]
+	VLD1.P (R1)(R3),V3.D[1]
+	SHUFFLE8
+	SUBS $1,R2
+	BNE strided
+	RET

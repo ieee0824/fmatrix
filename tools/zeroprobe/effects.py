@@ -5,8 +5,8 @@ from statistics import median
 from fractions import Fraction
 from functools import cache
 
-from analyze import BASE, FOCUS, fmt, run
-from build_probe import ROOT, require
+from analyze import BASE, FOCUS, SETUP_FAMILIES, fmt, run
+from build_probe import ROOT, event0, require, INTEGRATED, RECIPE_FAMILIES
 from row_compact import read
 from row_order import output
 
@@ -35,7 +35,115 @@ def pascal_groups():
 CENSUS_BANDS = ("paint","strips","wide","cross","toggle-small","toggle-wide")
 
 
+def recipe_prefix(family):
+    if family=="emit":
+        return "emit-"
+    if family=="reclaim":
+        return "reclaim-"
+    if family in ("pairs512","compact512"):
+        return "pairs512-"
+    return "sprout-" if family in ("sprout","ribbon","thread","unfold") else "arbor-"
+
+
+@cache
+def onecol_groups(family):
+    return {r["case"]:(r["band"],int(r["m"])) for r in read(ROOT/"results/row-order"/family/"cases.csv")}
+
+
 def bands(family, case, m):
+    if family in ("onecol","guardcol"):
+        panel = onecol_groups(family).get(case)
+        require(panel is not None and (not m or m==panel[1]),"single-column panel")
+        return panel[0]
+    if family=="bipolar":
+        from trit_bipolar import KINDS, SIZES
+        parts = case.split("-")
+        require(len(parts)==3 and parts[0]=="bipolar" and parts[1] in ("sign",*KINDS),"sign input")
+        targets = (509,4093) if parts[1]=="sign" else SIZES
+        require(any(str(n)==parts[2] and (not m or m==n) for n in targets),"sign input size")
+        return parts[1]
+    if family in ("gray","narrow"):
+        return bands("book" if case.startswith("book-") else "hold",case,m)
+    if family=="hold":
+        require(case.startswith("hold-"),"hold prefix")
+        parts = case.split("-")[1:]
+        if parts[0] in ("fac","pix") and len(parts)==2 and parts[1] in ("0","1"):
+            require(not m or m==500,"multiple length")
+            return "multiple"
+        if len(parts)==3 and parts[1] in ("0","1"):
+            if parts[0]=="spoken" and parts[2] in ("0","1","2","3","4"):
+                require(not m or m==3119,"spoken length")
+                return "spoken"
+            if parts[0]=="letters" and parts[2] in ("0","1"):
+                require(not m or m==2952,"letters length")
+                return "letters"
+        if len(parts)==2 and parts[0] in ("width42","width43","latent","copies"):
+            require(parts[1] in ("257","1021","4096") and (not m or int(parts[1])==m),"synthetic length")
+            return "width" if parts[0].startswith("width") else parts[0]
+        raise ValueError("unknown signed validation panel")
+    if family=="book":
+        require(case.startswith("book-"),"book prefix")
+        return bands("trit","trit-"+case[5:],m)
+    if family=="splice":
+        require(case.startswith("splice-"),"splice prefix")
+        return bands("trit","trit-"+case[7:],m)
+    if family=="trit":
+        if case.startswith("trit-corpus-"):
+            return "difference"
+        for label in ("light","middle","uniform","sign","group","echo"):
+            if case in ("trit-"+label+"-509","trit-"+label+"-4093") and (not m or case.endswith("-"+str(m))):
+                return label
+        raise ValueError("unknown ternary input")
+    if family=="transfer":
+        for key,label in (("fac","multiple"),("pix","multiple"),("isolet","spoken"),("letters","letters"),
+                          ("width","width"),("mixed","mixed")):
+            if case.startswith("transfer-"+key+"-"):
+                return label
+        raise ValueError("unknown transfer input")
+    if family=="position":
+        for label in ("original","near","far"):
+            if case.startswith("position-"+label+"-"):
+                return label
+        raise ValueError("unknown physical row order")
+    if family=="gate":
+        for label in ("flat","ramp","four","five"):
+            if case.startswith("gate-"+label+"-"):
+                return label
+        raise ValueError("unknown gate partition")
+    if family in RECIPE_FAMILIES:
+        prefix = recipe_prefix(family)
+        if not case.startswith(prefix):
+            raise ValueError("missing "+prefix+" prefix")
+        for name in ("few","cloud","iid"):
+            if case.startswith(prefix+"held-"+name+"-"):
+                return name
+        return bands("alternating",case[len(prefix):],m)
+    if family in ("turns","overlap","shifts"):
+        for name in ("dots","holes","mixed","reverse"):
+            if case.startswith("turns-"+name+"-"):
+                return name
+        return bands("alternating",case,m)
+    if family=="alternating":
+        for group in ("piece8","piece4","piece2","piece1"):
+            if case.startswith("alternating-"+group+"-"):
+                return group
+        if case.startswith(("corpus-","a32-columns-")):
+            return bands("a32",case,m)
+        raise ValueError("unknown alternating case")
+    if family in ("octets",*INTEGRATED):
+        if case.startswith("octets-four-"):
+            return "four"
+        if case.startswith("octets-random-"):
+            return "random"
+        if case.startswith(("corpus-","a32-columns-")):
+            return bands("a32",case,m)
+        raise ValueError("unknown octets case")
+    if family=="a32":
+        if case.startswith("a32-columns-"):
+            return "columns"
+        if case.startswith("a32-coverage-"):
+            return "coverage"
+        return bands("hot",case,m)
     if family=="hot":
         if case.startswith("corpus-"):
             return "public"
@@ -198,15 +306,24 @@ def compare(family, times, pairs, count):
                 continue
             x,y = times[case,a],times[case,b]
             m = int(x["m"])
-            space = lambda r:int(r["left_B"])+int(r["work_B"])
+            # First-use plans receive the same raw input. Count that once
+            # plus everything allocated while preparing the plan, including
+            # copies, padding and temporary arrays, plus the right table.
+            def space(r):
+                left = m*128+int(r["arena_B"]) if family in INTEGRATED else int(r["left_B"])
+                return left+int(r["work_B"])
             ax,ay = nums(x,"miss",count),nums(y,"miss",count)
             # Evaluate the strict 95% criterion using raw event medians.
             # Ratios are display fields only, not used for classification.
             reduced = all(20*u<19*v for u,v in zip(miss_counts(x,count),miss_counts(y,count)))
-            if family in ("duo","tags","paths","hot"):
+            if event0(family)=="dep":
                 less_dep = all(20*u<19*v for u,v in zip(miss_counts(x,count,"dep"),miss_counts(y,count,"dep")))
-            setup = [v/u if u else None for u,v in zip(nums(x,"setup_us",count),nums(y,"setup_us",count))]
-            saved = [v-u for u,v in zip(nums(x,"setup_us",count),nums(y,"setup_us",count))]
+            if family in INTEGRATED:
+                # The timed product already includes the plan construction.
+                setup = saved = [None]*count
+            else:
+                setup = [v/u if u else None for u,v in zip(nums(x,"setup_us",count),nums(y,"setup_us",count))]
+                saved = [v-u for u,v in zip(nums(x,"setup_us",count),nums(y,"setup_us",count))]
             paid = [p["first_win"+str(i)] for i in range(1,count+1)]
             rows.append(dict(case=case,band=bands(family,case,m),m=m,method=a,reference=b,
                              stored_and_work_B=space(x),reference_B=space(y),
@@ -215,7 +332,7 @@ def compare(family, times, pairs, count):
                              faster_less_miss=int(reduced and p["result"]=="faster"),
                              **values("setup_ratio",setup),**values("saved_us",saved),
                              first_win_all=max(map(int,paid)) if p["result"]=="faster" and all(paid) else ""))
-            if family in ("duo","tags","paths","hot"):
+            if event0(family)=="dep":
                 rows[-1].update(**values("dep",nums(x,"dep",count)),
                                 **values("ref_dep",nums(y,"dep",count)),less_dep=int(less_dep),
                                 faster_less_dep=int(less_dep and p["result"]=="faster"))
@@ -233,6 +350,10 @@ def compare(family, times, pairs, count):
                 part = [r for r in sample if r["case"] in paired]
                 if part:
                     samples[key+"-eight"] = part
+        if family in RECIPE_FAMILIES and family not in ("gate","position","transfer"):
+            for name in ("uci","mnist"):
+                samples[name] = [r for r in samples["public"] if r["case"].startswith(recipe_prefix(family)+"corpus-"+name+"-")]
+                require(len(samples[name])==7,"arbor public group")
         for key,sample in samples.items():
             results = Counter(r["result"] for r in sample)
             def mid(name):
@@ -249,7 +370,7 @@ def compare(family, times, pairs, count):
                                **values("setup_ratio",mid("setup_ratio")),
                                **values("saved_us",mid("saved_us")),
                                paid_all=sum(r["first_win_all"]!="" for r in sample)))
-            if family in ("duo","tags","paths","hot"):
+            if event0(family)=="dep":
                 groups[-1].update(less_dep=sum(r["less_dep"] for r in sample),
                                   faster_less_dep=sum(r["faster_less_dep"] for r in sample))
     return {"effects":records,"bands":groups}
@@ -306,6 +427,33 @@ def setup_bands(rows,count,family="stage23"):
             buckets = ("public","wide","other","trap","reverse")
         if family in ("suffixes","peel"):
             buckets = ("public","trap","reverse","local","plane")
+        if family=="position":
+            buckets = ("original","near","far")
+        elif family=="gate":
+            buckets = ("flat","ramp","four","five")
+        elif family=="transfer":
+            buckets = ("multiple","spoken","letters","width","mixed")
+        elif family=="bipolar":
+            buckets = ("sign","independent","eight","changes")
+        elif family=="guardcol":
+            buckets = ("source","stress")
+        elif family in ("gray","narrow","onecol"):
+            buckets = ("difference","light","middle","uniform","sign","group","echo",
+                       "multiple","spoken","letters","width","latent","copies")
+        elif family=="hold":
+            buckets = ("multiple","spoken","letters","width","latent","copies")
+        elif family in ("trit","splice","book"):
+            buckets = ("difference","light","middle","uniform","sign","group","echo")
+        elif family in RECIPE_FAMILIES:
+            buckets = ("public","columns","piece8","piece4","piece2","piece1","few","cloud","iid")
+        if family in ("turns","overlap","shifts"):
+            buckets = ("public","columns","piece8","piece4","piece2","piece1","dots","holes","mixed","reverse")
+        if family=="alternating":
+            buckets = ("public","columns","piece8","piece4","piece2","piece1")
+        if family=="octets":
+            buckets = ("public","columns","four","random")
+        if family=="a32":
+            buckets = ("public","columns","edge","interior","coverage")
         if family=="hot":
             buckets = ("public","edge","interior")
         if family=="paths":
@@ -341,15 +489,99 @@ def setup_bands(rows,count,family="stage23"):
 
 def main(family, check):
     folder = BASE/family
-    run(family,True)
+    cases,runs = run(family,True)
     times = by_name(read(folder/"timings.csv"),("case","method"))
     pairs = by_name(read(folder/"paired.csv"),("case","method","reference"))
     count = len(read(folder/"clock.csv"))
     result = compare(family,times,pairs,count)
     if family=="boundary":
         result.update(boundary(times,pairs,count))
-    if family in ("stage23","census","pairtrap","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot"):
+    if family in SETUP_FAMILIES:
         result["setup_bands"] = setup_bands(read(folder/"setup_pairs.csv"),count,family)
+    if family=="shifts":
+        from reuse import SHIFTS_TOTALS, report
+        result.update(report(cases,runs,SHIFTS_TOTALS,bands))
+    if family=="overlap":
+        from reuse import OVERLAP_TOTALS, report
+        result.update(report(cases,runs,OVERLAP_TOTALS,bands))
+    if family=="guardcol":
+        from reuse import GUARDCOL_TOTALS, report
+        result.update(report(cases,runs,GUARDCOL_TOTALS,bands,free=("guard/dense","sample/dense","pick/dense")))
+    if family=="onecol":
+        from reuse import ONECOL_TOTALS, report
+        result.update(report(cases,runs,ONECOL_TOTALS,bands))
+    if family=="bipolar":
+        from reuse import BIPOLAR_TOTALS, report
+        result.update(report(cases,runs,BIPOLAR_TOTALS,bands))
+    if family=="narrow":
+        from reuse import NARROW_TOTALS, report
+        result.update(report(cases,runs,NARROW_TOTALS,bands))
+    if family=="gray":
+        from reuse import GRAY_TOTALS, report
+        result.update(report(cases,runs,GRAY_TOTALS,bands))
+    if family in ("book","hold"):
+        from reuse import BOOK_TOTALS, report
+        result.update(report(cases,runs,BOOK_TOTALS,bands))
+    if family=="splice":
+        from reuse import SPLICE_TOTALS, report
+        result.update(report(cases,runs,SPLICE_TOTALS,bands))
+    if family=="trit":
+        from reuse import TRIT_TOTALS, report
+        result.update(report(cases,runs,TRIT_TOTALS,bands))
+    if family=="transfer":
+        from reuse import TRANSFER_TOTALS, report
+        result.update(report(cases,runs,TRANSFER_TOTALS,bands))
+    if family=="emit":
+        from reuse import EMIT_TOTALS, report
+        result.update(report(cases,runs,EMIT_TOTALS,bands))
+    if family=="unfold":
+        from reuse import UNFOLD_TOTALS, report
+        result.update(report(cases,runs,UNFOLD_TOTALS,bands))
+    if family=="reclaim":
+        from reuse import RECLAIM_TOTALS, report
+        result.update(report(cases,runs,RECLAIM_TOTALS,bands))
+    if family=="compact512":
+        from reuse import COMPACT512_TOTALS, report
+        result.update(report(cases,runs,COMPACT512_TOTALS,bands))
+    if family=="position":
+        from reuse import POSITION_TOTALS, report
+        result.update(report(cases,runs,POSITION_TOTALS,bands))
+    if family=="gate":
+        from reuse import GATE_TOTALS, report
+        result.update(report(cases,runs,GATE_TOTALS,bands))
+    if family=="pairs512":
+        from reuse import PAIRS512_TOTALS, report
+        result.update(report(cases,runs,PAIRS512_TOTALS,bands))
+    if family=="thread":
+        from reuse import THREAD_TOTALS, report
+        result.update(report(cases,runs,THREAD_TOTALS,bands))
+    if family=="ribbon":
+        from reuse import RIBBON_TOTALS, report
+        result.update(report(cases,runs,RIBBON_TOTALS,bands))
+    if family=="sprout":
+        from reuse import SPROUT_TOTALS, report
+        result.update(report(cases,runs,SPROUT_TOTALS,bands))
+    if family=="quads":
+        from reuse import QUADS_TOTALS, report
+        result.update(report(cases,runs,QUADS_TOTALS,bands))
+    if family=="tiles":
+        from reuse import TILES_TOTALS, report
+        result.update(report(cases,runs,TILES_TOTALS,bands))
+    if family=="bias":
+        from reuse import BIAS_TOTALS, report
+        result.update(report(cases,runs,BIAS_TOTALS,bands))
+    if family=="arbor":
+        from reuse import ARBOR_TOTALS, report
+        result.update(report(cases,runs,ARBOR_TOTALS,bands))
+    if family=="turns":
+        from reuse import TURNS_TOTALS, report
+        result.update(report(cases,runs,TURNS_TOTALS,bands))
+    if family=="alternating":
+        from reuse import ALTERNATING_TOTALS, report
+        result.update(report(cases,runs,ALTERNATING_TOTALS,bands))
+    if family=="octets":
+        from reuse import OCTET_TOTALS, report
+        result.update(report(cases,runs,OCTET_TOTALS,bands,free=OCTET_TOTALS[:2]))
     for name,rows in result.items():
         output(folder/(name+".csv"),rows,check)
         print(family,name,len(rows))
@@ -357,7 +589,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)

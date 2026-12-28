@@ -7,6 +7,7 @@ package main
 import (
 	"unsafe"
 
+	"fmatrix/internal/arbor"
 	"fmatrix/internal/method4"
 )
 
@@ -29,9 +30,9 @@ func region[T any](base uintptr, n int) []T {
 var current method4.Plan
 
 // Include one copy in dense setup for k divisible by 16, as in
-// tools/armprobe/guest. IDs 16 through 20 and 22 through 32 have no dense control.
+// tools/armprobe/guest. IDs 16 through 20 and 22 through 34 have no dense control.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
-	if (s < 16 || s == 21) && id == 0 && k%16 == 0 {
+	if (s < 16 || s == 21 || (s >= 35 && s <= 59) || (s >= 61 && s <= 63)) && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
 	}
 	switch s {
@@ -99,8 +100,95 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PrepareTags(id, a, m, k)
 	case 32:
 		return method4.PreparePaths(id, a, m, k)
-	default:
+	case 33:
 		return method4.PrepareHot(id, a, m, k)
+	case 34:
+		return method4.PrepareA32(id, a, m, k)
+	case 35:
+		return method4.PrepareOctets(id, a, m, k)
+	case 36:
+		return method4.PrepareAlternating(id, a, m, k)
+	case 37:
+		return method4.PrepareOpening(id, a, m, k)
+	case 38:
+		return method4.PrepareTurns(id, a, m, k)
+	case 39:
+		return method4.PrepareBraid(id, a, m, k)
+	case 40:
+		// With k=128 both A and B already end on 32-byte boundaries.
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		return method4.PrepareArbor(id, a, m, k, region[byte](uintptr(address+offset), arbor.Size*arbor.Choices))
+	case 41:
+		return method4.PrepareOverlap(id, a, m, k)
+	case 42:
+		return method4.PrepareShifts(id, a, m, k)
+	case 43:
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		return method4.PrepareBias(id, a, m, k, region[byte](uintptr(address+offset), arbor.Size*arbor.Choices))
+	case 44:
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		return method4.PrepareTiles(id, a, m, k, region[byte](uintptr(address+offset), arbor.Size*arbor.Choices))
+	case 45:
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		return method4.PrepareQuads(id, a, m, k, region[byte](uintptr(address+offset), arbor.Size*arbor.Choices))
+	case 46:
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		return method4.PrepareSprout(id, a, m, k, region[byte](uintptr(address+offset), arbor.Size*arbor.Choices))
+	case 47:
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		return method4.PrepareRibbon(id, a, m, k, region[byte](uintptr(address+offset), arbor.Size*arbor.Choices))
+	case 48:
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		return method4.PrepareThread(id, a, m, k, region[byte](uintptr(address+offset), arbor.Size*arbor.Choices))
+	case 49:
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		return method4.PreparePairs512(id, a, m, k, region[byte](uintptr(address+offset), arbor.Size*arbor.Choices))
+	case 50:
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		return method4.PrepareGate(id, a, m, k, region[byte](uintptr(address+offset), arbor.Size*arbor.Choices))
+	case 51:
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		return method4.PreparePosition(id, a, m, k, region[byte](uintptr(address+offset), arbor.Size*arbor.Choices))
+	case 52:
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		return method4.PrepareCompact512(id, a, m, k, region[byte](uintptr(address+offset), arbor.Size*arbor.Choices))
+	case 53:
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		return method4.PrepareReclaim(id, a, m, k, region[byte](uintptr(address+offset), arbor.Size*arbor.Choices))
+	case 54:
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		return method4.PrepareUnfold(id, a, m, k, region[byte](uintptr(address+offset), arbor.Size*arbor.Choices))
+	case 55, 56:
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		size := int(*(*uint32)(unsafe.Pointer(uintptr(address + 48))))
+		packet := region[byte](uintptr(address+offset), size)
+		if s == 55 {
+			return method4.PrepareEmit(id, a, m, k, packet)
+		}
+		return method4.PrepareTransfer(id, a, m, k, packet)
+	case 64:
+		return method4.PrepareOnecol(id, a, m, k)
+	case 65:
+		return method4.PrepareGuardcol(id, a, m, k)
+	case 57:
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		return method4.PrepareTrit(id, a, m, k, region[byte](uintptr(address+offset), 64+18*m))
+	case 58:
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		return method4.PrepareSplice(id, a, m, k, region[byte](uintptr(address+offset), 80+36*m))
+	default:
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		size := int(*(*uint32)(unsafe.Pointer(uintptr(address + 48))))
+		if s == 63 {
+			return method4.PrepareBipolar(id, a, m, k, region[byte](uintptr(address+offset), size))
+		}
+		if s == 62 {
+			return method4.PrepareNarrow(id, a, m, k, region[byte](uintptr(address+offset), size))
+		}
+		if s == 61 {
+			return method4.PrepareGray(id, a, m, k, region[byte](uintptr(address+offset), size))
+		}
+		return method4.PrepareBook(id, a, m, k, region[byte](uintptr(address+offset), size))
 	}
 }
 
@@ -148,13 +236,60 @@ func dispatch() {
 		code == 30 && (k != 128 || id < 0 || id >= len(method4.DuoNames)) ||
 		code == 31 && (k != 128 || id < 0 || id >= len(method4.TagsNames)) ||
 		code == 32 && (k != 128 || id < 0 || id >= len(method4.PathsNames)) ||
-		code == 33 && (k != 128 || id < 0 || id >= len(method4.HotNames)) || code < 1 || code > 33 {
+		code == 33 && (k != 128 || id < 0 || id >= len(method4.HotNames)) ||
+		code == 34 && (k != 128 || id < 0 || id >= len(method4.A32Names)) ||
+		code == 35 && (k != 128 || id < 0 || id >= len(method4.OctetsNames)) ||
+		code == 36 && (k != 128 || id < 0 || id >= len(method4.AlternatingNames)) ||
+		code == 37 && (k != 128 || id < 0 || id >= len(method4.OpeningNames)) ||
+		code == 38 && (k != 128 || id < 0 || id >= len(method4.TurnsNames)) ||
+		code == 39 && (k != 128 || id < 0 || id >= len(method4.BraidNames)) ||
+		code == 40 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.ArborNames)) ||
+		code == 41 && (k != 128 || id < 0 || id >= len(method4.OverlapNames)) ||
+		code == 42 && (k != 128 || id < 0 || id >= len(method4.ShiftsNames)) ||
+		code == 43 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.BiasNames)) ||
+		code == 44 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.TilesNames)) ||
+		code == 45 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.QuadsNames)) ||
+		code == 46 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.SproutNames)) ||
+		code == 47 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.RibbonNames)) ||
+		code == 48 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.ThreadNames)) ||
+		code == 49 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.Pairs512Names)) ||
+		code == 50 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.GateNames)) ||
+		code == 51 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.PositionNames)) ||
+		code == 52 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.Compact512Names)) ||
+		code == 53 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.ReclaimNames)) ||
+		code == 54 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.UnfoldNames)) ||
+		code == 55 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.EmitNames)) ||
+		code == 56 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.TransferNames)) ||
+		code == 57 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.TritNames)) ||
+		code == 58 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.SpliceNames)) ||
+		code == 59 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.BookNames)) ||
+		code == 61 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.GrayNames)) ||
+		code == 62 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.NarrowNames)) ||
+		code == 63 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.BipolarNames)) ||
+		code == 64 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.OnecolNames)) ||
+		code == 65 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.GuardcolNames)) ||
+		code < 1 || code == 60 || code > 65 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)
 	expected := rhs + uintptr((4*k+31)&^31)
 	if expected+uintptr(16*m) > dest || 16*m+4 > temp-dest {
 		return
+	}
+	if (code == 40 || code == 43 || code == 44 || code == 45 || code == 46 || code == 47 || code == 48 || code == 49 || code == 50 || code == 51 || code == 52 || code == 53 || code == 54 || code == 55 || code == 56) && expected+uintptr((16*m+31)&^31)+arbor.Size*arbor.Choices > dest {
+		return
+	}
+	if code >= 55 {
+		// A compact list of schedules can exceed the older per-row reserve.
+		// Check the whole frame before prepare forms the variable-size slice.
+		off := expected + uintptr((16*m+31)&^31) - address
+		n := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 48))))
+		size := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 4))))
+		if code == 57 && n != uintptr(64+18*m) || code == 58 && n != uintptr(80+36*m) ||
+			(code == 64 || code == 65) && n != 0 || (code == 59 || code >= 61 && code <= 63) && (n < 320 || n > 1<<20) || code < 57 && n < 1104 ||
+			n > frameBytes || size > frameBytes-20 || off+((n+31)&^31) != size {
+			return
+		}
 	}
 	if box[0] == 1 {
 		*cursor = arena
@@ -203,6 +338,22 @@ func dispatch() {
 			return
 		}
 	case 3:
+		if code == 37 || code == 39 {
+			// First product from a raw matrix. Each plan lives only until
+			// the next rewind. Phase 4 checks dst and guards without using
+			// the old plan referenced by current.
+			raw := region[int8](address+64, m*k)
+			for range reps {
+				*cursor = arena
+				p, err := prepare(code, id, raw, m, k)
+				if err != nil || p == nil || *cursor != arena+box[9] || p.Mul4(vals, b, w) != nil || *cursor != arena+box[9] {
+					box[6] = 6
+					return
+				}
+			}
+			box[6] = 0
+			return
+		}
 		for range reps {
 			if current.Mul4(vals, b, w) != nil {
 				box[6] = 6

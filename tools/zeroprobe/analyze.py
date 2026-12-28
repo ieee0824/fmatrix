@@ -8,11 +8,141 @@ import json
 from math import ceil, floor, sqrt
 from statistics import median
 
-from build_probe import event0, inventory, require, NAMES, suite_for
+from build_probe import INTEGRATED, event0, inventory, require, NAMES, suite_for
 from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
+SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol")
+
 FOCUS = {
+    "guardcol": ("one/dense raw/dense fewopt/dense pick/dense sample/dense guard/dense guard/pick "
+                 "guard/census census/pick sample/pick guard/sample guard/one guard/raw guard/fewopt sample/one"),
+    "onecol": ("raw/dense one/dense few/dense fewopt/dense pick/dense sample/dense "
+               "fewopt/few fewopt/one pick/one sample/one pick/fewopt sample/pick "
+               "pick/raw raw/padraw one/padfive pick/padraw pick/padfive "
+               "batchraw/raw batchfive/one batchraw/pick batchfive/pick"),
+    "bipolar": ("signs42/signs44 signs672/signs674 signs672/signs42 signs674/signs44 "
+                "signs42/walk2 signs44/walk4 signs672/walk2 signs674/walk4 "
+                "signs42/mask2 signs44/mask4 signs672/mask2 signs674/mask4 "
+                "signs42/five2 signs44/five4 signs672/five2 signs674/five4 "
+                "signs42/tile2 signs44/tile4 signs672/tile2 signs674/tile4 "
+                "signs42/byte2 signs44/byte4 signs672/byte2 signs674/byte4 "
+                "signs42/ref2 signs44/ref4 signs672/ref2 signs674/ref4 "
+                "signs42/raw signs44/raw signs672/raw signs674/raw "
+                "signs42/dense signs44/dense signs672/dense signs674/dense "
+                "walk4/five4 walk2/five2 tile2/byte2 tile4/byte4"),
+    "narrow": ("byte2/tile2 byte4/tile4 bytedual2/tdual2 bytedual4/tdual4 "
+               "byte2/byte4 bytedual2/bytedual4 bytedual2/byte2 bytedual4/byte4 "
+               "byte2/skip2 byte4/skip4 byte2/walk2 byte4/walk4 byte2/raw byte4/raw "
+               "escape/raw escaperef/raw escaperef/escape escaperef/ref2 escaperef/ref4 "
+               "escape/skip2 escaperef/skip2 escape/skip4 escaperef/skip4 "
+               "escaperef/mix2 escaperef/mix4 escaperef/byte2 escaperef/byte4 "
+               "five2/five4 five2/walk2 five4/walk4 five2/delta2 five4/delta4 "
+               "five2/tri2 five4/tri4 five2/byte2 five4/byte4 "
+               "five2/tile2 five4/tile4 five2/escaperef five4/escaperef "
+               "five2/raw five4/raw byte4/dense byte4/csr escaperef/dense escaperef/csr five4/dense five4/csr "
+               "walk2/walk4 skip2/skip4 tile2/ref2 tile4/ref4 tile2/raw tile4/raw"),
+    "gray": ("mask2/mask4 skip2/mask2 skip4/mask4 skip2/skip4 walk2/mask2 walk4/mask4 "
+             "walk2/walk4 walk20/walk4 delta2/tri2 delta4/tri4 delta2/mask2 delta4/mask4 "
+             "tri2/mask2 tri4/mask4 walk2/delta2 walk4/delta4 delta2/delta4 tri2/tri4 "
+             "mask2/raw mask4/raw mask2/tile2 mask4/tile4 mask4/csr mask4/dense "
+             "skip2/raw skip4/raw skip2/tile2 skip4/tile4 skip4/csr skip4/dense "
+             "walk2/raw walk4/raw walk2/tile2 walk4/tile4 walk4/csr walk4/dense "
+             "delta2/raw delta4/raw delta2/tile2 delta4/tile4 delta4/csr delta4/dense "
+             "tri2/raw tri4/raw tri2/tile2 tri4/tile4 tri4/csr tri4/dense "
+             "walk20/tile4 walk20/raw skip4/walk4 skip2/walk2 tile4/ref4 tile4/mix4"),
+    "book": ("plain2/split plain4/plain2 pdual2/half pdual4/pdual2 pdual4/plain2 "
+             "lut2/split lut4/lut2 lut4dual/lut2 lut2/plain2 lut4/plain4 lut4dual/pdual4 "
+             "plain2/half plain4/half pdual4/half lut2/half lut4/half lut4dual/half "
+             "plain2/ref2 plain4/ref4 pdual4/ref4 lut2/ref2 lut4/ref4 lut4dual/ref4 "
+             "plain2/mix2 plain4/mix4 lut2/mix2 lut4/mix4 tile2/plain2 tile4/plain4 "
+             "tdual2/pdual2 tdual4/pdual4 plain2/csr plain4/csr lut2/csr lut4/csr "
+             "plain2/dense plain4/dense lut2/dense lut4/dense plain2/raw lut2/raw"),
+    "splice": ("path2/step2 path4/step4 join2/path2 join4/path4 fold2/join2 fold4/join4 "
+               "fwd2/join2 fwd4/join4 turn2/fwd2 turn4/fwd4 flat2/fwd2 flat4/fwd4 "
+               "mix2/turn2 mix4/turn4 flat2/fold2 flat4/fold4 mix2/flat2 mix4/flat4 "
+               "mix2/fold2 mix4/fold4 mix2/path2 mix4/path4 mix2/unique mix4/unique "
+               "mix4/mix2 mix2/csr mix4/csr mix2/dense mix4/dense unique/straight"),
+    "trit": ("raw/dense raw/csr half/raw split/raw half/split wide/half ref-zero/half "
+             "prev/ref-zero ref2/ref-zero ref2/prev ref4/ref2 straight/half unique/straight "
+             "step2/straight step4/step2 path2/step2 path4/step4 path2/unique path4/unique "
+             "path2/ref2 path4/ref4 path4/path2 unique/half path2/half path4/half "
+             "path2/dense path4/dense ref2/csr ref4/csr unique/csr"),
+    "transfer": ("bridge/sized expand/bridge bank/expand bank/bridge round/round8 pad/pad7 "
+                 "round/bank pad/bridge fast-half/bridge fast-top/fast-half global/fast-half "
+                 "fixed-a/single-a drop-a/fixed-a advance-a/drop-a drop-c/drop-a advance-c/advance-a "
+                 "advance-c/drop-c advance-c/global advance-a/global advance-a/fast-top advance-a/bank "
+                 "advance-a/bridge advance-a/index advance-a/word4 advance-a/dense fast-half/index fast-half/word4"),
+    "emit": ("single-a/top4 single-c/single-a fixed-a/single-a fixed-c/single-c fixed-c/fixed-a "
+             "drop-a/fixed-a drop-c/fixed-c drop-c/drop-a advance-a/drop-a advance-c/drop-c "
+             "advance-c/advance-a drop-a/single-a drop-c/single-c global/half global/fast-half "
+             "drop-c/global advance-c/global drop-a/global drop-a/fast-top drop-c/fast-half "
+             "drop-a/pack-reuse drop-a/expand drop-a/bridge drop-a/sized drop-a/index drop-a/word4"),
+    "unfold": ("free/expand one/free bank/free bank/one bank/reed bank/bridge bank/sized "
+               "price/free round8/price round/round8 round/free round/expand "
+               "pad3/reed pad7/pad3 pad/pad7 pad/reed pad/round pad/bridge "
+               "bank/index bank/word4 bank/word-rot bank/choose pad/sized pad/word4"),
+    "reclaim": ("reuse4/four reuse3/old3 top3/oldtop top4/old4top old3/four "
+                "reuse3/reuse4 old4top/four top4/reuse4 oldtop/old4top top3/top4 "
+                "pack-old/four pack-reuse/reuse4 pack-reuse/pack-old pack-reuse/bridge "
+                "pack-reuse/sized pack-reuse/index pack-reuse/word4 pack-reuse/fast-half "
+                "top4/fast-top top3/triple reuse4/half pack-reuse/dense"),
+    "compact512": ("fast-serial/serial fast-half/half fast-top/batch fast-top/top fast-ahead/ahead "
+                   "fast-ahead/fast-serial fast-half/fast-serial fast-half/fast-ahead fast-top/fast-half "
+                   "fast-half/bridge fast-serial/bridge fast-top/bridge fast-half/sized fast-serial/sized fast-top/sized "
+                   "fast-half/choose fast-half/index fast-half/word4 fast-half/word-rot fast-half/dense"),
+    "position": ("ahead/serial half/serial half/ahead rotate4/four rotate-old3/oldtop rotate3/top top/oldtop "
+                 "top/half join8/top half/bridge ahead/bridge half/sized half/word4 half/dense"),
+    "gate": ("prime/early jump/early pair/early prime/jump mean/early mean/prime tail/early tail/prime "
+             "tail/mean shadow/prime flags/shadow pull/shadow pull/flags flags/early pull/early flags/index "
+             "flags/word4 flags/word-rot flags/dense"),
+    "pairs512": ("four/sized old3/four empty3/old3 triple/empty3 triple/old3 oldtop/old3 top/triple top/oldtop "
+                 "top/four half/serial half/top join8/top save8/top save8/join8 batch/top top/bridge top/sized "
+                 "top/index top/word4 top/word-rot join8/bridge join8/half batch/bridge batch/choose"),
+    "thread": ("clasp/cross reed-go/greedy reed/reed-go reed/greedy thread/greedy bridge/thread bridge/reed "
+               "bridge/greedy gap/bridge protect/thread pair/protect pair/greedy pair/cross clasp/sized "
+               "reed/sized bridge/sized gap/sized pair/sized bridge/choose bridge/index bridge/word4 bridge/word-rot"),
+    "ribbon": ("plain/sized single/plain lines/single repeat/plain together/lines together/repeat "
+               "cross/together expand/cross greedy/cross greedy/sized cross/sized expand/sized "
+               "cross/early cross/index cross/word4 cross/word-rot cross/choose"),
+    "sprout": ("block/jump sized/block twice/block stripe/scalar block/stripe sweep/block scalar/jump "
+               "sized/early sized/index sized/word4 sized/word-rot sized/choose sized/tile-jump sized/dense "
+               "block/early block/choose block/word-rot"),
+    "quads": ("pair/early plain/pair hide/plain hide/early jump/hide prime/jump jump/early prime/early "
+              "jump/index jump/word4 jump/word-rot jump/dense tile-jump/choose tile-jump/jump"),
+    "tiles": ("sample/fixed choose/sample exact/choose choose/scalar paired/choose ahead/paired "
+              "offsets/ahead choose/early choose/index choose/word4 choose/word-rot fixed/index "
+              "fixed/word4 ahead/early ahead/index ahead/word4 ahead/word-rot ahead/dense"),
+    "bias": ("early/control control/center early/center early/index early/word4 early/word-rot early/positive"),
+    "shifts": ("single/aligned batch/aligned local/aligned local/tuned local/single local/batch "
+               "cached/book cached/local local/signed local/stagger local/index local/dense "
+               "bypass/aligned path/tuned single/bypass batch/bypass local/bypass local/path"),
+    "overlap": ("aligned/signed tuned/aligned book/tuned window/order window/signed window/aligned "
+                "window/tuned window/book stagger/window stagger/tuned stagger/book endpoint/stagger "
+                "endpoint/flip stagger/shared stagger/index stagger/word4 stagger/word-rot "
+                "stagger/direct-or-csr stagger/dense"),
+    "arbor": ("tree/signed positive/index center/positive hybrid/tree hybrid/signed hybrid/positive "
+              "hybrid/center narrow/hybrid lengths/hybrid lengths/narrow narrow/positive narrow/center "
+              "narrow/index narrow/shared narrow/word4 narrow/word-rot narrow/direct-or-csr narrow/dense "
+              "center/index center/word4"),
+    "braid": ("fold32/sparse issue32/fold32 carry32/issue32 issue32/stream4 issue32/borrow "
+              "issue32/word4 flat4/stream4 pipe4/flat4 pipe4/stream4 pipe4/borrow pipe65/pipe4 "
+              "pipe64/pipe65 pipe67/pipe65 pipe74/pipe67 pipe67/stream8 pipe67/borrow "
+              "issue32/pipe4 issue32/pipe65"),
+    "turns": ("signed/split order/signed order/shared flip/plain plain/shared flip/shared flip/signed "
+              "signed/shared signed/index signed/word4 signed/word-rot flip/index flip/word4 "
+              "flip/word-rot signed/dense"),
+    "opening": ("word4/dense word4/borrow word4/direct-or-csr stream4/word4 keep4/word4 "
+                "keep4/stream4 stream8/stream4 stream4/borrow keep4/borrow sparse/borrow "
+                "sparse/stream4 sparse/index sparse/direct-or-csr stream8/word8 stream8/word-rot"),
+    "alternating": ("shared/split shared/separate shared/runs shared/single single/index "
+                    "index/direct-or-csr shared/index shared/direct-or-csr shared/word4 "
+                    "shared/word-rot shared/dense"),
+    "octets": ("go4/fast4 word4/go4 word4/fast4 word8/fast8 word-rot/rot8 "
+               "word4/dense word4/direct-or-csr word8/word4 word-rot/word4 word-rot/dense"),
+    "a32": ("sign-one/once sign-all/proof sign-all/price ham-all/once sign-all/ham-all "
+            "sign-all/sign-one clean/price sign-all/direct-or-csr"),
     "hot": ("once/price four/price once/both4 proof/price proof/once four/once "
             "proof/four both4/price once/live once/direct-or-csr once/rot8 once/fast4"),
     "paths": ("one-early/tag-early one-early/zero-early seven-early/one-early safe/select "
@@ -90,6 +220,7 @@ FOCUS = {
              "arm-paint12/direct-or-csr arm-paint16/arm-pick24 arm-paint16/arm-pick16 "
              "arm-paint12/arm-paint16 arm-pick16/arm-pick24"),
 }
+FOCUS["hold"] = FOCUS["book"]
 EXTRA = {"paint":"lut8/pick16 lut8/lut4 paint12/pick16"}
 GATE = 1.05
 
@@ -293,7 +424,7 @@ def checks(family,cases,series,values):
                     ratios.append(fold(paired(values,c["case"],a,b)["speed"]))
         require(len(ratios)==126,"negative controls")
     p95 = percentile95(ratios) if ratios else None
-    if family in ("stage23","census","pairtrap","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot"):
+    if family in SETUP_FAMILIES:
         clock.update(setup_audit(values))
     flags = max(clock["bad"],clock.get("setup_bad",0))
     return dict(clock, control_n=len(ratios),control_p95=fmt(p95),
@@ -317,6 +448,8 @@ def analyze(cases, runs, eligible):
         for label,m in book.items():
             row = dict(base, method=label, left_B=m["left"], work_B=m["work"],
                        reps=m["reps"], insns=m["insns"])
+            if case["family"] in INTEGRATED:
+                row["arena_B"] = m["allocated"]
             for i,v in enumerate(runs,1):
                 per[label,i] = individual(v,name,m,event0(case["family"]))
                 append_series(row,per[label,i],i)
@@ -333,7 +466,7 @@ def analyze(cases, runs, eligible):
                 speeds[code,i].append(metrics["speed"])
                 x,y = per[a,i],per[b,i]
                 paid = ""
-                if (None not in (x["setup_us"],y["setup_us"]) and y["ns"]>x["ns"] and
+                if (case["family"] not in INTEGRATED and None not in (x["setup_us"],y["setup_us"]) and y["ns"]>x["ns"] and
                         metrics["decision"]=="faster"):
                     paid = max(1,1+floor(1000*(x["setup_us"]-y["setup_us"])/(y["ns"]-x["ns"])))
                 append_series(row,dict(metrics,first_win=paid),i)
@@ -379,9 +512,10 @@ def run(family, check):
     report = analyze(cases,runs,eligible)
     for name,rows in zip(("clock","timings","paired","summary"),(clocks,*report)):
         output(folder/(name+".csv"),rows,check)
-    if family in ("stage23","census","pairtrap","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot"):
+    if family in SETUP_FAMILIES:
         output(folder/"setup_pairs.csv",setup_pairs(cases,runs,eligible,family),check)
     require(eligible, "additional pair required, all results withheld")
+    return cases,runs
 
 
 if __name__ == "__main__":

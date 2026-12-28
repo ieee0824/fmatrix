@@ -156,7 +156,7 @@ class Samples:
                     csv.writer(stream, lineterminator="\n").writerows(self.rows())
 
 
-def measure(inputs, methods=METHODS, replay=True, *, experiment="states", roster=METHODS, layout=shape):
+def measure(inputs, methods=METHODS, replay=True, *, experiment="states", roster=METHODS, layout=shape, borrowed=()):
     out, markers = probe.build(experiment=experiment)
     plans = recipes(inputs) if experiment == "states" else None
     exe = out/"readcache"
@@ -175,7 +175,8 @@ def measure(inputs, methods=METHODS, replay=True, *, experiment="states", roster
             with TemporaryDirectory(dir=out) as folder:
                 path = Path(folder)/"memory.trace" if replay else None
                 rows = row_compact_arm.evaluate(out, markers, inputs, rev, names=(label,), layout=layout,
-                                                fixtures=source, variant=variant, lines=path, every_access=replay)
+                                                fixtures=source, variant=variant, lines=path, every_access=replay,
+                                                borrowed=label in borrowed)
                 traces = slices(path, rows) if replay else {}
                 both.append((rows, traces))
         require(both[0] == both[1], "ARM boot order sensitivity: "+label)

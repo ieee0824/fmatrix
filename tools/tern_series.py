@@ -1,0 +1,155 @@
+"""Compare the matched M2 ternary trials, preserving both orderings."""
+import argparse
+import csv
+import gzip
+from collections import Counter, defaultdict
+from statistics import median
+
+from single import collect
+from tern_product import CLOCKS, ROOT, SCHEDULES, audit, elapsed, paired, report, save
+
+
+def contrasts(suite, n, k=None):
+    if suite in ("carry", "carrylong"):
+        pairs = ["alias/auto", "carry/auto", "carry/dense", "auto/dense"]
+        ctrl = "tile8" if n > 1 else ("pinned" if k == 128 else "vec8")
+        pairs += ["carry/" + ctrl, ctrl + "/dense"]
+        if n == 4 or k == 128:
+            alt = "span" if n == 4 else "balanced"
+            pairs += ["carry/" + alt, alt + "/dense", alt + "/" + ctrl]
+        return pairs
+    if suite == "duets":
+        base = ["alias/auto", "auto/body", "auto/dense", "balanced/duo", "balanced/body",
+                "balanced/dense", "duo/dense"]
+        return base + (["balanced/rows", "balanced/pinned", "duo/pinned", "rows/pinned"]
+                       if n == 1 else ["balanced/tile8", "duo/tile8"])
+    if suite == "spans":
+        base = ["alias/auto", "auto/dense", "auto/tile8", "span/auto", "span/dense",
+                "span/tile8", "pair/span", "pair/dense", "pair/tile8", "tile8/dense"]
+        return base + (["span/wide", "pair/wide"] if k == 128 else [])
+    if suite == "edge3":
+        return ["alias/auto", "auto/dense", "direct/auto", "direct/dense", "auto/four", "direct/four"]
+    if suite == "lanes":
+        pairs = ["auto/body", "auto/dense"]
+        if n == 1:
+            pairs += ["lane/body", "dup/lane", "rows/lane", "rows/body", "rows/pinned", "rows/dense"]
+        elif n in (2, 3):
+            pairs += ["auto/four", "auto/tile8"]
+        else:
+            pairs += ["wide/body", "wide/tile8", "wide/dense"]
+        return pairs
+    if suite == "tails":
+        return ["auto/dense", "direct/auto", "direct/dense"]
+    if suite == "streaming":
+        return (["auto/dense", "auto/vec8"] if n == 1 else
+                ["auto/dense", "auto/tile4", "auto/tile8"])
+    if suite == "repeat":
+        pairs = ["auto/dense", "auto/blas", "auto/vec2"]
+        return pairs + (["auto/vec8"] if n == 1 else ["auto/tile8"])
+    raise ValueError("suite")
+
+
+def classify(covered, values):
+    if not covered:
+        return "insufficient"
+    if min(values) > 1.05:
+        return "faster"
+    if max(values) < 1/1.05:
+        return "slower"
+    return "held"
+
+
+def aggregate(entries):
+    # A ratio is the reference's time divided by the candidate's.
+    # Clocks are kept separate for the gate. No best run is selected.
+    tags = []
+    summaries = defaultdict(list)
+    for (phase, case, m, k, n, name, reference), data in sorted(entries.items()):
+        labels = dict(phase=phase, n=n, method=name, reference=reference)
+        q = dict(case=case, m=m, k=k, **labels)
+        ok = min(r["pairs"] for r in data) >= 2
+        raw = [v for r in data for v in r["raw"]]
+        clean = [v for r in data for v in r["clean"]]
+        ratios = raw + clean
+        q.update(series=len(data), min_pairs=min(r["pairs"] for r in data),
+                 raw="%.6f" % median(r["raw"][0] for r in data),
+                 clean="%.6f" % median(r["clean"][0] for r in data) if ok else "",
+                 min_ratio="%.6f" % min(ratios) if ok else "",
+                 max_ratio="%.6f" % max(ratios) if ok else "",
+                 result=classify(ok, ratios))
+        for i, r in enumerate(data, 1):
+            for key in ("a_ns", "b_ns"):
+                q[key+str(i)] = "%.4f" % r[key]
+            q["wall"+str(i)] = "%.6f" % r["raw"][0]
+            q["pairs"+str(i)] = r["pairs"]
+        tags.append(q)
+        summaries[phase, n, name, reference].append(q)
+    # Different numbers of series in setup and product logs.
+    cols = dict.fromkeys(k for r in tags for k in r)
+    stats = []
+    for (phase, n, name, ref), rows in sorted(summaries.items()):
+        t = Counter(x["result"] for x in rows)
+        rates = [float(r["clean"]) for r in rows if r["clean"]]
+        stats.append(dict(phase=phase, n=n, method=name, reference=ref, cases=len(rows),
+                          all_wall="%.6f" % median(float(r["raw"]) for r in rows),
+                          clean_wall="%.6f" % median(rates) if rates else "",
+                          faster=t["faster"], slower=t["slower"], held=t["held"],
+                          insufficient=t["insufficient"]))
+    return [dict.fromkeys(cols, "") | r for r in tags], stats
+
+
+def matched(detail, summary):
+    # Hold the shape population fixed before comparing the effect of flags.
+    groups = defaultdict(list)
+    keys = ("phase","n","method","reference")
+    for row in detail:
+        if row["result"] != "insufficient":
+            groups[tuple(row[k] for k in keys)].append(row)
+    data = []
+    for g in summary:
+        rows = groups[tuple(g[k] for k in keys)]
+        data.append(dict(g, matched_cases=len(rows),
+                         matched_wall="%.6f" % median(float(r["raw"]) for r in rows) if rows else ""))
+    return data
+
+
+def calculate(suite, check, root=ROOT, offsets=None):
+    meta = report(suite, check, root, offsets)
+    entries = defaultdict(list)
+    folder = root/suite
+    for phase, nruns, pairs in SCHEDULES[suite][2]:
+        start = (offsets or {}).get(phase, 0)
+        for series in range(start+1, start+nruns+1):
+            with gzip.open(folder/f"{phase}{series}.csv.gz", "rt") as f:
+                rows = list(csv.DictReader(f))
+            audit(rows, suite, phase, series, pairs)
+            for key, group in collect(rows).items():
+                case = key[0]
+                m, k, n = (int(group[0, 0]["auto"][h]) for h in ("m", "k", "n"))
+                for comparison in contrasts(suite, n, k):
+                    a, b = comparison.split("/")
+                    raw, clean = [], []
+                    for clock in CLOCKS:
+                        v = paired(group, pairs, a, b, clock, True)
+                        if v:
+                            clean.append(median(v))
+                        raw.append(median(paired(group, pairs, a, b, clock, False)))
+                    def per_call(name):
+                        return median(elapsed(t[name], "wall_ns") for t in group.values())
+                    entries[phase, case, m, k, n, a, b].append(
+                        dict(raw=raw, clean=clean, a_ns=per_call(a), b_ns=per_call(b), pairs=len(v)))
+    detail, summary = aggregate(entries)
+    save(folder/"paired.csv", detail, check)
+    save(folder/"summary.csv", summary, check)
+    if suite in ("duets", "spans", "edge3", "carry", "carrylong"):
+        save(folder/"matched.csv", matched(detail, summary), check)
+    print(len(detail), "series decisions", len(summary), "groups")
+    return meta
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("suite", choices=sorted(set(SCHEDULES)-{"pilot"}))
+    cli.add_argument("--check", action="store_true")
+    args = cli.parse_args()
+    calculate(args.suite, args.check)

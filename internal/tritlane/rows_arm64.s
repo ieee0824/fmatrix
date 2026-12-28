@@ -1,0 +1,120 @@
+//go:build arm64 && !purego
+
+#include "textflag.h"
+
+// Each output vector packs one 4-column strip from 16 source rows.
+// Rows r,r+4,r+8,r+12 occupy fields 0,1,2,3 of the same byte.
+#define TILE(o,u) \
+	FMOVQ o(R1),F0; FMOVQ (o+512)(R1),F1; FMOVQ (o+1024)(R1),F2; FMOVQ (o+1536)(R1),F3; \
+	VABS V0.B16,V4.B16; VABS V1.B16,V5.B16; VABS V2.B16,V6.B16; VABS V3.B16,V7.B16; \
+	VUMAX V4.B16,V28.B16,V28.B16; VUMAX V5.B16,V29.B16,V29.B16; \
+	VUMAX V6.B16,V30.B16,V30.B16; VUMAX V7.B16,V31.B16,V31.B16; \
+	VADD V27.B16,V0.B16,u.B16; VADD V27.B16,V1.B16,V1.B16; VADD V27.B16,V2.B16,V2.B16; \
+	VSLI $2,V1.B16,u.B16; VSLI $4,V2.B16,u.B16; VSLI $6,V3.B16,u.B16
+
+TEXT ·tilePackNEON(SB),NOSPLIT,$0-25
+	MOVD dst+0(FP),R0
+	MOVD a+8(FP),R1
+	MOVD m+16(FP),R2
+	VMOVI $1,V27.B16
+	VMOVI $0,V28.B16
+	VMOVI $0,V29.B16
+	VMOVI $0,V30.B16
+	VMOVI $0,V31.B16
+next:
+	MOVD $8,R3
+block:
+	TILE(0,V8)
+	TILE(128,V9)
+	TILE(256,V10)
+	TILE(384,V11)
+	VST4.P [V8.S4,V9.S4,V10.S4,V11.S4],64(R0)
+	ADD $16,R1
+	SUBS $1,R3
+	BNE block
+	ADD $1920,R1
+	SUBS $16,R2
+	BNE next
+	VUMAX V29.B16,V28.B16,V28.B16
+	VUMAX V31.B16,V30.B16,V30.B16
+	VUMAX V30.B16,V28.B16,V28.B16
+	VCMHI V27.B16,V28.B16,V28.B16
+	VADDV V28.B16,V28
+	VMOV V28.B[0],R3
+	CMP $0,R3
+	CSET EQ,R3
+	MOVB R3,ret+24(FP)
+	RET
+
+// The unmasked first term contains the other three fields times
+// exactly the same right coefficients. Subtract their accumulators
+// once, then normalize. No shift, sign expansion or correction per byte.
+#define IDX(d,n,m,j) WORD $(0x4f80e000+((m)<<16)+((n)<<5)+(d)+(((j)&1)<<21)+(((j)>>1)<<11))
+#define DOT(d,n,m) WORD $(0x4e809400+((m)<<16)+((n)<<5)+(d))
+#define MASK(x,y,z,w) VAND V24.B16,x.B16,y.B16; VAND V25.B16,x.B16,z.B16; VAND V26.B16,x.B16,w.B16
+#define GROUP(m) \
+	VLD1.P 64(R1),[V8.B16,V9.B16,V10.B16,V11.B16]; \
+	MASK(V8,V12,V13,V14); MASK(V9,V28,V29,V30); \
+	IDX(0,8,m,0); IDX(4,9,m,1); IDX(1,12,m,0); IDX(5,28,m,1); \
+	IDX(2,13,m,0); IDX(6,29,m,1); IDX(3,14,m,0); IDX(7,30,m,1); \
+	MASK(V10,V12,V13,V14); MASK(V11,V28,V29,V30); \
+	IDX(0,10,m,2); IDX(4,11,m,3); IDX(1,12,m,2); IDX(5,28,m,3); \
+	IDX(2,13,m,2); IDX(6,29,m,3); IDX(3,14,m,2); IDX(7,30,m,3)
+
+TEXT ·tileDot(SB),NOSPLIT,$0-32
+	MOVD dst+0(FP),R0
+	MOVD a+8(FP),R1
+	MOVD b+16(FP),R2
+	MOVD m+24(FP),R3
+	VLD1.P 64(R2),[V16.B16,V17.B16,V18.B16,V19.B16]
+	VLD1 (R2),[V20.B16,V21.B16,V22.B16,V23.B16]
+	VMOVI $255,V28.B16
+	VMOVI $0,V27.B16
+	VMOVI $0,V29.B16
+	DOT(27,16,28)
+	DOT(29,17,28)
+	DOT(27,18,28)
+	DOT(29,19,28)
+	DOT(27,20,28)
+	DOT(29,21,28)
+	DOT(27,22,28)
+	DOT(29,23,28)
+	VMOVI $12,V24.B16
+	VMOVI $48,V25.B16
+	VMOVI $192,V26.B16
+	VADD V29.S4,V27.S4,V27.S4
+	VADDV V27.S4,V27
+	VDUP V27.S[0],V27.S4
+next:
+	VMOV V27.B16,V0.B16
+	VMOVI $0,V1.B16
+	VMOVI $0,V2.B16
+	VMOVI $0,V3.B16
+	VMOVI $0,V4.B16
+	VMOVI $0,V5.B16
+	VMOVI $0,V6.B16
+	VMOVI $0,V7.B16
+	GROUP(16)
+	GROUP(17)
+	GROUP(18)
+	GROUP(19)
+	GROUP(20)
+	GROUP(21)
+	GROUP(22)
+	GROUP(23)
+	VADD V4.S4,V0.S4,V0.S4
+	VADD V5.S4,V1.S4,V1.S4
+	VADD V6.S4,V2.S4,V2.S4
+	VADD V7.S4,V3.S4,V3.S4
+	VADD V2.S4,V1.S4,V12.S4
+	VSUB V3.S4,V0.S4,V0.S4
+	VSSHR $2,V1.S4,V1.S4
+	VSSHR $4,V2.S4,V2.S4
+	VSSHR $6,V3.S4,V3.S4
+	VSUB V12.S4,V0.S4,V0.S4
+	VADD V27.S4,V1.S4,V1.S4
+	VADD V27.S4,V2.S4,V2.S4
+	VST1.P [V0.S4,V1.S4,V2.S4,V3.S4],64(R0)
+	SUBS $16,R3
+	BNE next
+	RET

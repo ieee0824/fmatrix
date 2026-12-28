@@ -1,0 +1,49 @@
+//go:build darwin || linux
+
+package main
+
+import (
+	"testing"
+
+	"fmatrix/internal/single"
+)
+
+func TestSchedules(t *testing.T) {
+	for set, count := range map[string]int{"check": 648, "pilot": 66, "confirm": 103, "lanes": 96, "tails": 300, "streaming": 12, "duets": 44, "spans": 75, "edge3": 90, "carry": 75, "carrylong": 75} {
+		seen := map[string]bool{}
+		for _, q := range cases(set) {
+			if seen[q.id()] || q.m < 1 || q.k < 1 || q.n < 1 || q.k > 131071 {
+				t.Fatal(set, q)
+			}
+			seen[q.id()] = true
+		}
+		if len(seen) != count {
+			t.Fatal(set, len(seen))
+		}
+	}
+}
+func TestControls(t *testing.T) {
+	defer single.Start()()
+	for _, q := range []shape{{"short", 7, 128, 1}, {"short", 9, 129, 2}, {"edge", 8, 96, 3}, {"tail", 17, 255, 4}, {"strided", 31, 256, 5}, {"lanes", 17, 128, 1}, {"lanes", 15, 128, 2}, {"lanes", 509, 128, 3}, {"lanes", 257, 128, 4},
+		{"duets", 7, 128, 1}, {"duets", 8, 128, 2}, {"duets", 31, 128, 2},
+		{"spans", 509, 1024, 4}, {"spans", 16, 128, 4}, {"spans", 128, 416, 4},
+		{"edge3", 8, 7, 3}, {"edge3", 509, 96, 3},
+		{"carry", 9, 128, 1}, {"carry", 10, 128, 2}, {"carry", 11, 128, 4},
+		{"carrylong", 80, 384, 1}, {"carrylong", 509, 256, 2}, {"carrylong", 30, 1024, 4}} {
+		x := makeInput(q, 172)
+		for _, name := range methods(q, single.BLASSequence != nil) {
+			e := build(x, name)
+			e.verify(x)
+			e.pack()
+			e.verify(x)
+			if e.left < 1 || e.scratch < 0 {
+				t.Fatal(q, name)
+			}
+			if name != "blas" {
+				if n := testing.AllocsPerRun(6, func() { e.batch(1) }); n != 0 {
+					t.Fatal(q, name, n)
+				}
+			}
+		}
+	}
+}

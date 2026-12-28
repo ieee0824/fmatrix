@@ -1,0 +1,10 @@
+{
+  "sha256": "b6bc94e854fdc89f5caeab7c1442863e8eabc71b0d8fc7766e7ea624338a0203",
+  "roster": "29f8cbc912db3b04ba02a5fbdfbb9c5de15577c07c29a08327308cd32ce67f55",
+  "family": "compact512",
+  "checked": 672,
+  "series": 2,
+  "rows": 10752,
+  "began": "2026-12-28T08:36:42+00:00",
+  "ended": "2026-12-28T08:53:26+00:00"
+}

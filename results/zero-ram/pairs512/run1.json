@@ -1,0 +1,10 @@
+{
+  "sha256": "80fc2a8bbd26e174d2f58dad851e426f68da0c7e3e93fb2d276594cefbd0e644",
+  "roster": "02f8eea8640e35e69ca075e129aa4c490c4f57761349706153863038e6e63284",
+  "family": "pairs512",
+  "checked": 756,
+  "series": 1,
+  "rows": 12096,
+  "began": "2026-12-28T06:39:12+00:00",
+  "ended": "2026-12-28T06:58:05+00:00"
+}

@@ -1,0 +1,153 @@
+// A32 only. Include with R0=tile output, R1=reverse byte cursor,
+// R2=table including bias, R3=0xff8, R4=tag >=172, R11=word cursor,
+// R12=((blocks-1)<<8)|groups. Both macros branch to nextGroup or badClass.
+// R14 may be clobbered. J512* names are private to this header.
+//
+// Offset extraction for slot zero also advances the word cursor. All
+// other slots use the same word, even after scattering the previous row.
+#define J512A MOVW.P 4(R11),R4; AND R4<<3,R3,R5
+#define J512B AND R4>>6,R3,R5
+#define J512C AND R4>>15,R3,R5
+#define J512D AND R4>>5,R3,R5
+#define J512E AND R4>>13,R3,R5
+#define J512F AND R4>>21,R3,R5
+
+// LDRD R6,R7,[R2,R5] or [R14,-R5] / [R14,R5]. Prepare the
+// next offset (or output position) before consuming the loaded pair.
+#define J512GET WORD $0xe18260d5
+#define J512NEG WORD $0xe10e60d5
+#define J512POS WORD $0xe18e60d5
+#define J512ADD WORD $0xe6188f16; WORD $0xe6199f17
+#define J512BIAS MOVM.IA (R2),[R8,R9]
+#define J512WRITE \
+	WORD $0xe6bf6078; MOVW R8->16,R7; WORD $0xe6bf8079; MOVW R9->16,R9; \
+	MOVM.IA [R6-R9],(R5)
+#define J512OUT MOVBU.W -1(R1),R5; J512ADD; ADD R5<<4,R0,R5; J512WRITE
+// Last output byte of an incomplete 9-bit word. Bits 18..23 are zero.
+#define J512TOP ADD R4>>20,R0,R5; J512ADD; J512WRITE
+#define J512BACK(loop) SUB.S $256,R12; BPL loop
+#define J512SET ADD $2048,R2,R14; BIC $2048,R3
+#define J512END(loop) J512BACK(loop); ORR $2048,R3; B nextGroup
+
+// A/B/C denote slots 0/1/2 of a 9-bit word. F starts a row,
+// M continues and adds the previous pair. X/Y/Z each append a
+// complete triple starting in a different slot.
+#define J512FA J512BIAS; J512A; J512GET
+#define J512FB J512BIAS; J512B; J512GET
+#define J512FC J512BIAS; J512C; J512GET
+#define J512MA J512A; J512ADD; J512GET
+#define J512MB J512B; J512ADD; J512GET
+#define J512MC J512C; J512ADD; J512GET
+#define J512X J512MA; J512MB; J512MC
+#define J512Y J512MB; J512MC; J512MA
+#define J512Z J512MC; J512MA; J512MB
+
+// Four rows of t 9-bit indices. Only the final row can embed its
+// destination. Do not reset the slot counter on row boundaries.
+#define J512Q1 \
+	J512FA; J512OUT; \
+	J512FB; J512OUT; \
+	J512FC; J512OUT; \
+	J512FA; J512TOP
+#define J512Q2 \
+	J512FA; J512MB; J512OUT; \
+	J512FC; J512MA; J512OUT; \
+	J512FB; J512MC; J512OUT; \
+	J512FA; J512MB; J512TOP
+#define J512Q3 \
+	J512FA; J512MB; J512MC; J512OUT; \
+	J512FA; J512MB; J512MC; J512OUT; \
+	J512FA; J512MB; J512MC; J512OUT; \
+	J512FA; J512MB; J512MC; J512OUT
+#define J512Q4 \
+	J512FA; J512Y; J512OUT; \
+	J512FB; J512Z; J512OUT; \
+	J512FC; J512X; J512OUT; \
+	J512FA; J512Y; J512TOP
+#define J512Q5 \
+	J512FA; J512Y; J512MB; J512OUT; \
+	J512FC; J512X; J512MA; J512OUT; \
+	J512FB; J512Z; J512MC; J512OUT; \
+	J512FA; J512Y; J512MB; J512TOP
+#define J512Q6 \
+	J512FA; J512Y; J512MB; J512MC; J512OUT; \
+	J512FA; J512Y; J512MB; J512MC; J512OUT; \
+	J512FA; J512Y; J512MB; J512MC; J512OUT; \
+	J512FA; J512Y; J512MB; J512MC; J512OUT
+#define J512Q7 \
+	J512FA; J512Y; J512Y; J512OUT; \
+	J512FB; J512Z; J512Z; J512OUT; \
+	J512FC; J512X; J512X; J512OUT; \
+	J512FA; J512Y; J512Y; J512TOP
+#define J512Q8 \
+	J512FA; J512Y; J512Y; J512MB; J512OUT; \
+	J512FC; J512X; J512X; J512MA; J512OUT; \
+	J512FB; J512Z; J512Z; J512MC; J512OUT; \
+	J512FA; J512Y; J512Y; J512MB; J512TOP
+
+// A byte body takes one of J512NEG / J512POS per slot of a row.
+// The mask is 0x7f8 and R14 is the midpoint for all four rows.
+#define J512S1(a) \
+	J512BIAS; J512A; a; J512OUT; \
+	J512BIAS; J512D; a; J512OUT; \
+	J512BIAS; J512E; a; J512OUT; \
+	J512BIAS; J512F; a; J512OUT
+#define J512S2(a,b) \
+	J512BIAS; J512A; a; J512D; J512ADD; b; J512OUT; \
+	J512BIAS; J512E; a; J512F; J512ADD; b; J512OUT; \
+	J512BIAS; J512A; a; J512D; J512ADD; b; J512OUT; \
+	J512BIAS; J512E; a; J512F; J512ADD; b; J512OUT
+#define J512S3(a,b,c) \
+	J512BIAS; J512A; a; J512D; J512ADD; b; J512E; J512ADD; c; J512OUT; \
+	J512BIAS; J512F; a; J512A; J512ADD; b; J512D; J512ADD; c; J512OUT; \
+	J512BIAS; J512E; a; J512F; J512ADD; b; J512A; J512ADD; c; J512OUT; \
+	J512BIAS; J512D; a; J512E; J512ADD; b; J512F; J512ADD; c; J512OUT
+#define J512S4(a,b,c,d) \
+	J512BIAS; J512A; a; J512D; J512ADD; b; J512E; J512ADD; c; J512F; J512ADD; d; J512OUT; \
+	J512BIAS; J512A; a; J512D; J512ADD; b; J512E; J512ADD; c; J512F; J512ADD; d; J512OUT; \
+	J512BIAS; J512A; a; J512D; J512ADD; b; J512E; J512ADD; c; J512F; J512ADD; d; J512OUT; \
+	J512BIAS; J512A; a; J512D; J512ADD; b; J512E; J512ADD; c; J512F; J512ADD; d; J512OUT
+
+// ADD PC,PC,R4,LSL #2 lands two words ahead when R4=0. The
+// upper bound is checked before using the table. No literal loads.
+#define J512TABLE(last) SUB $172,R4; CMP $last,R4; BHI badClass; WORD $0xe08ff104; WORD $0
+
+#define JOIN512 \
+	J512TABLE(7); \
+	B j512q1; B j512q2; B j512q3; B j512q4; \
+	B j512q5; B j512q6; B j512q7; B j512q8; \
+	j512q1: J512Q1; J512BACK(j512q1); B nextGroup; \
+	j512q2: J512Q2; J512BACK(j512q2); B nextGroup; \
+	j512q3: J512Q3; J512BACK(j512q3); B nextGroup; \
+	j512q4: J512Q4; J512BACK(j512q4); B nextGroup; \
+	j512q5: J512Q5; J512BACK(j512q5); B nextGroup; \
+	j512q6: J512Q6; J512BACK(j512q6); B nextGroup; \
+	j512q7: J512Q7; J512BACK(j512q7); B nextGroup; \
+	j512q8: J512Q8; J512BACK(j512q8); B nextGroup
+
+#define SAVE512 \
+	J512TABLE(21); \
+	B j512b10; B j512b11; B j512b20; B j512b21; \
+	B j512b22; B j512b30; B j512b31; B j512b32; \
+	B j512b33; B j512b40; B j512b41; B j512b42; \
+	B j512b43; B j512b44; B badClass; B badClass; \
+	B badClass; B badClass; B j512q5; B j512q6; \
+	B j512q7; B j512q8; \
+	j512b10: J512SET; j512l10: J512S1(J512NEG); J512END(j512l10); \
+	j512b11: J512SET; j512l11: J512S1(J512POS); J512END(j512l11); \
+	j512b20: J512SET; j512l20: J512S2(J512NEG,J512NEG); J512END(j512l20); \
+	j512b21: J512SET; j512l21: J512S2(J512NEG,J512POS); J512END(j512l21); \
+	j512b22: J512SET; j512l22: J512S2(J512POS,J512POS); J512END(j512l22); \
+	j512b30: J512SET; j512l30: J512S3(J512NEG,J512NEG,J512NEG); J512END(j512l30); \
+	j512b31: J512SET; j512l31: J512S3(J512NEG,J512NEG,J512POS); J512END(j512l31); \
+	j512b32: J512SET; j512l32: J512S3(J512NEG,J512POS,J512POS); J512END(j512l32); \
+	j512b33: J512SET; j512l33: J512S3(J512POS,J512POS,J512POS); J512END(j512l33); \
+	j512b40: J512SET; j512l40: J512S4(J512NEG,J512NEG,J512NEG,J512NEG); J512END(j512l40); \
+	j512b41: J512SET; j512l41: J512S4(J512NEG,J512NEG,J512NEG,J512POS); J512END(j512l41); \
+	j512b42: J512SET; j512l42: J512S4(J512NEG,J512NEG,J512POS,J512POS); J512END(j512l42); \
+	j512b43: J512SET; j512l43: J512S4(J512NEG,J512POS,J512POS,J512POS); J512END(j512l43); \
+	j512b44: J512SET; j512l44: J512S4(J512POS,J512POS,J512POS,J512POS); J512END(j512l44); \
+	j512q5: J512Q5; J512BACK(j512q5); B nextGroup; \
+	j512q6: J512Q6; J512BACK(j512q6); B nextGroup; \
+	j512q7: J512Q7; J512BACK(j512q7); B nextGroup; \
+	j512q8: J512Q8; J512BACK(j512q8); B nextGroup

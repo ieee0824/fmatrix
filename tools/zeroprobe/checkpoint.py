@@ -10,13 +10,26 @@ import analyze
 from build_probe import NAMES, OUT, SUITES, inventory, require
 import effects
 import pascal_report
+import recipe_cost
+import search_envelope
+import loop_delta
 from row_compact import read
 from row_order import output
 from schedule import BASE, paths
 
-# The public timing index stops here. All QEMU families, including the
-# pending board trials, must still have valid pins and inventories.
-MEASURED_THROUGH = "pairtrap"
+# Dispatch IDs are append-only. New hypotheses can be measured before
+# older queued trials, without weakening the check on the complete roster.
+MEASURED_THROUGH = "bases"
+ADDITIONAL = ("octets","alternating","opening","turns","braid","arbor","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","onecol")
+
+
+def published(through=None):
+    initial = NAMES[:NAMES.index(through or MEASURED_THROUGH)+1]
+    if through:
+        return initial
+    require(not set(initial).intersection(ADDITIONAL) and
+            tuple(x for x in NAMES if x in ADDITIONAL)==ADDITIONAL,"extra family roster")
+    return initial+ADDITIONAL
 
 
 def digest(p):
@@ -70,6 +83,35 @@ def results(family, pin, full):
                 pascal_report.main(True)
             else:
                 effects.main(family,True)
+                if family in recipe_cost.PAIRS:
+                    recipe_cost.main(family,True)
+                if family in search_envelope.PAIRS:
+                    search_envelope.main(family,True)
+                if family in loop_delta.CONTRASTS:
+                    loop_delta.main(family,True)
+                if family=="quads":
+                    import quad_cut
+                    quad_cut.main(True)
+                if family=="gate":
+                    import gate_report
+                    gate_report.main(True)
+                if family=="position":
+                    import position_report
+                    position_report.main(True)
+                if family=="reclaim":
+                    import reclaim_report
+                    reclaim_report.main(True)
+                if family=="unfold":
+                    import unfold_report
+                    unfold_report.main(True)
+                if family in ("book","hold"):
+                    import book_report
+                    book_report.main(family,True,True)
+                    book_report.main(family,True)
+                if family in ("gray","narrow","bipolar"):
+                    import limits_report
+                    limits_report.main(family,True,True)
+                    limits_report.main(family,True)
     clock = read(root/"clock.csv")
     require(len(clock) in (2,4) and (len(clock)==4)==any(int(x["repeat"]) for x in clock[:2]),
             "repeat rule "+family)
@@ -94,9 +136,8 @@ def main(args):
     pin = {x["family"]:x for x in pins}
     require(len(pins)==len(pin),"duplicate replay")
     validate_suite(pin,args.images)
-    through = args.through or MEASURED_THROUGH
     out = []
-    for name in NAMES[:NAMES.index(through)+1]:
+    for name in published(args.through):
         rows = list(results(name,pin[name],not args.receipts_only))
         out.extend(rows)
         print(name,len(rows),sum(r["batches"] for r in rows),flush=True)

@@ -1,0 +1,4 @@
+phase,series,cases,intervals,probe_p20_ns,flagged,thread,process,probe
+mul,1,66,3760,16997.9756,432,2,1,431
+mul,2,66,3760,17013.2195,388,2,0,387
+pack,1,66,2820,17016.2683,323,35,1,290

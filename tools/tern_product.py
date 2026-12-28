@@ -1,0 +1,222 @@
+"""Audit changing-right single-thread products. Preserve every observation."""
+import argparse
+import csv
+import gzip
+import io
+import math
+from datetime import datetime
+from pathlib import Path
+from statistics import median
+
+from single import collect, probes
+
+
+ROOT = Path(__file__).resolve().parents[1] / "results/row-order/ternary"
+# Name maps to (number of shapes, seed, [(phase, series count, pairs)]).
+SCHEDULES = {
+    "pilot": (66, 2026122807, [("mul", 2, 4), ("pack", 1, 3)]),
+    "repeat": (66, 2026122807, [("mul", 2, 4), ("pack", 1, 3)]),
+    "lanes": (96, 2026122807, [("mul", 3, 5), ("pack", 2, 4)]),
+    "tails": (300, 2026122807, [("mul", 2, 4)]),
+    "streaming": (12, 2026122807, [("mul", 2, 4)]),
+    "duets": (44, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "spans": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "edge3": (90, 2026122807, [("mul", 3, 8)]),
+    "carry": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "carrylong": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+}
+CLOCKS = ("wall_ns", "thread_ns", "cpu_ns")
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def save(path, items, check):
+    dst = io.StringIO()
+    w = csv.DictWriter(dst, fieldnames=list(items[0]), lineterminator="\n")
+    w.writeheader()
+    w.writerows(items)
+    data = dst.getvalue().encode()
+    if check:
+        require(path.read_bytes() == data, "stale " + str(path))
+    else:
+        path.write_bytes(data)
+
+
+def flag(r, ref):
+    wall = int(r["wall_ns"])
+    return ((not .95 <= int(r["thread_ns"]) / wall <= 1.05),
+            (not .95 <= int(r["cpu_ns"]) / wall <= 1.05),
+            max(probes(r)) > 1.10 * ref)
+
+
+def elapsed(r, clock):
+    return int(r[clock]) / (int(r["reps"]) * int(r["per_rep"]))
+
+
+def paired(group, count, name, ref, clock, clean):
+    # Pair samples with the same direction *and* the reversed pass.
+    # Drop the entire quartet if any of the four bracketing tests fail.
+    ratios = []
+    for i in range(count):
+        w = [group[i, side][m] for side in (0, 1) for m in (name, ref)]
+        if clean and any(s["flag"] for s in w):
+            continue
+        a, b, c, d = (elapsed(s, clock) for s in w)
+        ratios.append(math.sqrt((b / a) * (d / c)))
+    return ratios
+
+
+def shape_methods(suite, m, k, n):
+    if suite in ("carry", "carrylong"):
+        require(n in (1, 2, 4), "carry width")
+        if suite == "carry":
+            require(k == 128 and m in (9, 10, 11, 16, 19, 20, 21, 30, 40, 80, 160, 320, 509, 510, 512, 1020, 1024, 1530, 1536, 2040, 2048, 3070, 3072, 4090, 4096), "carry panel")
+        else:
+            require((m in (30, 80, 509, 2040, 4090) and k in (256, 384, 1024, 4096))
+                    or (m in (16380, 65530, 131070) and k == 1024)
+                    or (m in (20, 80) and k == 65408), "carry depth")
+        methods = {"auto", "alias", "dense", "carry"}
+        if n == 4:
+            return methods | {"span", "tile8"}
+        if k == 128:
+            return methods | {"balanced", "pinned" if n == 1 else "tile8"}
+        return methods | {"vec8" if n == 1 else "tile8"}
+    if suite == "duets":
+        require(m in (4,7,8,9,15,16,17,24,31,32,64,127,128,256,509,512,768,1024,1536,2048,3072,4096) and k==128 and n in (1,2), "duet shape")
+        return {"auto","alias","dense","body","duo","balanced"} | ({"pinned","rows"} if n==1 else {"tile8"})
+    if suite == "spans":
+        require(n==4 and ((m in (16,64,128,509,512,2048,4096) and k in (32,64,96,128,256,384,416,512,1024,2048)) or
+                          (m in (8192,16384,32768,65536,131072) and k==1024)), "span shape")
+        return {"auto","alias","dense","span","pair","tile8"} | ({"wide"} if k==128 else set())
+    if suite == "edge3":
+        require(m in (8,64,509) and k in (1,2,3,4,5,6,7,8,11,15,16,17,23,24,31,32,33,47,48,63,64,65,79,80,95,96,97,111,112,127) and n==3,"triple shape")
+        return {"auto","alias","dense","direct","four"}
+    if suite == "lanes":
+        names = {"auto", "body", "dense"}
+        if n == 1:
+            return names | {"rows", "lane", "dup", "pinned"}
+        return names | {"tile8", "wide" if n == 4 else "four"}
+    if suite == "tails":
+        return {"auto", "dense", "direct"}
+    if suite == "streaming":
+        return {"auto", "dense"} | ({"vec8"} if n == 1 else {"tile8", "tile4"})
+    if suite in ("pilot", "repeat"):
+        names = {"auto", "dense", "vec2", "blas"}
+        names.update(("vec4", "vec8") if n == 1 else ("tile4", "tile8"))
+        if n == 1 and k == 128:
+            names.add("pinned")
+        if n < 4:
+            names.add("four")
+        if k % 128:
+            names.add("direct")
+        return names
+    raise ValueError("suite")
+
+
+def audit(rows, suite, phase, series, pairs):
+    count, seed, _ = SCHEDULES[suite]
+    groups = collect(rows)
+    require(len(groups) == count and len({k[0] for k in groups}) == count, "case count")
+    controls = sorted(x for r in rows for x in probes(r))
+    ref = controls[len(controls) // 5]
+    stamps = []
+    for r in rows:
+        require(int(r["series"]) == series and r["phase"] == phase, "phase or series")
+        require(int(r["seed"]) == seed and int(r["per_rep"]) == (4 if phase == "mul" else 1), "seed or work")
+        require(all(int(r[x]) > 0 for x in CLOCKS), "missing clock")
+        require(len(bytes.fromhex(r["sha256"])) == 32, "digest")
+        r["flags"] = flag(r, ref)
+        r["flag"] = any(r["flags"])
+        stamps.append(datetime.fromisoformat(r["start"].replace("Z", "+00:00")))
+    require(all(x < y for x, y in zip(stamps, stamps[1:])), "clock order")
+    meta = {}
+    times, comparisons = [], []
+    for key, group in sorted(groups.items()):
+        case = key[0]
+        first = group[0, 0]
+        base = first["auto"]
+        m, k, n = (int(base[h]) for h in ("m", "k", "n"))
+        require(case == f"{base['band']}-{m}x{k}x{n}", "shape")
+        require(set(first) == shape_methods(suite, m, k, n), "method set " + case)
+        require(len(group) == 2 * pairs, "pair count")
+        if suite in ("duets", "spans", "edge3", "carry", "carrylong"):
+            require(base["band"] == suite, "family")
+            for h in ("left_B", "work_B"):
+                require(first["alias"][h] == base[h], "identity control")
+            for name in {"span", "pair", "duo", "balanced"} & set(first):
+                require(int(first[name]["left_B"]) == m*k//4 and
+                        int(first[name]["work_B"]) == (4*k if name in ("span", "pair") else 0), "prefix layout")
+            if "carry" in first:
+                q, r = divmod(m, 10)
+                require(int(first["carry"]["left_B"]) == 2*q*k + r*(k//4), "five-row bytes")
+                require(int(first["carry"]["work_B"]) == (k*n if q and n > 1 else 0), "carry workspace")
+        require(0 < int(base["left_B"]) <= m * ((k+3)//4), "payload cap")
+        for method, info in sorted(first.items()):
+            items = [g[method] for g in group.values()]
+            for r in items:
+                require(all(r[h] == base[h] for h in ("sha256", "band", "m", "k", "n")), "input changed")
+                require(all(r[h] == info[h] for h in ("left_B", "work_B", "probe_reps")), "allocation or control changed")
+                require(int(r["left_B"]) > 0 and int(r["work_B"]) >= 0, "invalid bytes")
+            meta[case, method] = (info["sha256"], info["left_B"], info["work_B"])
+            row = dict(case=case, phase=phase, series=series, method=method,
+                       left_B=info["left_B"], work_B=info["work_B"], samples=len(items),
+                       flags=sum(r["flag"] for r in items))
+            for clock in CLOCKS:
+                row[clock] = "%.4f" % median(elapsed(s, clock) for s in items)
+            times.append(row)
+        for reference in sorted(set(first) - {"auto"}):
+            row = dict(case=case, phase=phase, series=series, candidate="auto", reference=reference)
+            for clock in CLOCKS:
+                all_ratios = paired(group, pairs, "auto", reference, clock, False)
+                good = paired(group, pairs, "auto", reference, clock, True)
+                row["clean_pairs"] = len(good)
+                row[clock[:-3]] = "%.6f" % median(all_ratios)
+                row[clock[:-3]+"_clean"] = "%.6f" % median(good) if good else ""
+            comparisons.append(row)
+    summary = dict(phase=phase, series=series, cases=count, intervals=len(rows),
+                   probe_p20_ns="%.4f" % ref, flagged=sum(r["flag"] for r in rows),
+                   thread=sum(r["flags"][0] for r in rows), process=sum(r["flags"][1] for r in rows),
+                   probe=sum(r["flags"][2] for r in rows))
+    return summary, meta, times, comparisons, stamps[0], stamps[-1]
+
+
+def report(suite, check=False, root=ROOT, offsets=None):
+    folder = root / suite
+    times, comparisons, controls, spans = [], [], [], []
+    anchor = None
+    expected = set()
+    for phase, runs, pairs in SCHEDULES[suite][2]:
+        start = (offsets or {}).get(phase, 0)
+        for i in range(start+1, start+runs+1):
+            src = folder / f"{phase}{i}.csv.gz"
+            expected.add(src)
+            with gzip.open(src, "rt") as f:
+                rows = list(csv.DictReader(f))
+            a, meta, t, c, begin, end = audit(rows, suite, phase, i, pairs)
+            if anchor is None:
+                anchor = meta
+            require(anchor == meta, "series inputs, plan bytes or scratch changed")
+            require(all(end < lo or begin > hi for lo, hi in spans), "series overlap")
+            spans.append((begin, end))
+            controls.append(a)
+            times.extend(t)
+            comparisons.extend(c)
+    require(set(folder.glob("*.csv.gz")) == expected, "unexpected logs")
+    save(folder/"audit.csv", controls, check)
+    save(folder/"times.csv", times, check)
+    save(folder/"comparisons.csv", comparisons, check)
+    print(suite, sum(a["intervals"] for a in controls), "intervals",
+          sum(a["flagged"] for a in controls), "flagged",
+          len(comparisons), "comparisons")
+    return anchor, spans
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("suite", choices=SCHEDULES)
+    cli.add_argument("--check", action="store_true")
+    args = cli.parse_args()
+    report(args.suite, args.check)

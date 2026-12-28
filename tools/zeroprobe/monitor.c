@@ -67,6 +67,26 @@ void sara_rx(byte x) {
     ready = 1;
 }
 
+static int bad_schedule(const struct spec *v, u32 n) {
+  if (n > v->size || 576u + v->m*128u + ((16u*v->m+31u)&~31u) + ((n+31u)&~31u) != v->size)
+    return 1;
+  if (v->family < 57)
+    return n < 1104u;
+  if (v->m > 4096u || v->k != 128u)
+    return 1;
+  switch (v->family) {
+    case 64:
+    case 65: return n != 0u;
+    case 57: return n != 64u + 18u*v->m;
+    case 58: return n != 80u + 36u*v->m;
+    case 59:
+    case 61:
+    case 62:
+    case 63: return n < 320u || n > (1u<<20);
+    default: return 1;
+  }
+}
+
 static u32 load(const u32 *in, u32 len, u32 *out) {
   selected = 0;
   if (len < 68 || in[0] >= NUM_INPUTS)
@@ -75,7 +95,9 @@ static u32 load(const u32 *in, u32 len, u32 *out) {
   const u32 *f = in + 1;
   if (v->size > MAX_FRAME - 20 || len != v->size + 4 || f[0] != 0x314d4d50 || f[1] != v->size ||
       f[2] != 1 || f[3] || f[8] != v->size - 32 || f[9] != v->m ||
-      f[10] != v->k || f[11] != 4 || f[12] ||
+      f[10] != v->k || f[11] != 4 ||
+      (v->family >= 55 ? bad_schedule(v, f[12]) :
+       f[12] != ((v->family == 40 || v->family == 43 || v->family == 44 || v->family == 45 || v->family == 46 || v->family == 47 || v->family == 48 || v->family == 49 || v->family == 50 || v->family == 51 || v->family == 52 || v->family == 53 || v->family == 54) ? 1088u : 0u)) ||
       digest((const byte *)f, v->size) != v->crc)
     return 0;
   for (u32 i = 0; i < v->size / 4; i++)

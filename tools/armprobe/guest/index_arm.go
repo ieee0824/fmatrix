@@ -15,7 +15,7 @@ func indexCase(pos uintptr, h []uint32, reverse bool) bool {
 	c0 := b0 + pad(k*4)
 	e := c0 + pad(16*m)
 	if h[4] != 0 {
-		e += pad(4 * m)
+		e += pad(indexAuxBytes(m, h[4]))
 	}
 	if int(h[0]) != e {
 		return false

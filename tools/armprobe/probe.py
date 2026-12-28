@@ -99,7 +99,37 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     corpus128 = experiment == "corpus128" or widekeys
     bases = experiment == "bases"
     hinge = experiment == "hinge" or corpus128 or bases
-    rotor = experiment == "rotor" or hinge
+    position = experiment == "position"
+    compact512 = experiment == "compact512"
+    guardcol = experiment == "guardcol"
+    onecol = experiment == "onecol" or guardcol
+    bipolar = experiment == "bipolar" or onecol
+    narrow = experiment == "narrow" or bipolar
+    gray = experiment == "gray" or narrow
+    book = experiment == "book" or gray
+    splice = experiment == "splice" or book
+    trit = experiment == "trit" or splice
+    transfer = experiment == "transfer" or trit
+    emit = experiment == "emit" or transfer
+    reclaim = experiment == "reclaim" or emit
+    pairs512 = experiment == "pairs512" or reclaim or compact512 or position
+    unfold = experiment == "unfold" or transfer
+    thread = experiment == "thread" or pairs512 or unfold
+    ribbon = experiment == "ribbon" or thread
+    sprout = experiment == "sprout" or ribbon
+    gate = experiment == "gate"
+    quads = experiment == "quads" or sprout or gate
+    tiles = experiment == "tiles" or quads
+    bias = experiment == "bias" or tiles
+    arbor = experiment == "arbor" or bias
+    shifts = experiment == "shifts"
+    overlap = experiment == "overlap" or shifts
+    turns = experiment == "turns" or arbor or overlap
+    braid = experiment == "braid"
+    opening = experiment == "opening" or braid
+    alternating = experiment == "alternating" or opening or turns
+    octets = experiment == "octets" or alternating
+    rotor = experiment == "rotor" or hinge or octets
     hop = experiment == "hop" or rotor
     trios = experiment == "trios" or census or hop
     twins = experiment == "twins" or trios
@@ -213,6 +243,66 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",hopprobe"
     if rotor:
         tags += ",rotorprobe"
+    if octets:
+        tags += ",octetprobe"
+    if alternating:
+        tags += ",alternatingprobe"
+    if opening:
+        tags += ",openingprobe"
+    if braid:
+        tags += ",braidprobe"
+    if turns:
+        tags += ",turnsprobe"
+    if arbor:
+        tags += ",arborprobe"
+    if bias:
+        tags += ",biasprobe"
+    if tiles:
+        tags += ",tilesprobe"
+    if quads:
+        tags += ",quadsprobe"
+    if gate:
+        tags += ",gateprobe"
+    if sprout:
+        tags += ",sproutprobe"
+    if ribbon:
+        tags += ",ribbonprobe"
+    if thread:
+        tags += ",claspprobe,reedprobe,threadprobe"
+    if unfold:
+        tags += ",unfoldprobe"
+    if pairs512:
+        tags += ",pairs512probe"
+    if book:
+        tags += ",bookprobe"
+    if bipolar:
+        tags += ",bipolarprobe,signsprobe"
+    if onecol:
+        tags += ",onecolprobe"
+        if guardcol:
+            tags += ",guardcolprobe"
+    if narrow:
+        tags += ",narrowprobe,bytebookprobe,escapeprobe,fiveprobe"
+    if gray:
+        tags += ",grayprobe,maskprobe,walkprobe,digit3probe"
+    if splice:
+        tags += ",spliceprobe"
+    if trit:
+        tags += ",tritprobe"
+    if transfer:
+        tags += ",transferprobe"
+    if emit:
+        tags += ",emitprobe"
+    if reclaim:
+        tags += ",reclaimprobe"
+    if compact512 or reclaim:
+        tags += ",compact512probe"
+    if position or compact512 or reclaim:
+        tags += ",positionprobe"
+    if overlap:
+        tags += ",overlapprobe"
+    if shifts:
+        tags += ",shiftsprobe"
     if hinge:
         tags += ",hingeprobe"
     if bases:
@@ -388,7 +478,7 @@ def build(columns=False, *, index=False, groups=False, compact=False, match=Fals
     if "," in str(out):
         raise ValueError("QEMU options require a working path without commas")
     print(f"armprobe files in {out}", file=sys.stderr)
-    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "boundary", "mirror", "shelf", "overlay", "pascal", "translate", "priced", "fence", "partial", "routes", "paint", "layout", "fast", "strips", "twins", "trios", "census", "hop", "rotor", "hinge", "bases", "corpus128", "widekeys", "pairtrap", "suffixes", "votes", "peel", "grid", "anchor", "duo", "tags", "paths", "hot", "a32", "frontier", "parents", "warm", "buckets", "rows23", "radii", "streams23", "switch23", "switch23into", "stage23"))
+    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "boundary", "mirror", "shelf", "overlay", "pascal", "translate", "priced", "fence", "partial", "routes", "paint", "layout", "fast", "strips", "twins", "trios", "census", "hop", "rotor", "octets", "alternating", "opening", "turns", "braid", "arbor", "overlap", "shifts", "bias", "tiles", "quads", "sprout", "ribbon", "thread", "unfold", "pairs512", "reclaim", "emit", "transfer", "trit", "splice", "book", "gray", "narrow", "bipolar", "onecol", "guardcol", "compact512", "position", "gate", "hinge", "bases", "corpus128", "widekeys", "pairtrap", "suffixes", "votes", "peel", "grid", "anchor", "duo", "tags", "paths", "hot", "a32", "frontier", "parents", "warm", "buckets", "rows23", "radii", "streams23", "switch23", "switch23into", "stage23"))
     return out, compile_guest(out, columns, index=index, groups=groups, compact=compact, match=match,
                               quota=quota, locality=locality, policy=policy, order=order, nested=nested, ten=ten,
                               adjacent=adjacent, circle=circle, circle_ten=circle_ten, four=four, bands=bands,
