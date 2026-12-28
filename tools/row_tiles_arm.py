@@ -129,6 +129,19 @@ def shape(name,items):
     return prior.shape("center" if name=="early" else name,items)
 
 
+def scan(m,plan):
+    """Exact linked guest counts for the ARM scan, including table production."""
+    name = plan["method"]
+    t,o,multi = (int(plan[k]) for k in ("terms","odd","mult"))
+    # The table maker skips BGT on the middle-pair layout.
+    layout = int.from_bytes(bytes.fromhex(plan["base"])[16:],"little")
+    middle = sum((layout>>(2*j))&3==1 for j in range(16))
+    fixed = {"paired":2222,"ahead":2224,"offsets":2224}.get(name,2225)
+    pair = {"paired":11,"ahead":11,"offsets":10}.get(name,12)
+    tail = 4 if name=="offsets" else 5
+    return fixed-middle+13*m+pair*((t-o)//2)+tail*o+(multi if name=="ahead" else 0)
+
+
 def verify(jobs,counts):
     require(len(counts)==len(jobs)*len(NAMES)*2,"trace count")
     old = {(r["case"],r["phase"],r["method"]):r for r in read(prior.ROOT.parent/"bias/arm/counts.csv")}
@@ -144,7 +157,8 @@ def verify(jobs,counts):
                 if phase=="full":
                     expected.update(allocated_B=0,dst_write_B=16*m)
                     if name in MODES:
-                        expected.update(work_write_B=work,work_read_B=8*(128+m+int(plans[name]["terms"])))
+                        expected.update(work_write_B=work,work_read_B=8*(128+m+int(plans[name]["terms"])),
+                                        insns=scan(m,plans[name]))
                     else:
                         for k in ("work_write_B","work_read_B"):
                             expected[k] = int(old[c,phase,name][k])
