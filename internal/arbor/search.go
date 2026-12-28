@@ -266,7 +266,7 @@ func share(x, y planes, sub bool) int {
 	return n
 }
 
-func (s *search) pairs(r *Recipe, signed bool) {
+func (s *search) pairs(r *Recipe, signed bool) (saved int) {
 	// A stale candidate is an upper bound: old terms only lose uses.
 	q := make(agenda, 0, s.k*s.k)
 	put := func(i, j int, sub bool) {
@@ -300,6 +300,7 @@ func (s *search) pairs(r *Recipe, signed bool) {
 			}
 			continue
 		}
+		saved += n
 		if a.sub {
 			y.p, y.n = y.n, y.p
 			r.add(a.y, a.x)
@@ -321,12 +322,13 @@ func (s *search) pairs(r *Recipe, signed bool) {
 			add(id)
 		}
 	}
+	return saved
 }
 
 // Design fixes all routes without consulting B. Tie breaking is part
 // of the offline protocol so the independent planner can check every byte.
 func Design(a []int8, m, k int) (Bundle, error) {
-	return design(a, m, k, 1<<Choices-1)
+	return design(a, m, k, 1<<Choices-1, nil)
 }
 
 // DesignOne computes a single recipe without running the other searches.
@@ -335,11 +337,21 @@ func DesignOne(a []int8, m, k, kind int) (Recipe, error) {
 	if kind < 0 || kind >= Choices {
 		return Recipe{}, errors.New("arbor: invalid recipe kind")
 	}
-	b, e := design(a, m, k, 1<<kind)
+	b, e := design(a, m, k, 1<<kind, nil)
 	return b[kind], e
 }
 
-func design(a []int8, m, k, mask int) (out Bundle, err error) {
+// DesignSized returns the centered recipe and the exact residual count
+// on its training input. Each accepted merge removes one item on every
+// row to which it applies. No second pass over A or per-row metadata
+// is required. A different input may need more or fewer items.
+func DesignSized(a []int8, m, k int) (Recipe, int, error) {
+	var count int
+	b, e := design(a, m, k, 1<<Center, &count)
+	return b[Center], count, e
+}
+
+func design(a []int8, m, k, mask int, count *int) (out Bundle, err error) {
 	if k < 1 || k > MaxK || m <= 0 || m > len(a)/k || len(a) != m*k {
 		return out, errors.New("arbor: invalid dimensions")
 	}
@@ -367,16 +379,25 @@ func design(a []int8, m, k, mask int) (out Bundle, err error) {
 		if mask&(1<<id) == 0 {
 			continue
 		}
+		terms := 0
 		for j := range k {
 			src := s.state[j].p
-			if id == Center && pop(src) > m/2 {
-				src = s.state[j].n
-				out[id][2+j/8] |= 1 << (j & 7)
+			if id == Center {
+				n := pop(src)
+				if n > m/2 {
+					src = s.state[j].n
+					out[id][2+j/8] |= 1 << (j & 7)
+					n = m - n
+				}
+				terms += n
 			}
 			copy(s.uses[j].p, src)
 			clear(s.uses[j].n)
 		}
-		s.pairs(&out[id], false)
+		saved := s.pairs(&out[id], false)
+		if count != nil && id == Center {
+			*count = terms - saved
+		}
 	}
 	if !trees {
 		return out, nil
