@@ -325,14 +325,32 @@ func (s *search) pairs(r *Recipe, signed bool) {
 
 // Design fixes all routes without consulting B. Tie breaking is part
 // of the offline protocol so the independent planner can check every byte.
-func Design(a []int8, m, k int) (out Bundle, err error) {
+func Design(a []int8, m, k int) (Bundle, error) {
+	return design(a, m, k, 1<<Choices-1)
+}
+
+// DesignOne computes a single recipe without running the other searches.
+// For each kind the exact result must agree with Design, including ties.
+func DesignOne(a []int8, m, k, kind int) (Recipe, error) {
+	if kind < 0 || kind >= Choices {
+		return Recipe{}, errors.New("arbor: invalid recipe kind")
+	}
+	b, e := design(a, m, k, 1<<kind)
+	return b[kind], e
+}
+
+func design(a []int8, m, k, mask int) (out Bundle, err error) {
 	if k < 1 || k > MaxK || m <= 0 || m > len(a)/k || len(a) != m*k {
 		return out, errors.New("arbor: invalid dimensions")
 	}
 	chunks := (m-1)/64 + 1
 	n := 2*k - 1
-	s := &search{k: k, m: m, nodes: make([]edge, k, n), gain: make([]int, n),
-		state: arena(n, chunks), out: arena(n, chunks), uses: arena(n, chunks)}
+	trees := mask&(1<<Tree|1<<Hybrid) != 0
+	size := k
+	if trees {
+		size = n
+	}
+	s := &search{k: k, m: m, state: arena(size, chunks), uses: arena(n, chunks)}
 	for i := range m {
 		for j, x := range a[i*k : i*k+k] {
 			v := s.state[j]
@@ -346,6 +364,9 @@ func Design(a []int8, m, k int) (out Bundle, err error) {
 		}
 	}
 	for _, id := range []int{Positive, Center} {
+		if mask&(1<<id) == 0 {
+			continue
+		}
 		for j := range k {
 			src := s.state[j].p
 			if id == Center && pop(src) > m/2 {
@@ -357,9 +378,20 @@ func Design(a []int8, m, k int) (out Bundle, err error) {
 		}
 		s.pairs(&out[id], false)
 	}
+	if !trees {
+		return out, nil
+	}
+	s.nodes = make([]edge, k, n)
+	s.gain = make([]int, n)
+	s.out = arena(n, chunks)
 	s.prim()
 	s.improve()
-	s.forest(&out[Tree], nil)
+	if mask&(1<<Tree) != 0 {
+		s.forest(&out[Tree], nil)
+	}
+	if mask&(1<<Hybrid) == 0 {
+		return out, nil
+	}
 	keep := make([]bool, n)
 	s.prune(s.root, m/40, keep)
 	s.forest(&out[Hybrid], keep)

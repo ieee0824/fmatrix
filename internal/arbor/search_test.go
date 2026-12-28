@@ -51,6 +51,10 @@ func TestDesign(t *testing.T) {
 				t.Fatal("order drift")
 			}
 			for j, r := range recipes {
+				single, e := DesignOne(a, m, k, j)
+				if e != nil || single != r {
+					t.Fatal("solo search drift", k, m, j, e)
+				}
 				if !r.Valid(k, j) {
 					t.Fatal("invalid pair", k, m, j)
 				}
@@ -69,6 +73,11 @@ func TestDesign(t *testing.T) {
 					}
 				}
 			}
+		}
+	}
+	for _, id := range []int{-1, Choices} {
+		if _, e := DesignOne([]int8{1}, 1, 1, id); e == nil {
+			t.Fatal("accepted invalid recipe kind")
 		}
 	}
 	if _, e := Design([]int8{-1}, 1, 1); e == nil {
