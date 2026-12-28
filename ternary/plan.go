@@ -45,7 +45,19 @@ const (
 	// search minimizes the same estimate across all full-width tiles.
 	// Remainders of one to three inner columns are packed across rows.
 	Pooled
+	// VectorAdd packs the same left as Vector. With two right columns,
+	// it adds subsequent full panels directly to the previous sum. An
+	// inner remainder may still require scratch. Other widths use Vector.
+	VectorAdd
 )
+
+func (s Strategy) vector() bool { return s == Vector || s == VectorAdd }
+
+// Only independent vector panels may use a running total. A reference
+// to a parent row must see the parent's panel sum, not its total.
+func (p *Plan) adds(k, n int) bool {
+	return n == 2 && k == width && p.strategy == VectorAdd
+}
 
 // Options has usable zero values. TableBytes limits the live partial-sum
 // table alone. Right/output staging and one-time packing memory are separate.
@@ -170,11 +182,11 @@ func Pack(a []int8, m, k int, o Options) (*Plan, error) {
 		o.TableBytes = 4096
 	}
 	if m < 1 || k < 1 || k > MaxInner || m > math.MaxInt/4 || m > math.MaxInt/k || len(a) != m*k ||
-		o.Rows < 1 || o.Rows > 4096 || o.Frontier < 0 || o.Strategy > Pooled ||
+		o.Rows < 1 || o.Rows > 4096 || o.Frontier < 0 || o.Strategy > VectorAdd ||
 		(o.TableBytes != 2048 && o.TableBytes != 4096) {
 		return nil, ErrShape
 	}
-	directTail := o.Strategy == Vector
+	directTail := o.Strategy.vector()
 	if o.Strategy == Auto {
 		o.Strategy = Fixed
 		if nativeVector {
@@ -183,7 +195,7 @@ func Pack(a []int8, m, k int, o Options) (*Plan, error) {
 	}
 	// Full vector tiles and both tail readers validate every digit while
 	// packing. Search strategies require valid input *before* scoring it.
-	if o.Strategy != Vector {
+	if !o.Strategy.vector() {
 		for _, x := range a {
 			if x < -1 || x > 1 {
 				return nil, ErrValue
@@ -225,7 +237,7 @@ func Pack(a []int8, m, k int, o Options) (*Plan, error) {
 				return nil, err
 			}
 			b = block{plan: t, method: "tail"}
-		case o.Strategy == Vector:
+		case o.Strategy.vector():
 			t, err := tritvector.Pack(x, h, o.TableBytes)
 			if err == tritvector.ErrTrit {
 				return nil, ErrValue
@@ -286,7 +298,7 @@ func (p *Plan) staging(nr int) {
 				if lanes != n {
 					s.Right = max(s.Right, k*lanes)
 				}
-				if lanes != n || seen {
+				if lanes != n || (seen && !p.adds(k, n)) {
 					s.Output = max(s.Output, rows*lanes)
 				}
 			}

@@ -33,7 +33,7 @@ func (p *Plan) lanes(k, n int) int {
 		}
 		return n
 	}
-	if p.strategy == Vector {
+	if p.strategy.vector() {
 		return n
 	}
 	return 4

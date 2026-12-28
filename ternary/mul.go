@@ -1,6 +1,10 @@
 package ternary
 
-import "math"
+import (
+	"math"
+
+	"fmatrix/internal/tritvector"
+)
 
 // Sizes reports element counts for one call. Only Table counts toward
 // Options.TableBytes, and its storage is reused for every tile.
@@ -79,8 +83,13 @@ func (p *Plan) Mul(dst []int32, b []int8, n int, w Workspace) error {
 						gather(right, b[k0*n+j:], n, cols, lanes)
 					}
 				}
-				// Only the first contribution can go directly to dst.
-				// Each parent must see this tile's own partial sums.
+				if !block.first && p.adds(k, n) {
+					if err := block.plan.(*tritvector.Plan).Add2(target[:2*m], right); err != nil {
+						return err
+					}
+					continue
+				}
+				// The remaining readers need their own partial sums.
 				stage := n != lanes || !block.first
 				var out []int32
 				if stage {

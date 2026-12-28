@@ -117,7 +117,7 @@ func TestShapes(t *testing.T) {
 		{7, 129}, {8, 138}, {9, 255}, {17, 256}, {23, 257}, {33, 387}, {1, 641}, {4097, 129}} {
 		m, k := tc[0], tc[1]
 		a := values(m*k, true, uint64(k+997*m))
-		for _, mode := range []Strategy{Auto, Vector, Fixed, Reuse, Pooled} {
+		for _, mode := range []Strategy{Auto, Vector, VectorAdd, Fixed, Reuse, Pooled} {
 			if m >= 4096 && (mode == Reuse || mode == Pooled) {
 				continue
 			}
@@ -270,7 +270,7 @@ func TestRejectBeforeWrite(t *testing.T) {
 }
 
 func TestNoAllocations(t *testing.T) {
-	for _, mode := range []Strategy{Auto, Fixed, Vector, Reuse, Pooled} {
+	for _, mode := range []Strategy{Auto, Fixed, Vector, VectorAdd, Reuse, Pooled} {
 		for _, k := range []int{128, 260} {
 			a := values(24*k, true, 132)
 			p, e := Pack(a, 24, k, Options{Strategy: mode})
