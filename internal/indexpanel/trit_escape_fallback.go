@@ -1,4 +1,4 @@
-//go:build !armprobe || (escapeprobe && tritprobe && code16probe && statesprobe && (purego || !arm.6))
+//go:build (purego || !arm.6) && (!armprobe || escapeprobe && tritprobe && code16probe && statesprobe)
 
 package indexpanel
 

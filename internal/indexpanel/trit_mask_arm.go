@@ -1,4 +1,4 @@
-//go:build arm.6 && armprobe && maskprobe && !purego
+//go:build arm.6 && !purego && (!armprobe || maskprobe)
 
 package indexpanel
 

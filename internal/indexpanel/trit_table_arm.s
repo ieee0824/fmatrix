@@ -1,4 +1,4 @@
-//go:build arm.6 && armprobe && tritprobe && !purego
+//go:build arm.6 && !purego && (!armprobe || tritprobe)
 
 #include "textflag.h"
 
