@@ -25,7 +25,10 @@ func TestPositions(t *testing.T) {
 					t.Fatal(q, e.name)
 				}
 				e.verify(x)
-				if got := testing.AllocsPerRun(1, func() { e.batch(1) }); got != 0 {
+				// Use the same steady-state window as the other engines.
+				// AllocsPerRun samples process-wide counters, so one sample
+				// alone can attribute an unrelated allocation to this batch.
+				if got := testing.AllocsPerRun(6, func() { e.batch(1) }); got != 0 {
 					t.Fatal(q, e.name, got)
 				}
 			}
