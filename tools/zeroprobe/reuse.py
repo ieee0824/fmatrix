@@ -8,6 +8,8 @@ from build_probe import require
 REPETITIONS = (1,2,4,8,16,32,64,128)
 # Includes re-encoding raw rows from a frozen recipe. Recipe selection is
 # a separate host task and does not appear in these board-only totals.
+ONECOL_TOTALS = ("pick/dense","pick/raw","pick/one","pick/fewopt","sample/pick","sample/dense",
+                 "raw/padraw","one/padfive","fewopt/few","batchraw/pick","batchfive/pick")
 BIPOLAR_TOTALS = ("signs42/signs44","signs672/signs674","signs672/signs42","signs674/signs44",
                   "signs42/walk2","signs44/walk4","signs672/walk2","signs674/walk4",
                   "signs42/mask2","signs44/mask4","signs672/mask2","signs674/mask4",

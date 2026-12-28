@@ -13,9 +13,13 @@ from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol")
 
 FOCUS = {
+    "onecol": ("raw/dense one/dense few/dense fewopt/dense pick/dense sample/dense "
+               "fewopt/few fewopt/one pick/one sample/one pick/fewopt sample/pick "
+               "pick/raw raw/padraw one/padfive pick/padraw pick/padfive "
+               "batchraw/raw batchfive/one batchraw/pick batchfive/pick"),
     "bipolar": ("signs42/signs44 signs672/signs674 signs672/signs42 signs674/signs44 "
                 "signs42/walk2 signs44/walk4 signs672/walk2 signs674/walk4 "
                 "signs42/mask2 signs44/mask4 signs672/mask2 signs674/mask4 "
