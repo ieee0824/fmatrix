@@ -26,27 +26,29 @@ type Plan struct {
 // two signed bytes per column. At most nine residual rows are kept in
 // ordinary two-bit panels. No input aliases the resulting storage.
 func Pack(a []int8, m, k int) (*Plan, error) {
-	return packPlan(a, m, k, false)
+	return packPlan(a, m, k, Six, false)
 }
 
-func packPlan(a []int8, m, k int, five bool) (*Plan, error) {
-	if m < 1 || k < 128 || k > MaxInner || k%128 != 0 || m > math.MaxInt/k || len(a) != m*k {
+func packPlan(a []int8, m, k int, code WideCode, overlap bool) (*Plan, error) {
+	if m < 1 || k < 128 || k > MaxInner || k%128 != 0 || m > math.MaxInt/k || len(a) != m*k || code > Half84 {
 		return nil, ErrShape
 	}
 	bulk := m / 10 * 10
-	p := &Plan{m: m, k: k, data: make([]int8, (bulk/5)*k)}
-	if bulk != 0 {
-		if five {
-			ok, valid := packFiveBlocks(p.data, a[:bulk*k], bulk, k)
-			if ok && !valid || !ok && !packFiveGo(p.data, a[:bulk*k], bulk, k) {
-				return nil, ErrTrit
-			}
-		} else {
-			ok, valid := packBlocks(p.data, a[:bulk*k], bulk, k)
-			if ok && !valid || !ok && !packGo(p.data, a[:bulk*k], bulk, k) {
-				return nil, ErrTrit
-			}
+	size := bulk / 5 * k
+	overlap = overlap && bulk >= 10 && m-bulk >= 8
+	extra := 0
+	if overlap {
+		extra = 2 * k
+	}
+	p := &Plan{m: m, k: k, data: make([]int8, size+extra)}
+	if bulk != 0 && !code.encode(p.data[:size:size], a[:bulk*k:bulk*k], bulk, k) {
+		return nil, ErrTrit
+	}
+	if overlap {
+		if !code.encode(p.data[size:], a[(m-10)*k:], 10, k) {
+			return nil, ErrTrit
 		}
+		return p, nil
 	}
 	if rem := m - bulk; rem > 0 {
 		p.last = make([]*tritvector.Plan, k/128)

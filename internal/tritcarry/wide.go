@@ -1,20 +1,62 @@
 package tritcarry
 
-// WidePlan uses either five or six byte projections for each group
-// of five rows. Its payload cannot be used by the other reader.
-type WidePlan struct {
-	core *Plan
-	five bool
+// WideCode selects a byte alphabet and its matching reconstruction.
+type WideCode uint8
+
+const (
+	Six    WideCode = iota // scaled base three
+	Half87                 // weights 1, 3, 9, 27, 87
+	Half84                 // weights 1, 3, 9, 27, 84
+)
+
+func (code WideCode) encode(dst, a []int8, m, k int) bool {
+	switch code {
+	case Six:
+		if ok, valid := packBlocks(dst, a, m, k); ok {
+			return valid
+		}
+		return packGo(dst, a, m, k)
+	case Half87:
+		if ok, valid := packFiveBlocks(dst, a, m, k); ok {
+			return valid
+		}
+		return packFiveGo(dst, a, m, k)
+	case Half84:
+		if ok, valid := packShortBlocks(dst, a, m, k); ok {
+			return valid
+		}
+		return packShortGo(dst, a, m, k)
+	}
+	return false
 }
 
-// PackWide uses ten rows at a time. five selects the signed halving
-// projection. With five=false, the payload is the one used by Pack.
+type WidePlan struct {
+	core    *Plan
+	code    WideCode
+	overlap bool
+}
+
+// PackWide preserves the original six and five projection comparison.
 func PackWide(a []int8, m, k int, five bool) (*WidePlan, error) {
-	p, err := packPlan(a, m, k, five)
+	code := Six
+	if five {
+		code = Half87
+	}
+	return PackColumns(a, m, k, code, false)
+}
+
+func PackWideShort(a []int8, m, k int) (*WidePlan, error) {
+	return PackColumns(a, m, k, Half84, false)
+}
+
+// PackColumns optionally repeats one or two rows of the last full group.
+// This never uses more bytes than the two-bit remainder.
+func PackColumns(a []int8, m, k int, code WideCode, overlap bool) (*WidePlan, error) {
+	p, err := packPlan(a, m, k, code, overlap)
 	if err != nil {
 		return nil, err
 	}
-	return &WidePlan{core: p, five: five}, nil
+	return &WidePlan{core: p, code: code, overlap: m%10 != 0 && len(p.last) == 0}, nil
 }
 
 func (p *WidePlan) Bytes() int        { return p.core.Bytes() }
@@ -46,14 +88,12 @@ func (p *WidePlan) Mul(dst []int32, b []int8, n int, w []int8) error {
 		if !wideRight(packed, b, q.k, n) {
 			rightGo(packed, b, q.k, n)
 		}
-		ok := false
-		if p.five {
-			ok = wideFive(out, q.data, packed, m, q.k, n)
-		} else {
-			ok = wideSix(out, q.data, packed, m, q.k, n)
-		}
-		if !ok {
-			wideGo(out, q.data, packed, m, q.k, n, p.five)
+		size := 2 * (m / 10) * q.k
+		p.code.multiply(out, q.data[:size:size], packed, m, q.k, n)
+		if p.overlap {
+			// The overlap is overwritten by exactly the same product.
+			p.code.multiply(dst[(q.m-10)*n:], q.data[size:], packed, 10, q.k, n)
+			return nil
 		}
 	}
 	if m == q.m {
@@ -78,7 +118,15 @@ func rightGo(dst, b []int8, k, n int) {
 }
 
 func packFiveGo(dst, a []int8, m, k int) bool {
-	weights := [5]int{1, 3, 9, 27, 87}
+	return packDigits(dst, a, m, k, 87)
+}
+
+func packShortGo(dst, a []int8, m, k int) bool {
+	return packDigits(dst, a, m, k, 84)
+}
+
+func packDigits(dst, a []int8, m, k, last int) bool {
+	weights := [5]int{1, 3, 9, 27, last}
 	for i := 0; i < m; i += 10 {
 		for t := range k {
 			for r := range 2 {
@@ -117,7 +165,54 @@ func recoverFive(p, a, b, c, d int32) [5]int32 {
 	return [5]int32{(p + 3*b) >> 8, (j + 3*c) >> 8, (f - h - 3*d) >> 8, (d - f - 3*a) >> 8, (a + 3*p) >> 8}
 }
 
+func projectShort(p int8) [5]int8 {
+	a, b := -3*p, 85*p
+	h := half(a, b)
+	j := int8((int16(h) - int16(p)) >> 1)
+	l := j >> 2
+	return [5]int8{p, a, b, b + 83*l, l + 3*a}
+}
+
+func recoverShort(p, a, b, c, d int32) [5]int32 {
+	h := (a + b) >> 1
+	j := (h - p) >> 1
+	l := j >> 2
+	return [5]int32{(p + 3*b) >> 8, (l - h - 3*c) >> 8, (c - 3*d) >> 8, (d - l - 3*a) >> 8, (a + 3*p) >> 8}
+}
+
+func (code WideCode) multiply(dst []int32, z, w []int8, m, k, n int) {
+	var ok bool
+	switch code {
+	case Six:
+		ok = wideSix(dst, z, w, m, k, n)
+	case Half87:
+		ok = wideFive(dst, z, w, m, k, n)
+	case Half84:
+		ok = wideShort(dst, z, w, m, k, n)
+	}
+	if !ok {
+		code.portable(dst, z, w, m, k, n)
+	}
+}
+
+func wideShortGo(dst []int32, z, w []int8, m, k, n int) {
+	Half84.portable(dst, z, w, m, k, n)
+}
+
 func wideGo(dst []int32, z, w []int8, m, k, n int, five bool) {
+	code := Six
+	if five {
+		code = Half87
+	}
+	code.portable(dst, z, w, m, k, n)
+}
+
+func (code WideCode) portable(dst []int32, z, w []int8, m, k, n int) {
+	five := code != Six
+	project, recover := projectFive, recoverFive
+	if code == Half84 {
+		project, recover = projectShort, recoverShort
+	}
 	for i := 0; i < m; i += 10 {
 		for r := range 2 {
 			var acc [6][8]int32
@@ -125,7 +220,7 @@ func wideGo(dst []int32, z, w []int8, m, k, n int, five bool) {
 				q := z[(i/10)*2*k+16*(t/8)+8*r+t%8]
 				at := (t&^7)*n + t%8
 				if five {
-					for j, v := range projectFive(q) {
+					for j, v := range project(q) {
 						for h := range n {
 							acc[j][h] += int32(v) * int32(w[at+8*h])
 						}
@@ -141,7 +236,7 @@ func wideGo(dst []int32, z, w []int8, m, k, n int, five bool) {
 			}
 			for h := range n {
 				if five {
-					y := recoverFive(acc[0][h], acc[1][h], acc[2][h], acc[3][h], acc[4][h])
+					y := recover(acc[0][h], acc[1][h], acc[2][h], acc[3][h], acc[4][h])
 					for j, v := range y {
 						dst[(i+2*j+r)*n+h] = v
 					}
