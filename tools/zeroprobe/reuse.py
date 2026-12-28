@@ -8,6 +8,9 @@ from build_probe import require
 REPETITIONS = (1,2,4,8,16,32,64,128)
 # Includes re-encoding raw rows from a frozen recipe. Recipe selection is
 # a separate host task and does not appear in these board-only totals.
+UNFOLD_TOTALS = ("free/expand","one/free","bank/free","bank/one","bank/reed","bank/bridge","bank/sized",
+                 "price/free","round8/price","round/round8","round/expand","pad/reed","pad/round","pad/bridge",
+                 "bank/index","bank/word4","bank/word-rot","bank/choose","pad/sized","pad/word4")
 RECLAIM_TOTALS = ("reuse4/four","top4/old4top","top4/reuse4","top3/top4","pack-old/four",
                   "pack-reuse/reuse4","pack-reuse/pack-old","pack-reuse/bridge","pack-reuse/sized",
                   "pack-reuse/index","pack-reuse/word4","pack-reuse/fast-half","top4/fast-top","top3/triple")

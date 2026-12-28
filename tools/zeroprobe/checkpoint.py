@@ -101,6 +101,9 @@ def results(family, pin, full):
                 if family=="reclaim":
                     import reclaim_report
                     reclaim_report.main(True)
+                if family=="unfold":
+                    import unfold_report
+                    unfold_report.main(True)
     clock = read(root/"clock.csv")
     require(len(clock) in (2,4) and (len(clock)==4)==any(int(x["repeat"]) for x in clock[:2]),
             "repeat rule "+family)
