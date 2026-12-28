@@ -1,7 +1,8 @@
 """Independent row-wise oracle for the ribbon experiment.
 
-plan(frame, row) returns the eight records in METHODS order. The CLI needs
-only Python's standard library. No Go program or generated plan is consulted.
+plan(frame, row) returns the eight records in METHODS order. Planning needs
+only Python's standard library and the supplied frame and metadata. The
+optional fixture check compares the plain stream with the saved jump hashes.
 """
 import argparse
 import csv
@@ -205,6 +206,81 @@ def decide(rows, weights, method):
         j -= step.n
     steps.reverse()
     return steps
+
+
+
+# Indexed by width. See _local_laws for the finite proof.
+_CUT = (0, 4, 3, 3, 2, 2, 2, 2, 2)
+
+
+def split_cross(rows, weights):
+    """Return cross's exact steps and a count of rows by shortcut.
+
+    This check keeps the baseline decide() independent and tests whether
+    dynamic programming can be restricted to ambiguous equal-length gaps.
+    """
+    from collections import Counter
+
+    counts, out = Counter(), []
+    sizes = list(map(len, rows))
+    if 128 in sizes:
+        counts["fallback"] = len(rows)
+        return [PLAIN[t] for t in sizes], counts
+
+    def gap(a, b, w, ambiguous):
+        if a == b:
+            return
+        if ambiguous:
+            counts["dp"] += b-a
+            out.extend(decide(rows[a:b], weights[a:b], "cross"))
+            return
+        # _local_laws rules out extra tiles. With the smallest possible
+        # number of tiles, the earliest final-tile tie is the short remainder.
+        counts["distinct_neighbors"] += b-a
+        q, r = divmod(b-a, 4)
+        out.extend([LINES[4, w, True]]*q)
+        if r:
+            line = LINES[r, w, True]
+            out.append(PLAIN[w] if r == 1 and PLAIN[w].scan <= line.scan else line)
+
+    start = 0
+    while start < len(rows):
+        w = sizes[start]
+        stop = start+1
+        while stop < len(rows) and sizes[stop] == w:
+            stop += 1
+        if w > 8:
+            counts["long"] += stop-start
+            out.extend([PLAIN[w]]*(stop-start))
+        elif w == 0:
+            # Cost minus 3 per row is 10 per ordinary row and 14 per
+            # repeat. A single leftover goes last, a repeat remainder first.
+            counts["empty"] += stop-start
+            q, r = divmod(stop-start, 255)
+            if r > 1:
+                out.append(REPEAT[r, 0])
+            out.extend([REPEAT[255, 0]]*q)
+            if r == 1:
+                out.append(PLAIN[0])
+        else:
+            i = a = start
+            ambiguous = False
+            while i < stop:
+                j = i+1
+                while j < stop and rows[j] == rows[i]:
+                    j += 1
+                if _CUT[w] <= j-i <= 255:
+                    gap(a, i, w, ambiguous)
+                    out.append(REPEAT[j-i, w])
+                    counts["forced"] += j-i
+                    a, ambiguous = j, False
+                elif j-i >= 2:
+                    ambiguous = True
+                i = j
+            gap(a, stop, w, ambiguous)
+        start = stop
+    require(sum(counts.values()) == len(rows), "split coverage")
+    return out, counts
 
 
 def _open(ids, w, pairs):
@@ -426,8 +502,47 @@ def _exhaustive():
                 got = decide(rows, weights, method)
                 actual = sum(s.scan for s in got), tuple(s[:3] for s in got)
                 require(actual == oracle(rows, method), f"partition {method} {rows}")
+                if method == "cross":
+                    require(split_cross(rows, weights)[0] == got, "split tie")
                 checked += 1
     return checked
+
+
+def _local_laws():
+    """Finite certificates for two cost reductions specific to cross.
+
+    No tile crosses a change in w. Within a constant-width interval lacking
+    any adjacent duplicates, replacing two partial tiles by 4 and a remainder
+    (or just one tile) never costs more. This proves greedy *cost*, not ties.
+
+    For a maximal run of identical rows of length k..255, every optimum must
+    contain a repeat. If none is present, remove k consecutive equal rows
+    from at most k tiles, insert one repeat, then restore the a rows on the
+    left and b on the right. All cuts strictly improve the old cost at the
+    thresholds below. Once a repeat is present, absorbing a neighbor costs
+    3, strictly less than shortening the neighboring tile saves. Adjacent
+    repeats merge. The upper bound 255 is needed for this last argument.
+    """
+    margins = (7, 6, 7, 1, 3, 5, 6, 18)
+    for w, (k, margin) in enumerate(zip(_CUT[1:], margins), 1):
+        g = [0] + [LINES[n, w, True].scan for n in range(1, 5)]
+        g[1] = min(g[1], PLAIN[w].scan)
+        require(min(g[n]-g[n-1] for n in range(1, 5)) > 3, "absorb a neighbor")
+        for a, b in product(range(1, 4), repeat=2):
+            require(g[a]+g[b] >= g[min(a+b, 4)]+g[max(a+b-4, 0)]+int(a+b <= 4),
+                    "partial tiles")
+        gain = min(sum(g[n] for n in tiles) - g[a] - g[b] - REPEAT[k, w].scan
+                   for count in range(1, k+1)
+                   for tiles in product(range(1, 5), repeat=count)
+                   for a in range(tiles[0]) for b in range(tiles[-1])
+                   if sum(tiles)-a-b == k)
+        require(gain == margin, "repeat cut bound")
+    # The thresholds cannot uniformly be lowered by one. Each witness
+    # contains just one repeated run, which an optimum leaves uncompressed.
+    for w, symbols in ((1, "abcxxxde"), (2, "axxb"), (3, "abcxxdef")):
+        rows = [bytes(range(ord(c)-97, ord(c)-97+w)) for c in symbols]
+        require(all(x.kind != "repeat" for x in decide(rows, [w]*len(rows), "cross")),
+                "short repeat counterexample")
 
 
 def _edges():
@@ -448,6 +563,7 @@ def _edges():
             greedy = decide(rows, [w]*m, "greedy")
             require(greedy[0].kind == "repeat" and greedy[0].n == min(m, 255), "greedy run")
             optimum = decide(rows, [w]*m, "cross")
+            require(split_cross(rows, [w]*m)[0] == optimum, "long split")
             require(sum(s.n for s in optimum) == m and all(1 <= s.n <= 255 for s in optimum),
                     "run boundaries")
             if m == 256:
@@ -483,6 +599,7 @@ def _fixtures(verbose):
     require(len(cases) == len({r["case"] for r in cases}) == 42, "fixture roster")
     writer = None
     totals = {name: Counter() for name in METHODS}
+    split = Counter()
     for row in cases:
         frame = (FIXTURES / (row["case"]+".pmm1")).read_bytes()
         p = unpack_frame(frame, row)
@@ -490,6 +607,10 @@ def _fixtures(verbose):
         prices = {}
         for name in METHODS:
             steps = decide(p.rows, p.weights, name)
+            if name == "cross":
+                shortcut, counts = split_cross(p.rows, p.weights)
+                require(shortcut == steps, f"{p.case} split cross")
+                split.update(counts)
             stats, left = pack(p, name, steps)
             decoder.check(left, stats)
             if name == "plain":
@@ -509,6 +630,7 @@ def _fixtures(verbose):
             require(prices[new] <= prices[old], f"{p.case} {new} exceeds {old}")
     if not verbose:
         print(f"verified {len(cases)} frames, {len(cases)*len(METHODS)} streams and all output rows")
+        print("split cross rows", dict(split))
         fields = ("left_B", "scan", "terms", "groups", "repeats", "copies", "lines", "crosses", "opened")
         print("method", *fields)
         for name, stats in totals.items():
@@ -523,6 +645,7 @@ if __name__ == "__main__":
     args = cli.parse_args()
     if args.check or not (args.fixtures or args.cases):
         _edges()
+        _local_laws()
         count = _exhaustive()
         if not args.cases:
             print(f"verified {count} small optimal partitions and the format boundaries")
