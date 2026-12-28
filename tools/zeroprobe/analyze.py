@@ -13,9 +13,13 @@ from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit")
 
 FOCUS = {
+    "circuit": ("last/stagger tail/stagger both/stagger both/last both/tail lead4/both lead4/stagger "
+                "ring/chain ring/both ring/stagger ring/tuned both/tuned both/index both/direct-or-csr "
+                "both/dense ring/index ring/direct-or-csr ring/dense pipe/ring pipe/both pipe/stagger "
+                "pipe/tuned pipe/index pipe/direct-or-csr pipe/dense"),
     "signbands": ("signs674/signs44 signs672/signs42 rows2/signs672 rows4/signs674 planes2/rows2 planes4/rows4 "
                   "p256s/r256s r256s/rows2 p256s/planes2 p256s/signs42 p256s/signs44 r256s/signs42 "
                   "p256/p256s planes4/signs44 p128/r128 p128/planes4 r128/rows4 p128/signs44 "

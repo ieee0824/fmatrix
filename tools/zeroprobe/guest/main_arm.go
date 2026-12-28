@@ -172,6 +172,8 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PrepareGuardcol(id, a, m, k)
 	case 66:
 		return method4.PrepareSignbands(id, a, m, k)
+	case 67:
+		return method4.PrepareCircuit(id, a, m, k)
 	case 57:
 		offset := 64 + m*128 + 512 + (16*m+31)&^31
 		return method4.PrepareTrit(id, a, m, k, region[byte](uintptr(address+offset), 64+18*m))
@@ -271,7 +273,8 @@ func dispatch() {
 		code == 64 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.OnecolNames)) ||
 		code == 65 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.GuardcolNames)) ||
 		code == 66 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.SignbandsNames)) ||
-		code < 1 || code == 60 || code > 66 {
+		code == 67 && (k != 128 || id < 0 || id >= len(method4.CircuitNames)) ||
+		code < 1 || code == 60 || code > 67 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)
@@ -289,7 +292,7 @@ func dispatch() {
 		n := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 48))))
 		size := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 4))))
 		if code == 57 && n != uintptr(64+18*m) || code == 58 && n != uintptr(80+36*m) ||
-			(code == 64 || code == 65 || code == 66) && n != 0 || (code == 59 || code >= 61 && code <= 63) && (n < 320 || n > 1<<20) || code < 57 && n < 1104 ||
+			(code == 64 || code == 65 || code == 66 || code == 67) && n != 0 || (code == 59 || code >= 61 && code <= 63) && (n < 320 || n > 1<<20) || code < 57 && n < 1104 ||
 			n > frameBytes || size > frameBytes-20 || off+((n+31)&^31) != size {
 			return
 		}

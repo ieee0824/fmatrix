@@ -11,6 +11,7 @@ REPETITIONS = (1,2,4,8,16,32,64,128)
 GUARDCOL_TOTALS = tuple("pick/dense sample/dense guard/dense guard/pick guard/census census/pick sample/pick guard/sample guard/one guard/raw guard/fewopt".split())
 ONECOL_TOTALS = ("pick/dense","pick/raw","pick/one","pick/fewopt","sample/pick","sample/dense",
                  "raw/padraw","one/padfive","fewopt/few","batchraw/pick","batchfive/pick")
+CIRCUIT_TOTALS = ("both/stagger","lead4/both","ring/both","ring/stagger","ring/tuned","both/index","ring/index","pipe/ring","pipe/both","pipe/stagger")
 SIGNBANDS_TOTALS = ("planes2/rows2","planes4/rows4","r256s/rows2","p256s/signs42","p256/p256s","p256/planes4","r256/rows4","p256/signs44","r256/signs44","p256/r256")
 BIPOLAR_TOTALS = ("signs42/signs44","signs672/signs674","signs672/signs42","signs674/signs44",
                   "signs42/walk2","signs44/walk4","signs672/walk2","signs674/walk4",
