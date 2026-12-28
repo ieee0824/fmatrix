@@ -27,6 +27,20 @@ func cases(set string) []shape {
 		}
 	}
 	switch set {
+	case "lanes":
+		for _, m := range []int{1, 2, 3, 4, 6, 7, 8, 9, 12, 15, 16, 17, 20, 24, 31, 32, 33, 64, 127, 128, 256, 509, 1024, 4096} {
+			add("lanes", m, 128, 1, 2, 3, 4)
+		}
+	case "tails":
+		for _, m := range []int{8, 64, 509} {
+			for _, k := range []int{1, 2, 3, 4, 5, 7, 8, 11, 15, 16, 23, 24, 31, 32, 47, 48, 63, 64, 79, 80, 95, 96, 111, 112, 127} {
+				add("tails", m, k, 1, 2, 3, 4)
+			}
+		}
+	case "streaming":
+		for _, m := range []int{2048, 8192, 16384, 32768, 65536, 131072} {
+			add("streaming", m, 1024, 1, 4)
+		}
 	case "pilot":
 		for _, m := range []int{7, 8, 9, 128, 509, 4096} {
 			add("inner", m, 128, 1, 2, 3, 4)

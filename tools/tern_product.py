@@ -15,6 +15,10 @@ ROOT = Path(__file__).resolve().parents[1] / "results/row-order/ternary"
 # Name maps to (number of shapes, seed, [(phase, series count, pairs)]).
 SCHEDULES = {
     "pilot": (66, 2026122807, [("mul", 2, 4), ("pack", 1, 3)]),
+    "repeat": (66, 2026122807, [("mul", 2, 4), ("pack", 1, 3)]),
+    "lanes": (96, 2026122807, [("mul", 3, 5), ("pack", 2, 4)]),
+    "tails": (300, 2026122807, [("mul", 2, 4)]),
+    "streaming": (12, 2026122807, [("mul", 2, 4)]),
 }
 CLOCKS = ("wall_ns", "thread_ns", "cpu_ns")
 
@@ -61,7 +65,16 @@ def paired(group, count, name, ref, clock, clean):
 
 
 def shape_methods(suite, m, k, n):
-    if suite == "pilot":
+    if suite == "lanes":
+        names = {"auto", "body", "dense"}
+        if n == 1:
+            return names | {"rows", "lane", "dup", "pinned"}
+        return names | {"tile8", "wide" if n == 4 else "four"}
+    if suite == "tails":
+        return {"auto", "dense", "direct"}
+    if suite == "streaming":
+        return {"auto", "dense"} | ({"vec8"} if n == 1 else {"tile8", "tile4"})
+    if suite in ("pilot", "repeat"):
         names = {"auto", "dense", "vec2", "blas"}
         names.update(("vec4", "vec8") if n == 1 else ("tile4", "tile8"))
         if n == 1 and k == 128:

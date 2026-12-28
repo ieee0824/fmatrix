@@ -6,6 +6,8 @@ import (
 
 	"fmatrix/internal/single"
 	"fmatrix/internal/tritdense"
+	"fmatrix/internal/tritlane"
+	"fmatrix/internal/tritvector"
 	"fmatrix/lowbit"
 	"fmatrix/ternary"
 )
@@ -73,6 +75,47 @@ func build(x *input, name string) *engine {
 		w := s.Make()
 		e.scratch = s.Bytes()
 		e.run = func(idx int) { must(p.Mul(c, x.right(idx), n, w)) }
+	case "body", "wide":
+		if k != 128 || n > 4 || name == "wide" && n != 4 {
+			panic("need m-by-128 and n<=4, or n=4 for wide")
+		}
+		var p *tritvector.Plan
+		e.pack = func() { p = checked(tritvector.Pack(x.a, m, 4096)) }
+		e.pack()
+		e.left = int64(p.Bytes())
+		switch {
+		case n == 1:
+			e.run = func(i int) { must(p.Mul1(c, x.right(i))) }
+		case n == 2:
+			e.run = func(i int) { must(p.Mul2(c, x.right(i))) }
+		case n == 3:
+			e.run = func(i int) { must(p.Mul3(c, x.right(i))) }
+		case name == "wide":
+			e.run = func(i int) { must(p.Mul4Wide(c, x.right(i))) }
+		default:
+			e.run = func(i int) { must(p.Mul4(c, x.right(i), nil)) }
+		}
+	case "lane", "dup", "rows":
+		if k != 128 || n != 1 {
+			panic("need one right column of height 128")
+		}
+		if name == "rows" {
+			var p *tritlane.Rows
+			e.pack = func() { p = checked(tritlane.PackRows(x.a, m)) }
+			e.pack()
+			e.left = int64(p.Bytes())
+			e.run = func(i int) { must(p.Mul1(c, x.right(i))) }
+			break
+		}
+		var p *tritlane.Plan
+		e.pack = func() { p = checked(tritlane.Pack(x.a, m)) }
+		e.pack()
+		e.left = int64(p.Bytes())
+		if name == "dup" {
+			e.run = func(i int) { must(p.Mul1Dup(c, x.right(i))) }
+		} else {
+			e.run = func(i int) { must(p.Mul1(c, x.right(i))) }
+		}
 	case "pinned":
 		if n != 1 || k != 128 {
 			panic("pinned control needs a single column of 128 elements")
