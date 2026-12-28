@@ -50,10 +50,12 @@ def records(path):
         return list(DictReader(src))
 
 
-def fixtures():
+def fixtures(only=None):
     extras = {r["case"]: r for r in records(SAVED/"extra.csv")}
     for r in records(SAVED/"cases.csv"):
         name, m = r["case"], int(r["m"])
+        if only is not None and name not in only:
+            continue
         frame = (RAW/(name+".pmm1")).read_bytes()
         end = 64+128*m
         at = end+512+((16*m+31) & ~31)
@@ -209,7 +211,8 @@ def trio(data, row, destination=None):
         data.extend(pack("<I", word))
 
 
-def measure(rows, d, mode, verify=True):
+def measure(rows, d, mode, verify=True, *, capture=False):
+    require(verify or not capture, "capture requires reconstruction")
     stats = Counter(ops=fixed(d), left=pad(18+2*d), rows=len(rows),
                     terms=sum(map(len, rows)), work=8*(129+d))
     data, rear = bytearray(), bytearray()
@@ -267,6 +270,8 @@ def measure(rows, d, mode, verify=True):
         require(len(buf)+pad(18+2*d) == stats["left"], "stream size")
         got, count = unpack(buf, len(rows), d, mode)
         require(got == rows and count == stats["ops"], "stream contents or instruction count")
+    if capture:
+        return stats, buf
     return stats
 
 
