@@ -8,6 +8,12 @@ type vectorReader interface {
 	Mul2([]int32, []int8) error
 	Mul3([]int32, []int8) error
 }
+
+// The pooled one-to-three-coefficient stream has only 1/2/4 readers.
+type tailTriple interface {
+	WorkLen3() int
+	Mul3([]int32, []int8, []uint32) error
+}
 type tailReader interface {
 	WorkLen1() int
 	WorkLen2() int
@@ -22,7 +28,7 @@ func (p *Plan) lanes(k, n int) int {
 		return 4
 	}
 	if k < width {
-		if n == 3 {
+		if n == 3 && k <= 3 && p.strategy == Pooled {
 			return 4
 		}
 		return n
@@ -40,6 +46,9 @@ func words(r reader, lanes int) int {
 	if s, ok := r.(tailReader); ok {
 		if lanes == 1 {
 			return s.WorkLen1()
+		}
+		if lanes == 3 {
+			return r.(tailTriple).WorkLen3()
 		}
 		return s.WorkLen2()
 	}
@@ -62,6 +71,9 @@ func runBlock(r reader, out []int32, b []int8, table []uint32, lanes int) error 
 	}
 	if lanes == 1 {
 		return r.(tailReader).Mul1(out, b, table)
+	}
+	if lanes == 3 {
+		return r.(tailTriple).Mul3(out, b, table)
 	}
 	return r.(tailReader).Mul2(out, b, table)
 }
