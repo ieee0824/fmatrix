@@ -37,7 +37,7 @@ func (p *Plan) Bytes() int        { return len(p.data) }
 func (p *Plan) BackingBytes() int { return cap(p.data) }
 func (p *Plan) WorkLen1() int     { return 64 }
 
-// Cost counts A32 instruction positions including right preparation,
+// Cost counts A32 instruction positions when the counts fit in int,
 // assuming a word-aligned right vector. Unaligned right vectors use
 // 263 positions instead of 86 in the builder, with the same scan.
 func (p *Plan) Cost() (right, scan int) {

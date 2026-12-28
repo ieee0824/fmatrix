@@ -117,6 +117,14 @@ def small():
             "Go digest")
     print("Go and Python left, right and output digest",digest.hexdigest())
 
+    for m in range(1,4097):
+        dense = price(m)["total"]
+        require(876+166*m>dense,"general tritone")
+        require((953+83*m<dense)==(m>=14),"sign crossover")
+        require(8+100*m<dense,"all short")
+        require((878+132*m<dense)==(m in (54,55) or m>=57),"partial crossover")
+        require((1051+10*m<dense)==(m>=7),"one exceptional row")
+
 
 def compare(c):
     data = tuple(layout(c.rows))
@@ -128,11 +136,21 @@ def compare(c):
 
 def development():
     from trit_block_sparse import saved
+    from trit_few import encode
+    from trit_one import price as one_price
     scores = defaultdict(Counter)
+    choice = Counter()
     for c in saved():
         v = compare(c)["denseone"]
+        one = one_price(c.m,all(0 not in r for r in c.rows))
+        few = encode(c.rows,True)[1]
+        for label,subset in (("compressed",(one,few)),("mixed",(one,few,v))):
+            picked = min(subset,key=lambda z:(z["total"],z["left"]))
+            choice[label] += picked["total"]
+            choice[label+"_bytes"] += picked["left"]
         for k in ("all",c.band):
             scores[k].update(v)
+    print("per-panel selection",dict(choice))
     names = "total right scan left table_read write".split()
     print("band",*names)
     for k,v in scores.items():
