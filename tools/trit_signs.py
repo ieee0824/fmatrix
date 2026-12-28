@@ -181,8 +181,10 @@ def sx(x, bits):
     return (x & (sign-1))-(x & sign)
 
 
-def builders(words):
-    """Identify the three table generation loops by their input LDM."""
+def builders(words, lengths=None):
+    """Identify the table generation loops by their input LDM."""
+    if lengths is None:
+        lengths = [BUILD[j] for j in (4, 6, 7)]
     result = set()
     sizes = []
     for i, ins in enumerate(words):
@@ -191,18 +193,20 @@ def builders(words):
             if target < i and words[target] in (0xe8b10154, 0xe8910054):
                 sizes.append(i+1-target)
                 result.update(range(target, i+1))
-    require(sizes == [BUILD[j] for j in (4, 6, 7)], "builder size")
+    require(sizes == lengths, "builder size")
     return result
 
 
 def check_words(words, build, c, mode):
+    wire = encode(c.rows, mode)
+    return execute(words, build, c, mode, wire, decode(c, wire, mode), price(c.m, mode))
+
+
+def execute(words, build, c, mode, wire, end_table, cost):
     """Word-level checker restricted to the integer instructions in this
     one routine. Count each fetched position, including a false condition.
     Track exact external byte traffic, register shifts and pre-index updates.
     """
-    wire = encode(c.rows, mode)
-    end_table = decode(c, wire, mode)
-    cost = price(c.m, mode)
     require(c.m <= 132, "small register check")
     mem = bytearray([0xbd])*0x8000
     a, b, dst, table, stack = 0x1000, 0x3000, 0x4000, 0x6000, 0x100
@@ -310,7 +314,7 @@ def check_words(words, build, c, mode):
     require(mem[table:table+cost["table"]] == end_table, "final A32 table")
     for k in ("a_read", "b_read", "table_read", "table_write", "read", "write",
               "stack_read", "stack_write"):
-        require(count["c_"+k if k in ("read", "write") else k] == cost[k], "traffic "+k)
+        require(count["c_"+k if k in ("read", "write") else k] == cost[k], f"traffic {k} expected {cost[k]}, counts {count}")
     return seen
 
 
