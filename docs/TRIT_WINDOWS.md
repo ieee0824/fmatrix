@@ -51,3 +51,7 @@ python3 -B tools/test_tern_window.py
 python3 -B tools/tern_payback.py radix radwide --check
 python3 -B tools/tern_window.py radix radwide --check
 ```
+
+## 連続実行での確認
+
+[後から実際に準備と積を続けて測った](../results/row-order/ternary/burst.md)。予測区間に入る35条件のうち29件で5%を超える短縮が確認でき、2件は保留、4件は比較対が足りなかった。区間外でも端から1回の位置で2件が勝った。
