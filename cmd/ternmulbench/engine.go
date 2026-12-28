@@ -27,6 +27,7 @@ type engine struct {
 	scans         [3]func(int)
 	stream        func(idx, rows int)
 	views         *radixViews
+	linear        *tritcarry.Linear28
 }
 
 func checked[T any](x T, err error) T { must(err); return x }
@@ -41,6 +42,8 @@ func must(err error) {
 // still measures the effect of constructing the same plan a second time.
 func scheduledEngine(x *input, name string, earlier map[string]*engine) *engine {
 	switch name {
+	case "linear", "copylinear", "splitlookup":
+		return linearEngine(x, name, earlier)
 	case "apart", "pairs", "together", "copytogether":
 		key := "fringe"
 		if name == "copytogether" {

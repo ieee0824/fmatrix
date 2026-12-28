@@ -27,6 +27,12 @@ func cases(set string) []shape {
 		}
 	}
 	switch set {
+	case "linear":
+		for _, dims := range linearShapes {
+			for _, band := range linearBands(dims[0]) {
+				add(band, dims[0], dims[1], 1, 2)
+			}
+		}
 	case "together", "together4":
 		cols := []int{1, 2}
 		if set == "together4" {
@@ -321,6 +327,9 @@ func makeInput(s shape, seed uint64) *input {
 	g := rand.New(rand.NewPCG(seed, uint64(s.m)<<32|uint64(s.k)))
 	for i := range x.a {
 		x.a[i] = int8(g.Uint32N(3)) - 1
+	}
+	if linearBand(s.band) {
+		fillLinear(x, seed)
 	}
 	g = rand.New(rand.NewPCG(seed^0x716351, uint64(s.k)<<32|uint64(s.n)))
 	for i := range x.b {

@@ -19,6 +19,9 @@ import (
 )
 
 func methods(s shape, blas bool) []string {
+	if linearBand(s.band) {
+		return linearMethods(s)
+	}
 	switch s.band {
 	case "together", "together4":
 		choices := []string{"auto", "alias", "nine18"}
@@ -191,8 +194,8 @@ func methods(s shape, blas bool) []string {
 }
 
 func main() {
-	set := flag.String("set", "pilot", "check, pilot, lanes, tails, streaming, duets, spans, edge3, carry, carrylong, wing, wingtail, strips, stripedge, sum2, radix, radwide, nine, nine4, cover, cover4, edgerule, edgerule4, fringe, fringe4, together, together4, burst, positions, fold or confirm")
-	phase := flag.String("phase", "verify", "verify, mul or pack")
+	set := flag.String("set", "pilot", "check, pilot, lanes, tails, streaming, duets, spans, edge3, carry, carrylong, wing, wingtail, strips, stripedge, sum2, radix, radwide, nine, nine4, cover, cover4, edgerule, edgerule4, fringe, fringe4, together, together4, linear, burst, positions, fold or confirm")
+	phase := flag.String("phase", "verify", "verify, mul, pack or profile (linear only)")
 	series := flag.Uint64("series", 1, "order series number")
 	pairs := flag.Int("pairs", 4, "shuffled then reversed pairs per case")
 	target := flag.Duration("target", 5*time.Millisecond, "approximate time per sample")
@@ -201,6 +204,13 @@ func main() {
 	which := flag.String("methods", "", "override comma-separated methods")
 	blas := flag.Bool("blas", false, "also time single-thread Accelerate with native FP32 operands")
 	flag.Parse()
+	if *phase == "profile" {
+		if *set != "linear" || flag.NArg() != 0 || *only != "." || *which != "" || *blas {
+			panic("profile requires a complete linear input set")
+		}
+		linearProfile(os.Stdout)
+		return
+	}
 	if flag.NArg() != 0 || !slices.Contains([]string{"verify", "mul", "pack"}, *phase) || *series < 1 || *pairs < 1 || *target < time.Microsecond || *probe < time.Microsecond {
 		panic("invalid schedule")
 	}
@@ -218,6 +228,9 @@ func main() {
 	}
 	if *set == "together" || *set == "together4" {
 		seed = 2026122919
+	}
+	if *set == "linear" {
+		seed = linearSeed
 	}
 	if *set == "confirm" {
 		seed = 2026122857

@@ -80,6 +80,17 @@ func (v *Linear28) eligible(i int) bool {
 // Neighboring groups using the same code path share one call. There
 // is no data-dependent check within the inner product.
 func (v *Linear28) Mul(dst []int32, b []int8, n int) error {
+	return v.apply(dst, b, n, true)
+}
+
+// MulLookup keeps exactly the same run boundaries but uses lookup in
+// every run. It separates the choice of projections from the cost of
+// shorter runs when neighboring panels have different eligibility.
+func (v *Linear28) MulLookup(dst []int32, b []int8, n int) error {
+	return v.apply(dst, b, n, false)
+}
+
+func (v *Linear28) apply(dst []int32, b []int8, n int, linear bool) error {
 	if v == nil || v.core == nil || (n != 1 && n != 2) {
 		return ErrShape
 	}
@@ -97,7 +108,7 @@ func (v *Linear28) Mul(dst []int32, b []int8, n int) error {
 				j++
 			}
 		}
-		linear28Run(dst[10*i*n:10*j*n], q.data[2*i*q.k:2*j*q.k], b, (j-i)*10, q.k, n, ok)
+		linear28Run(dst[10*i*n:10*j*n], q.data[2*i*q.k:2*j*q.k], b, (j-i)*10, q.k, n, linear && ok)
 		i = j
 	}
 	if 10*groups == q.m {
@@ -107,7 +118,7 @@ func (v *Linear28) Mul(dst []int32, b []int8, n int) error {
 		return q.streamRemainder(dst[groups*10*n:], b, n)
 	}
 	// PackColumns repeated the final one or two rows of the bulk.
-	linear28Run(dst[(q.m-10)*n:], q.data[2*groups*q.k:], b, 10, q.k, n, v.eligible(groups))
+	linear28Run(dst[(q.m-10)*n:], q.data[2*groups*q.k:], b, 10, q.k, n, linear && v.eligible(groups))
 	return nil
 }
 
