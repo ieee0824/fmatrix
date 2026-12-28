@@ -13,9 +13,13 @@ from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams")
 
 FOCUS = {
+    "seams": ("join4/rawpass join4/turn2 join4/steppass join4/planes4 join4/signs44 "
+              "join4/p256 join4/join2 join4/flat join2/join join2/turn2 join2/flat2 "
+              "join/flat flat2/flat turn2/flat2 flat/rawpass turn2/rawpass rawpass/signs44 "
+              "steppass/planes4"),
     "passes": ("planes4/signs44 planes4/rows4 p256/signs44 rawpass/signs44 rawpass/planes4 "
                "rawpass/p256 rawpass/rawrow rawrow/signs44 steppass/rawpass steppass/steprow "
                "steppass/signs44 steppass/planes4 steppass/p256 steprow/rawrow rawpass/signs42 "

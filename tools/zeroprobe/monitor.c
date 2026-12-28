@@ -80,7 +80,7 @@ static int bad_schedule(const struct spec *v, u32 n) {
     case 64:
     case 65:
     case 66:
-    case 68: return n != 0u;
+    case 68: case 69: return n != 0u;
     case 57: return n != 64u + 18u*v->m;
     case 58: return n != 80u + 36u*v->m;
     case 59:
