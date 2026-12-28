@@ -190,6 +190,9 @@ func (p *Plan) Mul4(dst []int32, b []int8, w []uint32) error {
 	if p == nil || p.m == 0 || len(dst) != 4*p.m || len(b) != 4*p.k || len(w) < p.WorkLen4() {
 		return ErrShape
 	}
+	if p.short(dst, b, 4) {
+		return nil
+	}
 	w = w[:p.WorkLen4()]
 	if !p.native(dst, b, w) {
 		p.portable(dst, b, w)

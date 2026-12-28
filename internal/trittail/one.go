@@ -22,6 +22,9 @@ func (p *Plan) Mul1(dst []int32, b []int8, work []uint32) error {
 	if p == nil || p.m < 1 || len(dst) != p.m || len(b) != p.k || len(work) < p.WorkLen1() {
 		return ErrShape
 	}
+	if p.short(dst, b, 1) {
+		return nil
+	}
 	if p.mode == direct {
 		directOne(dst, p.data, b, p.m, p.k)
 		return nil
