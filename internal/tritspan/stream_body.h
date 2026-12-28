@@ -1,0 +1,109 @@
+// R1 is the first 16-row strip. R8 and R9 start 4*k bytes apart.
+// R2 anchors the right, R5 walks it once per block of rows.
+	MOVD dst+0(FP),R0
+	MOVD left+8(FP),R1
+	MOVD b+16(FP),R2
+	MOVD m+24(FP),R3
+	MOVD k+32(FP),R4
+	MOVD rows+40(FP),R8
+	MOVD $4,R7
+	TBZ $5,R8,check16
+	CMP $48,R3
+	BLO check32
+block48:
+	RESET
+	ADD R4<<2,R1,R8
+	ADD R4<<2,R8,R9
+	ZERO24
+depth48:
+	RIGHT
+	STEP48(28)
+	STEP48(29)
+	STEP48(30)
+	STEP48(31)
+	SUBS $1,R6
+	BNE depth48
+	VDUP R7,V24.S4
+	OUTPUT48
+	MOVD R9,R1
+	SUB $48,R3
+	CMP $48,R3
+	BHS block48
+check32:
+	TBZ $5,R3,check16
+	RESET
+	ADD R4<<2,R1,R8
+	ZERO16
+depth32:
+	RIGHT
+	STEP32(28)
+	STEP32(29)
+	STEP32(30)
+	STEP32(31)
+	SUBS $1,R6
+	BNE depth32
+	VDUP R7,V24.S4
+	OUTPUT32
+	MOVD R8,R1
+	SUB $32,R3
+check16:
+	CMP $16,R3
+	BLO check8
+block16:
+	RESET
+	ZERO8
+depth16:
+	RIGHT
+	STEP16(R1,0,28)
+	STEP16(R1,0,29)
+	STEP16(R1,0,30)
+	STEP16(R1,0,31)
+	SUBS $1,R6
+	BNE depth16
+	VDUP R7,V24.S4
+	OUTPUT16
+	SUB $16,R3
+	CMP $16,R3
+	BHS block16
+check8:
+	TBZ $3,R3,pairs
+	RESET
+	ZERO4(V0,V1,V2,V3)
+depth8:
+	RIGHT
+	STEP8(28)
+	STEP8(29)
+	STEP8(30)
+	STEP8(31)
+	SUBS $1,R6
+	BNE depth8
+	VDUP R7,V24.S4
+	OUTPUT8(V0,V1,V2,V3)
+	SUB $8,R3
+pairs:
+	CMP $2,R3
+	BLO single
+	RESET
+	VMOVI $0,V0.B16
+depth2:
+	RIGHT
+	FMOVQ.P 16(R1),F24
+	TAIL
+	SUBS $1,R6
+	BNE depth2
+	STORE2
+	SUB $2,R3
+	B pairs
+single:
+	CBZ R3,done
+	RESET
+	VMOVI $0,V0.B16
+depth1:
+	RIGHT
+	FMOVD.P 8(R1),F24
+	TAIL
+	SUBS $1,R6
+	BNE depth1
+	STORE1
+done:
+	RET
