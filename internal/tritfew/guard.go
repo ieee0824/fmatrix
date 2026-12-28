@@ -56,14 +56,18 @@ func guardCountGo(dst []uint16, a []int8) {
 
 // guardEstimate may stop once the remaining all-zero completion cannot
 // change the winner. Only the strictly losing case can stop early.
-func guardEstimate(a []int8, m int) (s score, seen int, fixed bool) {
+func guardEstimate(a []int8, m int) (score, int, bool) {
+	return countEstimate(a, m, true)
+}
+
+func countEstimate(a []int8, m int, stop bool) (s score, seen int, fixed bool) {
 	var rows [guardBlock]uint16
 	// Remaining headroom when uninspected rows cost 10 each. A row
 	// costs at most 183, so x/173+1 is the earliest possible stop.
 	x := 156*m - 2
 	for seen < m {
 		n := min(guardBlock, m-seen)
-		if x < 173*n {
+		if stop && x < 173*n {
 			n = x/173 + 1
 		}
 		guardCount(rows[:n], a[128*seen:128*(seen+n)])
@@ -91,21 +95,31 @@ func guardEstimate(a []int8, m int) (s score, seen int, fixed bool) {
 		x = 166*m - 2 - (s.rows - s.gain) - 10*(m-seen)
 		// The bound cannot be crossed without a mandatory table:
 		// direct rows alone cost at most 100 per row.
-		if x < 0 {
+		if stop && x < 0 {
 			return s, seen, true
 		}
 	}
-	return s, seen, false
+	return s, seen, x < 0
 }
 
 // Guard chooses exactly the same reader as Choose, including ties.
 // Occupancy is counted in blocks. The selected packer checks all bytes,
 // including those beyond the last examined block.
 func Guard(a []int8, m int) (Reader, error) {
+	return chooseCount(a, m, true)
+}
+
+// Census keeps Guard's parallel counting kernel and scoring, but always
+// reads all rows in full blocks. It isolates the effect of stopping early.
+func Census(a []int8, m int) (Reader, error) {
+	return chooseCount(a, m, false)
+}
+
+func chooseCount(a []int8, m int, stop bool) (Reader, error) {
 	if m < 1 || m > 4096 || len(a) != 128*m {
 		return nil, ErrShape
 	}
-	s, _, fixed := guardEstimate(a, m)
+	s, _, fixed := countEstimate(a, m, stop)
 	promote := s.gain > 0 && (s.table || s.gain >= 870)
 	size := s.shortBytes
 	if promote {
