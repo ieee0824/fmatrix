@@ -198,6 +198,13 @@ func threadReserve(m, terms, pairs int) int {
 }
 
 func packThread(a []int8, m, k int, r *arbor.Recipe, hint int, fast bool) (*Ribbon, error) {
+	if fast {
+		return packThreadMode(a, m, k, r, hint, threadBridge)
+	}
+	return packThreadMode(a, m, k, r, hint, threadSerial)
+}
+
+func packThreadMode(a []int8, m, k int, r *arbor.Recipe, hint int, mode threadMode) (*Ribbon, error) {
 	if m <= 0 || k != 128 || m > len(a)/128 || len(a) != m*128 ||
 		m > (int(^uint(0)>>1)-512)/700 || !r.Valid(128, arbor.Center) {
 		return nil, ErrShape
@@ -219,10 +226,13 @@ func packThread(a []int8, m, k int, r *arbor.Recipe, hint int, fast bool) (*Ribb
 		}
 		p := threadWriter{buf: make([]byte, start+reserve), lo: start, hi: start + reserve}
 		var status int
-		if fast {
-			status = p.fastWrite(&b, a, m, r)
-		} else {
+		switch mode {
+		case threadSerial:
 			status = p.write(&b, a, m, r)
+		case threadBridge, threadGap:
+			status = p.fastWrite(&b, a, m, r)
+		default:
+			status = p.runs(&b, a, m, r, mode == threadPair)
 		}
 		switch status {
 		case threadUnsigned:
@@ -242,7 +252,15 @@ func packThread(a []int8, m, k int, r *arbor.Recipe, hint int, fast bool) (*Ribb
 			count = true
 			continue
 		}
-		data := p.seal(start, m, reserve)
+		var data []byte
+		if mode == threadGap && p.lo < p.hi && reserve <= m+p.terms {
+			// Repaired group boundaries may have left obsolete IDs.
+			clear(p.buf[p.lo : p.hi-1])
+			p.buf[p.hi-1] = ribStop
+			data = p.buf
+		} else {
+			data = p.seal(start, m, reserve)
+		}
 		data[0] = r[0]
 		copy(data[1:1+pairs], r[arbor.Header:])
 		copy(data[1+pairs:17+pairs], r[2:18])

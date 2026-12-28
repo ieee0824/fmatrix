@@ -318,6 +318,14 @@ func PackRibbon(a []int8, m, k int, mode RibbonMode, r *arbor.Recipe, hint int) 
 	return &Ribbon{*p, true}, nil
 }
 
+// BackingBytes includes unused capacity retained by streaming encoders.
+// Bytes counts the stream (including any deliberately stored gap).
+func (p *Ribbon) BackingBytes() int { return cap(p.data) }
+
+// Header -57 is an unused width-eight crossing. The linked ARM table
+// returns immediately at this slot. Only PackThreadGap emits this byte.
+const ribStop byte = 256 - 57
+
 func (p *Ribbon) Mul4(dst []int32, b []int8, w []uint32) error {
 	if p == nil || p.m <= 0 || len(dst) != 4*p.m || len(b) != 512 || len(w) < p.WorkLen4() {
 		return ErrShape
@@ -353,6 +361,12 @@ func (p *Ribbon) ribbonGo(dst []int32, b []int8, w []uint32) {
 	lo, hi, out := p.start, len(p.data), 0
 	for lo < hi {
 		hi--
+		if p.data[hi] == ribStop {
+			if out != 4*p.m {
+				panic("early ribbon stop")
+			}
+			return
+		}
 		kind, count, width := ribDecode(p.data[hi])
 		reps, k := 1, width&^3
 		if kind == ribAcross {
