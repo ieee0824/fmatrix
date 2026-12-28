@@ -46,7 +46,7 @@ def show(value):
     return "%.6f"%value
 
 
-def estimates(group,names,pairs):
+def estimates(group,names,pairs,measure=elapsed):
     """Per-method median of forward/reverse averages in the same pairs."""
     sample=[[group[i,j][x] for j in (0,1) for x in names] for i in range(pairs)]
     keep=[i for i,q in enumerate(sample) if not any(v["flag"] for v in q)]
@@ -56,7 +56,7 @@ def estimates(group,names,pairs):
             continue
         for clock in CLOCKS:
             values[rule,clock]=tuple(
-                median((elapsed(group[i,0][x],clock)+elapsed(group[i,1][x],clock))/2
+                median((measure(group[i,0][x],clock)+measure(group[i,1][x],clock))/2
                        for i in indices) for x in names)
     return len(keep),values
 
@@ -113,7 +113,7 @@ def aggregate(rows):
                    **{v:counts[v] for v in ("faster","slower","held","insufficient")})
 
 
-def report(suite,check):
+def observations(suite,measure=elapsed):
     data = defaultdict(list)
     folder = ROOT/suite
     for phase, runs, pairs in SCHEDULES[suite][2]:
@@ -128,14 +128,19 @@ def report(suite,check):
                     refs=references(first,b)
                     if ROW_ONLY in preparation_modes(suite,b):
                         require(len(refs)==3 and refs[-1]=="row8","raw INT8 must be the last control")
-                    data[key[0],m,k,n,a,b,phase].append(estimates(group,(a,*refs),pairs))
-    out=[]
+                    data[key[0],m,k,n,a,b,refs,phase].append(estimates(group,(a,*refs),pairs,measure))
     cases=sorted({key[:-1] for key in data})
     require(len(cases)==SCHEDULES[suite][0]*len(SUITES[suite]),"incomplete suite")
     for key in cases:
-        c,m,k,n,a,b=key
         prep,mul=[data[key+(phase,)] for phase in ("pack","mul")]
         require(len(prep)==2 and len(mul)==3,"series count")
+        yield key,prep,mul
+
+
+def report(suite,check):
+    folder=ROOT/suite
+    out=[]
+    for (c,m,k,n,a,b,_),prep,mul in observations(suite):
         for free in preparation_modes(suite,b):
             for uses in COUNTS:
                 result=combine([v for _,v in prep],[v for _,v in mul],uses,free)
