@@ -1,6 +1,8 @@
 """Model transposed 32-byte scans and deterministic selection from raw binary rows."""
 import argparse
 import csv
+from fractions import Fraction
+from functools import lru_cache
 from hashlib import sha256
 from itertools import combinations, product
 from pathlib import Path
@@ -145,6 +147,62 @@ def check_adaptive():
                             ("adaptive rounding", d, q))
                     cases += 1
     print("checked adaptive estimates", cases)
+
+
+def step_tree(m, h):
+    """Minimum probes on step inputs with gap limits from the lower bound.
+
+    A fixed side is constant. The active side can still contain the jump.
+    Its end flags tell whether the left or right edge touches a sentinel.
+    """
+    def fixed(n, edge):
+        cap = h-1 if edge else 2*h-1
+        return max(0, (n-cap+2*h-1)//(2*h))
+
+    @lru_cache(None)
+    def active(n, left, right):
+        if not (left and right) and n <= (h-1 if left or right else 2*h-2):
+            return 0
+        return 1+min(max(active(i, left, False)+fixed(n-i-1, right),
+                         fixed(i, left)+active(n-i-1, False, right))
+                     for i in range(n))
+    return active(m, True, True)
+
+
+def four_rows(k):
+    """Exact minimax on a subset of inputs, allowing nonlinear decisions."""
+    alphabet = {0, 1, k}
+
+    @lru_cache(None)
+    def solve(known):
+        unseen = [i for i, x in enumerate(known) if x < 0]
+        def read(i, x):
+            return known[:i]+(x,)+known[i+1:]
+        if len(unseen) == 1:
+            # Translate away the known sum. A constant sequence forces an
+            # exact answer. All guesses are integer, inside the data range.
+            options = [(x, variation(read(unseen[0], x))) for x in alphabet]
+            return min(max(Fraction(abs(y-x), v) for x, v in options if v)
+                       for y in range(k+1) if all(v or x == y for x, v in options))
+        return min(max(solve(read(i, x)) for x in alphabet) for i in unseen)
+    return solve((-1,)*4)
+
+
+def check_lower():
+    trials = 0
+    for h in range(1, 13):
+        def capacity(n):
+            return max((2*h-1)*n, 2*h*(n-1)-1)
+
+        for m in range(1, 65):
+            q = step_tree(m, h)
+            # Either all interior gaps have extra slack or the final probe
+            # may be saved to refine one gap. Check both sides of the bound.
+            require(capacity(q-1) < m <= capacity(q), ("decision tree", m, h, q))
+            trials += 1
+    for k in (1, 2, 3, 4, 7, 16, 128):
+        require(four_rows(k) == Fraction(k, k+1), ("four-row adversary", k))
+    print("checked step decision trees", trials, "and four-row minimax on 7 alphabets")
 
 
 def trans(m, z):
@@ -294,5 +352,6 @@ if __name__ == "__main__":
     check_products()
     check_gap_bound()
     check_adaptive()
+    check_lower()
     counterexample()
     corpus(args.fixtures)
