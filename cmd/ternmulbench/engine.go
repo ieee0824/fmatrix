@@ -6,7 +6,9 @@ import (
 
 	"fmatrix/internal/single"
 	"fmatrix/internal/tritdense"
+	"fmatrix/internal/tritduo"
 	"fmatrix/internal/tritlane"
+	"fmatrix/internal/tritspan"
 	"fmatrix/internal/tritvector"
 	"fmatrix/lowbit"
 	"fmatrix/ternary"
@@ -35,7 +37,7 @@ func build(x *input, name string) *engine {
 	c := make([]int32, m*n)
 	e.c = c
 	switch name {
-	case "auto", "direct", "four", "fixed", "pooled":
+	case "auto", "alias", "direct", "four", "fixed", "pooled":
 		opts := ternary.Options{}
 		if name == "direct" {
 			opts.Strategy = ternary.Vector
@@ -94,6 +96,37 @@ func build(x *input, name string) *engine {
 			e.run = func(i int) { must(p.Mul4Wide(c, x.right(i))) }
 		default:
 			e.run = func(i int) { must(p.Mul4(c, x.right(i), nil)) }
+		}
+	case "duo", "balanced":
+		if k != 128 || n > 2 {
+			panic("duo expects one or two columns")
+		}
+		pack := tritduo.Pack
+		if name == "balanced" {
+			pack = tritduo.PackBalanced
+		}
+		var p *tritduo.Plan
+		e.pack = func() { p = checked(pack(x.a, m)) }
+		e.pack()
+		e.left = int64(p.Bytes())
+		if n == 1 {
+			e.run = func(i int) { must(p.Mul1(c, x.right(i))) }
+		} else {
+			e.run = func(i int) { must(p.Mul2(c, x.right(i))) }
+		}
+	case "span", "pair":
+		if k%32 != 0 || n != 4 {
+			panic("span expects four columns with an inner multiple of 32")
+		}
+		var p *tritspan.Plan
+		e.pack = func() { p = checked(tritspan.Pack(x.a, m, k)) }
+		e.pack()
+		w := make([]int8, p.WorkLen4())
+		e.left, e.scratch = int64(p.Bytes()), int64(len(w))
+		if name == "pair" {
+			e.run = func(i int) { must(p.Mul4Pair(c, x.right(i), w)) }
+		} else {
+			e.run = func(i int) { must(p.Mul4(c, x.right(i), w)) }
 		}
 	case "lane", "dup", "rows":
 		if k != 128 || n != 1 {
