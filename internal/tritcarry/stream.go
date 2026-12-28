@@ -3,7 +3,8 @@ package tritcarry
 // MulStream multiplies by an unpacked row-major k×n right operand, n=1 or
 // 2. It overwrites the disjoint row-major m×n result without a work buffer.
 // rows selects how many rows can share a right read. Use 10 or 30 with Six
-// and 10 or 40 with Half87. The portable implementation accepts the same
+// and 10 or 40 with Half87. Lookup28 and Shift28 accept 10, 30 or 40.
+// The portable implementation accepts the same
 // choices but computes one ten-row group at a time.
 func (p *WidePlan) MulStream(dst []int32, b []int8, n, rows int) error {
 	if p == nil || p.core == nil || (n != 1 && n != 2) {
@@ -16,6 +17,10 @@ func (p *WidePlan) MulStream(dst []int32, b []int8, n, rows int) error {
 		}
 	case Half87:
 		if rows != 10 && rows != 40 {
+			return ErrShape
+		}
+	case Lookup28, Shift28:
+		if rows != 10 && rows != 30 && rows != 40 {
 			return ErrShape
 		}
 	default:
@@ -43,6 +48,22 @@ func (p *WidePlan) MulStream(dst []int32, b []int8, n, rows int) error {
 }
 
 func (code WideCode) streamBlocks(dst []int32, z, b []int8, m, k, n, rows int) {
+	if code == Lookup28 || code == Shift28 {
+		var ok bool
+		if rows == 40 {
+			ok = stream28H(dst, z, b, m, k, n, code == Lookup28)
+		} else {
+			ok = stream28S(dst, z, b, m, k, n, rows, code == Lookup28)
+		}
+		if !ok {
+			if code == Lookup28 {
+				streamProjectGo(dst, z, b, m, k, n, projectLookup28, recover28)
+			} else {
+				streamProjectGo(dst, z, b, m, k, n, projectShift28, recover28)
+			}
+		}
+		return
+	}
 	if code == Six {
 		if !streamSix(dst, z, b, m, k, n, rows) {
 			mulGo(dst, z, b, m, k, n)
@@ -57,12 +78,15 @@ func (code WideCode) streamBlocks(dst []int32, z, b []int8, m, k, n, rows int) {
 // Keep only the two right columns' dot products. No right permutation is
 // needed even when the successive input bytes belong to different columns.
 func streamHalfGo(dst []int32, z, b []int8, m, k, n int) {
+	streamProjectGo(dst, z, b, m, k, n, projectFive, recoverFive)
+}
+func streamProjectGo(dst []int32, z, b []int8, m, k, n int, project func(int8) [5]int8, recover func(int32, int32, int32, int32, int32) [5]int32) {
 	for i := 0; i < m; i += 10 {
 		for r := range 2 {
 			var acc [5][2]int32
 			for t := range k {
 				q := z[(i/10)*2*k+16*(t/8)+8*r+t%8]
-				for j, v := range projectFive(q) {
+				for j, v := range project(q) {
 					acc[j][0] += int32(v) * int32(b[t*n])
 					if n == 2 {
 						acc[j][1] += int32(v) * int32(b[t*n+1])
@@ -70,7 +94,7 @@ func streamHalfGo(dst []int32, z, b []int8, m, k, n int) {
 				}
 			}
 			for j := range n {
-				y := recoverFive(acc[0][j], acc[1][j], acc[2][j], acc[3][j], acc[4][j])
+				y := recover(acc[0][j], acc[1][j], acc[2][j], acc[3][j], acc[4][j])
 				for h, v := range y {
 					dst[(i+2*h+r)*n+j] = v
 				}

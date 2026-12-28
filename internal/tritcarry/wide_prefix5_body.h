@@ -1,11 +1,19 @@
-// Instantiated twice. Keep the two loops identical apart from the MOVI.
+// All three encodings differ only in coefficients loaded by MOVI.
     MOVD dst+0(FP),R0
     MOVD a+8(FP),R1
     MOVD groups+16(FP),R2
     MOVD k+24(FP),R3
+#ifdef RADIX_28
+    VMOVI $253,V20.B16
+#else
     VMOVI $3,V20.B16
+#endif
     VMOVI $9,V21.B16
+#ifdef RADIX_28
+    VMOVI $28,V22.B16
+#else
     VMOVI $27,V22.B16
+#endif
     VMOVI $FINAL_TRIT,V23.B16
     VMOVI $0,V25.B16
     VMOVI $0,V26.B16

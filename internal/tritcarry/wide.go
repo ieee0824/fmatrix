@@ -26,6 +26,11 @@ func (code WideCode) encode(dst, a []int8, m, k int) bool {
 			return valid
 		}
 		return packShortGo(dst, a, m, k)
+	case Lookup28, Shift28:
+		if ok, valid := pack28Blocks(dst, a, m, k); ok {
+			return valid
+		}
+		return pack28Go(dst, a, m, k)
 	}
 	return false
 }
@@ -126,7 +131,14 @@ func packShortGo(dst, a []int8, m, k int) bool {
 }
 
 func packDigits(dst, a []int8, m, k, last int) bool {
-	weights := [5]int{1, 3, 9, 27, last}
+	return packWeighted(dst, a, m, k, [5]int{1, 3, 9, 27, last})
+}
+
+func pack28Go(dst, a []int8, m, k int) bool {
+	return packWeighted(dst, a, m, k, [5]int{1, -3, 9, 28, 84})
+}
+
+func packWeighted(dst, a []int8, m, k int, weights [5]int) bool {
 	for i := 0; i < m; i += 10 {
 		for t := range k {
 			for r := range 2 {
@@ -189,6 +201,8 @@ func (code WideCode) multiply(dst []int32, z, w []int8, m, k, n int) {
 		ok = wideFive(dst, z, w, m, k, n)
 	case Half84:
 		ok = wideShort(dst, z, w, m, k, n)
+	case Lookup28, Shift28:
+		ok = wide28(dst, z, w, m, k, n, code == Lookup28)
 	}
 	if !ok {
 		code.portable(dst, z, w, m, k, n)
@@ -210,8 +224,13 @@ func wideGo(dst []int32, z, w []int8, m, k, n int, five bool) {
 func (code WideCode) portable(dst []int32, z, w []int8, m, k, n int) {
 	five := code != Six
 	project, recover := projectFive, recoverFive
-	if code == Half84 {
+	switch code {
+	case Half84:
 		project, recover = projectShort, recoverShort
+	case Lookup28:
+		project, recover = projectLookup28, recover28
+	case Shift28:
+		project, recover = projectShift28, recover28
 	}
 	for i := 0; i < m; i += 10 {
 		for r := range 2 {
