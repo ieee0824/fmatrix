@@ -22,11 +22,11 @@ from armprobe.report import require
 NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "strips",
          "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23",
          "census", "hop", "rotor", "hinge", "corpus128", "pairtrap", "bases", "suffixes",
-         "votes", "peel", "grid", "margin", "anchor", "duo", "tags", "paths", "hot", "a32", "octets", "alternating", "opening", "turns", "braid", "arbor", "overlap", "shifts", "bias", "tiles", "quads", "sprout", "ribbon", "thread", "pairs512", "gate", "position")
+         "votes", "peel", "grid", "margin", "anchor", "duo", "tags", "paths", "hot", "a32", "octets", "alternating", "opening", "turns", "braid", "arbor", "overlap", "shifts", "bias", "tiles", "quads", "sprout", "ribbon", "thread", "pairs512", "gate", "position", "compact512")
 # For these trials every timed repetition rewinds the arena and prepares
 # a new plan before one multiplication. Keep in sync with guest phase 3.
 INTEGRATED = ("opening","braid")
-RECIPE_FAMILIES = ("arbor","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position")
+RECIPE_FAMILIES = ("arbor","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512")
 FAMILIES = NAMES[:2] + ("translate/priced/fence/routes", "categorical/cartesian/dual") + NAMES[4:]
 SUITES = {"primary":NAMES[:4], "layout":NAMES[4:6], **{name:(name,) for name in NAMES[6:]}}
 FIXTURES = ROOT / "build/row-groups-inputs"
@@ -40,11 +40,11 @@ cutsprobe recutprobe compactcutprobe listcutprobe livecutprobe cartesianprobe ca
 digitprobe paintprobe colexprobe translateprobe pricedprobe stepsprobe routeprobe axisprobe radixprobe
 foldprobe raggedprobe tailprobe insideprobe dualprobe pitchprobe zerofastprobe boundaryprobe stripsprobe
 rows23probe radiiprobe streams23probe mirrorprobe shelfprobe overlayprobe pascalprobe twinsprobe triosprobe switch23probe
-switch23intoprobe stage23probe censusprobe hopprobe rotorprobe hingeprobe corpus128probe widekeysprobe pairtrapprobe basesprobe suffixesprobe votesprobe peelprobe gridprobe marginprobe anchorprobe duoprobe tagsprobe pathsprobe frequentprobe a32probe octetprobe alternatingprobe openingprobe turnsprobe braidprobe arborprobe overlapprobe shiftsprobe biasprobe tilesprobe quadsprobe sproutprobe ribbonprobe claspprobe reedprobe threadprobe pairs512probe gateprobe positionprobe""".split()
+switch23intoprobe stage23probe censusprobe hopprobe rotorprobe hingeprobe corpus128probe widekeysprobe pairtrapprobe basesprobe suffixesprobe votesprobe peelprobe gridprobe marginprobe anchorprobe duoprobe tagsprobe pathsprobe frequentprobe a32probe octetprobe alternatingprobe openingprobe turnsprobe braidprobe arborprobe overlapprobe shiftsprobe biasprobe tilesprobe quadsprobe sproutprobe ribbonprobe claspprobe reedprobe threadprobe pairs512probe gateprobe positionprobe compact512probe""".split()
 
 
 def event0(family):
-    return "dep" if family in ("duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position") else "access"
+    return "dep" if family in ("duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512") else "access"
 
 
 def suite_for(family):

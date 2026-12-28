@@ -8,6 +8,10 @@ from build_probe import require
 REPETITIONS = (1,2,4,8,16,32,64,128)
 # Includes re-encoding raw rows from a frozen recipe. Recipe selection is
 # a separate host task and does not appear in these board-only totals.
+COMPACT512_TOTALS = ("fast-serial/serial","fast-half/half","fast-top/batch","fast-top/top","fast-ahead/ahead",
+                     "fast-ahead/fast-serial","fast-half/fast-serial","fast-half/fast-ahead","fast-top/fast-half",
+                     "fast-half/bridge","fast-serial/bridge","fast-top/bridge","fast-half/sized","fast-serial/sized","fast-top/sized",
+                     "fast-half/choose","fast-half/index","fast-half/word4","fast-half/word-rot","fast-half/dense")
 POSITION_TOTALS = ("ahead/serial","half/serial","half/ahead","rotate4/four","rotate-old3/oldtop","rotate3/top",
                    "top/half","join8/top","half/bridge","ahead/bridge","half/sized","half/word4")
 GATE_TOTALS = ("prime/early","mean/early","mean/prime","tail/early","tail/prime","tail/mean","flags/early",

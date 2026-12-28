@@ -6,7 +6,7 @@ from fractions import Fraction
 from build_probe import ROOT, inventory, require
 from effects import bands, by_name
 from recipe_cost import BASE, MARGINS, REPEATS, band_times, contains, ns, wins
-from reuse import PAIRS512_TOTALS, RIBBON_TOTALS, SPROUT_TOTALS, THREAD_TOTALS
+from reuse import COMPACT512_TOTALS, PAIRS512_TOTALS, RIBBON_TOTALS, SPROUT_TOTALS, THREAD_TOTALS
 from row_compact import read
 from row_order import output
 
@@ -16,9 +16,10 @@ CLOCKS = ("wall","cpu")
 LOCAL = {"dense","index","word4","word-rot","choose","tile-jump"}
 BASELINE = {"early","jump","block","twice","sweep","sized","greedy","cross","together","expand",
             "clasp","reed","bridge","gap","pair","four","old3","oldtop"}
-EXTENDED = {"empty3","serial","half","triple","top","join8","save8","batch"}
+EXTENDED = {"empty3","serial","half","triple","top","join8","save8","batch",
+            "fast-ahead","fast-serial","fast-top","fast-half","ahead"}
 PAIRS = {"sprout":SPROUT_TOTALS+("sized/dense",), "ribbon":RIBBON_TOTALS,
-         "thread":THREAD_TOTALS,"pairs512":PAIRS512_TOTALS}
+         "thread":THREAD_TOTALS,"pairs512":PAIRS512_TOTALS,"compact512":COMPACT512_TOTALS}
 
 
 def outward(raw,high):
@@ -49,7 +50,8 @@ def host_costs():
 def sources(family):
     old = {r["source"]:r for r in read(ROW/"arbor/cases.csv")}
     mapping = {}
-    for r in read(ROW/family/"cases.csv"):
+    roster = "pairs512" if family=="compact512" else family
+    for r in read(ROW/roster/"cases.csv"):
         v = old[r["source"]]
         require(r["case"] not in mapping and all(v[k]==r[k] for k in ("inputs","answer","band","m","k")),
                 "different left, right or expected product")
