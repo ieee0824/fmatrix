@@ -60,3 +60,5 @@ splice,mix2,path2,256行の区画をつなぎ、同じ出力を全体で共有�
 book,tile4,plain4,16行まとめる準備と1行ずつの準備を同じ積で比較
 hold,plain4,ref4,未使用の30入力で列の和差と前の行の答えを比べる
 gray,walk4,mask4,三値4個を1回の参照で読む
+narrow,five4,walk4,4桁の巡回から5桁の番号へ
+bipolar,signs674,signs44,1行16 Bから20 Bに増やして参照を減らす
