@@ -101,7 +101,7 @@ func TestFringeProducts(t *testing.T) {
 					}
 				}
 				fringeReference(want, a, b, k, n)
-				for _, mul := range []func([]int32, []int8, int, []int8) error{p.Mul, p.MulChunked} {
+				for _, mul := range []func([]int32, []int8, int, []int8) error{p.Mul, p.MulChunked, p.MulApart, p.MulPairs, p.MulTogether} {
 					for j := range dst {
 						dst[j] = 0x6271997
 					}
@@ -130,7 +130,9 @@ func TestFringeProducts(t *testing.T) {
 
 func TestFringeRejection(t *testing.T) {
 	for _, p := range []*FringePlan{nil, {}} {
-		if p.Mul(nil, nil, 1, nil) != ErrShape || p.MulChunked(nil, nil, 1, nil) != ErrShape {
+		if p.Mul(nil, nil, 1, nil) != ErrShape || p.MulChunked(nil, nil, 1, nil) != ErrShape ||
+			p.MulApart(nil, nil, 1, nil) != ErrShape || p.MulPairs(nil, nil, 1, nil) != ErrShape ||
+			p.MulTogether(nil, nil, 1, nil) != ErrShape {
 			t.Fatal("empty")
 		}
 	}
