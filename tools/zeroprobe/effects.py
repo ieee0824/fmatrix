@@ -46,6 +46,23 @@ def recipe_prefix(family):
 
 
 def bands(family, case, m):
+    if family=="hold":
+        require(case.startswith("hold-"),"hold prefix")
+        parts = case.split("-")[1:]
+        if parts[0] in ("fac","pix") and len(parts)==2 and parts[1] in ("0","1"):
+            require(not m or m==500,"multiple length")
+            return "multiple"
+        if len(parts)==3 and parts[1] in ("0","1"):
+            if parts[0]=="spoken" and parts[2] in ("0","1","2","3","4"):
+                require(not m or m==3119,"spoken length")
+                return "spoken"
+            if parts[0]=="letters" and parts[2] in ("0","1"):
+                require(not m or m==2952,"letters length")
+                return "letters"
+        if len(parts)==2 and parts[0] in ("width42","width43","latent","copies"):
+            require(parts[1] in ("257","1021","4096") and (not m or int(parts[1])==m),"synthetic length")
+            return "width" if parts[0].startswith("width") else parts[0]
+        raise ValueError("unknown signed validation panel")
     if family=="book":
         require(case.startswith("book-"),"book prefix")
         return bands("trit","trit-"+case[5:],m)
@@ -398,6 +415,8 @@ def setup_bands(rows,count,family="stage23"):
             buckets = ("flat","ramp","four","five")
         elif family=="transfer":
             buckets = ("multiple","spoken","letters","width","mixed")
+        elif family=="hold":
+            buckets = ("multiple","spoken","letters","width","latent","copies")
         elif family in ("trit","splice","book"):
             buckets = ("difference","light","middle","uniform","sign","group","echo")
         elif family in RECIPE_FAMILIES:
@@ -460,7 +479,7 @@ def main(family, check):
     if family=="overlap":
         from reuse import OVERLAP_TOTALS, report
         result.update(report(cases,runs,OVERLAP_TOTALS,bands))
-    if family=="book":
+    if family in ("book","hold"):
         from reuse import BOOK_TOTALS, report
         result.update(report(cases,runs,BOOK_TOTALS,bands))
     if family=="splice":
@@ -530,7 +549,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)

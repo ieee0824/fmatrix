@@ -13,7 +13,7 @@ from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold")
 
 FOCUS = {
     "book": ("plain2/split plain4/plain2 pdual2/half pdual4/pdual2 pdual4/plain2 "
@@ -184,6 +184,7 @@ FOCUS = {
              "arm-paint12/direct-or-csr arm-paint16/arm-pick24 arm-paint16/arm-pick16 "
              "arm-paint12/arm-paint16 arm-pick16/arm-pick24"),
 }
+FOCUS["hold"] = FOCUS["book"]
 EXTRA = {"paint":"lut8/pick16 lut8/lut4 paint12/pick16"}
 GATE = 1.05
 

@@ -22,13 +22,16 @@ from armprobe.report import require
 NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "strips",
          "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23",
          "census", "hop", "rotor", "hinge", "corpus128", "pairtrap", "bases", "suffixes",
-         "votes", "peel", "grid", "margin", "anchor", "duo", "tags", "paths", "hot", "a32", "octets", "alternating", "opening", "turns", "braid", "arbor", "overlap", "shifts", "bias", "tiles", "quads", "sprout", "ribbon", "thread", "pairs512", "gate", "position", "compact512", "reclaim", "unfold", "emit", "transfer", "trit", "splice", "book")
+         "votes", "peel", "grid", "margin", "anchor", "duo", "tags", "paths", "hot", "a32", "octets", "alternating", "opening", "turns", "braid", "arbor", "overlap", "shifts", "bias", "tiles", "quads", "sprout", "ribbon", "thread", "pairs512", "gate", "position", "compact512", "reclaim", "unfold", "emit", "transfer", "trit", "splice", "book", "hold")
 # For these trials every timed repetition rewinds the arena and prepares
 # a new plan before one multiplication. Keep in sync with guest phase 3.
 INTEGRATED = ("opening","braid")
 RECIPE_FAMILIES = ("arbor","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer")
 SIGNED_HINTS = {"trit":(64,18), "splice":(80,36)}
-BOOK_FAMILIES = ("book",)
+BOOK_FAMILIES = ("book","hold")
+# The new corpus changes the monitor's input allowlist, never the reader.
+# The host enumerator keeps its own position so later protocol codes stay stable.
+READERS = {"hold":"book"}
 STAGED_FAMILIES = ("emit","transfer",*SIGNED_HINTS,*BOOK_FAMILIES)
 FAMILIES = NAMES[:2] + ("translate/priced/fence/routes", "categorical/cartesian/dual") + NAMES[4:]
 SUITES = {"primary":NAMES[:4], "layout":NAMES[4:6], **{name:(name,) for name in NAMES[6:]}}
@@ -57,6 +60,7 @@ def suite_for(family):
 def method_names(family):
     # Check CSV order against the guest's actual dispatch table. A pair of
     # wrappers can agree on all sizes and answers but have different costs.
+    family = READERS.get(family,family)
     src = (ROOT / "internal/method4" / (family+".go")).read_text()
     pattern = r"var\s+" + family.capitalize() + r"Names\s*=\s*\[\.\.\.\]string\{([^}]*)\}"
     found = re.findall(pattern,src)
@@ -101,6 +105,9 @@ def inventory(*, offline=False, suite="primary"):
     for code, folder in enumerate(FAMILIES, 1):
         if NAMES[code-1] not in SUITES[suite]:
             continue
+        family = NAMES[code-1]
+        reader = READERS.get(family,family)
+        wire_code = NAMES.index(reader)+1
         path = ROOT / "results/row-order" / folder / "arm/counts.csv"
         with path.open() as f:
             rows = list(csv.DictReader(f))
@@ -139,7 +146,7 @@ def inventory(*, offline=False, suite="primary"):
                                     left=int(ref["full"]["left_B"]), work=int(ref["full"]["work_B"]),
                                     allocated=int(ref["setup"]["allocated_B"])))
             require(len(methods) <= 20 and len(recs) == 2*len(methods), case)
-            cases.append(dict(tag=len(cases), family=NAMES[code-1], code=code, case=case, m=m, k=k,
+            cases.append(dict(tag=len(cases), family=family, code=wire_code, case=case, m=m, k=k,
                               size=size, crc=None if offline else CRC(data),
                               sha256=None if offline else sha256(data).hexdigest(), methods=methods))
     return cases
