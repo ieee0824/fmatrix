@@ -1,0 +1,114 @@
+//go:build darwin || linux
+
+// Command ternmulbench verifies and compares exact signed matrix products
+// on a single OS thread. It never reads an input model or a device.
+package main
+
+import (
+	"flag"
+	"fmt"
+	"math/rand/v2"
+	"os"
+	"regexp"
+	"runtime"
+	"slices"
+	"strings"
+	"time"
+
+	"fmatrix/internal/single"
+)
+
+func methods(s shape, blas bool) []string {
+	v := []string{"auto", "dense", "vec2"}
+	if s.n == 1 {
+		v = append(v, "vec4", "vec8")
+	} else {
+		v = append(v, "tile4", "tile8")
+	}
+	if s.k == 128 && s.n == 1 {
+		v = append(v, "pinned")
+	}
+	if s.n < 4 {
+		v = append(v, "four")
+	}
+	if s.k%128 != 0 {
+		v = append(v, "direct")
+	}
+	if blas {
+		v = append(v, "blas")
+	}
+	return v
+}
+
+func main() {
+	set := flag.String("set", "pilot", "check, pilot or confirm")
+	phase := flag.String("phase", "verify", "verify, mul or pack")
+	series := flag.Uint64("series", 1, "order series number")
+	pairs := flag.Int("pairs", 4, "shuffled then reversed pairs per case")
+	target := flag.Duration("target", 5*time.Millisecond, "approximate time per sample")
+	probe := flag.Duration("probe", time.Millisecond, "approximate time per external probe")
+	only := flag.String("case", ".", "keep case IDs matching the regular expression")
+	which := flag.String("methods", "", "override comma-separated methods")
+	blas := flag.Bool("blas", false, "also time single-thread Accelerate with native FP32 operands")
+	flag.Parse()
+	if flag.NArg() != 0 || !slices.Contains([]string{"verify", "mul", "pack"}, *phase) || *series < 1 || *pairs < 1 || *target < time.Microsecond || *probe < time.Microsecond {
+		panic("invalid schedule")
+	}
+	stop := single.Start()
+	defer stop()
+	seed := uint64(2026122807)
+	if *set == "confirm" {
+		seed = 2026122857
+	}
+	keep := regexp.MustCompile(*only)
+	fmt.Fprintf(os.Stderr, "set=%s phase=%s series=%d pairs=%d target=%s probe=%s go=%s os=%s arch=%s procs=%d\n", *set, *phase, *series, *pairs, *target, *probe, runtime.Version(), runtime.GOOS, runtime.GOARCH, runtime.GOMAXPROCS(0))
+	out := single.NewOutput(os.Stdout, "case", "band", "m", "k", "n", "seed", "order_seed", "series", "phase", "per_rep", "left_B", "work_B", "sha256")
+	cases := cases(*set)
+	order := rand.New(rand.NewPCG(*series, seed)).Perm(len(cases))
+	done := 0
+	for _, ix := range order {
+		s := cases[ix]
+		if !keep.MatchString(s.id()) {
+			continue
+		}
+		x := makeInput(s, seed)
+		list := methods(s, *blas)
+		if *which != "" {
+			list = strings.Split(*which, ",")
+		}
+		impl := map[string]*engine{}
+		var group []single.Method
+		for _, name := range list {
+			if _, ok := impl[name]; ok {
+				panic("duplicate method")
+			}
+			e := build(x, name)
+			impl[name] = e
+			e.verify(x)
+			if *phase != "verify" {
+				group = append(group, e.method(*phase))
+			}
+		}
+		units := rights
+		if *phase == "pack" {
+			units = 1
+		}
+		sequence := *series*971 + uint64(ix)
+		if *phase != "verify" {
+			sch := single.Schedule{Pairs: *pairs, Target: *target, Probe: *probe, Seed: sequence}
+			sch.Run(group, func(sample single.Sample) {
+				e := impl[sample.Method]
+				out.Add(sample, s.id(), s.band, s.m, s.k, s.n, seed, sequence, *series, *phase, units, e.left, e.scratch, x.digest)
+			})
+			for _, name := range list {
+				impl[name].verify(x)
+			}
+			out.Flush()
+		}
+		done++
+	}
+	if done == 0 {
+		panic("no matching cases")
+	}
+	fmt.Fprintln(os.Stderr, "verified", done, "cases")
+}

@@ -1,0 +1,203 @@
+package main
+
+import (
+	"fmt"
+	"runtime"
+
+	"fmatrix/internal/single"
+	"fmatrix/internal/tritdense"
+	"fmatrix/lowbit"
+	"fmatrix/ternary"
+)
+
+type engine struct {
+	name          string
+	left, scratch int64
+	pack          func()
+	run           func(int)
+	batch         func(int)
+	c             []int32
+	fp            []float32
+}
+
+func checked[T any](x T, err error) T { must(err); return x }
+func must(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
+func build(x *input, name string) *engine {
+	e := &engine{name: name}
+	m, k, n := x.m, x.k, x.n
+	c := make([]int32, m*n)
+	e.c = c
+	switch name {
+	case "auto", "direct", "four", "fixed", "pooled":
+		opts := ternary.Options{}
+		if name == "direct" {
+			opts.Strategy = ternary.Vector
+		}
+		if name == "fixed" {
+			opts.Strategy = ternary.Fixed
+		}
+		if name == "pooled" {
+			opts.Strategy = ternary.Pooled
+		}
+		var p *ternary.Plan
+		e.pack = func() { p = checked(ternary.Pack(x.a, m, k, opts)) }
+		e.pack()
+		e.left = int64(p.Bytes())
+		if name == "four" {
+			if n >= 4 {
+				panic("only for n<4")
+			}
+			s := checked(p.Sizes(4))
+			w := s.Make()
+			r := make([]int8, k*4)
+			z := make([]int32, m*4)
+			e.scratch = s.Bytes() + int64(len(r)+4*len(z))
+			e.run = func(idx int) {
+				b := x.right(idx)
+				for i := range k {
+					copy(r[i*4:i*4+n], b[i*n:i*n+n])
+				}
+				must(p.Mul(z, r, 4, w))
+				for i := range m {
+					copy(c[i*n:i*n+n], z[i*4:i*4+n])
+				}
+			}
+			break
+		}
+		s := checked(p.Sizes(n))
+		w := s.Make()
+		e.scratch = s.Bytes()
+		e.run = func(idx int) { must(p.Mul(c, x.right(idx), n, w)) }
+	case "pinned":
+		if n != 1 || k != 128 {
+			panic("pinned control needs a single column of 128 elements")
+		}
+		var p *tritdense.Plan
+		e.pack = func() { p = checked(tritdense.Pack(x.a, m, k)) }
+		e.pack()
+		e.left = int64(p.Bytes())
+		e.run = func(idx int) { must(p.MulPinned(c, x.right(idx))) }
+	case "dense":
+		var p *tritdense.Plan
+		e.pack = func() { p = checked(tritdense.Pack(x.a, m, k)) }
+		e.pack()
+		s := checked(p.Sizes(n))
+		w := s.Make()
+		e.left, e.scratch = int64(p.Bytes()), s.Bytes()
+		e.run = func(idx int) { must(p.Mul(c, x.right(idx), n, w)) }
+	case "vec2", "vec4", "vec8":
+		width := int(name[3] - '0')
+		var p *lowbit.Left
+		e.pack = func() { p = checked(lowbit.PackLeft(x.a, m, k, width)) }
+		e.pack()
+		e.left = p.Bytes()
+		if n == 1 {
+			e.run = func(idx int) { must(p.MulVec(c, x.right(idx))) }
+			break
+		}
+		r, z := make([]int8, k), make([]int32, m)
+		e.scratch = int64(k + 4*m)
+		e.run = func(idx int) {
+			b := x.right(idx)
+			for j := range n {
+				for h := range k {
+					r[h] = b[h*n+j]
+				}
+				must(p.MulVec(z, r))
+				for i, v := range z {
+					c[i*n+j] = v
+				}
+			}
+		}
+	case "tile4", "tile8":
+		width := int(name[4] - '0')
+		var p *lowbit.TileLeft
+		e.pack = func() { p = checked(lowbit.PackTileLeft(x.a, m, k, width)) }
+		e.pack()
+		w := checked(lowbit.NewTileWorkspace(k, n))
+		e.left, e.scratch = p.Bytes(), w.Bytes()
+		e.run = func(idx int) { must(p.MulFresh(c, x.right(idx), w)) }
+	case "blas":
+		if single.BLASSequence == nil {
+			panic("BLAS requested without the accelerate build tag")
+		}
+		var a []float32
+		e.pack = func() { a = floats(x.a) }
+		e.pack()
+		b := floats(x.b)
+		z := make([]float32, len(c))
+		e.c, e.fp = nil, z
+		e.left = 4 * int64(len(a))
+		e.run = func(idx int) {
+			r := b[k*n*idx : k*n*(idx+1)]
+			if n == 1 {
+				single.SGEMV(z, a, r, m, k, k)
+			} else {
+				single.SGEMM(z, a, r, m, k, n, k)
+			}
+		}
+		// Amortize the cgo boundary across the whole sample. The
+		// packing benchmark only calls e.pack and verifies via e.run.
+		e.batch = single.BLASSequence(z, a, b, m, k, n, k, n == 1, rights)
+	default:
+		panic("unknown method: " + name)
+	}
+	if e.batch == nil {
+		e.batch = func(reps int) {
+			for range reps {
+				for j := range rights {
+					e.run(j)
+				}
+			}
+		}
+	}
+	return e
+}
+func floats(x []int8) []float32 {
+	out := make([]float32, len(x))
+	for i, v := range x {
+		out[i] = float32(v)
+	}
+	return out
+}
+
+func (e *engine) verify(x *input) {
+	match := func(r int) {
+		for i, v := range x.want[r] {
+			if e.fp != nil && e.fp[i] != float32(v) || e.c != nil && e.c[i] != v {
+				panic(fmt.Sprintf("bad product %s/%s right %d cell %d", x.id(), e.name, r, i))
+			}
+		}
+	}
+	for i := range rights {
+		for j := range e.c {
+			e.c[j] = 0x7fffffff
+		}
+		for j := range e.fp {
+			e.fp[j] = 1 << 30
+		}
+		e.run(i)
+		match(i)
+	}
+	e.batch(2)
+	match(rights - 1)
+}
+
+// This untimed cold-pack allocation check only limits runaway batches.
+// It includes Go allocation classes, descriptors and temporary slices.
+func (e *engine) method(phase string) single.Method {
+	if phase == "mul" {
+		return single.Method{Name: e.name, Run: func() { e.batch(1) }, Batch: e.batch}
+	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	e.pack()
+	runtime.ReadMemStats(&after)
+	count := max(uint64(1), after.TotalAlloc-before.TotalAlloc)
+	return single.Method{Name: e.name, Run: e.pack, Cap: int(max(uint64(1), min(8192, (24<<20)/count)))}
+}

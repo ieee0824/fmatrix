@@ -1,0 +1,136 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/binary"
+	"fmt"
+	"math/rand/v2"
+)
+
+// A single measurement unit calls the same prepared left on four
+// successive signed-byte right matrices. These inputs never alias.
+const rights = 4
+
+type shape struct {
+	band    string
+	m, k, n int
+}
+
+func (s shape) id() string { return fmt.Sprintf("%s-%dx%dx%d", s.band, s.m, s.k, s.n) }
+
+// The exploratory and confirmation sets have different shapes and seeds.
+func cases(set string) []shape {
+	var out []shape
+	add := func(band string, m, k int, cols ...int) {
+		for _, n := range cols {
+			out = append(out, shape{band, m, k, n})
+		}
+	}
+	switch set {
+	case "pilot":
+		for _, m := range []int{7, 8, 9, 128, 509, 4096} {
+			add("inner", m, 128, 1, 2, 3, 4)
+		}
+		for _, k := range []int{1, 3, 64, 96, 127, 129, 255, 256, 257, 320, 1024} {
+			add("partial", 509, k, 1, 2, 4)
+		}
+		for _, n := range []int{5, 6, 7, 8, 9, 10, 16} {
+			add("right", 512, 128, n)
+		}
+		add("stream", 8192, 1024, 1, 4)
+	case "check":
+		for _, m := range []int{1, 6, 7, 8, 9, 17, 257, 4097} {
+			for _, k := range []int{1, 3, 5, 96, 127, 128, 129, 256, 257} {
+				add("check", m, k, 1, 2, 3, 4, 5, 6, 8, 9, 16)
+			}
+		}
+	case "confirm":
+		for _, m := range []int{15, 16, 17, 384, 1025, 4095, 4097, 16384} {
+			add("inner", m, 128, 1, 2, 3, 4)
+		}
+		for _, k := range []int{2, 7, 31, 63, 95, 112, 125, 130, 190, 253, 258, 321, 1025} {
+			add("partial", 523, k, 1, 2, 4)
+		}
+		for _, m := range []int{248, 2051} {
+			add("right", m, 128, 5, 6, 7, 8, 9, 10, 15, 16)
+		}
+		for _, p := range [][2]int{{384, 384}, {1024, 640}, {4096, 768}, {8192, 1536}, {16384, 2048}} {
+			add("stream", p[0], p[1], 1, 4)
+		}
+		for _, n := range []int{1, 4} {
+			add("rect", 320, 96, n)
+			add("rect", 96, 320, n)
+			add("rect", 4352, 96, n)
+		}
+	default:
+		panic("unknown set")
+	}
+	return out
+}
+
+type input struct {
+	shape
+	seed   uint64
+	a      []int8
+	b      []int8
+	want   [rights][]int32
+	digest string
+}
+
+func (x *input) right(i int) []int8 {
+	return x.b[i*x.k*x.n : (i+1)*x.k*x.n]
+}
+func makeInput(s shape, seed uint64) *input {
+	x := &input{shape: s, seed: seed, a: make([]int8, s.m*s.k), b: make([]int8, rights*s.k*s.n)}
+	// The same left appears in each n sweep. Fresh right matrices use
+	// a different stream and include signed extremes even at low k.
+	g := rand.New(rand.NewPCG(seed, uint64(s.m)<<32|uint64(s.k)))
+	for i := range x.a {
+		x.a[i] = int8(g.Uint32N(3)) - 1
+	}
+	g = rand.New(rand.NewPCG(seed^0x716351, uint64(s.k)<<32|uint64(s.n)))
+	for i := range x.b {
+		x.b[i] = int8(g.Uint32())
+	}
+	x.right(0)[0] = -128
+	x.right(1)[0] = 127
+	h := sha256.New()
+	for _, src := range [][]int8{x.a, x.b} {
+		var part [8192]byte
+		for len(src) > 0 {
+			n := min(len(part), len(src))
+			for i, v := range src[:n] {
+				part[i] = byte(v)
+			}
+			h.Write(part[:n])
+			src = src[n:]
+		}
+	}
+	for i := range rights {
+		w := reference(x.a, x.right(i), s)
+		x.want[i] = w
+		var buf [4]byte
+		for _, v := range w {
+			binary.LittleEndian.PutUint32(buf[:], uint32(v))
+			h.Write(buf[:])
+		}
+	}
+	x.digest = fmt.Sprintf("%x", h.Sum(nil))
+	return x
+}
+
+// Accumulate an entire output row at a time. Every prefix is at most
+// 128*k in magnitude, so a signed int32 is exact throughout this suite.
+func reference(a, b []int8, s shape) []int32 {
+	c := make([]int32, s.m*s.n)
+	for i := range s.m {
+		row := c[i*s.n:][:s.n]
+		for h, t := range a[i*s.k:][:s.k] {
+			r := b[h*s.n:][:s.n]
+			for j, v := range r {
+				row[j] += int32(t) * int32(v)
+			}
+		}
+	}
+	return c
+}
