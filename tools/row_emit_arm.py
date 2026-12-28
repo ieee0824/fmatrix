@@ -17,9 +17,9 @@ CONTROLS = ("dense","index","word4","sized","bridge","half","fast-half","fast-to
 NAMES = CONTROLS+READERS
 
 
-def stage_data():
+def stage_data(root=ROOT):
     bank = defaultdict(list)
-    for r in read(ROOT/"stages.csv"):
+    for r in read(root/"stages.csv"):
         bank[r["case"],r["task"]].append(r)
     for (c,task),seq in bank.items():
         def decode(r):
