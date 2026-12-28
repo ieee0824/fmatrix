@@ -3,6 +3,7 @@ from argparse import ArgumentParser
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
+from analyze import FOCUS
 from build_probe import INTEGRATED, require
 from row_compact import read
 from schedule import BASE
@@ -44,7 +45,10 @@ def render():
     completed = defaultdict(list)
     for x in raw:
         completed[x["family"]].append(x)
-    require(set(completed)<=pins.keys() and set(completed)<=picks.keys(),"missing comparison or receipt")
+    require(set(completed)<=pins.keys() and set(picks)==set(pins),"missing comparison or receipt")
+    # Reject typos for pending boards before the hardware run begins.
+    for name,rec in picks.items():
+        require(rec["method"]+"/"+rec["reference"] in FOCUS[name].split(),"unknown focus "+name)
     done = sorted(completed,key=lambda f:completed[f][0]["began"])
     pending = [f for f in pins if f not in completed]
     links = []

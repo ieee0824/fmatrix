@@ -116,3 +116,5 @@
 python3 -B tools/zeroprobe/analyze.py unfold --check
 python3 -B tools/zeroprobe/effects.py unfold --check
 ```
+
+一覧の編集時に、見出し用の表で `bank/expand` が指定されていた。これは[事前の対比較](../../../experiments/2026-12-28-zero-unfold.md)に含まれないため、同じ全体計画と比較する先頭の `free/expand` に直した。区画ごとの容量制限の有無は `bank/free` に分けた。勝敗判定に用いた対と元ログは変更していない。
