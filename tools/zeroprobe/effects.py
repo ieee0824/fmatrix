@@ -36,6 +36,8 @@ CENSUS_BANDS = ("paint","strips","wide","cross","toggle-small","toggle-wide")
 
 
 def recipe_prefix(family):
+    if family=="pairs512":
+        return "pairs512-"
     return "sprout-" if family in ("sprout","ribbon","thread") else "arbor-"
 
 
@@ -417,6 +419,9 @@ def main(family, check):
     if family=="overlap":
         from reuse import OVERLAP_TOTALS, report
         result.update(report(cases,runs,OVERLAP_TOTALS,bands))
+    if family=="pairs512":
+        from reuse import PAIRS512_TOTALS, report
+        result.update(report(cases,runs,PAIRS512_TOTALS,bands))
     if family=="thread":
         from reuse import THREAD_TOTALS, report
         result.update(report(cases,runs,THREAD_TOTALS,bands))
@@ -454,7 +459,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)

@@ -10,7 +10,7 @@ from row_ribbon_arm import NAMES, ROOT, arbor, jobs_for, read, verify, SCANS
 from schedule import header
 
 
-def check_registration(self,family,number,pairs,base,names,totals):
+def check_registration(self,family,number,pairs,base,names,totals,reuse_only=()):
     rows = inventory(offline=True,suite=family)
     self.assertEqual(frame_layout(family),frame_layout("arbor"))
     self.assertEqual(event0(family),"dep")
@@ -21,7 +21,7 @@ def check_registration(self,family,number,pairs,base,names,totals):
     fixed = FOCUS[family].split()
     self.assertEqual(len(set(fixed)),pairs)
     self.assertEqual(len(set(totals)),base)
-    self.assertTrue(set(totals)<=set(fixed))
+    self.assertEqual(set(totals)-set(fixed),set(reuse_only))
     for pair in fixed:
         self.assertTrue(set(pair.split("/"))<=set(names))
     self.assertEqual(Counter(bands(family,r["case"],r["m"]) for r in rows),arbor.host.BANDS)
