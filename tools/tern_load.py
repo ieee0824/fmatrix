@@ -31,7 +31,7 @@ def compare(group, count, method, refs):
         counts[(a, b)] += 1
         values = []
         for clock in CLOCKS:
-            # For two references, charge the faster observed one separately
+            # With several references, charge the fastest separately
             # for each direction, each pair and each clock.
             ratios = [min(elapsed(g[r], clock) for r in refs) / elapsed(g[method], clock)
                       for g in halves]

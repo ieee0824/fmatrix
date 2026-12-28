@@ -125,6 +125,9 @@ def report(suite,check):
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--check",action="store_true")
+    cli.add_argument("suites",nargs="*",metavar="SUITE",help="default: all archived suites")
     args=cli.parse_args()
-    for name in SUITES:
+    for name in args.suites or SUITES:
+        if name not in SUITES:
+            cli.error("unknown suite: "+name)
         report(name,args.check)
