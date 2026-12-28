@@ -1,6 +1,9 @@
 package tritvector
 
 import (
+	"crypto/sha256"
+	"encoding/binary"
+	"fmt"
 	"slices"
 	"testing"
 )
@@ -93,5 +96,65 @@ func TestMul2Contract(t *testing.T) {
 		}
 	}); n != 0 {
 		t.Fatal(n)
+	}
+}
+
+func TestShortColumnDigest(t *testing.T) {
+	h := sha256.New()
+	for _, m := range []int{1, 2, 3, 4, 7, 8, 9, 13, 16, 17, 31, 33, 257} {
+		a, x := oneInput(m)
+		_, y := twoInput(m)
+		p, err := Pack(a, m, 2048)
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.Write(p.data)
+		u, v := make([]int32, m), make([]int32, 2*m)
+		if err := p.Mul1(u, x); err != nil {
+			t.Fatal(err)
+		}
+		if err := p.Mul2(v, y); err != nil {
+			t.Fatal(err)
+		}
+		for _, z := range [][]int32{u, v} {
+			if err := binary.Write(h, binary.LittleEndian, z); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	const want = "2615f4995ab1884bae51cf7ac20608428708882d311ebd3bf4dd58b3405ba570"
+	if got := fmt.Sprintf("%x", h.Sum(nil)); got != want {
+		t.Fatal(got)
+	}
+}
+
+// m=1 uses contiguous chunks instead of a pair. Exercise every field
+// with distinct right values, including the two int8 endpoints.
+func TestShortColumnSingleRow(t *testing.T) {
+	var a, x [128]int8
+	var y [256]int8
+	for j := range x {
+		x[j] = int8(37*j - 128)
+		y[2*j], y[2*j+1] = int8(49*j-128), int8(127-93*j)
+	}
+	for j := range a {
+		for _, sign := range []int8{-1, 1} {
+			a[j] = sign
+			p, err := Pack(a[:], 1, 2048)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var u [1]int32
+			var v [2]int32
+			if p.Mul1(u[:], x[:]) != nil || p.Mul2(v[:], y[:]) != nil {
+				t.Fatal("product", j)
+			}
+			if u[0] != int32(sign)*int32(x[j]) ||
+				v[0] != int32(sign)*int32(y[2*j]) ||
+				v[1] != int32(sign)*int32(y[2*j+1]) {
+				t.Fatal("single", j, sign, u, v)
+			}
+		}
+		a[j] = 0
 	}
 }
