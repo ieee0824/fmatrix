@@ -9,7 +9,7 @@ import (
 )
 
 func TestSchedules(t *testing.T) {
-	for set, count := range map[string]int{"check": 648, "pilot": 66, "confirm": 103, "lanes": 96, "tails": 300, "streaming": 12, "duets": 44, "spans": 75, "edge3": 90, "carry": 75, "carrylong": 75, "wing": 87, "wingtail": 48, "strips": 100, "stripedge": 72, "sum2": 73} {
+	for set, count := range map[string]int{"check": 648, "pilot": 66, "confirm": 103, "lanes": 96, "tails": 300, "streaming": 12, "duets": 44, "spans": 75, "edge3": 90, "carry": 75, "carrylong": 75, "wing": 87, "wingtail": 48, "strips": 100, "stripedge": 72, "sum2": 73, "radix": 152, "radwide": 135} {
 		seen := map[string]bool{}
 		for _, q := range cases(set) {
 			if seen[q.id()] || q.m < 1 || q.k < 1 || q.n < 1 || q.k > 131071 {
@@ -33,6 +33,8 @@ func TestControls(t *testing.T) {
 		{"wing", 80, 384, 4}, {"wing", 20, 1024, 6}, {"wing", 40, 128, 8},
 		{"wingtail", 18, 128, 4}, {"wingtail", 79, 1024, 6}, {"wingtail", 509, 128, 8},
 		{"strips", 10, 128, 1}, {"strips", 480, 256, 2}, {"stripedge", 39, 128, 2}, {"stripedge", 78, 1024, 1}, {"sum2", 23, 256, 2}, {"sum2", 80, 257, 2},
+		{"radix", 238, 128, 1}, {"radix", 239, 1024, 2}, {"radix", 240, 384, 1},
+		{"radwide", 19, 128, 4}, {"radwide", 39, 128, 6}, {"radwide", 78, 1024, 8},
 	} {
 		x := makeInput(q, 172)
 		impl := map[string]*engine{}
@@ -44,6 +46,15 @@ func TestControls(t *testing.T) {
 				}
 			}
 			impl[name] = e
+			if e.views != nil {
+				key := "look"
+				if q.n <= 2 {
+					key = "look30"
+				}
+				if a := impl[key]; a == nil || a.views != e.views || &a.c[0] != &e.c[0] || a.left != e.left || a.scratch != e.scratch {
+					t.Fatal("unshared radix views", q, name)
+				}
+			}
 			if q.band == "sum2" && (name == "added" || name == "direct" || name == "again") {
 				want := int64(0)
 				if q.k > 128 && (name == "direct" || q.k%128 != 0) {

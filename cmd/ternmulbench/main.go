@@ -20,6 +20,18 @@ import (
 
 func methods(s shape, blas bool) []string {
 	switch s.band {
+	case "radix":
+		v := []string{"auto", "alias", "look30", "sh30", "look10", "sh10", "look40", "sh40", "same30",
+			"b16", "b48", "s10", "s30", "f10", "f40", "carry", "row8", "dense"}
+		if s.n == 2 {
+			return append(v, "tile8")
+		}
+		if s.k == 128 {
+			return append(v, "pinned")
+		}
+		return append(v, "vec8")
+	case "radwide":
+		return []string{"auto", "alias", "look", "shift", "samelook", "halves", "six", "short", "base4", "dense", "tile8"}
 	case "sum2":
 		list := []string{"auto", "alias", "direct", "added", "again", "row8", "dense", "tile8"}
 		if s.k%128 == 0 {
@@ -116,7 +128,7 @@ func methods(s shape, blas bool) []string {
 }
 
 func main() {
-	set := flag.String("set", "pilot", "check, pilot, lanes, tails, streaming, duets, spans, edge3, carry, carrylong, wing, wingtail, strips, stripedge, sum2, positions, fold or confirm")
+	set := flag.String("set", "pilot", "check, pilot, lanes, tails, streaming, duets, spans, edge3, carry, carrylong, wing, wingtail, strips, stripedge, sum2, radix, radwide, positions, fold or confirm")
 	phase := flag.String("phase", "verify", "verify, mul or pack")
 	series := flag.Uint64("series", 1, "order series number")
 	pairs := flag.Int("pairs", 4, "shuffled then reversed pairs per case")

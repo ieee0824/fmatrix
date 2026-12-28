@@ -27,6 +27,33 @@ func cases(set string) []shape {
 		}
 	}
 	switch set {
+	case "radix":
+		for _, s := range cases("strips") {
+			add(set, s.m, s.k, s.n)
+		}
+		for _, m := range []int{238, 239, 241} {
+			for _, k := range []int{128, 1024, 12288} {
+				add(set, m, k, 1, 2)
+			}
+		}
+		for _, m := range []int{509, 2040, 4096, 4800} {
+			for _, k := range []int{128, 384, 1024, 4096} {
+				add(set, m, k, 1, 2)
+			}
+		}
+		add(set, 240, 384, 1, 2)
+	case "radwide":
+		for _, s := range cases("wing") {
+			add(set, s.m, s.k, s.n)
+		}
+		for _, m := range []int{19, 39, 78, 509} {
+			for _, k := range []int{128, 1024} {
+				add(set, m, k, 4, 6, 8)
+			}
+		}
+		for _, k := range []int{128, 256, 384, 1024, 4096, 12288, 24576, 65408} {
+			add(set, 240, k, 4, 6, 8)
+		}
 	case "sum2":
 		for _, m := range []int{23, 80, 509, 2040, 4096, 4097, 16320} {
 			for _, k := range []int{128, 256, 257, 384, 416, 509, 1024, 1025, 4096, 4127} {

@@ -24,6 +24,7 @@ type engine struct {
 	c             []int32
 	fp            []float32
 	stream        func(idx, rows int)
+	views         *radixViews
 }
 
 func checked[T any](x T, err error) T { must(err); return x }
@@ -38,6 +39,8 @@ func must(err error) {
 // still measures the effect of constructing the same plan a second time.
 func scheduledEngine(x *input, name string, earlier map[string]*engine) *engine {
 	switch name {
+	case "look", "shift", "samelook", "look10", "look30", "look40", "sh10", "sh30", "sh40", "same30":
+		return radixEngine(x, name, earlier)
 	case "b16", "b48", "same48", "s10", "s30", "f10", "f40", "o30", "o40":
 		return stripEngine(x, name, earlier)
 	}
