@@ -24,6 +24,20 @@ class Amortized(unittest.TestCase):
         with self.assertRaises(ValueError):
             ratios(p,m[:2],2)
 
+    def test_waive_only_row_copy(self):
+        from tern_payback import preparation_modes, ROW_ONLY
+        for s in ("radix","nine"):
+            self.assertEqual(preparation_modes(s,"all8"),(0,1,ROW_ONLY))
+            self.assertEqual(preparation_modes(s,"best8"),(0,1))
+            self.assertEqual(preparation_modes(s,"b48"),(0,))
+        self.assertEqual(preparation_modes("sum2","all8"),(0,1))
+        p=(4,80,92,52)
+        m=(2,3,1,6)
+        self.assertEqual([ratios(p,m,1,f) for f in (0,ROW_ONLY,1)],[58/6,1,1/6])
+        self.assertEqual(ratios(p,m,100,ROW_ONLY),192/204)
+        with self.assertRaises(ValueError):
+            ratios(p[:3],m[:3],1,ROW_ONLY)
+
     def test_extremes_and_missing_series(self):
         def trial(x):
             return {(rule,clock):x for rule in ("all","clean") for clock in CLOCKS}

@@ -61,10 +61,23 @@ def estimates(group,names,pairs):
     return len(keep),values
 
 
+# free=0 charges each conversion, 1 starts with every reference already
+# packed, 2 waives just the copy of the final, original row-major operand.
+ROW_ONLY = 2
+
+
+def preparation_modes(suite, reference):
+    if reference=="all8" and suite in ("radix","nine"):
+        return (0,1,ROW_ONLY)
+    return (0,1) if reference in ("best8","all8") else (0,)
+
+
 def ratios(pack,product,uses,free=False):
     require(uses>0 and len(pack)==len(product)>=2,"invalid amortization")
     trial=pack[0]+uses*product[0]
-    reference=min((0 if free else p)+uses*t for p,t in zip(pack[1:],product[1:],strict=True))
+    require(free in (0,1,ROW_ONLY) and (free!=ROW_ONLY or len(pack)==4),"invalid preparation mode")
+    reference=min((0 if free==1 or (free==ROW_ONLY and i==3) else p)+uses*t
+                  for i,(p,t) in enumerate(zip(pack[1:],product[1:],strict=True),1))
     return reference/trial
 
 
@@ -113,6 +126,8 @@ def report(suite,check):
                 m,k,n = [int(first["auto"][x]) for x in ("m","k","n")]
                 for a,b in SUITES[suite]:
                     refs=references(first,b)
+                    if ROW_ONLY in preparation_modes(suite,b):
+                        require(len(refs)==3 and refs[-1]=="row8","raw INT8 must be the last control")
                     data[key[0],m,k,n,a,b,phase].append(estimates(group,(a,*refs),pairs))
     out=[]
     cases=sorted({key[:-1] for key in data})
@@ -121,7 +136,7 @@ def report(suite,check):
         c,m,k,n,a,b=key
         prep,mul=[data[key+(phase,)] for phase in ("pack","mul")]
         require(len(prep)==2 and len(mul)==3,"series count")
-        for free in ([0,1] if b in ("best8","all8") else [0]):
+        for free in preparation_modes(suite,b):
             for uses in COUNTS:
                 result=combine([v for _,v in prep],[v for _,v in mul],uses,free)
                 out.append(dict(case=c,m=m,k=k,n=n,method=a,reference=b,free=free,uses=uses,
