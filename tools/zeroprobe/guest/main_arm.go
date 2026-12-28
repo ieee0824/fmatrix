@@ -30,9 +30,9 @@ func region[T any](base uintptr, n int) []T {
 var current method4.Plan
 
 // Include one copy in dense setup for k divisible by 16, as in
-// tools/armprobe/guest. IDs 16 through 20 and 22 through 34 have no dense control.
+// tools/armprobe/guest. IDs 16–20, 22–34, and 64–66 have no dense control.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
-	if (s < 16 || s == 21 || (s >= 35 && s <= 59) || (s >= 61 && s <= 63)) && id == 0 && k%16 == 0 {
+	if (s < 16 || s == 21 || (s >= 35 && s <= 59) || (s >= 61 && s <= 63) || s == 67) && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
 	}
 	switch s {

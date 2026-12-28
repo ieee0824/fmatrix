@@ -39,6 +39,7 @@ class CircuitBoard(unittest.TestCase):
         counts = {(r["case"],r["phase"],r["method"]):r for r in read(ROOT/"arm/counts.csv")}
         for c,(_,r,_) in jobs.items():
             self.assertEqual(bands("circuit",c,r["m"]),r["band"])
+            self.assertGreaterEqual(int(counts[c,"setup","dense"]["allocated_B"]),128*int(r["m"]))
             def insns(name):
                 return int(counts[c,"full",name]["insns"])
             for name in ("last","tail","both","chain"):
