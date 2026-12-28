@@ -13,9 +13,12 @@ from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts")
 
 FOCUS = {
+    "shifts": ("single/aligned batch/aligned local/aligned local/tuned local/single local/batch "
+               "cached/book cached/local local/signed local/stagger local/index local/dense "
+               "bypass/aligned path/tuned single/bypass batch/bypass local/bypass local/path"),
     "overlap": ("aligned/signed tuned/aligned book/tuned window/order window/signed window/aligned "
                 "window/tuned window/book stagger/window stagger/tuned stagger/book endpoint/stagger "
                 "endpoint/flip stagger/shared stagger/index stagger/word4 stagger/word-rot "
