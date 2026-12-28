@@ -13,13 +13,13 @@ from trit_hold import ROOT, N, cases
 from trit_pilot import summary
 
 
-def material(c):
+def material(c,*,family="hold"):
     info = summary(c)
     controls = {}
     for p,h in chain(simple(c,CONTROLS[:7]),routes(c,CONTROLS[7:])):
         controls[info["inputs"],p["method"]] = p,h
     require(len(controls)==len(CONTROLS),"missing signed control")
-    raw,r,plans = book(c,controls,family="hold")
+    raw,r,plans = book(c,controls,family=family)
     require(all(r[k]==v for k,v in info.items()),"input changed")
     return raw,r,plans
 
