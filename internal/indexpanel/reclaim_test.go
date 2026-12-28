@@ -119,6 +119,14 @@ func TestReclaimAllLayouts(t *testing.T) {
 		t.Skip("optional stored fixtures")
 	}
 	records := records512(t, "reclaim/programs")
+	plans := make(map[[2]string]string)
+	for _, r := range records512(t, "reclaim/plans") {
+		plans[[2]string{r["case"], r["method"]}] = r["sha256"]
+	}
+	names := [2][5]string{
+		{"four", "old3", "oldtop", "old4top", "pack-old"},
+		{"reuse4", "reuse3", "top3", "top4", "pack-reuse"},
+	}
 	var checked, used int
 	var lengths [2][5]int
 	fixtures512(t, func(c columnFixture512) {
@@ -147,6 +155,10 @@ func TestReclaimAllLayouts(t *testing.T) {
 				}
 				if mode == ReclaimPack && !bytes.Equal(p.data, standard) {
 					t.Fatal("direct pack", c.name)
+				}
+				key := [2]string{rec["case"], names[j][mode]}
+				if plans[key] != digest512(p.data) {
+					t.Fatal("stream digest", key)
 				}
 				c.check(t, rec["case"], p)
 				checked += 4 * c.m
