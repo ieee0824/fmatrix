@@ -10,32 +10,36 @@ from row_ribbon_arm import NAMES, ROOT, arbor, jobs_for, read, verify, SCANS
 from schedule import header
 
 
+def check_registration(self,family,number,pairs,base,names,totals):
+    rows = inventory(offline=True,suite=family)
+    self.assertEqual(frame_layout(family),frame_layout("arbor"))
+    self.assertEqual(event0(family),"dep")
+    self.assertEqual(header(family),header("duo"))
+    self.assertIn(family,SETUP_FAMILIES)
+    self.assertIn(family,RECIPE_FAMILIES)
+    self.assertNotIn(family,INTEGRATED)
+    fixed = FOCUS[family].split()
+    self.assertEqual(len(set(fixed)),pairs)
+    self.assertEqual(len(set(totals)),base)
+    self.assertTrue(set(totals)<=set(fixed))
+    for pair in fixed:
+        self.assertTrue(set(pair.split("/"))<=set(names))
+    self.assertEqual(Counter(bands(family,r["case"],r["m"]) for r in rows),arbor.host.BANDS)
+    for r in rows:
+        self.assertEqual(r["code"],number)
+        self.assertEqual(tuple(m["method"] for m in r["methods"]),names)
+        self.assertEqual(r["size"],checked_size(r["m"],128,"arbor"))
+    for m,k in ((271,128),(272,127)):
+        with self.assertRaises(ValueError):
+            checked_size(m,k,family)
+
+    with self.assertRaises(ValueError):
+        bands(family,"arbor-corpus-mnist-1",10000)
+
+
 class RibbonBoard(unittest.TestCase):
     def test_registered_cases(self):
-        rows = inventory(offline=True,suite="ribbon")
-        self.assertEqual(frame_layout("ribbon"),frame_layout("arbor"))
-        self.assertEqual(event0("ribbon"),"dep")
-        self.assertEqual(header("ribbon"),header("duo"))
-        self.assertIn("ribbon",SETUP_FAMILIES)
-        self.assertIn("ribbon",RECIPE_FAMILIES)
-        self.assertNotIn("ribbon",INTEGRATED)
-        fixed = FOCUS["ribbon"].split()
-        self.assertEqual(len(set(fixed)),17)
-        self.assertEqual(len(set(RIBBON_TOTALS)),11)
-        self.assertTrue(set(RIBBON_TOTALS)<=set(fixed))
-        for pair in fixed:
-            self.assertTrue(set(pair.split("/"))<=set(NAMES))
-        self.assertEqual(Counter(bands("ribbon",r["case"],r["m"]) for r in rows),arbor.host.BANDS)
-        for r in rows:
-            self.assertEqual(r["code"],47)
-            self.assertEqual(tuple(m["method"] for m in r["methods"]),NAMES)
-            self.assertEqual(r["size"],checked_size(r["m"],128,"arbor"))
-        for m,k in ((271,128),(272,127)):
-            with self.assertRaises(ValueError):
-                checked_size(m,k,"ribbon")
-
-        with self.assertRaises(ValueError):
-            bands("ribbon","arbor-corpus-mnist-1",10000)
+        check_registration(self,"ribbon",47,17,11,NAMES,RIBBON_TOTALS)
 
     def test_plans(self):
         jobs = jobs_for(offline=True)

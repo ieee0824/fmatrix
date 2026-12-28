@@ -6,7 +6,7 @@ from fractions import Fraction
 from build_probe import ROOT, inventory, require
 from effects import bands, by_name
 from recipe_cost import BASE, MARGINS, REPEATS, band_times, contains, ns, wins
-from reuse import RIBBON_TOTALS, SPROUT_TOTALS
+from reuse import RIBBON_TOTALS, SPROUT_TOTALS, THREAD_TOTALS
 from row_compact import read
 from row_order import output
 
@@ -14,9 +14,11 @@ ROW = ROOT/"results/row-order"
 HOST = ROW/"sprout/host"
 CLOCKS = ("wall","cpu")
 LOCAL = {"dense","index","word4","word-rot","choose","tile-jump"}
-BASELINE = {"early","jump","block","twice","sweep","sized","greedy","cross","together","expand"}
+BASELINE = {"early","jump","block","twice","sweep","sized","greedy","cross","together","expand",
+            "clasp","reed","bridge","gap","pair"}
 EXTENDED = set()
-PAIRS = {"sprout":SPROUT_TOTALS+("sized/dense",), "ribbon":RIBBON_TOTALS}
+PAIRS = {"sprout":SPROUT_TOTALS+("sized/dense",), "ribbon":RIBBON_TOTALS,
+         "thread":THREAD_TOTALS}
 
 
 def outward(raw,high):
