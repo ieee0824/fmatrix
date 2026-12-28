@@ -26,15 +26,26 @@ type Plan struct {
 // two signed bytes per column. At most nine residual rows are kept in
 // ordinary two-bit panels. No input aliases the resulting storage.
 func Pack(a []int8, m, k int) (*Plan, error) {
+	return packPlan(a, m, k, false)
+}
+
+func packPlan(a []int8, m, k int, five bool) (*Plan, error) {
 	if m < 1 || k < 128 || k > MaxInner || k%128 != 0 || m > math.MaxInt/k || len(a) != m*k {
 		return nil, ErrShape
 	}
 	bulk := m / 10 * 10
 	p := &Plan{m: m, k: k, data: make([]int8, (bulk/5)*k)}
 	if bulk != 0 {
-		ok, valid := packBlocks(p.data, a[:bulk*k], bulk, k)
-		if ok && !valid || !ok && !packGo(p.data, a[:bulk*k], bulk, k) {
-			return nil, ErrTrit
+		if five {
+			ok, valid := packFiveBlocks(p.data, a[:bulk*k], bulk, k)
+			if ok && !valid || !ok && !packFiveGo(p.data, a[:bulk*k], bulk, k) {
+				return nil, ErrTrit
+			}
+		} else {
+			ok, valid := packBlocks(p.data, a[:bulk*k], bulk, k)
+			if ok && !valid || !ok && !packGo(p.data, a[:bulk*k], bulk, k) {
+				return nil, ErrTrit
+			}
 		}
 	}
 	if rem := m - bulk; rem > 0 {

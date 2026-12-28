@@ -1,0 +1,3 @@
+package tritcarry
+
+func wideFive(dst []int32, z, w []int8, m, k, n int) bool { return false }
