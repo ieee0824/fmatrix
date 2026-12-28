@@ -66,3 +66,4 @@ onecol,pick,dense,右を1列ずつ受け取り三値の読み方を選ぶ
 guardcol,guard,pick,非零数を並列に集計して読み方を決める
 signbands,p256,signs44,符号の表を256行ごとに作り直す
 circuit,both,stagger,4項目と端数で表の読出し直後に残数を減らす
+passes,rawpass,signs44,左を1ビットに保ったまま2巡に分ける
