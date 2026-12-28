@@ -52,3 +52,12 @@ python3 -B tools/tern_load.py nine nine4 --check
 python3 -B tools/tern_payback.py nine nine4
 python3 -B tools/tern_payback.py nine nine4 --check
 ```
+
+## 追加で計時前に固定する問い
+
+[前の測定から作った回数の区間](../docs/TRIT_WINDOWS.md)を今回も計算する。1・2列は `all8` との比較で `free=2`（行優先の元の左だけ手持ち）、4列は `best8` と `free=0`（変換を両側に課す）を主とし、全ての INT8 が準備済みの `free=1` も出す。同じ比較相手のままで準備と積の費用を足し、最後に基準間の最小を取る。上記の生データを使うため、単独で準備と積を連続実行した結果とは区別する。
+
+```sh
+python3 -B tools/tern_window.py nine nine4
+python3 -B tools/tern_window.py nine nine4 --check
+```
