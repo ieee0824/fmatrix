@@ -14,6 +14,7 @@ from single import collect, probes
 ROOT = Path(__file__).resolve().parents[1] / "results/row-order/ternary"
 # Name maps to (number of shapes, seed, [(phase, series count, pairs)]).
 SCHEDULES = {
+    "linear": (124, 2026122923, [("mul",3,10),("pack",2,8)]),
     "pilot": (66, 2026122807, [("mul", 2, 4), ("pack", 1, 3)]),
     "repeat": (66, 2026122807, [("mul", 2, 4), ("pack", 1, 3)]),
     "lanes": (96, 2026122807, [("mul", 3, 5), ("pack", 2, 4)]),
@@ -97,7 +98,52 @@ def edge_reader(m, k, n):
     return "nine18" if n == 4 else "nine36"
 
 
+LINEAR_SHAPES = ((10,128),(40,128),(240,128),(80,512),(720,512),
+                 (40,2048),(240,2048),(80,8192),(40,65408),(1920,2048))
+LINEAR_BASE = ("lin2", "lin206", "linlast", "linrandom", "lin10")
+
+
+def linear_profile(path=ROOT/"linear"/"profile.csv"):
+    with path.open() as f:
+        rows = list(csv.DictReader(f))
+    expected = [(m,k,n,band) for m,k in LINEAR_SHAPES
+                for band in LINEAR_BASE + (("linspread","lincluster") if m>=80 else ())
+                for n in (1,2)]
+    require(len(rows) == len(expected) == SCHEDULES["linear"][0], "linear profile size")
+    out = {}
+    for i, (row,(m,k,n,band)) in enumerate(zip(rows,expected)):
+        case = f"{band}-{m}x{k}x{n}"
+        require(row["case"] == case and row["band"] == band, "linear case order")
+        require([int(row[a]) for a in ("m","k","n","seed")] ==
+                [m,k,n,SCHEDULES["linear"][1]], "linear dimensions")
+        require(len(bytes.fromhex(row["sha256"])) == 32, "linear digest")
+        groups, eligible, runs, scanned, size, mask = [int(row[h]) for h in
+            ("groups","eligible","runs","scanned","payload_B","mask_B")]
+        require(groups == m//10 and size == 2*k*groups, "linear payload")
+        mixed = 0 < eligible < groups
+        require(0 <= eligible <= groups and mask == ((groups+7)//8 if mixed else 0),
+                "linear bitmap")
+        require((2 <= runs <= min(groups, 2*min(eligible,groups-eligible)+1)) if mixed
+                else runs == 1, "linear run count")
+        require(eligible*2*k + (groups-eligible) <= scanned <= size, "linear early exits")
+        if band in ("lin2","lin206","linlast","linspread","lincluster"):
+            good = {"lin2": groups, "lin206": groups, "linlast": 0,
+                    "linspread": groups//2, "lincluster": groups//2}[band]
+            require(eligible == good and scanned == size, "linear planted symbols")
+            require(runs == {"linspread":groups,"lincluster":2}.get(band,1), "linear runs")
+        if n == 2:
+            require(all(rows[i-1][h] == row[h] for h in row if h not in ("case","n","sha256")),
+                    "linear left changed with width")
+        out[case] = i, row
+    return out
+
+
 def shape_methods(suite, m, k, n):
+    if suite == "linear":
+        require((m,k) in LINEAR_SHAPES and n in (1,2), "linear shape")
+        return {"auto","alias","look30","look40","sh40","linear","copylinear","splitlookup",
+                "b16","b48","nine18","nine36","row8","dense",
+                "tile8" if n==2 else "pinned" if k==128 else "vec8"}
     if suite in ("together","together4"):
         require((1<=m<=17 and k in (128,512,2048,8192,65408))
                 or (36<=m<=53 and k in (2048,8192))
@@ -254,6 +300,7 @@ def shape_methods(suite, m, k, n):
 
 def audit(rows, suite, phase, series, pairs):
     count, seed, _ = SCHEDULES[suite]
+    profile = linear_profile() if suite == "linear" else None
     groups = collect(rows)
     require(len(groups) == count and len({k[0] for k in groups}) == count, "case count")
     controls = sorted(x for r in rows for x in probes(r))
@@ -278,8 +325,18 @@ def audit(rows, suite, phase, series, pairs):
         require(case == f"{base['band']}-{m}x{k}x{n}", "shape")
         require(set(first) == shape_methods(suite, m, k, n), "method set " + case)
         require(len(group) == 2 * pairs, "pair count")
-        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide", "nine", "nine4", "cover", "cover4", "edgerule", "edgerule4", "fringe", "fringe4", "together", "together4"):
-            require(base["band"] == suite, "family")
+        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide", "nine", "nine4", "cover", "cover4", "edgerule", "edgerule4", "fringe", "fringe4", "together", "together4", "linear"):
+            if suite == "linear":
+                require(case in profile, "unexpected linear case")
+                ix, row = profile[case]
+                require(base["sha256"] == row["sha256"], "linear input mismatch")
+                require(all(int(q["order_seed"]) == 971*series+ix for part in group.values()
+                            for q in part.values()), "linear schedule")
+                for name in ("linear","copylinear","splitlookup"):
+                    require(int(first[name]["left_B"]) == int(row["payload_B"])+int(row["mask_B"])
+                            and int(first[name]["work_B"]) == 0, "linear bytes "+name)
+            else:
+                require(base["band"] == suite, "family")
             for h in ("left_B", "work_B"):
                 require(first["alias"][h] == base[h], "identity control")
             if "row8" in first:
