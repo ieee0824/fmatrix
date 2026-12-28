@@ -49,3 +49,5 @@ for suite in lanes tails repeat streaming; do
 done
 (cd tools && python3 -B -m unittest test_tern_{series,product})
 ```
+
+[続きの実測](prefix.md)では、内積の途中で出力を書かない方法と、1〜3列での比較を追加した。
