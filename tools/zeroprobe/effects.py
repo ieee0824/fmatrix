@@ -36,6 +36,11 @@ CENSUS_BANDS = ("paint","strips","wide","cross","toggle-small","toggle-wide")
 
 
 def bands(family, case, m):
+    if family=="turns":
+        for name in ("dots","holes","mixed","reverse"):
+            if case.startswith("turns-"+name+"-"):
+                return name
+        return bands("alternating",case,m)
     if family=="alternating":
         for group in ("piece8","piece4","piece2","piece1"):
             if case.startswith("alternating-"+group+"-"):
@@ -336,6 +341,8 @@ def setup_bands(rows,count,family="stage23"):
             buckets = ("public","wide","other","trap","reverse")
         if family in ("suffixes","peel"):
             buckets = ("public","trap","reverse","local","plane")
+        if family=="turns":
+            buckets = ("public","columns","piece8","piece4","piece2","piece1","dots","holes","mixed","reverse")
         if family=="alternating":
             buckets = ("public","columns","piece8","piece4","piece2","piece1")
         if family=="octets":
@@ -386,6 +393,9 @@ def main(family, check):
         result.update(boundary(times,pairs,count))
     if family in SETUP_FAMILIES:
         result["setup_bands"] = setup_bands(read(folder/"setup_pairs.csv"),count,family)
+    if family=="turns":
+        from reuse import TURNS_TOTALS, report
+        result.update(report(cases,runs,TURNS_TOTALS,bands))
     if family=="alternating":
         from reuse import ALTERNATING_TOTALS, report
         result.update(report(cases,runs,ALTERNATING_TOTALS,bands))
@@ -399,7 +409,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
