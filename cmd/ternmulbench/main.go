@@ -95,7 +95,7 @@ func methods(s shape, blas bool) []string {
 }
 
 func main() {
-	set := flag.String("set", "pilot", "check, pilot, lanes, tails, streaming, duets, spans, edge3, carry, carrylong, wing, wingtail, positions or confirm")
+	set := flag.String("set", "pilot", "check, pilot, lanes, tails, streaming, duets, spans, edge3, carry, carrylong, wing, wingtail, positions, fold or confirm")
 	phase := flag.String("phase", "verify", "verify, mul or pack")
 	series := flag.Uint64("series", 1, "order series number")
 	pairs := flag.Int("pairs", 4, "shuffled then reversed pairs per case")
@@ -116,6 +116,13 @@ func main() {
 	}
 	keep := regexp.MustCompile(*only)
 	fmt.Fprintf(os.Stderr, "set=%s phase=%s series=%d pairs=%d target=%s probe=%s go=%s os=%s arch=%s procs=%d\n", *set, *phase, *series, *pairs, *target, *probe, runtime.Version(), runtime.GOOS, runtime.GOARCH, runtime.GOMAXPROCS(0))
+	if *set == "fold" {
+		if *only != "." || *which != "" || *blas {
+			panic("fold uses its complete fixed schedule")
+		}
+		runFolds(*phase, seed, *series, *pairs, *target, *probe)
+		return
+	}
 	if *set == "positions" {
 		if *only != "." || *which != "" || *blas {
 			panic("positions uses its complete fixed schedule")
