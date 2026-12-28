@@ -24,6 +24,8 @@ SCHEDULES = {
     "edge3": (90, 2026122807, [("mul", 3, 8)]),
     "carry": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "carrylong": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "radix": (160, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "radwide": (135, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "sum2": (73, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "strips": (100, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "stripedge": (72, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
@@ -75,6 +77,24 @@ def paired(group, count, name, ref, clock, clean):
 
 
 def shape_methods(suite, m, k, n):
+    if suite=="radix":
+        require(n in (1,2), "radix stream width")
+        extra = ((m in (238,239,241) and k in (128,1024,12288))
+                 or (m in (509,2040,4096,4800) and k in (128,384,1024,4096))
+                 or (m==240 and k==384) or (m==70 and k in (128,1024,12288,65408)))
+        if not extra:
+            shape_methods("strips",m,k,n)
+        ctrl = "tile8" if n==2 else "pinned" if k==128 else "vec8"
+        return {"auto","alias","look30","sh30","look10","sh10","look40","sh40","same30",
+                "b16","b48","s10","s30","f10","f40","carry","row8","dense",ctrl} | (
+                {"balanced"} if k==128 else set())
+    if suite=="radwide":
+        require(n in (4,6,8),"radix panel width")
+        extra = ((m in (19,39,78,509) and k in (128,1024))
+                 or (m==240 and k in (128,256,384,1024,4096,12288,24576,65408)))
+        if not extra:
+            shape_methods("wing",m,k,n)
+        return {"auto","alias","look","shift","samelook","halves","six","short","base4","dense","tile8"}
     if suite=="sum2":
         require(n==2 and ((m in (23,80,509,2040,4096,4097,16320)
                            and k in (128,256,257,384,416,509,1024,1025,4096,4127))
@@ -180,7 +200,7 @@ def audit(rows, suite, phase, series, pairs):
         require(case == f"{base['band']}-{m}x{k}x{n}", "shape")
         require(set(first) == shape_methods(suite, m, k, n), "method set " + case)
         require(len(group) == 2 * pairs, "pair count")
-        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2"):
+        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide"):
             require(base["band"] == suite, "family")
             for h in ("left_B", "work_B"):
                 require(first["alias"][h] == base[h], "identity control")
@@ -193,7 +213,8 @@ def audit(rows, suite, phase, series, pairs):
                     staged=(k>128 if name=="direct" else k%128!=0)
                     require(int(first[name]["work_B"])==(8*min(m,4096) if staged else 0),
                             "vector workspace "+name)
-            for name in {"b16","b48","same48","s10","s30","f10","f40","o30","o40"} & set(first):
+            for name in {"b16","b48","same48","s10","s30","f10","f40","o30","o40",
+                         "look10","look30","look40","sh10","sh30","sh40","same30"} & set(first):
                 q, r = divmod(m,10)
                 size = 2*q*k+r*(k//4)
                 if name in ("b16","b48","same48"):
@@ -205,7 +226,8 @@ def audit(rows, suite, phase, series, pairs):
             for name in {"span", "pair", "duo", "balanced"} & set(first):
                 require(int(first[name]["left_B"]) == m*k//4 and
                         int(first[name]["work_B"]) == (4*k if name in ("span", "pair") else 0), "prefix layout")
-            for name in {"halves","short","twin","six","over5","over6","over84","base4"} & set(first):
+            for name in {"halves","short","twin","six","over5","over6","over84","base4",
+                         "look","shift","samelook"} & set(first):
                 q, r = divmod(m, 10)
                 size = 2*q*k + r*(k//4)
                 if name=="base4":

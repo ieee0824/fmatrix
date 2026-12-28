@@ -38,6 +38,23 @@ class TernSeriesTests(unittest.TestCase):
         self.assertIn("b48/added", contrasts("sum2",2,384))
         self.assertNotIn("b48/added", contrasts("sum2",2,416))
         self.assertIn("added/direct", contrasts("sum2",2,416))
+        from tern_product import shape_methods
+        from tern_load import comparisons
+        for suite,m,k,n in (("radix",240,128,1),("radix",241,1024,2),("radix",4800,384,1),
+                            ("radwide",19,128,4),("radwide",240,65408,6),("radwide",80,1024,8)):
+            names=shape_methods(suite,m,k,n)
+            tests=list(comparisons(suite,n,k,names))
+            self.assertEqual(len(tests),len(set((a,b) for a,b,_ in tests)))
+            for a,_,refs in tests:
+                self.assertIn(a,names)
+                self.assertNotIn(a,refs)
+                self.assertTrue(set(refs)<=names)
+            if suite=="radix":
+                self.assertIn("look30/sh30",contrasts(suite,n,k))
+                self.assertIn(("sh30","all8"),[(a,b) for a,b,_ in tests])
+            else:
+                self.assertIn("look/shift",contrasts(suite,n,k))
+                self.assertIn(("look","best8"),[(a,b) for a,b,_ in tests])
         self.assertIn("b48/pinned", contrasts("strips",1,128))
         self.assertIn("f40/vec8", contrasts("strips",1,1024))
         self.assertIn("s30/tile8", contrasts("strips",2,128))

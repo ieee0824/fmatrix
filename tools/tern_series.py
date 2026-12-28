@@ -10,6 +10,24 @@ from tern_product import CLOCKS, ROOT, SCHEDULES, audit, elapsed, paired, report
 
 
 def contrasts(suite, n, k=None):
+    if suite=="radix":
+        ctrl="tile8" if n==2 else "pinned" if k==128 else "vec8"
+        pairs=["alias/auto","same30/look30","look10/sh10","look30/sh30","look40/sh40",
+               "look30/look10","look40/look10","look40/look30","sh30/sh10","sh40/sh10","sh40/sh30",
+               "b48/b16","s30/s10","f40/f10","s30/carry","s30/b48","f40/b48","f40/s30",
+               "row8/dense","row8/"+ctrl,ctrl+"/dense"]
+        trials=("look30","sh30","look40","sh40")
+        if k==128:
+            pairs.extend(name+"/balanced" for name in (*trials,"b48"))
+        pairs.extend(a+"/"+b for a in trials for b in ("s30","f40","b48","carry"))
+        return pairs+[a+"/"+b for a in (*trials,"s30","b48","f40","carry")
+                      for b in ("auto","row8","dense",ctrl)]
+    if suite=="radwide":
+        pairs=["alias/auto","samelook/look","look/shift","halves/six","short/halves",
+               "halves/base4","short/base4","six/base4","tile8/dense"]
+        pairs.extend(a+"/"+b for a in ("look","shift") for b in ("halves","short","base4","six"))
+        return pairs+[a+"/"+b for a in ("look","shift","six","short","halves","base4")
+                      for b in ("auto","dense","tile8")]
     if suite=="sum2":
         pairs=["alias/auto","again/added","added/direct","added/auto","direct/auto",
                "added/dense","added/tile8","direct/dense","direct/tile8","tile8/dense",
@@ -173,7 +191,7 @@ def calculate(suite, check, root=ROOT, offsets=None):
     detail, summary = aggregate(entries)
     save(folder/"paired.csv", detail, check)
     save(folder/"summary.csv", summary, check)
-    if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2"):
+    if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide"):
         save(folder/"matched.csv", matched(detail, summary), check)
     print(len(detail), "series decisions", len(summary), "groups")
     return meta

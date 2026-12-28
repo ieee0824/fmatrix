@@ -19,6 +19,10 @@ STREAM = (("b48","best8"), ("f40","best8"), ("s30","best8"),
 EDGE = (("o40","best8"), ("o30","best8"), ("b48","best8"),
         ("o40","f40"), ("o30","s30"), ("o40","b48"), ("o30","b48"))
 SUITES = {"wing":WIDE, "wingtail":TAIL, "strips":STREAM, "stripedge":EDGE,
+          "radix": tuple((a,b) for a in ("look30","sh30","look40","sh40")
+                         for b in ("all8","s30","b48")) + (("s30","all8"),("b48","all8")),
+          "radwide": tuple((a,b) for a in ("look","shift")
+                           for b in ("best8","halves","short","base4")) + (("base4","best8"),),
           "sum2":(("added","direct"),("added","auto"),("added","best8"),("added","all8"))}
 
 

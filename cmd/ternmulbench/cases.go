@@ -42,6 +42,9 @@ func cases(set string) []shape {
 			}
 		}
 		add(set, 240, 384, 1, 2)
+		for _, k := range []int{128, 1024, 12288, 65408} {
+			add(set, 70, k, 1, 2)
+		}
 	case "radwide":
 		for _, s := range cases("wing") {
 			add(set, s.m, s.k, s.n)

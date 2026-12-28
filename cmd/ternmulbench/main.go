@@ -23,6 +23,9 @@ func methods(s shape, blas bool) []string {
 	case "radix":
 		v := []string{"auto", "alias", "look30", "sh30", "look10", "sh10", "look40", "sh40", "same30",
 			"b16", "b48", "s10", "s30", "f10", "f40", "carry", "row8", "dense"}
+		if s.k == 128 {
+			v = append(v, "balanced")
+		}
 		if s.n == 2 {
 			return append(v, "tile8")
 		}
