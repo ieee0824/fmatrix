@@ -7,9 +7,9 @@ from statistics import median
 from tern_product import ROOT, edge_reader, require, save
 
 
-def read(family, file):
+def read(family, file, root=ROOT):
     for s in (family, family+"4"):
-        with (ROOT/s/(file+".csv")).open() as source:
+        with (root/s/(file+".csv")).open() as source:
             yield from csv.DictReader(source)
 
 
@@ -55,14 +55,14 @@ def summarize(groups):
                    **counts)
 
 
-def report(family, check):
+def strata(family, root=ROOT):
     expected = 432 if family == "edgerule" else 357
     shapes = {q["case"]: tuple(int(q[k]) for k in ("m", "k", "n"))
-              for q in read(family, "paired")}
+              for q in read(family, "paired", root)}
     require(len(shapes) == len(set(shapes.values())) == expected, "duplicate shape")
     index = {}
     groups = defaultdict(list)
-    for q in read(family, "stability"):
+    for q in read(family, "stability", root):
         case = q["case"]
         m, k, n = shapes[case]
         require(n == int(q["n"]), "wrong width")
@@ -88,6 +88,11 @@ def report(family, check):
                          ("alias", "auto"), ("copycover", "cover") if family == "edgerule"
                          else ("fringe", "fringe128")]:
                 require(len(groups[phase,band,0,a,b]) == size, "wrong stratum or missing pair")
+    return groups, shapes, index
+
+
+def report(family, check):
+    groups, shapes, index = strata(family)
     save(ROOT/(family+"-groups.csv"), list(summarize(groups)), check)
     if family == "edgerule":
         rows = []
