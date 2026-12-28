@@ -37,12 +37,22 @@ def verify(jobs,counts):
                 expected = dict(m=m,k=128,left_B=left,work_B=work,dst_read_B=0,dst_write_B=0)
                 if phase=="full":
                     expected.update(allocated_B=0,dst_write_B=16*m)
+                    # Instruction counts of this exact guest, before setup.
+                    priced = {"borrow":986+444*m,"dense":986+444*m,
+                              "stream4":4629+251*m,"keep4":4633+283*m,
+                              "stream8":26100+171*m,"sparse":136+164*m+7*int(items[1]["nnz"])}
+                    if name in priced:
+                        expected.update(insns=priced[name])
                     if name in GROUPS:
                         expected.update(work_write_B=work,work_read_B=work+8*GROUPS[name]*(m-1))
                     if not work:
                         expected.update(work_write_B=0,work_read_B=0)
                 else:
                     size = int(r["allocated_B"])
+                    if name in ("stream4","stream8","sparse"):
+                        expected.update(insns=153)
+                    if name=="borrow":
+                        expected.update(insns=887)
                     if name in BORROWED:
                         require(0<=size-(left-128*m)<256,"borrowed storage")
                     else:
