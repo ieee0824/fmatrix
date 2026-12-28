@@ -87,7 +87,7 @@ func methods(s shape, blas bool) []string {
 }
 
 func main() {
-	set := flag.String("set", "pilot", "check, pilot, lanes, tails, streaming, duets, spans, edge3, carry, carrylong or confirm")
+	set := flag.String("set", "pilot", "check, pilot, lanes, tails, streaming, duets, spans, edge3, carry, carrylong, positions or confirm")
 	phase := flag.String("phase", "verify", "verify, mul or pack")
 	series := flag.Uint64("series", 1, "order series number")
 	pairs := flag.Int("pairs", 4, "shuffled then reversed pairs per case")
@@ -108,6 +108,13 @@ func main() {
 	}
 	keep := regexp.MustCompile(*only)
 	fmt.Fprintf(os.Stderr, "set=%s phase=%s series=%d pairs=%d target=%s probe=%s go=%s os=%s arch=%s procs=%d\n", *set, *phase, *series, *pairs, *target, *probe, runtime.Version(), runtime.GOOS, runtime.GOARCH, runtime.GOMAXPROCS(0))
+	if *set == "positions" {
+		if *only != "." || *which != "" || *blas {
+			panic("positions uses its complete fixed schedule")
+		}
+		runPositions(*phase, seed, *series, *pairs, *target, *probe)
+		return
+	}
 	out := single.NewOutput(os.Stdout, "case", "band", "m", "k", "n", "seed", "order_seed", "series", "phase", "per_rep", "left_B", "work_B", "sha256")
 	cases := cases(*set)
 	order := rand.New(rand.NewPCG(*series, seed)).Perm(len(cases))
