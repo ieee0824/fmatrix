@@ -54,3 +54,4 @@ compact512,fast-half,half,16ビットの位置を中間配列なしでまとめ�
 reclaim,reuse4,four,使い終わった項の場所に新しい和を置く
 unfold,bank,expand,32行の範囲で和を開き、余った容量を繰り越す
 emit,drop-a,fixed-a,一部の和を諦めて次の和を置く
+transfer,drop-a,fixed-a,新しい入力で途中出力の割当を比較
