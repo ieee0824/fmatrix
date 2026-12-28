@@ -20,11 +20,14 @@ PAIRS = {
                    for y in ("index","word4","word-rot","direct-or-csr","dense"))+
             tuple((x,"index") for x in ("positive","tree","hybrid","lengths")),
     "bias":tuple(("early",y) for y in ("index","word4","word-rot","dense")),
+    # Additional sensitivity check. Compare only against methods with
+    # no host search so a shared search is never counted twice.
+    "quads":tuple(("jump",y) for y in ("index","word4","word-rot","choose","tile-jump","dense")),
     "tiles":tuple(("early",y) for y in ("fixed","sample","choose","paired","ahead","offsets",
                                         "index","word4","word-rot")),
 }
 SEARCH = {"tree":"tree","positive":"positive","center":"center","hybrid":"hybrid",
-          "narrow":"hybrid","lengths":"hybrid","early":"center"}
+          "narrow":"hybrid","lengths":"hybrid","early":"center","jump":"center"}
 
 
 def interval(start,slope):
