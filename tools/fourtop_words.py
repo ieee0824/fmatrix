@@ -66,11 +66,30 @@ def scan_cost(lengths):
     return old-n1-2*n2, size+2*n1+n2
 
 
+def prefix_prices(widths, program, result):
+    """The final bitset of a new output is its unchanged set of users."""
+    m = len(widths)
+    price = [scan_cost(widths)[0]]
+    packed = int.from_bytes(widths, "little")
+    digit = bytes.maketrans(b"01", b"\x00\x01")
+    written = set()
+    for n, (x, y, z) in enumerate(program, 1):
+        require(not written.intersection((x, y, z)), "later use of an assigned slot")
+        written.add(z)
+        hits = format(result[z], f"0{m}b").encode().translate(digit)
+        packed -= int.from_bytes(hits, "big")
+        widths = packed.to_bytes(m, "little")
+        require(max(widths) <= 128, "invalid prefix row")
+        price.append(scan_cost(widths)[0]+table_cost(n))
+    return widths, price
+
+
 def fixtures():
     from arbored_pairs_rival import row_lengths
     from pairs512_review import contrast, p4, prefix_program
     from rival_review_iv import center
     totals = defaultdict(Counter)
+    margins, first = [], []
     with (ROOT/"results/row-order/pairs512/cases.csv").open() as f:
         cases = list(DictReader(f))
     require(len(cases) == 42, "case count")
@@ -90,8 +109,13 @@ def fixtures():
             band = "piece"
         elif band not in ("public", "columns"):
             band = "held"
-        for mode, n, widths in (("old", 0, bytes(map(len, rows))),
-                                ("prefix", len(program), row_lengths(result, m)[::-1])):
+        initial = bytes(map(len, rows))
+        final, prices = prefix_prices(initial, program, result)
+        require(final == row_lengths(result, m)[::-1], "recovered prefix widths")
+        if program:
+            margins.append((min(prices[:-1])-prices[-1], name))
+            first.append((prices[0]-prices[-1], name))
+        for mode, n, widths in (("old", 0, initial), ("prefix", len(program), final)):
             four, four_bytes = p4(widths)
             top, top_bytes = scan_cost(widths)
             x = contrast(widths)
@@ -108,6 +132,7 @@ def fixtures():
                                            p3top_B=prefix+p3_bytes)
     for key, values in totals.items():
         print(*key, dict(values))
+    print("minimum margin over a shorter prefix", min(margins), "over no update", min(first))
 
 
 def verify(elf):
