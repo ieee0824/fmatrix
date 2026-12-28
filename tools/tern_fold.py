@@ -66,7 +66,7 @@ def geometry(r,series,digests):
             digests.setdefault((m,k),r["sha256"])==r["sha256"],"operands changed")
 
 
-def verify(rows, series, digests):
+def verify(rows, series, digests, pairs=PAIRS):
     rates=sorted(x for r in rows for x in probes(r))
     ref=rates[len(rates)//5]
     stamps=[]
@@ -80,7 +80,7 @@ def verify(rows, series, digests):
     groups = collect(rows)
     require(len(groups)==len(ROSTER),"missing shapes")
     for group in groups.values():
-        require(len(group)==2*PAIRS,"pairs")
+        require(len(group)==2*pairs,"pairs")
         first=group[0,0]
         require(set(first)==set(layout(first["alias"]["band"])),"missing method")
         for arm in group.values():
@@ -91,7 +91,7 @@ def verify(rows, series, digests):
                                              process=sum(r["flags"][1] for r in rows),probe=sum(r["flags"][2] for r in rows))
 
 
-def audit(check):
+def audit(check, repeat=False):
     digests = {}
     with gzip.open(ROOT/"positions"/"mul1.csv.gz","rt") as f:
         for r in csv.DictReader(f):
@@ -100,11 +100,21 @@ def audit(check):
     require(len(digests)==4,"missing parent")
     rec, times, runs = defaultdict(list), [], []
     prior = None
-    sources = [FOLDER/f"mul{i}.csv.gz" for i in range(1,5)]
-    require(set(FOLDER.glob("*.csv.gz"))==set(sources),"unexpected files")
-    for series,src in enumerate(sources,1):
+    base = FOLDER / "repeat" if repeat else FOLDER
+    lo, pairs = (5, 24) if repeat else (1, PAIRS)
+    if repeat:
+        # Verify operand identity and temporal separation across campaigns.
+        for i in range(1,5):
+            with gzip.open(FOLDER/f"mul{i}.csv.gz","rt") as f:
+                _, begin, end, _ = verify(list(csv.DictReader(f)),i,digests)
+            require(prior is None or begin>prior,"earlier overlap")
+            prior=end
+        require(len(digests)==len(ROSTER)-1,"incomplete first campaign")
+    sources = [base/f"mul{i}.csv.gz" for i in range(lo,lo+4)]
+    require(set(base.glob("*.csv.gz"))==set(sources),"unexpected files")
+    for series,src in enumerate(sources,lo):
         with gzip.open(src,"rt") as f:
-            groups, start, end, log=verify(list(csv.DictReader(f)),series,digests)
+            groups, start, end, log=verify(list(csv.DictReader(f)),series,digests,pairs)
         require(prior is None or start>prior,"overlap")
         prior=end
         runs.append(log)
@@ -116,10 +126,10 @@ def audit(check):
                                   left_mod=v["left_mod"],tmp_mod=v["tmp_mod"],dst_mod=v["dst_mod"],
                                   **{c:"%.4f"%median(elapsed(q[method],c) for q in group.values()) for c in CLOCKS}))
             for a,b in contrasts(band):
-                rec["mul",key[0],2,a,b].append(compare(group,PAIRS,a,(b,)))
+                rec["mul",key[0],2,a,b].append(compare(group,pairs,a,(b,)))
     detail,summary=combine(rec)
     for file,data in (("audit",runs),("times",times),("stability",detail),("filters",summary)):
-        save(FOLDER/(file+".csv"),data,check)
+        save(base/(file+".csv"),data,check)
     print(sum(r["records"] for r in runs),"intervals,",sum(r["flags"] for r in runs),"flagged")
     print(len(detail),"comparisons",Counter(r["series_result"] for r in detail))
 
@@ -127,4 +137,6 @@ def audit(check):
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--check",action="store_true")
-    audit(cli.parse_args().check)
+    cli.add_argument("--repeat",action="store_true")
+    args=cli.parse_args()
+    audit(args.check,args.repeat)
