@@ -136,7 +136,13 @@ func (b *sproutBlock) unfoldEmit(dst []byte, n int, r *arbor.Recipe) (head, trai
 		for j := i; j < i+h; j++ {
 			v := b.row[j][:b.cursor[j]]
 			if len(v) < w {
-				v = ribOpen(&tmp, v, w, r)
+				if w <= 8 {
+					v = ribOpen(&tmp, v, w, r)
+				} else {
+					// Only the single optional tail split can reach this case.
+					unfoldSplit(&b.row[j], len(v), r)
+					v = b.row[j][:w]
+				}
 			}
 			lo += copy(dst[lo:], v[:k])
 			for _, x := range v[k:w] {
@@ -152,7 +158,7 @@ func (b *sproutBlock) unfoldEmit(dst []byte, n int, r *arbor.Recipe) (head, trai
 func (b *sproutBlock) unfoldWrite(a []int8, m int, r *arbor.Recipe, dst []byte, mode unfoldMode) (head, trail, raw int, valid bool) {
 	var table [255]byte
 	var gain *[255]byte
-	if mode != unfoldOne {
+	if mode != unfoldOne && mode < unfoldPad3 {
 		for j := range r.Count() {
 			x, y := r.Pair(j)
 			table[128+j] = min(7, 1+table[x]+table[y])
@@ -166,11 +172,27 @@ func (b *sproutBlock) unfoldWrite(a []int8, m int, r *arbor.Recipe, dst []byte, 
 			return 0, 0, 0, false
 		}
 		b.reedScatter(last)
-		t := b.unfoldPlan(n, gain)
+		out := dst[head : len(dst)-trail]
+		if mode >= unfoldPad3 {
+			extra := b.unfoldRoundTails(n, r, mode)
+			h, u, t := b.reedEmit(out, n)
+			if h < 0 {
+				return h, 0, 0, true
+			}
+			head += h
+			trail += u
+			raw += t - extra
+			continue
+		}
+		var t int
+		if mode >= unfoldPrice {
+			t = b.unfoldPricePlan(n, gain, mode)
+		} else {
+			t = b.unfoldPlan(n, gain)
+		}
 		if t < 0 {
 			return t, 0, 0, true
 		}
-		out := dst[head : len(dst)-trail]
 		h, u := b.unfoldEmit(out, n, r)
 		if mode == unfoldBank {
 			limit := i + n + raw + t - head - trail
@@ -195,7 +217,15 @@ func (b *sproutBlock) unfoldWrite(a []int8, m int, r *arbor.Recipe, dst []byte, 
 
 func unfoldReserve(m, hint, d int, mode unfoldMode) int {
 	reserve := m + hint
-	if mode == unfoldFree && d != 0 {
+	if d != 0 && mode >= unfoldPad3 {
+		// At most one split per eligible row of length >=3.
+		reserve += min(m, hint/3)
+	} else if d != 0 && mode >= unfoldPrice {
+		// Tested on every short width pattern, allowing every row
+		// exactly the width of the chosen group. Wider options in
+		// subgroups can only make the competing partitions cheaper.
+		return reserve + min(5*m/2, 2*hint)
+	} else if mode == unfoldFree && d != 0 {
 		// A winning positive-width group adds at most n-1 bytes
 		// beyond its n individual headers and unexpanded IDs.
 		reserve += 3 * m / 4
