@@ -13,9 +13,11 @@ from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets")
 
 FOCUS = {
+    "octets": ("go4/fast4 word4/go4 word4/fast4 word8/fast8 word-rot/rot8 "
+               "word4/dense word4/direct-or-csr word8/word4 word-rot/word4 word-rot/dense"),
     "a32": ("sign-one/once sign-all/proof sign-all/price ham-all/once sign-all/ham-all "
             "sign-all/sign-one clean/price sign-all/direct-or-csr"),
     "hot": ("once/price four/price once/both4 proof/price proof/once four/once "
@@ -387,6 +389,7 @@ def run(family, check):
     if family in SETUP_FAMILIES:
         output(folder/"setup_pairs.csv",setup_pairs(cases,runs,eligible,family),check)
     require(eligible, "additional pair required, all results withheld")
+    return cases,runs
 
 
 if __name__ == "__main__":

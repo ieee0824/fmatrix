@@ -36,6 +36,14 @@ CENSUS_BANDS = ("paint","strips","wide","cross","toggle-small","toggle-wide")
 
 
 def bands(family, case, m):
+    if family=="octets":
+        if case.startswith("octets-four-"):
+            return "four"
+        if case.startswith("octets-random-"):
+            return "random"
+        if case.startswith(("corpus-","a32-columns-")):
+            return bands("a32",case,m)
+        raise ValueError("unknown octets case")
     if family=="a32":
         if case.startswith("a32-columns-"):
             return "columns"
@@ -312,6 +320,8 @@ def setup_bands(rows,count,family="stage23"):
             buckets = ("public","wide","other","trap","reverse")
         if family in ("suffixes","peel"):
             buckets = ("public","trap","reverse","local","plane")
+        if family=="octets":
+            buckets = ("public","columns","four","random")
         if family=="a32":
             buckets = ("public","columns","edge","interior","coverage")
         if family=="hot":
@@ -349,7 +359,7 @@ def setup_bands(rows,count,family="stage23"):
 
 def main(family, check):
     folder = BASE/family
-    run(family,True)
+    cases,runs = run(family,True)
     times = by_name(read(folder/"timings.csv"),("case","method"))
     pairs = by_name(read(folder/"paired.csv"),("case","method","reference"))
     count = len(read(folder/"clock.csv"))
@@ -358,6 +368,9 @@ def main(family, check):
         result.update(boundary(times,pairs,count))
     if family in SETUP_FAMILIES:
         result["setup_bands"] = setup_bands(read(folder/"setup_pairs.csv"),count,family)
+    if family=="octets":
+        from reuse import OCTET_TOTALS, report
+        result.update(report(cases,runs,OCTET_TOTALS,bands,free=OCTET_TOTALS[:2]))
     for name,rows in result.items():
         output(folder/(name+".csv"),rows,check)
         print(family,name,len(rows))
@@ -365,7 +378,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)

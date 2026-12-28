@@ -1,0 +1,69 @@
+"""Paired totals with one left conversion at a fixed number of right operands."""
+from collections import Counter, defaultdict
+from statistics import median
+
+from analyze import append_series, fmt, med, paired
+from build_probe import require
+
+REPETITIONS = (1,2,4,8,16,32,64,128)
+OCTET_TOTALS = ("word4/dense","word4/direct-or-csr","word8/word4",
+                "word-rot/word4","word-rot/dense")
+
+
+def total(v, repeats, free):
+    # ns and cycles already refer to *one* product. The left conversion
+    # was measured once per batch, not once per timed product.
+    return dict(ns=repeats*v["ns"]+(0 if free else 1000*v["setup_us"]),
+                cycles=repeats*v["cycles"]+(0 if free else v["setup_cycles"]),
+                bad=v["bad"] or (not free and v["setup_bad"]))
+
+
+def comparisons(pairs, free):
+    require(set(free)<=set(pairs),"unplanned free reference")
+    for pair in pairs:
+        a,b = pair.split("/")
+        for n in REPETITIONS:
+            yield a,b,n,False
+        if pair in free:
+            yield a,b,1,True
+
+
+def report(cases,runs,pairs,bands,free=()):
+    require(len(runs) in (2,4),"incomplete series")
+    rows,groups = [],defaultdict(list)
+    samples = []
+    for run in runs:
+        index = defaultdict(dict)
+        for key,v in run.items():
+            index[key[:2]][key] = v
+        samples.append(index)
+    for a,b,n,waive in comparisons(pairs,free):
+        for item in cases:
+            case = item["case"]
+            group = bands(item["family"],case,item["m"])
+            row = dict(case=case,band=group,method=a,reference=b,uses=n,free_reference=int(waive))
+            decisions = set()
+            for series,index in enumerate(samples,1):
+                subset = {}
+                times = {}
+                for method,field in ((a,"us"),(b,"ref_us")):
+                    vals = {k:total(v,n,waive and method==b) for k,v in index[case,method].items()}
+                    subset.update(vals)
+                    times[field] = med([v["ns"]/1000 for v in vals.values() if not v["bad"]])
+                result = paired(subset,case,a,b)
+                decisions.add(result["decision"])
+                append_series(row,dict(result,**times),series)
+            row["result"] = decisions.pop() if len(decisions)==1 else "held"
+            rows.append(row)
+            for band in ("all",group):
+                groups[a,b,n,waive,band].append(row)
+    summary = []
+    for (a,b,n,waive,band),sample in groups.items():
+        result = Counter(r["result"] for r in sample)
+        out = dict(band=band,method=a,reference=b,uses=n,free_reference=int(waive),n=len(sample),
+                   faster=result["faster"],slower=result["slower"],held=result["held"])
+        for i in range(1,len(runs)+1):
+            col = "speed"+str(i)
+            out[col] = fmt(median(float(r[col]) for r in sample))
+        summary.append(out)
+    return {"totals":rows,"reuse":summary}
