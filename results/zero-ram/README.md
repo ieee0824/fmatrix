@@ -11,7 +11,7 @@
 - **命令が減っても逆転する。** [6列ごとに引く表](rotor/README.md)では、番号をまとめて読んで命令数を減らした `rot6` が `pair6` より全27件で遅かった。8列の場合の比較相手 `fast8` に対する `rot8` の結果は異なる。
 - **準備だけの改善もある。** [4行ずつ読み方を決める実験](stage23/README.md)では、同じ圧縮結果を作る処理の速度比が2.8158倍と2.8154倍で60件全て速くなった。積の速度差は60件全て保留だった。
 
-## 実機で終えた46実験
+## 実機で終えた47実験
 
 [集計する比較](highlights.csv)を実験ごとに一つ選んだ。速度比は同じ入力での**基準の時間÷候補の時間**の中央値。1より大きいと候補が速い。通常は毎回の右表作成と積、出力を含む。`opening` と `braid` は左の準備から1回の積までを続けて計測した。USB転送は全ての時間から除いた。
 
@@ -65,16 +65,17 @@
 | [guardcol](guardcol/README.md) | 非零数を並列に集計して読み方を決める | `guard` / `pick` | 積 | 72 | 1.0000 / 1.0000 | 0 / 0 / 72 |
 | [transfer](transfer/README.md) | 新しい入力で途中出力の割当を比較 | `drop-a` / `fixed-a` | 積 | 23 | 1.0259 / 1.0245 | 3 / 0 / 20 |
 | [trit](trit/README.md) | 前行をレジスタに残す走査と同じ答えの共有を比較 | `path2` / `unique` | 積 | 26 | 1.1319 / 1.1317 | 14 / 0 / 12 |
+| [splice](splice/README.md) | 256行の区画をつなぎ、同じ出力を全体で共有する | `mix2` / `path2` | 積 | 26 | 1.0013 / 1.0012 | 2 / 0 / 24 |
 
-ARM1176JZF-Sの1コア、OSなし。日本時間2026年12月27日 21:11から2026年12月29日 00:18までに記録した92系列、741,024バッチを再集計した。積に注意印が付いたバッチは0件、準備でカウンターがあふれたのは0件。[各系列の時刻と検査結果](runs.csv)を参照。
+ARM1176JZF-Sの1コア、OSなし。日本時間2026年12月27日 21:11から2026年12月29日 00:31までに記録した94系列、757,664バッチを再集計した。積に注意印が付いたバッチは0件、準備でカウンターがあふれたのは0件。[各系列の時刻と検査結果](runs.csv)を参照。
 
 各系列で入力と方式の順序を正逆に入れ替え、同じ積の反復を測った。反復の途中で毎回出力を読むと計測が変わるため、計測前の暖機とバッチの最後に、出力の全成分、入力のCRC、領域の境界などを検査する。計測時のRAMイメージは実験ごとに固定し、切替時には開発用の互換イメージへRAM上で復帰する。SD上の起動ファイルは変更しない。
 
 ## 実機の時間と区別した記録
 
-[QEMUでRAMの起動と復帰を確認した台帳](replays.csv)には61イメージ、65実験、入力と方式の組が33,012件ある。実機の測定まで終えたのは23,157件。次の19実験、計9,855件はQEMU照合までで、初代Zeroでの速度は未確定。
+[QEMUでRAMの起動と復帰を確認した台帳](replays.csv)には61イメージ、65実験、入力と方式の組が33,012件ある。実機の測定まで終えたのは23,677件。次の18実験、計9,335件はQEMU照合までで、初代Zeroでの速度は未確定。
 
-[suffixes](../row-order/suffixes/) · [votes](../row-order/votes/) · [peel](../row-order/peel/) · [grid](../row-order/grid/) · [margin](../row-order/margin/) · [anchor](../row-order/anchor/) · [duo](../row-order/duo/) · [tags](../row-order/tags/) · [paths](../row-order/paths/) · [hot](../row-order/hot/) · [a32](../row-order/a32/) · [overlap](../row-order/overlap/) · [shifts](../row-order/shifts/) · [splice](../row-order/splice/) · [book](../row-order/book/) · [hold](../row-order/hold/) · [gray](../row-order/gray/) · [narrow](../row-order/narrow/) · [bipolar](../row-order/bipolar/)
+[suffixes](../row-order/suffixes/) · [votes](../row-order/votes/) · [peel](../row-order/peel/) · [grid](../row-order/grid/) · [margin](../row-order/margin/) · [anchor](../row-order/anchor/) · [duo](../row-order/duo/) · [tags](../row-order/tags/) · [paths](../row-order/paths/) · [hot](../row-order/hot/) · [a32](../row-order/a32/) · [overlap](../row-order/overlap/) · [shifts](../row-order/shifts/) · [book](../row-order/book/) · [hold](../row-order/hold/) · [gray](../row-order/gray/) · [narrow](../row-order/narrow/) · [bipolar](../row-order/bipolar/)
 
 公開行列以外に、理論の上限を確かめるための人工入力も使う。一般のFP32行列積や学習全体、モデルの処理速度への換算は行わない。
 
