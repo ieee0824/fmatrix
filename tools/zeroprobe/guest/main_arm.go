@@ -31,7 +31,7 @@ var current method4.Plan
 // Include one copy in dense setup for k divisible by 16, as in
 // tools/armprobe/guest. IDs 16 through 20 and 22 through 34 have no dense control.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
-	if (s < 16 || s == 21 || s == 35) && id == 0 && k%16 == 0 {
+	if (s < 16 || s == 21 || s == 35 || s == 36) && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
 	}
 	switch s {
@@ -103,8 +103,10 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PrepareHot(id, a, m, k)
 	case 34:
 		return method4.PrepareA32(id, a, m, k)
-	default:
+	case 35:
 		return method4.PrepareOctets(id, a, m, k)
+	default:
+		return method4.PrepareAlternating(id, a, m, k)
 	}
 }
 
@@ -154,7 +156,8 @@ func dispatch() {
 		code == 32 && (k != 128 || id < 0 || id >= len(method4.PathsNames)) ||
 		code == 33 && (k != 128 || id < 0 || id >= len(method4.HotNames)) ||
 		code == 34 && (k != 128 || id < 0 || id >= len(method4.A32Names)) ||
-		code == 35 && (k != 128 || id < 0 || id >= len(method4.OctetsNames)) || code < 1 || code > 35 {
+		code == 35 && (k != 128 || id < 0 || id >= len(method4.OctetsNames)) ||
+		code == 36 && (k != 128 || id < 0 || id >= len(method4.AlternatingNames)) || code < 1 || code > 36 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)
