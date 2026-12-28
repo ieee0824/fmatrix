@@ -20,7 +20,7 @@ from schedule import BASE, paths
 # Dispatch IDs are append-only. New hypotheses can be measured before
 # older queued trials, without weakening the check on the complete roster.
 MEASURED_THROUGH = "bases"
-ADDITIONAL = ("octets","alternating","opening","turns","braid","arbor","bias","tiles")
+ADDITIONAL = ("octets","alternating","opening","turns","braid","arbor","bias","tiles","quads")
 
 
 def published(through=None):
