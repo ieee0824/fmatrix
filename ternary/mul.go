@@ -37,10 +37,16 @@ func (p *Plan) Sizes(n int) (Sizes, error) {
 		return Sizes{Table: p.oneWords, Output: p.addRows}, nil
 	}
 	if n == 2 && p.two {
+		if p.splitTailRows != 0 {
+			return Sizes{Right: p.k % width, Table: p.oneWords, Output: max(2*p.addPairRows, p.splitTailRows)}, nil
+		}
 		return Sizes{Output: 2 * p.addRows}, nil
 	}
 	s := Sizes{Table: p.work, Output: 4 * p.addRows}
 	if n != 4 {
+		if n%4 == 1 && p.one || n%4 == 2 && p.two && p.splitTailRows > 0 {
+			s.Table = max(s.Table, p.oneWords)
+		}
 		s.Right = 4 * p.maxColumns
 		s.Output = 4 * p.maxRows
 	}

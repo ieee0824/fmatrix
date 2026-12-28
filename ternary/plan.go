@@ -87,6 +87,7 @@ type Plan struct {
 	blocks                       []block // inner tiles, then row tiles
 	size, work, oneWords         int
 	one, two                     bool
+	splitTailRows, addPairRows   int
 	maxColumns, maxRows, addRows int
 	cost, bound                  int64
 	exact                        bool
@@ -179,6 +180,7 @@ func Pack(a []int8, m, k int, o Options) (*Plan, error) {
 			return nil, ErrValue
 		}
 	}
+	directTail := o.Strategy == Vector
 	if o.Strategy == Auto {
 		o.Strategy = Fixed
 		if nativeVector {
@@ -201,7 +203,11 @@ func Pack(a []int8, m, k int, o Options) (*Plan, error) {
 		case allZero(x):
 			b.method = "zero"
 		case w < width:
-			t, err := trittail.Pack(x, h, w, o.TableBytes)
+			packTail := trittail.Pack
+			if directTail {
+				packTail = trittail.PackDirect
+			}
+			t, err := packTail(x, h, w, o.TableBytes)
 			if err != nil {
 				return nil, err
 			}
@@ -262,8 +268,16 @@ func (p *Plan) staging(nr int) {
 			default:
 				p.one = false
 			}
+			full := p.k-(j/nr)*width >= width
 			if _, ok := b.plan.(twoReader); !ok {
-				p.two = false
+				if full {
+					p.two = false
+				} else {
+					p.splitTailRows = max(p.splitTailRows, rows)
+				}
+			}
+			if full && seen {
+				p.addPairRows = max(p.addPairRows, rows)
 			}
 			b.first = !seen
 			if seen {
@@ -276,6 +290,9 @@ func (p *Plan) staging(nr int) {
 		if !seen {
 			p.blocks[i].first = true
 		}
+	}
+	if p.splitTailRows > 0 && !p.one {
+		p.two = false
 	}
 }
 

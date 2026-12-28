@@ -273,3 +273,28 @@ func TestRowPartition(t *testing.T) {
 		product(t, p, a, 4)
 	}
 }
+
+func TestShortTail(t *testing.T) {
+	for _, k := range []int{1, 96, 129, 255, 257} {
+		const m = 509
+		packed := values(m*k, true, uint64(k*19))
+		p, e := Pack(packed, m, k, Options{Strategy: Vector})
+		if e != nil {
+			t.Fatal(e)
+		}
+		s, e := p.Sizes(2)
+		if e != nil {
+			t.Fatal(e)
+		}
+		want := m
+		if k >= 256 {
+			want = 2 * m
+		}
+		if s.Right != k%128 || s.Output != want || s.Table > 1024 {
+			t.Fatal(k, s)
+		}
+		for _, n := range []int{1, 2, 4, 5, 6, 10} {
+			product(t, p, packed, n)
+		}
+	}
+}
