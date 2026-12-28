@@ -86,11 +86,11 @@ func (p *FringePlan) MulChunked(dst []int32, b []int8, n int, w []int8) error {
 	return p.multiply(dst, b, n, w, true)
 }
 
-func (p *FringePlan) multiply(dst []int32, b []int8, n int, w []int8, chunk bool) error {
+func (p *FringePlan) startFringe(dst []int32, b []int8, n int, w []int8) error {
 	if p == nil || p.m < 1 || (n != 1 && n != 2 && n != 4) || len(dst) != p.m*n || len(b) != p.bulk.k*n || len(w) < p.WorkLen(n) {
 		return ErrShape
 	}
-	head, k := p.bulk.m, p.bulk.k
+	head := p.bulk.m
 	if head != 0 {
 		rows := 36
 		if n == 4 {
@@ -101,6 +101,14 @@ func (p *FringePlan) multiply(dst []int32, b []int8, n int, w []int8, chunk bool
 			return err
 		}
 	}
+	return nil
+}
+
+func (p *FringePlan) multiply(dst []int32, b []int8, n int, w []int8, chunk bool) error {
+	if err := p.startFringe(dst, b, n, w); err != nil {
+		return err
+	}
+	head, k := p.bulk.m, p.bulk.k
 	at := len(p.bulk.data)
 	for i := head; i < p.m; i += 4 {
 		t := min(4, p.m-i)
