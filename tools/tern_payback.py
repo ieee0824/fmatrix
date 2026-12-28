@@ -13,7 +13,20 @@ COUNTS = (1,2,4,8,16,32,64,128,512,2048)
 WIDE = (("halves","base4"), ("halves","six"), ("halves","best8"),
         ("base4","best8"), ("halves","auto"))
 TAIL = (("over5","halves"), ("over5","base4"), ("over5","best8"), ("base4","best8"))
-SUITES = {"wing":WIDE, "wingtail":TAIL}
+STREAM = (("b48","best8"), ("f40","best8"), ("s30","best8"),
+          ("b48","auto"), ("f40","auto"), ("s30","auto"),
+          ("f40","b48"), ("f40","s30"), ("s30","b48"))
+EDGE = (("o40","best8"), ("o30","best8"), ("b48","best8"),
+        ("o40","f40"), ("o30","s30"), ("o40","b48"), ("o30","b48"))
+SUITES = {"wing":WIDE, "wingtail":TAIL, "strips":STREAM, "stripedge":EDGE}
+
+
+def references(first, name):
+    if name != "best8":
+        return (name,)
+    choices = [key for key in ("pinned","vec8","tile8") if key in first]
+    require("dense" in first and len(choices)==1,"INT8 reference roster")
+    return "dense",choices[0]
 
 
 def show(value):
@@ -86,7 +99,7 @@ def report(suite,check):
                 first = group[0,0]
                 m,k,n = [int(first["auto"][x]) for x in ("m","k","n")]
                 for a,b in SUITES[suite]:
-                    refs=("dense","tile8") if b=="best8" else (b,)
+                    refs=references(first,b)
                     data[key[0],m,k,n,a,b,phase].append(estimates(group,(a,*refs),pairs))
     out=[]
     cases=sorted({key[:-1] for key in data})

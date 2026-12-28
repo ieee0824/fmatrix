@@ -1,9 +1,17 @@
 import unittest
 
-from tern_payback import CLOCKS, ratios, combine, estimates
+from tern_payback import CLOCKS, ratios, combine, estimates, references
 
 
 class Amortized(unittest.TestCase):
+    def test_choose_int8_reference(self):
+        for alt in ("vec8","tile8","pinned"):
+            self.assertEqual(references({"dense",alt,"auto"},"best8"), ("dense",alt))
+        self.assertEqual(references({"dense","tile8"},"dense"), ("dense",))
+        for bad in ({"dense"}, {"vec8"}, {"dense","vec8","tile8"}):
+            with self.assertRaises(ValueError):
+                references(bad,"best8")
+
     def test_switch_whole_plan(self):
         p=(4,1,100)
         m=(2,8,1)
