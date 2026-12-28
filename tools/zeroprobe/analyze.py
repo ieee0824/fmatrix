@@ -12,7 +12,12 @@ from build_probe import event0, inventory, require, NAMES, suite_for
 from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
+SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
+                  "margin","anchor","duo","tags","paths","hot","a32")
+
 FOCUS = {
+    "a32": ("sign-one/once sign-all/proof sign-all/price ham-all/once sign-all/ham-all "
+            "sign-all/sign-one clean/price sign-all/direct-or-csr"),
     "hot": ("once/price four/price once/both4 proof/price proof/once four/once "
             "proof/four both4/price once/live once/direct-or-csr once/rot8 once/fast4"),
     "paths": ("one-early/tag-early one-early/zero-early seven-early/one-early safe/select "
@@ -293,7 +298,7 @@ def checks(family,cases,series,values):
                     ratios.append(fold(paired(values,c["case"],a,b)["speed"]))
         require(len(ratios)==126,"negative controls")
     p95 = percentile95(ratios) if ratios else None
-    if family in ("stage23","census","pairtrap","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot"):
+    if family in SETUP_FAMILIES:
         clock.update(setup_audit(values))
     flags = max(clock["bad"],clock.get("setup_bad",0))
     return dict(clock, control_n=len(ratios),control_p95=fmt(p95),
@@ -379,7 +384,7 @@ def run(family, check):
     report = analyze(cases,runs,eligible)
     for name,rows in zip(("clock","timings","paired","summary"),(clocks,*report)):
         output(folder/(name+".csv"),rows,check)
-    if family in ("stage23","census","pairtrap","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot"):
+    if family in SETUP_FAMILIES:
         output(folder/"setup_pairs.csv",setup_pairs(cases,runs,eligible,family),check)
     require(eligible, "additional pair required, all results withheld")
 

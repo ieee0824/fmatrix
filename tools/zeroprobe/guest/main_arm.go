@@ -99,8 +99,10 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PrepareTags(id, a, m, k)
 	case 32:
 		return method4.PreparePaths(id, a, m, k)
-	default:
+	case 33:
 		return method4.PrepareHot(id, a, m, k)
+	default:
+		return method4.PrepareA32(id, a, m, k)
 	}
 }
 
@@ -148,7 +150,8 @@ func dispatch() {
 		code == 30 && (k != 128 || id < 0 || id >= len(method4.DuoNames)) ||
 		code == 31 && (k != 128 || id < 0 || id >= len(method4.TagsNames)) ||
 		code == 32 && (k != 128 || id < 0 || id >= len(method4.PathsNames)) ||
-		code == 33 && (k != 128 || id < 0 || id >= len(method4.HotNames)) || code < 1 || code > 33 {
+		code == 33 && (k != 128 || id < 0 || id >= len(method4.HotNames)) ||
+		code == 34 && (k != 128 || id < 0 || id >= len(method4.A32Names)) || code < 1 || code > 34 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)

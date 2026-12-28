@@ -5,8 +5,8 @@ from statistics import median
 from fractions import Fraction
 from functools import cache
 
-from analyze import BASE, FOCUS, fmt, run
-from build_probe import ROOT, require
+from analyze import BASE, FOCUS, SETUP_FAMILIES, fmt, run
+from build_probe import ROOT, event0, require
 from row_compact import read
 from row_order import output
 
@@ -36,6 +36,12 @@ CENSUS_BANDS = ("paint","strips","wide","cross","toggle-small","toggle-wide")
 
 
 def bands(family, case, m):
+    if family=="a32":
+        if case.startswith("a32-columns-"):
+            return "columns"
+        if case.startswith("a32-coverage-"):
+            return "coverage"
+        return bands("hot",case,m)
     if family=="hot":
         if case.startswith("corpus-"):
             return "public"
@@ -203,7 +209,7 @@ def compare(family, times, pairs, count):
             # Evaluate the strict 95% criterion using raw event medians.
             # Ratios are display fields only, not used for classification.
             reduced = all(20*u<19*v for u,v in zip(miss_counts(x,count),miss_counts(y,count)))
-            if family in ("duo","tags","paths","hot"):
+            if event0(family)=="dep":
                 less_dep = all(20*u<19*v for u,v in zip(miss_counts(x,count,"dep"),miss_counts(y,count,"dep")))
             setup = [v/u if u else None for u,v in zip(nums(x,"setup_us",count),nums(y,"setup_us",count))]
             saved = [v-u for u,v in zip(nums(x,"setup_us",count),nums(y,"setup_us",count))]
@@ -215,7 +221,7 @@ def compare(family, times, pairs, count):
                              faster_less_miss=int(reduced and p["result"]=="faster"),
                              **values("setup_ratio",setup),**values("saved_us",saved),
                              first_win_all=max(map(int,paid)) if p["result"]=="faster" and all(paid) else ""))
-            if family in ("duo","tags","paths","hot"):
+            if event0(family)=="dep":
                 rows[-1].update(**values("dep",nums(x,"dep",count)),
                                 **values("ref_dep",nums(y,"dep",count)),less_dep=int(less_dep),
                                 faster_less_dep=int(less_dep and p["result"]=="faster"))
@@ -249,7 +255,7 @@ def compare(family, times, pairs, count):
                                **values("setup_ratio",mid("setup_ratio")),
                                **values("saved_us",mid("saved_us")),
                                paid_all=sum(r["first_win_all"]!="" for r in sample)))
-            if family in ("duo","tags","paths","hot"):
+            if event0(family)=="dep":
                 groups[-1].update(less_dep=sum(r["less_dep"] for r in sample),
                                   faster_less_dep=sum(r["faster_less_dep"] for r in sample))
     return {"effects":records,"bands":groups}
@@ -306,6 +312,8 @@ def setup_bands(rows,count,family="stage23"):
             buckets = ("public","wide","other","trap","reverse")
         if family in ("suffixes","peel"):
             buckets = ("public","trap","reverse","local","plane")
+        if family=="a32":
+            buckets = ("public","columns","edge","interior","coverage")
         if family=="hot":
             buckets = ("public","edge","interior")
         if family=="paths":
@@ -348,7 +356,7 @@ def main(family, check):
     result = compare(family,times,pairs,count)
     if family=="boundary":
         result.update(boundary(times,pairs,count))
-    if family in ("stage23","census","pairtrap","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot"):
+    if family in SETUP_FAMILIES:
         result["setup_bands"] = setup_bands(read(folder/"setup_pairs.csv"),count,family)
     for name,rows in result.items():
         output(folder/(name+".csv"),rows,check)
@@ -357,7 +365,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32"))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
