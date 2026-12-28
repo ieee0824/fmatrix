@@ -108,6 +108,10 @@ def results(family, pin, full):
                     import book_report
                     book_report.main(family,True,True)
                     book_report.main(family,True)
+                if family=="gray":
+                    import limits_report
+                    limits_report.main(family,True,True)
+                    limits_report.main(family,True)
     clock = read(root/"clock.csv")
     require(len(clock) in (2,4) and (len(clock)==4)==any(int(x["repeat"]) for x in clock[:2]),
             "repeat rule "+family)
