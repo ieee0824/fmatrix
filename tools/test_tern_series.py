@@ -42,7 +42,7 @@ class TernSeriesTests(unittest.TestCase):
                          ("1.100000","1.150000","1.250000"))
 
     def test_trials(self):
-        for suite in ("lanes", "tails", "repeat", "streaming"):
+        for suite in ("lanes", "tails", "repeat", "streaming", "duets", "spans", "edge3"):
             with self.subTest(suite=suite):
                 calculate(suite, True)
 
