@@ -364,4 +364,3 @@ if __name__ == "__main__":
         print(filename, hex(address), len(linked), "positions")
     if args.fixtures:
         fixtures()
-

@@ -619,4 +619,3 @@ if __name__=="__main__":
         checks()
     if args.fixtures:
         fixtures(args.verbose)
-
