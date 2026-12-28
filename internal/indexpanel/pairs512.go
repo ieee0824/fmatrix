@@ -25,6 +25,9 @@ const (
 	PairsJoin
 	PairsSave
 	PairsBatch
+	// Only PackReclaim accepts the mixed short format. PackPairs512
+	// keeps its existing public range through PairsBatch.
+	pairsFourTop
 )
 
 // Table position zero holds the origin. The other positions are
@@ -207,6 +210,9 @@ func (v *reader512) wide(t int) uint64 {
 }
 
 func (v *reader512) normal(mode Pairs512Mode, t int) (int, uint64) {
+	if mode == pairsFourTop && t != 1 && t != 2 {
+		mode = PairsFour
+	}
 	if mode == PairsHalf {
 		return v.back(), v.wide(t)
 	}
@@ -281,7 +287,7 @@ func (v *reader512) fourRows(dst []int32, t, h int) {
 // serves as an unchecked destination on the native path either.
 func width512(mode Pairs512Mode, tag int) (int, int) {
 	switch mode {
-	case PairsFour:
+	case PairsFour, pairsFourTop:
 		return 128 - tag, -1
 	case PairsHalf:
 		return tag, -1

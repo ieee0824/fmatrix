@@ -130,7 +130,7 @@ func (v *writer512) normal(pos byte, row []uint16) {
 		v.back(pos)
 		return
 	}
-	if v.mode == PairsFour {
+	if v.mode == PairsFour || v.mode == pairsFourTop && t != 1 && t != 2 {
 		if t < 3 {
 			for _, j := range row {
 				v.back(byte(j))
@@ -302,7 +302,7 @@ func (v *writer512) tile(s *pairsRows, base, n int) {
 			continue
 		}
 		tag := entry512(t)
-		if v.mode == PairsFour {
+		if v.mode == PairsFour || v.mode == pairsFourTop {
 			tag = byte(128 - t)
 		}
 		if v.mode == PairsHalf {
