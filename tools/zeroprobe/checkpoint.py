@@ -20,7 +20,7 @@ from schedule import BASE, paths
 # Dispatch IDs are append-only. New hypotheses can be measured before
 # older queued trials, without weakening the check on the complete roster.
 MEASURED_THROUGH = "bases"
-ADDITIONAL = ("octets","alternating","opening","turns","braid","arbor","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","onecol","guardcol")
+ADDITIONAL = ("octets","alternating","opening","turns","braid","arbor","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","onecol","guardcol")
 
 
 def published(through=None):
@@ -112,6 +112,8 @@ def results(family, pin, full):
                     import limits_report
                     limits_report.main(family,True,True)
                     limits_report.main(family,True)
+                    import budget_path
+                    budget_path.main(family,True)
     clock = read(root/"clock.csv")
     require(len(clock) in (2,4) and (len(clock)==4)==any(int(x["repeat"]) for x in clock[:2]),
             "repeat rule "+family)
