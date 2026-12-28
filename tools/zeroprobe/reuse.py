@@ -11,6 +11,8 @@ REPETITIONS = (1,2,4,8,16,32,64,128)
 ARBOR_TOTALS = ("positive/index","center/positive","center/index","center/word4",
                 "narrow/positive","narrow/center","narrow/index","narrow/word4",
                 "narrow/direct-or-csr","narrow/dense","lengths/narrow")
+OVERLAP_TOTALS = ("tuned/aligned","book/tuned","window/signed","stagger/tuned","stagger/index",
+                  "stagger/word4","endpoint/stagger")
 TURNS_TOTALS = ("signed/split","order/signed","flip/shared","signed/index","signed/word4","flip/word4")
 ALTERNATING_TOTALS = ("shared/split","shared/index","shared/direct-or-csr",
                       "shared/word4","shared/word-rot")
