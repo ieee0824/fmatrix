@@ -36,14 +36,19 @@ def jobs_for(smoke=False,offline=False,saved=False):
     panels,plans = read(ROOT/"cases.csv"),iter(read(ROOT/"plans.csv"))
     previous = {(r["case"][5:],r["method"]):r for r in read(TRIT/"plans.csv")}
     previous.update({(r["case"][7:],r["method"]):r for r in read(TRIT.parent/"splice/plans.csv")})
+    return roster(panels,plans,read(TRIT/"cases.csv"),previous,26,SMOKE if smoke else (),offline)
+
+
+def roster(panels,plans,source,previous,total,subset,offline):
     jobs = {}
-    for r,v in zip(panels,read(TRIT/"cases.csv"),strict=True):
+    for r,v in zip(panels,source,strict=True):
         c,m = r["case"],int(r["m"])
         size = int(r["aux_B"])
         require(1<=m<=4096 and int(r["k"])==128 and int(r["degree"])==0
                 and HEADER<=size<=1<<20 and int(r["frame_B"])==
                 576+128*m+((16*m+31)&~31)+((size+31)&~31),"case bounds")
-        require(c[5:]==v["case"][5:] and all(r[k]==v[k] for k in v
+        require((c==v["case"] if previous is None else c[5:]==v["case"][5:])
+                and all(r[k]==v[k] for k in v
                 if k not in ("case","aux_B","frame","frame_B")),"fixed operands")
         book = {n:next(plans) for n in NAMES}
         off = HEADER
@@ -54,6 +59,10 @@ def jobs_for(smoke=False,offline=False,saved=False):
             require(0<=d<=4096 and 0<=h<=65536 and int(p["offset"])==off,"program span")
             off += 4*d+h
             if n in CONTROLS:
+                require(d==0 and h==(2*m if n in ("ref2","ref4","mix2","mix4") else 0)
+                        and int(p["slots"])==0 and int(p["dual"])==0,"signed control span")
+                if previous is None:
+                    continue
                 prior = previous[c[5:],n]
                 require(all(p[k]==prior[k] for k in prior if k not in ("case","plan_B","plan_sha")) and
                         p["hint_sha"]==prior["plan_sha"] and d==0 and h==int(prior["plan_B"]),"unchanged control")
@@ -63,12 +72,13 @@ def jobs_for(smoke=False,offline=False,saved=False):
                     require(all(book[ORIGINAL[n]][k]==p[k] for k in p if k not in ("method","offset")),
                             "control stream differs")
         require(off==size,"end of hints")
-        if smoke and v["case"] not in SMOKE:
+        if subset and v["case"] not in subset:
             continue
         if not offline:
             check_frame(c,r,book)
         jobs[c] = book,r
-    require(len(jobs)==(len(SMOKE) if smoke else 26) and next(plans,None) is None,"roster")
+    require(len(panels)==total and len(jobs)==(len(subset) if subset else total)
+            and next(plans,None) is None,"roster")
     return jobs
 
 

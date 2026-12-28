@@ -87,8 +87,20 @@ func TestBookAudit(t *testing.T) {
 	if os.Getenv("FMATRIX_BOOK_AUDIT") != "1" {
 		t.Skip("optional local book frames")
 	}
+	auditBook(t, "book", 26, 34738)
+}
+
+func TestBookHold(t *testing.T) {
+	if os.Getenv("FMATRIX_HOLD_AUDIT") != "1" {
+		t.Skip("optional local held-out frames")
+	}
+	auditBook(t, "hold", 30, 66494)
+}
+
+func auditBook(t *testing.T, family string, wantPanels, wantRows int) {
+	t.Helper()
 	read := func(name string) [][]string {
-		f, e := os.Open("../../results/row-order/book/" + name + ".csv")
+		f, e := os.Open("../../results/row-order/" + family + "/" + name + ".csv")
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -115,7 +127,7 @@ func TestBookAudit(t *testing.T) {
 	}
 	hash := func(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
 	cases, plans := read("cases"), read("plans")
-	if len(cases) != 26 || len(plans) != 520 {
+	if len(cases) != wantPanels || len(plans) != 20*wantPanels {
 		t.Fatal("roster")
 	}
 	total, layouts := 0, 0
@@ -168,7 +180,7 @@ func TestBookAudit(t *testing.T) {
 			layouts++
 		}
 	}
-	if total != 4*34738*11 || layouts != 286 {
+	if total != 4*wantRows*11 || layouts != 11*wantPanels {
 		t.Fatal(total, layouts)
 	}
 	t.Log("layouts", layouts, "answers", total)
