@@ -88,6 +88,23 @@ def paired(cases,one,two):
     return rows
 
 
+def combine(pairs):
+    """Use every eligible pair, rejecting disagreement across repeats."""
+    require(1<=len(pairs)<=3,"pair count")
+    result = []
+    for group in zip(*pairs,strict=True):
+        key = {k:group[0][k] for k in ("case","band","method")}
+        require(all(all(r[k]==v for k,v in key.items()) for r in group),"pair order")
+        observations = [float(r["representative_ns"]) for r in group if int(r["accepted"])]
+        reason = "missing" if not observations else (
+            "drift" if 10*max(observations)>11*min(observations) else "ok")
+        result.append(dict(**key,valid_pairs=len(observations),status=reason,
+                           low_ns=decimal(min(observations,default=None)),
+                           high_ns=decimal(max(observations,default=None)),
+                           representative_ns=decimal(median(observations) if reason=="ok" else None)))
+    return result
+
+
 def main(args):
     root = args.root
     cases = read(BASE/"cases.csv")
@@ -99,10 +116,15 @@ def main(args):
         sets.append(rows)
     require(len({(v["go"],v["system"],v["arch"]) for v in audits})==1,"changed platform")
     output(root/"audit.csv",audits,args.check)
+    pairs = []
     for j in range(0,args.series,2):
         summary = paired(cases,sets[j],sets[j+1])
         print("pair",j//2+1,"accepted",sum(r["accepted"] for r in summary),len(summary))
         output(root/f"pair{j//2+1}.csv",summary,args.check)
+        pairs.append(summary)
+    totals = combine(pairs)
+    output(root/"costs.csv",totals,args.check)
+    print("combined",Counter(r["status"] for r in totals))
 
 
 if __name__=="__main__":

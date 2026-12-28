@@ -1,7 +1,7 @@
 """Synthetic load and schedule checks without a live timer or private inputs."""
 import unittest
 
-from arbor_host import BASE, KEYS, audit, order, paired, read
+from arbor_host import BASE, KEYS, audit, combine, order, paired, read
 
 
 class Host(unittest.TestCase):
@@ -18,6 +18,21 @@ class Host(unittest.TestCase):
         self.assertEqual({x["representative_ns"] for x in table},{"1000000.000"})
         self.assertEqual({x["ok_reverse1"] for x in table},{4})
         self.assertEqual({x["ok_forward2"] for x in table},{4})
+
+    def test_repeat(self):
+        def obs(ns):
+            return [dict(case="a",method="center",band="public",accepted=int(ns is not None),
+                         representative_ns="" if ns is None else str(ns))]
+        def together(*xs):
+            return combine([obs(x) for x in xs])[0]
+        self.assertEqual(together(None,None)["status"],"missing")
+        self.assertEqual(together(None,100)["representative_ns"],"100.000")
+        self.assertEqual(together(110,100,101)["representative_ns"],"101.000")
+        self.assertEqual(together(110,100)["representative_ns"],"105.000")
+        self.assertEqual(together(111,100)["status"],"drift")
+        self.assertEqual(together(111,100,100)["representative_ns"],"")
+        with self.assertRaises(ValueError):
+            combine([obs(105),[dict(obs(105)[0],case="b")]])
 
     def test_schedule(self):
         for bad in (self.rows[:-1],self.rows+[self.rows[0]],list(reversed(self.rows))):
