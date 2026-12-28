@@ -22,11 +22,11 @@ from armprobe.report import require
 NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "strips",
          "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23",
          "census", "hop", "rotor", "hinge", "corpus128", "pairtrap", "bases", "suffixes",
-         "votes", "peel", "grid", "margin", "anchor", "duo", "tags", "paths", "hot", "a32", "octets", "alternating", "opening", "turns", "braid", "arbor", "overlap", "shifts", "bias", "tiles", "quads", "sprout", "ribbon", "thread", "pairs512", "gate", "position", "compact512", "reclaim", "unfold")
+         "votes", "peel", "grid", "margin", "anchor", "duo", "tags", "paths", "hot", "a32", "octets", "alternating", "opening", "turns", "braid", "arbor", "overlap", "shifts", "bias", "tiles", "quads", "sprout", "ribbon", "thread", "pairs512", "gate", "position", "compact512", "reclaim", "unfold", "emit")
 # For these trials every timed repetition rewinds the arena and prepares
 # a new plan before one multiplication. Keep in sync with guest phase 3.
 INTEGRATED = ("opening","braid")
-RECIPE_FAMILIES = ("arbor","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold")
+RECIPE_FAMILIES = ("arbor","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit")
 FAMILIES = NAMES[:2] + ("translate/priced/fence/routes", "categorical/cartesian/dual") + NAMES[4:]
 SUITES = {"primary":NAMES[:4], "layout":NAMES[4:6], **{name:(name,) for name in NAMES[6:]}}
 FIXTURES = ROOT / "build/row-groups-inputs"
@@ -40,11 +40,11 @@ cutsprobe recutprobe compactcutprobe listcutprobe livecutprobe cartesianprobe ca
 digitprobe paintprobe colexprobe translateprobe pricedprobe stepsprobe routeprobe axisprobe radixprobe
 foldprobe raggedprobe tailprobe insideprobe dualprobe pitchprobe zerofastprobe boundaryprobe stripsprobe
 rows23probe radiiprobe streams23probe mirrorprobe shelfprobe overlayprobe pascalprobe twinsprobe triosprobe switch23probe
-switch23intoprobe stage23probe censusprobe hopprobe rotorprobe hingeprobe corpus128probe widekeysprobe pairtrapprobe basesprobe suffixesprobe votesprobe peelprobe gridprobe marginprobe anchorprobe duoprobe tagsprobe pathsprobe frequentprobe a32probe octetprobe alternatingprobe openingprobe turnsprobe braidprobe arborprobe overlapprobe shiftsprobe biasprobe tilesprobe quadsprobe sproutprobe ribbonprobe claspprobe reedprobe threadprobe pairs512probe gateprobe positionprobe compact512probe reclaimprobe unfoldprobe""".split()
+switch23intoprobe stage23probe censusprobe hopprobe rotorprobe hingeprobe corpus128probe widekeysprobe pairtrapprobe basesprobe suffixesprobe votesprobe peelprobe gridprobe marginprobe anchorprobe duoprobe tagsprobe pathsprobe frequentprobe a32probe octetprobe alternatingprobe openingprobe turnsprobe braidprobe arborprobe overlapprobe shiftsprobe biasprobe tilesprobe quadsprobe sproutprobe ribbonprobe claspprobe reedprobe threadprobe pairs512probe gateprobe positionprobe compact512probe reclaimprobe unfoldprobe emitprobe""".split()
 
 
 def event0(family):
-    return "dep" if family in ("duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold") else "access"
+    return "dep" if family in ("duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit") else "access"
 
 
 def suite_for(family):
@@ -69,14 +69,18 @@ def frame_layout(suite):
     return frame,65536 if large else 16384,(40 << 20)-2*frame
 
 
-def checked_size(m,k,suite):
+def checked_size(m,k,suite,aux=None):
     frame,rows,_ = frame_layout(suite)
     require(0 < m <= rows and 0 < k <= 128,"guest shape")
     pad = lambda x: (x+31) & ~31
     size = 64+pad(m*k)+pad(k*4)+pad(m*16)
     if suite in RECIPE_FAMILIES:
         require(k==128 and m>=272,"arbor recipe block")
-        size += pad(4*m)
+        if suite=="emit":
+            require(aux is not None and 1104<=aux<=frame,"missing or invalid emit envelope")
+            size += pad(aux)
+        else:
+            size += pad(4*m)
     require(size+20<=frame and 16*m+4<=4<<20,"frame too large")
     return size
 
@@ -90,16 +94,25 @@ def inventory(*, offline=False, suite="primary"):
         path = ROOT / "results/row-order" / folder / "arm/counts.csv"
         with path.open() as f:
             rows = list(csv.DictReader(f))
+        if folder=="emit":
+            with (path.parents[1]/"cases.csv").open() as f:
+                packets = {r["case"]:r for r in csv.DictReader(f)}
+            require(list(packets)==list(dict.fromkeys(r["case"] for r in rows)),"emit roster")
         all_names = list(dict.fromkeys(r["method"] for r in rows))
         require(all_names==method_names(NAMES[code-1]),"guest order "+folder)
         for case in dict.fromkeys(r["case"] for r in rows):
             recs = [r for r in rows if r["case"] == case]
             m, k = (int(recs[0][a]) for a in ("m", "k"))
-            size = checked_size(m,k,suite)
+            aux = int(packets[case]["aux_B"]) if folder=="emit" else None
+            size = checked_size(m,k,suite,aux)
+            if aux is not None:
+                require(size==int(packets[case]["frame_B"]),"emit frame span")
             if not offline:
                 data = (FIXTURES / (case + ".pmm1")).read_bytes()
+                if aux is not None:
+                    require(sha256(data).hexdigest()==packets[case]["frame"],"emit frame hash")
                 require(len(data)==size and struct.unpack_from("<4I", data)==(0x314d4d50,size,1,0)
-                        and struct.unpack_from("<5I", data, 32)==(size-32,m,k,4,1088 if folder in RECIPE_FAMILIES else 0),case)
+                        and struct.unpack_from("<5I", data, 32)==(size-32,m,k,4,aux or 1088 if folder in RECIPE_FAMILIES else 0),case)
             methods = []
             for i, name in enumerate(all_names):
                 ref = {r["phase"]: r for r in recs if r["method"] == name}

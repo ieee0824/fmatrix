@@ -13,9 +13,14 @@ from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit")
 
 FOCUS = {
+    "emit": ("single-a/top4 single-c/single-a fixed-a/single-a fixed-c/single-c fixed-c/fixed-a "
+             "drop-a/fixed-a drop-c/fixed-c drop-c/drop-a advance-a/drop-a advance-c/drop-c "
+             "advance-c/advance-a drop-a/single-a drop-c/single-c global/half global/fast-half "
+             "drop-c/global advance-c/global drop-a/global drop-a/fast-top drop-c/fast-half "
+             "drop-a/pack-reuse drop-a/expand drop-a/bridge drop-a/sized drop-a/index drop-a/word4"),
     "unfold": ("free/expand one/free bank/free bank/one bank/reed bank/bridge bank/sized "
                "price/free round8/price round/round8 round/free round/expand "
                "pad3/reed pad7/pad3 pad/pad7 pad/reed pad/round pad/bridge "
