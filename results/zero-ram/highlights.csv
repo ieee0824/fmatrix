@@ -68,3 +68,4 @@ signbands,p256,signs44,符号の表を256行ごとに作り直す
 circuit,both,stagger,4項目と端数で表の読出し直後に残数を減らす
 passes,rawpass,signs44,左を1ビットに保ったまま2巡に分ける
 seams,join4,rawpass,1行16 Bで右の表の境目を重ねる4巡と、別々の表を2巡する方式
+lanes,lane4,lane2,左128符号を4個ずつ検査して圧縮した4巡と2巡。左準備の比較は個別記録を参照
