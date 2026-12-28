@@ -19,6 +19,9 @@ SCHEDULES = {
     "lanes": (96, 2026122807, [("mul", 3, 5), ("pack", 2, 4)]),
     "tails": (300, 2026122807, [("mul", 2, 4)]),
     "streaming": (12, 2026122807, [("mul", 2, 4)]),
+    "duets": (44, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "spans": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "edge3": (90, 2026122807, [("mul", 3, 8)]),
 }
 CLOCKS = ("wall_ns", "thread_ns", "cpu_ns")
 
@@ -65,6 +68,16 @@ def paired(group, count, name, ref, clock, clean):
 
 
 def shape_methods(suite, m, k, n):
+    if suite == "duets":
+        require(m in (4,7,8,9,15,16,17,24,31,32,64,127,128,256,509,512,768,1024,1536,2048,3072,4096) and k==128 and n in (1,2), "duet shape")
+        return {"auto","alias","dense","body","duo","balanced"} | ({"pinned","rows"} if n==1 else {"tile8"})
+    if suite == "spans":
+        require(n==4 and ((m in (16,64,128,509,512,2048,4096) and k in (32,64,96,128,256,384,416,512,1024,2048)) or
+                          (m in (8192,16384,32768,65536,131072) and k==1024)), "span shape")
+        return {"auto","alias","dense","span","pair","tile8"} | ({"wide"} if k==128 else set())
+    if suite == "edge3":
+        require(m in (8,64,509) and k in (1,2,3,4,5,6,7,8,11,15,16,17,23,24,31,32,33,47,48,63,64,65,79,80,95,96,97,111,112,127) and n==3,"triple shape")
+        return {"auto","alias","dense","direct","four"}
     if suite == "lanes":
         names = {"auto", "body", "dense"}
         if n == 1:
@@ -113,6 +126,13 @@ def audit(rows, suite, phase, series, pairs):
         require(case == f"{base['band']}-{m}x{k}x{n}", "shape")
         require(set(first) == shape_methods(suite, m, k, n), "method set " + case)
         require(len(group) == 2 * pairs, "pair count")
+        if suite in ("duets", "spans", "edge3"):
+            require(base["band"] == suite, "family")
+            for h in ("left_B", "work_B"):
+                require(first["alias"][h] == base[h], "identity control")
+            for name in {"span", "pair", "duo", "balanced"} & set(first):
+                require(int(first[name]["left_B"]) == m*k//4 and
+                        int(first[name]["work_B"]) == (4*k if suite=="spans" else 0), "prefix layout")
         require(0 < int(base["left_B"]) <= m * ((k+3)//4), "payload cap")
         for method, info in sorted(first.items()):
             items = [g[method] for g in group.values()]

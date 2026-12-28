@@ -1,6 +1,6 @@
 import unittest
 
-from tern_series import aggregate, calculate, classify, contrasts
+from tern_series import aggregate, calculate, classify, contrasts, matched
 
 
 class TernSeriesTests(unittest.TestCase):
@@ -30,6 +30,16 @@ class TernSeriesTests(unittest.TestCase):
         self.assertIn("auto/four", contrasts("lanes", 2))
         with self.assertRaises(ValueError):
             contrasts("invalid", 1)
+
+    def test_matched_shapes(self):
+        observations = {}
+        for cid, raw, clean, pairs in [("a",0.2,0.3,1), ("b",1.1,1.2,2), ("c",1.2,1.3,4)]:
+            observations["mul",cid,128,128,1,"auto","dense"] = [
+                dict(raw=[raw]*3, clean=[clean]*3, pairs=pairs, a_ns=1, b_ns=raw)]
+        line, = matched(*aggregate(observations))
+        self.assertEqual((line["cases"],line["matched_cases"]),(3,2))
+        self.assertEqual((line["all_wall"],line["matched_wall"],line["clean_wall"]),
+                         ("1.100000","1.150000","1.250000"))
 
     def test_trials(self):
         for suite in ("lanes", "tails", "repeat", "streaming"):

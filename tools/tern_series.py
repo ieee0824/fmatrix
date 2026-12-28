@@ -9,7 +9,18 @@ from single import collect
 from tern_product import CLOCKS, ROOT, SCHEDULES, audit, elapsed, paired, report, save
 
 
-def contrasts(suite, n):
+def contrasts(suite, n, k=None):
+    if suite == "duets":
+        base = ["alias/auto", "auto/body", "auto/dense", "balanced/duo", "balanced/body",
+                "balanced/dense", "duo/dense"]
+        return base + (["balanced/rows", "balanced/pinned", "duo/pinned", "rows/pinned"]
+                       if n == 1 else ["balanced/tile8", "duo/tile8"])
+    if suite == "spans":
+        base = ["alias/auto", "auto/dense", "auto/tile8", "span/auto", "span/dense",
+                "span/tile8", "pair/span", "pair/dense", "pair/tile8", "tile8/dense"]
+        return base + (["span/wide", "pair/wide"] if k == 128 else [])
+    if suite == "edge3":
+        return ["alias/auto", "auto/dense", "direct/auto", "direct/dense", "auto/four", "direct/four"]
     if suite == "lanes":
         pairs = ["auto/body", "auto/dense"]
         if n == 1:
@@ -79,6 +90,21 @@ def aggregate(entries):
     return [dict.fromkeys(cols, "") | r for r in tags], stats
 
 
+def matched(detail, summary):
+    # Hold the shape population fixed before comparing the effect of flags.
+    groups = defaultdict(list)
+    keys = ("phase","n","method","reference")
+    for row in detail:
+        if row["result"] != "insufficient":
+            groups[tuple(row[k] for k in keys)].append(row)
+    data = []
+    for g in summary:
+        rows = groups[tuple(g[k] for k in keys)]
+        data.append(dict(g, matched_cases=len(rows),
+                         matched_wall="%.6f" % median(float(r["raw"]) for r in rows) if rows else ""))
+    return data
+
+
 def calculate(suite, check):
     report(suite, check)
     entries = defaultdict(list)
@@ -91,7 +117,7 @@ def calculate(suite, check):
             for key, group in collect(rows).items():
                 case = key[0]
                 m, k, n = (int(group[0, 0]["auto"][h]) for h in ("m", "k", "n"))
-                for comparison in contrasts(suite, n):
+                for comparison in contrasts(suite, n, k):
                     a, b = comparison.split("/")
                     raw, clean = [], []
                     for clock in CLOCKS:
@@ -106,12 +132,14 @@ def calculate(suite, check):
     detail, summary = aggregate(entries)
     save(folder/"paired.csv", detail, check)
     save(folder/"summary.csv", summary, check)
+    if suite in ("duets", "spans", "edge3"):
+        save(folder/"matched.csv", matched(detail, summary), check)
     print(len(detail), "series decisions", len(summary), "groups")
 
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("suite", choices=["lanes", "tails", "streaming", "repeat"])
+    cli.add_argument("suite", choices=sorted(set(SCHEDULES)-{"pilot"}))
     cli.add_argument("--check", action="store_true")
     args = cli.parse_args()
     calculate(args.suite, args.check)
