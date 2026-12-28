@@ -112,6 +112,9 @@ def carry_byte():
         require(decode(u-128)==row, "unsigned five-digit ceiling")
         require(tuple((3*((u*3**i)%256))//256-1 for i in range(5))==row,
                 "unsigned shifts")
+        neg = 127 if u==0 else 128-u
+        require(tuple(-x for x in decode(neg))==row, "negated marker")
+        require((tuple(-x for x in decode(signed(128-u)))==row)==(u!=0), "exception")
         aliases += q!=u-128
         require(-127<=q<=127 and decode(q)==row,"balanced byte")
         v = features(q)
