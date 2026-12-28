@@ -9,7 +9,7 @@ import (
 )
 
 func TestSchedules(t *testing.T) {
-	for set, count := range map[string]int{"check": 648, "pilot": 66, "confirm": 103, "lanes": 96, "tails": 300, "streaming": 12, "duets": 44, "spans": 75, "edge3": 90, "carry": 75, "carrylong": 75} {
+	for set, count := range map[string]int{"check": 648, "pilot": 66, "confirm": 103, "lanes": 96, "tails": 300, "streaming": 12, "duets": 44, "spans": 75, "edge3": 90, "carry": 75, "carrylong": 75, "wing": 87, "wingtail": 48} {
 		seen := map[string]bool{}
 		for _, q := range cases(set) {
 			if seen[q.id()] || q.m < 1 || q.k < 1 || q.n < 1 || q.k > 131071 {
@@ -29,10 +29,17 @@ func TestControls(t *testing.T) {
 		{"spans", 509, 1024, 4}, {"spans", 16, 128, 4}, {"spans", 128, 416, 4},
 		{"edge3", 8, 7, 3}, {"edge3", 509, 96, 3},
 		{"carry", 9, 128, 1}, {"carry", 10, 128, 2}, {"carry", 11, 128, 4},
-		{"carrylong", 80, 384, 1}, {"carrylong", 509, 256, 2}, {"carrylong", 30, 1024, 4}} {
+		{"carrylong", 80, 384, 1}, {"carrylong", 509, 256, 2}, {"carrylong", 30, 1024, 4},
+		{"wing", 80, 384, 4}, {"wing", 20, 1024, 6}, {"wing", 40, 128, 8},
+		{"wingtail", 18, 128, 4}, {"wingtail", 79, 1024, 6}, {"wingtail", 509, 128, 8}} {
 		x := makeInput(q, 172)
+		impl := map[string]*engine{}
 		for _, name := range methods(q, single.BLASSequence != nil) {
-			e := build(x, name)
+			e := scheduledEngine(x, name, impl)
+			impl[name] = e
+			if name == "twin" && &e.c[0] != &impl["short"].c[0] {
+				t.Fatal("twin output")
+			}
 			e.verify(x)
 			e.pack()
 			e.verify(x)

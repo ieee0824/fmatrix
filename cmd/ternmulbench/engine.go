@@ -32,6 +32,21 @@ func must(err error) {
 	}
 }
 
+// twin is an exact negative control: it shares the prepared left, output,
+// workspace, packer and computation closure. A separate alias/auto control
+// still measures the effect of constructing the same plan a second time.
+func scheduledEngine(x *input, name string, earlier map[string]*engine) *engine {
+	if name != "twin" {
+		return build(x, name)
+	}
+	e := earlier["short"]
+	if e == nil {
+		panic("twin requires a preceding short")
+	}
+	v := *e
+	v.name = name
+	return &v
+}
 func build(x *input, name string) *engine {
 	e := &engine{name: name}
 	m, k, n := x.m, x.k, x.n
@@ -98,6 +113,28 @@ func build(x *input, name string) *engine {
 		default:
 			e.run = func(i int) { must(p.Mul4(c, x.right(i), nil)) }
 		}
+	case "halves", "short", "six", "over5", "over6", "over84":
+		var p *tritcarry.WidePlan
+		code := tritcarry.Half87
+		switch name {
+		case "six", "over6":
+			code = tritcarry.Six
+		case "short", "over84":
+			code = tritcarry.Half84
+		}
+		overlap := name == "over6" || name == "over5" || name == "over84"
+		e.pack = func() { p = checked(tritcarry.PackColumns(x.a, m, k, code, overlap)) }
+		e.pack()
+		w := make([]int8, p.WorkLen(n))
+		e.left, e.scratch = int64(p.Bytes()), int64(len(w))
+		e.run = func(i int) { must(p.Mul(c, x.right(i), n, w)) }
+	case "base4":
+		var p *tritspan.Plan
+		e.pack = func() { p = checked(tritspan.Pack(x.a, m, k)) }
+		e.pack()
+		w := make([]int8, p.WorkLen(n))
+		e.left, e.scratch = int64(p.Bytes()), int64(len(w))
+		e.run = func(i int) { must(p.MulWide(c, x.right(i), w, n)) }
 	case "carry":
 		var p *tritcarry.Plan
 		e.pack = func() { p = checked(tritcarry.Pack(x.a, m, k)) }

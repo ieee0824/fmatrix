@@ -20,6 +20,14 @@ import (
 
 func methods(s shape, blas bool) []string {
 	switch s.band {
+	case "wing":
+		methods := []string{"auto", "alias", "halves", "short", "twin", "six", "base4", "dense", "tile8"}
+		if s.n == 4 {
+			methods = append(methods, "carry")
+		}
+		return methods
+	case "wingtail":
+		return []string{"auto", "alias", "six", "over6", "halves", "over5", "short", "over84", "base4", "dense", "tile8"}
 	case "carry", "carrylong":
 		base := []string{"auto", "alias", "carry", "dense"}
 		if s.n == 4 {
@@ -87,7 +95,7 @@ func methods(s shape, blas bool) []string {
 }
 
 func main() {
-	set := flag.String("set", "pilot", "check, pilot, lanes, tails, streaming, duets, spans, edge3, carry, carrylong, positions or confirm")
+	set := flag.String("set", "pilot", "check, pilot, lanes, tails, streaming, duets, spans, edge3, carry, carrylong, wing, wingtail, positions or confirm")
 	phase := flag.String("phase", "verify", "verify, mul or pack")
 	series := flag.Uint64("series", 1, "order series number")
 	pairs := flag.Int("pairs", 4, "shuffled then reversed pairs per case")
@@ -135,7 +143,7 @@ func main() {
 			if _, ok := impl[name]; ok {
 				panic("duplicate method")
 			}
-			e := build(x, name)
+			e := scheduledEngine(x, name, impl)
 			impl[name] = e
 			e.verify(x)
 			if *phase != "verify" {

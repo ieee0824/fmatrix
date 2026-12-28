@@ -27,6 +27,27 @@ func cases(set string) []shape {
 		}
 	}
 	switch set {
+	case "wing":
+		for _, m := range []int{10, 20, 40, 80, 160, 320, 480, 2040, 4080} {
+			add(set, m, 128, 4, 6, 8)
+		}
+		for _, m := range []int{20, 80, 320, 2040, 4080} {
+			for _, k := range []int{384, 1024, 4096} {
+				add(set, m, k, 4, 6, 8)
+			}
+		}
+		for _, m := range []int{16320, 65520, 131040} {
+			add(set, m, 1024, 4, 6, 8)
+		}
+		for _, m := range []int{20, 80} {
+			add(set, m, 65408, 4, 6, 8)
+		}
+	case "wingtail":
+		for _, m := range []int{18, 19, 78, 79, 80, 81, 508, 509} {
+			for _, k := range []int{128, 1024} {
+				add(set, m, k, 4, 6, 8)
+			}
+		}
 	case "carry":
 		for _, m := range []int{9, 10, 11, 16, 19, 20, 21, 30, 40, 80, 160, 320, 509, 510, 512, 1020, 1024, 1530, 1536, 2040, 2048, 3070, 3072, 4090, 4096} {
 			add(set, m, 128, 1, 2, 4)

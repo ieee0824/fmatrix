@@ -24,6 +24,8 @@ SCHEDULES = {
     "edge3": (90, 2026122807, [("mul", 3, 8)]),
     "carry": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "carrylong": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "wing": (87, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "wingtail": (48, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
 }
 CLOCKS = ("wall_ns", "thread_ns", "cpu_ns")
 
@@ -70,6 +72,17 @@ def paired(group, count, name, ref, clock, clean):
 
 
 def shape_methods(suite, m, k, n):
+    if suite in ("wing", "wingtail"):
+        require(n in (4,6,8),"wing width")
+        primary = {"auto", "alias", "halves", "short", "six", "base4", "dense", "tile8"}
+        if suite == "wing":
+            require((m in (10,20,40,80,160,320,480,2040,4080) and k == 128)
+                    or (m in (20,80,320,2040,4080) and k in (384,1024,4096))
+                    or (m in (16320,65520,131040) and k==1024)
+                    or (m in (20,80) and k == 65408),"wing shape")
+            return primary | {"twin"} | ({"carry"} if n==4 else set())
+        require(m in (18,19,78,79,80,81,508,509) and k in (128,1024),"wing tail")
+        return primary | {"over5","over6","over84"}
     if suite in ("carry", "carrylong"):
         require(n in (1, 2, 4), "carry width")
         if suite == "carry":
@@ -142,13 +155,22 @@ def audit(rows, suite, phase, series, pairs):
         require(case == f"{base['band']}-{m}x{k}x{n}", "shape")
         require(set(first) == shape_methods(suite, m, k, n), "method set " + case)
         require(len(group) == 2 * pairs, "pair count")
-        if suite in ("duets", "spans", "edge3", "carry", "carrylong"):
+        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail"):
             require(base["band"] == suite, "family")
             for h in ("left_B", "work_B"):
                 require(first["alias"][h] == base[h], "identity control")
             for name in {"span", "pair", "duo", "balanced"} & set(first):
                 require(int(first[name]["left_B"]) == m*k//4 and
                         int(first[name]["work_B"]) == (4*k if name in ("span", "pair") else 0), "prefix layout")
+            for name in {"halves","short","twin","six","over5","over6","over84","base4"} & set(first):
+                q, r = divmod(m, 10)
+                size = 2*q*k + r*(k//4)
+                if name=="base4":
+                    size = m*k//4
+                elif name.startswith("over") and q and r>=8:
+                    size = 2*(q+1)*k
+                require(int(first[name]["left_B"]) == size and
+                        int(first[name]["work_B"]) == k*n, "wide layout "+name)
             if "carry" in first:
                 q, r = divmod(m, 10)
                 require(int(first["carry"]["left_B"]) == 2*q*k + r*(k//4), "five-row bytes")
