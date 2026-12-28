@@ -297,11 +297,11 @@ func (p *Tiles) Mul4(dst []int32, b []int8, w []uint32) error {
 	return nil
 }
 
-func (p *Tiles) tilesGo(dst []int32, b []int8, w []uint32) {
+func tileTableGo(header []byte, b []int8, w []uint32) uint64 {
 	var origin uint64
-	shape := binary.LittleEndian.Uint32(p.data[16:])
+	shape := binary.LittleEndian.Uint32(header[16:])
 	at := 1
-	for j, mask := range p.data[:16] {
+	for j, mask := range header[:16] {
 		for i := range 8 {
 			value := codeInput(b, 8*j+i, false)
 			if mask>>i&1 != 0 {
@@ -332,6 +332,11 @@ func (p *Tiles) tilesGo(dst []int32, b []int8, w []uint32) {
 		shape >>= 2
 	}
 	putRoundEntry(w, 0, origin)
+	return origin
+}
+
+func (p *Tiles) tilesGo(dst []int32, b []int8, w []uint32) {
+	origin := tileTableGo(p.data[:tileHeader], b, w)
 	src := p.data[tileHeader:]
 	head, end := p.pad, len(src)
 	for i := range p.m {
