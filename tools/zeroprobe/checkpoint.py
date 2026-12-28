@@ -11,6 +11,7 @@ from build_probe import NAMES, OUT, SUITES, inventory, require
 import effects
 import pascal_report
 import recipe_cost
+import search_envelope
 import loop_delta
 from row_compact import read
 from row_order import output
@@ -84,6 +85,8 @@ def results(family, pin, full):
                 effects.main(family,True)
                 if family in recipe_cost.PAIRS:
                     recipe_cost.main(family,True)
+                if family in search_envelope.PAIRS:
+                    search_envelope.main(family,True)
                 if family in loop_delta.CONTRASTS:
                     loop_delta.main(family,True)
     clock = read(root/"clock.csv")
