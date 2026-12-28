@@ -8,12 +8,12 @@ import json
 from math import ceil, floor, sqrt
 from statistics import median
 
-from build_probe import INTEGRATED, event0, inventory, require, NAMES, suite_for
+from build_probe import INTEGRATED, LANE_TRIALS, event0, inventory, require, NAMES, suite_for
 from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","lanebatch")
 
 FOCUS = {
     "lanes": ("lane2/rawpass lane4/join4 lane1/signs44 laneturn/turn2 lane2/lane1 "
@@ -245,6 +245,9 @@ FOCUS = {
              "arm-paint12/arm-paint16 arm-pick16/arm-pick24"),
 }
 FOCUS["hold"] = FOCUS["book"]
+for _family in LANE_TRIALS:
+    FOCUS[_family] = FOCUS["lanes"]
+
 EXTRA = {"paint":"lut8/pick16 lut8/lut4 paint12/pick16"}
 GATE = 1.05
 
@@ -259,6 +262,26 @@ def percentile95(a):
 
 def fold(x):
     return max(x,1/x)
+
+
+def setup_copies(family, m):
+    if family != "lanebatch":
+        return 1
+    require(65 <= m <= 4096, "batched rows")
+    reps = 1
+    while reps < 32 and reps*m < 2048:
+        reps *= 2
+    return reps
+
+
+def normalize_setup(v, family, m):
+    # Raw USB counters span the batch. All estimates and effects
+    # downstream use the cost of one preparation, even for m=65.
+    if family == "lanebatch":
+        count = setup_copies(family, m)
+        v["setup_copies"] = count
+        v["setup_us"] /= count
+        v["setup_cycles"] /= count
 
 
 def read_run(folder, cases, num):
@@ -287,6 +310,7 @@ def read_run(folder, cases, num):
             key = case,name,rnd,pair,flip
             require(key not in values,"duplicate measurement")
             values[key] = dict(zip(columns[8:],v))
+            normalize_setup(values[key], folder.name, c["m"])
     require(meta["rows"] == len(values) == meta["checked"]*PASSES*PAIRS*2, "measurement count")
     return meta,values
 
@@ -398,7 +422,7 @@ def setup_audit(values):
     short = drift = bad = 0
     for v in values.values():
         us,cycles = v["setup_us"],v["setup_cycles"]
-        brief = us<200
+        brief = us*v.get("setup_copies",1)<200
         moved = us>0 and abs(cycles/us/freq-1)>.02
         short += brief
         drift += moved

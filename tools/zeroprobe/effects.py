@@ -6,7 +6,7 @@ from fractions import Fraction
 from functools import cache
 
 from analyze import BASE, FOCUS, SETUP_FAMILIES, fmt, run
-from build_probe import ROOT, event0, require, INTEGRATED, RECIPE_FAMILIES
+from build_probe import ROOT, event0, require, INTEGRATED, LANE_TRIALS, RECIPE_FAMILIES
 from row_compact import read
 from row_order import output
 
@@ -55,7 +55,7 @@ def bands(family, case, m):
         panel = onecol_groups(family).get(case)
         require(panel is not None and (not m or m==panel[1]),"single-column panel")
         return panel[0]
-    if family in ("signbands","passes","seams","lanes"):
+    if family in ("signbands","passes","seams","lanes",*LANE_TRIALS):
         from row_signbands_plan import KINDS, SIZES
         parts=case.split("-")
         require(len(parts)==3 and parts[0]=="signbands" and parts[1] in KINDS and
@@ -439,7 +439,7 @@ def setup_bands(rows,count,family="stage23"):
             buckets = ("flat","ramp","four","five")
         elif family=="transfer":
             buckets = ("multiple","spoken","letters","width","mixed")
-        elif family in ("signbands","passes","seams","lanes"):
+        elif family in ("signbands","passes","seams","lanes",*LANE_TRIALS):
             buckets = ("independent","eight","changes")
         elif family=="bipolar":
             buckets = ("sign","independent","eight","changes")
@@ -521,7 +521,7 @@ def main(family, check):
     if family=="onecol":
         from reuse import ONECOL_TOTALS, report
         result.update(report(cases,runs,ONECOL_TOTALS,bands))
-    if family=="lanes":
+    if family in ("lanes","lanebatch"):
         from reuse import LANES_TOTALS, report
         result.update(report(cases,runs,LANES_TOTALS,bands))
     if family=="seams":
@@ -612,7 +612,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes",*LANE_TRIALS))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
