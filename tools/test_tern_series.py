@@ -156,6 +156,41 @@ class TernSeriesTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 shape_methods(*shape)
 
+    def test_together(self):
+        from tern_product import SCHEDULES, shape_methods
+        from tern_load import comparisons
+        from tern_payback import SUITES
+        sizes = [(m,k) for m in range(1,18) for k in (128,512,2048,8192,65408)]
+        sizes += [(m,k) for m in range(36,54) for k in (2048,8192)]
+        sizes += [(144+r,65408) for r in (0,3,4,5,7,8,9,11,12,13,16,17)]
+        sizes += [(720+r,2048) for r in (0,4,5,8,9,12,13,16,17)]
+        for suite, widths in (("together",(1,2)), ("together4",(4,))):
+            self.assertEqual(len(set(sizes))*len(widths),SCHEDULES[suite][0])
+            for m,k in sizes:
+                for n in widths:
+                    group = shape_methods(suite,m,k,n)
+                    pairs = list(comparisons(suite,n,k,group))
+                    seen = {(a,b) for a,b,_ in pairs}
+                    self.assertEqual(len(seen),len(pairs))
+                    self.assertTrue(set(SUITES[suite])<=seen)
+                    self.assertIn(("copytogether","together"),seen)
+                    for a,_,refs in pairs:
+                        self.assertIn(a,group)
+                        self.assertNotIn(a,refs)
+                        self.assertTrue(set(refs)<=group)
+        for shape in (("together",1,128,4),("together4",36,2048,1),("together",5,256,2),
+                      ("together",36,65408,1),("together4",145,65408,4),("together4",720,8192,4)):
+            with self.assertRaises(ValueError):
+                shape_methods(*shape)
+
+        from collections import Counter
+        from tern_groups import bands
+        counts = Counter(b for m,k in sizes for n in (1,2,4) for b in bands("together",m,k,n))
+        self.assertEqual((counts["all"],counts["shared"],counts["long-shared"],counts["split"]),
+                         (426,321,243,49))
+        self.assertEqual((counts["long-side"],counts["long-bulk"],counts["single"],counts["bulk-only"]),
+                         (117,126,93,12))
+
     def test_edgerule(self):
         from collections import Counter
         from tern_product import EDGE_BLOCKS, SCHEDULES, edge_reader, shape_methods
