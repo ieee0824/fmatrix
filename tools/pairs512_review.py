@@ -702,7 +702,9 @@ def fixtures(verbose):
         plans[r["case"]][r["method"]] = r
     summary, contrasts = defaultdict(Counter), defaultdict(Counter)
     order_stats = defaultdict(Counter)
+    from fractions import Fraction
     price = defaultdict(Counter)
+    limits = defaultdict(list)
     variants = defaultdict(set)
     for key, band, d, rows in inputs():
         raw = extras[key]
@@ -738,6 +740,9 @@ def fixtures(verbose):
                         no_extra=int(not edges), full_extra=int(len(edges)==256),
                         changed_save_cases=int(bool(changed)), changed_save_visits=changed)
         for tag in (band, "all"):
+            if simple:
+                limits[tag].append(min((Fraction(scan-pref_scan, simple-h), key, h, simple)
+                                       for h, scan in enumerate(scans[:-1])))
             for k in (0, 12, 16, 24, 32):
                 best_cost, h_star = min((scan+k*h, h) for h, scan in enumerate(scans))
                 price[tag, k].update(full=pref_scan+k*simple, best=best_cost,
@@ -756,6 +761,8 @@ def fixtures(verbose):
     for group, totals in summary.items():
         print(group, dict(totals))
         print(group, "old3-four", dict(contrasts[group]))
+        if limits[group]:
+            print(group, "slope limit", min(limits[group]))
         for k in (0, 12, 16, 24, 32):
             print(group, "price", k, dict(price[group, k]))
         for stage in ("old", "wide"):
@@ -763,16 +770,383 @@ def fixtures(verbose):
     print("piece length patterns", {m: len(v) for (band,m), v in variants.items() if band == "pieces"})
 
 
+
+def recorded():
+    """Audit existing QEMU counts. Do not start an emulator or collect timing."""
+    import csv
+    from pathlib import Path
+    base = Path(__file__).resolve().parents[1]/"results/row-order/pairs512"
+    def records(filename):
+        with (base/filename).open(newline="") as stream:
+            return list(csv.DictReader(stream))
+    plans = records("plans.csv")
+    log = records("arm/counts.csv")
+    offset = dict(four=0, half=0, serial=0, save8=0, top=0, triple=1, batch=2,
+                  old3=2, empty3=2, oldtop=2, join8=2)
+    cases = sorted({r["case"] for r in plans})
+    raw = {(r["case"], r["method"], r["phase"]):r for r in log}
+    assert len(raw) == len(log)
+    assert {r["method"] for r in plans} == set(offset)
+    assert len(plans) == len(cases)*len(offset)
+    for r in plans:
+        key, method, d = r["case"], r["method"], int(r["pairs"])
+        full = raw[key,method,"full"]
+        assert int(full["insns"]) == (int(r["scan"])+1625+24*(d>0)+14*d+offset[method])
+        assert int(full["work_B"]) == 8*(129+d)
+        assert full["left_B"] == r["left_B"]
+        assert int(full["allocated_B"]) == 0
+
+    wins = defaultdict(Counter)
+    turns = []
+    for case in cases:
+        setup = {n: int(raw[case,n,"setup"]["insns"]) for n in offset}
+        product = {n: int(raw[case,n,"full"]["insns"]) for n in offset}
+        for horizon in ("product", 1, 82, 128):
+            costs = product if horizon == "product" else {
+                n: setup[n]+horizon*product[n] for n in offset}
+            winner, = [n for n in offset if costs[n] == min(costs.values())]
+            wins[horizon][winner] += 1
+        for n in offset:
+            if n == "batch":
+                continue
+            extra = setup[n]-setup["batch"]
+            saved = product["batch"]-product[n]
+            assert extra > 0
+            if saved > 0 and extra <= 128*saved:
+                turns.append((extra//saved+1, case, n, extra, saved))
+    print("recorded QEMU", len(log), "rows,", len(plans), "scan decompositions")
+    for horizon in wins:
+        print("least instructions", horizon, dict(wins[horizon]))
+    for item in sorted(turns):
+        print("first strict crossover against batch", *item)
+
+
+
+def forced(rows, targets):
+    """For each target, only rows reading the modified slot force its bit."""
+    ones = zeros = 0
+    for i, (src, add) in enumerate(targets):
+        active = src & rows
+        if active & add:
+            ones |= 1 << i
+        if active & ~add:
+            zeros |= 1 << i
+    assert not ones & zeros
+    return ones, zeros
+
+
+def absorb(path, targets):
+    """Merge entire stages served by an existing state. Never create a new code."""
+    codes = [code for code, _ in path]
+    masks = [mask for _, mask in path]
+    by_bit = [sum(1 << i for i, code in enumerate(codes) if code >> j & 1)
+              for j in range(len(targets))]
+    alive = sum(1 << i for i, mask in enumerate(masks) if mask)
+    for i in sorted(range(len(path)), key=lambda i: masks[i].bit_count()):
+        if not masks[i]:
+            continue
+        available = alive ^ (1 << i)
+        must, forbid = forced(masks[i], targets)
+        active = must | forbid
+        while available and active:
+            bit = active & -active
+            matches = by_bit[bit.bit_length()-1]
+            available &= matches if bit & must else ~matches
+            active ^= bit
+        if available:
+            j = (available & -available).bit_length()-1
+            masks[j] |= masks[i]
+            masks[i] = 0
+            alive ^= 1 << i
+    result = [(code, mask) for code, mask in zip(codes, masks) if mask]
+    if result[-1][0]:
+        result.append((0, 0))
+    return result
+
+
+def refresh(requirements):
+    code = 0
+    out = []
+    for ones, zeros, rows in requirements:
+        code = (code & ~zeros) | ones
+        out.append((code, rows))
+    assert out[-1][0] == 0
+    return out
+
+
+def flips(path):
+    last = count = 0
+    for p, _ in path:
+        count += (last ^ p).bit_count()
+        last = p
+    assert not last
+    return count
+
+
+def improve_once(seq):
+    """Best single reversal with wildcard bits filled optimally, last stage fixed."""
+    suffix = [0]*len(seq)
+    for i in range(len(seq)-2, -1, -1):
+        ones, zeros, _ = seq[i+1]
+        suffix[i] = (suffix[i+1] & ~zeros) | ones
+    a = saving = 0
+    pair = None
+    for i in range(len(seq)-2):
+        b = c = mask = 0
+        for j in range(i, len(seq)-1):
+            ones, zeros, _ = seq[j]
+            b |= ones & ~mask
+            c = (c & ~zeros) | ones
+            mask |= ones | zeros
+            d = suffix[j]
+            # An active bit contributes either +2, -2 or 0; only bits
+            # where both outside and inside endpoints differ can matter.
+            changed = mask & (a ^ d) & (b ^ c)
+            gain = 4*((a ^ b) & changed).bit_count()-2*changed.bit_count()
+            if gain > saving:
+                saving, pair = gain, (i,j)
+        ones, zeros, _ = seq[i]
+        a = (a & ~zeros) | ones
+    if pair is not None:
+        i,j = pair
+        seq[i:j+1] = reversed(seq[i:j+1])
+    return saving
+
+
+def reverse_path(path, targets, rounds=None):
+    seq = [(*forced(mask, targets), mask) for _, mask in path]
+    assert path[-1][0] == 0 and seq[-1][0] == 0
+    seq[-1] = (0, (1 << len(targets))-1, path[-1][1])
+    cost = flips(refresh(seq))
+    assert cost <= flips(path)
+    # Each strict improvement saves an even positive number of flips.
+    for _ in range(1+cost//2 if rounds is None else rounds):
+        saving = improve_once(seq)
+        if not saving:
+            break
+        cost -= saving
+        assert flips(refresh(seq)) == cost
+    return refresh(seq)
+
+
+def reversal_audit():
+    """Independent two-state DP over each bit and all admissible reversals."""
+    from random import Random
+    rng = Random(14294)
+    for _ in range(500):
+        k = rng.randint(1, 5)
+        n = rng.randint(3, 12)
+        seq = []
+        for i in range(n-1):
+            ones = rng.getrandbits(k)
+            zeros = rng.getrandbits(k) & ~ones
+            seq.append((ones, zeros, 1 << i))
+        seq.append((0, (1 << k)-1, 0))
+
+        def cost(arr):
+            total = 0
+            for bit in range(k):
+                dp = (0, 10**6)
+                for x, y, _ in arr:
+                    u,v = dp
+                    dp = (10**6 if x >> bit & 1 else min(u, v+1),
+                          10**6 if y >> bit & 1 else min(u+1, v))
+                total += dp[0]
+            return total
+
+        start = cost(seq)
+        best = min(cost(seq[:i]+seq[i:j+1][::-1]+seq[j+1:])
+                   for i in range(n-1) for j in range(i, n-1))
+        assert start-flips(refresh(seq)) == 0
+        assert improve_once(seq) == start-best
+        assert cost(seq) == best
+    # Equal-size source and donor, with rows 01, 10, *0, **, **.
+    targets = [(0b00011, 0b00110), (0b00111, 0b11001)]
+    three = [(0, 0b11100), (1, 0b00010), (2, 0b00001), (0, 0)]
+    for code,rows in three:
+        yes,no = forced(rows, targets)
+        assert code & yes == yes and not code & no
+    two = absorb(three, targets)
+    assert sum(bool(rows) for _,rows in two) == 2
+    assert sum(rows for _,rows in two) == 31
+    assert flips(two) <= flips(three)
+    print("checked 500 wildcard reversal problems against a two-state DP")
+
+
+def phase_values(row, left, program, chosen, path):
+    """Use actual signed four-lane values and counts, no old-ID support algebra."""
+    from struct import iter_unpack
+    from pair_ceiling import RAW
+    m = int(row["m"])
+    assert 0 < m <= 32640
+    source = (RAW/(row["case"]+".pmm1")).read_bytes()
+    b = 64+128*m
+    book = b+512+((16*m+31)&~31)
+    flip = int.from_bytes(source[book+546:book+562], "little")
+    right = list(iter_unpack("<4b", source[b:b+512]))
+    # Exact signed lanes represented in base 2^20. Each true component
+    # is within [-16384,16384], hence no cross-lane cancellation at equality.
+    def number(values):
+        return sum(x << (20*i) for i, x in enumerate(values))
+    values = [number(r) for r in right]
+    bias = sum(x for i,x in enumerate(values) if flip>>i & 1)
+    table = [bias]+[-x if flip>>i & 1 else x for i,x in enumerate(values)]
+    answer = [number(r) for r in iter_unpack("<4i", source[b+512:b+512+16*m])]
+    for x,y in iter_unpack("BB", source[book+562:book+562+254]):
+        table.append(table[x+1]+table[y+1])
+    planes = [0]+list(left)
+    assert len(table) == len(planes) == 256
+    for (x,y), z, active in program:
+        table[z] = table[x]+table[y]
+        assert not planes[z]
+        planes[z] = active
+    assert len({v for edge in chosen for v in edge}) == 2*len(chosen)
+    for u,v in chosen:
+        planes[v+1] &= ~planes[u+1]
+    before = table.copy()
+    lists = [bytearray() for _ in range(m)]
+    for j,mask in enumerate(planes):
+        for i,byte in enumerate(mask.to_bytes((m+7)//8, "little")):
+            while byte:
+                lists[8*i+(byte & -byte).bit_length()-1].append(j)
+                byte &= byte-1
+    seen = previous = work = pos = 0
+    size = 2
+    for code, assigned in path:
+        assert not seen & assigned
+        seen |= assigned
+        diff = code ^ previous
+        work += 13
+        size += 2+4*diff.bit_count()
+        for i,(u,v) in enumerate(chosen):
+            if diff>>i & 1:
+                table[u+1] += table[v+1] * (1 if code >> i & 1 else -1)
+        previous = code
+        hist = Counter()
+        while assigned:
+            i = (assigned & -assigned).bit_length()-1
+            assigned &= assigned-1
+            ids = lists[i]
+            assert bias+sum(table[v] for v in ids) == answer[i]
+            t = len(ids)
+            hist[t] += 1
+            work += (5, 15, 20, 24)[t] if t <= 3 else 10+4*t+(t+3)//4
+            size += (2,4,4)[t] if t <= 2 else 2+4*((t+3)//4)
+        groups = 0
+        for t,n in hist.items():
+            q = (n+255)//256
+            groups += q
+            work += q*(15 if not t else 12 if t < 4 else 13)
+            size += 2*q
+        assert groups <= 255
+        pos += groups
+    assert seen == (1 << m)-1 and table == before
+    return Counter(work=work, size=size, groups=pos, flips=flips(path), stages=len(path))
+
+
+
+def close_case_floor():
+    """Check the closest reported lower bound by branching on edges, not vertices."""
+    from functools import lru_cache
+    from pair_stream import fixtures as inputs, SAVED, records
+    name = "pairs512-held-cloud-509"
+    _, _, _, rows = next(inputs({name}))
+    raw = next(bytes.fromhex(x["hex"]) for x in records(SAVED/"extra.csv")
+               if x["case"] == name)
+    edges = [(a+1,b+1) for a,b in zip(raw[::2], raw[1::2], strict=True)]
+    conflicts = [sum(1 << i for i,(x,y) in enumerate(edges) if a in (x,y) or b in (x,y))
+                 for a,b in edges]
+
+    @lru_cache(None)
+    def match(available):
+        if not available:
+            return 0
+        first = available & -available
+        touching = conflicts[first.bit_length()-1] & available
+        take = 1+match(available ^ touching)
+        return take if first == touching else max(take, match(available ^ first))
+
+    widths = Counter()
+    isolates = Counter()
+    for row in rows:
+        original = {v for j in row for v in ((j,) if j <= 255 else edges[j-256])}
+        pool = sum(1 << i for i,(x,y) in enumerate(edges) if x in original and y in original)
+        widths[len(original)-match(pool)] += 1
+        full = pool
+        while pool:
+            bit = pool & -pool
+            i = bit.bit_length()-1
+            # Test isolation against all incident edges, including earlier ones.
+            if conflicts[i] & full == bit:
+                isolates[i] += 1
+            pool ^= bit
+    body = sum(n*(10-5*(t==0)+4*t+(t+3)//4+(t==2)) for t,n in widths.items())
+    # Minimize 12 paid per length group and 2 per displaced row explicitly.
+    groups = sum(min(12*g+2*max(0, n-256*g) for g in range(n//256+2))
+                 for n in widths.values())
+    price = sum(min(2,q) for q in isolates.values())
+    half = next(int(r["scan"]) for r in records(SAVED/"plans.csv")
+                if r["case"] == name and r["method"] == "half")
+    floor, reference = 9+body+groups+price, half+14*len(edges)
+    print("closest P4 floor", name, body, groups, price, floor, reference, floor-reference)
+    assert (floor, reference) == (32502, 32469)
+
+
+def phase_fixtures(verbose):
+    """Only global positions. Static selection and initial states from the other solver."""
+    from reclaim_limit import cases, decode, static, phase_plan, choose
+    totals = defaultdict(Counter)
+    for row, label in cases():
+        if not int(row["extra"]):
+            continue
+        m = int(row["m"])
+        occ, edges, *_ = decode(row, label)
+        _, left, used, omitted, program = static(occ, edges)
+        trials = phase_plan(left, used, omitted, m)
+        stats, chosen, path = choose(trials, 16)
+        targets = [(left[u], left[v]) for u,v in chosen]
+        merged = absorb(path, targets)
+        quick = reverse_path(merged, targets, 8)
+        revised = reverse_path(quick, targets)
+        first = phase_values(row, left, program, chosen, path)
+        assert all(stats[k] == v for k,v in first.items())
+        second = phase_values(row, left, program, chosen, revised)
+        assert second["work"] <= first["work"] and second["flips"] <= first["flips"]
+        assert second["size"] <= first["size"]
+        delta = first["work"]-second["work"]+16*(first["flips"]-second["flips"])
+        changes = Counter(cases=1, m=m, selected=int(bool(chosen)), changes=int(delta>0),
+                          base=trials[0][0]["work"], stages=first["stages"],
+                          drop=first["stages"]-second["stages"],
+                          before=first["flips"], merged=flips(merged), quick=flips(quick),
+                          after=second["flips"],
+                          save=delta, space=first["size"]-second["size"],
+                          gain=trials[0][0]["work"]-first["work"]-16*first["flips"])
+        totals["all"].update(changes)
+        totals[row["band"]].update(changes)
+        if verbose:
+            print(row["source"], dict(changes))
+    for band,c in totals.items():
+        print("phase", band, dict(c))
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--check", action="store_true")
     cli.add_argument("--fixtures", action="store_true")
     cli.add_argument("--verbose", action="store_true")
+    cli.add_argument("--recorded", action="store_true")
+    cli.add_argument("--phases", action="store_true")
     args = cli.parse_args()
-    if args.check or not args.fixtures:
+    if args.check or not (args.fixtures or args.recorded or args.phases):
         check()
         checked_graphs()
         subset_audit()
         group_counterexample()
+        reversal_audit()
     if args.fixtures:
         fixtures(args.verbose)
+    if args.recorded:
+        recorded()
+    if args.phases:
+        phase_fixtures(args.verbose)
+        close_case_floor()
