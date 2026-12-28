@@ -33,6 +33,12 @@ func (p *Plan) Sizes(n int) (Sizes, error) {
 	if p.size == 0 {
 		return Sizes{}, nil
 	}
+	if n == 1 && p.one {
+		return Sizes{Table: p.oneWords, Output: p.addRows}, nil
+	}
+	if n == 2 && p.two {
+		return Sizes{Output: 2 * p.addRows}, nil
+	}
 	s := Sizes{Table: p.work, Output: 4 * p.addRows}
 	if n != 4 {
 		s.Right = 4 * p.maxColumns
@@ -57,6 +63,9 @@ func (p *Plan) Mul(dst []int32, b []int8, n int, w Workspace) error {
 	nr := (p.m-1)/p.rows + 1
 	for j := 0; j < n; j += 4 {
 		cols := min(4, n-j)
+		if cols == 1 && p.one || cols == 2 && p.two {
+			return p.short(dst[j:], b[j:], n, cols, w, nr)
+		}
 		for k0 := 0; k0 < p.k; k0 += width {
 			k := min(width, p.k-k0)
 			var right []int8

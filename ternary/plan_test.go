@@ -137,7 +137,7 @@ func TestShapes(t *testing.T) {
 				}
 				clear(x)
 				layout(t, p, o)
-				for _, n := range []int{1, 3, 4, 5, 8, 11} {
+				for _, n := range []int{1, 2, 3, 4, 5, 6, 8, 10, 11} {
 					product(t, p, a, n)
 				}
 			}
@@ -170,7 +170,7 @@ func TestZerosAndSigns(t *testing.T) {
 				if kind == 0 && p.Bytes() != 0 {
 					t.Fatal("zero storage")
 				}
-				for _, n := range []int{1, 4, 9} {
+				for _, n := range []int{1, 2, 4, 6, 9, 10} {
 					product(t, p, a, n)
 				}
 			}

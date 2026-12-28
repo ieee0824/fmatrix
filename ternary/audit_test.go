@@ -159,4 +159,24 @@ func TestArchive(t *testing.T) {
 			product(t, p, joined, n)
 		}
 	}
+	wider := make([]int8, 509*257)
+	for i := range 509 {
+		copy(wider[257*i:], joined[256*i:256*(i+1)])
+	}
+	for _, q := range []struct {
+		x    int8
+		cost int64
+		size int
+	}{{0, 81422, 32709}, {-1, 82481, 33018}} {
+		wider[256] = q.x
+		p, e := Pack(wider, 509, 257, Options{Strategy: Pooled})
+		if e != nil {
+			t.Fatal(e)
+		}
+		t.Log("last column", q.x, p.size, p.cost)
+		if !p.exact || p.size != q.size || p.cost != q.cost {
+			t.Fatal(q, p.size, p.cost)
+		}
+		product(t, p, wider, 5)
+	}
 }

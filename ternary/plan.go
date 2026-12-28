@@ -85,7 +85,8 @@ type Plan struct {
 	m, k, rows                   int
 	strategy                     Strategy
 	blocks                       []block // inner tiles, then row tiles
-	size, work                   int
+	size, work, oneWords         int
+	one, two                     bool
 	maxColumns, maxRows, addRows int
 	cost, bound                  int64
 	exact                        bool
@@ -244,6 +245,7 @@ func Pack(a []int8, m, k int, o Options) (*Plan, error) {
 // A leading zero inner tile need not clear a later result. The first
 // nonzero tile can write directly to a contiguous four-column output.
 func (p *Plan) staging(nr int) {
+	p.one, p.two = true, true
 	for i := range nr {
 		seen := false
 		rows := min(p.rows, p.m-i*p.rows)
@@ -251,6 +253,17 @@ func (p *Plan) staging(nr int) {
 			b := &p.blocks[j]
 			if b.plan == nil {
 				continue
+			}
+			switch r := b.plan.(type) {
+			case shortReader:
+				p.oneWords = max(p.oneWords, r.WorkLen1())
+			case oneReader:
+				// This reader needs no table for a single column.
+			default:
+				p.one = false
+			}
+			if _, ok := b.plan.(twoReader); !ok {
+				p.two = false
 			}
 			b.first = !seen
 			if seen {

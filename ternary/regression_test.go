@@ -198,3 +198,78 @@ func TestFixedCrossovers(t *testing.T) {
 		}
 	}
 }
+
+func TestShortPanels(t *testing.T) {
+	const m = 4097
+	for _, k := range []int{128, 256, 384} {
+		a := values(m*k, true, uint64(k))
+		if k == 384 {
+			for i := range m {
+				h := i * k
+				if i < m-1 {
+					h += 128
+				}
+				clear(a[h : h+128])
+			}
+		}
+		p, e := Pack(a, m, k, Options{Strategy: Vector})
+		if e != nil {
+			t.Fatal(e)
+		}
+		for _, n := range []int{1, 2, 5, 6, 9, 10} {
+			s, e := p.Sizes(n)
+			if e != nil {
+				t.Fatal(e)
+			}
+			if n <= 2 {
+				want := 0
+				if k > 128 {
+					want = n * 4096
+				}
+				if s != (Sizes{Output: want}) {
+					t.Fatal(k, n, s)
+				}
+			}
+			product(t, p, a, n)
+			w := s.Make()
+			z := make([]int32, m*n)
+			b := values(k*n, false, uint64(n))
+			if got := testing.AllocsPerRun(6, func() {
+				if err := p.Mul(z, b, n, w); err != nil {
+					panic(err)
+				}
+			}); got != 0 {
+				t.Fatal(k, n, got)
+			}
+		}
+	}
+}
+
+func TestRowPartition(t *testing.T) {
+	const m = 4097
+	a := make([]int8, m*128)
+	for i := range m {
+		a[128*i] = 1
+		if i < 2049 {
+			for j := 0; j < 128; j++ {
+				a[i*128+j] = int8(1 - 2*(j%2))
+			}
+		}
+	}
+	for _, q := range []struct {
+		rows, table, size int
+		cost              int64
+	}{
+		{4096, 2048, 106499, 622792}, {4096, 4096, 106499, 561014},
+		{2049, 2048, 47124, 286844}, {2049, 4096, 47124, 258062},
+	} {
+		p, e := Pack(a, m, 128, Options{Strategy: Fixed, Rows: q.rows, TableBytes: q.table})
+		if e != nil {
+			t.Fatal(e)
+		}
+		if p.Tiles() != 2 || p.Bytes() != q.size || p.cost != q.cost {
+			t.Fatal(q, p.Bytes(), p.cost)
+		}
+		product(t, p, a, 4)
+	}
+}
