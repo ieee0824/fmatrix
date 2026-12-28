@@ -32,7 +32,7 @@ var current method4.Plan
 // Include one copy in dense setup for k divisible by 16, as in
 // tools/armprobe/guest. IDs 16 through 20 and 22 through 34 have no dense control.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
-	if (s < 16 || s == 21 || s == 35 || s == 36 || s == 37 || s == 38 || s == 39 || s == 40 || s == 41 || s == 42 || s == 43) && id == 0 && k%16 == 0 {
+	if (s < 16 || s == 21 || s == 35 || s == 36 || s == 37 || s == 38 || s == 39 || s == 40 || s == 41 || s == 42 || s == 43 || s == 44) && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
 	}
 	switch s {
@@ -122,9 +122,12 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PrepareOverlap(id, a, m, k)
 	case 42:
 		return method4.PrepareShifts(id, a, m, k)
-	default:
+	case 43:
 		offset := 64 + m*128 + 512 + (16*m+31)&^31
 		return method4.PrepareBias(id, a, m, k, region[byte](uintptr(address+offset), arbor.Size*arbor.Choices))
+	default:
+		offset := 64 + m*128 + 512 + (16*m+31)&^31
+		return method4.PrepareTiles(id, a, m, k, region[byte](uintptr(address+offset), arbor.Size*arbor.Choices))
 	}
 }
 
@@ -182,7 +185,8 @@ func dispatch() {
 		code == 40 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.ArborNames)) ||
 		code == 41 && (k != 128 || id < 0 || id >= len(method4.OverlapNames)) ||
 		code == 42 && (k != 128 || id < 0 || id >= len(method4.ShiftsNames)) ||
-		code == 43 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.BiasNames)) || code < 1 || code > 43 {
+		code == 43 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.BiasNames)) ||
+		code == 44 && (k != 128 || m < arbor.Size || id < 0 || id >= len(method4.TilesNames)) || code < 1 || code > 44 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)
@@ -190,7 +194,7 @@ func dispatch() {
 	if expected+uintptr(16*m) > dest || 16*m+4 > temp-dest {
 		return
 	}
-	if (code == 40 || code == 43) && expected+uintptr((16*m+31)&^31)+arbor.Size*arbor.Choices > dest {
+	if (code == 40 || code == 43 || code == 44) && expected+uintptr((16*m+31)&^31)+arbor.Size*arbor.Choices > dest {
 		return
 	}
 	if box[0] == 1 {

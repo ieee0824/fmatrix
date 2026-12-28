@@ -8,6 +8,9 @@ from build_probe import require
 REPETITIONS = (1,2,4,8,16,32,64,128)
 # Includes re-encoding raw rows from a frozen recipe. Recipe selection is
 # a separate host task and does not appear in these board-only totals.
+TILES_TOTALS = ("choose/sample","exact/choose","choose/scalar","paired/choose","ahead/paired",
+                "offsets/ahead","choose/early","choose/index","choose/word4","choose/word-rot",
+                "fixed/index","fixed/word4","ahead/early","ahead/index","ahead/word4","ahead/word-rot")
 BIAS_TOTALS = ("early/index","early/word4","early/word-rot","early/positive")
 ARBOR_TOTALS = ("positive/index","center/positive","center/index","center/word4",
                 "narrow/positive","narrow/center","narrow/index","narrow/word4",
