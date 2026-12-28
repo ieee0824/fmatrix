@@ -51,7 +51,10 @@ type Options struct {
 	Strategy   Strategy
 	Rows       int // Maximum rows in one tile, 1..4096. Default 4096.
 	TableBytes int // 2048 or 4096. Default 4096.
-	Frontier   int // Max retained states per step of Pooled. Default 64.
+	// Pooled normally visits at most 256 branching nodes and borrows the
+	// candidate lists. A positive Frontier requests the alternative dynamic
+	// program with at most this many retained states per step.
+	Frontier int
 }
 
 // Tile describes an immutable part of the packed left. Method labels are
@@ -167,11 +170,8 @@ func Pack(a []int8, m, k int, o Options) (*Plan, error) {
 	if o.TableBytes == 0 {
 		o.TableBytes = 4096
 	}
-	if o.Frontier == 0 {
-		o.Frontier = 64
-	}
 	if m < 1 || k < 1 || k > MaxInner || m > math.MaxInt/4 || m > math.MaxInt/k || len(a) != m*k ||
-		o.Rows < 1 || o.Rows > 4096 || o.Frontier < 1 || o.Strategy > Pooled ||
+		o.Rows < 1 || o.Rows > 4096 || o.Frontier < 0 || o.Strategy > Pooled ||
 		(o.TableBytes != 2048 && o.TableBytes != 4096) {
 		return nil, ErrShape
 	}
@@ -315,21 +315,12 @@ type menu struct {
 func (p *Plan) combine(menus []menu, o Options, a, buf []int8) error {
 	budget := int64(p.m*((p.k+3)/4) - p.size)
 	total := int64(0)
-	choice := make([]int, len(menus))
-	for j, v := range menus {
-		choice[j] = v.choices.bestIndex()
-		total += int64(v.choices[choice[j]].size)
+	var choice []int
+	for _, v := range menus {
+		total += int64(v.choices.best().size)
 	}
 	if total > budget {
-		tiles := make([][]tritbudget.Option, len(menus))
-		for j, v := range menus {
-			row := make([]tritbudget.Option, len(v.choices))
-			for i, c := range v.choices {
-				row[i] = tritbudget.Option{Bytes: int64(c.size), Cost: int64(c.price)}
-			}
-			tiles[j] = row
-		}
-		win, err := tritbudget.Bounded(tiles, budget, o.Frontier)
+		win, err := allocate(menus, budget, o.Frontier)
 		if err != nil {
 			return err
 		}
@@ -337,7 +328,13 @@ func (p *Plan) combine(menus []menu, o Options, a, buf []int8) error {
 	}
 	for j, v := range menus {
 		x, h, _ := p.panel(a, v.index, buf)
-		b, err := v.choices[choice[j]].pack(x, h)
+		index := 0
+		if choice == nil {
+			index = v.choices.bestIndex()
+		} else {
+			index = choice[j]
+		}
+		b, err := v.choices[index].pack(x, h)
 		if err != nil {
 			return err
 		}
@@ -350,4 +347,23 @@ func (p *Plan) combine(menus []menu, o Options, a, buf []int8) error {
 		p.bound = p.cost
 	}
 	return nil
+}
+
+func allocate(menus []menu, budget int64, frontier int) (tritbudget.Plan, error) {
+	count := func(i int) int { return len(menus[i].choices) }
+	price := func(i, j int) tritbudget.Option {
+		c := &menus[i].choices[j]
+		return tritbudget.Option{Bytes: int64(c.size), Cost: int64(c.price)}
+	}
+	if frontier == 0 {
+		return tritbudget.SecantFunc(len(menus), count, price, budget, 256)
+	}
+	tiles := make([][]tritbudget.Option, len(menus))
+	for i := range menus {
+		tiles[i] = make([]tritbudget.Option, count(i))
+		for j := range tiles[i] {
+			tiles[i][j] = price(i, j)
+		}
+	}
+	return tritbudget.Bounded(tiles, budget, frontier)
 }

@@ -298,3 +298,28 @@ func TestShortTail(t *testing.T) {
 		}
 	}
 }
+
+func TestMenuAllocation(t *testing.T) {
+	// Candidate indices refer to the caller's lists even after the
+	// solver permutes its search order. Budget includes a compact tail.
+	menus := []menu{
+		{1, candidates{{size: 1773, price: 13833}, {size: 1973, price: 12774}, {size: 2633, price: 10842}}},
+		{2, candidates{{size: 13234, price: 84223}, {size: 30736, price: 68648}}},
+	}
+	for _, q := range []struct {
+		budget, cost, left int
+		choice             []int
+	}{
+		{32576, 82481, 32509, []int{0, 1}},
+		{32708, 82481, 32509, []int{0, 1}},
+		{32709, 81422, 32709, []int{1, 1}},
+		{33369, 79490, 33369, []int{2, 1}},
+	} {
+		for _, w := range []int{0, 16} {
+			win, e := allocate(menus, int64(q.budget), w)
+			if e != nil || !win.Exact || win.Cost != int64(q.cost) || win.Bytes != int64(q.left) || !slices.Equal(win.Choice, q.choice) {
+				t.Fatal(q, w, win, e)
+			}
+		}
+	}
+}
