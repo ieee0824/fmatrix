@@ -27,6 +27,19 @@ func cases(set string) []shape {
 		}
 	}
 	switch set {
+	case "edgerule", "edgerule4":
+		cols := []int{1, 2}
+		if set == "edgerule4" {
+			cols = []int{4}
+		}
+		for _, base := range [][2]int{
+			{36, 384}, {54, 2048}, {90, 896}, {90, 1152},
+			{126, 8192}, {432, 2048}, {900, 512}, {1440, 2048},
+		} {
+			for r := range 18 {
+				add(set, base[0]+r, base[1], cols...)
+			}
+		}
 	case "cover", "cover4":
 		cols := []int{1, 2}
 		if set == "cover4" {

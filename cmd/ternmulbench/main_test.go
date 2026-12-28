@@ -9,7 +9,7 @@ import (
 )
 
 func TestSchedules(t *testing.T) {
-	for set, count := range map[string]int{"check": 648, "pilot": 66, "confirm": 103, "lanes": 96, "tails": 300, "streaming": 12, "duets": 44, "spans": 75, "edge3": 90, "carry": 75, "carrylong": 75, "wing": 87, "wingtail": 48, "strips": 100, "stripedge": 72, "sum2": 73, "radix": 160, "radwide": 135, "nine": 150, "nine4": 75, "cover": 184, "cover4": 92} {
+	for set, count := range map[string]int{"check": 648, "pilot": 66, "confirm": 103, "lanes": 96, "tails": 300, "streaming": 12, "duets": 44, "spans": 75, "edge3": 90, "carry": 75, "carrylong": 75, "wing": 87, "wingtail": 48, "strips": 100, "stripedge": 72, "sum2": 73, "radix": 160, "radwide": 135, "nine": 150, "nine4": 75, "cover": 184, "cover4": 92, "edgerule": 288, "edgerule4": 144} {
 		seen := map[string]bool{}
 		for _, q := range cases(set) {
 			if seen[q.id()] || q.m < 1 || q.k < 1 || q.n < 1 || q.k > 131071 {
@@ -36,6 +36,8 @@ func TestControls(t *testing.T) {
 		{"wing", 80, 384, 4}, {"wing", 20, 1024, 6}, {"wing", 40, 128, 8},
 		{"wingtail", 18, 128, 4}, {"wingtail", 79, 1024, 6}, {"wingtail", 509, 128, 8},
 		{"strips", 10, 128, 1}, {"strips", 480, 256, 2}, {"stripedge", 39, 128, 2}, {"stripedge", 78, 1024, 1}, {"sum2", 23, 256, 2}, {"sum2", 80, 257, 2},
+		{"edgerule", 44, 384, 1}, {"edgerule", 52, 384, 2}, {"edgerule", 67, 2048, 2},
+		{"edgerule4", 62, 2048, 4}, {"edgerule4", 98, 896, 4},
 		{"cover", 21, 1024, 1}, {"cover", 35, 1024, 2}, {"cover", 79, 128, 1}, {"cover", 87, 128, 2}, {"cover4", 63, 1024, 4}, {"cover4", 88, 128, 4},
 		{"nine", 18, 128, 1}, {"nine", 37, 1024, 2}, {"nine", 719, 128, 2}, {"nine4", 19, 128, 4}, {"nine4", 144, 1664, 4},
 		{"radix", 238, 128, 1}, {"radix", 239, 1024, 2}, {"radix", 240, 384, 1},
@@ -68,6 +70,9 @@ func TestControls(t *testing.T) {
 				if e.scratch != want {
 					t.Fatal(q, name, "workspace", e.scratch, want)
 				}
+			}
+			if name == "route" && (&e.c[0] == &impl["cover"].c[0] || &e.c[0] == &impl["nine18"].c[0]) {
+				t.Fatal("route must be independently prepared")
 			}
 			if name == "copycover" && &e.c[0] != &impl["cover"].c[0] {
 				t.Fatal("cover output")

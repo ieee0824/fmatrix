@@ -70,6 +70,13 @@ func build(x *input, name string) *engine {
 	c := make([]int32, m*n)
 	e.c = c
 	switch name {
+	case "route":
+		var p *tritcarry.EdgePlan
+		e.pack = func() { p = checked(tritcarry.PackEdge(x.a, m, k, n)) }
+		e.pack()
+		w := make([]int8, p.WorkLen())
+		e.left, e.scratch = int64(p.Bytes()), int64(len(w))
+		e.run = func(i int) { must(p.Mul(c, x.right(i), w)) }
 	case "cover":
 		var p *tritcarry.CoverPlan
 		e.pack = func() { p = checked(tritcarry.PackCover(x.a, m, k)) }
