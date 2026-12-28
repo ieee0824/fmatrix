@@ -214,7 +214,8 @@ def execute(words, build, c, mode, wire, end_table, cost):
     mem[b:b+512] = bytes(v & 255 for row in c.b for v in row)
     pack_into("<6I", mem, stack+4, dst, a, b, table, c.m, mode)
     count = Counter()
-    areas = (("stack", stack-20, 48), ("a", a, len(wire)), ("b", b, 512),
+    frame = cost.get("frame", 20)
+    areas = (("stack", stack-frame, frame+28), ("a", a, len(wire)), ("b", b, 512),
              ("c", dst, 16*c.m), ("table", table, cost["table"]))
 
     def access(ptr, n=4, value=None):
@@ -300,11 +301,16 @@ def execute(words, build, c, mode, wire, end_table, cost):
                 shift, typ = (ins >> 7) & 31, (ins >> 5) & 3
                 v = (regs[y] << shift, regs[y] >> shift, sx(regs[y], 32) >> shift)[typ] & MASK
             op, arg = (ins >> 21) & 15, regs[x]
-            if ins & (1 << 20):                            # CMP, SUBS
-                require(op in (2, 10), "flag source")
-                carry, z = arg >= v, arg == v
-            if op != 10:
-                regs[d] = {0: arg & v, 2: arg-v, 3: v-arg, 4: arg+v, 13: v}[op] & MASK
+            if ins & (1 << 20):                            # CMP, SUBS, TST
+                require(op in (2, 8, 10), "flag source")
+                if op == 8:
+                    # Unrotated immediate TST preserves the previous carry.
+                    require(ins & (1 << 25) and rot == 0, "TST immediate")
+                    z = (arg & v) == 0
+                else:
+                    carry, z = arg >= v, arg == v
+            if op not in (8, 10):
+                regs[d] = {0: arg & v, 2: arg-v, 3: v-arg, 4: arg+v, 13: v, 14: arg & ~v}[op] & MASK
         else:
             raise ValueError(("unsupported word", pc-1, hex(ins)))
     require(regs[10] == 0xABC12345 and regs[13] == stack, "register or frame damage")
