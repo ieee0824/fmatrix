@@ -69,3 +69,7 @@ circuit,both,stagger,4項目と端数で表の読出し直後に残数を減ら�
 passes,rawpass,signs44,左を1ビットに保ったまま2巡に分ける
 seams,join4,rawpass,1行16 Bで右の表の境目を重ねる4巡と、別々の表を2巡する方式
 lanes,lane4,lane2,左128符号を4個ずつ検査して圧縮した4巡と2巡。左準備の比較は個別記録を参照
+lanebatch,lane4,lane2,左128符号を4個ずつ圧縮した4巡と2巡。左準備の計時は行数に応じてまとめた
+laneonce,lane2,lane1,左128符号を4個ずつ圧縮し、2巡と1巡で積を1回
+lanepair,lane2,lane1,左128符号を4個ずつ圧縮し、2巡と1巡で積を2回
+lanequad,lane2,lane1,左128符号を4個ずつ圧縮し、2巡と1巡で積を4回
