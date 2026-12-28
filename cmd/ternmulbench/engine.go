@@ -23,6 +23,7 @@ type engine struct {
 	batch         func(int)
 	c             []int32
 	fp            []float32
+	blocked       func(int)
 	stream        func(idx, rows int)
 	views         *radixViews
 }
@@ -39,6 +40,16 @@ func must(err error) {
 // still measures the effect of constructing the same plan a second time.
 func scheduledEngine(x *input, name string, earlier map[string]*engine) *engine {
 	switch name {
+	case "copyfringe", "fringe128":
+		// Keep even the output and scratch addresses fixed when
+		// changing only the number of columns per accumulation.
+		v := *earlier["fringe"]
+		v.name = name
+		if name == "fringe128" {
+			v.run = v.blocked
+			v.batch = v.repeat
+		}
+		return &v
 	case "copycover":
 		v := *earlier["cover"]
 		v.name = name
@@ -70,6 +81,14 @@ func build(x *input, name string) *engine {
 	c := make([]int32, m*n)
 	e.c = c
 	switch name {
+	case "fringe":
+		var p *tritcarry.FringePlan
+		e.pack = func() { p = checked(tritcarry.PackFringe(x.a, m, k)) }
+		e.pack()
+		w := make([]int8, p.WorkLen(n))
+		e.left, e.scratch = int64(p.Bytes()), int64(len(w))
+		e.run = func(i int) { must(p.Mul(c, x.right(i), n, w)) }
+		e.blocked = func(i int) { must(p.MulChunked(c, x.right(i), n, w)) }
 	case "route":
 		var p *tritcarry.EdgePlan
 		e.pack = func() { p = checked(tritcarry.PackEdge(x.a, m, k, n)) }
@@ -323,16 +342,19 @@ func build(x *input, name string) *engine {
 		panic("unknown method: " + name)
 	}
 	if e.batch == nil {
-		e.batch = func(reps int) {
-			for range reps {
-				for j := range rights {
-					e.run(j)
-				}
-			}
-		}
+		e.batch = e.repeat
 	}
 	return e
 }
+
+func (e *engine) repeat(reps int) {
+	for range reps {
+		for j := range rights {
+			e.run(j)
+		}
+	}
+}
+
 func floats(x []int8) []float32 {
 	out := make([]float32, len(x))
 	for i, v := range x {

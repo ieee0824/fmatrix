@@ -9,7 +9,7 @@ import (
 )
 
 func TestSchedules(t *testing.T) {
-	for set, count := range map[string]int{"check": 648, "pilot": 66, "confirm": 103, "lanes": 96, "tails": 300, "streaming": 12, "duets": 44, "spans": 75, "edge3": 90, "carry": 75, "carrylong": 75, "wing": 87, "wingtail": 48, "strips": 100, "stripedge": 72, "sum2": 73, "radix": 160, "radwide": 135, "nine": 150, "nine4": 75, "cover": 184, "cover4": 92, "edgerule": 288, "edgerule4": 144} {
+	for set, count := range map[string]int{"check": 648, "pilot": 66, "confirm": 103, "lanes": 96, "tails": 300, "streaming": 12, "duets": 44, "spans": 75, "edge3": 90, "carry": 75, "carrylong": 75, "wing": 87, "wingtail": 48, "strips": 100, "stripedge": 72, "sum2": 73, "radix": 160, "radwide": 135, "nine": 150, "nine4": 75, "cover": 184, "cover4": 92, "edgerule": 288, "edgerule4": 144, "fringe": 238, "fringe4": 119} {
 		seen := map[string]bool{}
 		for _, q := range cases(set) {
 			if seen[q.id()] || q.m < 1 || q.k < 1 || q.n < 1 || q.k > 131071 {
@@ -36,6 +36,8 @@ func TestControls(t *testing.T) {
 		{"wing", 80, 384, 4}, {"wing", 20, 1024, 6}, {"wing", 40, 128, 8},
 		{"wingtail", 18, 128, 4}, {"wingtail", 79, 1024, 6}, {"wingtail", 509, 128, 8},
 		{"strips", 10, 128, 1}, {"strips", 480, 256, 2}, {"stripedge", 39, 128, 2}, {"stripedge", 78, 1024, 1}, {"sum2", 23, 256, 2}, {"sum2", 80, 257, 2},
+		{"fringe", 1, 128, 1}, {"fringe", 2, 2048, 2}, {"fringe", 39, 256, 1}, {"fringe", 53, 8192, 2},
+		{"fringe4", 3, 128, 4}, {"fringe4", 4, 2048, 4}, {"fringe4", 36, 2048, 4}, {"fringe4", 51, 256, 4},
 		{"edgerule", 44, 384, 1}, {"edgerule", 52, 384, 2}, {"edgerule", 67, 2048, 2},
 		{"edgerule4", 62, 2048, 4}, {"edgerule4", 98, 896, 4},
 		{"cover", 21, 1024, 1}, {"cover", 35, 1024, 2}, {"cover", 79, 128, 1}, {"cover", 87, 128, 2}, {"cover4", 63, 1024, 4}, {"cover4", 88, 128, 4},
@@ -73,6 +75,20 @@ func TestControls(t *testing.T) {
 			}
 			if name == "route" && (&e.c[0] == &impl["cover"].c[0] || &e.c[0] == &impl["nine18"].c[0]) {
 				t.Fatal("route must be independently prepared")
+			}
+			if name == "copyfringe" || name == "fringe128" {
+				ref := impl["fringe"]
+				if &e.c[0] != &ref.c[0] || e.left != ref.left || e.scratch != ref.scratch {
+					t.Fatal("fringe control")
+				}
+				old := e.run
+				calls := 0
+				e.run = func(i int) { calls++; old(i) }
+				e.batch(1)
+				if name == "fringe128" && calls != rights {
+					t.Fatal("batch still bound to unblocked plan")
+				}
+				e.run = old
 			}
 			if name == "copycover" && &e.c[0] != &impl["cover"].c[0] {
 				t.Fatal("cover output")

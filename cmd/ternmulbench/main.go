@@ -20,6 +20,16 @@ import (
 
 func methods(s shape, blas bool) []string {
 	switch s.band {
+	case "fringe":
+		ctrl := "vec8"
+		if s.n == 2 {
+			ctrl = "tile8"
+		} else if s.k == 128 {
+			ctrl = "pinned"
+		}
+		return []string{"auto", "alias", "nine18", "nine36", "cover", "route", "fringe", "fringe128", "copyfringe", "row8", "dense", ctrl}
+	case "fringe4":
+		return []string{"auto", "alias", "nine18", "cover", "route", "fringe", "fringe128", "copyfringe", "dense", "tile8"}
 	case "edgerule":
 		ctrl := "vec8"
 		if s.n == 2 {
@@ -164,7 +174,7 @@ func methods(s shape, blas bool) []string {
 }
 
 func main() {
-	set := flag.String("set", "pilot", "check, pilot, lanes, tails, streaming, duets, spans, edge3, carry, carrylong, wing, wingtail, strips, stripedge, sum2, radix, radwide, nine, nine4, cover, cover4, edgerule, edgerule4, burst, positions, fold or confirm")
+	set := flag.String("set", "pilot", "check, pilot, lanes, tails, streaming, duets, spans, edge3, carry, carrylong, wing, wingtail, strips, stripedge, sum2, radix, radwide, nine, nine4, cover, cover4, edgerule, edgerule4, fringe, fringe4, burst, positions, fold or confirm")
 	phase := flag.String("phase", "verify", "verify, mul or pack")
 	series := flag.Uint64("series", 1, "order series number")
 	pairs := flag.Int("pairs", 4, "shuffled then reversed pairs per case")
@@ -185,6 +195,9 @@ func main() {
 	}
 	if *set == "edgerule" || *set == "edgerule4" {
 		seed = 2026122911
+	}
+	if *set == "fringe" || *set == "fringe4" {
+		seed = 2026122913
 	}
 	if *set == "confirm" {
 		seed = 2026122857
