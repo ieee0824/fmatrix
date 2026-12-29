@@ -14,6 +14,7 @@ from single import collect, probes
 ROOT = Path(__file__).resolve().parents[1] / "results/row-order/ternary"
 # Name maps to (number of shapes, seed, [(phase, series count, pairs)]).
 SCHEDULES = {
+    "patch": (216, 2026122954, [("mul",3,10),("pack",2,8)]),
     "routing": (264, 2026122948, [("mul",3,10),("pack",2,8)]),
     "rescue": (162, 2026122946, [("mul",3,12),("pack",2,8)]),
     "linear": (124, 2026122923, [("mul",3,10),("pack",2,8)]),
@@ -197,6 +198,41 @@ ROUTING_BANDS = ("rspread","rcluster","rshuffle","rhard","rquarter","rnearly",
                  "ronly","rnone","riid05","riid10","riid20")
 
 
+PATCH_BANDS = ("p05","p10","p12","p14","p16","p18","p20","p25","p30","ptwo","pfour","pmix")
+
+
+def patch_profile(path=ROOT/"patch"/"profile.csv"):
+    with path.open() as f:
+        rows = list(csv.DictReader(f))
+    book = {}
+    cases = [(m,k,b,n) for m,k in RESCUE_SHAPES for b in PATCH_BANDS for n in (1,2)]
+    require(len(rows)==len(cases)==SCHEDULES["patch"][0],"patch dimensions")
+    for i,(r,(m,k,b,n)) in enumerate(zip(rows,cases,strict=True)):
+        tag = f"{b}-{m}x{k}x{n}"
+        require(r["case"]==tag and r["band"]==b and len(bytes.fromhex(r["sha256"]))==32 and
+                [int(r[h]) for h in ("m","k","n","seed")]==[m,k,n,SCHEDULES["patch"][1]],
+                "patch order, digest or dimensions")
+        g,e,z,x,c,y,u,p = (int(r[h]) for h in
+            ("groups","eligible","nnz","exceptions","common","rare","events","payload_B"))
+        require(g==m//10 and 0<=e<=g and p==2*g*k and g-e<=x<=2*k*(g-e)
+                and y>=0 and c>=0 and x==c+y and 3*c+4*y<=z<=m*k,"patch counts")
+        fallback = 4*x>p//16
+        require(r["fallback"]==str(fallback).lower() and u==(0 if fallback else x) and
+            [int(r[h]) for h in ("repair_B","linear_B","csr_B")]==
+            [p+4*u,p+((g+7)//8 if 0<e<g else 0),2*z+4*(2*m+1)],"patch bytes")
+        if b in ("ptwo","pfour","pmix"):
+            require(x==p//128 and z==4*x and e==0 and not fallback,"planted positions")
+            if b!="pmix":
+                require(y==(x if b=="pfour" else 0),"planted coefficient support")
+        elif b!="p05":
+            require(int(rows[i-2]["nnz"])<=z,"nonzero count decreased")
+        if n==2:
+            require(all(rows[i-1][h]==r[h] for h in r if h not in ("case","n","sha256")),
+                    "left changed across right widths")
+        book[tag]=i,r
+    return book
+
+
 def routing_profile(path=ROOT/"routing"/"profile.csv"):
     from itertools import groupby
     with path.open() as f:
@@ -253,6 +289,11 @@ def routing_profile(path=ROOT/"routing"/"profile.csv"):
 
 
 def shape_methods(suite, m, k, n):
+    if suite == "patch":
+        require((m,k) in RESCUE_SHAPES and n in (1,2), "patch shape")
+        return {"auto","alias","look30","look40","repair","fastrepair","delayed","pairfix",
+                "copypairfix","scan64","b16","b48","nine18","nine36","row8","dense","signedcsr",
+                "tile8" if n==2 else "pinned" if k==128 else "vec8"}
     if suite == "routing":
         require((m,k) in ROUTING_SHAPES and n in (1,2), "routing shape")
         return {"auto","alias","look30","look40","linear","scan64","indexedall","indexed",
@@ -424,7 +465,7 @@ def shape_methods(suite, m, k, n):
 
 def audit(rows, suite, phase, series, pairs):
     count, seed, _ = SCHEDULES[suite]
-    profile = linear_profile() if suite == "linear" else rescue_profile() if suite == "rescue" else routing_profile() if suite == "routing" else None
+    profile = linear_profile() if suite == "linear" else rescue_profile() if suite == "rescue" else routing_profile() if suite == "routing" else patch_profile() if suite == "patch" else None
     groups = collect(rows)
     require(len(groups) == count and len({k[0] for k in groups}) == count, "case count")
     controls = sorted(x for r in rows for x in probes(r))
@@ -449,7 +490,7 @@ def audit(rows, suite, phase, series, pairs):
         require(case == f"{base['band']}-{m}x{k}x{n}", "shape")
         require(set(first) == shape_methods(suite, m, k, n), "method set " + case)
         require(len(group) == 2 * pairs, "pair count")
-        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide", "nine", "nine4", "cover", "cover4", "edgerule", "edgerule4", "fringe", "fringe4", "together", "together4", "linear", "rescue", "routing"):
+        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide", "nine", "nine4", "cover", "cover4", "edgerule", "edgerule4", "fringe", "fringe4", "together", "together4", "linear", "rescue", "routing", "patch"):
             if suite=="routing":
                 require(case in profile,"unexpected routing case")
                 ix,row = profile[case]
@@ -463,6 +504,17 @@ def audit(rows, suite, phase, series, pairs):
                                    ("repair","repair_B"),("orient","orient_B"),("signedcsr","csr_B")):
                     require(first[name]["left_B"]==row[field] and int(first[name]["work_B"])==0,
                             "routing bytes "+name)
+            elif suite == "patch":
+                require(case in profile,"unexpected patch case")
+                ix,row = profile[case]
+                require(base["sha256"]==row["sha256"],"patch input mismatch")
+                require(all(int(q["order_seed"])==971*series+ix for part in group.values()
+                            for q in part.values()), "patch schedule")
+                sizes = {**dict.fromkeys(("repair","fastrepair","delayed","pairfix","copypairfix"),"repair_B"),
+                         "scan64":"linear_B","signedcsr":"csr_B","look40":"payload_B"}
+                for name, field in sizes.items():
+                    require(first[name]["left_B"]==row[field] and int(first[name]["work_B"])==0,
+                            "patch bytes "+name)
             elif suite == "rescue":
                 require(case in profile,"unexpected rescue case")
                 ix,row = profile[case]
