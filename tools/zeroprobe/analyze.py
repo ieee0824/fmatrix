@@ -12,7 +12,7 @@ from build_probe import INTEGRATED, LANE_TRIALS, event0, inventory, require, NAM
 from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
-SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid","found","mend","panel32","pairvote","splitvote","jump","affine","shorten","regscan","slots","relay","bundle","nine",
+SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid","found","mend","panel32","pairvote","splitvote","jump","affine","shorten","regscan","slots","relay","bundle","nine","gap",
                   "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","lanebatch","bytepasses","reflected","reflectbatch","trifold","shift48")
 
 FOCUS = {
@@ -195,6 +195,12 @@ FOCUS = {
             "base2/base4 serial2/serial4 issue2/issue4 pad2/pad4 word2/word4 early2/early4"),
     "anchor": ("full/fixed8 dense/fixed8 dense/full fixed8/peel0 dense/peel0 dense/prefix0 "
                "dense/live dense/rot8 dense/direct-or-csr"),
+    "gap": ("middle/front back/front middle/back auto/front "
+             "ranked/front middle-rank/ranked middle-rank/middle copyauto/auto "
+             "front/pipe auto/pipe auto/profit auto/wide-dag "
+             "middle/wide-dag middle-rank/wide-dag auto/zero auto/word "
+             "auto/track auto/word-rot auto/direct-or-csr pipe/wide-dag "
+             "wide-dag/wide"),
     "nine": ("pipe/wide-dag pipe/profit pipe/row9 pipe/double "
              "double/triple pipe/triple row9/profit copypipe/pipe "
              "seed/mirror zero/seed zero/pipe zero/profit "
