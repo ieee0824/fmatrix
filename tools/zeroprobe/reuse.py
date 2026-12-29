@@ -12,6 +12,9 @@ GUARDCOL_TOTALS = tuple("pick/dense sample/dense guard/dense guard/pick guard/ce
 ONECOL_TOTALS = ("pick/dense","pick/raw","pick/one","pick/fewopt","sample/pick","sample/dense",
                  "raw/padraw","one/padfive","fewopt/few","batchraw/pick","batchfive/pick")
 CIRCUIT_TOTALS = ("both/stagger","lead4/both","ring/both","ring/stagger","ring/tuned","both/index","ring/index","pipe/ring","pipe/both","pipe/stagger")
+BYTE_TOTALS = tuple(("tail16/lane4 front17/lane4 tail16/front17 full16/lane4 tail16/full16 "
+                     "split16/tail16 front17/full16 pair16/tail16 tail16/rawpass "
+                     "front17/rawpass lane4/rawpass lane4/join4 tail16/join4 front17/join4").split())
 LANES_TOTALS = tuple(("lane2/rawpass lane4/join4 lane1/signs44 lane2/lane1 lane4/lane2 "
                       "lane4/lane1 lane4/laneturn lane4/steppass lane4/planes4 lane2/go2 "
                       "lane4/go4 rawpass/signs44 join4/rawpass").split())

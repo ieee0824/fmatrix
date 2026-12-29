@@ -13,9 +13,14 @@ from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","lanebatch")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","lanebatch","bytepasses")
 
 FOCUS = {
+    "bytepasses": ("tail16/lane4 front17/lane4 tail16/front17 full16/lane4 tail16/full16 "
+                   "split16/tail16 split16/full16 front17/full16 pair16/tail16 "
+                   "pair16/full16 tail16/rawpass front17/rawpass lane4/rawpass lane4/join4 "
+                   "go4/join4 join4/signs44 rawpass/signs44 tail16/join4 front17/join4 "
+                   "full16/join4 tail16/signs44 front17/signs44"),
     "lanes": ("lane2/rawpass lane4/join4 lane1/signs44 laneturn/turn2 lane2/lane1 "
               "lane4/lane2 lane4/lane1 lane4/laneturn lane4/steppass lane4/planes4 "
               "lane1/go1 lane2/go2 laneturn/goturn lane4/go4 go1/signs44 go2/rawpass "
