@@ -90,6 +90,16 @@ def partitions(n, prefix=(), kinds=0):
             yield from partitions(n-1, prefix+(x,), max(kinds, x+1))
 
 
+def interference(order, external, h):
+    """Units of 1/(ways-h+1) for read-allocating external references."""
+    last, result = {}, 0
+    for i, x in enumerate(order):
+        if x in external:
+            result += min(h, i-1-last[x]) if x in last else h
+            last[x] = i
+    return result
+
+
 def verify_traces():
     checks = 0
     for ways in range(1, 6):
@@ -104,6 +114,10 @@ def verify_traces():
                     misses = sum(x in marked for x in lru(ways, order, start))
                     other = sum(x not in marked for x in order)
                     require(misses <= h+rate*other, "LRU")
+                    charge = interference(order, set(order)-marked, h)
+                    require(charge <= other*h, "external runs")
+                    require((hot-initial(ways, h, h))*(ways-h+1) <= charge, "uniform runs")
+                    require((misses-h)*(ways-h+1) <= charge, "LRU runs")
                     checks += 1
     return checks
 
@@ -194,6 +208,13 @@ def verify_limits():
 def verify_examples():
     require(bounds([2, 2, 2, 1], 0) == (420, 435, 440, 410, 500), "later improvement")
     require("".join(lru(4, "dxdbacx", "abcx")) == "dxcx", "other hits can age x")
+    # Thirty-five distinct external lines, but five repeated reads of
+    # the fourth line are hits that age the only marked line in LRU.
+    repeated = [7*j+x if x >= 0 else -1 for j in range(5)
+                for x in (0, 1, 2, 3, -1, 3, 4, 5, 6, -1)]
+    external = set(range(35))
+    require(lru(4, repeated).count(-1) == 10 and interference(repeated, external, 1) == 40,
+            "counting distinct stream lines alone is insufficient")
     seq = "XYZPQRWXYZ"*40
     for first, expected in (("XYZ", 7), ("XY", 203)):
         trace = [[x for x in seq if (x in first) == side] for side in (False, True)]
