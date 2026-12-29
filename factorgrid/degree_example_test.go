@@ -2,6 +2,7 @@ package factorgrid_test
 
 import (
 	"fmt"
+	"slices"
 
 	"fmatrix/factorgrid"
 )
@@ -23,7 +24,7 @@ func ExampleCompileDegrees() {
 		panic(err)
 	}
 	// Row sum = choose(18,8) + choose(8,3)*choose(15,5) + 8*11.
-	fmt.Println(y[0], y[len(y)-1])
+	fmt.Println(slices.Min(y), slices.Max(y))
 	// Output:
 	// 43758 43758 [137]
 	// 965389 33000
@@ -54,7 +55,7 @@ func ExampleDegreePlan_WithWorkLimit() {
 	if err = b.Mul(y, x, 1, make([]int64, b.WorkLen())); err != nil {
 		panic(err)
 	}
-	fmt.Println(y[0], y[len(y)-1])
+	fmt.Println(slices.Min(y), slices.Max(y))
 	// Output:
 	// 26907 3
 	// 25339 910 [26 36]

@@ -142,6 +142,7 @@ $A_a[b,u]+H_u-H_{b-1}-B_a$ 回である。
 [点ごとに加算を数える検査](../factorgrid/degree_band_test.go)は406条件。
 [直接包含を調べる検査](../factorgrid/band_walk_test.go)では、両方向合計646条件、160,679個の値が一致した。
 同じ右辺を何通りもの重みに使うときは、[各次数の和を使い回す方法](JOHNSON_SWEEP.md)もある。
+帯の途中の係数が0のときは、[必要な次数だけを同時に残す走査](JOHNSON_HOLES.md)で、作業領域と加算の両方を節約できる場合がある。
 
 ```sh
 go test -v -count=1 -run 'TestDegreeBand|TestBand' ./factorgrid
