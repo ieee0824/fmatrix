@@ -116,12 +116,15 @@ func (p *Sparse) Mul(dst, b []uint16, n int, work []uint64) error {
 	if p == nil || !p.sizes(len(dst), len(b), n) || len(work) < p.WorkLen() {
 		return ErrWork
 	}
+	return sparseField(&p.sparse, dst, b, n, work, nil)
+}
+func sparseField(p *sparse[uint16], dst, b []uint16, n int, work []uint64, extra *multiples[uint16]) error {
 	y, tmp := work[:p.shape.Rows], work[p.shape.Rows:]
 	for h := range n {
 		if !p.full {
 			clear(y)
 		}
-		applySparse(&p.sparse, y, 1, b[h:], n, tmp, true)
+		applySparse(p, y, 1, b[h:], n, tmp, true, extra)
 		for i, v := range y {
 			dst[i*n+h] = uint16(v % Prime)
 		}
@@ -136,16 +139,19 @@ func (p *SparseInteger) Mul(dst, b []int64, n int, work []int64) error {
 	if p == nil || !p.sizes(len(dst), len(b), n) || len(work) < p.WorkLen() {
 		return ErrWork
 	}
+	return sparseInt(&p.sparse, dst, b, n, work, nil)
+}
+func sparseInt(p *sparse[int64], dst, b []int64, n int, work []int64, extra *multiples[int64]) error {
 	if !p.full {
 		clear(dst)
 	}
 	for h := range n {
-		applySparse(&p.sparse, dst[h:], n, b[h:], n, work, false)
+		applySparse(p, dst[h:], n, b[h:], n, work, false, extra)
 	}
 	return nil
 }
 
-func applySparse[T value, A int64 | uint64](p *sparse[T], dst []A, ld int, src []T, ls int, work []A, mod bool) {
+func applySparse[T value, A int64 | uint64](p *sparse[T], dst []A, ld int, src []T, ls int, work []A, mod bool, extra *multiples[T]) {
 	for _, j := range p.jobs {
 		ids := p.indices[j.indices:][:j.d]
 		r, d := j.r, j.dim
@@ -160,6 +166,15 @@ func applySparse[T value, A int64 | uint64](p *sparse[T], dst []A, ld int, src [
 			}
 			for k, i := range ids[r:] {
 				u := A(src[i*ls])
+				if extra != nil {
+					k := j.indices + r + k
+					for idx := extra.start[k]; idx < extra.start[k+1]; idx++ {
+						u += A(extra.ratio[idx]) * A(src[extra.ids[idx]*ls])
+					}
+					if mod {
+						u %= Prime
+					}
+				}
 				next := ends[k+r]
 				for q, h := range p.pivot[at:next] {
 					z[h] += A(weights[q]) * u
@@ -211,6 +226,20 @@ func applySparse[T value, A int64 | uint64](p *sparse[T], dst []A, ld int, src [
 					}
 					weights = weights[next-at:]
 					at = next
+				}
+				if extra != nil && k >= r {
+					at := j.indices + k
+					if mod {
+						y %= Prime
+					}
+					for idx := extra.start[at]; idx < extra.start[at+1]; idx++ {
+						id, v := extra.ids[idx], A(extra.ratio[idx])*y
+						if id < 0 {
+							dst[(^id)*ld] = v
+						} else {
+							dst[id*ld] += v
+						}
+					}
 				}
 				if i < 0 {
 					dst[(^i)*ld] = y
