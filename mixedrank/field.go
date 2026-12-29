@@ -47,11 +47,16 @@ type grid struct {
 	nr, nc int
 }
 
-func (s Shape) valid(length int) bool {
-	return min(s.Rows, s.Cols, s.Height, s.Width) > 0 &&
-		max(s.Rows, s.Cols) <= math.MaxInt32 &&
+// Bound index arithmetic and reject impossible single buffers before
+// allocating. Even a field product with only one right-hand column may
+// need Rows+peak uint64 words. The residual tests can also use several
+// literal vertices per coefficient. This size ceiling is not a promise
+// about peak memory or the host's available RAM.
+func (s Shape) valid(length int) bool { return s.fits(length, math.MaxInt) }
+func (s Shape) fits(length, limit int) bool {
+	return min(s.Rows, s.Cols, s.Height, s.Width) > 0 && max(s.Rows, s.Cols) <= math.MaxInt32 &&
 		s.Rows%s.Height == 0 && s.Cols%s.Width == 0 &&
-		length/s.Rows == s.Cols && length%s.Rows == 0 && length <= math.MaxInt/4
+		length/s.Rows == s.Cols && length%s.Rows == 0 && length <= limit/256
 }
 func field(a []uint16, s Shape) (grid, error) {
 	if !s.valid(len(a)) {
