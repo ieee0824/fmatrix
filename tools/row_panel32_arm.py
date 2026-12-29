@@ -5,7 +5,7 @@ import row_mend_arm as mend
 import row_peel_arm as peel
 
 ROOT = mend.ROOT.parent/"panel32"
-NAMES = tuple("direct-or-csr fast4 rot8 peel16 mend panel folded prefix packed copypacked small".split())
+NAMES = tuple("direct-or-csr fast4 rot8 peel16 mend panel folded prefix packed copypacked small word4 word8 word-rot".split())
 
 
 def manifest(args):
@@ -31,10 +31,19 @@ def manifest(args):
                 require({k:str(v) for k,v in rec.items()}==case,"fixture drift")
             require(len(words)==m,"row count")
         costs = {}
-        for method in NAMES[3:]:
+        for method in NAMES[3:11]:
             source = work[name,"peel16" if method in ("peel16","small") else "mend"]
             costs[method] = {k:int(v) if k not in ("case","method") else v for k,v in source.items()}
             costs[method]["method"] = method
+        # Match the accelerated 8-to-1 input conversion on both direct
+        # LUT widths and the signed-address rotation comparator.
+        for method in NAMES[11:]:
+            width = 4 if method=="word4" else 8
+            groups = 128//width
+            slots = groups*(1<<width)
+            costs[method] = dict(case=name,method=method,groups=groups,keys=slots,words=slots,
+                                 pitch=1<<width,left_B=16*m,work_B=8*slots,
+                                 work_read_B=8*(slots+groups*(m-1)),work_write_B=8*slots)
         jobs[name] = None,case,costs
         frozen.append(plan)
     return jobs,frozen
@@ -43,6 +52,14 @@ def manifest(args):
 def main(args):
     jobs,plans = manifest(args)
     peel.run(ROOT,"panel32",NAMES,jobs,plans,args)
+    if not args.plan and not args.smoke:
+        rows = {(r["case"],r["method"]): r for r in read(ROOT/"arm/counts.csv") if r["phase"]=="full"}
+        pairs = [("fast4","word4"),("rot8","word-rot"),*(("mend",n) for n in NAMES[5:10])]
+        for name in jobs:
+            for left,right in pairs:
+                for field in ("insns","loads","stores","left_B","work_B","work_read_B","work_write_B"):
+                    require(rows[name,left][field]==rows[name,right][field],
+                            f"reader changed {name} {left} {right} {field}")
 
 
 if __name__=="__main__":

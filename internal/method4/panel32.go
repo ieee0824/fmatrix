@@ -4,7 +4,7 @@ package method4
 
 import "fmatrix/internal/indexpanel"
 
-var Panel32Names = [...]string{"direct-or-csr", "fast4", "rot8", "peel16", "mend", "panel", "folded", "prefix", "packed", "copypacked", "small"}
+var Panel32Names = [...]string{"direct-or-csr", "fast4", "rot8", "peel16", "mend", "panel", "folded", "prefix", "packed", "copypacked", "small", "word4", "word8", "word-rot"}
 
 func PreparePanel32(id int, a []int8, m, k int) (Plan, error) {
 	if id < 0 || id >= len(Panel32Names) || k != 128 {
@@ -19,7 +19,9 @@ func PreparePanel32(id int, a []int8, m, k int) (Plan, error) {
 		return indexpanel.PackPanel32(a, m, k, 16, id == 6)
 	case 7, 8, 9:
 		return indexpanel.PackPanelPrefix(a, m, k, 16, id != 7, true)
-	default:
+	case 10:
 		return indexpanel.PackPanelPrefix(a, m, k, 16, true, false)
+	default:
+		return PrepareOctets(id-5, a, m, k)
 	}
 }
