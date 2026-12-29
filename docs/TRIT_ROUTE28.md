@@ -35,3 +35,14 @@ go test -count=1 ./internal/tritcarry -run Route28
 go test -tags purego -count=1 ./internal/tritcarry -run Route28
 go test -race -count=1 ./internal/tritcarry -run Route28
 ```
+
+## 関連する研究と実装
+
+組を読み出す順を替える考え方や、SIMDで処理しやすいように行をまとめる考え方には先例がある。
+
+- Kreutzer ほかの [SELL-C-σ](https://arxiv.org/pdf/1307.6209#page=11) は、疎行列の行を一定の範囲で非零数によってまとめ、同じ長さにそろえるための余分な要素を減らす。範囲を限る理由の一つは右ベクトルを読む際の局所性である。
+- Gale ほかの [Sparse GPU Kernels for Deep Learning、図8](https://arxiv.org/pdf/2006.10901#page=7) は、事前に並べた行番号を参照して対象の行を決める。番号だけを保持して行の処理順を替える点で近い。
+- Li ほかの [RSH-SpMM、`3.3.1](https://arxiv.org/pdf/2603.08734#page=4) は、非零数と近くの行が使う列の集合を考慮して、GPUで使う二つの計算経路へ行を振り分ける。
+- 上下のビットから二つの表を引いて AND を取る分類は、[Shuftiの解説](https://docs.rs/bytesetscan/latest/bytesetscan/shufti/index.html)でも説明されている。
+
+今回調べるのは、同じ長さ・同じ符号表の圧縮済み三値行列に、条件付きの乗算と全域の表引きが共存する場合である。右を共有する組の数が1と4のとき、一部を表引きに戻す効果を切り分けられる。先行研究の有無については、ここに挙げた資料から世界初とは判断できない。
