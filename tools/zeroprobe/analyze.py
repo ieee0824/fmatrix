@@ -12,7 +12,7 @@ from build_probe import INTEGRATED, LANE_TRIALS, event0, inventory, require, NAM
 from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
-SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid","found","mend","panel32","pairvote","splitvote",
+SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid","found","mend","panel32","pairvote","splitvote","jump",
                   "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","lanebatch","bytepasses","reflected","reflectbatch","trifold","shift48")
 
 FOCUS = {
@@ -195,6 +195,10 @@ FOCUS = {
             "base2/base4 serial2/serial4 issue2/issue4 pad2/pad4 word2/word4 early2/early4"),
     "anchor": ("full/fixed8 dense/fixed8 dense/full fixed8/peel0 dense/peel0 dense/prefix0 "
                "dense/live dense/rot8 dense/direct-or-csr"),
+    "jump": ("batched/small writer/small meet/small blocks/meet "
+             "gaps/meet jump/blocks batched/blocks batched/writer "
+             "fused/batched copyfused/fused small/peel16 batched/peel16 "
+             "batched/word4 batched/word8 batched/word-rot batched/direct-or-csr"),
     "splitvote": ("near/vote73 near/packed near/small near/peel16 near/word4 "
                   "near/word8 near/word-rot near/direct-or-csr near/window window/learn "
                   "near/learn copynear/near vote73/packed packed/small small/peel16"),

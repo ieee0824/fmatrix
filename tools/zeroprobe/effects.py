@@ -206,6 +206,12 @@ def bands(family, case, m):
         tag = case.split("-")[1] if case.startswith("margin-") else None
         require(tag in ("q28","q38","q136","parity"),"unknown grid support")
         return tag
+    if family=="jump":
+        for prefix,label in (("corpus-","public"),("trap-","trap"),("suffixes-","suffix")):
+            if case.startswith(prefix):
+                return label
+        shape = bands("splitvote",case,m)
+        return "independent" if shape in ("clean","all4","burst","heavy") else "dependent"
     if family=="splitvote":
         shape = case.split("-")[1] if case.startswith("splitvote-") else None
         require(shape in ("clean","all4","repeat","scramble","missing","plus","minus","mixed","uneven","burst","heavy"),"unknown split trial")
@@ -497,6 +503,8 @@ def setup_bands(rows,count,family="stage23"):
             buckets = ("public","prior","grid","triples","mixed","tight","near","outside")
         if family=="margin":
             buckets = ("q28","q38","q136","parity")
+        if family=="jump":
+            buckets = ("public","trap","suffix","independent","dependent")
         if family=="splitvote":
             buckets = ("clean","all4","repeat","scramble","missing","plus","minus","mixed","uneven","burst","heavy")
         if family=="pairvote":
@@ -646,7 +654,7 @@ def main(family, check):
     if family=="octets":
         from reuse import OCTET_TOTALS, report
         result.update(report(cases,runs,OCTET_TOTALS,bands,free=OCTET_TOTALS[:2]))
-    if family in ("peel","grid","margin","anchor","duo","tags","paths","hot","a32","found","mend","panel32","pairvote","splitvote"):
+    if family in ("peel","grid","margin","anchor","duo","tags","paths","hot","a32","found","mend","panel32","pairvote","splitvote","jump"):
         # Secondary calculation, selected after the first peel trial.
         # Charge preparation once on each side for every fixed pair.
         from reuse import report
@@ -658,7 +666,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","found","mend","panel32","pairvote","splitvote","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","bytepasses","reflected","reflectbatch","trifold","shift48",*LANE_TRIALS))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","found","mend","panel32","pairvote","splitvote","jump","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","bytepasses","reflected","reflectbatch","trifold","shift48",*LANE_TRIALS))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
