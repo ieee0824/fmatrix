@@ -61,7 +61,7 @@ func planBand(k, a, lo, hi int) (degreeBand, bool) {
 		}
 	}
 	b.k, b.weight, b.lo, b.hi, b.order = k, a, lo, hi, c[a]
-	b.control = 3*(a+1) + 3*(hi+1)
+	b.control = 3*(a+1) + 2*(hi+1)
 	if hi < a {
 		first, ok := bandChoose(k-1, hi)
 		last, valid := bandChoose(k-a+hi, hi)

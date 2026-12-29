@@ -55,7 +55,7 @@ func TestDegreeBandCounts(t *testing.T) {
 		}
 	}
 	b, ok := planBand(16, 8, 0, 2)
-	if !ok || b.order != 12870 || b.values != 137 || b.spare != 60 || b.control != 36 || b.downAdds != 69343 || b.upAdds != 56610 {
+	if !ok || b.order != 12870 || b.values != 137 || b.spare != 60 || b.control != 33 || b.downAdds != 69343 || b.upAdds != 56610 {
 		t.Fatal(b)
 	}
 	t.Log("bands", cases)
