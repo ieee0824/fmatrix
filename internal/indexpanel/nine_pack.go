@@ -134,7 +134,7 @@ func nineSigned(d, rows []byte, offset [9]byte) {
 // Take ownership of an unshared plan. Its nine regular tables can
 // have been built with or without a tenth table for sparse corrections.
 func nineConvert(src *RelayPlan, mode NineMode) (*NinePlan, error) {
-	if src == nil || src.Groups() != 9 || mode > NineSeed {
+	if src == nil || src.Groups() != 9 || mode > NineZero {
 		return nil, ErrShape
 	}
 	d := src.data
@@ -154,6 +154,10 @@ func nineConvert(src *RelayPlan, mode NineMode) (*NinePlan, error) {
 	at = (at + 3) &^ 3
 	pitch := int(binary.LittleEndian.Uint16(d[2:]))
 	nineLayout(d, mode >= NineMirror)
+	if mode == NineZero {
+		nineUseZero(d, at, src.m, n)
+		mode = NineSeed
+	}
 	right := at + 9*src.m
 	result := &NinePlan{relay: *src, mode: mode}
 	if result.stride() == 12 {
@@ -174,7 +178,7 @@ func nineConvert(src *RelayPlan, mode NineMode) (*NinePlan, error) {
 }
 
 func PackNine(a []int8, m, k, start int, bundle bool, mode NineMode) (*NinePlan, error) {
-	if mode > NineSeed {
+	if mode > NineZero {
 		return nil, ErrShape
 	}
 	var src *RelayPlan

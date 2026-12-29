@@ -21,14 +21,14 @@ func TestNineProduct(t *testing.T) {
 		if origin.Groups() != 9 {
 			t.Fatal("generator produced", origin.Groups(), "groups")
 		}
-		for mode := NineOrdinary; mode <= NineSeed; mode++ {
+		for mode := NineOrdinary; mode <= NineZero; mode++ {
 			src := *origin
 			src.data = slices.Clone(src.data)
 			p, err := nineConvert(&src, mode)
 			if err != nil {
 				t.Fatal(mode, err)
 			}
-			if mode >= NineMirror && requireShared {
+			if (mode == NineMirror || mode == NineSeed) && requireShared {
 				for j := 1; j < 8; j += 2 {
 					if p.relay.data[relayHeader+j*relayMeta+2] != 1 {
 						t.Fatal("missing shared endpoint", j)
@@ -177,7 +177,7 @@ func TestNineProduct(t *testing.T) {
 	if _, err := PackNine(make([]int8, 128), 1, 128, 16, false, NineSeed); err != ErrShape {
 		t.Fatal("missing nine groups")
 	}
-	if _, err := PackNine(nil, 0, 128, 16, false, NineSeed+1); err != ErrShape {
+	if _, err := PackNine(nil, 0, 128, 16, false, NineZero+1); err != ErrShape {
 		t.Fatal("invalid mode")
 	}
 	if (*NinePlan)(nil).Mul4(nil, nil, nil) != ErrShape {
