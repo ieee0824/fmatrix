@@ -20,12 +20,16 @@ type factorProgram interface {
 func factorCases(h []uint32) bool {
 	m, n, w := int(h[1]), int(h[2]), int(h[3]&255)
 	modes := int(h[3] >> 8)
-	if m < 1 || m > 2048 || n < 1 || n > 2048 || w < 1 || w > 4 || modes < 1 || modes > 1023 {
+	limit := 10
+	if layerModes != 0 {
+		limit = layerModes
+	}
+	if m < 1 || m > 2048 || n < 1 || n > 2048 || w < 1 || w > 4 || modes < 1 || modes >= 1<<limit {
 		return false
 	}
 	data := region[int64](inputAddr+16, m*n+(n+m)*w)
 	a, x, z := data[:m*n], data[m*n:m*n+n*w], data[m*n+n*w:]
-	for id := 0; id < 10; id++ {
+	for id := 0; id < limit; id++ {
 		if modes&(1<<id) == 0 {
 			continue
 		}
@@ -33,23 +37,27 @@ func factorCases(h []uint32) bool {
 		var p factorProgram
 		var err error
 		start()
-		switch id {
-		case 0:
-			p, err = factorgrid.Compile(a, m, n)
-		case 1:
-			p, err = factorgrid.CompileShared(a, m, n)
-		case 2:
-			p, err = factorgrid.CompilePlanned(a, m, n, factorgrid.StorageFirst)
-		case 3:
-			p, err = factorgrid.CompileExtra(a, m, n, factorgrid.StorageFirst, max(m, n))
-		case 7:
-			p, err = factorgrid.CompileReweighted(a, m, n)
-		case 8:
-			p, err = factorgrid.CompileJoint(a, m, n, factorgrid.StorageFirst, 0)
-		case 9:
-			p, err = factorgrid.CompileJoint(a, m, n, factorgrid.StorageFirst, max(m, n))
-		default:
-			p, err = factorgrid.CompileParity(a, m, n, factorgrid.ParityMethod(id-4))
+		if layerModes != 0 {
+			p, err = compileLayer(id, a, m, n, w)
+		} else {
+			switch id {
+			case 0:
+				p, err = factorgrid.Compile(a, m, n)
+			case 1:
+				p, err = factorgrid.CompileShared(a, m, n)
+			case 2:
+				p, err = factorgrid.CompilePlanned(a, m, n, factorgrid.StorageFirst)
+			case 3:
+				p, err = factorgrid.CompileExtra(a, m, n, factorgrid.StorageFirst, max(m, n))
+			case 7:
+				p, err = factorgrid.CompileReweighted(a, m, n)
+			case 8:
+				p, err = factorgrid.CompileJoint(a, m, n, factorgrid.StorageFirst, 0)
+			case 9:
+				p, err = factorgrid.CompileJoint(a, m, n, factorgrid.StorageFirst, max(m, n))
+			default:
+				p, err = factorgrid.CompileParity(a, m, n, factorgrid.ParityMethod(id-4))
+			}
 		}
 		end()
 		if err != nil || p.WorkLen() < 1 || p.WorkLen() > 1<<19 || p.RetainedBytes() >= 1<<26 {

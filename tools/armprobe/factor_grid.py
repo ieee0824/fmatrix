@@ -150,19 +150,20 @@ def check_stats(name, ident, meta, dim, m, n, work, stats):
             raise AssertionError((name, ident, stats))
 
 
-def run(out, markers, label, data, w, modes, meta, shift):
+def run(out, markers, label, data, w, modes, meta, shift, *,
+        names=NAMES, validate=check_stats, trailer=()):
     m, n, a = data
     x, z = vectors(n*w, 11), vectors(m*w, 37)
     ref = reference(a, m, n, w, x, z)
     payload = out / (label + ".bin")
     with payload.open("wb") as f:
         f.write(struct.pack("<4I", MAGIC, m, n, w | (modes << 8)))
-        for buf in (a, x, z):
+        for buf in (a, x, z, trailer):
             f.write(struct.pack(f"<{len(buf)}q", *buf))
     outputs = []
 
     def receive(words):
-        for ident, method in enumerate(NAMES):
+        for ident, method in enumerate(names):
             if not (modes >> ident) & 1:
                 continue
             got, arena, keep, work = words(4)
@@ -174,7 +175,7 @@ def run(out, markers, label, data, w, modes, meta, shift):
                                 checked=0, mult="", add="", axes="", table_B=""))
             for direction, dim, want in zip(("mul", "transpose"), (n, m), ref):
                 s = words(5)
-                check_stats(label, ident, meta, dim, m, n, work, s)
+                validate(label, ident, meta, dim, m, n, work, s)
                 raw = words(2*len(want))
                 for i, row in enumerate(want):
                     actual = raw[2*i] | (raw[2*i+1] << 32)
@@ -193,7 +194,7 @@ def run(out, markers, label, data, w, modes, meta, shift):
         yield {**sample, **event}
 
 
-def main():
+def main(*, layer=False, programs=cases, names=NAMES, validate=check_stats):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--case", action="append", help="run a subset of named cases")
     ap.add_argument("--shift", type=int, choices=(3, 7), default=3)
@@ -203,20 +204,22 @@ def main():
     top.mkdir(exist_ok=True)
     out = Path(tempfile.mkdtemp(dir=top, prefix="factor-check.")).resolve()
     print(out, file=sys.stderr)
-    markers = probe.compile_guest(out, factor=True)
+    markers = probe.compile_guest(out, factor=True, layer=layer)
     probe.compile_plugin(out)
     calibration = probe.boot(out, markers, "calibration", shift=args.shift)
     if len(calibration) != 3:
         raise AssertionError("unexpected calibration")
     rows = []
     todo = set(args.case or ())
-    for case in cases():
+    for case in programs():
         label = case[0]
         if args.case and label not in todo:
             continue
         todo.discard(label)
         print(label, file=sys.stderr, flush=True)
-        rows.extend(run(out, markers, *case, args.shift))
+        trailer = case[4] if layer and case[3] & (1 << 14) else ()
+        rows.extend(run(out, markers, *case, args.shift, names=names,
+                        validate=validate, trailer=trailer))
     if todo or not rows:
         raise ValueError(f"unknown cases {sorted(todo)}")
     if args.verify:
