@@ -206,6 +206,16 @@ def bands(family, case, m):
         tag = case.split("-")[1] if case.startswith("margin-") else None
         require(tag in ("q28","q38","q136","parity"),"unknown grid support")
         return tag
+    if family=="varied":
+        labels = {"tic":958,"mushroom":8124,"nursery":12960,"connect":4096,
+                  "car":1728,"balance":625,"chess":3196}
+        prefix,kind,tile = case.split("-")
+        if (prefix,kind)==("corpus","uci"):
+            require(tile in labels and (not m or int(m)==labels[tile]),"unknown UCI panel")
+        else:
+            require((prefix,kind) in (("corpus","mnist"),("varied","fashion"),("varied","kmnist")) and
+                    tile in tuple(map(str,range(7))) and (not m or int(m)==10000),"unknown full image panel")
+        return kind
     if family=="shade":
         if not case.startswith("shade-"):
             return bands("gap",case,m)
@@ -565,6 +575,8 @@ def setup_bands(rows,count,family="stage23"):
             buckets = ("public","prior","grid","triples","mixed","tight","near","outside")
         if family=="margin":
             buckets = ("q28","q38","q136","parity")
+        if family=="varied":
+            buckets = ("uci","mnist","fashion","kmnist")
         if family=="shade":
             buckets = ("public","fixed","full","added","mixed","clash","inverse","uniform","spread","fashion","kmnist")
         if family=="gap":
@@ -734,7 +746,7 @@ def main(family, check):
     if family=="octets":
         from reuse import OCTET_TOTALS, report
         result.update(report(cases,runs,OCTET_TOTALS,bands,free=OCTET_TOTALS[:2]))
-    if family in ("peel","grid","margin","anchor","duo","tags","paths","hot","a32","found","mend","panel32","pairvote","splitvote","jump","affine","shorten","regscan","slots","relay","bundle","nine","gap","shade"):
+    if family in ("peel","grid","margin","anchor","duo","tags","paths","hot","a32","found","mend","panel32","pairvote","splitvote","jump","affine","shorten","regscan","slots","relay","bundle","nine","gap","shade","varied"):
         # Secondary calculation, selected after the first peel trial.
         # Charge preparation once on each side for every fixed pair.
         from reuse import report
@@ -746,7 +758,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","found","mend","panel32","pairvote","splitvote","jump","affine","shorten","regscan","slots","relay","bundle","nine","gap","shade","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","bytepasses","reflected","reflectbatch","trifold","shift48",*LANE_TRIALS))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","found","mend","panel32","pairvote","splitvote","jump","affine","shorten","regscan","slots","relay","bundle","nine","gap","shade","varied","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","bytepasses","reflected","reflectbatch","trifold","shift48",*LANE_TRIALS))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
