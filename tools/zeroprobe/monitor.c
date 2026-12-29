@@ -74,7 +74,7 @@ static int bad_schedule(const struct spec *v, u32 n) {
     return n < 1104u;
   if (v->family == 81 || v->family == 82 || v->family == 83 || v->family == 84 || v->family == 85 || v->family == 86 || v->family == 87 || v->family == 88 || v->family == 89 || v->family == 90)
     return v->m > 65536u || v->k != 128u || n != 0u;
-  if (v->family == 67)
+  if (v->family == 67 || v->family == 91)
     return v->m > 16384u || v->k != 128u || n != 0u;
   if (v->m > 4096u || v->k != 128u)
     return 1;
