@@ -22,6 +22,7 @@ type studyInput struct {
 	product, known []recipe
 	query          func(int) query
 	metadata       []int
+	oracles        map[string]bool
 }
 
 func (d studyInput) methods(n int) []single.Method {
@@ -30,7 +31,7 @@ func (d studyInput) methods(n int) []single.Method {
 		limit := min(128, max(1, (24<<20)/(128*len(d.f.data))))
 		for _, list := range [][]recipe{d.product, d.known} {
 			for _, r := range list {
-				if r.name == "dense" || r.name == "unit" {
+				if r.name == "dense" || r.name == "unit" || d.oracles[r.name] {
 					continue
 				}
 				ms = append(ms, single.Method{Name: r.name, Cap: limit, Run: func() { keep = r.compile(d.f) }})
@@ -78,7 +79,11 @@ func studyCounts(cases []studyCase, fields []string) {
 				for _, q := range qs {
 					q.method(r.name, p)
 				}
-				row := []any{s.name, s.group, s.m, s.m, r.name, p.mulCount, p.addCount, p.bytes, 8 * p.work(1), 8 * p.work(4), i, d.f.exact64}
+				marker := i
+				if d.oracles[r.name] {
+					marker = 2
+				}
+				row := []any{s.name, s.group, s.m, s.m, r.name, p.mulCount, p.addCount, p.bytes, 8 * p.work(1), 8 * p.work(4), marker, d.f.exact64}
 				for _, x := range d.metadata {
 					row = append(row, x)
 				}
