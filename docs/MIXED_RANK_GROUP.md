@@ -1,6 +1,6 @@
 # 比例する列をまとめてから基底で表す
 
-[問題設定](MIXED_RANK.md) ・ [疎な補間](MIXED_RANK_PRICE.md) ・ [実行器](../mixedrank/group.go) ・ [割当](../mixedrank/groupcut.go) ・ [人工例](../mixedrank/directions_test.go) ・ [乗算の削減率の限界](MIXED_RANK_RATIO.md)
+[問題設定](MIXED_RANK.md) ・ [疎な補間](MIXED_RANK_PRICE.md) ・ [実行器](../mixedrank/group.go) ・ [割当](../mixedrank/groupcut.go) ・ [人工例](../mixedrank/directions_test.go) ・ [乗算の削減率の限界](MIXED_RANK_RATIO.md) ・ [少数の標本での適用判定](MIXED_RANK_SCREEN.md)
 
 ## どこで積を再利用するか
 
