@@ -127,9 +127,44 @@ func fit(M []int64, m int) (transfer, bool) {
 	return h, true
 }
 
+// Use a minimum transfer coefficient to recover one child value.
+// Only one exact division per parent rectangle row is needed. If any
+// product would exceed MaxInt64 it cannot equal the positive input.
+func (v view) restore(row []int64, q, b int, rows, cols []int, weights []int64) bool {
+	lo, hi := 0, weights[0]
+	for j, w := range weights {
+		if w < weights[lo] {
+			lo = j
+		}
+		hi = max(hi, w)
+	}
+	limit := int64(math.MaxInt64) / hi
+	factor := weights[lo]
+	for p, r := range rows {
+		first := v.get(r, cols[lo*b+q])
+		scale := first
+		if factor != 1 {
+			if first%factor != 0 {
+				return false
+			}
+			scale = first / factor
+		}
+		if scale > limit {
+			return false
+		}
+		row[p*b+q] = scale
+		for j, c := range weights {
+			if v.get(r, cols[j*b+q]) != c*scale {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // Recover one set of children in forward orientation. Run the same
 // code on the transpose for the opposite set. Validate all entries,
-// including p=0 and j=0, by integer division with remainder.
+// including p=0 and the column used to recover the child value.
 func (v view) factor(dst *line, b int, rows, cols []int) bool {
 	m := b / 2
 	M := make([]int64, m*m)
@@ -151,21 +186,8 @@ func (v view) factor(dst *line, b int, rows, cols []int) bool {
 		dst.transforms[q] = h
 		for i := range m {
 			weights := M[i*m:][:m]
-			child := dst.children[i].dense
-			for p := range b {
-				r := rows[i*b+p]
-				first := v.get(r, cols[q])
-				if first%weights[0] != 0 {
-					return false
-				}
-				scale := first / weights[0]
-				child[p*b+q] = scale
-				for j := 1; j < m; j++ {
-					x := v.get(r, cols[j*b+q])
-					if x%scale != 0 || x/scale != weights[j] {
-						return false
-					}
-				}
+			if !v.restore(dst.children[i].dense, q, b, rows[i*b:][:b], cols, weights) {
+				return false
 			}
 		}
 	}
