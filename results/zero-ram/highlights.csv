@@ -87,3 +87,4 @@ splitvote,near,vote73,原型の欠けや偏った反転がある辞書で、番�
 jump,batched,small,同じ通常表を8列ずつの分類と32ビット単位の書き出しで準備する費用を測る
 affine,offset,near,列ごとに0と1を入れ替えた規則を符号付きウォルシュ変換で扱う
 shorten,stream,flat,8列を追加して256組を超えるとき、分類をやり直さずに番号だけ変える
+regscan,turn,word,同じ1バイトの番号を読み、4基点を行ごとに往復させる
