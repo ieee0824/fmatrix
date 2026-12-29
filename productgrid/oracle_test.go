@@ -70,6 +70,9 @@ func TestAllSmallInputs(t *testing.T) {
 				q /= base
 			}
 			_, e := Compile(a, n)
+			if _, f := CompilePeaks(a, n); e != f {
+				t.Fatal(a, e, f)
+			}
 			if (e == nil) != oneFactor(a, n) {
 				t.Fatal(a, e)
 			}
