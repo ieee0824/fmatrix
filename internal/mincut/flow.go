@@ -1,25 +1,37 @@
-package blockstar
+// Package mincut provides the residual cut used by the two block planners.
+package mincut
 
 import "math"
 
-// An s-t cut chooses a row endpoint on the sink side and a column
-// endpoint on the source side. Uncovered incidences are forbidden.
-// Additional unary arcs price the direction of each assignment.
 type arc struct {
 	to, reverse int
 	left        uint64
 }
-type network struct {
+
+// Network has source 0 and sink 1. It is consumed by Cut.
+type Network struct {
+	Value              uint64 // cut capacity after Cut; callers bound the maximum flow
 	edges              [][]arc
 	level, next, queue []int
 }
 
-func graph(n int) network {
-	return network{make([][]arc, n), make([]int, n), make([]int, n), make([]int, 0, n)}
+// New reserves n vertices including the two terminals.
+func New(n int) Network {
+	return Network{0, make([][]arc, n), make([]int, n), make([]int, n), make([]int, 0, n)}
 }
 
-func (g *network) edge(x, y int, cap uint64) {
-	if cap == 0 {
+// Node appends a vertex before the first Cut.
+func (g *Network) Node() int {
+	i := len(g.edges)
+	g.edges = append(g.edges, nil)
+	g.level = append(g.level, 0)
+	g.next = append(g.next, 0)
+	return i
+}
+
+// Add an arc with the given capacity and a distinct residual reverse arc.
+func (g *Network) Add(x, y int, cap uint64) {
+	if cap == 0 || x == y {
 		return
 	}
 	a, b := len(g.edges[x]), len(g.edges[y])
@@ -27,10 +39,11 @@ func (g *network) edge(x, y int, cap uint64) {
 	g.edges[y] = append(g.edges[y], arc{x, a, 0})
 }
 
+// Cut returns positive labels on the source side and zero elsewhere.
 // Repeated level graphs and blocking flows. Keep the residual source
 // side of the last BFS, which supplies the minimum cut. Use an explicit
 // path to avoid recursion on long alternating chains.
-func (g *network) cut() []int {
+func (g *Network) Cut() []int {
 	const source, sink = 0, 1
 	for {
 		clear(g.level)
@@ -62,6 +75,7 @@ func (g *network) cut() []int {
 					e.left -= pushed
 					g.edges[e.to][e.reverse].left += pushed
 				}
+				g.Value += pushed
 				path = path[:1]
 				continue
 			}

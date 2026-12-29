@@ -1,6 +1,7 @@
 package blockstar
 
 import (
+	"fmatrix/internal/mincut"
 	"math"
 	"slices"
 	"unsafe"
@@ -83,27 +84,27 @@ func (g Grid) assign(p Options, s *Stats) ([]int, int) {
 		cost := uint64(p.Multiply) * h * w
 		a := cost + uint64(p.Add)*w*(h-1)
 		b := cost + uint64(p.Add)*h*(w-1)
-		flow := graph(2 + u + v)
+		flow := mincut.New(2 + u + v)
 		for i := range u {
-			flow.edge(0, i+2, a)
+			flow.Add(0, i+2, a)
 		}
 		for j := range v {
-			flow.edge(2+u+j, 1, b)
+			flow.Add(2+u+j, 1, b)
 		}
 		for i, lr := range ends {
 			x, y := lr.l+2, lr.r+2+u
-			flow.edge(x, y, math.MaxUint64)
+			flow.Add(x, y, math.MaxUint64)
 			before, after := edgeCost(g, g.Blocks[i], p)
 			// If the cheaper endpoint is not selected, the difference
 			// must be paid. The common minimum never affects the cut.
 			if before < after {
-				flow.edge(x, 1, after-before)
+				flow.Add(x, 1, after-before)
 			}
 			if before > after {
-				flow.edge(0, y, before-after)
+				flow.Add(0, y, before-after)
 			}
 		}
-		side = flow.cut()
+		side = flow.Cut()
 	}
 	centres := make([]int, len(ends))
 	for i, lr := range ends {
