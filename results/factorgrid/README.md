@@ -1,6 +1,6 @@
 # 32ビット環境での行列の復元と積
 
-[生の計数](armv6.csv) ・ [入力と密な参照計算](../../tools/armprobe/factor_grid.py) ・ [ゲスト](../../tools/armprobe/guest/factor_arm.go) ・ [二方向の計画](../../docs/FACTOR_GRID_TRANSFER.md) ・ [奇偶の回路](../../docs/PARITY_GRID.md)
+[距離で決まる行列の検査](LAYERS.md) ・ [生の計数](armv6.csv) ・ [入力と密な参照計算](../../tools/armprobe/factor_grid.py) ・ [ゲスト](../../tools/armprobe/guest/factor_arm.go) ・ [二方向の計画](../../docs/FACTOR_GRID_TRANSFER.md) ・ [奇偶の回路](../../docs/PARITY_GRID.md)
 
 PCでも使う [factorgrid](../../factorgrid/README.md) をそのままARMv6向けにビルドした。目的は低性能な32ビット環境でも整数処理と計画の適用が成立するかを確認すること。実機の時間、キャッシュミス数、消費電力はこの検査からは求まらない。
 
