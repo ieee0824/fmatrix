@@ -43,13 +43,17 @@ func counts(data []spec) {
 }
 
 func main() {
-	suite := flag.String("suite", "blocks", "blocks, rank, hidden, joined, grid, parity or layer")
+	suite := flag.String("suite", "blocks", "blocks, rank, hidden, joined, grid, parity, layer or exchange")
 	health := flag.String("health", "", "reference windows for matched suites")
 	phase := flag.String("phase", "counts", "counts, product or setup")
 	seed := flag.Uint64("seed", 9701, "seed for job and method order")
 	smoke := flag.Bool("smoke", false, "two short driver checks only")
 	flag.Parse()
 	defer single.Start()()
+	if *suite == "exchange" {
+		runExchanges(*phase, *health, *seed, *smoke)
+		return
+	}
 	if *suite == "layer" {
 		runLayers(*phase, *health, *seed, *smoke)
 		return
