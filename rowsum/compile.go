@@ -4,6 +4,7 @@ import (
 	"errors"
 	"math"
 	"slices"
+	"unsafe"
 )
 
 // Integer is a supported element of the fixed left matrix.
@@ -208,4 +209,12 @@ func encode[T word](c circuit, used []uint8, inline bool, n int) []T {
 func (p *Matrix) PayloadBytes() uint64 {
 	return 4*uint64(len(p.columns)) + 8*uint64(len(p.values)) +
 		uint64(len(p.code8)) + 2*uint64(len(p.code16)) + 4*uint64(len(p.code32))
+}
+
+// RetainedBytes includes the Matrix descriptor and capacities of all
+// retained arrays. It excludes allocator rounding, GC bookkeeping,
+// workspace, inputs and outputs.
+func (p *Matrix) RetainedBytes() uint64 {
+	return uint64(unsafe.Sizeof(*p)) + 4*uint64(cap(p.columns)) + 8*uint64(cap(p.values)) +
+		uint64(cap(p.code8)) + 2*uint64(cap(p.code16)) + 4*uint64(cap(p.code32))
 }

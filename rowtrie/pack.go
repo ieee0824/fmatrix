@@ -209,3 +209,11 @@ func (p *Matrix) PayloadBytes() uint64 {
 		uint64(len(p.blocks))*uint64(unsafe.Sizeof(block{})) +
 		uint64(len(p.ids)) + uint64(len(p.first))
 }
+
+// RetainedBytes includes the Matrix descriptor and capacities of all
+// retained arrays, excluding allocator rounding and GC bookkeeping.
+// The returned Layout, workspace and outputs are separate.
+func (p *Matrix) RetainedBytes() uint64 {
+	return uint64(unsafe.Sizeof(*p)) + edgeSize*uint64(cap(p.edges)) + termSize*uint64(cap(p.terms)) +
+		blockSize*uint64(cap(p.blocks)) + uint64(cap(p.ids)) + uint64(cap(p.first))
+}
