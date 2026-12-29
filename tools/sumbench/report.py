@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 DEST=ROOT/"results"/"sumbench"
 SEEDS=(8421,8422)
+LONG=(8451,8452)
 CLOCKS=("wall","cpu","thread")
 CONTROL={"dense","csr","mode","bits","ddc4","ddc8","ddc16","ddc32","whole"}
 PRIMARY=("rowsum","nosplit","trie","priced","prefix","free")
@@ -64,7 +65,10 @@ def wanted(cases,phase,part):
     for name,methods in cases.items():
         d=methods["dense"]
         public=d["group"] in PUBLIC
-        if phase=="setup":
+        if part=="long" and phase=="product":
+            if name not in SETUPS:continue
+            ns=(1,4)
+        elif phase=="setup":
             if name not in SETUPS:continue
             ns=(0,)
         else:
@@ -77,6 +81,7 @@ def wanted(cases,phase,part):
     return out
 
 def load(path,phase,seed,part,cases):
+    pairs=12 if part=="long" else 8
     expected=wanted(cases,phase,part)
     batches=collections.defaultdict(list)
     jobs={}
@@ -101,11 +106,11 @@ def load(path,phase,seed,part,cases):
     result={}
     for key,items in batches.items():
         n=len(expected[key])
-        require(len(items)==16*n and len({s["order_seed"] for s in items})==1,key)
+        require(len(items)==2*pairs*n and len({s["order_seed"] for s in items})==1,key)
         require(len({s["probe_reps"] for s in items})==1,key)
         level=med(s[t]/s["probe_reps"] for s in items for t in ("pre_ns","post_ns"))
         by={name:[] for name in sorted(expected[key])}
-        for pair in range(8):
+        for pair in range(pairs):
             seq=items[2*n*pair:2*n*(pair+1)]
             require(set(s["method"] for s in seq[:n])==expected[key],key)
             for j,s in enumerate(seq):
@@ -114,7 +119,7 @@ def load(path,phase,seed,part,cases):
                 s["ok"]=valid(s,level)
                 by[s["method"]].append(s)
         for name,run in by.items():
-            require(len(run)==16 and len({s["reps"] for s in run})==1,(key,name))
+            require(len(run)==2*pairs and len({s["reps"] for s in run})==1,(key,name))
         result[key]=by
     return result
 
@@ -125,7 +130,7 @@ def time_per(s,clock):
     return s[clock+"_ns"]/(s["reps"]*s["per_rep"])
 
 def good_indices(a,b):
-    return [i for i in range(0,16,2) if all(q["ok"] for q in (a[i],a[i+1],b[i],b[i+1]))]
+    return [i for i in range(0,len(a),2) if all(q["ok"] for q in (a[i],a[i+1],b[i],b[i+1]))]
 
 def compare(a,b):
     keep=good_indices(a,b)
@@ -135,16 +140,16 @@ def compare(a,b):
         if clock=="wall":
             result["forward"]=med(ratios[0::2])
             result["reverse"]=med(ratios[1::2])
-        result[clock]=med(pair(ratios[i],ratios[i+1]) for i in range(0,16,2))
+        result[clock]=med(pair(ratios[i],ratios[i+1]) for i in range(0,len(a),2))
         result[clock+"_stable"]=med(pair(ratios[i],ratios[i+1]) for i in keep) if keep else None
     return result
 
 def guard(by):
     d=compare(by["duplicate"],by["rowsum"])
-    return d["kept"]>=4 and all(1/1.05<=d[k]<=1.05 for k in ("wall","wall_stable"))
+    return d["kept"]>=len(by["rowsum"])//4 and all(1/1.05<=d[k]<=1.05 for k in ("wall","wall_stable"))
 
-def decision(d,control):
-    if not control or d["kept"]<4:return "held"
+def decision(d,control,required=4):
+    if not control or d["kept"]<required:return "held"
     values=[d[k+suffix] for k in CLOCKS for suffix in ("","_stable")]
     if min(values)>1.05 and min(d["forward"],d["reverse"])>1:return "faster"
     if max(values)<1/1.05 and max(d["forward"],d["reverse"])<1:return "slower"
@@ -158,7 +163,7 @@ def times(a):
     result={"kept":len(keep),"reps":a[0]["reps"]}
     for clock in CLOCKS:
         t=[time_per(s,clock) for s in a]
-        result[clock]=med(pair(t[i],t[i+1]) for i in range(0,16,2))
+        result[clock]=med(pair(t[i],t[i+1]) for i in range(0,len(a),2))
         result[clock+"_stable"]=med(pair(t[i],t[i+1]) for i in keep) if keep else None
     return result
 
@@ -168,7 +173,7 @@ def paired_row(common,a,b,two,guards):
     for j,runs in enumerate(two,1):
         d=compare(runs[a],runs[b])
         d["guard"]=int(guards[j-1])
-        d["decision"]=decision(d,guards[j-1])
+        d["decision"]=decision(d,guards[j-1],len(runs[a])//4)
         decisions.append(d["decision"])
         append(out,j,d)
     out["result"]=decisions[0] if decisions[0]==decisions[1] else "held"
@@ -214,10 +219,10 @@ def files(base,phase,part,seed,raw):
 
 def analyze(base,phase,part,raw):
     cases=roster()
-    data=[load(files(base,phase,part,seed,raw),phase,seed,part,cases) for seed in SEEDS]
+    data=[load(files(base,phase,part,seed,raw),phase,seed,part,cases) for seed in (LONG if part=='long' else SEEDS)]
     return summarize(cases,data,phase)
 
-def amortized(setup,product):
+def amortized(setup,product,required=4):
     prep={(t["case"],t["method"]):t for t in setup}
     out=[]
     for t in product:
@@ -226,7 +231,7 @@ def amortized(setup,product):
         require(p is not None or t["method"]=="dense",t)
         row={k:t[k] for k in ("case","group","m","k","n","method")}
         for j in ("1","2"):
-            enough=all(x["kept"+j]>=4 and x["guard"+j] for x in (t,p) if x)
+            enough=all(x["kept"+j]>=required and x["guard"+j] for x in (t,p) if x)
             setup_ns=p["wall"+j] if p else 0
             product_ns=t["wall"+j]
             append(row,j,dict(sufficient=int(enough),setup=setup_ns,product=product_ns))
@@ -239,13 +244,14 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--check",action="store_true")
     parser.add_argument("--from-build",action="store_true",help="read unpacked local runs")
-    parser.add_argument("--partial",choices=("setup","generated","public"))
+    parser.add_argument("--partial",choices=("setup","generated","public","long_setup","long_product"))
     parser.add_argument("--out",type=Path,default=DEST)
     args=parser.parse_args()
     base=ROOT/"build" if args.from_build else DEST
     results={}
-    for phase,part in [("setup","all"),("product","generated"),("product","public")]:
-        tag="setup" if phase=="setup" else part
+    for phase,part in [("setup","all"),("product","generated"),("product","public"),
+                       ("setup","long"),("product","long")]:
+        tag="long_"+phase if part=="long" else ("setup" if phase=="setup" else part)
         if args.partial and args.partial!=tag:continue
         t,p,b=analyze(base,phase,part,args.from_build)
         results[tag]=t
@@ -254,6 +260,8 @@ def main():
     if not args.partial:
         rows=amortized(results["setup"],results["generated"]+results["public"])
         emit(rows,args.out/"amortized.csv",args.check)
+        rows=amortized(results["long_setup"],results["long_product"],required=6)
+        emit(rows,args.out/"long_amortized.csv",args.check)
 
 if __name__=="__main__":
     main()

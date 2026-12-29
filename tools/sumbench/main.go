@@ -82,6 +82,7 @@ func main() {
 	phase := flag.String("phase", "counts", "counts, setup or product")
 	seed := flag.Uint64("seed", 8421, "permutation seed")
 	quick := flag.Bool("smoke", false, "short schedule for checking the driver only")
+	long := flag.Bool("long", false, "12 pairs, 50ms probes and batches; use the eight setup inputs")
 	flag.Parse()
 	defer single.Start()()
 	var data []sample
@@ -99,6 +100,15 @@ func main() {
 	check(*phase == "product" || *phase == "setup", "unknown phase")
 	cfg := single.Schedule{Pairs: 8, Target: 20 * time.Millisecond, Probe: 20 * time.Millisecond}
 	js := schedule(data, *phase)
+	if *long {
+		cfg.Pairs, cfg.Target, cfg.Probe = 12, 50*time.Millisecond, 50*time.Millisecond
+		if *phase == "product" {
+			js = nil
+			for _, sample := range schedule(data, "setup") {
+				js = append(js, job{sample.sample, 1}, job{sample.sample, 4})
+			}
+		}
+	}
 	rng := rand.New(rand.NewPCG(*seed, 841))
 	rng.Shuffle(len(js), func(i, j int) { js[i], js[j] = js[j], js[i] })
 	if *quick {
