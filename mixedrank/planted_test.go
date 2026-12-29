@@ -58,3 +58,30 @@ func TestRankTwo(t *testing.T) {
 		}
 	}
 }
+
+func TestIrregular(t *testing.T) {
+	for _, b := range []int{11, 15, 23, 31} {
+		n := b * b
+		d := Shape{n, n, b, b}
+		for k := range 5 {
+			a, mask := sumcases.IrregularTwo(b, uint64(b*100+k))
+			for i, v := range a {
+				if v <= 0 || (v%2 == 1) != (i/n == i%n) {
+					t.Fatal("diagonal", b, i, v)
+				}
+			}
+			x, q, err := ComponentCut(Project(a), d)
+			if err != nil || !slices.Equal(x.ByRow, mask) {
+				t.Fatal("assignment", b, k, q, err)
+			}
+			p, z, err := CompileLifted(a, d, x)
+			if err != nil || z.Rank != 4*n || !z.OptimalRank() || z.Fallbacks != 0 || z.Multiplies != 2*n*(3*b-4) || q != z.Multiplies || p.Sparse().Multiplies() != q {
+				t.Fatal("counts", b, k, q, z, err)
+			}
+			values := checkInteger(t, a, d, Options{Mode: Probe})
+			if values.Multiplies != q || values.Fallbacks != 0 {
+				t.Fatal("probe", b, k, values)
+			}
+		}
+	}
+}

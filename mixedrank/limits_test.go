@@ -1,6 +1,7 @@
 package mixedrank
 
 import (
+	"fmatrix/internal/sumcases"
 	"math"
 	"testing"
 )
@@ -22,14 +23,7 @@ func TestProbeTrap(t *testing.T) {
 	for _, b := range []int{2, 3, 4, 9, 16, 24} {
 		n := b * b
 		d := Shape{n, n, b, b}
-		a := make([]uint16, n*n)
-		for k := range a {
-			i, j, p, q := k/n/b, (k%n)/b, (k/n)%b, k%b
-			a[k] = 1
-			if q == 0 && p == j || q > 0 && i == q {
-				a[k]++
-			}
-		}
+		a := Project(sumcases.ProbeTrap(b))
 		o := Options{Mode: Probe}
 		s, _, err := Assign(a, d, o)
 		if err != nil {
