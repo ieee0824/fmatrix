@@ -193,7 +193,7 @@ func compileLayout[T Integer](a []T, rows, cols int, l Layout) (*Matrix, Layout,
 		cursor, added = p.emit(g, b, cursor)
 		covered += added
 	}
-	if cursor != len(p.ids) || len(p.edges) != int(l.Steps) {
+	if cursor != len(p.ids) || len(p.edges) != int(l.Steps) || p.PayloadBytes() != l.PayloadBytes {
 		return nil, Layout{}, errors.New("rowtrie: inconsistent program size")
 	}
 	p.clearOutput = covered < rows

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"slices"
+	"unsafe"
 )
 
 // Integer is the domain of the fixed left matrix. No fingerprints are used.
@@ -26,6 +27,9 @@ var (
 type Options struct {
 	MaxPatterns                     int
 	PerStep, PerIndexByte, PerBlock uint32
+	// PerPayloadByte charges all used array contents, including row IDs,
+	// first-use masks and metadata. PerIndexByte is an additional price.
+	PerPayloadByte uint32
 }
 
 // Block is a nonempty half-open interval [First, End). Patterns excludes
@@ -44,7 +48,7 @@ type Layout struct {
 	Order                                           []int
 	Blocks                                          []Block
 	Score, Additions, Multiplies, Steps, IndexBytes uint64
-	DirectAdditions                                 uint64
+	DirectAdditions, PayloadBytes                   uint64
 	PeakPatterns                                    int
 }
 
@@ -64,8 +68,49 @@ func idBytes(d int) int {
 // Until the last column, first contributions to the output count as
 // additions too. Their total is independent of the choice of cuts.
 type path struct {
-	score, adds, steps, ids uint64
-	blocks, start           int
+	score, adds, steps, ids, payload uint64
+	blocks, start, prior             int
+}
+
+const (
+	edgeSize  = uint64(unsafe.Sizeof(edge{}))
+	termSize  = uint64(unsafe.Sizeof(term{}))
+	blockSize = uint64(unsafe.Sizeof(block{}))
+)
+
+// A term is shared by all prefixes using a coefficient in one column.
+// Terms are invariant under cuts and permutations, so add them at the end.
+func (p *path) extend(adds, steps uint64, opt Options) {
+	b := steps * edgeSize
+	p.payload += b
+	p.steps += steps
+	p.adds += adds
+	p.score += adds + steps*uint64(opt.PerStep) + b*uint64(opt.PerPayloadByte)
+}
+
+// Count every active row here. Exactly one contribution per globally
+// active row is free, independent of cuts. Only a mix of new and old rows
+// requires a first-use bitmap in the emitted program.
+func (p *path) close(rows, patterns, active, fresh int, opt Options) {
+	ids := uint64(rows) * uint64(idBytes(patterns))
+	size := ids
+	if patterns != 0 {
+		size += blockSize
+	}
+	if 0 < fresh && fresh < active {
+		size += uint64(1 + (rows-1)/8)
+	}
+	p.ids += ids
+	p.blocks++
+	p.payload += size
+	p.adds += uint64(active)
+	p.score += uint64(active) + uint64(opt.PerBlock) + ids*uint64(opt.PerIndexByte) + size*uint64(opt.PerPayloadByte)
+}
+
+func (p path) layout(terms, nonzero, active, scaled uint64, opt Options) Layout {
+	size := terms * termSize
+	return Layout{Score: p.score - active + size*uint64(opt.PerPayloadByte), Additions: p.adds - active,
+		DirectAdditions: nonzero - active, Multiplies: scaled, Steps: p.steps, IndexBytes: p.ids, PayloadBytes: p.payload + size}
 }
 
 func (p path) before(q path) bool {
@@ -98,9 +143,13 @@ type frontier struct {
 	rmq                        maxima
 }
 
-func newFrontier(m int) *frontier {
+func newFrontier(m int, history bool) *frontier {
+	size := m + 2
+	if history {
+		size += m
+	}
 	ints := func() []int { return make([]int, m+1) }
-	f := &frontier{candidates: make([]path, 1, m+2), freq: make([]change, m+2), rename: make([]int, m+2),
+	f := &frontier{candidates: make([]path, 1, size), freq: make([]change, size), rename: make([]int, size),
 		order: ints(), next: ints(), gaps: ints(), updated: ints(),
 		symbols: ints(), ends: ints(), places: ints()}
 	f.order[0] = m // a permanent all-zero sentinel
@@ -175,7 +224,7 @@ func (f *frontier) refine(kinds int) {
 
 // Charge one more column to every open interval, close the best,
 // then merge adjacent starts that induce the same row partition.
-func (f *frontier) advance(rows, end int, opt Options) (path, Block, bool) {
+func (f *frontier) advance(rows, end, used int, opt Options) (path, Block, bool) {
 	var best path
 	var block Block
 	var sum change
@@ -186,18 +235,12 @@ func (f *frontier) advance(rows, end int, opt Options) (path, Block, bool) {
 		sum.adds += c.adds
 		sum.active += c.active
 		p := f.candidates[i]
-		p.steps += uint64(sum.steps)
-		p.adds += uint64(sum.adds)
-		p.score += uint64(sum.adds) + uint64(sum.steps)*uint64(opt.PerStep)
+		p.extend(uint64(sum.adds), uint64(sum.steps), opt)
 		f.candidates[i] = p
 		if opt.MaxPatterns > 0 && sum.classes > opt.MaxPatterns {
 			continue
 		}
-		ids := uint64(rows) * uint64(idBytes(sum.classes))
-		p.ids += ids
-		p.blocks++
-		p.adds += uint64(sum.active)
-		p.score += uint64(sum.active) + uint64(opt.PerBlock) + ids*uint64(opt.PerIndexByte)
+		p.close(rows, sum.classes, sum.active, used-p.prior, opt)
 		if block.End == 0 || p.before(best) {
 			best = p
 			block = Block{First: p.start, End: end, Patterns: sum.classes, Active: sum.active}
@@ -208,11 +251,15 @@ func (f *frontier) advance(rows, end int, opt Options) (path, Block, bool) {
 	}
 	fresh := best
 	fresh.start = end
+	fresh.prior = used
 	f.candidates = append(f.candidates, fresh)
 	last := 0
 	for i := 1; i < len(f.candidates); i++ {
 		p := f.candidates[i]
-		if f.freq[i].classes != 0 {
+		// For a priced mask, equal suffix partitions are interchangeable
+		// only when the two starts also agree on prior active rows.
+		// This monotone count changes at most rows times.
+		if f.freq[i].classes != 0 || (opt.PerPayloadByte != 0 && p.prior != f.candidates[last].prior) {
 			last++
 			f.candidates[last] = p
 		} else if p.before(f.candidates[last]) {
@@ -232,8 +279,12 @@ func valid(cells, rows, cols int, opt Options) error {
 		cells/rows != cols || cells%rows != 0 || opt.MaxPatterns < 0 {
 		return ErrShape
 	}
-	limit := uint64(2) + uint64(opt.PerStep) + 4*uint64(opt.PerIndexByte) + uint64(opt.PerBlock)
-	if uint64(cells) > math.MaxUint64/limit {
+	if opt.PerPayloadByte != 0 && rows > (math.MaxInt-2)/2 {
+		return ErrShape
+	}
+	const bytesPerCell = edgeSize + termSize + blockSize + 4 + 1
+	limit := uint64(2) + uint64(opt.PerStep) + 4*uint64(opt.PerIndexByte) + uint64(opt.PerBlock) + bytesPerCell*uint64(opt.PerPayloadByte)
+	if uint64(cells) > math.MaxUint64/max(limit, bytesPerCell) {
 		return ErrCost
 	}
 	return nil
@@ -249,11 +300,11 @@ func Optimize[T Integer](a []T, rows, cols int, opt Options) (Layout, error) {
 	if err := valid(len(a), rows, cols, opt); err != nil {
 		return out, err
 	}
-	f := newFrontier(rows)
+	f := newFrontier(rows, opt.PerPayloadByte != 0)
 	seen := make([]bool, rows)
 	symbols := make(map[T]int)
 	back := make([]Block, cols)
-	var nonzero, active uint64
+	var nonzero, active, terms uint64
 	var final path
 	for j := range cols {
 		clear(symbols)
@@ -277,18 +328,15 @@ func Optimize[T Integer](a []T, rows, cols int, opt Options) (Layout, error) {
 			}
 			f.symbols[i+1] = id
 		}
+		terms += uint64(len(symbols))
 		f.refine(len(symbols))
 		var ok bool
-		final, back[j], ok = f.advance(rows, j+1, opt)
+		final, back[j], ok = f.advance(rows, j+1, int(active), opt)
 		if !ok {
 			return Layout{}, ErrLimit
 		}
 	}
-	out.Score = final.score - active
-	out.Additions = final.adds - active
-	out.DirectAdditions = nonzero - active
-	out.Steps = final.steps
-	out.IndexBytes = final.ids
+	out = final.layout(terms, nonzero, active, out.Multiplies, opt)
 	out.Blocks = make([]Block, 0, final.blocks)
 	for end := cols; end > 0; {
 		b := back[end-1]
