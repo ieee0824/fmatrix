@@ -14,7 +14,11 @@ const (
 	Overlap
 	// FusedOverlap applies two transitions of Overlap in one pass.
 	FusedOverlap
+	// EndOverlap combines only the first and last half updates.
+	EndOverlap
 )
+
+func (m ParityMethod) overlap() bool { return m >= Overlap && m <= EndOverlap }
 
 // hi[t] is the component at vertex o_t on the high side (weight
 // one from its neighbor). lo[t] begins at o_t XOR e_1. The index

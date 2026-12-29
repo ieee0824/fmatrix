@@ -41,7 +41,7 @@ func TestParitySteps(t *testing.T) {
 			check := func(x, want []int64) {
 				t.Helper()
 				a, b := make([]int64, h), make([]int64, h)
-				for method, f := range []func([]int64, []int64, int64){singleParity, pairedParity, overlapParity} {
+				for method, f := range []func([]int64, []int64, int64){singleParity, pairedParity, overlapParity, fusedParity, endParity} {
 					for i, j := range verts {
 						a[i], b[i] = x[j], x[j^1]
 					}
@@ -52,7 +52,7 @@ func TestParitySteps(t *testing.T) {
 						edge = 1
 					}
 					hi, lo := a, b
-					if ParityMethod(method) == Overlap && k%2 == 1 {
+					if ParityMethod(method).overlap() && k%2 == 1 {
 						hi, lo = b, a
 					}
 					for i, j := range verts {

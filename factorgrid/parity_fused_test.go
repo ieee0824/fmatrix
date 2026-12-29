@@ -18,10 +18,11 @@ func TestFusedLevels(t *testing.T) {
 			for j := range a {
 				a[j] = int64(rng.Uint64())
 			}
-			b := slices.Clone(a)
+			b, c := slices.Clone(a), slices.Clone(a)
 			overlapParity(a[:h], a[h:], d)
 			fusedParity(b[:h], b[h:], d)
-			if !slices.Equal(a, b) {
+			endParity(c[:h], c[h:], d)
+			if !slices.Equal(a, b) || !slices.Equal(a, c) {
 				t.Fatal(k, d)
 			}
 			cases++
