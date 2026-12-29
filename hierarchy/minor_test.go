@@ -8,7 +8,7 @@ import (
 )
 
 func TestMinorSearch(t *testing.T) {
-	for _, o := range []Options{{Search: Minors + 1}, {MaxDepth: -2}} {
+	for _, o := range []Options{{Search: Refine + 1}, {MaxDepth: -2}} {
 		if _, err := CompileWith([]int64{1}, 1, o); err != ErrOptions {
 			t.Fatal(o, err)
 		}

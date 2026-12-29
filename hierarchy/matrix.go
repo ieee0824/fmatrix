@@ -70,6 +70,9 @@ const (
 	// Minors skips the full vote. Outside the stronger assumptions on
 	// the repeated ratios it may miss a split and retain a dense leaf.
 	Minors
+	// Refine searches two candidate halves using a reproducible order
+	// of peers. It does not need singleton ratios in a child.
+	Refine
 )
 
 // Options limit the search, never the accuracy of the product.
@@ -78,6 +81,9 @@ type Options struct {
 	// MaxDepth limits the number of splits along a path. Zero means
 	// unlimited. One keeps every child of the root as a dense leaf.
 	MaxDepth int
+	// Seed sets only the peer order for Refine. Acceptance always
+	// requires exact verification of every entry.
+	Seed uint64
 }
 
 var ErrOptions = errors.New("hierarchy: invalid compile options")
@@ -91,7 +97,7 @@ func Compile(a []int64, n int) (*Matrix, error) {
 
 // CompileWith compiles the same product with explicit search options.
 func CompileWith(a []int64, n int, o Options) (*Matrix, error) {
-	if o.Search > Minors || o.MaxDepth < 0 {
+	if o.Search > Refine || o.MaxDepth < 0 {
 		return nil, ErrOptions
 	}
 	if n <= 0 || len(a)/n != n || len(a)%n != 0 || len(a) > math.MaxInt/64 {

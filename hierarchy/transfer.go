@@ -223,7 +223,9 @@ func (o Options) discover(a []int64, n, b, depth int) *branches {
 	}
 	v := view{a, n, false}
 	var z *branches
-	if o.Search != Votes {
+	if o.Search == Refine {
+		z = v.validate(v.refinedIndices(b, o.Seed), b)
+	} else if o.Search != Votes {
 		all := serial(n)
 		x, ok := v.seed(all, all, b/2, true)
 		if !ok {
@@ -231,7 +233,7 @@ func (o Options) discover(a []int64, n, b, depth int) *branches {
 		}
 		z = v.validate(v.minorIndices(b, all, x), b)
 	}
-	if z == nil && o.Search != Minors {
+	if z == nil && (o.Search == Auto || o.Search == Votes) {
 		z = v.validate(v.indices(b), b)
 	}
 	if z == nil {
