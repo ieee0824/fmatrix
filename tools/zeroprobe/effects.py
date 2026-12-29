@@ -622,6 +622,11 @@ def main(family, check):
     if family=="octets":
         from reuse import OCTET_TOTALS, report
         result.update(report(cases,runs,OCTET_TOTALS,bands,free=OCTET_TOTALS[:2]))
+    if family in ("peel","grid","margin","anchor","duo","tags","paths","hot","a32"):
+        # Secondary calculation, selected after the first peel trial.
+        # Charge preparation once on each side for every fixed pair.
+        from reuse import report
+        result.update(report(cases,runs,tuple(FOCUS[family].split()),bands))
     for name,rows in result.items():
         output(folder/(name+".csv"),rows,check)
         print(family,name,len(rows))
