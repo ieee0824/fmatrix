@@ -74,6 +74,10 @@ func prefix(a relation, transpose, byFrequency bool) circuit {
 // least two elements each. The same holds for the transpose. Every
 // such output needs its own gate. Include both inequalities.
 func finish(a relation, s *Stats) circuit {
+	if min(a.rows, a.cols) <= 5 {
+		s.ExactCores++
+		return small(a)
+	}
 	lower := max(a.rows, 2*a.cols-a.rows)
 	best := prefix(a, false, false)
 	for i := 1; i < 4 && len(best.sums) > lower; i++ {

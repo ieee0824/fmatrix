@@ -10,6 +10,7 @@ type Options struct{ WedgeBudget int64 }
 // The lower bound is for disjoint, cancellation-free additions of the
 // prepared atoms. It does not constrain other matrix algorithms.
 type Stats struct {
+	ExactCores                                          int
 	Rows, Cols, Nonzeros, ActiveRows, Atoms, Multiplies int
 	DirectAdditions, Additions, LowerBound              int
 	DuplicateRows, DuplicateAtoms, Private              int

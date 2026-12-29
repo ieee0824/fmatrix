@@ -144,6 +144,9 @@ func TestAllFour(t *testing.T) {
 			var s Stats
 			c := solve(a, &budget, &s)
 			checkCircuit(t, c, 4, rows, want)
+			if len(c.sums) != want || c.lower != want {
+				t.Fatalf("small core failed: %v want %d got %+v", rows, want, c)
+			}
 			if budget > 0 {
 				if len(c.sums) == want {
 					hits++
