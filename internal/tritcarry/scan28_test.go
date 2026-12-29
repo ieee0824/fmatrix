@@ -50,6 +50,10 @@ func TestScan28Plan(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+				h, err := p.NibbleLinear28()
+				if err != nil || h.core != v.core || h.fast != v.fast || !slices.Equal(h.mask, v.mask) || v.Bytes() != h.Bytes() {
+					t.Fatal(m, overlap, err)
+				}
 				w, err := p.ScanLinear28()
 				if err != nil || w.core != v.core || w.fast != v.fast || !slices.Equal(w.mask, v.mask) || v.Bytes() != w.Bytes() {
 					t.Fatal(m, overlap, err)

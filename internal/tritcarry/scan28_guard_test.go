@@ -11,11 +11,11 @@ func TestScan28Guard(t *testing.T) {
 			z := mmEdge[int8](page, n, end)
 			clear(z)
 			z[n-1] = 64
-			if !scan28OK(z) {
+			if !scan28OK(z) || !nibble28OK(z) {
 				t.Fatal(end, n)
 			}
 			z[n-1] = -64
-			if scan28OK(z) {
+			if scan28OK(z) || nibble28OK(z) {
 				t.Fatal(end, n)
 			}
 		}
