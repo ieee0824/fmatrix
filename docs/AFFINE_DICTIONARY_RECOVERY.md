@@ -97,3 +97,5 @@ $$
 go test ./internal/indexpanel -run 'TestAffine|TestSplitVote' -count=1
 go test -tags purego ./internal/indexpanel -run 'TestAffine|TestSplitVote' -count=1
 ```
+
+セルの場所は分かるが値を読めない場合は、[消失を含む辞書の判定と復元](ERASED_DICTIONARY.md)を参照。全種類が1回ずつの表と、1行でも重複する表で境界が変わる。[符号付きの和の表で積を求める実験](../results/row-order/affine/)では、読めた元の行との差を全て格納した。
