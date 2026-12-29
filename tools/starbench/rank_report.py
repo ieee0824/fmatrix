@@ -10,6 +10,7 @@ from sumbench import report as pairs, window
 
 BASE = pairs.ROOT / "results" / "rankbench"
 SEEDS = (11401, 11402)
+REPEAT = (12401, 12402)
 EXAMPLES = {f"two-{b:02}" for b in (7, 9, 11, 15, 23, 31)} | {
     "vary-15", "vary-31", "permuted-15", "permuted-31", "trap-15", "noise-31"}
 DIRECT = {"dense", "bsr"}
@@ -62,7 +63,7 @@ def cases_by_name():
     return cases
 
 
-def analyze(cases, phase, plain):
+def analyze(cases, phase, plain, base, seeds):
     expected = {}
     for case, plans in cases.items():
         methods = PLANS | {"duplicate"}
@@ -76,11 +77,11 @@ def analyze(cases, phase, plain):
     def source(seed, tail=""):
         stem = f"{phase}-{seed}{tail}.csv"
         if plain:
-            return pairs.ROOT / "build" / f"rank114-{stem}"
-        return BASE / "raw" / (stem + ".gz")
+            return pairs.ROOT / "build" / f"rank{seed//100}-{stem}"
+        return base / "raw" / (stem + ".gz")
 
-    runs = [pairs.load_schedule(source(seed), phase, seed, cases, expected, 12) for seed in SEEDS]
-    windows, checks = window.check([source(s, "-window") for s in SEEDS], runs, phase, SEEDS, "cut")
+    runs = [pairs.load_schedule(source(seed), phase, seed, cases, expected, 12) for seed in seeds]
+    windows, checks = window.check([source(s, "-window") for s in seeds], runs, phase, seeds, "cut")
     yield "windows", windows
     t, p, b = pairs.summarize(cases, runs, phase, "cut", {"cut"}, DIRECT | ONE_ALL)
     yield "times", window.screen(t, checks)
@@ -125,17 +126,21 @@ def recovery(tables):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", type=Path, default=BASE)
+    ap.add_argument("--out", type=Path)
+    ap.add_argument("--replicate", action="store_true", help="Check only the two predeclared replication runs")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--from-build", action="store_true")
     ap.add_argument("--phase", choices=("product", "setup"))
     args = ap.parse_args()
+    base, seeds = (BASE / "repeat", REPEAT) if args.replicate else (BASE, SEEDS)
+    if args.out is None:
+        args.out = base
     cases = cases_by_name()
     tables = {}
     for phase in ("product", "setup"):
         if args.phase and phase != args.phase:
             continue
-        for label, rows in analyze(cases, phase, args.from_build):
+        for label, rows in analyze(cases, phase, args.from_build, base, seeds):
             key = phase + "_" + label
             tables[key] = rows
             pairs.emit(rows, args.out / f"{key}.csv", args.check)
