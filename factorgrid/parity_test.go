@@ -25,7 +25,7 @@ func TestParityRecovered(t *testing.T) {
 						a[i*w+j] = int64([]int{2, -3, 7}[i%3]*[]int{-5, 2, 1, 4}[j%4]) * parityEntry(x, y, q)
 					}
 				}
-				for method := AxisByAxis; method <= Overlap; method++ {
+				for method := AxisByAxis; method <= FusedOverlap; method++ {
 					p, err := CompileParity(a, m, w, method)
 					if err != nil {
 						t.Fatal(k, q, z, method, err)
@@ -39,7 +39,7 @@ func TestParityRecovered(t *testing.T) {
 					if q != 2 {
 						mul += k * n / 2
 					}
-					add := []int{k * n, k*n - (k/2)*n/4, (3*k + 1) * n / 4}[method]
+					add := []int{k * n, k*n - (k/2)*n/4, (3*k + 1) * n / 4, (3*k + 1) * n / 4}[method]
 					s, u := p.Stats(), p.TransposeStats()
 					if s.Multiplies != mul || s.Additions != add+w-n || u.Multiplies != mul || u.Additions != add+m-n || s.Factors != k || s.Coefficients != 1 {
 						t.Fatal("work", k, q, method, s, u)

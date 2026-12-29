@@ -31,7 +31,7 @@ type Parity struct {
 // floating point operations are needed. Total time O(m*n), auxiliary
 // space O(m+n) on fixed-word inputs.
 func CompileParity(a []int64, m, n int, method ParityMethod) (*Parity, error) {
-	if method > Overlap {
+	if method > FusedOverlap {
 		return nil, ErrMethod
 	}
 	v, err := source(a, m, n)
@@ -201,7 +201,7 @@ func (p *Parity) stats(input int) Stats {
 	switch p.method {
 	case DisjointPairs:
 		s.Additions -= k / 2 * n / 4
-	case Overlap:
+	case Overlap, FusedOverlap:
 		s.Additions -= (k - 1) * n / 4
 	}
 	return s
@@ -239,7 +239,7 @@ func (p *Parity) apply(y, x []int64, width int, work []int64, tr bool) error {
 	h := p.n / 2
 	a, b := work[:h], work[h:p.n]
 	swap := 0
-	if p.method == Overlap && p.k&1 != 0 {
+	if (p.method == Overlap || p.method == FusedOverlap) && p.k&1 != 0 {
 		swap = h
 	}
 	// Conjugating by a common flip of bit zero transposes the core.
@@ -273,6 +273,8 @@ func (p *Parity) apply(y, x []int64, width int, work []int64, tr bool) error {
 			pairedParity(a, b, p.d)
 		case Overlap:
 			overlapParity(a, b, p.d)
+		case FusedOverlap:
+			fusedParity(a, b, p.d)
 		}
 		for i, s := range out {
 			t := s.index()

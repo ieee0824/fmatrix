@@ -12,6 +12,8 @@ const (
 	// Overlap reuses a sum at every transition, retaining only
 	// one side of each edge for two consecutive generations.
 	Overlap
+	// FusedOverlap applies two transitions of Overlap in one pass.
+	FusedOverlap
 )
 
 // hi[t] is the component at vertex o_t on the high side (weight
