@@ -54,7 +54,7 @@ func replay(t *testing.T, rows []int, c circuit, hit hitCounts) {
 				masks[i] &^= p
 			}
 		}
-		for j := 2; j <= min(f, 5); j++ {
+		for j := 2; j <= min(f, 7); j++ {
 			actual[j-2] += 2 * int64(f)
 		}
 	}
@@ -83,7 +83,7 @@ func checkGreedy(t *testing.T, rows []int, k, want int) (int, int) {
 	checkCircuit(t, c, k, rows, want)
 	s, v := direct-want, direct-len(c.sums)
 	a, b, d, e := int(hit[0]), int(hit[1]), int(hit[2]), int(hit[3])
-	if s > a+b || 48*s > 95*a || 3*s > 5*a+3*e || 15*s > 25*a+12*d || 1639*s > 9120*v {
+	if s > a+b || 48*s > 95*a || 3*s > 5*a+3*e || 15*s > 25*a+12*d || 7*s > 36*v {
 		t.Fatal("hit bound", rows, c, hit, s, v)
 	}
 	return v, s

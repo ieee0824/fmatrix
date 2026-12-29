@@ -42,12 +42,13 @@ func (q buckets) consume(i int) {
 
 // For t>=j, at least one of any j occurrences of a pair has
 // disappeared by the end of these steps. The components of hit count
-// the cells consumed by steps of size >= 2, 3, 4, 5 respectively.
-type hitCounts [4]int64
+// the cells consumed by steps of size at least 2, ..., 7.
+type hitCounts [6]int64
 
 func (hit hitCounts) bound() int {
 	a, b, c, d := hit[0], hit[1], hit[2], hit[3]
-	return int(min(a+b, 95*a/48, 5*a/3+d, (25*a+12*c)/15))
+	weighted := (90*a + 30*b + 15*c + 9*d + 6*hit[4] + 4*hit[5]) / 70
+	return int(min(a+b, 95*a/48, 5*a/3+d, (25*a+12*c)/15, weighted))
 }
 
 func sortedPair(a, b int) edge {
@@ -110,7 +111,7 @@ func greedy(sources neighbours, k int) (circuit, hitCounts) {
 		}
 		p := q.pairs[at]
 		name := c.add(id(p.a+1), id(p.b+1))
-		for j := 2; j <= min(size, 5); j++ {
+		for j := 2; j <= min(size, 7); j++ {
 			hit[j-2] += int64(size) * 2
 		}
 		for h := p.head; h > 0; h = uses[h-1].next {
