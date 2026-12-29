@@ -16,6 +16,8 @@ const (
 	ThreeAnchors
 	// ComplementPairs folds the middle layer into two coupled transforms.
 	ComplementPairs
+	// PrunedPairs removes the next-to-top output of one transform.
+	PrunedPairs
 )
 
 // ErrLayerMethod means the chosen circuit does not cover this layer.

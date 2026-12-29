@@ -14,6 +14,11 @@ func complementPlan(l *layer, method JohnsonMethod) *Johnson {
 		}
 		p.f = b.inclusion()
 	}
+	if method == PrunedPairs {
+		p.relabelPairs(p.rows, q&1 != 0, true)
+		p.relabelPairs(p.cols, false, q&1 == 0)
+		return p
+	}
 	// Absorb (-1)^(q-1) into the first output and second input.
 	// The internal mixing blocks are then symmetric for every rank.
 	p.relabelPairs(p.rows, q&1 == 0, false)
@@ -61,6 +66,11 @@ func (p *Johnson) pairStats(input int) Stats {
 			s.Multiplies += 4 * count
 		}
 		end = start
+	}
+	if p.method == PrunedPairs {
+		c := p.f.offset[p.r-3] - n
+		s.Additions -= 2*c + n - 2
+		s.Multiplies += n
 	}
 	return s
 }
@@ -111,4 +121,4 @@ func (p *Johnson) pairs(x []int64) {
 	p.f.up(b)
 }
 
-func (m JohnsonMethod) folded() bool { return m == ComplementPairs }
+func (m JohnsonMethod) folded() bool { return m == ComplementPairs || m == PrunedPairs }

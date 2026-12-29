@@ -24,7 +24,7 @@ func CompileJohnson(a []int64, m, n int) (*Johnson, error) {
 
 // CompileJohnsonMethod applies method after recognition. The edge methods
 // require base two and weight two. ThreeAnchors requires at least five points.
-// ComplementPairs applies to base two with k=2r.
+// ComplementPairs applies to base two with k=2r. PrunedPairs also needs r>=3.
 func CompileJohnsonMethod(a []int64, m, n int, method JohnsonMethod) (*Johnson, error) {
 	v, err := source(a, m, n)
 	if err != nil {
@@ -37,6 +37,10 @@ func CompileJohnsonMethod(a []int64, m, n int, method JohnsonMethod) (*Johnson, 
 	switch method {
 	case SubsetSums:
 		return inclusionPlan(l), nil
+	case PrunedPairs:
+		if l.base == 2 && l.k == 2*l.r && l.r >= 3 {
+			return complementPlan(l, method), nil
+		}
 	case ComplementPairs:
 		if l.base == 2 && l.k == 2*l.r {
 			return complementPlan(l, method), nil
@@ -162,6 +166,10 @@ func (p *Johnson) apply(y, x []int64, width int, work []int64, tr bool) error {
 }
 
 func (p *Johnson) transform(x []int64) {
+	if p.method == PrunedPairs {
+		p.prunedPairs(x)
+		return
+	}
 	if p.method == ComplementPairs {
 		p.pairs(x)
 		return
