@@ -12,6 +12,9 @@ GUARDCOL_TOTALS = tuple("pick/dense sample/dense guard/dense guard/pick guard/ce
 ONECOL_TOTALS = ("pick/dense","pick/raw","pick/one","pick/fewopt","sample/pick","sample/dense",
                  "raw/padraw","one/padfive","fewopt/few","batchraw/pick","batchfive/pick")
 CIRCUIT_TOTALS = ("both/stagger","lead4/both","ring/both","ring/stagger","ring/tuned","both/index","ring/index","pipe/ring","pipe/both","pipe/stagger")
+SHIFT48_TOTALS = tuple(("shift48/lane2 shift48/lane4 shift48/lane1 chain48/shift48 "
+                        "chain48/lane2 chain48/lane4 chain48/lane1 shift48/tri21 "
+                        "chain48/tri21 go48/shift48 lane4/lane2 lane2/lane1").split())
 TRIFOLD_TOTALS = tuple(("tri21/lane2 tri21/lane4 tri21/lane1 tri21/mirror16 tri21/full16 "
                         "tri21/rawpass tri21/signs44 lane4/lane2 lane2/lane1 lane4/lane1").split())
 REFLECTED_TOTALS = tuple(("mirror16/full16 mirror16/fit16 mirror16/lane4 mirror16/pair16 mirror16/rawpass "

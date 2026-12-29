@@ -13,9 +13,12 @@ from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","lanebatch","bytepasses","reflected","reflectbatch","trifold")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","lanebatch","bytepasses","reflected","reflectbatch","trifold","shift48")
 
 FOCUS = {
+    "shift48": ("shift48/lane2 shift48/lane4 shift48/lane1 chain48/shift48 chain48/lane2 "
+                "chain48/lane4 chain48/lane1 shift48/tri21 chain48/tri21 copychain/chain48 "
+                "go48/shift48 tri21/lane4 lane4/lane2 lane2/lane1 lane4/lane1"),
     "trifold": ("tri21/lane2 tri21/lane4 tri21/lane1 tri21/mirror16 tri21/full16 "
                 "tri21/rawpass tri21/signs44 copy21/tri21 lane1/signs44 lane2/rawpass "
                 "lane4/lane2 lane2/lane1 lane4/lane1 lane4/mirror16 lane4/full16"),
@@ -277,7 +280,7 @@ def fold(x):
 
 
 def setup_copies(family, m):
-    if family not in ("lanebatch","reflectbatch","trifold"):
+    if family not in ("lanebatch","reflectbatch","trifold","shift48"):
         return 1
     require((65 if family=="lanebatch" else 32) <= m <= 4096, "batched rows")
     reps = 1
@@ -289,7 +292,7 @@ def setup_copies(family, m):
 def normalize_setup(v, family, m):
     # Raw USB counters span the batch. All estimates and effects
     # downstream use the cost of one preparation, even for m=65.
-    if family in ("lanebatch","reflectbatch","trifold"):
+    if family in ("lanebatch","reflectbatch","trifold","shift48"):
         count = setup_copies(family, m)
         v["setup_copies"] = count
         v["setup_us"] /= count

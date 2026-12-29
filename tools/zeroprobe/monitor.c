@@ -80,7 +80,7 @@ static int bad_schedule(const struct spec *v, u32 n) {
     case 64:
     case 65:
     case 66:
-    case 68: case 69: case 70: case 71: case 72: case 73: case 74: case 75: case 76: case 77: case 78: case 79: return n != 0u;
+    case 68: case 69: case 70: case 71: case 72: case 73: case 74: case 75: case 76: case 77: case 78: case 79: case 80: return n != 0u;
     case 57: return n != 64u + 18u*v->m;
     case 58: return n != 80u + 36u*v->m;
     case 59:
@@ -119,7 +119,7 @@ static int timed(u32 phase, int pmu, u32 *out) {
   // Only the batched conversion trials have a multi-call setup. The
   // validated row count sets a power of two, never a host repeat field.
   u32 repeat = 1;
-  if (phase == 1 && (MAIL[3] == 71 || MAIL[3] == 78 || MAIL[3] == 79)) {
+  if (phase == 1 && (MAIL[3] == 71 || MAIL[3] == 78 || MAIL[3] == 79 || MAIL[3] == 80)) {
     u32 cap = MAIL[3] == 71 ? 32 : 64;
     while (repeat < cap && repeat * MAIL[1] < 2048)
       repeat <<= 1;
