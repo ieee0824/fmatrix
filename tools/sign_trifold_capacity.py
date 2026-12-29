@@ -1,4 +1,4 @@
-"""Finite width/lookup trade-off for full sign tables and disjoint joins."""
+"""Exact width capacity with fixed sign-table addresses and origin shifts."""
 from itertools import combinations_with_replacement, product
 from trit_signs import require
 
@@ -14,7 +14,8 @@ def least(bits, groups):
 def capacity(groups, cells, mode):
     # "pairs" needs a local unpaired table. "carry" can defer the
     # combined translation to an unpaired table of another sweep.
-    # "path" is an optimistic relaxation ignoring compensation.
+    # "path" is tight for any fixed incidence forest with an odd
+    # component available somewhere. Here the total is 21 tables.
     discount = {"plain":0, "pairs":(groups-1)//2, "carry":groups//2, "path":groups-1}[mode]
     bits = groups-1
     while least(bits+1,groups)-discount <= cells:
@@ -56,8 +57,8 @@ def check():
         if mode=="pairs":
             require(opts=={((5,8,8),(32,48,48)),((6,7,8),(37,43,48)),
                            ((7,7,7),(42,43,43))},"all pair optima")
-        if mode=="carry":
-            require(opts=={((5,8,8),(32,48,48))},"unique 508-slot split")
+        if mode in ("carry","path"):
+            require(opts=={((5,8,8),(32,48,48))},f"unique {peak}-slot split")
         print(mode,peak,maximum(peak-1,mode),maximum(peak,mode),len(opts))
 
 
