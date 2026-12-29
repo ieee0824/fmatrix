@@ -187,3 +187,84 @@ func TestShadeOrders(t *testing.T) {
 		t.Fatal("missing case", events, appended, shifted, gains)
 	}
 }
+
+// Exercise the two public construction routes, including the 65536
+// count and fully occupied tables.
+func TestShadeEntryPoints(t *testing.T) {
+	const m, k = 1021, 128
+	a := make([]int8, m*k)
+	rng := rand.New(rand.NewPCG(76, 128))
+	for row := range m {
+		for j := range 9 {
+			v := row
+			if row >= 256 {
+				v = rng.IntN(256)
+			}
+			if row == 256 {
+				v = j % 2
+			}
+			for bit := range 8 {
+				a[row*128+16+8*j+bit] = int8(v >> bit & 1)
+			}
+		}
+		if row < 31 {
+			a[row*128+88] = 1
+		}
+	}
+	left := slices.Clone(a)
+	b := make([]int8, 512)
+	for j := range b {
+		b[j] = int8(rng.Uint32())
+	}
+	want := relayDirect(a, b, m, k)
+	for mode := ShadeRank; mode <= ShadeTwice; mode++ {
+		p, err := PackShadeRelay(a, m, k, 16, mode)
+		if err != nil || p.Groups() != 9 {
+			t.Fatal(mode, err)
+		}
+		out := make([]int32, 4*m)
+		work := make([]uint32, p.WorkLen4()+1)
+		if p.Mul4(out, b, work) != nil || !slices.Equal(out, want) {
+			t.Fatal("compact", mode)
+		}
+		x, err := PackShade(a, m, k, 16, mode)
+		if err != nil || x.WorkLen4() != p.WorkLen4() {
+			t.Fatal(mode, err)
+		}
+		clear(out)
+		if x.Mul4(out, b, work[1:]) != nil || !slices.Equal(out, want) {
+			t.Fatal("wide", mode)
+		}
+		if !slices.Equal(a, left) {
+			t.Fatal("source changed")
+		}
+	}
+	if _, err := PackShade(nil, 0, k, 0, ShadeTwo); err != ErrShape {
+		t.Fatal("empty")
+	}
+	if _, err := PackShade(a, m, k, 0, ShadeTwice+1); err != ErrShape {
+		t.Fatal("bad gap mode")
+	}
+	if _, err := PackShadeRelay(a, m, k, 0, ShadeTwice+1); err != ErrShape {
+		t.Fatal("bad compact mode")
+	}
+	if _, err := PackShadeRelay(a, m, k, k, ShadeTwo); err != ErrShape {
+		t.Fatal("bad start")
+	}
+	if _, err := PackShade(make([]int8, k), 1, k, 0, ShadeTwo); err != ErrShape {
+		t.Fatal("group count")
+	}
+	for _, rows := range []int{1, 65536} {
+		x, err := PackShadeRelay(make([]int8, rows*k), rows, k, 0, ShadeTwo)
+		if err != nil || x.Groups() != 1 {
+			t.Fatal("single table", err)
+		}
+		y := make([]int32, 4*rows)
+		for i := range y {
+			y[i] = 1
+		}
+		if x.Mul4(y, b, make([]uint32, x.WorkLen4())) != nil || slices.Max(y) != 0 || slices.Min(y) != 0 {
+			t.Fatal("all zero")
+		}
+	}
+}
