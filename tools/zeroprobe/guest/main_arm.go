@@ -30,7 +30,7 @@ func region[T any](base uintptr, n int) []T {
 var current method4.Plan
 
 // Include one copy in dense setup for k divisible by 16, as in
-// tools/armprobe/guest. IDs 16–20, 22–34, 64–66 and 68–91 have no dense control.
+// tools/armprobe/guest. IDs 16–20, 22–34, 64–66 and 68–92 have no dense control.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 	if (s < 16 || s == 21 || (s >= 35 && s <= 59) || (s >= 61 && s <= 63) || s == 67) && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
@@ -182,6 +182,8 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PrepareLanes(id, a, m, k)
 	case 75:
 		return method4.PrepareBytePasses(id, a, m, k)
+	case 92:
+		return method4.PrepareBundle(id, a, m, k)
 	case 91:
 		return method4.PrepareRelay(id, a, m, k)
 	case 90:
@@ -328,7 +330,8 @@ func dispatch() {
 		code == 89 && (k != 128 || id < 0 || id >= len(method4.RegscanNames)) ||
 		code == 90 && (k != 128 || id < 0 || id >= len(method4.SlotsNames)) ||
 		code == 91 && (k != 128 || id < 0 || id >= len(method4.RelayNames)) ||
-		code < 1 || code == 60 || code > 91 {
+		code == 92 && (k != 128 || id < 0 || id >= len(method4.BundleNames)) ||
+		code < 1 || code == 60 || code > 92 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)
@@ -346,7 +349,7 @@ func dispatch() {
 		n := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 48))))
 		size := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 4))))
 		if code == 57 && n != uintptr(64+18*m) || code == 58 && n != uintptr(80+36*m) ||
-			(code >= 64 && code <= 91) && n != 0 || (code == 59 || code >= 61 && code <= 63) && (n < 320 || n > 1<<20) || code < 57 && n < 1104 ||
+			(code >= 64 && code <= 92) && n != 0 || (code == 59 || code >= 61 && code <= 63) && (n < 320 || n > 1<<20) || code < 57 && n < 1104 ||
 			n > frameBytes || size > frameBytes-20 || off+((n+31)&^31) != size {
 			return
 		}
