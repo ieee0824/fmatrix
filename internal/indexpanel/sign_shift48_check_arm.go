@@ -6,7 +6,7 @@ import "unsafe"
 
 // Force both ARM entry points, check the packed stream independently,
 // compare all four output lanes and keep sentinels on either side.
-func checkShift48Kernel(m, phase int) bool {
+func checkShift48Kernel(m, phase int, chain bool) bool {
 	const rows = 132
 	var aw [32*rows + 4]uint32
 	var packed [4*rows + 4]uint32
@@ -54,10 +54,17 @@ func checkShift48Kernel(m, phase int) bool {
 	}
 	beforeB := bw
 	out := dst[at : at+4*m]
-	if !p.nativeShift48(out, b[:], w[wp:wp+1016]) || beforeB != bw || beforeP != packed {
+	n := p.WorkLen4()
+	if chain {
+		q := (*SignChain48)(&p)
+		n = q.WorkLen4()
+		if !q.nativeChain48(out, b[:], w[wp:wp+n]) || q.nativeChain48(out, b[:], w[wp+1:wp+1+n]) {
+			return false
+		}
+	} else if !p.nativeShift48(out, b[:], w[wp:wp+n]) || p.nativeShift48(out, b[:], w[wp+1:wp+1+n]) {
 		return false
 	}
-	if p.nativeShift48(out, b[:], w[wp+1:wp+1017]) {
+	if beforeB != bw || beforeP != packed {
 		return false
 	}
 	for i, v := range dst {
@@ -77,11 +84,11 @@ func checkShift48Kernel(m, phase int) bool {
 		}
 	}
 	for i, v := range w {
-		if (i < wp || i >= wp+1016) && v != signsGuard {
+		if (i < wp || i >= wp+n) && v != signsGuard {
 			return false
 		}
 	}
-	if m == 1 && phase == 0 {
+	if !chain && m == 1 && phase == 0 {
 		for j := range a {
 			for _, bad := range [...]int8{0, -128, 127, 2, -2} {
 				a[j] = bad
@@ -98,7 +105,7 @@ func checkShift48Kernel(m, phase int) bool {
 func CheckSignShift48ARM() bool {
 	for phase := range 2 {
 		for _, m := range [...]int{1, 2, 3, 4, 5, 6, 7, 8, 132} {
-			if !checkShift48Kernel(m, phase) {
+			if !checkShift48Kernel(m, phase, false) || !checkShift48Kernel(m, phase, true) {
 				return false
 			}
 		}
