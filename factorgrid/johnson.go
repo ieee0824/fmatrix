@@ -6,6 +6,7 @@ import "unsafe"
 // matrix. Its input and output may have different orders, scales,
 // signs and numbers of copies. It owns all of its storage.
 type Johnson struct {
+	method     JohnsonMethod
 	rows, cols []place
 	k, r, n    int
 	q          uint64
@@ -18,6 +19,12 @@ type Johnson struct {
 // of k points. It infers every parameter and checks every cell. The
 // canonical orientation has 1<=r<=k/2. Time O(m*n) on fixed words.
 func CompileJohnson(a []int64, m, n int) (*Johnson, error) {
+	return CompileJohnsonMethod(a, m, n, SubsetSums)
+}
+
+// CompileJohnsonMethod applies method after recognition. The edge methods
+// require base two and weight two. ThreeAnchors requires at least five points.
+func CompileJohnsonMethod(a []int64, m, n int, method JohnsonMethod) (*Johnson, error) {
 	v, err := source(a, m, n)
 	if err != nil {
 		return nil, err
@@ -26,7 +33,15 @@ func CompileJohnson(a []int64, m, n int) (*Johnson, error) {
 	if err != nil {
 		return nil, err
 	}
-	return inclusionPlan(l), nil
+	switch method {
+	case SubsetSums:
+		return inclusionPlan(l), nil
+	case EdgeDegrees, TwoAnchors, ThreeAnchors:
+		if l.r == 2 && l.base == 2 && (method != ThreeAnchors || l.k >= 5) {
+			return &Johnson{method: method, rows: l.rows, cols: l.cols, k: l.k, r: l.r, n: l.at(l.k, l.r), q: l.base}, nil
+		}
+	}
+	return nil, ErrLayerMethod
 }
 
 func inclusionPlan(l *layer) *Johnson {
@@ -56,7 +71,12 @@ func inclusionPlan(l *layer) *Johnson {
 func (p *Johnson) GroundSize() int { return p.k }
 func (p *Johnson) Weight() int     { return p.r }
 func (p *Johnson) Base() uint64    { return p.q }
-func (p *Johnson) WorkLen() int    { return p.f.size }
+func (p *Johnson) WorkLen() int {
+	if p.method != SubsetSums {
+		return p.n + p.k
+	}
+	return p.f.size
+}
 
 func (p *Johnson) RetainedBytes() uint64 {
 	return uint64(unsafe.Sizeof(*p)) +
@@ -72,6 +92,11 @@ func (p *Johnson) RetainedBytes() uint64 {
 func (p *Johnson) Stats() Stats          { return p.stats(len(p.cols)) }
 func (p *Johnson) TransposeStats() Stats { return p.stats(len(p.rows)) }
 func (p *Johnson) stats(input int) Stats {
+	if p.method != SubsetSums {
+		saved := mapEdgeSavings(p.method)
+		return Stats{CoreRows: p.n, CoreCols: p.n, Multiplies: len(p.rows) + len(p.cols) + p.k,
+			Additions: input - p.n + 4*p.n + p.k - saved}
+	}
 	low := p.f.size - p.n
 	mult := len(p.rows) + len(p.cols) + low
 	if p.q != 2 {
@@ -123,6 +148,10 @@ func (p *Johnson) apply(y, x []int64, width int, work []int64, tr bool) error {
 }
 
 func (p *Johnson) transform(x []int64) {
+	if p.method != SubsetSums {
+		p.edges(x)
+		return
+	}
 	p.f.down(x)
 	end := p.f.size
 	for i, start := range p.f.offset {
