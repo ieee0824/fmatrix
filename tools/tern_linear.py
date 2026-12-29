@@ -1,20 +1,21 @@
-"""Check fixed linear-eligibility cohorts and compute within-case controls."""
+"""Check fixed eligibility cohorts and compute within-case controls."""
 import argparse
 import csv
 from collections import defaultdict
 
 from tern_groups import summarize
 from tern_load import comparisons
-from tern_product import ROOT, linear_profile, require, save, shape_methods
+from tern_product import ROOT, linear_profile, rescue_profile, require, save, shape_methods
 
 
-def strata(folder=ROOT/"linear"):
-    profile = linear_profile(folder/"profile.csv")
+def strata(folder=ROOT/"linear", suite="linear"):
+    read = {"linear":linear_profile, "rescue":rescue_profile}[suite]
+    profile = read(folder/"profile.csv")
     expected = set()
     for case, (_, row) in profile.items():
         m, k, n = (int(row[h]) for h in ("m","k","n"))
-        roster = shape_methods("linear", m, k, n)
-        for a, b, _ in comparisons("linear", n, k, roster):
+        roster = shape_methods(suite, m, k, n)
+        for a, b, _ in comparisons(suite, n, k, roster):
             for phase in ("mul","pack"):
                 expected.add((case, phase, a, b))
     data = defaultdict(list)
@@ -22,31 +23,42 @@ def strata(folder=ROOT/"linear"):
         for q in csv.DictReader(f):
             case, phase, a, b = (q[h] for h in ("case","phase","method","reference"))
             ix = case, phase, a, b
-            require(ix in expected, "duplicate or unexpected linear contrast")
+            require(ix in expected, "duplicate or unexpected "+suite+" contrast")
             expected.remove(ix)
             _, row = profile[case]
             n = int(row["n"])
-            require(int(q["n"]) == n, "linear width")
+            require(int(q["n"]) == n, suite+" width")
             bands = ["all",row["band"]]
             if row["band"] in ("lin2","lin206"):
                 bands.append("eligible")
             if row["band"] in ("linspread","lincluster"):
                 bands.append("mixed")
+            if row["band"] in ("iid05","iid10","iid20"):
+                bands.append("sparse")
+                if int(row["k"])>=2048:
+                    bands.append("sparse-long")
+            if row["band"] in ("few4","triple15"):
+                bands.append("guaranteed")
+            if row["band"] in ("clash5","triple16"):
+                bands.append("blocked")
             if b in ("vec8","pinned","tile8"):
                 b = "special8"
             for band in bands:
                 for width in (0,n):
                     data[phase,band,width,a,b].append(q)
-    require(not expected, "missing linear contrasts")
-    for band, count in (("all",124),("eligible",40),("mixed",24)):
-        require(len(data["mul",band,0,"linear","look40"]) == count, "linear group count")
+    require(not expected, "missing contrasts for "+suite)
+    counts = {"linear":{"all":124,"eligible":40,"mixed":24},
+              "rescue":{"all":162,"sparse":54,"sparse-long":36,"guaranteed":36,"blocked":36}}
+    for band, count in counts[suite].items():
+        require(len(data["mul",band,0,"linear","look40"]) == count, suite+" group count")
     return list(summarize(data))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--suite", choices=("linear","rescue"), default="linear")
     args = parser.parse_args()
-    items = strata()
-    save(ROOT/"linear"/"groups.csv", items, args.check)
-    print(len(items), "linear groups")
+    items = strata(ROOT/args.suite, args.suite)
+    save(ROOT/args.suite/"groups.csv", items, args.check)
+    print(len(items), args.suite, "groups")

@@ -14,6 +14,7 @@ from single import collect, probes
 ROOT = Path(__file__).resolve().parents[1] / "results/row-order/ternary"
 # Name maps to (number of shapes, seed, [(phase, series count, pairs)]).
 SCHEDULES = {
+    "rescue": (162, 2026122946, [("mul",3,12),("pack",2,8)]),
     "linear": (124, 2026122923, [("mul",3,10),("pack",2,8)]),
     "pilot": (66, 2026122807, [("mul", 2, 4), ("pack", 1, 3)]),
     "repeat": (66, 2026122807, [("mul", 2, 4), ("pack", 1, 3)]),
@@ -138,7 +139,63 @@ def linear_profile(path=ROOT/"linear"/"profile.csv"):
     return out
 
 
+RESCUE_SHAPES = ((40,128),(240,128),(720,512),(40,2048),(240,2048),(1920,2048),
+                 (240,4096),(80,8192),(40,65408))
+RESCUE_BANDS = ("iid05","iid10","iid20","few4","clash5","triple15","triple16","lastmiss","iidall")
+
+
+def rescue_profile(path=ROOT/"rescue"/"profile.csv"):
+    with path.open() as f:
+        rows = list(csv.DictReader(f))
+    expected = [(m,k,band,n) for m,k in RESCUE_SHAPES for band in RESCUE_BANDS for n in (1,2)]
+    require(len(rows)==len(expected)==SCHEDULES["rescue"][0], "rescue profile size")
+    out = {}
+    for i, (r, (m,k,band,n)) in enumerate(zip(rows,expected)):
+        case = f"{band}-{m}x{k}x{n}"
+        require(r["case"]==case and r["band"]==band and
+                [int(r[h]) for h in ("m","k","n","seed")]==[m,k,n,SCHEDULES["rescue"][1]],
+                "rescue order and dimensions")
+        require(len(bytes.fromhex(r["sha256"]))==32, "rescue digest")
+        groups, fast, ok, changed, nnz, ex, events, body = (
+            int(r[h]) for h in ("groups","eligible","oriented","changed","nnz",
+                                "exceptions","events","payload_B"))
+        require(groups==m//10 and body==groups*2*k, "rescue body")
+        require(0<=fast<=ok<=groups and ok-fast<=changed<=2*(ok-fast), "rescue headers")
+        require(groups-fast<=ex<=2*k*(groups-fast) and 3*ex<=nnz<=m*k, "rescue exceptions")
+        require((ex==0)==(fast==groups), "rescue eligibility")
+        cap = body//16
+        fallback = 4*ex>cap
+        require(r["fallback"]==str(fallback).lower() and events==(0 if fallback else ex),
+                "rescue fallback")
+        def bitmap(v):
+            return (groups+7)//8 if 0<v<groups else 0
+        require(int(r["linear_B"])==body+bitmap(fast) and
+                int(r["orient_B"])==body+bitmap(ok)+(2*groups if changed else 0) and
+                int(r["repair_B"])==body+4*events and
+                int(r["csr_B"])==2*nnz+4*(2*m+1), "rescue layout")
+        if band in ("few4","triple15"):
+            require(ok==groups,"missing guaranteed orientation")
+        elif band in ("clash5","triple16"):
+            require(ok==0,"invalid orientation of obstruction")
+        elif band=="lastmiss":
+            require(fast==0 and events==ex==groups,"invalid planted miss")
+        if band in ("few4","clash5","triple15","triple16"):
+            require(nnz==(m*k if band in ("few4","clash5") else 3*body), "planted density")
+        if band in ("iid10","iid20"):
+            require(int(rows[i-2]["nnz"])<=nnz, "non-nested support sizes")
+        if n==2:
+            require(all(rows[i-1][h]==r[h] for h in r if h not in ("case","n","sha256")),
+                    "rescue left changed with width")
+        out[case] = i, r
+    return out
+
+
 def shape_methods(suite, m, k, n):
+    if suite == "rescue":
+        require((m,k) in RESCUE_SHAPES and n in (1,2), "rescue shape")
+        return {"auto","alias","look30","look40","linear","repair","orient","copyorient",
+                "orientlookup","signedcsr","b16","b48","nine18","nine36","row8","dense",
+                "tile8" if n==2 else "pinned" if k==128 else "vec8"}
     if suite == "linear":
         require((m,k) in LINEAR_SHAPES and n in (1,2), "linear shape")
         return {"auto","alias","look30","look40","sh40","linear","copylinear","splitlookup",
@@ -300,7 +357,7 @@ def shape_methods(suite, m, k, n):
 
 def audit(rows, suite, phase, series, pairs):
     count, seed, _ = SCHEDULES[suite]
-    profile = linear_profile() if suite == "linear" else None
+    profile = linear_profile() if suite == "linear" else rescue_profile() if suite == "rescue" else None
     groups = collect(rows)
     require(len(groups) == count and len({k[0] for k in groups}) == count, "case count")
     controls = sorted(x for r in rows for x in probes(r))
@@ -325,8 +382,19 @@ def audit(rows, suite, phase, series, pairs):
         require(case == f"{base['band']}-{m}x{k}x{n}", "shape")
         require(set(first) == shape_methods(suite, m, k, n), "method set " + case)
         require(len(group) == 2 * pairs, "pair count")
-        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide", "nine", "nine4", "cover", "cover4", "edgerule", "edgerule4", "fringe", "fringe4", "together", "together4", "linear"):
-            if suite == "linear":
+        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide", "nine", "nine4", "cover", "cover4", "edgerule", "edgerule4", "fringe", "fringe4", "together", "together4", "linear", "rescue"):
+            if suite == "rescue":
+                require(case in profile,"unexpected rescue case")
+                ix,row = profile[case]
+                require(base["sha256"]==row["sha256"],"rescue input mismatch")
+                require(all(int(q["order_seed"])==971*series+ix for part in group.values()
+                            for q in part.values()), "rescue schedule")
+                for name, field in (("linear","linear_B"),("repair","repair_B"),
+                                    ("orient","orient_B"),("copyorient","orient_B"),
+                                    ("orientlookup","orient_B"),("signedcsr","csr_B")):
+                    require(first[name]["left_B"]==row[field] and int(first[name]["work_B"])==0,
+                            "rescue bytes "+name)
+            elif suite == "linear":
                 require(case in profile, "unexpected linear case")
                 ix, row = profile[case]
                 require(base["sha256"] == row["sha256"], "linear input mismatch")

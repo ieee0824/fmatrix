@@ -192,6 +192,43 @@ class TernSeriesTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     linear_profile(f)
 
+    def test_rescue_profile(self):
+        import csv
+        import tempfile
+        from pathlib import Path
+        from tern_product import SCHEDULES, rescue_profile, shape_methods
+        from tern_load import comparisons
+        from tern_payback import SUITES
+        profile = rescue_profile()
+        self.assertEqual(len(profile), SCHEDULES["rescue"][0])
+        records = [row for _,row in profile.values()]
+        for row in records:
+            m,k,n = (int(row[h]) for h in ("m","k","n"))
+            roster = shape_methods("rescue",m,k,n)
+            self.assertEqual(len(roster),17)
+            pairs = list(comparisons("rescue",n,k,roster))
+            seen = {(a,b) for a,b,_ in pairs}
+            self.assertEqual(len(seen),len(pairs))
+            self.assertTrue(set(SUITES["rescue"])<=seen)
+            for a,_,refs in pairs:
+                self.assertIn(a,roster)
+                self.assertNotIn(a,refs)
+                self.assertTrue(set(refs)<=roster)
+        for dims in ((10,128,4),(90,128,1),(10,512,2)):
+            with self.assertRaises(ValueError):
+                shape_methods("rescue",*dims)
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d)/"profile.csv"
+            for field in ("groups","eligible","oriented","changed","nnz","exceptions","events","fallback",
+                          "orient_B","repair_B","csr_B","linear_B","payload_B","seed","case","sha256"):
+                with f.open("w") as out:
+                    w = csv.DictWriter(out, fieldnames=list(records[0]))
+                    w.writeheader()
+                    w.writerow(dict(records[0], **{field:"-1"}))
+                    w.writerows(records[1:])
+                with self.assertRaises(ValueError):
+                    rescue_profile(f)
+
     def test_together(self):
         from tern_product import SCHEDULES, shape_methods
         from tern_load import comparisons
