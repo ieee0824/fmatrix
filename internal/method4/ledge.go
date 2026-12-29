@@ -10,11 +10,11 @@ func PrepareLedge(id int, a []int8, m, k int) (Plan, error) {
 	if id < 0 || id >= len(LedgeNames) || k != 128 || m > 16384 {
 		return nil, indexpanel.ErrShape
 	}
+	// Map the duplicate to the same entry before branching. Distinct
+	// call sites would change the setup counter of the control.
+	id = int([...]byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 9}[id])
 	if id < 14 {
 		return PrepareVaried(id, a, m, k)
-	}
-	if id == 19 {
-		return PrepareVaried(9, a, m, k)
 	}
 	return indexpanel.PackLedge(a, m, k, 16, 8+2*(id-14))
 }
