@@ -1,6 +1,6 @@
 # 行列の値が大小順に並ばなくても、距離順を戻す
 
-[Go の入口](../factorgrid/profile.go) ・ [動く例](../factorgrid/radial_example_test.go) ・ [2のべきの場合](JOHNSON_LAYER.md) ・ [補集合を使う計算](JOHNSON_PAIRS.md)
+[Go の入口](../factorgrid/profile.go) ・ [動く例](../factorgrid/radial_example_test.go) ・ [2のべきの場合](JOHNSON_LAYER.md) ・ [組の順番と係数が分かる場合](JOHNSON_IMPLICIT.md) ・ [補集合を使う計算](JOHNSON_PAIRS.md)
 
 5人から2人を選ぶ10組に値を一つずつ持たせる。ある組の出力を作るとき、自分の組は7倍、一人だけ共通なら3倍、誰も共通しなければ11倍して足す。全入力が1なら $7+6\times3+3\times11=58$ になる。重なりが増えても倍率は一方向には変化しない。
 
