@@ -12,7 +12,7 @@ from build_probe import INTEGRATED, LANE_TRIALS, event0, inventory, require, NAM
 from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
-SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid","found","mend","panel32","pairvote","splitvote","jump","affine","shorten","regscan",
+SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid","found","mend","panel32","pairvote","splitvote","jump","affine","shorten","regscan","slots",
                   "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","lanebatch","bytepasses","reflected","reflectbatch","trifold","shift48")
 
 FOCUS = {
@@ -195,6 +195,12 @@ FOCUS = {
             "base2/base4 serial2/serial4 issue2/issue4 pad2/pad4 word2/word4 early2/early4"),
     "anchor": ("full/fixed8 dense/fixed8 dense/full fixed8/peel0 dense/peel0 dense/prefix0 "
                "dense/live dense/rot8 dense/direct-or-csr"),
+    "slots": ("word-dag/word-src word-sum/word-src word-dag/word-sum word-src/word "
+             "turn-dag/turn-src turn-sum/turn-src turn-dag/turn-sum turn-src/turn "
+             "wide-dag/wide-src wide-sum/wide-src wide-dag/wide-sum wide-src/wide "
+             "copydag/word-dag turn-dag/word-dag wide-dag/turn-dag wide-dag/word-dag "
+             "word-dag/track turn-dag/track wide-dag/track word-dag/word-rot "
+             "turn-dag/word-rot wide-dag/word-rot word-dag/direct-or-csr wide-dag/direct-or-csr"),
     "regscan": ("turn/word wide/turn word/pad pad/bytes "
              "bytes/original copyturn/turn original/track word/track "
              "turn/original turn/track turn/prefix16 turn/live "
