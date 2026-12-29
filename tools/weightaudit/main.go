@@ -122,6 +122,7 @@ func audit(out io.Writer, data sample, x []input) {
 }
 func main() {
 	seed := flag.Uint64("bench", 0, "nonzero order seed for balanced single-thread measurements")
+	long := flag.Bool("long", false, "12 pairs with 50 ms probes")
 	flag.Parse()
 	defer single.Start()()
 	data := load()
@@ -131,5 +132,5 @@ func main() {
 		return
 	}
 	audit(os.Stderr, data, x)
-	measure(data, x, *seed)
+	measure(data, x, *seed, *long)
 }

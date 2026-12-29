@@ -17,7 +17,7 @@ type variant struct {
 	exact   bool
 }
 
-func measure(data sample, x []input, seed uint64) {
+func measure(data sample, x []input, seed uint64, long bool) {
 	p := compile(&data.b)
 	s := shorten(&data.b)
 	d := expand(&data.b)
@@ -56,6 +56,11 @@ func measure(data sample, x []input, seed uint64) {
 			tasks = append(tasks, single.Method{Name: v.name, Run: batch})
 		}
 		config := single.Schedule{Pairs: 8, Target: 20 * time.Millisecond, Probe: 4 * time.Millisecond, Seed: seed + offset}
+		if long {
+			config.Pairs = 12
+			config.Target = 50 * time.Millisecond
+			config.Probe = 50 * time.Millisecond
+		}
 		config.Run(tasks, func(r single.Sample) {
 			v := index[r.Method]
 			output.Add(r, phase, config.Seed, len(x), v.terms*classes, v.symbols, classes*8*v.vectors, v.exact)
