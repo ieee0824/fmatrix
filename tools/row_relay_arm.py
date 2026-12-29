@@ -184,9 +184,9 @@ def work(r,plan,a):
                 work_write_B=8*(32*s+sum(q)+recipes),positive=events,negative=0)
 
 
-def controls(r,words,short,old,prior):
+def controls(r,words,short,old,prior,*,artificial=False):
     c,m = r["case"],int(r["m"])
-    if c not in EXTRA:
+    if c not in EXTRA and not artificial:
         tasks = peel.legacy(r,old,NAMES[3:10])
         p = prior[c,"sign-all"]
     else:
