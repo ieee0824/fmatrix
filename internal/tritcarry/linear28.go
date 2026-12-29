@@ -31,6 +31,16 @@ func linear28OK(z []int8) bool {
 // CheckLinear28 reads just the compressed left. Its contents and the
 // Lookup28 plan stay unchanged. The returned plan is safe to reuse.
 func (p *WidePlan) CheckLinear28() (Linear28, error) {
+	return p.checkLinear28(false)
+}
+
+// ScanLinear28 uses a small bitset to test packed bytes in batches on
+// ARM64. It returns the identical plan and preserves the packed source.
+func (p *WidePlan) ScanLinear28() (Linear28, error) {
+	return p.checkLinear28(true)
+}
+
+func (p *WidePlan) checkLinear28(vector bool) (Linear28, error) {
 	if p == nil || p.core == nil || p.code != Lookup28 || p.core.k < 128 {
 		return Linear28{}, ErrShape
 	}
@@ -40,7 +50,13 @@ func (p *WidePlan) CheckLinear28() (Linear28, error) {
 	groups := len(q.data) / step
 	var initial bool
 	for i := 0; i < groups; i++ {
-		ok := linear28OK(q.data[i*step : (i+1)*step])
+		z := q.data[i*step : (i+1)*step]
+		var ok bool
+		if vector {
+			ok = scan28OK(z)
+		} else {
+			ok = linear28OK(z)
+		}
 		if i == 0 {
 			initial = ok
 		}
