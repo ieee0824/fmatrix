@@ -13,7 +13,7 @@ from row_trit_arm import shape
 
 ROOT = plain.ROOT.parent/"reflected"
 NAMES = tuple("signs44 rawpass lane4 full16 pair16 fit16 mirror16 copy16".split())
-SIZES = (32,64,65,96,120,121,127,128,151,152,192,256,384,511,512,513,768,1024,2048,4096)
+SIZES = (32,64,65,96,120,121,127,128,151,152,153,192,256,384,511,512,513,768,1024,2048,4096)
 SMOKE = ("independent-32","eight-121","changes-511","independent-512","changes-4096")
 
 
@@ -82,7 +82,7 @@ def jobs_for(smoke=False,offline=False,saved=False,frames=False):
         if not smoke or key.removeprefix("signbands-") in SMOKE:
             jobs[key] = plans, {k:str(v) for k,v in row.items()}
     require(not cached or (next(inputs,None) is None and next(prior,None) is None), "extra plan")
-    require(len(jobs)==(len(SMOKE) if smoke else 60),"roster")
+    require(len(jobs)==(len(SMOKE) if smoke else 63),"roster")
     return jobs
 
 
