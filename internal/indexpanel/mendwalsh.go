@@ -142,3 +142,13 @@ func (p *MendWalshPlan) Mul4(dst []int32, b []int8, w []uint32) error {
 	mendTable(w[512:1024], b, z, p.scalar)
 	return p.scan(dst, w)
 }
+
+// PackMendScalar keeps the transform and row reader, and uses
+// Go loops for both signs of dictionary corrections.
+func PackMendScalar(a []int8, m, k, start int) (*MendWalshPlan, error) {
+	p, err := PackMendWalsh(a, m, k, start)
+	if err == nil {
+		p.scalar = true
+	}
+	return p, err
+}
