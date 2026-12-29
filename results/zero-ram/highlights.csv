@@ -73,3 +73,5 @@ lanebatch,lane4,lane2,左128符号を4個ずつ圧縮した4巡と2巡。左準�
 laneonce,lane2,lane1,左128符号を4個ずつ圧縮し、2巡と1巡で積を1回
 lanepair,lane2,lane1,左128符号を4個ずつ圧縮し、2巡と1巡で積を2回
 lanequad,lane2,lane1,左128符号を4個ずつ圧縮し、2巡と1巡で積を4回
+bytepasses,tail16,lane4,8符号の表を出力にも置き、4巡で16回と20回の参照を比較
+reflected,mirror16,full16,全符号反転による半分の表と全表を4巡で比較
