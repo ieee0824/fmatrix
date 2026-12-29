@@ -10,6 +10,15 @@ from tern_product import CLOCKS, ROOT, SCHEDULES, audit, elapsed, paired, report
 
 
 def contrasts(suite, n, k=None):
+    if suite == "routing":
+        spec = "tile8" if n==2 else "pinned" if k==128 else "vec8"
+        pairs = ["alias/auto","copyindex/indexed","scan64/linear","indexed/scan64",
+                 "indexed/indexedall","indexed/indexlookup","indexlookup/look40",
+                 "indexedall/scan64","indexedall/look40","linear/look40","scan64/look40",
+                 "repair/look40","orient/look40","look40/look30","b48/b16","nine36/nine18"]
+        pairs += ["indexed/"+b for b in ("linear","look40","orient","repair","signedcsr","b48","nine36")]
+        return pairs+[a+"/"+b for a in ("indexed","indexedall","look40","repair","orient","b48","nine36","signedcsr")
+                      for b in ("auto","row8","dense",spec)]
     if suite == "rescue":
         spec = "tile8" if n==2 else "pinned" if k==128 else "vec8"
         pairs = ["alias/auto","copyorient/orient","orient/orientlookup","orientlookup/look40",
@@ -260,7 +269,7 @@ def calculate(suite, check, root=ROOT, offsets=None):
     detail, summary = aggregate(entries)
     save(folder/"paired.csv", detail, check)
     save(folder/"summary.csv", summary, check)
-    if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide", "nine", "nine4", "cover", "cover4", "edgerule", "edgerule4", "fringe", "fringe4", "together", "together4", "linear", "rescue"):
+    if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide", "nine", "nine4", "cover", "cover4", "edgerule", "edgerule4", "fringe", "fringe4", "together", "together4", "linear", "rescue", "routing"):
         save(folder/"matched.csv", matched(detail, summary), check)
     print(len(detail), "series decisions", len(summary), "groups")
     return meta
