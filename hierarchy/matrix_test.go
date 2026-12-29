@@ -64,25 +64,30 @@ func check(t *testing.T, a []int64, p *Matrix, width int, allocs bool) {
 // Generate four independently indexed quadrants, then hide both
 // global permutations. All transfer corrections are positive.
 func sample(b, h int, rng *rand.Rand) []int64 {
+	return sampleWithSigns(b, h, rng, false)
+}
+func sampleWithSigns(b, h int, rng *rand.Rand, signs bool) []int64 {
+	flip := func() bool { return signs && rng.IntN(2) == 1 }
 	m, n := b/2, b*b
 	value := func() int64 { return 2 + rng.Int64N(60000000) }
 	type quad func(i, p, j, q int) int64
 	side := func() quad {
 		D, Z := make([]int64, m*b*b), make([]int64, b*m*m)
 		for i := range D {
-			D[i] = value()
+			D[i] = signedValue(value(), flip())
 		}
 		for q := range b {
 			pi, unit := rng.Perm(m), rng.IntN(m)
 			for j := range m {
 				w := value()
+				neg := flip()
 				if j == unit {
 					w = 1
 				}
 				for i := range m {
-					x := w
+					x := signedValue(w, neg)
 					if (j+m-pi[i])%m < h {
-						x += value()
+						x = signedValue(w+value(), flip())
 					}
 					Z[(q*m+i)*m+j] = x
 				}

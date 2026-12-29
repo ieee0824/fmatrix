@@ -131,9 +131,10 @@ func fit(M []int64, m int) (transfer, bool) {
 // Only one exact division per parent rectangle row is needed. If any
 // product would exceed MaxInt64 it cannot equal the positive input.
 func (v view) restore(row []int64, q, b int, rows, cols []int, weights []int64) bool {
-	lo, hi := 0, weights[0]
+	lo, hi := 0, magnitude(weights[0])
 	for j, w := range weights {
-		if w < weights[lo] {
+		w = magnitude(w)
+		if w < magnitude(weights[lo]) {
 			lo = j
 		}
 		hi = max(hi, w)
@@ -141,7 +142,7 @@ func (v view) restore(row []int64, q, b int, rows, cols []int, weights []int64) 
 	limit := int64(math.MaxInt64) / hi
 	factor := weights[lo]
 	for p, r := range rows {
-		first := v.get(r, cols[lo*b+q])
+		first := v.raw(r, cols[lo*b+q])
 		scale := first
 		if factor != 1 {
 			if first%factor != 0 {
@@ -149,12 +150,12 @@ func (v view) restore(row []int64, q, b int, rows, cols []int, weights []int64) 
 			}
 			scale = first / factor
 		}
-		if scale > limit {
+		if magnitude(scale) > limit {
 			return false
 		}
 		row[p*b+q] = scale
 		for j, c := range weights {
-			if v.get(r, cols[j*b+q]) != c*scale {
+			if v.raw(r, cols[j*b+q]) != c*scale {
 				return false
 			}
 		}
@@ -168,19 +169,24 @@ func (v view) restore(row []int64, q, b int, rows, cols []int, weights []int64) 
 func (v view) factor(dst *line, b int, rows, cols []int) bool {
 	m := b / 2
 	M := make([]int64, m*m)
+	neg := make([]bool, m*m)
 	dst.transforms = make([]transfer, b)
 	dst.children = make([]Matrix, m)
 	for i := range m {
 		dst.children[i].dense = make([]int64, b*b)
 	}
 	for q := range b {
+		signed := false
 		for i := range m {
 			for j := range m {
-				M[i*m+j] = v.get(rows[i*b], cols[j*b+q])
+				a := v.raw(rows[i*b], cols[j*b+q])
+				neg[i*m+j] = a < 0
+				signed = signed || a < 0
+				M[i*m+j] = magnitude(a)
 			}
 		}
 		h, ok := fit(M, m)
-		if !ok {
+		if !ok || (signed && !h.orient(M, neg)) {
 			return false
 		}
 		dst.transforms[q] = h
@@ -212,10 +218,8 @@ func (v view) validate(z *branches, b int) *branches {
 }
 
 func (o Options) discover(a []int64, n, b, depth int) *branches {
-	for _, x := range a {
-		if x <= 0 {
-			return nil
-		}
+	if !usable(a) {
+		return nil
 	}
 	v := view{a, n, false}
 	var z *branches

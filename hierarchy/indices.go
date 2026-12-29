@@ -5,14 +5,15 @@ import (
 	"slices"
 )
 
-// A positive square matrix, optionally viewed in transposed order.
+// A square magnitude view for index recovery, optionally transposed.
 type view struct {
 	data       []int64
 	n          int
 	transposed bool
 }
 
-func (v view) get(row, col int) int64 {
+func (v view) get(row, col int) int64 { return magnitude(v.raw(row, col)) }
+func (v view) raw(row, col int) int64 {
 	if v.transposed {
 		row, col = col, row
 	}

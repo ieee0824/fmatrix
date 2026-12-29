@@ -17,12 +17,8 @@ func (p *Matrix) Refit(a []int64) (*Matrix, error) {
 	if p == nil || p.n <= 0 || len(a) != p.n*p.n {
 		return nil, ErrShape
 	}
-	if p.split != nil {
-		for _, x := range a {
-			if x <= 0 {
-				return nil, ErrStructure
-			}
-		}
+	if p.split != nil && !usable(a) {
+		return nil, ErrStructure
 	}
 	child, ok := p.refit(a, false)
 	if !ok {

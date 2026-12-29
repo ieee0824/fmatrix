@@ -1,6 +1,7 @@
 // Package hierarchy tries to recover a recursive exact factorization of
 // a fixed square matrix from its entries alone. The two index orders may
-// be unrelated. Recognition uses positive integers. Other inputs and
+// be unrelated. It looks for proportional magnitudes, then checks
+// signs and all products over the integers. Other inputs and
 // unsuccessful subproblems execute a direct leaf. Products are modulo
 // 2^64 and agree with integer results that fit in int64.
 package hierarchy
@@ -36,7 +37,7 @@ type line struct {
 	children   []Matrix
 }
 type transfer struct {
-	v           []int64 // positive and v[unit]=1 if unit>=0
+	v           []int64 // nonzero, with v[unit]=1 if unit>=0
 	unit        int
 	corrections []correction
 }
