@@ -388,6 +388,9 @@ func cases() bool {
 	if header[0] == 0 {
 		return true
 	} // calibration only
+	if hasFactorCases && header[0] == 0x31474641 {
+		return factorCases(header)
+	}
 	if header[0] == boundMagic {
 		return boundCases(header)
 	}
