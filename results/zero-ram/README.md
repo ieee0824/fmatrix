@@ -102,9 +102,9 @@ ARM1176JZF-Sの1コア、OSなし。日本時間2026年12月27日 21:11から202
 
 ## 実機の時間と区別した記録
 
-[QEMUでRAMの起動と復帰を確認した台帳](replays.csv)には79イメージ、83実験、入力と方式の組が42,139件ある。実機の測定まで終えたのは39,686件。次の7実験、計2,453件はQEMU照合までで、初代Zeroでの速度は未確定。
+[QEMUでRAMの起動と復帰を確認した台帳](replays.csv)には80イメージ、84実験、入力と方式の組が42,545件ある。実機の測定まで終えたのは39,686件。次の8実験、計2,859件はQEMU照合までで、初代Zeroでの速度は未確定。
 
-[duo](../row-order/duo/) · [tags](../row-order/tags/) · [paths](../row-order/paths/) · [hot](../row-order/hot/) · [a32](../row-order/a32/) · [mend](../row-order/mend/) · [panel32](../row-order/panel32/)
+[duo](../row-order/duo/) · [tags](../row-order/tags/) · [paths](../row-order/paths/) · [hot](../row-order/hot/) · [a32](../row-order/a32/) · [mend](../row-order/mend/) · [panel32](../row-order/panel32/) · [pairvote](../row-order/pairvote/)
 
 公開行列以外に、理論の上限を確かめるための人工入力も使う。一般のFP32行列積や学習全体、モデルの処理速度への換算は行わない。
 
