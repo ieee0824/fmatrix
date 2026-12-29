@@ -12,7 +12,7 @@ from build_probe import INTEGRATED, LANE_TRIALS, event0, inventory, require, NAM
 from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
-SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid","found","mend","panel32","pairvote","splitvote","jump","affine","shorten","regscan","slots","relay","bundle","nine","gap","shade","varied",
+SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid","found","mend","panel32","pairvote","splitvote","jump","affine","shorten","regscan","slots","relay","bundle","nine","gap","shade","varied","ledge",
                   "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","lanebatch","bytepasses","reflected","reflectbatch","trifold","shift48")
 
 FOCUS = {
@@ -195,6 +195,14 @@ FOCUS = {
             "base2/base4 serial2/serial4 issue2/issue4 pad2/pad4 word2/word4 early2/early4"),
     "anchor": ("full/fixed8 dense/fixed8 dense/full fixed8/peel0 dense/peel0 dense/prefix0 "
                "dense/live dense/rot8 dense/direct-or-csr"),
+    "ledge": ("top2/profit top2/rank rank/profit raw2/profit "
+             "cycle/profit top1/rank top3/rank top4/rank "
+             "gt8/profit gt10/profit gt12/profit gt14/profit "
+             "gt16/profit gt12/top2 gt12/gt8 gt12/gt10 "
+             "gt12/gt14 gt12/gt16 copy2/top2 top2/raw2 "
+             "top2/cycle top2/keep profit/keep top2/wide "
+             "profit/wide keep/wide top2/word top2/track "
+             "top2/word-rot top2/direct-or-csr wide/word-rot wide/direct-or-csr"),
     "varied": ("top2/rank top2/profit rank/profit raw2/profit "
              "cycle/profit rank-cycle/rank top1/rank top3/rank "
              "top4/rank twice/top2 copy2/top2 limit3/top2 "
