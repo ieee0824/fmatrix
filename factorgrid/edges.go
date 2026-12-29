@@ -14,6 +14,8 @@ const (
 	TwoAnchors
 	// ThreeAnchors computes all nonincident sums using three vertices.
 	ThreeAnchors
+	// ComplementPairs folds the middle layer into two coupled transforms.
+	ComplementPairs
 )
 
 // ErrLayerMethod means the chosen circuit does not cover this layer.

@@ -24,6 +24,7 @@ func CompileJohnson(a []int64, m, n int) (*Johnson, error) {
 
 // CompileJohnsonMethod applies method after recognition. The edge methods
 // require base two and weight two. ThreeAnchors requires at least five points.
+// ComplementPairs applies to base two with k=2r.
 func CompileJohnsonMethod(a []int64, m, n int, method JohnsonMethod) (*Johnson, error) {
 	v, err := source(a, m, n)
 	if err != nil {
@@ -36,6 +37,10 @@ func CompileJohnsonMethod(a []int64, m, n int, method JohnsonMethod) (*Johnson, 
 	switch method {
 	case SubsetSums:
 		return inclusionPlan(l), nil
+	case ComplementPairs:
+		if l.base == 2 && l.k == 2*l.r {
+			return complementPlan(l, method), nil
+		}
 	case EdgeDegrees, TwoAnchors, ThreeAnchors:
 		if l.r == 2 && l.base == 2 && (method != ThreeAnchors || l.k >= 5) {
 			return &Johnson{method: method, rows: l.rows, cols: l.cols, k: l.k, r: l.r, n: l.at(l.k, l.r), q: l.base}, nil
@@ -72,6 +77,9 @@ func (p *Johnson) GroundSize() int { return p.k }
 func (p *Johnson) Weight() int     { return p.r }
 func (p *Johnson) Base() uint64    { return p.q }
 func (p *Johnson) WorkLen() int {
+	if p.method.folded() {
+		return 2 * p.f.size
+	}
 	if p.method != SubsetSums {
 		return p.n + p.k
 	}
@@ -91,7 +99,13 @@ func (p *Johnson) RetainedBytes() uint64 {
 // IndexBytes includes the run descriptors and layer offsets.
 func (p *Johnson) Stats() Stats          { return p.stats(len(p.cols)) }
 func (p *Johnson) TransposeStats() Stats { return p.stats(len(p.rows)) }
+func (p *Johnson) indexBytes() int {
+	return len(p.f.runs)*int(unsafe.Sizeof(inclusionRun{})) + len(p.f.offset)*int(unsafe.Sizeof(int(0)))
+}
 func (p *Johnson) stats(input int) Stats {
+	if p.method.folded() {
+		return p.pairStats(input)
+	}
 	if p.method != SubsetSums {
 		saved := mapEdgeSavings(p.method)
 		return Stats{CoreRows: p.n, CoreCols: p.n, Multiplies: len(p.rows) + len(p.cols) + p.k,
@@ -104,7 +118,7 @@ func (p *Johnson) stats(input int) Stats {
 	}
 	return Stats{CoreRows: p.n, CoreCols: p.n, Multiplies: mult,
 		Additions: input - p.n + (2*(p.k-p.r)+1)*low, Coefficients: len(p.diag),
-		IndexBytes: len(p.f.runs)*int(unsafe.Sizeof(inclusionRun{})) + len(p.f.offset)*int(unsafe.Sizeof(int(0)))}
+		IndexBytes: p.indexBytes()}
 }
 
 // Mul has the same row-major layout and wraparound contract as
@@ -148,6 +162,10 @@ func (p *Johnson) apply(y, x []int64, width int, work []int64, tr bool) error {
 }
 
 func (p *Johnson) transform(x []int64) {
+	if p.method == ComplementPairs {
+		p.pairs(x)
+		return
+	}
 	if p.method != SubsetSums {
 		p.edges(x)
 		return
