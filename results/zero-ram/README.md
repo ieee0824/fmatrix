@@ -108,9 +108,9 @@ ARM1176JZF-Sの1コア、OSなし。日本時間2026年12月27日 21:11から202
 
 ## 実機の時間と区別した記録
 
-[QEMUでRAMの起動と復帰を確認した台帳](replays.csv)には91イメージ、95実験、入力と方式の組が50,093件ある。実機の測定まで終えたのは42,830件。次の13実験、計7,263件はQEMU照合までで、初代Zeroでの速度は未確定。
+[QEMUでRAMの起動と復帰を確認した台帳](replays.csv)には92イメージ、96実験、入力と方式の組が50,625件ある。実機の測定まで終えたのは42,830件。次の14実験、計7,795件はQEMU照合までで、初代Zeroでの速度は未確定。
 
-[duo](../row-order/duo/) · [tags](../row-order/tags/) · [paths](../row-order/paths/) · [hot](../row-order/hot/) · [a32](../row-order/a32/) · [shorten](../row-order/shorten/) · [regscan](../row-order/regscan/) · [slots](../row-order/slots/) · [relay](../row-order/relay/) · [bundle](../row-order/bundle/) · [nine](../row-order/nine/) · [gap](../row-order/gap/) · [shade](../row-order/shade/)
+[duo](../row-order/duo/) · [tags](../row-order/tags/) · [paths](../row-order/paths/) · [hot](../row-order/hot/) · [a32](../row-order/a32/) · [shorten](../row-order/shorten/) · [regscan](../row-order/regscan/) · [slots](../row-order/slots/) · [relay](../row-order/relay/) · [bundle](../row-order/bundle/) · [nine](../row-order/nine/) · [gap](../row-order/gap/) · [shade](../row-order/shade/) · [varied](../row-order/varied/)
 
 公開行列以外に、理論の上限を確かめるための人工入力も使う。一般のFP32行列積や学習全体、モデルの処理速度への換算は行わない。
 
