@@ -82,7 +82,10 @@ def wanted(cases,phase,part):
 
 def load(path,phase,seed,part,cases):
     pairs=12 if part=="long" else 8
-    expected=wanted(cases,phase,part)
+    return load_schedule(path,phase,seed,cases,wanted(cases,phase,part),pairs)
+
+def load_schedule(path,phase,seed,cases,expected,pairs):
+    """Validate the complete roster and its paired permutation before judging."""
     batches=collections.defaultdict(list)
     jobs={}
     last=None
@@ -144,9 +147,9 @@ def compare(a,b):
         result[clock+"_stable"]=med(pair(ratios[i],ratios[i+1]) for i in keep) if keep else None
     return result
 
-def guard(by):
-    d=compare(by["duplicate"],by["rowsum"])
-    return d["kept"]>=len(by["rowsum"])//4 and all(1/1.05<=d[k]<=1.05 for k in ("wall","wall_stable"))
+def guard(by,anchor="rowsum"):
+    d=compare(by["duplicate"],by[anchor])
+    return d["kept"]>=len(by[anchor])//4 and all(1/1.05<=d[k]<=1.05 for k in ("wall","wall_stable"))
 
 def decision(d,control,required=4):
     if not control or d["kept"]<required:return "held"
@@ -179,7 +182,7 @@ def paired_row(common,a,b,two,guards):
     out["result"]=decisions[0] if decisions[0]==decisions[1] else "held"
     return out
 
-def summarize(cases,two,phase):
+def summarize(cases,two,phase,anchor="rowsum",primary=PRIMARY,baselines=CONTROL):
     summary,paired,best=[],[],[]
     for key in sorted(two[0]):
         name,n=key
@@ -187,20 +190,20 @@ def summarize(cases,two,phase):
         require(by[0].keys()==by[1].keys(),key)
         d=cases[name]["dense"]
         common=dict(case=name,group=d["group"],m=int(d["m"]),k=int(d["k"]),n=n)
-        guards=[guard(r) for r in by]
+        guards=[guard(r,anchor) for r in by]
         for a in by[0]:
             t=dict(common,method=a)
             for j,runs in enumerate(by,1):
                 append(t,j,dict(times(runs[a]),guard=int(guards[j-1])))
             summary.append(t)
-            if a not in PRIMARY and a!="duplicate":continue
+            if a not in primary and a!="duplicate":continue
             refs=sorted(set(by[0])-{a,"duplicate"})
-            if a=="duplicate":refs=["rowsum"]
+            if a=="duplicate":refs=[anchor]
             controls=[]
             for b in refs:
                 p=paired_row(common,a,b,by,guards)
                 paired.append(p)
-                if b in CONTROL:controls.append(p)
+                if b in baselines:controls.append(p)
             if not controls or phase=="setup":continue
             row=dict(common,method=a)
             for j in (1,2):
