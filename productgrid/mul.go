@@ -31,42 +31,46 @@ func (p *Matrix) product(y, x []int64, width int, work []int64, reverse bool) er
 		}
 		step := 1
 		for _, f := range p.axes {
-			block := step * f.Width
-			if p.pairs && f.Width == 2 {
-				w := f.Delta + 1
-				for base := 0; base < n; base += block {
-					a, b := buf[base:base+step], buf[base+step:base+block]
-					for i, u := range a {
-						v := b[i]
-						a[i], b[i] = w*u+v, u+w*v
-					}
-				}
-				step = block
-				continue
-			}
-			for start := 0; start < n; start += block {
-				line := buf[start:][:block]
-				for b := range step {
-					v := line[b]
-					for i := b + step; i < block; i += step {
-						v += line[i]
-					}
-					if f.Delta == 1 {
-						for i := b; i < block; i += step {
-							line[i] += v
-						}
-					} else {
-						for i := b; i < block; i += step {
-							line[i] = v + f.Delta*line[i]
-						}
-					}
-				}
-			}
-			step = block
+			applyAxis(buf, step, f, p.pairs)
+			step *= f.Width
 		}
 		for i, q := range out {
 			y[q.index*width+j] = q.scale * buf[i]
 		}
 	}
 	return nil
+}
+
+func applyAxis(buf []int64, step int, f Axis, pairs bool) {
+	n := len(buf)
+	block := step * f.Width
+	if pairs && f.Width == 2 {
+		w := f.Delta + 1
+		for base := 0; base < n; base += block {
+			a, b := buf[base:base+step], buf[base+step:base+block]
+			for i, u := range a {
+				v := b[i]
+				a[i], b[i] = w*u+v, u+w*v
+			}
+		}
+		return
+	}
+	for start := 0; start < n; start += block {
+		line := buf[start:][:block]
+		for b := range step {
+			v := line[b]
+			for i := b + step; i < block; i += step {
+				v += line[i]
+			}
+			if f.Delta == 1 {
+				for i := b; i < block; i += step {
+					line[i] += v
+				}
+			} else {
+				for i := b; i < block; i += step {
+					line[i] = v + f.Delta*line[i]
+				}
+			}
+		}
+	}
 }
