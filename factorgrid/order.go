@@ -120,11 +120,17 @@ type planner struct {
 }
 
 func newPlanner(d core, l Layout, n int) *planner {
+	w := frontierSpace(d, l, n)
+	w.catalog = newCatalog(n)
+	return w
+}
+
+func frontierSpace(d core, l Layout, n int) *planner {
 	k := len(l.Axes)
 	w := &planner{d: d, l: l, base: make([]uint64, l.Width),
 		old: make([]uint64, n), buf: make([]uint64, n),
 		row: make([]int, n), next: make([]int, n),
-		rs: make([]int, k), cs: make([]int, k), catalog: newCatalog(n)}
+		rs: make([]int, k), cs: make([]int, k)}
 	for j := range w.base {
 		w.base[j] = d.at(0, j)
 	}
@@ -137,16 +143,32 @@ func newPlanner(d core, l Layout, n int) *planner {
 	return w
 }
 
-func (w *planner) state(mask int) int {
+func (w *planner) state(mask int) int { return w.frontier(mask, false) }
+
+// Keep the original digit positions on both sides of a cut.
+// A transposed sweep applies the selected axes in reverse order,
+// so contractions still precede expansions.
+func (w *planner) frontier(mask int, reverse bool) int {
 	n := copy(w.old, w.base)
 	clear(w.row[:n])
-	for i, g := range w.l.Axes {
+	tail := 1
+	for j := range w.l.Axes {
+		i := j
+		if reverse {
+			i = len(w.l.Axes) - 1 - j
+		}
+		g := w.l.Axes[i]
 		if mask&(1<<i) == 0 {
+			if reverse {
+				tail *= g.Cols
+			}
 			continue
 		}
-		// Only earlier digits have been transformed in this pass,
-		// hence cs[i] is still the actual suffix length.
 		step := w.cs[i]
+		if reverse {
+			step = tail
+			tail *= g.Rows
+		}
 		r, c := g.Rows, g.Cols
 		for p := range n / (c * step) {
 			for t := range step {
@@ -155,7 +177,9 @@ func (w *planner) state(mask int) int {
 				for h := range r {
 					a := uint64(0)
 					for j := range c {
-						v := w.d.change(x, h*w.rs[i], j*step, w.old[start+j*step])
+						// The current frontier stride can differ from the
+						// original input stride when moving right to left.
+						v := w.d.change(x, h*w.rs[i], j*w.cs[i], w.old[start+j*step])
 						a = gcd(a, v)
 						if a == 1 {
 							break
