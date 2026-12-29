@@ -1,6 +1,6 @@
 # 行と列で組の大きさが違う行列を、値から復元して掛ける
 
-[数値例](../factorgrid/between_example_test.go) ・ [認識](../factorgrid/layers.go) ・ [計算](../factorgrid/between.go) ・ [正方形の別解](JOHNSON_RADIAL.md) ・ [逐次的な包含変換](JOHNSON_IMPLICIT.md)
+[数値例](../factorgrid/between_example_test.go) ・ [認識](../factorgrid/layers.go) ・ [計算](../factorgrid/between.go) ・ [正方形の別解](JOHNSON_RADIAL.md) ・ [逐次的な包含変換](JOHNSON_IMPLICIT.md) ・ [ラベルが既知で全組がそろわない場合](INTERSECTION_LINEAR.md)
 
 5人の中から二人を選んだ10組に、順に1から10まで値を付ける。各人が自分の入った組を3倍、ほかの組を1倍して合計するといくつか。組を01、02、12、03、13、23、04、14、24、34の順にすると、0番の人が入った組の合計は $1+2+4+7=14$。全組の合計は55だから、答えは $55+2\times14=83$ になる。5人の答えを並べると83、89、95、105、123である。
 
