@@ -1,6 +1,6 @@
 # 距離ごとの係数が分かるとき、全成分を置かずに計算する
 
-[Go](../factorgrid/intersection.go) ・ [実行時の区間生成](../factorgrid/stream.go) ・ [全件照合の記録](../results/factorgrid/implicit.csv) ・ [値から構造を探す場合](JOHNSON_RADIAL.md) ・ [中央の層に使える別の計算](JOHNSON_PAIRS.md)
+[Go](../factorgrid/intersection.go) ・ [異なる大きさの層](JOHNSON_CROSS.md) ・ [実行時の区間生成](../factorgrid/stream.go) ・ [全件照合の記録](../results/factorgrid/implicit.csv) ・ [値から構造を探す場合](JOHNSON_RADIAL.md) ・ [中央の層に使える別の計算](JOHNSON_PAIRS.md)
 
 24点から12点を取る選び方は2,704,156通りある。各組に整数が一つずつあり、二つの組で何点を交換すれば一致するかに応じて相手の値に係数を掛け、全て足す。同じ計算を全組について行う。
 
