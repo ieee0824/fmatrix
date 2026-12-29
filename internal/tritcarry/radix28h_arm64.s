@@ -201,3 +201,16 @@ ss2:
 	BNE st2
 se2:
 	RET
+
+#define ROUTE_ONE ·routeLookupOne
+#define ROUTE_TWO ·routeLookupTwo
+#define ROUTE_START START_LOOKUP
+#define ROUTE_RIGHT1 LOOKUP1
+#define ROUTE_RIGHT2 LOOKUP2
+#define ROUTE_ALL(op) ALL(LOOKUP,op)
+#define ROUTE_BLOCK(op,d,ptr) LOOKUP(op,d,ptr)
+#define ROUTE_COEFF COEFF
+#define ROUTE_STEP $16
+#define ROUTE_LOW(d,v) LO(d,v)
+#define ROUTE_HIGH(d,v) HI(d,v)
+#include "route28_body.h"

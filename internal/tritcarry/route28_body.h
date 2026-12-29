@@ -1,0 +1,97 @@
+// Routes select whole ten-row groups. R11 and R12 keep the original
+// left and output bases. R7, R14, R16 and R17 retain their group IDs
+// across the K loop so each answer is written to its final address.
+// All SIMD arithmetic and loads in the K loop are the contiguous codec's.
+#define RPLAN \
+	ROUTE_START; MOVD order+48(FP),R13; MOVD R1,R11; MOVD R0,R12; LSL $1,R4,R15
+#define RLEFT(idx,ptr) \
+	MOVHU.P 2(R13),idx; MUL R15,idx,ptr; ADD R11,ptr,ptr
+#define RFOUR \
+	RLEFT(R7,R1); RLEFT(R14,R8); RLEFT(R16,R9); RLEFT(R17,R10); \
+	FIRST; ZERO5(V5,V6,V7,V8,V9); ZERO5(V10,V11,V12,V13,V14); ZERO5(V15,V16,V17,V18,V19)
+// Ten int32 rows are 5*8 bytes with one right column and 5*16 with two.
+#define RDEST1(idx) ADD idx<<2,idx,R0; ADD R0<<3,R12,R0
+#define RDEST2(idx) ADD idx<<2,idx,R0; ADD R0<<4,R12,R0
+
+TEXT ROUTE_ONE(SB),NOSPLIT,$0-56
+	RPLAN
+	CMP $40,R3
+	BLO rt1
+rf1:
+	RFOUR
+ri1:
+	ROUTE_RIGHT1
+	ROUTE_ALL(DOT)
+	SUBS ROUTE_STEP,R6
+	BNE ri1
+	ROUTE_COEFF
+	PAIR(V0,V1,V2,V3,V4,V5,V6,V7,V8,V9)
+	RDEST1(R7)
+	ROUTE_LOW(0,V4)
+	RDEST1(R14)
+	ROUTE_HIGH(0,V4)
+	PAIR(V10,V11,V12,V13,V14,V15,V16,V17,V18,V19)
+	RDEST1(R16)
+	ROUTE_LOW(10,V14)
+	RDEST1(R17)
+	ROUTE_HIGH(10,V14)
+	SUB $40,R3
+	CMP $40,R3
+	BHS rf1
+	CBZ R3,re1
+rt1:
+	RLEFT(R7,R1)
+	FIRST
+rs1:
+	ROUTE_RIGHT1
+	ROUTE_BLOCK(DOT,0,R1)
+	SUBS ROUTE_STEP,R6
+	BNE rs1
+	ROUTE_COEFF
+	PAIR(V0,V1,V2,V3,V4,V0,V1,V2,V3,V4)
+	RDEST1(R7)
+	ROUTE_LOW(0,V4)
+	SUBS $10,R3
+	BNE rt1
+re1:
+	RET
+
+TEXT ROUTE_TWO(SB),NOSPLIT,$0-56
+	RPLAN
+	CMP $40,R3
+	BLO rt2
+rf2:
+	RFOUR
+ri2:
+	ROUTE_RIGHT2
+	ROUTE_ALL(MM)
+	SUBS ROUTE_STEP,R6
+	BNE ri2
+	ROUTE_COEFF
+	RDEST2(R7)
+	OUT2(V0,V1,V2,V3,V4)
+	RDEST2(R14)
+	OUT2(V5,V6,V7,V8,V9)
+	RDEST2(R16)
+	OUT2(V10,V11,V12,V13,V14)
+	RDEST2(R17)
+	OUT2(V15,V16,V17,V18,V19)
+	SUB $40,R3
+	CMP $40,R3
+	BHS rf2
+	CBZ R3,re2
+rt2:
+	RLEFT(R7,R1)
+	FIRST
+rs2:
+	ROUTE_RIGHT2
+	ROUTE_BLOCK(MM,0,R1)
+	SUBS ROUTE_STEP,R6
+	BNE rs2
+	ROUTE_COEFF
+	RDEST2(R7)
+	OUT2(V0,V1,V2,V3,V4)
+	SUBS $10,R3
+	BNE rt2
+re2:
+	RET
