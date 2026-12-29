@@ -113,6 +113,8 @@ func TestFiveAllFamilies(t *testing.T) {
 		t.Fatal(len(perm))
 	}
 	t.Log("independent gate library table ready")
+	checkSortedFive(t, &o)
+	var projected, rankTight int
 	classes, total, split := 0, 0, 0
 	var hist, weighted [27]int
 	for j, d := range o.cost {
@@ -140,6 +142,13 @@ func TestFiveAllFamilies(t *testing.T) {
 		for v := x; v != 0; v &= v - 1 {
 			rows = append(rows, o.mask[bits.TrailingZeros32(v)])
 		}
+		f, changed := testCells5(t, &o, rows, int(d))
+		if changed {
+			projected += 120 / same
+		}
+		if f == 0 {
+			rankTight += 120 / same
+		}
 		a := fromMasks(rows, 5)
 		budget := int64(1 << 20)
 		var s Stats
@@ -156,6 +165,7 @@ func TestFiveAllFamilies(t *testing.T) {
 		}
 	}
 	t.Log("families", total, "classes", classes, "split", split, "optimal additions", hist)
+	t.Log("projected to strictly fewer cells", projected, "gap zero", rankTight)
 	if hist != weighted || classes != 612032 || total != 1<<26 {
 		t.Fatal(hist, weighted, classes, total)
 	}

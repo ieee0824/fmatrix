@@ -67,6 +67,17 @@ func TestDominoKernel(t *testing.T) {
 		a := fromMasks(rows, 4)
 		b := a
 		bad, _, d := affected(a)
+		gap := func(ms []int) int {
+			r, _ := squareRank4(ms)
+			val := r + o.cost(ms)
+			for _, x := range ms {
+				val -= max(0, bits.OnesCount(uint(x))-1)
+			}
+			return val
+		}
+		if gap(rows) != gap(bad) {
+			t.Fatal("small deletion gap", rows, bad)
+		}
 		var left int64 = 1 << 25
 		for {
 			next, done := factorOne(b, &left)
@@ -83,6 +94,10 @@ func TestDominoKernel(t *testing.T) {
 				}
 				remaining += weight(sq)
 				break
+			}
+			delta := len(b.edges) - len(next.edges) + 1
+			if cellRank(b)-cellRank(next) != delta {
+				t.Fatal("rank drop", v, delta, b, next)
 			}
 			if next.rows == b.rows || next.rows-a.rows > len(a.edges) {
 				t.Fatal("no progress", v, left)
