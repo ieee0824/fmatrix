@@ -50,7 +50,10 @@ func checkSmall(t *testing.T, a []uint16, d Shape) {
 	}
 }
 
-func checkField(t *testing.T, p *Matrix, d Shape, a []uint16) {
+func checkField(t *testing.T, p interface {
+	WorkLen() int
+	Mul([]uint16, []uint16, int, []uint64) error
+}, d Shape, a []uint16) {
 	t.Helper()
 	for _, n := range []int{1, 3} {
 		x := make([]uint16, d.Cols*n)

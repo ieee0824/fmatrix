@@ -121,15 +121,17 @@ func (s side) profile(lower, upper *tariff) {
 		}
 		r := len(b)
 		star := -1
-		if r != s.other {
+		if upper != nil && r != s.other {
 			star = upper.setup(s.row, s.dim, r)
 		}
 		for j := range s.other {
 			e := s.block(u, j)
-			if r == s.other {
-				upper.fixed(s.row, e, s.dim)
-			} else {
-				upper.add(s.row, e, star, s.dim, r)
+			if upper != nil {
+				if r == s.other {
+					upper.fixed(s.row, e, s.dim)
+				} else {
+					upper.add(s.row, e, star, s.dim, r)
+				}
 			}
 			root := parent.find(j)
 			comp := parts[root]
@@ -140,4 +142,23 @@ func (s side) profile(lower, upper *tariff) {
 			}
 		}
 	}
+}
+
+// ComponentCut minimizes the component lower bound with one cut.
+// It returns a candidate split and a bound on the number of multiplies
+// (each pivot is dense, interpolation zeros are skipped). Compile the
+// split using Compile, then compare Sparse().Multiplies() to this bound
+// to test optimality over every split and pivot choice over the field.
+func ComponentCut(a []uint16, d Shape) (Split, int, error) {
+	g, err := field(a, d)
+	if err != nil {
+		return Split{}, 0, err
+	}
+	low := newTariff(g.nr * g.nc)
+	for _, row := range []bool{true, false} {
+		g.side(row).profile(&low, nil)
+	}
+	mask, lb := low.solve()
+	split, _ := g.certify(mask)
+	return split, max(lb, g.lower(split.Witness)), nil
 }
