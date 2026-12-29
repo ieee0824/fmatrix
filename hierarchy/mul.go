@@ -58,6 +58,9 @@ func (p *Matrix) column(y, x []int64, step int, work []int64, rev int) {
 	for g := range 2 {
 		rows, cols := z.maps(rev, g)
 		f := &z.lines[rev][g]
+		if f.full != nil {
+			f.forward(mid, small, x, cols, b, step)
+		}
 		for q, h := range f.transforms {
 			// Gather one transfer column. Its sparse update reads the
 			// gathered entries rather than gathering each correction.
@@ -101,6 +104,9 @@ func (p *Matrix) column(y, x []int64, step int, work []int64, rev int) {
 				small[j] = x[t*step]
 			}
 			r.children[i].column(mid[i*b:][:b], small, 1, scratch, 1)
+		}
+		if r.full != nil {
+			r.backward(y, small, mid, cols, b, step)
 		}
 		for q, h := range r.transforms {
 			sum := mid[q]

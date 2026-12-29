@@ -54,6 +54,9 @@ func (p *Matrix) refit(a []int64, owned bool) (Matrix, bool) {
 				}
 				line.children[i] = m
 			}
+			if prev.full != nil {
+				line.materialize(z.b)
+			}
 		}
 	}
 	return Matrix{n: p.n, work: p.work, split: z}, true

@@ -31,6 +31,7 @@ type branches struct {
 	lines      [2][2]line
 }
 type line struct {
+	full       []int64 // optional, in place of sparse transforms
 	transforms []transfer
 	children   []Matrix
 }
@@ -46,7 +47,8 @@ type correction struct {
 
 // Stats covers the whole program. Counts refer to one input column.
 // A selected unit per transfer is free. Other nonzero weights, even
-// +/-1, count as multiplies. Levels counts non-leaf depths.
+// +/-1, count as multiplies. Levels counts non-leaf depths. Expanded
+// transfers use all m² multipliers and store no sparse corrections.
 type Stats struct {
 	Order, Levels, Internal, Leaves int
 	Transfers, Corrections          int
@@ -154,6 +156,11 @@ func (p *Matrix) count(s *Stats, depth int) {
 	for side := range 2 {
 		for g := range 2 {
 			l := &z.lines[side][g]
+			if l.full != nil {
+				s.Transfers += z.b
+				s.Multiplies += len(l.full)
+				s.Additions += len(l.full) - z.b*(z.b/2)
+			}
 			for _, h := range l.transforms {
 				s.Transfers++
 				s.Corrections += len(h.corrections)
@@ -192,7 +199,7 @@ func (p *Matrix) storage() uint64 {
 		bytes += space(z.rows[g]) + space(z.cols[g])
 		for side := range 2 {
 			l := &z.lines[side][g]
-			bytes += space(l.children) + space(l.transforms)
+			bytes += space(l.children) + space(l.transforms) + space(l.full)
 			for _, h := range l.transforms {
 				bytes += space(h.v) + space(h.corrections)
 			}
