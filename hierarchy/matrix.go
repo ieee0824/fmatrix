@@ -53,14 +53,46 @@ type Stats struct {
 	Multiplies, Additions           int
 }
 
+// Search selects the way to recover the axes at each eligible node.
+type Search uint8
+
+const (
+	// Auto first tries a small number of 2-by-2 minors. If recovering
+	// or checking that candidate fails, it retries with row votes.
+	Auto Search = iota
+	// Votes compares four reference lines with all their peers.
+	Votes
+	// Minors skips the full vote. Outside the stronger assumptions on
+	// the repeated ratios it may miss a split and retain a dense leaf.
+	Minors
+)
+
+// Options limit the search, never the accuracy of the product.
+type Options struct {
+	Search Search
+	// MaxDepth limits the number of splits along a path. Zero means
+	// unlimited. One keeps every child of the root as a dense leaf.
+	MaxDepth int
+}
+
+var ErrOptions = errors.New("hierarchy: invalid compile options")
+
 // Compile tries to infer the index groups and sparse corrections, then
 // verifies every local identity over the integers before using it.
 // Inputs must be n by n, in row-major order. They are not retained.
 func Compile(a []int64, n int) (*Matrix, error) {
+	return CompileWith(a, n, Options{})
+}
+
+// CompileWith compiles the same product with explicit search options.
+func CompileWith(a []int64, n int, o Options) (*Matrix, error) {
+	if o.Search > Minors || o.MaxDepth < 0 {
+		return nil, ErrOptions
+	}
 	if n <= 0 || len(a)/n != n || len(a)%n != 0 || len(a) > math.MaxInt/64 {
 		return nil, ErrShape
 	}
-	m := build(a, n, false)
+	m := o.build(a, n, false, 0)
 	return &m, nil
 }
 
@@ -71,10 +103,10 @@ func (z *branches) maps(side, g int) (rows, cols []int) {
 	return z.cols[g], z.rows[1-g]
 }
 
-func build(a []int64, n int, owned bool) Matrix {
+func (o Options) build(a []int64, n int, owned bool, depth int) Matrix {
 	b := int(math.Sqrt(float64(n)))
-	if b >= 6 && b%2 == 0 && b*b == n {
-		if z := discover(a, n, b); z != nil {
+	if b >= 6 && b%2 == 0 && b*b == n && (o.MaxDepth == 0 || depth < o.MaxDepth) {
+		if z := o.discover(a, n, b, depth); z != nil {
 			peak := 0
 			for side := range 2 {
 				for g := range 2 {

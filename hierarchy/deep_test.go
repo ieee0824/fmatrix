@@ -86,7 +86,7 @@ func TestHiddenDeep(t *testing.T) {
 		if !distinct(a) || !fullModTwo(a, n) {
 			t.Fatal("distinct or full rank", n)
 		}
-		p, err := Compile(a, n)
+		p, err := CompileWith(a, n, Options{Search: Minors})
 		if err != nil {
 			t.Fatal(err)
 		}

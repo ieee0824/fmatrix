@@ -172,14 +172,8 @@ func (v view) factor(dst *line, b int, rows, cols []int) bool {
 	return true
 }
 
-func discover(a []int64, n, b int) *branches {
-	for _, x := range a {
-		if x <= 0 {
-			return nil
-		}
-	}
-	v := view{a, n, false}
-	z := v.indices(b)
+// validate checks the whole candidate before any child is expanded.
+func (v view) validate(z *branches, b int) *branches {
 	if z == nil {
 		return nil
 	}
@@ -192,11 +186,31 @@ func discover(a []int64, n, b int) *branches {
 		}
 		v = v.transpose()
 	}
+	return z
+}
+
+func (o Options) discover(a []int64, n, b, depth int) *branches {
+	for _, x := range a {
+		if x <= 0 {
+			return nil
+		}
+	}
+	v := view{a, n, false}
+	var z *branches
+	if o.Search != Votes {
+		z = v.validate(v.minorIndices(b), b)
+	}
+	if z == nil && o.Search != Minors {
+		z = v.validate(v.indices(b), b)
+	}
+	if z == nil {
+		return nil
+	}
 	for side := range 2 {
 		for g := range 2 {
 			children := z.lines[side][g].children
 			for i := range children {
-				children[i] = build(children[i].dense, b, true)
+				children[i] = o.build(children[i].dense, b, true, depth+1)
 			}
 		}
 	}
