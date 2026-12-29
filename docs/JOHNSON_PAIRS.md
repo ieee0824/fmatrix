@@ -1,6 +1,6 @@
 # 70組の計算で、2で割れない場所だけを最後に直す
 
-[対象の行列と復元方法](JOHNSON_LAYER.md) ・ [Go の入口](../factorgrid/johnson.go) ・ [二人組](../factorgrid/edges.go) ・ [補集合](../factorgrid/complement.go) ・ [枝刈り](../factorgrid/pruned.go) ・ [和と差](../factorgrid/split_pairs.go)
+[対象の行列と復元方法](JOHNSON_LAYER.md) ・ [Go の入口](../factorgrid/johnson.go) ・ [任意の係数への拡張](JOHNSON_RADIAL.md) ・ [二人組](../factorgrid/edges.go) ・ [補集合](../factorgrid/complement.go) ・ [枝刈り](../factorgrid/pruned.go) ・ [和と差](../factorgrid/split_pairs.go)
 
 8人から4人を選ぶ方法は70通りある。各組に入力値が一つずつある。自分の組の入力はそのまま、一人入れ替えた組は2倍、二人なら4倍、三人なら8倍、残り4人の組なら16倍して足す。70組の全てについてこれを求めたい。
 

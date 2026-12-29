@@ -34,6 +34,7 @@ if err := p.MulTranspose(z, y, width, work); err != nil { return err }
 | [CompileEndpoints](endpoints.go) | 行と列から倍率を外す二つの順で同時最適化し、費用の小さい方を使う |
 | [CompileJohnson](johnson.go) | [同じ個数を選ぶ全ての組](../docs/JOHNSON_LAYER.md)と未知の対応を復元して包含変換を行う。不一致は `ErrJohnson` |
 | [CompileJohnsonMethod](johnson.go) | [二人組と中央の層の計算](../docs/JOHNSON_PAIRS.md)を切り替え、同じ64ビット演算で比較する |
+| [RecognizeRadial](profile.go) | [距離ごとに異なる値を持つ行列](../docs/JOHNSON_RADIAL.md)を復元し、係数を置き換えて再利用する |
 | [CompileParity](parity.go) | [奇偶で向きの決まる部分族](../docs/PARITY_GRID.md)の三つの計画。不一致は `ErrParity` |
 
 固定長整数で通常の認識、係数の構築は $O(mn)$ 時間、入出力とは別に $O(m+n)$ 語。順番の最適化には追加費用がある。軸数 $k$、コピーを除いた核が $p\times q$ のとき、順番まで含めた最悪時間は $O(mn+kpq)$。正方で全軸が二値の場合、通常の積は一列あたり $O(N\log N)$ 算術回である。$N$ は核の次数で、物理的なコピーと尺度に $O(m+n)$ 回が別にかかる。全ての計画は真の行列の構成を渡さずに作れる。
