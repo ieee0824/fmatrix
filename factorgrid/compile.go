@@ -77,7 +77,7 @@ func strip(v view, l Layout) (*Matrix, core) {
 			}
 		}
 		d.in[j] = g
-		p.cols[j] = place{z, signed(g, v.a[j]^v.a[0] < 0)}
+		p.cols[j] = place{z, signed(g, v.a[j*v.cs]^v.a[0] < 0)}
 	}
 	// The last physical instance initializes an input sum. Earlier
 	// instances use the complemented index and add to it in reverse.

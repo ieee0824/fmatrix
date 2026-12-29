@@ -33,10 +33,10 @@ var ErrExtra = errors.New("factorgrid: negative extra capacity")
 // O(m+n+min(max(p,q)+extra,product(max(row_i,col_i)))) scratch words.
 // Time is O(m*n + k*p*q) for every capacity.
 func CompileExtra(a []int64, m, n int, goal Objective, extra int) (*Matrix, error) {
-	return compilePlanned(a, m, n, goal, extra, false)
+	return compilePlanned(a, m, n, goal, extra, orderOnly)
 }
 
-func compilePlanned(a []int64, m, n int, goal Objective, extra int, joint bool) (*Matrix, error) {
+func compilePlanned(a []int64, m, n int, goal Objective, extra int, mode planMode) (*Matrix, error) {
 	if extra < 0 {
 		return nil, ErrExtra
 	}
@@ -50,34 +50,37 @@ func compilePlanned(a []int64, m, n int, goal Objective, extra int, joint bool) 
 	col, row := v.coordinates(), v.transpose().coordinates()
 	l := v.connect(row, col)
 	p, d := strip(v, l)
-	if len(l.Axes) > 1 {
-		bound := 1
-		for _, g := range l.Axes {
-			bound *= max(g.Rows, g.Cols)
-		}
-		end := max(l.Height, l.Width)
-		limit := end + min(extra, bound-end)
-		if joint && movableOrder(l.Axes) {
-			order, path, c := jointOrder(d, l, goal, limit)
-			l = permute(l, order)
-			remap(p.rows, d.row, l.Row)
-			remap(p.cols, d.col, l.Col)
-			p.rebuild(c, d, l, path)
-			return p, nil
-		}
-		order, ok := binaryOrder(d, l)
-		if !ok {
-			order, _ = choose(d, l, goal, limit)
-		}
-		if order != nil {
-			l = permute(l, order)
-			// The physical scales are independent of the order. Only
-			// the word numbers and the choice of representatives move.
-			remap(p.rows, d.row, l.Row)
-			remap(p.cols, d.col, l.Col)
+	if len(l.Axes) <= 1 {
+		p.build(d, l.Axes, true)
+		return p, nil
+	}
+	bound := 1
+	for _, g := range l.Axes {
+		bound *= max(g.Rows, g.Cols)
+	}
+	end := max(l.Height, l.Width)
+	limit := end + min(extra, bound-end)
+	var other *Matrix
+	var e core
+	if mode == bothEnds {
+		other, e = stripColumns(v, l)
+		if sameNormalization(d, e) {
+			other = nil
 		}
 	}
-	p.build(d, l.Axes, true)
+	best := selectRoute(d, l, goal, limit, mode, other != nil)
+	if other != nil {
+		alt := selectRoute(e, l, goal, limit, mode, true)
+		if alt.cost.before(best.cost, goal) {
+			p, d, best = other, e, alt
+		}
+	}
+	if best.order != nil {
+		l = permute(l, best.order)
+		remap(p.rows, d.row, l.Row)
+		remap(p.cols, d.col, l.Col)
+	}
+	p.rebuild(best.c, d, l, best.path)
 	return p, nil
 }
 

@@ -7,7 +7,7 @@ package factorgrid
 // space is linear in the endpoints and the permitted live size.
 // This is not an optimum over individual, state-specific divisors.
 func CompileJoint(a []int64, m, n int, goal Objective, extra int) (*Matrix, error) {
-	return compilePlanned(a, m, n, goal, extra, true)
+	return compilePlanned(a, m, n, goal, extra, jointMoves)
 }
 
 func movableOrder(axes []Axis) bool {
@@ -45,7 +45,7 @@ func (dp jointCosts) extend(from, i, ops int, edge transitions, goal Objective) 
 // Sweep subsets in topological order. With two input digits and
 // more than two output digits, charge the arc on arrival via its
 // transpose. Relax all such arrivals before any departure.
-func jointOrder(d core, l Layout, goal Objective, limit int) ([]int, []int, *crossing) {
+func jointOrder(d core, l Layout, goal Objective, limit int) ([]int, []int, *crossing, price) {
 	k := len(l.Axes)
 	dp := make(jointCosts, 1<<k)
 	for i := range dp {
@@ -119,5 +119,5 @@ func jointOrder(d core, l Layout, goal Objective, limit int) ([]int, []int, *cro
 		order[i], path[i] = j/2, j%2
 		mask ^= 1 << order[i]
 	}
-	return order, path, c
+	return order, path, c, dp[full][0]
 }
