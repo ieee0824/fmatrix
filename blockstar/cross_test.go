@@ -84,3 +84,40 @@ func TestSeparatingDegree(t *testing.T) {
 		}
 	}
 }
+
+func TestConnectedLayers(t *testing.T) {
+	for _, in := range [][2]int{{3, 12}, {4, 60}, {5, 60}, {6, 420}} {
+		d, k := in[0], in[1]
+		a, m := sumcases.JoinedLayers(d, 1)
+		z := m - k
+		g, err := Decompose(a, m, m, 1, 1, Extract{Scale: true})
+		if err != nil || len(g.Blocks) != 2*d*k-1 || len(g.Patterns) != 1 {
+			t.Fatal(in, err)
+		}
+		seen := make([]bool, 2*m)
+		seen[0] = true
+		for change := true; change; {
+			change = false
+			for _, e := range g.Blocks {
+				if seen[e.Row] != seen[m+e.Col] {
+					seen[e.Row], seen[m+e.Col], change = true, true, true
+				}
+			}
+		}
+		for j, v := range seen {
+			if !v {
+				t.Fatal("disconnected", in, j)
+			}
+		}
+		for _, x := range []struct {
+			rule Rule
+			want int
+		}{{Mixed, 2 * k}, {Peel, 2*z + 1}, {PerKind, k + z}, {Degree, -1}} {
+			_, s, err := g.Compile(Options{Rule: x.rule})
+			if err != nil || x.want >= 0 && s.Applications() != x.want || x.rule == Degree && s.Applications() <= 2*k {
+				t.Fatal(in, x, s, err)
+			}
+			t.Log("joined", d, k, x.rule, s.Applications())
+		}
+	}
+}

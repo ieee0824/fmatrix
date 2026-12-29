@@ -41,3 +41,32 @@ func Layers(d, k, tile int) ([]int64, int) {
 	}
 	return a, m
 }
+
+// JoinedLayers uses k=lcm(2,...,d+1). In both halves, the first
+// size-two group drops its incidence with core 0. Join those two
+// cores to one another. The two first size-three groups preserve all
+// lost paths, the degrees of all cores are still d, and the single
+// pattern now has a connected support graph.
+func JoinedLayers(d, tile int) ([]int64, int) {
+	k := 1
+	for j := 2; j <= d+1; j++ {
+		if j > 9 {
+			panic("sumcases: layer dimensions")
+		}
+		x, y := k, j
+		for y != 0 {
+			x, y = y, x%y
+		}
+		k *= j / x
+	}
+	a, m := Layers(d, k, tile)
+	z := m/tile - k
+	for i := range tile {
+		for j := range tile {
+			a[(z*tile+i)*m+j] = a[i*m+j]
+			a[i*m+j] = 0
+			a[(z*tile+i)*m+k*tile+j] = 0
+		}
+	}
+	return a, m
+}
