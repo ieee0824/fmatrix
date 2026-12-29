@@ -162,6 +162,7 @@ func (p *Banded) scale(v []int64) {
 }
 
 // Mul applies to row-major right sides. Work must not overlap x or y.
+// Partial overlap of inputs and outputs is unsupported.
 // When Rows equals Cols, x and y can be identical. All sums, products
 // and binomial differences wrap in the same way as Matrix.Mul.
 func (p *Banded) Mul(y, x []int64, width int, work []int64) error {

@@ -185,7 +185,8 @@ func (p *DegreePlan) InPlaceWorkLen() int {
 }
 
 // Mul multiplies row-major right sides, wrapping modulo 2^64.
-// Work must be disjoint from input and output. For identical x
+// Work must be disjoint from input and output. Partial overlap
+// of input and output is unsupported. For identical x
 // and y, Rows must equal Cols and InPlaceWorkLen applies.
 func (p *DegreePlan) Mul(y, x []int64, width int, work []int64) error {
 	return p.apply(y, x, width, work, false)
@@ -211,13 +212,13 @@ func (p *DegreePlan) apply(y, x []int64, width int, work []int64, tr bool) error
 	if len(work) < p.work {
 		return ErrWork
 	}
-	if len(p.passes) == 0 {
-		clear(y)
-		return nil
-	}
 	same := &x[0] == &y[0]
 	if same && m != n {
 		return ErrShape
+	}
+	if len(p.passes) == 0 {
+		clear(y)
+		return nil
 	}
 	if same && len(work) < p.InPlaceWorkLen() {
 		return ErrWork
