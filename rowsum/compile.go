@@ -36,10 +36,21 @@ type Matrix struct {
 // matrix. It retains no reference to a. See Stats.Optimal for the
 // scope of the optimality certificate.
 func Compile[T Integer](a []T, m, k int, opt Options) (*Matrix, Stats, error) {
+	p, s, c, err := prepareGraph(a, m, k, opt)
+	if err != nil || s.Nonzeros == 0 {
+		return p, s, err
+	}
+	if err := p.pack(c); err != nil {
+		return nil, Stats{}, err
+	}
+	return p, s, nil
+}
+
+func prepareGraph[T Integer](a []T, m, k int, opt Options) (*Matrix, Stats, circuit, error) {
 	var s Stats
 	const maxIndex = uint64(math.MaxUint32)
 	if m <= 0 || k <= 0 || len(a)/m != k || len(a)%m != 0 || uint64(m) > maxIndex/2 || uint64(k) > maxIndex {
-		return nil, s, ErrShape
+		return nil, s, circuit{}, ErrShape
 	}
 	s.Rows, s.Cols = m, k
 	for i := range m {
@@ -56,11 +67,11 @@ func Compile[T Integer](a []T, m, k int, opt Options) (*Matrix, Stats, error) {
 	// Two directed links per incidence. Sums and sources use 32-bit IDs.
 	if uint64(s.Nonzeros) > min(maxIndex/2-1, uint64(math.MaxInt)/2-1) ||
 		m > math.MaxInt-s.Nonzeros {
-		return nil, Stats{}, ErrShape
+		return nil, Stats{}, circuit{}, ErrShape
 	}
 	p := &Matrix{rows: m, cols: k}
 	if s.Nonzeros == 0 {
-		return p, s, nil
+		return p, s, circuit{}, nil
 	}
 	s.DirectAdditions = s.Nonzeros - s.ActiveRows
 	g := relation{rows: m, edges: make([]edge, 0, s.Nonzeros)}
@@ -107,10 +118,7 @@ func Compile[T Integer](a []T, m, k int, opt Options) (*Matrix, Stats, error) {
 	c := builder.solve(g, true)
 	s.Additions = len(c.sums)
 	s.LowerBound = c.lower
-	if err := p.pack(c); err != nil {
-		return nil, Stats{}, err
-	}
-	return p, s, nil
+	return p, s, c, nil
 }
 
 type word interface{ uint8 | uint16 | uint32 }
