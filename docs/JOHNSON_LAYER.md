@@ -1,6 +1,6 @@
 # ある個数を選ぶ行列を、数字の並びだけから見つける
 
-[Go の入口](../factorgrid/johnson.go) ・ [行列の認識](../factorgrid/layer_verify.go) ・ [包含変換](../factorgrid/inclusion.go) ・ [テスト](../factorgrid/johnson_test.go)
+[Go の入口](../factorgrid/johnson.go) ・ [行列の認識](../factorgrid/layer_verify.go) ・ [包含変換](../factorgrid/inclusion.go) ・ [テスト](../factorgrid/johnson_test.go) ・ [補集合と二人組の改良](JOHNSON_PAIRS.md)
 
 同じ120行120列でも、120人から1人を選ぶ120通り、16人から2人の120通り、10人から3人の120通りを表せる。選んだ人が重なるほど小さい係数を使う計算を考える。例えば二人組では、同じ組なら1、一人だけ共通なら2、共通の人がいなければ4とする。行や列によって単位が違い、順序も一致しないとき、数値からどの構造が隠れているかを判定して利用できるだろうか。
 
