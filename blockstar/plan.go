@@ -16,6 +16,12 @@ const (
 	RowsOnly
 	ColsOnly
 	Separate
+	// PerKind picks the cheaper of row and column sharing per pattern.
+	PerKind
+	// Degree chooses the originally larger endpoint of each edge.
+	Degree
+	// Peel repeatedly selects a largest remaining star.
+	Peel
 )
 
 // Options prices the two classes of scalar arithmetic. The default
@@ -65,6 +71,12 @@ func (g Grid) assign(p Options, s *Stats) ([]int, int) {
 	}
 	u, v := len(left), len(right)
 	s.LeftEndpoints, s.RightEndpoints = u, v
+	switch p.Rule {
+	case Degree, PerKind:
+		return g.simple(p, u, v, ends), u + v
+	case Peel:
+		return peel(u, v, ends), u + v
+	}
 	var side []int
 	if p.Rule == Mixed {
 		h, w := uint64(g.Height), uint64(g.Width)
@@ -144,7 +156,7 @@ type Matrix struct {
 // General multiplication by a pattern entry is charged even when the
 // entry happens to be zero or one. Separate uses one job per occurrence.
 func (g Grid) Compile(p Options) (*Matrix, Stats, error) {
-	if p.Rule > Separate {
+	if p.Rule > Peel {
 		return nil, Stats{}, ErrShape
 	}
 	if err := g.check(); err != nil {

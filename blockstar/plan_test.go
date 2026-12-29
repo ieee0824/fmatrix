@@ -89,6 +89,7 @@ func check(t *testing.T, rng *rand.Rand, g Grid, p *Matrix, a []int64) {
 
 func TestCut(t *testing.T) {
 	rng := rand.New(rand.NewPCG(20261229, 90))
+	extra := rand.New(rand.NewPCG(20261229, 93)) // keep the original case stream
 	var cases, mixed int
 	for trial := range 850 {
 		h, w := 1+rng.IntN(6), 1+rng.IntN(6)
@@ -132,7 +133,7 @@ func TestCut(t *testing.T) {
 			}
 			opt := Options{Multiply: uint32(rng.IntN(5)), Add: uint32(rng.IntN(5))}
 			want := minimum(g, opt)
-			for _, kind := range []Rule{Mixed, Separate, RowsOnly, ColsOnly} {
+			for _, kind := range []Rule{Mixed, Separate, RowsOnly, ColsOnly, PerKind, Degree, Peel} {
 				opt.Rule = kind
 				plan, stats, err := g.Compile(opt)
 				if err != nil || stats.Cost < want || kind == Mixed && stats.Cost != want {
@@ -144,7 +145,11 @@ func TestCut(t *testing.T) {
 						mixed++
 					}
 				}
-				check(t, rng, g, plan, a)
+				draws := rng
+				if kind > Separate {
+					draws = extra
+				}
+				check(t, draws, g, plan, a)
 			}
 		}
 	}
