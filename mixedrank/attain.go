@@ -18,6 +18,23 @@ type partList struct {
 type term struct {
 	k, rank, gate int
 	blocks        []int
+	// first > 0 if this gate's neighbors are one node per direction
+	// instead of the actual blocks. In that case blocks holds one
+	// representative block for each consecutive vertex starting at first.
+	first int
+}
+
+func (c term) blockForNode(node int) int {
+	if c.first == 0 {
+		return node - 2
+	}
+	return c.blocks[node-c.first]
+}
+func (c term) memberNode(i int) int {
+	if c.first == 0 {
+		return c.blocks[i] + 2
+	}
+	return c.first + i
 }
 
 func (s side) record(u, t int, parts []component, parent partition) partList {
@@ -31,7 +48,7 @@ func (s side) record(u, t int, parts []component, parent partition) partList {
 				gate = -1
 			}
 			keys[j] = len(p.terms)
-			p.terms = append(p.terms, term{z.k, z.rank, gate, make([]int, 0, -n)})
+			p.terms = append(p.terms, term{k: z.k, rank: z.rank, gate: gate, blocks: make([]int, 0, -n)})
 		}
 	}
 	for j := range parent {
@@ -83,7 +100,7 @@ func (p partList) restrict(hard []implication, out, in [][]int) []implication {
 		// positive-flow candidates. Each set of k is independent.
 		var b basis
 		for _, node := range edges {
-			s.get(node-2, p.t, v)
+			s.get(c.blockForNode(node), p.t, v)
 			if at := b.reduce(v, nil); at >= 0 {
 				b = b.insert(v, nil, at, node)
 			}
@@ -98,10 +115,10 @@ func (p partList) restrict(hard []implication, out, in [][]int) []implication {
 			ban(c.gate)
 			continue
 		}
-		for _, e := range c.blocks {
+		for i, e := range c.blocks {
 			s.get(e, p.t, v)
 			if b.reduce(v, nil) >= 0 {
-				ban(e + 2)
+				ban(c.memberNode(i))
 			}
 		}
 	}
@@ -161,6 +178,10 @@ func (g grid) attain(hard []implication) Equality {
 	for _, row := range []bool{true, false} {
 		g.side(row).inspect(&low, nil, &specs)
 	}
+	return low.equalities(specs, hard, true)
+}
+func (low *tariff) equalities(specs []partList, hard []implication, dense bool) Equality {
+	n := low.blocks
 	mask, lb := low.solve()
 	z := Equality{Lower: lb, Plain: mask}
 	var arcs []implication
@@ -177,7 +198,7 @@ func (g grid) attain(hard []implication) Equality {
 		out[e.u] = append(out[e.u], e.v)
 	}
 	z.Sparse = closeSource(out, n)
-	if z.Sparse == nil {
+	if !dense || z.Sparse == nil {
 		return z
 	}
 

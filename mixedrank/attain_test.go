@@ -55,9 +55,12 @@ func oracleBundle(v [][]int, dim int) (int, int, int) {
 	return r, p, best
 }
 func oracleCosts(a []uint16, d Shape, mask []bool) (r, p, q int) {
+	return oracleApply(a, d, mask, oracleBundle)
+}
+func oracleApply(a []uint16, d Shape, mask []bool, cost func([][]int, int) (int, int, int)) (r, p, q int) {
 	nr, nc := d.Rows/d.Height, d.Cols/d.Width
 	take := func(v [][]int, dim int) {
-		i, j, k := oracleBundle(v, dim)
+		i, j, k := cost(v, dim)
 		r += i
 		p += j
 		q += k
@@ -110,7 +113,7 @@ func TestEquality(t *testing.T) {
 		}
 		if rep%5 == 2 {
 			for j := range a {
-				a[j]++
+				a[j] = 1 + a[j]%(Prime-1)
 			}
 		}
 		split, _, err := Assign(a, d, Options{Mode: Exact})

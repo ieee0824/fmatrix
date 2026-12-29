@@ -76,7 +76,7 @@ func (s side) inspect(lower, upper *tariff, trace *[]partList) {
 		for j := range s.other {
 			e := s.block(u, j)
 			s.get(e, t, v)
-			if normalize(v, key) {
+			if lower != nil && normalize(v, key) {
 				if seen[string(key)] {
 					parallel[j] = true
 				} else {
@@ -116,7 +116,7 @@ func (s side) inspect(lower, upper *tariff, trace *[]partList) {
 			default:
 				comp.k = min(2, comp.rank)
 			}
-			if comp.k != -n {
+			if lower != nil && comp.k != -n {
 				comp.node = lower.setup(s.row, s.dim, comp.k)
 			}
 		}
@@ -136,6 +136,9 @@ func (s side) inspect(lower, upper *tariff, trace *[]partList) {
 				} else {
 					upper.add(s.row, e, star, s.dim, r)
 				}
+			}
+			if lower == nil {
+				continue
 			}
 			root := parent.find(j)
 			comp := parts[root]
