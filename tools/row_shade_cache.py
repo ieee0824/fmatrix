@@ -17,7 +17,7 @@ WORK = 0x0e000000//32
 LIMIT = 0x10000000//32
 
 
-def run(args, *, suite=shade, experiment="shade", methods=METHODS, pairs=PAIRS):
+def run(args, *, suite=shade, experiment="shade", methods=METHODS, pairs=PAIRS, reference="wide-dag"):
     jobs = suite.jobs_for(SimpleNamespace(smoke=False, offline=True, saved=False, check=True))
     predicted = {(r["case"], r["method"]): r for r in read(suite.ROOT/"lines.csv")}
     path = suite.ROOT/"cache/verified.csv"
@@ -27,7 +27,7 @@ def run(args, *, suite=shade, experiment="shade", methods=METHODS, pairs=PAIRS):
         if (case, label) not in predicted:
             return
         forecast = predicted[case, label]
-        # NinePipe and the residual reader use an eight-byte LDRD
+        # The scan and the residual reader use an eight-byte LDRD
         # per term. No writes to the work area follow table creation.
         start = 1+max(i for i, x in enumerate(raw) if WORK+(1 << 31) <= x < LIMIT+(1 << 31))
         loads = array("I", (x-WORK for x in raw[start:] if WORK <= x < LIMIT))
@@ -41,7 +41,7 @@ def run(args, *, suite=shade, experiment="shade", methods=METHODS, pairs=PAIRS):
 
     cache.run(args, experiment=experiment, suite=suite, inputs=jobs, methods=methods, pairs=pairs,
               on_trace=certificate)
-    keys = [(c, name) for name in methods if name != "wide-dag" for c in jobs]
+    keys = [(c, name) for name in methods if name != reference for c in jobs]
     require([(x["case"], x["method"]) for x in actual] == keys, "certificate roster")
     for r, (case, label) in zip(actual, keys, strict=True):
         ref = predicted[case, label]
