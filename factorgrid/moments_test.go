@@ -57,7 +57,7 @@ func TestMoments(t *testing.T) {
 					}
 					for i := range width {
 						if tr {
-							u.reduce(y, x, width, i, scratch, false)
+							u.reduce(&bandStream{data: y, width: width, col: i}, x, width, i, scratch)
 						} else {
 							u.expand(y, x, width, i, slots, scratch)
 						}

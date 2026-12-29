@@ -52,8 +52,8 @@ func (u *moments) expand(y, x []int64, width, col int, slots []int, work []int64
 // This time fill the band from the front, starting at degree d,
 // then transpose the entire band once. The output may already
 // contain the identity contribution.
-func (u *moments) reduce(y, x []int64, width, col int, work []int64, accumulate bool) {
-	n := len(y)
+func (u *moments) reduce(dst *bandStream, x []int64, width, col int, work []int64) {
+	n := u.down.order * width
 	at := 0
 	for j := len(u.single) - 1; j >= 0; j-- {
 		b := u.single[j]
@@ -61,6 +61,5 @@ func (u *moments) reduce(y, x []int64, width, col int, work []int64, accumulate 
 		b.apply(&src, work[at:], false)
 		at += b.values
 	}
-	dst := bandStream{data: y, width: width, col: col, accumulate: accumulate}
-	u.down.apply(&dst, work, true)
+	u.down.apply(dst, work, true)
 }
