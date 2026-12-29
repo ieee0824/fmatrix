@@ -125,3 +125,54 @@ func (v parityTruth) natural() plan {
 			}
 		}}
 }
+
+// Compute the effects of row-first GCDs with a separate min-plus
+// product on the true input column scales, without a recovered plan.
+// If Q=p^e, g[i] = min_j (v_p(scale[j]) + e*distance(i,j)), where
+// distance counts odd-to-even moves. Triangle inequality and zero
+// diagonal make this a fixed point of the same min-plus operator.
+// Thus normalization shifts each directed edge exponent by g[j]-g[i].
+// This check is outside timing.
+func (s paritySpec) tables(v parityTruth) int {
+	p, e := s.base, 1
+	if p == 4 {
+		p, e = 2, 2
+	}
+	n := len(v.cols)
+	g := make([]int, n)
+	for i, c := range v.cols {
+		for a := c.scale; a%p == 0; a /= p {
+			g[i]++
+		}
+	}
+	for t := 1; t < n; t *= 2 {
+		for i := range n {
+			if i&t != 0 {
+				continue
+			}
+			j := i + t
+			cost := (1 - bits.OnesCount(uint(i))%2) * e
+			g[i], g[j] = min(g[i], cost+g[j]), min(g[j], e-cost+g[i])
+		}
+	}
+	total := 0
+	for t := 1; t < n; t *= 2 {
+		mask := uint(0)
+		for i := range n {
+			if i&t != 0 {
+				continue
+			}
+			exponent := (1-bits.OnesCount(uint(i))%2)*e + g[i+t] - g[i]
+			if exponent < 0 || exponent > e {
+				panic("edge outside domain")
+			}
+			mask |= 1 << exponent
+		}
+		u := bits.OnesCount(mask)
+		if u < 2 || u > 3 {
+			panic("unexpected number of oriented tables")
+		}
+		total += u
+	}
+	return total
+}

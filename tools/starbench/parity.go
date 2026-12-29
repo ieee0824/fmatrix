@@ -46,7 +46,7 @@ func flexibleMethods() []recipe {
 }
 func parityStudy(s paritySpec) studyInput {
 	f, v := s.input()
-	p := studyInput{f: f.fixture, query: f.query, metadata: []int{s.k, int(s.base), int(f.limit)},
+	p := studyInput{f: f.fixture, query: f.query, metadata: []int{s.k, int(s.base), int(f.limit), s.tables(v)},
 		oracles: map[string]bool{"natural": true}}
 	p.product = append(factorMethods(), flexibleMethods()...)
 	p.product = append(p.product, recipe{"natural", func(fixture) plan { return v.natural() }})
@@ -63,5 +63,5 @@ func runParity(phase, health string, seed uint64, smoke bool) {
 	for _, s := range parityCases() {
 		cases = append(cases, studyCase{s.name(), s.group(), 1 << s.k, func() studyInput { return parityStudy(s) }})
 	}
-	runStudy(cases, []string{"axes", "base", "input_limit"}, "axis", phase, health, seed, smoke)
+	runStudy(cases, []string{"axes", "base", "input_limit", "tables"}, "axis", phase, health, seed, smoke)
 }
