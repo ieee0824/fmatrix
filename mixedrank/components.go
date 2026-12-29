@@ -55,7 +55,8 @@ func normalize(v []uint16, key []byte) bool {
 
 // profile uses the entire collection twice: once for its uniform
 // upper bound, and once to separate the components for a lower bound.
-func (s side) profile(lower, upper *tariff) {
+func (s side) profile(lower, upper *tariff) { s.inspect(lower, upper, nil) }
+func (s side) inspect(lower, upper *tariff, trace *[]partList) {
 	v, c := make([]uint16, s.dim), make([]uint16, s.dim)
 	parent := make(partition, s.other)
 	parallel := make([]bool, s.other)
@@ -118,6 +119,9 @@ func (s side) profile(lower, upper *tariff) {
 			if comp.k != -n {
 				comp.node = lower.setup(s.row, s.dim, comp.k)
 			}
+		}
+		if trace != nil {
+			*trace = append(*trace, s.record(u, t, parts, parent))
 		}
 		r := len(b)
 		star := -1

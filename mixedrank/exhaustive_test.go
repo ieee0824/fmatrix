@@ -162,3 +162,39 @@ func TestTieOptAllFour(t *testing.T) {
 		t.Fatal(rp, rescued, pq)
 	}
 }
+
+func TestAttainAllFour(t *testing.T) {
+	d := Shape{4, 4, 2, 2}
+	a := make([]uint16, 16)
+	var direct, same, extra int
+	for i := range 1 << 16 {
+		for j := range a {
+			a[j] = uint16(i >> j & 1)
+		}
+		z, err := Attain(a, d)
+		if err != nil || z.Sparse == nil {
+			t.Fatal(i, z, err)
+		}
+		s := bruteSplit(a, d)
+		if (z.Dense != nil) != (s.cost == z.Lower) {
+			t.Fatal(i, z, s)
+		}
+
+		if z.Dense != nil {
+			_, p := scores(a, d, z.Plain)
+			_, p2 := scores(a, d, z.Dense)
+			if p2 != z.Lower {
+				t.Fatal("dense reconstruction", i, z, p2)
+			}
+			if p == z.Lower {
+				direct++
+			} else {
+				extra++
+			}
+			if s.among == z.Lower {
+				same++
+			}
+		}
+	}
+	t.Log("P lower attained on first cut", direct, "recovered", extra, "also at minimum rank", same)
+}

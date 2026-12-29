@@ -95,3 +95,17 @@ func (g *Network) Cut() []int {
 		}
 	}
 }
+
+// Residual visits positive residual arcs after Cut. Each minimum
+// cut is a source set excluding node 1 and closed under these arcs.
+// Parallel arcs are not merged. The caller must not mutate the graph.
+func (g *Network) Residual(visit func(u, v int)) int {
+	for u, adj := range g.edges {
+		for _, e := range adj {
+			if e.left > 0 {
+				visit(u, e.to)
+			}
+		}
+	}
+	return len(g.edges)
+}
