@@ -113,11 +113,19 @@ func (p *SignShift48) Mul4(dst []int32, b []int8, w []uint32) error {
 	if p.nativeShift48(dst, b, w) {
 		return nil
 	}
+	return p.mulShift48Go(dst, b, w, false)
+}
+
+func (p *SignShift48) mulShift48Go(dst []int32, b []int8, w []uint32, chain bool) error {
 	tmp := dst[2*p.m:]
 	var fix uint64
 	for pass := range 3 {
 		var starts [8]int
-		fix, starts = shift48Tables(w, b, pass, fix)
+		if chain && pass < 2 {
+			fix, starts = chain48Tables(w, b, pass, fix)
+		} else {
+			fix, starts = shift48Tables(w, b, pass, fix)
+		}
 		for i := range p.m {
 			var x, sum uint64
 			n := 8
