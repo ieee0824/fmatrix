@@ -279,6 +279,8 @@ def execute(words, build, c, mode, wire, end_table, cost, *, phase=0):
             regs[d], regs[d+1] = v & MASK, v >> 32
             if ins & (1 << 21):
                 regs[x] = ptr
+        elif ins in (0xe15140b4, 0xe15140b6):               # LDRH R4,[R1,#-4 or #-6]
+            regs[4] = access(regs[1]-(ins&15),2)
         elif ins in (0xe0d131b4, 0xe0d130b4):               # LDRH R3,[R1],#20 or #4
             regs[3] = access(regs[1], 2)
             regs[1] += 20 if ins == 0xe0d131b4 else 4
