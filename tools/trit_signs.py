@@ -301,7 +301,9 @@ def execute(words, build, c, mode, wire, end_table, cost, *, phase=0):
             else:
                 require(not ins & 16, "unexpected shift register")
                 shift, typ = (ins >> 7) & 31, (ins >> 5) & 3
-                v = (regs[y] << shift, regs[y] >> shift, sx(regs[y], 32) >> shift)[typ] & MASK
+                require(typ!=3 or shift!=0,"unexpected RRX")
+                v = (regs[y] << shift, regs[y] >> shift, sx(regs[y], 32) >> shift,
+                     (regs[y]>>shift) | (regs[y]<<(32-shift)))[typ] & MASK
             op, arg = (ins >> 21) & 15, regs[x]
             if ins & (1 << 20):                            # CMP, SUBS, TST
                 require(op in (2, 8, 10), "flag source")
@@ -315,7 +317,7 @@ def execute(words, build, c, mode, wire, end_table, cost, *, phase=0):
                 else:
                     carry, z = arg >= v, arg == v
             if op not in (8, 10):
-                regs[d] = {0: arg & v, 2: arg-v, 3: v-arg, 4: arg+v, 13: v, 14: arg & ~v}[op] & MASK
+                regs[d] = {0: arg & v, 2: arg-v, 3: v-arg, 4: arg+v, 12: arg|v, 13: v, 14: arg & ~v}[op] & MASK
         else:
             raise ValueError(("unsupported word", pc-1, hex(ins)))
     require(regs[10] == 0xABC12345 and regs[13] == stack, "register or frame damage")
