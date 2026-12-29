@@ -138,18 +138,26 @@ func PackPeel(a []int8, m, k, start int, extend bool) (*BitCutPlan, error) {
 	if start < 0 || start >= k {
 		return nil, ErrShape
 	}
-	rows, active, err := peelRows(a, m, k)
+	var groups [16]peelTable
+	n, err := peelGroups(a, m, k, start, extend, &groups)
 	if err != nil {
 		return nil, err
 	}
-	var groups [16]peelTable
+	return emitPeel(groups[:n], m, k)
+}
+
+func peelGroups(a []int8, m, k, start int, extend bool, groups *[16]peelTable) (int, error) {
+	rows, active, err := peelRows(a, m, k)
+	if err != nil {
+		return 0, err
+	}
 	for j := range k / 8 {
 		groups[j], active = peelTake(rows, active, k, start, extend)
 		if active == (peelMask{}) {
-			return emitPeel(groups[:j+1], m, k)
+			return j + 1, nil
 		}
 	}
-	return nil, ErrShape
+	return 0, ErrShape
 }
 
 // Reuse the BitCutPlan layout, including the same strip placement, table
