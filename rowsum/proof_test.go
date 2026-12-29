@@ -6,6 +6,14 @@ import (
 	"testing"
 )
 
+// Original solver settings, shared with the independent oracles.
+func solve(a relation, budget *int64, s *Stats) circuit {
+	p := planner{Options{WedgeBudget: *budget}, s}
+	c := p.solve(a, true)
+	*budget = p.left.WedgeBudget
+	return c
+}
+
 // Enumerate every family of gates on four inputs. Feasibility means
 // each member is made of two available disjoint proper subsets. Check
 // all supersets of the targets, without reductions or order constraints.

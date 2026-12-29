@@ -100,11 +100,11 @@ func Compile[T Integer](a []T, m, k int, opt Options) (*Matrix, Stats, error) {
 		p.values = slices.Clone(p.values)
 	}
 	s.Atoms = g.cols
-	budget := opt.WedgeBudget
-	if budget == 0 {
-		budget = 16 * int64(s.Nonzeros)
+	if opt.WedgeBudget == 0 {
+		opt.WedgeBudget = 16 * int64(s.Nonzeros)
 	}
-	c := solve(g, &budget, &s)
+	builder := planner{opt, &s}
+	c := builder.solve(g, true)
 	s.Additions = len(c.sums)
 	s.LowerBound = c.lower
 	if err := p.pack(c); err != nil {

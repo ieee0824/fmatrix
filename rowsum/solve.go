@@ -1,10 +1,25 @@
 package rowsum
 
-// Options controls structural preprocessing, never the mathematical
-// result. Zero budgets allow sixteen incident edge pairs per nonzero in
-// total. A negative budget skips this decomposition. It is safe to skip
-// it: the four candidate sums still run on the full reduced graph.
-type Options struct{ WedgeBudget int64 }
+// Options controls structural preprocessing. WedgeBudget defaults to
+// 16 times the number of nonzero entries. A negative value skips the
+// square-component pass. Positive values opt into additional searches:
+// OverlapBudget counts unordered wedges in the cheaper orientation,
+// FactorBudget counts work for safe rectangle substitutions, and
+// ConflictBudget limits a small independent-set solver. ExtraBudget counts tested
+// splits for a search over missing intermediate sums. Limits are
+// shared between residuals. They never change the numerical answer.
+type Options struct {
+	WedgeBudget    int64
+	OverlapBudget  int64
+	FactorBudget   int64
+	ConflictBudget int64
+	ExtraBudget    int64
+}
+
+type planner struct {
+	left  Options
+	stats *Stats
+}
 
 // Stats counts formal additions and multiplications per right column.
 // The lower bound is for disjoint, cancellation-free additions of the
@@ -17,6 +32,9 @@ type Stats struct {
 	CoreRows, CoreAtoms, CoreEdges                      int
 	Wedges                                              int64
 	Parts, JoinAdds                                     int
+	OverlapWedges, FactorWork, ConflictWork, ExtraWork  int64
+	OverlapCores, LaminarCores, PairCores               int
+	Factored, FactorComplete, ConflictCores, ExtraCores int
 }
 
 // Optimal certifies a minimum addition count in the stated model.
@@ -52,7 +70,8 @@ func reduced(a relation, c *circuit, s *Stats) (relation, []int, []id, []pending
 	return b, rows, inputs, undo
 }
 
-func solve(a relation, budget *int64, s *Stats) circuit {
+func (builder *planner) solve(a relation, allowSplit bool) circuit {
+	s := builder.stats
 	c := start(a.rows, a.cols)
 	b, rows, atoms, undo := reduced(a, &c, s)
 	if len(b.edges) > 0 {
@@ -64,13 +83,13 @@ func solve(a relation, budget *int64, s *Stats) circuit {
 		}
 		var parts components
 		// All degrees two on one side are already optimal by transposition.
-		if len(b.edges) > 2*max(b.rows, b.cols) {
-			parts = rectangles(b, budget, s)
+		if allowSplit && len(b.edges) > 2*max(b.rows, b.cols) {
+			parts = rectangles(b, &builder.left.WedgeBudget, s)
 		}
 		if parts.count > 1 {
-			split(b, parts, rows, atoms, &c, s)
+			builder.split(b, parts, rows, atoms, &c)
 		} else {
-			c.join(finish(b, s), rows, atoms)
+			c.join(builder.improve(b, finish(b, s)), rows, atoms)
 		}
 	}
 	restore(&c, undo)
@@ -80,7 +99,8 @@ func solve(a relation, budget *int64, s *Stats) circuit {
 // Relabel each component locally, solve it and retain just its sums.
 // Re-run the twin and leaf rules after a split. We do one round of
 // rectangle decomposition to bound the size of the planner's workspace.
-func split(b relation, p components, rows []int, atoms []id, c *circuit, s *Stats) {
+func (builder *planner) split(b relation, p components, rows []int, atoms []id, c *circuit) {
+	s := builder.stats
 	s.Parts += p.count
 	head := make([]int, len(p.parent))
 	next := make([]int, len(p.parent))
@@ -123,8 +143,7 @@ func split(b relation, p components, rows []int, atoms []id, c *circuit, s *Stat
 			d.edges = append(d.edges, edge{r.local, x.local})
 		}
 		d.rows, d.cols = len(subrows), len(subatoms)
-		var zero int64
-		c.join(solve(d, &zero, s), subrows, subatoms)
+		c.join(builder.solve(d, false), subrows, subatoms)
 		used += d.rows
 	}
 	s.JoinAdds += used - b.rows
