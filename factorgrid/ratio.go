@@ -99,6 +99,9 @@ type observation struct {
 // A row that changes two independent nontrivial factors must
 // be preceded by both corresponding one-part changes.
 func (v view) order() []observation {
+	if v.cols < bits.Len(uint(v.rows)) {
+		return v.tallOrder()
+	}
 	out := make([]observation, 0, v.rows-1)
 	for i := 1; i < v.rows; i++ {
 		lo := v.ratio(i, 0)
