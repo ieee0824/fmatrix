@@ -34,7 +34,7 @@ func planMoments(k, r, d int) (moments, bool) {
 }
 
 // Slot indices refer to length-m blocks of a vertical stack of
-// matrices. The first moment T_0 is constant across the rows.
+// matrices. nil selects consecutive slots. T_0 is constant.
 func (u *moments) expand(y, x []int64, width, col int, slots []int, work []int64) {
 	src := bandStream{data: x, width: width, col: col}
 	u.down.apply(&src, work, false)
@@ -42,7 +42,10 @@ func (u *moments) expand(y, x []int64, width, col int, slots []int, work []int64
 	n := len(x)
 	for j, b := range u.single {
 		at -= b.values
-		start := slots[j] * n
+		start := j * n
+		if slots != nil {
+			start = slots[j] * n
+		}
 		dst := bandStream{data: y[start : start+n], width: width, col: col}
 		b.apply(&dst, work[at:], true)
 	}
