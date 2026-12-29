@@ -18,3 +18,13 @@ func (p *SignShift48) nativeShift48(dst []int32, b []int8, w []uint32) bool {
 	signShift48ARM(&dst[0], &p.data[0], &b[0], &w[0], p.m)
 	return true
 }
+
+//go:noescape
+func signShift48PackARM(dst *byte, a *int8, m int) uint32
+
+func nativeShift48Pack(dst []byte, a []int8, m int) (bool, bool) {
+	if uintptr(unsafe.Pointer(&a[0]))&3 != 0 || uintptr(unsafe.Pointer(&dst[0]))&3 != 0 {
+		return false, false
+	}
+	return true, signShift48PackARM(&dst[0], &a[0], m) == 0
+}

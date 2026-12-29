@@ -27,10 +27,28 @@ func rank48(x uint64) uint64 {
 }
 
 func PackSignShift48(a []int8, m, k int) (*SignShift48, error) {
+	return packSignShift48(a, m, k, true)
+}
+
+// PackSignShift48Go uses the same wire format and reader with only
+// the left preparation changed. It also serves as an alignment fallback.
+func PackSignShift48Go(a []int8, m, k int) (*SignShift48, error) {
+	return packSignShift48(a, m, k, false)
+}
+
+func packSignShift48(a []int8, m, k int, native bool) (*SignShift48, error) {
 	if m < 1 || m > 4096 || k != 128 || len(a) != 128*m {
 		return nil, ErrShape
 	}
 	p := &SignShift48{make([]byte, 16*m), m}
+	if native {
+		if used, ok := nativeShift48Pack(p.data, a, m); used {
+			if !ok {
+				return nil, ErrShape
+			}
+			return p, nil
+		}
+	}
 	var flags uint32
 	for i := range m {
 		z := a[i*128:][:128]

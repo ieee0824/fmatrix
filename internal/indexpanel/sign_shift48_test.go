@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 	"slices"
 	"testing"
+	"unsafe"
 )
 
 func TestSignShift48Ranks(t *testing.T) {
@@ -92,14 +93,21 @@ func TestSignShift48Product(t *testing.T) {
 				}
 			}
 			want := reference(a, b, m, 128)
-			dst := make([]int32, 4*m+2)
-			w := make([]uint32, p.WorkLen4()+2)
-			dst[0], dst[len(dst)-1] = -99, -101
-			w[0], w[len(w)-1] = 411, 622
-			e := p.Mul4(dst[1:len(dst)-1], b, w[1:len(w)-1])
-			if e != nil || !slices.Equal(dst[1:len(dst)-1], want) || !slices.Equal(original, p.data) ||
-				dst[0] != -99 || dst[len(dst)-1] != -101 || w[0] != 411 || w[len(w)-1] != 622 {
-				t.Fatal("product", m, mode, e)
+			for _, misalign := range []uintptr{0, 4} {
+				dst := make([]int32, 4*m+2)
+				w := make([]uint32, p.WorkLen4()+3)
+				base := 1
+				if uintptr(unsafe.Pointer(&w[base]))&7 != misalign {
+					base++
+				}
+				limit := base + p.WorkLen4()
+				dst[0], dst[len(dst)-1] = -99, -101
+				w[base-1], w[limit] = 411, 622
+				e := p.Mul4(dst[1:len(dst)-1], b, w[base:limit])
+				if e != nil || !slices.Equal(dst[1:len(dst)-1], want) || !slices.Equal(original, p.data) ||
+					dst[0] != -99 || dst[len(dst)-1] != -101 || w[base-1] != 411 || w[limit] != 622 {
+					t.Fatal("product", m, mode, misalign, e)
+				}
 			}
 		}
 	}
@@ -128,5 +136,27 @@ func TestSignShift48Shape(t *testing.T) {
 	d, b, w := make([]int32, 4), make([]int8, 512), make([]uint32, 1016)
 	if (*SignShift48)(nil).Mul4(d, b, w) != ErrShape || p.Mul4(d[:3], b, w) != ErrShape || p.Mul4(d, b[:511], w) != ErrShape || p.Mul4(d, b, w[:1015]) != ErrShape {
 		t.Fatal("shape validation")
+	}
+}
+
+func TestSignShift48PackAlignment(t *testing.T) {
+	for _, m := range []int{1, 3, 7, 16, 130, 4096} {
+		raw := make([]int8, 128*m+3)
+		for off := range 4 {
+			a := raw[off : off+128*m]
+			for j := range a {
+				a[j] = int8((j*197>>3)&1)*2 - 1
+			}
+			before := slices.Clone(a)
+			p, e := PackSignShift48(a, m, 128)
+			ref, f := PackSignShift48Go(a, m, 128)
+			if e != nil || f != nil || !slices.Equal(a, before) || !slices.Equal(p.data, ref.data) {
+				t.Fatal("packing", m, off, e, f)
+			}
+			a[len(a)-1] = 127
+			if _, e := PackSignShift48(a, m, 128); e != ErrShape {
+				t.Fatal("invalid tail", m, off)
+			}
+		}
 	}
 }
