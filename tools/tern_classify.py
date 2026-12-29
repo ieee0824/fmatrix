@@ -23,7 +23,7 @@ def profile():
     return {case:(ix//2,row) for case,(ix,row) in routing_profile().items() if row["n"]=="1"}
 
 
-def audit(rows,series):
+def audit(rows,series,pairs=PAIRS):
     groups=collect(rows)
     book=profile()
     require(len(book)==len(groups)==132 and {k[0] for k in groups}==set(book),"cases")
@@ -42,7 +42,7 @@ def audit(rows,series):
         r["flags"]=flag(r,ref)
         r["flag"]=any(r["flags"])
     require(all(a<b for a,b in zip(stamps,stamps[1:])),"clock order")
-    require(all(len(g)==2*PAIRS and set(g[0,0])==set(METHODS) for g in groups.values()),"schedule")
+    require(all(len(g)==2*pairs and set(g[0,0])==set(METHODS) for g in groups.values()),"schedule")
     for g in groups.values():
         require(all(len({batch[m]["probe_reps"] for batch in g.values()})==1 for m in METHODS),
                 "control repetitions changed")
