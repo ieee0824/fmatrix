@@ -14,7 +14,7 @@ func complementPlan(l *layer, method JohnsonMethod) *Johnson {
 		}
 		p.f = b.inclusion()
 	}
-	if method == SplitPairs || method == PrunedPairs && l.base != 2 {
+	if method == SplitPairs || method == RedirectPairs || method == PrunedPairs && l.base != 2 {
 		p.relabelPairs(p.rows, q&1 != 0, false)
 		p.relabelPairs(p.cols, false, q&1 != 0)
 		return p
@@ -54,7 +54,7 @@ func (p *Johnson) pairStats(input int) Stats {
 	lo := p.f.size - n
 	s := Stats{CoreRows: p.n, CoreCols: p.n, IndexBytes: p.indexBytes(),
 		Additions: input - p.n + 2*(2*p.r+1)*lo, Multiplies: len(p.rows) + len(p.cols)}
-	if p.method == SplitPairs {
+	if p.method == SplitPairs || p.method == RedirectPairs {
 		c := lo
 		extra := 0
 		if p.r >= 3 {
@@ -140,5 +140,5 @@ func (p *Johnson) pairs(x []int64) {
 }
 
 func (m JohnsonMethod) folded() bool {
-	return m == ComplementPairs || m == PrunedPairs || m == SplitPairs
+	return m == ComplementPairs || m == PrunedPairs || m == SplitPairs || m == RedirectPairs
 }

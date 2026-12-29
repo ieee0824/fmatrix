@@ -15,7 +15,11 @@ func (p *Johnson) splitPairs(work []int64) {
 	ends := buf[:p.r+1]
 	f.boundaries(ends)
 	n := p.n / 2
-	f.splitDown(x, y, ends, n)
+	if p.method == RedirectPairs {
+		f.directDown(x, y, n, ends)
+	} else {
+		f.splitDown(x, y, ends, n)
+	}
 	f.lowDown(y, ends)
 	q := p.r - 1
 	end := f.size
@@ -44,6 +48,10 @@ func (p *Johnson) splitPairs(work []int64) {
 		end = start
 	}
 	f.up(x)
+	if p.method == RedirectPairs {
+		f.directFinish(x, y, n, ends)
+		return
+	}
 	for i := len(ends) - 1; i > 0; i-- {
 		f.splitReverse(x, y, ends[i-1], ends[i], n)
 	}

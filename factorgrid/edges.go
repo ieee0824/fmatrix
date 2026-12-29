@@ -20,6 +20,8 @@ const (
 	PrunedPairs
 	// SplitPairs diagonalizes the lower layers using integer half coefficients.
 	SplitPairs
+	// RedirectPairs uses the SplitPairs arithmetic with redirected reads.
+	RedirectPairs
 )
 
 // ErrLayerMethod means the chosen circuit does not cover this layer.
