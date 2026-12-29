@@ -110,28 +110,12 @@ func (v view) refine(order []observation) coordinates {
 	d := coordinates{code: make([]int, n)}
 	head, link, offset := make([]int, n), make([]int, n), make([]int, n)
 	list := make([]value, 0, n)
+	var sorter buckets
 	for _, row := range order {
 		if m == n {
 			break
 		}
-		list = list[:0]
-		for i := range m {
-			head[i] = -1
-		}
-		for y, cell := range d.code {
-			r := v.ratio(row.row, y)
-			slot := &head[cell]
-			for *slot >= 0 && list[*slot].r.cmp(r) < 0 {
-				slot = &list[*slot].next
-			}
-			if *slot < 0 || list[*slot].r.cmp(r) != 0 {
-				// len(list) never exceeds n, so no pointer can be
-				// invalidated by this append.
-				list = append(list, value{r: r, next: *slot})
-				*slot = len(list) - 1
-			}
-			link[y] = *slot
-		}
+		list = sorter.sets(v, row.row, d.code, head[:m], link, list)
 		if len(list) == m {
 			continue
 		}
