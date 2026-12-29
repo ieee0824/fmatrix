@@ -13,7 +13,8 @@ import tempfile
 
 import probe
 
-NAMES = ("plain", "dictionary", "planned", "extra", "axis", "pair", "overlap")
+NAMES = ("plain", "dictionary", "planned", "extra", "axis", "pair", "overlap",
+         "reweighted", "joint", "joint-extra")
 MASK = 2**64 - 1
 MAGIC = 0x31474641
 
@@ -81,11 +82,24 @@ def capacity():
     return 72, 72, a
 
 
+def mixed():
+    # Three ternary axes. The best mixed plan beats every
+    # order with a uniform direction. See factorgrid.TestMixedOnly.
+    weights = {2: 2, 8: 4, 18: 2, 20: 2, 24: 4}
+    a = []
+    for i in range(27):
+        for j in range(27):
+            d = sum(abs((i//b) % 3 - (j//b) % 3) for b in (1, 3, 9))
+            a.append(weights.get(j, 1) * 4**(6-d))
+    return 27, 27, a
+
+
 def cases():
     # name, (rows, columns, weights), batch, bitset of methods, optional (k,Q)
-    generic, specialized = 15, 112
+    generic, specialized = 15 | (7 << 7), 112
     yield "small", parity(2, 2), 1, 127, (2, 2)
     yield "copies", parity(5, 3, 9, 5), 4, 127, (5, 3)
+    yield "mixed", mixed(), 4, generic, None
     yield "star", star(False), 1, generic, None
     yield "other-center", star(True), 4, generic, None
     yield "capacity", capacity(), 4, generic, None
@@ -115,7 +129,11 @@ def reference(a, m, n, w, x, z):
 
 def check_stats(name, ident, meta, dim, m, n, work, stats):
     mult, add, factors, coeff, index_bytes = stats
-    if ident >= 4:
+    if name == "mixed" and ident in (2, 3, 8, 9):
+        payload = 1107 if ident in (2, 3) else 1035
+        if (8*coeff+index_bytes, mult, add, work) != (payload, 297, 162, 30):
+            raise AssertionError((name, ident, stats, work))
+    if 4 <= ident <= 6:
         k, q = meta
         size = 1 << k
         extra = 0 if q == 2 else k * (size//2)
@@ -123,11 +141,11 @@ def check_stats(name, ident, meta, dim, m, n, work, stats):
         expected = (m+n+extra, dim-size+k*size-saved, k, 1, 0)
         if stats != expected or work != size:
             raise AssertionError((name, ident, expected, stats, work))
-    if name == "capacity" and ident >= 2:
+    if name == "capacity" and ident in (2, 3):
         expected = (2312, 9216, 80) if ident == 2 else (2583, 4626, 89)
         if (mult+add, 8*coeff+index_bytes, work) != expected or factors != 2:
             raise AssertionError((name, ident, stats, work))
-    if name in ("star", "other-center") and ident >= 2:
+    if name in ("star", "other-center") and ident in (2, 3):
         if (coeff, index_bytes, factors) != (96, 36, 4):
             raise AssertionError((name, ident, stats))
 
