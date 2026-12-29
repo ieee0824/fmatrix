@@ -14,9 +14,11 @@ type catalog struct {
 	order, tmp, id, first []int
 }
 
-func newCatalog(n int) catalog {
+func newCatalog(n int) catalog { return catalogWithKeys(n, n) }
+
+func catalogWithKeys(n, words int) catalog {
 	return catalog{
-		keys: make([]uint64, n), order: make([]int, n), tmp: make([]int, n),
+		keys: make([]uint64, words), order: make([]int, n), tmp: make([]int, n),
 		id: make([]int, n), first: make([]int, n),
 	}
 }
@@ -41,12 +43,20 @@ func (d *catalog) classify(v []uint64, b, step int) int {
 				same = false
 			}
 		}
-		d.order[i] = i
 	}
+	return d.group(key, b, same)
+}
+
+// Group fixed-length unsigned keys exactly, without hashing.
+func (d *catalog) group(key []uint64, b int, same bool) int {
+	count := len(key) / b
 	if same {
 		clear(d.id[:count])
 		d.first[0] = 0
 		return 1
+	}
+	for i := range count {
+		d.order[i] = i
 	}
 	src, dst := d.order[:count], d.tmp[:count]
 	for j := range b {
