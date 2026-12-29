@@ -86,26 +86,49 @@ func (p pairing) delta(v view, x, y int) int {
 	return 0
 }
 
+// layerReader keeps the Hamming radii separate from how they were
+// measured. delta(x,y) is distance(x,y)-distance(0,y) when x is
+// an immediate neighbor of zero.
+type layerReader struct {
+	radius []int
+	delta  func(x, y int) int
+}
+
+func (p pairing) identify(v view, b binomial) (rank, dist []int, neighbor int, ok bool) {
+	radius := make([]int, len(p.rr))
+	for i, c := range p.count {
+		h := 0
+		for h <= b.r && b.at(b.k-2*h, b.r-h) != c {
+			h++
+		}
+		if h > b.r {
+			return nil, nil, 0, false
+		}
+		radius[i] = h
+	}
+	s := layerReader{radius, func(x, y int) int { return p.delta(v, x, y) }}
+	return s.identify(b)
+}
+
 // Neighbors of the origin drop one point a and add a point b.
 // The neighbors sharing exactly one endpoint with a fixed exchange
 // split into two cliques. Those exchanges form a spanning tree of
 // the k points. Equality of the clique sizes permits complementation.
-func (p pairing) exchanges(v view, b binomial) (int, []int, []int, bool) {
-	size := b.at(b.k-2, b.r-1)
+func (p layerReader) exchanges(b binomial) (int, []int, []int, bool) {
 	pivot := -1
 	var l, r []int
-	for i, z := range p.count {
-		if z != size {
+	for i, z := range p.radius {
+		if z != 1 {
 			continue
 		}
 		if pivot < 0 {
 			pivot = i
 			continue
 		}
-		if p.delta(v, pivot, i) != 0 {
+		if p.delta(pivot, i) != 0 {
 			continue
 		}
-		if len(l) == 0 || p.delta(v, l[0], i) == 0 {
+		if len(l) == 0 || p.delta(l[0], i) == 0 {
 			l = append(l, i)
 		} else {
 			r = append(r, i)
@@ -120,8 +143,8 @@ func (p pairing) exchanges(v view, b binomial) (int, []int, []int, bool) {
 // Integrate membership differences along the exchange tree.
 // Every vertex gets an integer colex rank. Final verification of
 // the represented matrix is a separate, mandatory step.
-func (p pairing) identify(v view, b binomial) (rank, dist []int, neighbor int, ok bool) {
-	n := len(p.rr)
+func (p layerReader) identify(b binomial) (rank, dist []int, neighbor int, ok bool) {
+	n := len(p.radius)
 	rank, dist = make([]int, n), make([]int, n)
 	if b.r == 1 {
 		for i := 1; i < n; i++ {
@@ -129,7 +152,7 @@ func (p pairing) identify(v view, b binomial) (rank, dist []int, neighbor int, o
 		}
 		return rank, dist, 1, true
 	}
-	pivot, left, right, valid := p.exchanges(v, b)
+	pivot, left, right, valid := p.exchanges(b)
 	if !valid {
 		return nil, nil, 0, false
 	}
@@ -137,12 +160,12 @@ func (p pairing) identify(v view, b binomial) (rank, dist []int, neighbor int, o
 	z := make([]int, b.k)
 	for y := range n {
 		z[0] = 0
-		z[b.r] = -p.delta(v, pivot, y)
+		z[b.r] = -p.delta(pivot, y)
 		for i, x := range left {
-			z[i+1] = z[b.r] + p.delta(v, x, y)
+			z[i+1] = z[b.r] + p.delta(x, y)
 		}
 		for i, x := range right {
-			z[i+b.r+1] = -p.delta(v, x, y)
+			z[i+b.r+1] = -p.delta(x, y)
 		}
 		low := 0
 		for _, u := range z {
@@ -162,7 +185,7 @@ func (p pairing) identify(v view, b binomial) (rank, dist []int, neighbor int, o
 			}
 			id += b.at(i, t)
 		}
-		if t != b.r || used[id] || p.count[y] != b.at(b.k-2*h, b.r-h) {
+		if t != b.r || used[id] || p.radius[y] != h {
 			return nil, nil, 0, false
 		}
 		rank[y], dist[y], used[id] = id, h, true

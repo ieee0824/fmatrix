@@ -133,21 +133,28 @@ func identifyLayer(v view) (*layer, error) {
 		}
 		power[i] = w
 	}
+	return checkLayer(v, p, b, q, rank, h, power)
+}
+
+// Verify the candidate on every physical cell, including copies.
+// Profile values are indexed by distance and need not be powers.
+func checkLayer(v view, p pairing, b binomial, q uint64, rank, h []int, profile []uint64) (*layer, error) {
+	ref := p.cc[0]
 	// Strip the distance factor on one row and column. The gcd
 	// picks the primitive row multiplier vector even with copies.
 	l := &layer{b, q, make([]place, v.rows), make([]place, v.cols)}
 	var g uint64
 	for i, u := range p.row {
-		a, d := v.at(i, ref), power[h[u]]
+		a, d := v.at(i, ref), profile[h[u]]
 		if a%d != 0 {
 			return nil, ErrJohnson
 		}
 		g = gcd(g, a/d)
 	}
-	pivot := v.at(0, ref) / g
+	pivot := v.at(0, ref) / profile[0] / g
 	last := representatives(p.col, len(rank))
 	for j, u := range p.col {
-		a, d := v.at(0, j), power[h[u]]
+		a, d := v.at(0, j), profile[h[u]]
 		if a%d != 0 || a/d%pivot != 0 {
 			return nil, ErrJohnson
 		}
@@ -168,14 +175,14 @@ func identifyLayer(v view) (*layer, error) {
 		if last[u] != i {
 			word = ^word
 		}
-		w := v.at(i, ref) / power[h[u]] / g
+		w := v.at(i, ref) / profile[h[u]] / g
 		l.rows[i] = place{word, signed(w, v.a[i*v.rs] < 0)}
 		for j, y := range l.cols {
 			hi, x := bits.Mul64(w, abs(y.scale))
 			if hi != 0 {
 				return nil, ErrJohnson
 			}
-			hi, x = bits.Mul64(x, power[d[y.index()]])
+			hi, x = bits.Mul64(x, profile[d[y.index()]])
 			if hi != 0 || x != v.at(i, j) {
 				return nil, ErrJohnson
 			}
