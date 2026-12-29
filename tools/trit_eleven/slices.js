@@ -142,7 +142,7 @@ function layers(D,normals,rank=7) {
 // axesOK restricts which coordinate of z may be eliminated, to
 // satisfy the determinant coefficient bound. At rank 7 the bound
 // applies to every projection.
-function certify(D,allLayers,z,limit,stats,rank=7,axesOK=255) {
+function certify(D,allLayers,z,limit,stats,rank=7,axesOK=255,deleted=[0,0,0]) {
     const budget=D.length-44
     const active=[]
     for (const L of allLayers) if (dot(L.normal,z)===0 && (L.axes & axesOK)) {
@@ -213,7 +213,9 @@ function certify(D,allLayers,z,limit,stats,rank=7,axesOK=255) {
         active[pick]=L
         return true
     }
-    const ok=walk(0,0,0,0,0)
+    const initial=weight(deleted[0])+weight(deleted[1])+weight(deleted[2])
+    insist(initial<=budget,"deletions exceed budget")
+    const ok=walk(0,...deleted,initial)
     stats.nodes+=nodes
     return ok
 }

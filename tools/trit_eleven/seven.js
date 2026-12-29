@@ -127,7 +127,8 @@ function domains() {
 // repeated heights. This suffices to bound the number of slopes by three.
 function directions(w) {
     const sum=w.reduce((a,b)=>a+b)
-    const groups=sum===4 ? [[1],[2,4],[3]]
+    const groups=sum===3 ? [[1],[2],[3]]
+                 : sum===4 ? [[1],[2,4],[3]]
                  : sum===5 ? [[1,3],[2,4],[5]]
                  : sum===6 ? [[1,3],[2,4,6],[5]]
                  : [[1,7,10,11],[2,4,8,12],[3,5,6,9]]
@@ -183,4 +184,5 @@ function main() {
     console.log(JSON.stringify(total))
 }
 
-main()
+if (require.main===module) main()
+module.exports = {directions,shortNormals}
