@@ -125,9 +125,7 @@ func TestJointOrder(t *testing.T) {
 	}
 }
 
-// Independent order optimization, even if allowed to choose the
-// cheaper of both uniform directions, misses a 72-byte saving.
-func TestMixedOnly(t *testing.T) {
+func mixedMatrix() []int64 {
 	const n = 27
 	f := [n]int{2: 1, 8: 2, 18: 1, 20: 1, 24: 2}
 	a := make([]int64, n*n)
@@ -140,6 +138,14 @@ func TestMixedOnly(t *testing.T) {
 			a[i*n+j] = 1 << h
 		}
 	}
+	return a
+}
+
+// Fix the row-first normalization. Optimizing order, even if allowed
+// either uniform direction, misses a 72-byte saving on that core.
+func TestMixedOnly(t *testing.T) {
+	const n = 27
+	a := mixedMatrix()
 	v, _ := source(a, n, n)
 	labels, _ := unitSide(n)
 	l := Layout{n, n, []Axis{{3, 3}, {3, 3}, {3, 3}}, labels, labels}
