@@ -18,6 +18,8 @@ const (
 	ComplementPairs
 	// PrunedPairs removes the next-to-top output of one transform.
 	PrunedPairs
+	// SplitPairs diagonalizes the lower layers using integer half coefficients.
+	SplitPairs
 )
 
 // ErrLayerMethod means the chosen circuit does not cover this layer.
