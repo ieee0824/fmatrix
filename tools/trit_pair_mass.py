@@ -1,5 +1,6 @@
 """An exact, stand-alone lower bound for a fiber of ten trit differences."""
 from collections import Counter
+from fractions import Fraction
 from itertools import product
 
 N = 256
@@ -44,8 +45,22 @@ def weighted_sum(counts,number,cap,reverse):
     raise ValueError("insufficient locations")
 
 
+def disk():
+    """Spread each atom over its unit square, then use pi < 22/7."""
+    sites = N**2
+    holes = sites - POINTS
+    sixth = Fraction(1, 6)
+    inverse = Fraction(7, 44)  # strictly smaller than 1 / (2*pi)
+    upper = 3 * ((sites * (sites - 1) + holes) * sixth
+                 - holes**2 * inverse) / POINTS
+    lower = DIFFS * inverse / 43 - sixth
+    require(upper < 36028 and lower > 36130, "disk bound")
+    print("disk upper", upper, "lower", lower)
+
+
 def check():
     transition()
+    disk()
     # Twice the distance from the center, to keep every value integral.
     grid = Counter(i*i+j*j for i,j in product(range(1-N,N,2),repeat=2))
     delta = Counter(i*i+j*j for i,j in product(range(1-N,N),repeat=2))
