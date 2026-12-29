@@ -32,13 +32,13 @@ class LaneTrials(unittest.TestCase):
 
     def test_roster(self):
         source = inventory(suite="lanes", offline=True)
-        trials = ("lanebatch", "laneonce", "lanepair", "lanequad")
+        trials = ("lanebatch", "laneonce", "lanepair", "lanequad", "lanetrio")
         self.assertEqual(LANE_TRIALS, trials)
-        self.assertEqual(LANE_USES, dict(laneonce=1, lanepair=2, lanequad=4))
-        self.assertEqual(NAMES[70:74], trials)
+        self.assertEqual(LANE_USES, dict(laneonce=1, lanepair=2, lanequad=4, lanetrio=3))
+        self.assertEqual(NAMES[70:74]+NAMES[76:77], trials)
         setup = {(q["case"], q["method"]): int(q["insns"])
                  for q in read(ROOT/"arm/counts.csv") if q["phase"] == "setup"}
-        for code, f in enumerate(trials, 71):
+        for code, f in zip((71, 72, 73, 74, 77), trials, strict=True):
             self.assertEqual(method_names(f), method_names("lanes"))
             self.assertEqual(event0(f), "dep")
             self.assertEqual(f in INTEGRATED, f in LANE_USES)

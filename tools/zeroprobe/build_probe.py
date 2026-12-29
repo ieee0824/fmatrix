@@ -23,10 +23,10 @@ NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "st
          "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23",
          "census", "hop", "rotor", "hinge", "corpus128", "pairtrap", "bases", "suffixes",
          "votes", "peel", "grid", "margin", "anchor", "duo", "tags", "paths", "hot", "a32", "octets", "alternating", "opening", "turns", "braid", "arbor", "overlap", "shifts", "bias", "tiles", "quads", "sprout", "ribbon", "thread", "pairs512", "gate", "position", "compact512", "reclaim", "unfold", "emit", "transfer", "trit", "splice", "book", "hold", "gray", "narrow", "bipolar", "onecol", "guardcol", "signbands", "circuit", "passes", "seams", "lanes",
-         "lanebatch", "laneonce", "lanepair", "lanequad", "bytepasses", "reflected")
+         "lanebatch", "laneonce", "lanepair", "lanequad", "bytepasses", "reflected", "lanetrio")
 # For these trials every timed repetition rewinds the arena and prepares
 # a new plan before one multiplication. Keep in sync with guest phase 3.
-LANE_USES = {"laneonce": 1, "lanepair": 2, "lanequad": 4}
+LANE_USES = {"laneonce": 1, "lanepair": 2, "lanequad": 4, "lanetrio": 3}
 LANE_TRIALS = ("lanebatch", *LANE_USES)
 INTEGRATED = ("opening","braid", *LANE_USES)
 RECIPE_FAMILIES = ("arbor","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer")
