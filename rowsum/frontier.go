@@ -22,14 +22,15 @@ type demandWork struct {
 // Process supports in reverse topological order. The frontier has one
 // slot per unprocessed support with a possible parent already processed.
 // Only new requests need slots. Original root counts are fixed and are
-// added as the support leaves the frontier.
+// added as the support leaves the frontier. If outputs alone force
+// sharing, further requests cannot affect any decision or descendant.
 func (d *demandGraph) minimize(p Prices, left *int64, w *demandWork) (counts, *demandTrace, bool) {
 	limit := p.cap()
 	first := d.inputs + 1
 	slot := make([]int, len(d.nodes))
 	var live []int
 	activate := func(x int) {
-		if x < first || slot[x-first] != 0 {
+		if x < first || slot[x-first] != 0 || d.nodes[x-first].copies >= limit {
 			return
 		}
 		live = append(live, x)
@@ -86,11 +87,13 @@ func (d *demandGraph) minimize(p Prices, left *int64, w *demandWork) (counts, *d
 				copy(buf, previous[:4*carried])
 				clear(buf[4*carried:])
 				for _, y := range [2]int{ab.a, ab.b} {
-					if y < first {
+					if y < first || d.nodes[y-first].copies >= limit {
 						continue
 					}
 					at := buf[4*(slot[y-first]-1):]
-					binary.LittleEndian.PutUint32(at, min(limit, binary.LittleEndian.Uint32(at)+n))
+					need := limit - d.nodes[y-first].copies
+					v := binary.LittleEndian.Uint32(at)
+					binary.LittleEndian.PutUint32(at, v+min(n, need-v))
 				}
 				cost := s.cost
 				cost.adds += int(n)

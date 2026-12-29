@@ -140,3 +140,30 @@ func TestDemand4(t *testing.T) {
 		t.Log("incompatible optima", caseRows, best, few)
 	}
 }
+
+func TestRootsSaturateFrontier(t *testing.T) {
+	// Every proper non-singleton subset is already requested thrice.
+	g := fromMasks([]int{7, 3, 3, 3, 5, 5, 5, 6, 6, 6}, 3)
+	r, a, rev, _, _ := adjacent(g, 1<<30)
+	if rev {
+		r = a
+	}
+	left := int64(1 << 16)
+	d, ok := demandSets(r, 3, &left)
+	if !ok {
+		t.Fatal("budget")
+	}
+	for _, p := range []Prices{{1, 0}, {2, 1}, {1, 1}, {1, 2}} {
+		var w demandWork
+		got, path, ok := d.minimize(p, &left, &w)
+		if !ok || tally(d.build(path)) != got {
+			t.Fatal(p, got, w)
+		}
+		if p.Shared <= p.Add && (w.width != 0 || w.peak != 1 || got != (counts{4, 3})) {
+			t.Fatal("saturation", p, got, w)
+		}
+		if p.Shared > p.Add && (w.width == 0 || got != (counts{8, 1})) {
+			t.Fatal("below saturation", p, got, w)
+		}
+	}
+}
