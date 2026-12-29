@@ -12,7 +12,7 @@ from build_probe import INTEGRATED, LANE_TRIALS, event0, inventory, require, NAM
 from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
-SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid","found","mend","panel32","pairvote",
+SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid","found","mend","panel32","pairvote","splitvote",
                   "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","lanebatch","bytepasses","reflected","reflectbatch","trifold","shift48")
 
 FOCUS = {
@@ -195,6 +195,9 @@ FOCUS = {
             "base2/base4 serial2/serial4 issue2/issue4 pad2/pad4 word2/word4 early2/early4"),
     "anchor": ("full/fixed8 dense/fixed8 dense/full fixed8/peel0 dense/peel0 dense/prefix0 "
                "dense/live dense/rot8 dense/direct-or-csr"),
+    "splitvote": ("near/vote73 near/packed near/small near/peel16 near/word4 "
+                  "near/word8 near/word-rot near/direct-or-csr near/window window/learn "
+                  "near/learn copynear/near vote73/packed packed/small small/peel16"),
     "pairvote": ("vote73/packed vote73/small vote73/peel16 vote73/vote1 vote73/vote7 "
                  "vote73/word4 vote73/word8 vote73/word-rot vote73/direct-or-csr retry/vote73 "
                  "retry/packed copyvote/vote73 vote7/vote1 packed/small small/peel16"),
