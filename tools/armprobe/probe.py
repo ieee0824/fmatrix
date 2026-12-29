@@ -90,7 +90,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     tagged = experiment == "tags" or paths_case
     duo = experiment == "duo" or tagged
     anchor = experiment == "anchor" or duo
-    mend = experiment == "mend"
+    panel32 = experiment == "panel32"
+    mend = experiment == "mend" or panel32
     found = experiment == "found" or mend
     grid = experiment == "grid" or found or anchor
     peel = experiment == "peel" or grid
@@ -254,7 +255,7 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",hopprobe"
     if rotor:
         tags += ",rotorprobe"
-    if octets:
+    if octets or panel32:
         tags += ",octetprobe"
     if alternating:
         tags += ",alternatingprobe"
@@ -354,6 +355,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",foundprobe"
     if mend:
         tags += ",mendprobe"
+    if panel32:
+        tags += ",panel32probe"
     if anchor:
         tags += ",anchorprobe"
     if duo:
@@ -511,7 +514,7 @@ def build(columns=False, *, index=False, groups=False, compact=False, match=Fals
     if "," in str(out):
         raise ValueError("QEMU options require a working path without commas")
     print(f"armprobe files in {out}", file=sys.stderr)
-    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "boundary", "mirror", "shelf", "overlay", "pascal", "translate", "priced", "fence", "partial", "routes", "paint", "layout", "fast", "strips", "twins", "trios", "census", "hop", "rotor", "octets", "alternating", "opening", "turns", "braid", "arbor", "overlap", "shifts", "circuit", "bias", "tiles", "quads", "sprout", "ribbon", "thread", "unfold", "pairs512", "reclaim", "emit", "transfer", "trit", "splice", "book", "gray", "narrow", "bipolar", "onecol", "guardcol", "signbands", "passes", "seams", "lanes", "bytepasses", "reflected", "trifold", "shift48", "compact512", "position", "gate", "hinge", "bases", "corpus128", "widekeys", "pairtrap", "suffixes", "votes", "peel", "grid", "found", "mend", "anchor", "duo", "tags", "paths", "hot", "a32", "frontier", "parents", "warm", "buckets", "rows23", "radii", "streams23", "switch23", "switch23into", "stage23"))
+    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "boundary", "mirror", "shelf", "overlay", "pascal", "translate", "priced", "fence", "partial", "routes", "paint", "layout", "fast", "strips", "twins", "trios", "census", "hop", "rotor", "octets", "alternating", "opening", "turns", "braid", "arbor", "overlap", "shifts", "circuit", "bias", "tiles", "quads", "sprout", "ribbon", "thread", "unfold", "pairs512", "reclaim", "emit", "transfer", "trit", "splice", "book", "gray", "narrow", "bipolar", "onecol", "guardcol", "signbands", "passes", "seams", "lanes", "bytepasses", "reflected", "trifold", "shift48", "compact512", "position", "gate", "hinge", "bases", "corpus128", "widekeys", "pairtrap", "suffixes", "votes", "peel", "grid", "found", "mend", "panel32", "anchor", "duo", "tags", "paths", "hot", "a32", "frontier", "parents", "warm", "buckets", "rows23", "radii", "streams23", "switch23", "switch23into", "stage23"))
     return out, compile_guest(out, columns, index=index, groups=groups, compact=compact, match=match,
                               quota=quota, locality=locality, policy=policy, order=order, nested=nested, ten=ten,
                               adjacent=adjacent, circle=circle, circle_ten=circle_ten, four=four, bands=bands,
