@@ -306,8 +306,11 @@ def execute(words, build, c, mode, wire, end_table, cost, *, phase=0):
             if ins & (1 << 20):                            # CMP, SUBS, TST
                 require(op in (2, 8, 10), "flag source")
                 if op == 8:
-                    # Unrotated immediate TST preserves the previous carry.
-                    require(ins & (1 << 25) and rot == 0, "TST immediate")
+                    # A rotated immediate sets C from bit 31. The unrotated
+                    # TST preserves the previous carry.
+                    require(ins & (1 << 25), "TST immediate")
+                    if rot:
+                        carry = bool(v & (1<<31))
                     z = (arg & v) == 0
                 else:
                     carry, z = arg >= v, arg == v
