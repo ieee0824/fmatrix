@@ -27,7 +27,8 @@ func check(t *testing.T, a []int64, p *Matrix, width int, allocs bool) {
 	x, y := make([]int64, p.n*width), make([]int64, p.n*width)
 	work := make([]int64, p.WorkLen())
 	for i := range x {
-		x[i] = int64((17*i*i+12*i+5)%123 - 61)
+		k := int64(i)
+		x[i] = (17*k*k+12*k+5)%123 - 61
 		if width > 1 && i%width == 0 {
 			x[i] *= 0x6d2b79f5f49cb57a
 		}

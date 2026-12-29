@@ -3,7 +3,28 @@ package sumcases
 // HiddenHierarchy returns a matrix of order d^4. Each internal node
 // shuffles its two axes independently. The caller receives only a flat,
 // row-major integer array. Test sizes use disjoint ranges of odd primes.
-func HiddenHierarchy(d int) []int64 {
+func HiddenHierarchy(d int) []int64 { return hierarchyData(d, false, false) }
+
+// SignedHierarchy has the same permutations and exact magnitudes as
+// HiddenHierarchy. Signs can vary by leaf entry, transfer column and
+// corrected position. They do not consume any permutation draws.
+func SignedHierarchy(d int) []int64 { return hierarchyData(d, true, false) }
+
+// SignedBranch returns the first 64-by-64 child of SignedHierarchy(8).
+func SignedBranch() []int64 { return hierarchyData(8, true, true) }
+
+func signedFixtureValue(tag, index int, value int64) int64 {
+	z := uint32(0x9e3779b9) + uint32(3*index+tag+1)
+	z = (z ^ (z >> 16)) * 0x7feb352d
+	z = (z ^ (z >> 15)) * 0x846ca68b
+	z ^= z >> 16
+	if z>>31 != 0 {
+		return -value
+	}
+	return value
+}
+
+func hierarchyData(d int, signed, branch bool) []int64 {
 	if d != 6 && d != 8 {
 		panic("sumcases: hierarchy order")
 	}
@@ -49,10 +70,14 @@ func HiddenHierarchy(d int) []int64 {
 			x := make([]int64, m*m)
 			for i := range m {
 				for j := range m {
-					x[i*m+j] = v[w[j]]
+					tag, value := 0, v[w[j]]
 					if pi[i] == j {
-						x[i*m+j] = e[w[j]]
+						tag, value = 1, e[w[j]]
 					}
+					if signed {
+						value = signedFixtureValue(tag, (c+1)*8192+t*m+j, value)
+					}
+					x[i*m+j] = value
 				}
 			}
 			transfers[t] = x
@@ -76,12 +101,19 @@ func HiddenHierarchy(d int) []int64 {
 	branches := make([][]int64, 2*b)
 	for c := range branches {
 		branches[c] = compose(d, c, func(t, p, q int) int64 {
-			v := primes[k+(((c*2*d+t)*d+p)*d+q)]
+			index := ((c*2*d+t)*d+p)*d + q
+			v := primes[k+index]
+			if signed {
+				v = signedFixtureValue(2, index, v)
+			}
 			if p != q {
 				return 2 * v
 			}
 			return v
 		})
+		if branch {
+			return branches[0]
+		}
 	}
 	return compose(b, -1, func(t, p, q int) int64 { return branches[t][p*b+q] })
 }
