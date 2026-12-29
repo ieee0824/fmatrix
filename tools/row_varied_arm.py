@@ -54,6 +54,33 @@ def inputs(args):
         yield case, peel.sf.raw_words(case, frame)
 
 
+def prepare(r, words, frozen, prior, assignments):
+    c, m = r["case"], int(r["m"])
+    plan, short = peel.prepare(r, "prefix16", words, frozen)
+    tasks = {"word-rot": scan.fixed(r, "word-rot"), "track": dict(short, method="track")}
+    base = short["left_B"]
+    size = base+(m*short["groups"]-base)%4
+    tasks["word"] = dict(short, method="word", left_B=size)
+    tasks["wide"] = dict(short, method="wide", left_B=size+(2*m if short["groups"] == 10 else 0))
+    for t in tasks.values():
+        t.update(positive=0, negative=0)
+    if words is not None:
+        tables = relay.classify(words, plan)
+    for mode in ("keep", "profit"):
+        a = (prior[c, mode] if words is None else relay.assign(c, words, *tables, mode))
+        assignments.append(a)
+        tasks[mode] = relay.work(r, plan, a)
+    return plan, tasks, a
+
+
+def emit(args, root, jobs, plans, assignments, spans):
+    if not args.smoke:
+        for file, rows in (("cases", (r for _, r, _ in jobs.values())), ("plans", plans), ("assign", assignments),
+                           ("spans", spans), ("arm/work", (p for _, _, w in jobs.values() for p in w.values()))):
+            output(root/(file+".csv"), rows, args.check)
+    return jobs
+
+
 def jobs_for(args):
     frozen, prior = {}, {}
     if args.offline or args.saved:
@@ -64,21 +91,8 @@ def jobs_for(args):
     for r, words in inputs(args):
         c, m = r["case"], int(r["m"])
         require(r["band"] == band(c), "group "+c)
-        plan, short = peel.prepare(r, "prefix16", words, frozen)
+        plan, tasks, a = prepare(r, words, frozen, prior, assignments)
         plans.append(plan)
-        tasks = {"word-rot": scan.fixed(r, "word-rot"), "track": dict(short, method="track")}
-        base = short["left_B"]
-        size = base+(m*short["groups"]-base)%4
-        tasks["word"] = dict(short, method="word", left_B=size)
-        tasks["wide"] = dict(short, method="wide", left_B=size+(2*m if short["groups"] == 10 else 0))
-        for t in tasks.values():
-            t.update(positive=0, negative=0)
-        if words is not None:
-            tables = relay.classify(words, plan)
-        for mode in ("keep", "profit"):
-            a = (prior[c, mode] if words is None else relay.assign(c, words, *tables, mode))
-            assignments.append(a)
-            tasks[mode] = relay.work(r, plan, a)
         profit = tasks["profit"]
         if c in IMAGES:
             tile = screened[IMAGES[c], int(c.split("-")[2])]
@@ -93,11 +107,7 @@ def jobs_for(args):
         print(c, profit["groups"], "tables", flush=True)
     expected = SMOKE if args.smoke else set(corpus.ROSTER) | set(IMAGES)
     require(set(jobs) == expected and len(plans) == len(expected), "public roster")
-    if not args.smoke:
-        for file, rows in (("cases", (r for _, r, _ in jobs.values())), ("plans", plans), ("assign", assignments),
-                           ("spans", spans), ("arm/work", (p for _, _, w in jobs.values() for p in w.values()))):
-            output(ROOT/(file+".csv"), rows, args.check)
-    return jobs
+    return emit(args, ROOT, jobs, plans, assignments, spans)
 
 
 if __name__ == "__main__":
