@@ -76,12 +76,16 @@ func PackPanel32(a []int8, m, k, start int, fold bool) (*MendWalshPlan, error) {
 	if err != nil {
 		return nil, err
 	}
+	return panelFit(groups[:n], m, k, start, fold)
+}
+
+func panelFit(groups []peelTable, m, k, start int, fold bool) (*MendWalshPlan, error) {
 	var parts [2]mendPart
-	if n != 2 || !parts[0].discoverPanel(groups[0].terms, k, start, fold) ||
+	if len(groups) != 2 || !parts[0].discoverPanel(groups[0].terms, k, start, fold) ||
 		!parts[1].discoverPanel(groups[1].terms, k, start, fold) {
-		return panelFallback(groups[:n], m, k)
+		return panelFallback(groups, m, k)
 	}
-	return panelEmit(groups[:2], m, k, &parts), nil
+	return panelEmit(groups, m, k, &parts), nil
 }
 
 func panelFallback(groups []peelTable, m, k int) (*MendWalshPlan, error) {

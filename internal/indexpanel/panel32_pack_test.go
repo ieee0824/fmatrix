@@ -91,6 +91,7 @@ func TestPanel32Full(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+				checkPrefixPlans(t, a, m, k, start, want)
 				if structured && !want.Transformed() {
 					t.Fatal("missed structured case", k, start)
 				}
