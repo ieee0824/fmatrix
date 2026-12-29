@@ -32,6 +32,18 @@ func (p *Matrix) product(y, x []int64, width int, work []int64, reverse bool) er
 		step := 1
 		for _, f := range p.axes {
 			block := step * f.Width
+			if p.pairs && f.Width == 2 {
+				w := f.Delta + 1
+				for base := 0; base < n; base += block {
+					a, b := buf[base:base+step], buf[base+step:base+block]
+					for i, u := range a {
+						v := b[i]
+						a[i], b[i] = w*u+v, u+w*v
+					}
+				}
+				step = block
+				continue
+			}
 			for start := 0; start < n; start += block {
 				line := buf[start:][:block]
 				for b := range step {

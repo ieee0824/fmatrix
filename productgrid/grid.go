@@ -31,6 +31,7 @@ type slot struct {
 
 // Matrix owns its program and can be shared by independent callers.
 type Matrix struct {
+	pairs      bool
 	axes       []Axis
 	rows, cols []slot
 }
@@ -170,6 +171,15 @@ func (p *Matrix) certify(a []int64) bool {
 	return true
 }
 
+// DirectPairs returns a plan sharing the same immutable storage.
+// It evaluates each two-symbol axis directly, replacing three additions
+// per pair with two. For Delta==1 it also introduces two multiplies.
+func (p *Matrix) DirectPairs() *Matrix {
+	q := *p
+	q.pairs = true
+	return &q
+}
+
 // Axes returns a copy of the factors in the recovered order.
 func (p *Matrix) Axes() []Axis { return slices.Clone(p.axes) }
 
@@ -183,6 +193,11 @@ func (p *Matrix) Stats() Stats {
 	n := len(p.rows)
 	s := Stats{Order: n, Axes: len(p.axes), Multiplies: 2 * n}
 	for _, f := range p.axes {
+		if f.Width == 2 && p.pairs {
+			s.Additions += n
+			s.Multiplies += n
+			continue
+		}
 		s.Additions += 2*n - n/f.Width
 		if f.Delta != 1 {
 			s.Multiplies += n
