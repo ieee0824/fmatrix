@@ -43,7 +43,7 @@ func TestPairPrograms(t *testing.T) {
 	for _, c := range []struct {
 		k, r int
 		q    int64
-	}{{7, 3, 2}, {6, 3, 3}} {
+	}{{7, 3, 2}, {7, 3, 3}} {
 		a, x, y := plantedLayer(rng, c.k, c.r, c.q, 0, 0)
 		if _, err := CompileJohnsonMethod(a, len(x), len(y), ComplementPairs); err != ErrLayerMethod {
 			t.Fatal(c, err)

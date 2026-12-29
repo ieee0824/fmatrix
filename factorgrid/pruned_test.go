@@ -11,7 +11,7 @@ func TestPrunedPrograms(t *testing.T) {
 	for _, c := range []struct {
 		k, r int
 		q    int64
-	}{{4, 2, 2}, {7, 3, 2}, {6, 3, 3}, {8, 4, 2}} {
+	}{{4, 2, 2}, {7, 3, 2}, {7, 3, 3}, {8, 4, 2}} {
 		a, x, y := plantedLayer(rng, c.k, c.r, c.q, 0, 0)
 		p, err := CompileJohnsonMethod(a, len(x), len(y), PrunedPairs)
 		if c.k != 8 {

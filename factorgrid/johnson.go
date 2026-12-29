@@ -6,6 +6,7 @@ import "unsafe"
 // matrix. Its input and output may have different orders, scales,
 // signs and numbers of copies. It owns all of its storage.
 type Johnson struct {
+	repair     bool
 	method     JohnsonMethod
 	rows, cols []place
 	k, r, n    int
@@ -24,8 +25,8 @@ func CompileJohnson(a []int64, m, n int) (*Johnson, error) {
 
 // CompileJohnsonMethod applies method after recognition. The edge methods
 // require base two and weight two. ThreeAnchors requires at least five points.
-// ComplementPairs applies to base two with k=2r. PrunedPairs also needs r>=3.
-// SplitPairs requires base two and k=2r with r>=2.
+// ComplementPairs requires k=2r. PrunedPairs also needs r>=3.
+// SplitPairs requires k=2r with r>=2.
 func CompileJohnsonMethod(a []int64, m, n int, method JohnsonMethod) (*Johnson, error) {
 	v, err := source(a, m, n)
 	if err != nil {
@@ -34,6 +35,14 @@ func CompileJohnsonMethod(a []int64, m, n int, method JohnsonMethod) (*Johnson, 
 	l, err := identifyLayer(v)
 	if err != nil {
 		return nil, err
+	}
+	if method.folded() && l.base != 2 {
+		w := make([]int64, l.r+1)
+		w[0] = 1
+		for i := 1; i <= l.r; i++ {
+			w[i] = w[i-1] * int64(l.base)
+		}
+		return profilePairs(l, w, method)
 	}
 	switch method {
 	case SubsetSums:
@@ -114,6 +123,9 @@ func (p *Johnson) indexBytes() int {
 	return len(p.f.runs)*int(unsafe.Sizeof(inclusionRun{})) + len(p.f.offset)*int(unsafe.Sizeof(int(0)))
 }
 func (p *Johnson) stats(input int) Stats {
+	if p.method.folded() && len(p.diag) > 0 {
+		return p.weightedStats(input)
+	}
 	if p.method.folded() {
 		return p.pairStats(input)
 	}
@@ -175,6 +187,10 @@ func (p *Johnson) apply(y, x []int64, width int, work []int64, tr bool) error {
 }
 
 func (p *Johnson) transform(x []int64) {
+	if p.method.folded() && len(p.diag) > 0 {
+		p.weightedPairs(x)
+		return
+	}
 	if p.method == SplitPairs {
 		p.splitPairs(x)
 		return

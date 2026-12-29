@@ -14,7 +14,7 @@ func complementPlan(l *layer, method JohnsonMethod) *Johnson {
 		}
 		p.f = b.inclusion()
 	}
-	if method == SplitPairs {
+	if method == SplitPairs || method == PrunedPairs && l.base != 2 {
 		p.relabelPairs(p.rows, q&1 != 0, false)
 		p.relabelPairs(p.cols, false, q&1 != 0)
 		return p

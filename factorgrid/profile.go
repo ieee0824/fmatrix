@@ -52,6 +52,9 @@ func (s *Radial) Compile(method JohnsonMethod) (*Johnson, error) {
 // the recovered labeling and scales. Here zero, repeated and negative
 // entries are all allowed. Results use the same wraparound as Matrix.Mul.
 // Use the recovered orientation, which can differ from another labeling.
+// The three pair methods cover the middle layer. PrunedPairs (r>=3)
+// accepts every profile. SplitPairs (r>=2) requires matching parity
+// of w[i] and w[r-i] for 0<i<r and returns ErrLayerMethod otherwise.
 func (s *Radial) CompileProfile(weights []int64, method JohnsonMethod) (*Johnson, error) {
 	if s == nil || s.l == nil || len(weights) != s.l.r+1 {
 		return nil, ErrShape
@@ -60,7 +63,7 @@ func (s *Radial) CompileProfile(weights []int64, method JohnsonMethod) (*Johnson
 	l.rows = slices.Clone(l.rows)
 	l.cols = slices.Clone(l.cols)
 	if method != SubsetSums {
-		return nil, ErrLayerMethod
+		return profilePairs(&l, weights, method)
 	}
 	diag := slices.Clone(weights)
 	slices.Reverse(diag)
