@@ -202,14 +202,15 @@ def check_words(words, build, c, mode):
     return execute(words, build, c, mode, wire, decode(c, wire, mode), price(c.m, mode))
 
 
-def execute(words, build, c, mode, wire, end_table, cost):
+def execute(words, build, c, mode, wire, end_table, cost, *, phase=0):
     """Word-level checker restricted to the integer instructions in this
     one routine. Count each fetched position, including a false condition.
     Track exact external byte traffic, register shifts and pre-index updates.
     """
-    require(c.m <= 132, "small register check")
-    mem = bytearray([0xbd])*0x8000
-    a, b, dst, table, stack = 0x1000, 0x3000, 0x4000, 0x6000, 0x100
+    require(1 <= c.m <= 4096 and phase in (0, 1), "register check dimensions")
+    mem = bytearray([0xbd])*0x28000
+    a, b, dst, table, stack = 0x1000, 0x11000, 0x12000+4*phase, 0x23000, 0x100
+    require(len(wire) <= b-a and cost["table"] <= len(mem)-table, "mapped size")
     mem[a:a+len(wire)] = wire
     mem[b:b+512] = bytes(v & 255 for row in c.b for v in row)
     pack_into("<6I", mem, stack+4, dst, a, b, table, c.m, mode)
@@ -237,7 +238,7 @@ def execute(words, build, c, mode, wire, end_table, cost):
     z = carry = False
     seen = set()
     while regs[15] != MASK:
-        require(0 <= pc < len(words) and steps < 50000, "branch")
+        require(0 <= pc < len(words) and steps < 50000 + 256*c.m, "branch")
         seen.add(pc)
         ins = words[pc]
         steps += 1
@@ -248,8 +249,9 @@ def execute(words, build, c, mode, wire, end_table, cost):
         x, d, y = (ins >> 16) & 15, (ins >> 12) & 15, ins & 15
         if (ins >> 24) & 15 == 10:                         # B
             pc += 1 + sx(ins, 24)
-        elif (ins >> 24) & 15 == 8 and ins & (1 << 23):    # LDMIA / STMIA
-            ptr = regs[x]
+        elif (ins >> 23) & 31 in (17, 18):                 # LDM/STM, IA or DB
+            delta = 4*(ins & 0xffff).bit_count() if ins & (1 << 24) else 0
+            ptr = regs[x] - delta
             for j in range(16):
                 if ins & (1 << j):
                     if ins & (1 << 20):
@@ -258,7 +260,7 @@ def execute(words, build, c, mode, wire, end_table, cost):
                         access(ptr, value=regs[j])
                     ptr += 4
             if ins & (1 << 21):
-                regs[x] = ptr
+                regs[x] = ptr-delta
         elif ins & 0x0ff00ff0 in (0x06100f10, 0x06100f70):  # SADD16 / SSUB16
             s = -1 if ins & 0x60 else 1
             regs[d] = sum(((sx(regs[x] >> k, 16)+s*sx(regs[y] >> k, 16)) & 65535) << k
@@ -277,9 +279,9 @@ def execute(words, build, c, mode, wire, end_table, cost):
             regs[d], regs[d+1] = v & MASK, v >> 32
             if ins & (1 << 21):
                 regs[x] = ptr
-        elif ins == 0xe0d131b4:                             # LDRH R3,[R1],#20
+        elif ins in (0xe0d131b4, 0xe0d130b4):               # LDRH R3,[R1],#20 or #4
             regs[3] = access(regs[1], 2)
-            regs[1] += 20
+            regs[1] += 20 if ins == 0xe0d131b4 else 4
         elif ins & 0x0e400000 == 0x04000000:               # word LDR / STR
             offset = ins & 4095
             addr = regs[x]+(offset if ins & (1 << 23) else -offset)
