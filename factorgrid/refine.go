@@ -18,21 +18,34 @@ func (d *coordinates) index(size int) {
 	}
 }
 
-// Project onto the marked digits, packing the rest independently.
-func split(code int, widths []int, marked []bool) (int, int) {
-	a, b, u, v := 0, 0, 1, 1
-	for j, n := range widths {
-		t := code % n
-		code /= n
-		if marked[j] {
-			a += u * t
-			u *= n
-		} else {
-			b += v * t
-			v *= n
+// Label every word in a single pass per table. At each step the
+// existing prefix of the table is copied b-1 times with one offset.
+// The number of *new* entries over the entire loop is size-1.
+type projection struct{ picked, other int }
+
+func labels(widths []int, marked []bool, buf []projection) {
+	buf[0] = projection{}
+	n, a, b := 1, 1, 1
+	for j, w := range widths {
+		for x := 1; x < w; x++ {
+			u, v := 0, 0
+			if marked[j] {
+				u = x * a
+			} else {
+				v = x * b
+			}
+			for t := range n {
+				p := buf[t]
+				buf[x*n+t] = projection{p.picked + u, p.other + v}
+			}
 		}
+		if marked[j] {
+			a *= w
+		} else {
+			b *= w
+		}
+		n *= w
 	}
-	return a, b
 }
 
 func keep(widths []int, marked []bool) ([]int, int) {
@@ -85,17 +98,31 @@ func sameSet(a, b int, list []value) bool {
 	return a == b
 }
 
-// Check a digit by resetting it in every context, not just at zero.
-func responsible(widths []int, size int, different func(int, int) bool) []bool {
+// Check every context. Once a digit is certified irrelevant, representatives
+// with that digit zero suffice for all remaining tests. The surviving mass
+// (number of entries, or total list lengths) then drops by a factor >= 2.
+func responsible(widths []int, keys []int, different func(int, int) bool) []bool {
+	for i := range keys {
+		keys[i] = i
+	}
 	used := make([]bool, len(widths))
 	step := 1
 	for j, b := range widths {
-		for x := range size {
+		for _, x := range keys {
 			y := x - (x/step%b)*step
 			if y != x && different(x, y) {
 				used[j] = true
 				break
 			}
+		}
+		if !used[j] {
+			kept := keys[:0]
+			for _, x := range keys {
+				if x/step%b == 0 {
+					kept = append(kept, x)
+				}
+			}
+			keys = kept
 		}
 		step *= b
 	}
@@ -110,6 +137,7 @@ func (v view) refine(order []observation) coordinates {
 	d := coordinates{code: make([]int, n)}
 	head, link, offset := make([]int, n), make([]int, n), make([]int, n)
 	list := make([]value, 0, n)
+	packed := make([]projection, n)
 	var sorter buckets
 	for _, row := range order {
 		if m == n {
@@ -119,12 +147,13 @@ func (v view) refine(order []observation) coordinates {
 		if len(list) == m {
 			continue
 		}
-		active := responsible(d.radix, m, func(x, y int) bool { return !sameSet(head[x], head[y], list) })
+		active := responsible(d.radix, offset[:m], func(x, y int) bool { return !sameSet(head[x], head[y], list) })
 		widths, p := keep(d.radix, active)
+		labels(d.radix, active, packed)
 		widths[0] = len(list) / p
 		next := 0
 		for cell := range m {
-			a, b := split(cell, d.radix, active)
+			a, b := packed[cell].picked, packed[cell].other
 			rank := 0
 			for e := head[cell]; e >= 0; e = list[e].next {
 				list[e].rank = rank
@@ -139,7 +168,7 @@ func (v view) refine(order []observation) coordinates {
 			panic("inconsistent refinement")
 		}
 		for y, w := range d.code {
-			a, b := split(w, d.radix, active)
+			a, b := packed[w].picked, packed[w].other
 			d.code[y] = offset[a] + list[link[y]].rank + widths[0]*b
 		}
 		m = len(list)
@@ -149,14 +178,15 @@ func (v view) refine(order []observation) coordinates {
 	return d
 }
 
-func (d *coordinates) merge(marked []bool) {
+func (d *coordinates) merge(marked []bool, packed []projection) {
+	labels(d.radix, marked, packed)
 	next, p := keep(d.radix, marked)
 	next[0] = len(d.rep) / p
 	if len(next) >= len(d.radix) {
 		panic("failed row must link at least two digits")
 	}
 	for y, w := range d.code {
-		left, right := split(w, d.radix, marked)
+		left, right := packed[w].picked, packed[w].other
 		d.code[y] = left + next[0]*right
 	}
 	d.radix = next
@@ -190,6 +220,8 @@ func (v view) coordinates() coordinates {
 		return d
 	}
 	tests := d.equations(make([]check, 0, len(d.rep)))
+	var scratch []int
+	var p []projection
 	for _, row := range order {
 		i := row.row
 		zero := v.ratio(i, 0)
@@ -197,9 +229,13 @@ func (v view) coordinates() coordinates {
 			if compare(v.ratio(i, z.word), zero, v.ratio(i, z.parent), v.ratio(i, z.single)) == 0 {
 				continue
 			}
-			d.merge(responsible(d.radix, len(d.rep), func(x, y int) bool {
+			if p == nil {
+				p = make([]projection, len(d.rep))
+				scratch = make([]int, len(d.rep))
+			}
+			d.merge(responsible(d.radix, scratch, func(x, y int) bool {
 				return v.ratio(i, d.rep[x]).cmp(v.ratio(i, d.rep[y])) != 0
-			}))
+			}), p)
 			if len(d.radix) == 1 {
 				return d
 			}

@@ -64,7 +64,7 @@ func (d coordinates) pack(index, order []int) []int {
 
 // Analyze accepts a nonempty row-major m by n matrix. The magnitudes
 // must be positive. Signs must factor as a row sign times a column sign.
-// Time O((m+n)^2) word operations, working space O(m+n) words.
+// Time O(m*n) fixed-width word operations, working space O(m+n) words.
 func Analyze(a []int64, m, n int) (Layout, error) {
 	v, err := source(a, m, n)
 	if err != nil {
