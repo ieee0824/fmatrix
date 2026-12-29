@@ -84,7 +84,9 @@ func inclusionPlan(l *layer) *Johnson {
 // GroundSize and Weight describe the recovered subset family.
 func (p *Johnson) GroundSize() int { return p.k }
 func (p *Johnson) Weight() int     { return p.r }
-func (p *Johnson) Base() uint64    { return p.q }
+
+// Base returns the inferred power base, or zero for a profile from Radial.
+func (p *Johnson) Base() uint64 { return p.q }
 func (p *Johnson) WorkLen() int {
 	if p.method.folded() {
 		return 2 * p.f.size
@@ -122,7 +124,9 @@ func (p *Johnson) stats(input int) Stats {
 	}
 	low := p.f.size - p.n
 	mult := len(p.rows) + len(p.cols) + low
-	if p.q != 2 {
+	if p.q == 0 {
+		mult = len(p.rows) + len(p.cols) + p.profileMultiplies()
+	} else if p.q != 2 {
 		mult += p.n
 	}
 	return Stats{CoreRows: p.n, CoreCols: p.n, Multiplies: mult,
