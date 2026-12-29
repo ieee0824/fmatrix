@@ -91,3 +91,4 @@ regscan,turn,word,同じ1バイトの番号を読み、4基点を行ごとに往
 slots,word-dag,word-src,同じ命令と同じメモリ参照のまま、番号・表・加算の待ちをまとめて減らす
 relay,profit,events,外した表の補正を、別の表の空き番号に二行以上の組を入れて減らす
 bundle,bundle,profit,反復対を残す表と、残りを一行ずつ割り当てる枠数を固定費込みで決める
+nine,pipe,wide-dag,10枚用の3語走査に対し1枚を外し、2基点と3語の一括読出しで残り9枚を引く
