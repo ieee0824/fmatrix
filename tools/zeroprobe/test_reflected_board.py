@@ -45,6 +45,37 @@ class Reflected(unittest.TestCase):
         with self.assertRaises(ValueError):
             bands(f, "signbands-independent-257", 257)
 
+
+    def test_batched_preparation(self):
+        from analyze import normalize_setup, setup_audit, setup_copies
+        family = "reflectbatch"
+        self.assertIn(family, SETUP_FAMILIES)
+        self.assertEqual(FOCUS[family], FOCUS["reflected"])
+        self.assertEqual(tuple(method_names(family)), NAMES)
+        self.assertEqual(event0(family), "dep")
+        raw = inventory(suite="reflected", offline=True)
+        batches = inventory(suite=family, offline=True)
+        for source, trial in zip(raw,batches,strict=True):
+            self.assertEqual(trial, dict(source,code=78,family=family))
+            self.assertEqual(bands(family,trial["case"],trial["m"]),
+                             bands("reflected",source["case"],source["m"]))
+            m = trial["m"]
+            copies = setup_copies(family,m)
+            self.assertEqual(copies & (copies-1),0)
+            self.assertTrue(1<=copies<=64 and copies*m>=2048)
+            self.assertTrue(copies==1 or copies*m<4096)
+            self.assertEqual(setup_copies("reflected",m),1)
+            for us in (199,200,201):
+                v = dict(setup_us=us,setup_cycles=700*us,setup_flags=0,mhz=700,short=False,overflow=False)
+                normalize_setup(v,family,m)
+                self.assertEqual((v["setup_us"]*copies,v["setup_cycles"]*copies),(us,700*us))
+                self.assertEqual(setup_audit({0:v})["setup_bad"],int(us<200))
+        for m in (0,31,4097):
+            with self.assertRaises(ValueError):
+                setup_copies(family,m)
+            with self.assertRaises(ValueError):
+                checked_size(m,128,family,0)
+
     def test_trace(self):
         jobs = jobs_for(offline=True)
         counts = read(ROOT/"arm/counts.csv")

@@ -23,22 +23,23 @@ NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "st
          "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23",
          "census", "hop", "rotor", "hinge", "corpus128", "pairtrap", "bases", "suffixes",
          "votes", "peel", "grid", "margin", "anchor", "duo", "tags", "paths", "hot", "a32", "octets", "alternating", "opening", "turns", "braid", "arbor", "overlap", "shifts", "bias", "tiles", "quads", "sprout", "ribbon", "thread", "pairs512", "gate", "position", "compact512", "reclaim", "unfold", "emit", "transfer", "trit", "splice", "book", "hold", "gray", "narrow", "bipolar", "onecol", "guardcol", "signbands", "circuit", "passes", "seams", "lanes",
-         "lanebatch", "laneonce", "lanepair", "lanequad", "bytepasses", "reflected", "lanetrio")
+         "lanebatch", "laneonce", "lanepair", "lanequad", "bytepasses", "reflected", "lanetrio", "reflectbatch")
 # For these trials every timed repetition rewinds the arena and prepares
 # a new plan before one multiplication. Keep in sync with guest phase 3.
 LANE_USES = {"laneonce": 1, "lanepair": 2, "lanequad": 4, "lanetrio": 3}
 LANE_TRIALS = ("lanebatch", *LANE_USES)
+SIGN_SOURCES = {**dict.fromkeys(LANE_TRIALS, "lanes"), "reflectbatch":"reflected"}
 INTEGRATED = ("opening","braid", *LANE_USES)
 RECIPE_FAMILIES = ("arbor","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer")
 SIGNED_HINTS = {"trit":(64,18), "splice":(80,36), "onecol":(0,0), "guardcol":(0,0), "signbands":(0,0), "passes":(0,0), "seams":(0,0), "lanes":(0,0),
-                "bytepasses":(0,0), "reflected":(0,0), **dict.fromkeys(LANE_TRIALS, (0,0))}
+                "bytepasses":(0,0), "reflected":(0,0), **dict.fromkeys(SIGN_SOURCES, (0,0))}
 BOOK_FAMILIES = ("book","hold","gray","narrow","bipolar")
 # The new corpus changes the monitor's input allowlist, never the reader.
 # The host enumerator keeps its own position so later protocol codes stay stable.
 READERS = {"hold":"book"}
 STAGED_FAMILIES = ("emit","transfer",*SIGNED_HINTS,*BOOK_FAMILIES)
 FAMILIES = NAMES[:2] + ("translate/priced/fence/routes", "categorical/cartesian/dual") + tuple(
-    "lanes" if f in LANE_TRIALS else f for f in NAMES[4:])
+    SIGN_SOURCES.get(f,f) for f in NAMES[4:])
 SUITES = {"primary":NAMES[:4], "layout":NAMES[4:6], **{name:(name,) for name in NAMES[6:]}}
 FIXTURES = ROOT / "build/row-groups-inputs"
 OUT = ROOT / "build/zeroprobe"
@@ -66,7 +67,7 @@ def suite_for(family):
 def method_names(family):
     # Check CSV order against the guest's actual dispatch table. A pair of
     # wrappers can agree on all sizes and answers but have different costs.
-    family = "lanes" if family in LANE_TRIALS else READERS.get(family,family)
+    family = SIGN_SOURCES.get(family,READERS.get(family,family))
     src = (ROOT / "internal/method4" / (family+".go")).read_text()
     symbol = "BytePasses" if family == "bytepasses" else family.capitalize()
     pattern = r"var\s+" + symbol + r"Names\s*=\s*\[\.\.\.\]string\{([^}]*)\}"
@@ -92,7 +93,7 @@ def checked_size(m,k,suite,aux=None):
     require(0 < m <= rows and 0 < k <= 128,"guest shape")
     pad = lambda x: (x+31) & ~31
     size = 64+pad(m*k)+pad(k*4)+pad(m*16)
-    if suite == "reflected":
+    if suite in ("reflected", "reflectbatch"):
         require(m>=32, "reflected panel minimum")
     if suite == "bytepasses":
         require(m>=512, "partial sums need 4096 bytes of output space")

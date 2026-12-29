@@ -13,7 +13,7 @@ from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","lanebatch","bytepasses","reflected")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","lanebatch","bytepasses","reflected","reflectbatch")
 
 FOCUS = {
     "reflected": ("mirror16/full16 mirror16/fit16 mirror16/lane4 mirror16/pair16 mirror16/rawpass "
@@ -253,6 +253,7 @@ FOCUS = {
              "arm-paint12/arm-paint16 arm-pick16/arm-pick24"),
 }
 FOCUS["hold"] = FOCUS["book"]
+FOCUS["reflectbatch"] = FOCUS["reflected"]
 for _family in LANE_TRIALS:
     FOCUS[_family] = FOCUS["lanes"]
 
@@ -273,11 +274,11 @@ def fold(x):
 
 
 def setup_copies(family, m):
-    if family != "lanebatch":
+    if family not in ("lanebatch","reflectbatch"):
         return 1
-    require(65 <= m <= 4096, "batched rows")
+    require((65 if family=="lanebatch" else 32) <= m <= 4096, "batched rows")
     reps = 1
-    while reps < 32 and reps*m < 2048:
+    while reps < 64 and reps*m < 2048:
         reps *= 2
     return reps
 
@@ -285,7 +286,7 @@ def setup_copies(family, m):
 def normalize_setup(v, family, m):
     # Raw USB counters span the batch. All estimates and effects
     # downstream use the cost of one preparation, even for m=65.
-    if family == "lanebatch":
+    if family in ("lanebatch","reflectbatch"):
         count = setup_copies(family, m)
         v["setup_copies"] = count
         v["setup_us"] /= count

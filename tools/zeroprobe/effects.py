@@ -55,8 +55,8 @@ def bands(family, case, m):
         panel = onecol_groups(family).get(case)
         require(panel is not None and (not m or m==panel[1]),"single-column panel")
         return panel[0]
-    if family in ("signbands","passes","seams","lanes","bytepasses","reflected",*LANE_TRIALS):
-        if family=="reflected":
+    if family in ("signbands","passes","seams","lanes","bytepasses","reflected","reflectbatch",*LANE_TRIALS):
+        if family in ("reflected","reflectbatch"):
             from row_reflected_arm import KINDS, SIZES
         elif family=="bytepasses":
             from row_bytepasses_arm import KINDS, SIZES
@@ -444,7 +444,7 @@ def setup_bands(rows,count,family="stage23"):
             buckets = ("flat","ramp","four","five")
         elif family=="transfer":
             buckets = ("multiple","spoken","letters","width","mixed")
-        elif family in ("signbands","passes","seams","lanes","bytepasses","reflected",*LANE_TRIALS):
+        elif family in ("signbands","passes","seams","lanes","bytepasses","reflected","reflectbatch",*LANE_TRIALS):
             buckets = ("independent","eight","changes")
         elif family=="bipolar":
             buckets = ("sign","independent","eight","changes")
@@ -526,7 +526,7 @@ def main(family, check):
     if family=="onecol":
         from reuse import ONECOL_TOTALS, report
         result.update(report(cases,runs,ONECOL_TOTALS,bands))
-    if family=="reflected":
+    if family in ("reflected","reflectbatch"):
         from reuse import REFLECTED_TOTALS, report
         result.update(report(cases,runs,REFLECTED_TOTALS,bands))
     if family=="bytepasses":
@@ -623,7 +623,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","bytepasses","reflected",*LANE_TRIALS))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","bytepasses","reflected","reflectbatch",*LANE_TRIALS))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
