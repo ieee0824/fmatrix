@@ -2,7 +2,8 @@
 
 #include "textflag.h"
 
-// Validated groups only. V0..19 store up to four [P,Q,R,S,U]
+// Exact on validated groups. Other groups need a later Repair28 pass.
+// V0..19 store up to four [P,Q,R,S,U]
 // accumulators. V20,V21 are two loaded octets each. Keep the four
 // byte constants in V22,V23,V26,V27 throughout all outer iterations.
 #define START \
