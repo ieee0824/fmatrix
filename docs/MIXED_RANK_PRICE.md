@@ -188,7 +188,7 @@ $b=31$ では533,355回と561,224回。混合の171,058回との差は、片側�
 
 補助点1個で `min` の形の費用を表せることは、[Jegelka, Lin, Bilmes の図3(b)](https://proceedings.neurips.cc/paper_files/paper/2011/file/d81f9c1be2e08964bf9f24b15f0e4900-Paper.pdf#page=4)にも一様マトロイドの例がある。クラスごとの代表を数える分割マトロイドも同じ図で扱われる。
 
-[階数最小の割当同士を比べる](MIXED_RANK_FACE.md) ・ [成分別の下界を達成できるか判定する](MIXED_RANK_ATTAIN.md)
+[階数最小の割当同士を比べる](MIXED_RANK_FACE.md) ・ [成分別の下界を達成できるか判定する](MIXED_RANK_ATTAIN.md) ・ [比例方向をまとめる](MIXED_RANK_GROUP.md)
 
 ## 有限の入力で最適値と突き合わせる
 
