@@ -126,8 +126,13 @@ func TestJumpPayload(t *testing.T) {
 			if e != nil {
 				t.Fatal(e)
 			}
-			for mode := range 4 {
-				x, e := PackJump(a, m, k, start, mode&1 != 0, mode&2 != 0)
+			for mode := range 9 {
+				var x *MendWalshPlan
+				if mode < 4 {
+					x, e = PackJump(a, m, k, start, mode&1 != 0, mode&2 != 0)
+				} else {
+					x, e = PackJumpWords(a, m, k, start, mode == 8, mode&1 != 0, mode&2 != 0)
+				}
 				if e != nil || x.Transformed() || !slices.Equal(want.ordinary.data, x.ordinary.data) || !slices.Equal(orig, a) {
 					t.Fatal("payload", k, start, pass, mode, e)
 				}
@@ -144,6 +149,74 @@ func TestJumpPayload(t *testing.T) {
 		a[127] = v
 		if _, e := PackJump(a, 1, 128, 16, true, true); e != ErrShape {
 			t.Fatal(v)
+		}
+	}
+}
+
+// For all masks on each half, including a random other half, a
+// selected unit vector must land at its exact rank. The network
+// is linear once its masks are fixed, so this tests every value.
+func TestJumpExtractRanks(t *testing.T) {
+	g := rand.New(rand.NewPCG(67, 3))
+	for s := range 65536 {
+		y := g.Uint32()
+		for _, mask := range []uint32{uint32(s), uint32(s) << 16, uint32(s) | y&0xffff0000, uint32(s)<<16 | y&65535, ^uint32(0)} {
+			if mask == 0 {
+				continue
+			}
+			var p jumpExtract
+			p.init(mask, 0)
+			rank := 0
+			for j := range 32 {
+				x := uint32(1) << j
+				if x&mask != 0 {
+					if p.apply(x) != 1<<rank {
+						t.Fatalf("mask %08x, bit %d, rank %d", mask, j, rank)
+					}
+					rank++
+				}
+			}
+			if uint(rank) != p.width {
+				t.Fatal("width")
+			}
+		}
+	}
+}
+
+func TestJumpWriteExact(t *testing.T) {
+	g := rand.New(rand.NewPCG(67, 4))
+	for n := range 128 {
+		for repeat := range 20 {
+			var used peelMask
+			for _, j := range g.Perm(128)[:n+1] {
+				used.set(j)
+			}
+			q := 1 + g.IntN(256)
+			x := make([]peelMask, q)
+			for i := range x {
+				for w, mask := range used {
+					x[i][w] = g.Uint32() & mask
+				}
+			}
+			size := n/8 + 1
+			want := make([]byte, (q+8)*size)
+			pos := 0
+			for j := range 128 {
+				if used.bit(j) == 0 {
+					continue
+				}
+				want[pos] = byte(j)
+				for i, row := range x {
+					want[(i+8)*size+pos/8] |= byte(row.bit(j)) << (pos & 7)
+				}
+				pos++
+			}
+			got := make([]byte, len(want)+2)
+			got[0], got[len(got)-1] = 0xaa, 0x55
+			jumpWrite(got[1:len(got)-1], x, used)
+			if got[0] != 0xaa || got[len(got)-1] != 0x55 || !slices.Equal(want, got[1:len(got)-1]) {
+				t.Fatal("writer", n, repeat, q)
+			}
 		}
 	}
 }
