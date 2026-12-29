@@ -29,6 +29,8 @@ type PricedStats struct {
 	Parts, Laminar, ExactDP, Expanded, LP int
 	Frontier, PeakStates                  int
 	States, Choices                       int64
+	BitDP, LiveWords                      int
+	WordStates                            int64
 	// TiesCertified certifies minimum Shared among cost minimizers.
 	TiesCertified bool
 }
@@ -71,6 +73,7 @@ type pricePlanner struct {
 	left  int64
 	s     *PricedStats
 	w     demandWork
+	bits  bitWork
 }
 
 // The laminar flag requires the complete intersection construction,
@@ -147,6 +150,32 @@ func (b *pricePlanner) local(g relation, active int) priceCandidate {
 				rows, atoms = atoms, rows
 				rev = !rev
 			}
+			// Both searches are exact when they complete. Reserve at
+			// least half of the remaining budget for the demand DP.
+			allowance := b.left / 2
+			// With at most four terms a row has at most seven root
+			// splits. On tiny budgets avoid setting up two solvers.
+			if maxTerms(rows) <= 4 && b.left < 1024 {
+				allowance = 0
+			}
+			local := allowance
+			lib, ok := collectWords(rows, atoms, p, &local)
+			if ok {
+				_, selected, done := lib.selectWords(rows, p, &local, &b.bits)
+				if done {
+					b.left -= allowance - local
+					program := lib.build(rows, len(atoms.offset)-1, selected)
+					if rev {
+						program = program.transpose()
+						program.lower = 0
+					}
+					z := tally(program)
+					b.s.ExactDP++
+					b.s.BitDP++
+					return priceCandidate{program, z, p.total(z), true}
+				}
+			}
+			b.left -= allowance - local
 			if d, ok := demandSets(rows, len(atoms.offset)-1, &b.left); ok {
 				if _, path, done := d.minimize(p, &b.left, &b.w); done {
 					program := d.build(path)
@@ -244,5 +273,6 @@ func CompilePriced[T Integer](a []T, m, k int, opt PricedOptions) (*Stream, Pric
 	out.Work = opt.Budget - planner.left
 	out.Frontier, out.PeakStates = planner.w.width, planner.w.peak
 	out.States, out.Choices = planner.w.states, planner.w.choices
+	out.LiveWords, out.WordStates = planner.bits.width, planner.bits.states
 	return result, out, nil
 }

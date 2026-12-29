@@ -1,6 +1,7 @@
 package rowsum
 
 import (
+	"math"
 	"math/bits"
 	"slices"
 )
@@ -72,7 +73,7 @@ func demandSets(rows neighbours, k int, left *int64) (demandGraph, bool) {
 			return demandGraph{}, false
 		}
 		masks := 1 << len(row)
-		if !charge(left, int64(masks)) {
+		if masks > math.MaxInt/8 || !charge(left, int64(masks)) {
 			return demandGraph{}, false
 		}
 		terms = append(terms[:0], row...)
