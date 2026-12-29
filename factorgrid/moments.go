@@ -37,9 +37,13 @@ func planMoments(k, r, d int) (moments, bool) {
 // matrices. nil selects consecutive slots. T_0 is constant.
 func (u *moments) expand(y, x []int64, width, col int, slots []int, work []int64) {
 	src := bandStream{data: x, width: width, col: col}
-	u.down.apply(&src, work, false)
+	u.expandSource(y, width, col, slots, work, &src)
+}
+
+func (u *moments) expandSource(y []int64, width, col int, slots []int, work []int64, src *bandStream) {
+	u.down.apply(src, work, false)
 	at := u.down.values
-	n := len(x)
+	n := u.down.order * width
 	for j, b := range u.single {
 		at -= b.values
 		start := j * n
