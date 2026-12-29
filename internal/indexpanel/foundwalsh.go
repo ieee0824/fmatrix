@@ -118,11 +118,16 @@ func (p *walshPart) discover(z []peelMask, k int) bool {
 		p.nfull++
 	}
 
+	p.assignKeys(&b, len(z))
+	return true
+}
+
+func (p *walshPart) assignKeys(b *walshBasis, count int) {
 	// Reserve every occupied Walsh coordinate before reassigning any
 	// duplicates. A spare slot is never the source of a later copy.
 	p.rank = b.n
 	var reserved, seen [256]bool
-	for i := range z {
+	for i := range count {
 		var u byte
 		for j := 0; j < b.n; j++ {
 			u |= byte((b.rows[j][i/32]>>(i&31))&1) << j
@@ -131,7 +136,7 @@ func (p *walshPart) discover(z []peelMask, k int) bool {
 		reserved[u] = true
 	}
 	slot := 0
-	for i, code := range p.keys[:len(z)] {
+	for i, code := range p.keys[:count] {
 		if !seen[code] {
 			seen[code] = true
 			continue
@@ -147,7 +152,6 @@ func (p *walshPart) discover(z []peelMask, k int) bool {
 	for i := 0; i < p.nextra; i++ {
 		p.extra[i].index = p.keys[p.extra[i].index]
 	}
-	return true
 }
 
 func (p *walshPart) size() int { return walshHeader + 2*(p.nfull+p.nextra+p.ndups) }
@@ -293,6 +297,10 @@ func (p *FoundWalshPlan) Mul4(dst []int32, b []int8, w []uint32) error {
 	z := p.data[2*p.m:]
 	z = foundTable(w[:512], b, z, p.scalar)
 	foundTable(w[512:1024], b, z, p.scalar)
+	return p.scan(dst, w)
+}
+
+func (p *FoundWalshPlan) scan(dst []int32, w []uint32) error {
 	ids := p.data[:2*p.m]
 	if gridScanNative(dst, ids, w) {
 		return nil
