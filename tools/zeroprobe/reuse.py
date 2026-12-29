@@ -11,6 +11,14 @@ REPETITIONS = (1,2,4,8,16,32,64,128)
 GUARDCOL_TOTALS = tuple("pick/dense sample/dense guard/dense guard/pick guard/census census/pick sample/pick guard/sample guard/one guard/raw guard/fewopt".split())
 ONECOL_TOTALS = ("pick/dense","pick/raw","pick/one","pick/fewopt","sample/pick","sample/dense",
                  "raw/padraw","one/padfive","fewopt/few","batchraw/pick","batchfive/pick")
+CIRCUIT_TOTALS = ("both/stagger","lead4/both","ring/both","ring/stagger","ring/tuned","both/index","ring/index","pipe/ring","pipe/both","pipe/stagger")
+LANES_TOTALS = tuple(("lane2/rawpass lane4/join4 lane1/signs44 lane2/lane1 lane4/lane2 "
+                      "lane4/lane1 lane4/laneturn lane4/steppass lane4/planes4 lane2/go2 "
+                      "lane4/go4 rawpass/signs44 join4/rawpass").split())
+SEAMS_TOTALS = tuple(("join4/rawpass join4/turn2 join4/steppass join4/planes4 join4/signs44 "
+                      "join4/p256 join4/join2 join2/turn2 join/flat turn2/rawpass").split())
+PASSES_TOTALS = tuple("rawpass/signs44 rawpass/planes4 rawpass/p256 rawpass/rawrow steppass/rawpass steppass/signs44 steppass/planes4 steppass/steprow".split())
+SIGNBANDS_TOTALS = ("planes2/rows2","planes4/rows4","r256s/rows2","p256s/signs42","p256/p256s","p256/planes4","r256/rows4","p256/signs44","r256/signs44","p256/r256")
 BIPOLAR_TOTALS = ("signs42/signs44","signs672/signs674","signs672/signs42","signs674/signs44",
                   "signs42/walk2","signs44/walk4","signs672/walk2","signs674/walk4",
                   "signs42/mask2","signs44/mask4","signs672/mask2","signs674/mask4",

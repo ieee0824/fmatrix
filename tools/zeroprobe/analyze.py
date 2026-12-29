@@ -8,14 +8,38 @@ import json
 from math import ceil, floor, sqrt
 from statistics import median
 
-from build_probe import INTEGRATED, event0, inventory, require, NAMES, suite_for
+from build_probe import INTEGRATED, LANE_TRIALS, event0, inventory, require, NAMES, suite_for
 from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
 SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol")
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","lanebatch")
 
 FOCUS = {
+    "lanes": ("lane2/rawpass lane4/join4 lane1/signs44 laneturn/turn2 lane2/lane1 "
+              "lane4/lane2 lane4/lane1 lane4/laneturn lane4/steppass lane4/planes4 "
+              "lane1/go1 lane2/go2 laneturn/goturn lane4/go4 go1/signs44 go2/rawpass "
+              "goturn/turn2 go4/join4 rawpass/signs44 join4/rawpass join4/turn2"),
+    "seams": ("join4/rawpass join4/turn2 join4/steppass join4/planes4 join4/signs44 "
+              "join4/p256 join4/join2 join4/flat join2/join join2/turn2 join2/flat2 "
+              "join/flat flat2/flat turn2/flat2 flat/rawpass turn2/rawpass rawpass/signs44 "
+              "steppass/planes4"),
+    "passes": ("planes4/signs44 planes4/rows4 p256/signs44 rawpass/signs44 rawpass/planes4 "
+               "rawpass/p256 rawpass/rawrow rawrow/signs44 steppass/rawpass steppass/steprow "
+               "steppass/signs44 steppass/planes4 steppass/p256 steprow/rawrow rawpass/signs42 "
+               "steppass/signs42"),
+    "circuit": ("last/stagger tail/stagger both/stagger both/last both/tail lead4/both lead4/stagger "
+                "ring/chain ring/both ring/stagger ring/tuned both/tuned both/index both/direct-or-csr "
+                "both/dense ring/index ring/direct-or-csr ring/dense pipe/ring pipe/both pipe/stagger "
+                "pipe/tuned pipe/index pipe/direct-or-csr pipe/dense"),
+    "signbands": ("signs674/signs44 signs672/signs42 rows2/signs672 rows4/signs674 planes2/rows2 planes4/rows4 "
+                  "p256s/r256s r256s/rows2 p256s/planes2 p256s/signs42 p256s/signs44 r256s/signs42 "
+                  "p256/p256s planes4/signs44 p128/r128 p128/planes4 r128/rows4 p128/signs44 "
+                  "r128/signs44 p256/r256 p256/planes4 r256/rows4 p256/signs44 r256/signs44 "
+                  "p384/r384 p384/planes4 r384/rows4 p384/signs44 r384/signs44 p512/r512 "
+                  "p512/planes4 r512/rows4 p512/signs44 r512/signs44 p768/r768 p768/planes4 "
+                  "r768/rows4 p768/signs44 r768/signs44 p256/p128 r256/r128 p256/p384 "
+                  "r256/r384 p256/p512 r256/r512 p256/p768 r256/r768"),
     "guardcol": ("one/dense raw/dense fewopt/dense pick/dense sample/dense guard/dense guard/pick "
                  "guard/census census/pick sample/pick guard/sample guard/one guard/raw guard/fewopt sample/one"),
     "onecol": ("raw/dense one/dense few/dense fewopt/dense pick/dense sample/dense "
@@ -221,6 +245,9 @@ FOCUS = {
              "arm-paint12/arm-paint16 arm-pick16/arm-pick24"),
 }
 FOCUS["hold"] = FOCUS["book"]
+for _family in LANE_TRIALS:
+    FOCUS[_family] = FOCUS["lanes"]
+
 EXTRA = {"paint":"lut8/pick16 lut8/lut4 paint12/pick16"}
 GATE = 1.05
 
@@ -235,6 +262,26 @@ def percentile95(a):
 
 def fold(x):
     return max(x,1/x)
+
+
+def setup_copies(family, m):
+    if family != "lanebatch":
+        return 1
+    require(65 <= m <= 4096, "batched rows")
+    reps = 1
+    while reps < 32 and reps*m < 2048:
+        reps *= 2
+    return reps
+
+
+def normalize_setup(v, family, m):
+    # Raw USB counters span the batch. All estimates and effects
+    # downstream use the cost of one preparation, even for m=65.
+    if family == "lanebatch":
+        count = setup_copies(family, m)
+        v["setup_copies"] = count
+        v["setup_us"] /= count
+        v["setup_cycles"] /= count
 
 
 def read_run(folder, cases, num):
@@ -263,6 +310,7 @@ def read_run(folder, cases, num):
             key = case,name,rnd,pair,flip
             require(key not in values,"duplicate measurement")
             values[key] = dict(zip(columns[8:],v))
+            normalize_setup(values[key], folder.name, c["m"])
     require(meta["rows"] == len(values) == meta["checked"]*PASSES*PAIRS*2, "measurement count")
     return meta,values
 
@@ -374,7 +422,7 @@ def setup_audit(values):
     short = drift = bad = 0
     for v in values.values():
         us,cycles = v["setup_us"],v["setup_cycles"]
-        brief = us<200
+        brief = us*v.get("setup_copies",1)<200
         moved = us>0 and abs(cycles/us/freq-1)>.02
         short += brief
         drift += moved

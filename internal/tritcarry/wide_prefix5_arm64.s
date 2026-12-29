@@ -23,3 +23,10 @@ TEXT ·packShortNEON(SB),NOSPLIT,$0-33
 #define FINAL_TRIT 84
 #include "wide_prefix5_body.h"
 #undef FINAL_TRIT
+
+TEXT ·pack28NEON(SB),NOSPLIT,$0-33
+#define FINAL_TRIT 84
+#define RADIX_28
+#include "wide_prefix5_body.h"
+#undef RADIX_28
+#undef FINAL_TRIT

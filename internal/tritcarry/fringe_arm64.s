@@ -1,0 +1,63 @@
+//go:build arm64 && !purego
+
+#include "textflag.h"
+
+#define FINISH RET
+#include "fringe_arm64.h"
+
+TEXT ·fringeDot(SB),NOSPLIT,$0-48
+	MOVD dst+0(FP),R0
+	MOVD z+8(FP),R1
+	MOVD b+16(FP),R2
+	MOVD k+32(FP),R3
+	MOVD t+24(FP),R4
+	MOVD n+40(FP),R5
+	CMP $4,R5
+	BEQ width4
+	CMP $2,R5
+	BEQ width2
+width1:
+	CMP $1,R4
+	BEQ t1n1
+	CMP $2,R4
+	BEQ t2n1
+	CMP $3,R4
+	BEQ t3n1
+t4n1:
+	BLOCK4(inner4x1,ZERO1,LOAD1,MAC1,SUM1,SAVE1)
+t3n1:
+	THREE(inner3x1,ZERO1,LOAD1,MAC1,SUM1,SAVE1)
+t2n1:
+	TWO(inner2x1,ZERO1,LOAD1,MAC1,SUM1,SAVE1)
+t1n1:
+	ONE(inner1x1,ZERO1,LOAD1,MAC1,SUM1,SAVE1)
+width2:
+	CMP $1,R4
+	BEQ t1n2
+	CMP $2,R4
+	BEQ t2n2
+	CMP $3,R4
+	BEQ t3n2
+t4n2:
+	BLOCK4(inner4x2,ZERO2,LOAD2,MAC2,SUM2,SAVE2)
+t3n2:
+	THREE(inner3x2,ZERO2,LOAD2,MAC2,SUM2,SAVE2)
+t2n2:
+	TWO(inner2x2,ZERO2,LOAD2,MAC2,SUM2,SAVE2)
+t1n2:
+	ONE(inner1x2,ZERO2,LOAD2,MAC2,SUM2,SAVE2)
+width4:
+	CMP $1,R4
+	BEQ t1n4
+	CMP $2,R4
+	BEQ t2n4
+	CMP $3,R4
+	BEQ t3n4
+t4n4:
+	BLOCK4(inner4x4,ZERO4,LOAD4,MAC4,SUM4,SAVE4)
+t3n4:
+	THREE(inner3x4,ZERO4,LOAD4,MAC4,SUM4,SAVE4)
+t2n4:
+	TWO(inner2x4,ZERO4,LOAD4,MAC4,SUM4,SAVE4)
+t1n4:
+	ONE(inner1x4,ZERO4,LOAD4,MAC4,SUM4,SAVE4)

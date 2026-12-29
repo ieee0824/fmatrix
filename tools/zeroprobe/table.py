@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
 from analyze import FOCUS
-from build_probe import INTEGRATED, require
+from build_probe import INTEGRATED, LANE_TRIALS, LANE_USES, require
 from row_compact import read
 from schedule import BASE
 
@@ -34,6 +34,8 @@ def describe(f,selection,runs,pin):
             all(int(x["batches"])==16*int(pin["checked"]) for x in runs),"batches "+f)
     ratios = " / ".join(f'{float(r["speed"+str(j)]):.4f}' for j in series)
     mode = "準備込み" if f in INTEGRATED else "積"
+    if f in LANE_USES:
+        mode = f"準備＋積{LANE_USES[f]}回"
     return (f'| [{f}]({f}/README.md) | {selection["topic"]} | `{a}` / `{b}` | {mode} | {n} | '
             f'{ratios} | {" / ".join(map(str,counts))} |')
 
@@ -53,8 +55,9 @@ def render():
     pending = [f for f in pins if f not in completed]
     links = []
     for f in pending:
-        require((BASE.parent/"row-order"/f/"arm/counts.csv").is_file(),"unverified suite "+f)
-        links.append(f'[{f}](../row-order/{f}/)')
+        folder = "lanes" if f in LANE_TRIALS else f
+        require((BASE.parent/"row-order"/folder/"arm/counts.csv").is_file(),"unverified suite "+f)
+        links.append(f'[{f}](../row-order/{folder}/)')
     images = len({r["suite"] for r in pins.values()})
     cases = lambda order:sum(int(pins[f]["checked"]) for f in order)
     batches = sum(int(x["batches"]) for x in raw)

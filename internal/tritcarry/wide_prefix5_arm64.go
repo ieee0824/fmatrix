@@ -18,3 +18,10 @@ func packShortNEON(dst, a *int8, groups, k int) bool
 func packShortBlocks(dst, a []int8, m, k int) (bool, bool) {
 	return true, packShortNEON(&dst[0], &a[0], m/10, k)
 }
+
+//go:noescape
+func pack28NEON(dst, a *int8, groups, k int) bool
+
+func pack28Blocks(dst, a []int8, m, k int) (bool, bool) {
+	return true, pack28NEON(&dst[0], &a[0], m/10, k)
+}

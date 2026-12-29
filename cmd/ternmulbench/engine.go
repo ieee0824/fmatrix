@@ -23,6 +23,12 @@ type engine struct {
 	batch         func(int)
 	c             []int32
 	fp            []float32
+	blocked       func(int)
+	scans         [3]func(int)
+	stream        func(idx, rows int)
+	views         *radixViews
+	linear        *tritcarry.Linear28
+	asLookup      func(int)
 }
 
 func checked[T any](x T, err error) T { must(err); return x }
@@ -32,16 +38,107 @@ func must(err error) {
 	}
 }
 
+// twin is an exact negative control: it shares the prepared left, output,
+// workspace, packer and computation closure. A separate alias/auto control
+// still measures the effect of constructing the same plan a second time.
+func scheduledEngine(x *input, name string, earlier map[string]*engine) *engine {
+	switch name {
+	case "repair", "orient", "copyorient", "orientlookup", "signedcsr":
+		return rescueEngine(x, name, earlier)
+	case "linear", "copylinear", "splitlookup":
+		return linearEngine(x, name, earlier)
+	case "apart", "pairs", "together", "copytogether":
+		key := "fringe"
+		if name == "copytogether" {
+			key = "together"
+		}
+		v := *earlier[key]
+		v.name = name
+		if name != "copytogether" {
+			switch name {
+			case "apart":
+				v.run = v.scans[0]
+			case "pairs":
+				v.run = v.scans[1]
+			case "together":
+				v.run = v.scans[2]
+			}
+			v.batch = v.repeat
+		}
+		return &v
+	case "copyfringe", "fringe128":
+		// Keep even the output and scratch addresses fixed when
+		// changing only the number of columns per accumulation.
+		v := *earlier["fringe"]
+		v.name = name
+		if name == "fringe128" {
+			v.run = v.blocked
+			v.batch = v.repeat
+		}
+		return &v
+	case "copycover":
+		v := *earlier["cover"]
+		v.name = name
+		return &v
+	case "look", "shift", "samelook", "look10", "look30", "look40", "sh10", "sh30", "sh40", "same30":
+		return radixEngine(x, name, earlier)
+	case "nine18", "nine36", "same9", "b16", "b48", "same48", "s10", "s30", "f10", "f40", "o30", "o40":
+		return stripEngine(x, name, earlier)
+	}
+	if name == "again" {
+		v := *earlier["added"]
+		v.name = name
+		return &v
+	}
+	if name != "twin" {
+		return build(x, name)
+	}
+	e := earlier["short"]
+	if e == nil {
+		panic("twin requires a preceding short")
+	}
+	v := *e
+	v.name = name
+	return &v
+}
 func build(x *input, name string) *engine {
 	e := &engine{name: name}
 	m, k, n := x.m, x.k, x.n
 	c := make([]int32, m*n)
 	e.c = c
 	switch name {
-	case "auto", "alias", "direct", "four", "fixed", "pooled":
+	case "fringe":
+		var p *tritcarry.FringePlan
+		e.pack = func() { p = checked(tritcarry.PackFringe(x.a, m, k)) }
+		e.pack()
+		w := make([]int8, p.WorkLen(n))
+		e.left, e.scratch = int64(p.Bytes()), int64(len(w))
+		e.run = func(i int) { must(p.Mul(c, x.right(i), n, w)) }
+		e.blocked = func(i int) { must(p.MulChunked(c, x.right(i), n, w)) }
+		e.scans[0] = func(i int) { must(p.MulApart(c, x.right(i), n, w)) }
+		e.scans[1] = func(i int) { must(p.MulPairs(c, x.right(i), n, w)) }
+		e.scans[2] = func(i int) { must(p.MulTogether(c, x.right(i), n, w)) }
+	case "route":
+		var p *tritcarry.EdgePlan
+		e.pack = func() { p = checked(tritcarry.PackEdge(x.a, m, k, n)) }
+		e.pack()
+		w := make([]int8, p.WorkLen())
+		e.left, e.scratch = int64(p.Bytes()), int64(len(w))
+		e.run = func(i int) { must(p.Mul(c, x.right(i), w)) }
+	case "cover":
+		var p *tritcarry.CoverPlan
+		e.pack = func() { p = checked(tritcarry.PackCover(x.a, m, k)) }
+		e.pack()
+		w := make([]int8, p.WorkLen(n))
+		e.left, e.scratch = int64(p.Bytes()), int64(len(w))
+		e.run = func(i int) { must(p.Mul(c, x.right(i), n, w)) }
+	case "auto", "alias", "direct", "added", "four", "fixed", "pooled":
 		opts := ternary.Options{}
 		if name == "direct" {
 			opts.Strategy = ternary.Vector
+		}
+		if name == "added" {
+			opts.Strategy = ternary.VectorAdd
 		}
 		if name == "fixed" {
 			opts.Strategy = ternary.Fixed
@@ -98,6 +195,28 @@ func build(x *input, name string) *engine {
 		default:
 			e.run = func(i int) { must(p.Mul4(c, x.right(i), nil)) }
 		}
+	case "halves", "short", "six", "over5", "over6", "over84":
+		var p *tritcarry.WidePlan
+		code := tritcarry.Half87
+		switch name {
+		case "six", "over6":
+			code = tritcarry.Six
+		case "short", "over84":
+			code = tritcarry.Half84
+		}
+		overlap := name == "over6" || name == "over5" || name == "over84"
+		e.pack = func() { p = checked(tritcarry.PackColumns(x.a, m, k, code, overlap)) }
+		e.pack()
+		w := make([]int8, p.WorkLen(n))
+		e.left, e.scratch = int64(p.Bytes()), int64(len(w))
+		e.run = func(i int) { must(p.Mul(c, x.right(i), n, w)) }
+	case "base4":
+		var p *tritspan.Plan
+		e.pack = func() { p = checked(tritspan.Pack(x.a, m, k)) }
+		e.pack()
+		w := make([]int8, p.WorkLen(n))
+		e.left, e.scratch = int64(p.Bytes()), int64(len(w))
+		e.run = func(i int) { must(p.MulWide(c, x.right(i), w, n)) }
 	case "carry":
 		var p *tritcarry.Plan
 		e.pack = func() { p = checked(tritcarry.Pack(x.a, m, k)) }
@@ -178,6 +297,14 @@ func build(x *input, name string) *engine {
 		e.pack()
 		e.left = int64(p.Bytes())
 		e.run = func(idx int) { must(p.MulPinned(c, x.right(idx))) }
+	case "row8":
+		// The owned baseline keeps the original order. A caller that
+		// already owns A can also call MulRows directly without the copy.
+		var a []int8
+		e.pack = func() { a = append([]int8(nil), x.a...) }
+		e.pack()
+		e.left = int64(len(a))
+		e.run = func(i int) { must(tritdense.MulRows(c, a, x.right(i), m, k, n)) }
 	case "dense":
 		var p *tritdense.Plan
 		e.pack = func() { p = checked(tritdense.Pack(x.a, m, k)) }
@@ -244,16 +371,19 @@ func build(x *input, name string) *engine {
 		panic("unknown method: " + name)
 	}
 	if e.batch == nil {
-		e.batch = func(reps int) {
-			for range reps {
-				for j := range rights {
-					e.run(j)
-				}
-			}
-		}
+		e.batch = e.repeat
 	}
 	return e
 }
+
+func (e *engine) repeat(reps int) {
+	for range reps {
+		for j := range rights {
+			e.run(j)
+		}
+	}
+}
+
 func floats(x []int8) []float32 {
 	out := make([]float32, len(x))
 	for i, v := range x {

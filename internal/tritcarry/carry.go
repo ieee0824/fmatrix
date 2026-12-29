@@ -30,7 +30,7 @@ func Pack(a []int8, m, k int) (*Plan, error) {
 }
 
 func packPlan(a []int8, m, k int, code WideCode, overlap bool) (*Plan, error) {
-	if m < 1 || k < 128 || k > MaxInner || k%128 != 0 || m > math.MaxInt/k || len(a) != m*k || code > Half84 {
+	if m < 1 || k < 128 || k > MaxInner || k%128 != 0 || m > math.MaxInt/k || len(a) != m*k || (code > Half84 && code != Lookup28 && code != Shift28) {
 		return nil, ErrShape
 	}
 	bulk := m / 10 * 10

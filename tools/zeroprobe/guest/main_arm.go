@@ -30,9 +30,9 @@ func region[T any](base uintptr, n int) []T {
 var current method4.Plan
 
 // Include one copy in dense setup for k divisible by 16, as in
-// tools/armprobe/guest. IDs 16 through 20 and 22 through 34 have no dense control.
+// tools/armprobe/guest. IDs 16–20, 22–34, 64–66 and 68–74 have no dense control.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
-	if (s < 16 || s == 21 || (s >= 35 && s <= 59) || (s >= 61 && s <= 63)) && id == 0 && k%16 == 0 {
+	if (s < 16 || s == 21 || (s >= 35 && s <= 59) || (s >= 61 && s <= 63) || s == 67) && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
 	}
 	switch s {
@@ -170,6 +170,16 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PrepareOnecol(id, a, m, k)
 	case 65:
 		return method4.PrepareGuardcol(id, a, m, k)
+	case 66:
+		return method4.PrepareSignbands(id, a, m, k)
+	case 67:
+		return method4.PrepareCircuit(id, a, m, k)
+	case 68:
+		return method4.PreparePasses(id, a, m, k)
+	case 69:
+		return method4.PrepareSeams(id, a, m, k)
+	case 70, 71, 72, 73, 74:
+		return method4.PrepareLanes(id, a, m, k)
 	case 57:
 		offset := 64 + m*128 + 512 + (16*m+31)&^31
 		return method4.PrepareTrit(id, a, m, k, region[byte](uintptr(address+offset), 64+18*m))
@@ -268,7 +278,12 @@ func dispatch() {
 		code == 63 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.BipolarNames)) ||
 		code == 64 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.OnecolNames)) ||
 		code == 65 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.GuardcolNames)) ||
-		code < 1 || code == 60 || code > 65 {
+		code == 66 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.SignbandsNames)) ||
+		code == 67 && (k != 128 || id < 0 || id >= len(method4.CircuitNames)) ||
+		code == 68 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.PassesNames)) ||
+		code == 69 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.SeamsNames)) ||
+		code >= 70 && code <= 74 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.LanesNames)) ||
+		code < 1 || code == 60 || code > 74 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)
@@ -286,7 +301,7 @@ func dispatch() {
 		n := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 48))))
 		size := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 4))))
 		if code == 57 && n != uintptr(64+18*m) || code == 58 && n != uintptr(80+36*m) ||
-			(code == 64 || code == 65) && n != 0 || (code == 59 || code >= 61 && code <= 63) && (n < 320 || n > 1<<20) || code < 57 && n < 1104 ||
+			(code >= 64 && code <= 74) && n != 0 || (code == 59 || code >= 61 && code <= 63) && (n < 320 || n > 1<<20) || code < 57 && n < 1104 ||
 			n > frameBytes || size > frameBytes-20 || off+((n+31)&^31) != size {
 			return
 		}
@@ -338,17 +353,27 @@ func dispatch() {
 			return
 		}
 	case 3:
-		if code == 37 || code == 39 {
-			// First product from a raw matrix. Each plan lives only until
+		if code == 37 || code == 39 || code >= 72 && code <= 74 {
+			// A fixed number of products from a raw matrix. Each plan lives only until
 			// the next rewind. Phase 4 checks dst and guards without using
 			// the old plan referenced by current.
 			raw := region[int8](address+64, m*k)
+			uses := 1
+			if code >= 72 {
+				uses = 1 << (code - 72)
+			}
 			for range reps {
 				*cursor = arena
 				p, err := prepare(code, id, raw, m, k)
-				if err != nil || p == nil || *cursor != arena+box[9] || p.Mul4(vals, b, w) != nil || *cursor != arena+box[9] {
+				if err != nil || p == nil || *cursor != arena+box[9] {
 					box[6] = 6
 					return
+				}
+				for range uses {
+					if p.Mul4(vals, b, w) != nil || *cursor != arena+box[9] {
+						box[6] = 6
+						return
+					}
 				}
 			}
 			box[6] = 0

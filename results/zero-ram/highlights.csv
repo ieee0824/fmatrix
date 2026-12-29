@@ -64,3 +64,12 @@ narrow,five4,walk4,4桁の巡回から5桁の番号へ
 bipolar,signs674,signs44,1行16 Bから20 Bに増やして参照を減らす
 onecol,pick,dense,右を1列ずつ受け取り三値の読み方を選ぶ
 guardcol,guard,pick,非零数を並列に集計して読み方を決める
+signbands,p256,signs44,符号の表を256行ごとに作り直す
+circuit,both,stagger,4項目と端数で表の読出し直後に残数を減らす
+passes,rawpass,signs44,左を1ビットに保ったまま2巡に分ける
+seams,join4,rawpass,1行16 Bで右の表の境目を重ねる4巡と、別々の表を2巡する方式
+lanes,lane4,lane2,左128符号を4個ずつ検査して圧縮した4巡と2巡。左準備の比較は個別記録を参照
+lanebatch,lane4,lane2,左128符号を4個ずつ圧縮した4巡と2巡。左準備の計時は行数に応じてまとめた
+laneonce,lane2,lane1,左128符号を4個ずつ圧縮し、2巡と1巡で積を1回
+lanepair,lane2,lane1,左128符号を4個ずつ圧縮し、2巡と1巡で積を2回
+lanequad,lane2,lane1,左128符号を4個ずつ圧縮し、2巡と1巡で積を4回

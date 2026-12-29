@@ -31,7 +31,7 @@ def compare(group, count, method, refs):
         counts[(a, b)] += 1
         values = []
         for clock in CLOCKS:
-            # For two references, charge the faster observed one separately
+            # With several references, charge the fastest separately
             # for each direction, each pair and each clock.
             ratios = [min(elapsed(g[r], clock) for r in refs) / elapsed(g[method], clock)
                       for g in halves]
@@ -54,9 +54,16 @@ def comparisons(suite, n, k, group):
         yield a, b, (b,)
     refs = [ref for ref in ("pinned", "vec8", "tile8") if ref in group]
     if "dense" in group and len(refs) == 1:
-        for method in ("carry", "balanced", "span", "halves", "six", "base4", "over5", "over6"):
+        for method in ("carry", "balanced", "span", "halves", "six", "base4", "over5", "over6", "short", "over84",
+                       "b48", "f40", "s30", "o30", "o40", "added", "direct",
+                       "look", "shift", "look30", "sh30", "look40", "sh40", "nine18", "nine36", "pair", "cover", "route", "fringe",
+                       "apart", "pairs", "together", "linear", "splitlookup", "repair", "orient", "signedcsr"):
+            if method == "pair" and suite not in ("nine4","cover4"):  # Preserve the archived spans comparisons.
+                continue
             if method in group and method+"/dense" in pairs and method+"/"+refs[0] in pairs:
                 yield method, "best8", ("dense", refs[0])
+                if "row8" in group and method+"/row8" in pairs:
+                    yield method, "all8", ("dense", refs[0], "row8")
 
 
 def show(xs):
@@ -97,7 +104,7 @@ def check_primary(folder, detail):
     with (folder/"paired.csv").open() as f:
         primary = {(r["phase"],r["case"],r["method"],r["reference"]):r for r in csv.DictReader(f)}
     for row in detail:
-        if row["reference"] == "best8":
+        if row["reference"] in ("best8", "all8"):
             continue
         prior = primary.pop((row["phase"],row["case"],row["method"],row["reference"]))
         require((row["raw"],row["series"],row["series_result"]) ==

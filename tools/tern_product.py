@@ -14,6 +14,8 @@ from single import collect, probes
 ROOT = Path(__file__).resolve().parents[1] / "results/row-order/ternary"
 # Name maps to (number of shapes, seed, [(phase, series count, pairs)]).
 SCHEDULES = {
+    "rescue": (162, 2026122946, [("mul",3,12),("pack",2,8)]),
+    "linear": (124, 2026122923, [("mul",3,10),("pack",2,8)]),
     "pilot": (66, 2026122807, [("mul", 2, 4), ("pack", 1, 3)]),
     "repeat": (66, 2026122807, [("mul", 2, 4), ("pack", 1, 3)]),
     "lanes": (96, 2026122807, [("mul", 3, 5), ("pack", 2, 4)]),
@@ -24,6 +26,23 @@ SCHEDULES = {
     "edge3": (90, 2026122807, [("mul", 3, 8)]),
     "carry": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
     "carrylong": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "radix": (160, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "radwide": (135, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "together": (284, 2026122919, [("mul",3,8),("pack",2,6)]),
+    "together4": (142, 2026122919, [("mul",3,8),("pack",2,6)]),
+    "fringe": (238, 2026122913, [("mul",3,8),("pack",2,6)]),
+    "fringe4": (119, 2026122913, [("mul",3,8),("pack",2,6)]),
+    "edgerule": (288, 2026122911, [("mul", 3, 8), ("pack", 2, 6)]),
+    "edgerule4": (144, 2026122911, [("mul", 3, 8), ("pack", 2, 6)]),
+    "cover": (184, 2026122909, [("mul", 3, 8), ("pack", 2, 6)]),
+    "cover4": (92, 2026122909, [("mul", 3, 8), ("pack", 2, 6)]),
+    "nine": (150, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "nine4": (75, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "sum2": (73, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "strips": (100, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "stripedge": (72, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "wing": (87, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
+    "wingtail": (48, 2026122807, [("mul", 3, 8), ("pack", 2, 6)]),
 }
 CLOCKS = ("wall_ns", "thread_ns", "cpu_ns")
 
@@ -69,7 +88,227 @@ def paired(group, count, name, ref, clock, clean):
     return ratios
 
 
+EDGE_BLOCKS = ((36,384), (54,2048), (90,896), (90,1152),
+               (126,8192), (432,2048), (900,512), (1440,2048))
+
+
+def edge_reader(m, k, n):
+    r = m % 18
+    if r in (16,17) or (k >= 1024 and r in range(8,13 if n == 2 else 16)):
+        return "cover"
+    return "nine18" if n == 4 else "nine36"
+
+
+LINEAR_SHAPES = ((10,128),(40,128),(240,128),(80,512),(720,512),
+                 (40,2048),(240,2048),(80,8192),(40,65408),(1920,2048))
+LINEAR_BASE = ("lin2", "lin206", "linlast", "linrandom", "lin10")
+
+
+def linear_profile(path=ROOT/"linear"/"profile.csv"):
+    with path.open() as f:
+        rows = list(csv.DictReader(f))
+    expected = [(m,k,n,band) for m,k in LINEAR_SHAPES
+                for band in LINEAR_BASE + (("linspread","lincluster") if m>=80 else ())
+                for n in (1,2)]
+    require(len(rows) == len(expected) == SCHEDULES["linear"][0], "linear profile size")
+    out = {}
+    for i, (row,(m,k,n,band)) in enumerate(zip(rows,expected)):
+        case = f"{band}-{m}x{k}x{n}"
+        require(row["case"] == case and row["band"] == band, "linear case order")
+        require([int(row[a]) for a in ("m","k","n","seed")] ==
+                [m,k,n,SCHEDULES["linear"][1]], "linear dimensions")
+        require(len(bytes.fromhex(row["sha256"])) == 32, "linear digest")
+        groups, eligible, runs, scanned, size, mask = [int(row[h]) for h in
+            ("groups","eligible","runs","scanned","payload_B","mask_B")]
+        require(groups == m//10 and size == 2*k*groups, "linear payload")
+        mixed = 0 < eligible < groups
+        require(0 <= eligible <= groups and mask == ((groups+7)//8 if mixed else 0),
+                "linear bitmap")
+        require((2 <= runs <= min(groups, 2*min(eligible,groups-eligible)+1)) if mixed
+                else runs == 1, "linear run count")
+        require(eligible*2*k + (groups-eligible) <= scanned <= size, "linear early exits")
+        if band in ("lin2","lin206","linlast","linspread","lincluster"):
+            good = {"lin2": groups, "lin206": groups, "linlast": 0,
+                    "linspread": groups//2, "lincluster": groups//2}[band]
+            require(eligible == good and scanned == size, "linear planted symbols")
+            require(runs == {"linspread":groups,"lincluster":2}.get(band,1), "linear runs")
+        if n == 2:
+            require(all(rows[i-1][h] == row[h] for h in row if h not in ("case","n","sha256")),
+                    "linear left changed with width")
+        out[case] = i, row
+    return out
+
+
+RESCUE_SHAPES = ((40,128),(240,128),(720,512),(40,2048),(240,2048),(1920,2048),
+                 (240,4096),(80,8192),(40,65408))
+RESCUE_BANDS = ("iid05","iid10","iid20","few4","clash5","triple15","triple16","lastmiss","iidall")
+
+
+def rescue_profile(path=ROOT/"rescue"/"profile.csv"):
+    with path.open() as f:
+        rows = list(csv.DictReader(f))
+    expected = [(m,k,band,n) for m,k in RESCUE_SHAPES for band in RESCUE_BANDS for n in (1,2)]
+    require(len(rows)==len(expected)==SCHEDULES["rescue"][0], "rescue profile size")
+    out = {}
+    for i, (r, (m,k,band,n)) in enumerate(zip(rows,expected)):
+        case = f"{band}-{m}x{k}x{n}"
+        require(r["case"]==case and r["band"]==band and
+                [int(r[h]) for h in ("m","k","n","seed")]==[m,k,n,SCHEDULES["rescue"][1]],
+                "rescue order and dimensions")
+        require(len(bytes.fromhex(r["sha256"]))==32, "rescue digest")
+        groups, fast, ok, changed, nnz, ex, events, body = (
+            int(r[h]) for h in ("groups","eligible","oriented","changed","nnz",
+                                "exceptions","events","payload_B"))
+        require(groups==m//10 and body==groups*2*k, "rescue body")
+        require(0<=fast<=ok<=groups and ok-fast<=changed<=2*(ok-fast), "rescue headers")
+        require(groups-fast<=ex<=2*k*(groups-fast) and 3*ex<=nnz<=m*k, "rescue exceptions")
+        require((ex==0)==(fast==groups), "rescue eligibility")
+        cap = body//16
+        fallback = 4*ex>cap
+        require(r["fallback"]==str(fallback).lower() and events==(0 if fallback else ex),
+                "rescue fallback")
+        def bitmap(v):
+            return (groups+7)//8 if 0<v<groups else 0
+        require(int(r["linear_B"])==body+bitmap(fast) and
+                int(r["orient_B"])==body+bitmap(ok)+(2*groups if changed else 0) and
+                int(r["repair_B"])==body+4*events and
+                int(r["csr_B"])==2*nnz+4*(2*m+1), "rescue layout")
+        if band in ("few4","triple15"):
+            require(ok==groups,"missing guaranteed orientation")
+        elif band in ("clash5","triple16"):
+            require(ok==0,"invalid orientation of obstruction")
+        elif band=="lastmiss":
+            require(fast==0 and events==ex==groups,"invalid planted miss")
+        if band in ("few4","clash5","triple15","triple16"):
+            require(nnz==(m*k if band in ("few4","clash5") else 3*body), "planted density")
+        if band in ("iid10","iid20"):
+            require(int(rows[i-2]["nnz"])<=nnz, "non-nested support sizes")
+        if n==2:
+            require(all(rows[i-1][h]==r[h] for h in r if h not in ("case","n","sha256")),
+                    "rescue left changed with width")
+        out[case] = i, r
+    return out
+
+
 def shape_methods(suite, m, k, n):
+    if suite == "rescue":
+        require((m,k) in RESCUE_SHAPES and n in (1,2), "rescue shape")
+        return {"auto","alias","look30","look40","linear","repair","orient","copyorient",
+                "orientlookup","signedcsr","b16","b48","nine18","nine36","row8","dense",
+                "tile8" if n==2 else "pinned" if k==128 else "vec8"}
+    if suite == "linear":
+        require((m,k) in LINEAR_SHAPES and n in (1,2), "linear shape")
+        return {"auto","alias","look30","look40","sh40","linear","copylinear","splitlookup",
+                "b16","b48","nine18","nine36","row8","dense",
+                "tile8" if n==2 else "pinned" if k==128 else "vec8"}
+    if suite in ("together","together4"):
+        require((1<=m<=17 and k in (128,512,2048,8192,65408))
+                or (36<=m<=53 and k in (2048,8192))
+                or (m-144 in (0,3,4,5,7,8,9,11,12,13,16,17) and k==65408)
+                or (m-720 in (0,4,5,8,9,12,13,16,17) and k==2048), "together shape")
+        common = {"auto","alias","cover","route","nine18","fringe","apart","pairs",
+                  "together","copytogether","dense"}
+        if suite=="together4":
+            require(n==4, "together wide")
+            return common | {"tile8"}
+        require(n in (1,2), "together stream")
+        return common | {"row8","nine36","tile8" if n==2 else "pinned" if k==128 else "vec8"}
+    if suite in ("fringe","fringe4"):
+        require((1<=m<=4 and k in (128,256,2048,8192,65408))
+                or (36<=m<=53 and k in (128,256,2048,8192))
+                or (720<=m<=737 and k==2048)
+                or (m-144 in (0,1,2,3,4,7,9,16,17) and k==65408),"fringe shape")
+        common = {"auto","alias","cover","route","nine18","fringe","fringe128","copyfringe","dense"}
+        if suite=="fringe4":
+            require(n==4, "fringe wide")
+            return common | {"tile8"}
+        require(n in (1,2), "fringe stream")
+        return common | {"row8","nine36","tile8" if n==2 else "pinned" if k==128 else "vec8"}
+    if suite in ("edgerule", "edgerule4"):
+        require((m-m%18,k) in EDGE_BLOCKS, "edgerule shape")
+        common = {"auto","alias","cover","copycover","route","nine18","dense"}
+        if suite=="edgerule4":
+            require(n==4, "edgerule wide")
+            return common | {"tile8"}
+        require(n in (1,2), "edgerule stream")
+        return common | {"row8","nine36","vec8" if n==1 else "tile8"}
+    if suite in ("cover","cover4"):
+        require((72<=m<=89 and k in (128,1024)) or (720<=m<=737 and k in (128,4096))
+                or (m in (18,19,21,25,35,36,37,51,53,61,62,63,64,65,67) and k==1024)
+                or (m in (35,37,79,239,721) and k==65408),"cover shape")
+        common={"auto","alias","cover","copycover","nine18","dense"}
+        if suite=="cover4":
+            require(n==4,"cover wide")
+            return common|{"pair","base4","six","over6","tile8"}
+        require(n in (1,2),"cover stream")
+        ctrl={"tile8"} if n==2 else {"pinned","balanced"} if k==128 else {"vec8"}
+        return common|{"nine36","s10","s30","o30","b16","b48","row8"}|ctrl
+    if suite in ("nine", "nine4"):
+        require((m == 720 and k in (128,256,384,512,768,1024,1152,1536,1664,2048,4096,6400,8192,12288,24576,65408))
+                or (m in (18,19,35,36,37,70,144,180,238,240,509,719,721,1440,2040,2880,4096)
+                    and k in (128,1024,4096)) or (m,k) in (
+                    (144,1536),(144,1664),(288,4992),(288,5120),(432,17408),(432,17536),
+                    (36,65408),(240,65408)), "nine shape")
+        if suite=="nine4":
+            require(n == 4, "nine panel width")
+            return {"auto","alias","nine18","same9","base4","pair","look","shift",
+                    "halves","six","short","dense","tile8"}
+        require(n in (1,2), "nine stream width")
+        ctrl = "tile8" if n==2 else "pinned" if k==128 else "vec8"
+        return {"auto","alias","nine18","nine36","same9","b16","b48","s10","s30",
+                "look30","sh30","carry","row8","dense",ctrl} | ({"balanced"} if k==128 else set())
+    if suite=="radix":
+        require(n in (1,2), "radix stream width")
+        extra = ((m in (238,239,241) and k in (128,1024,12288))
+                 or (m in (509,2040,4096,3840) and k==128)
+                 or (m in (509,2040,4096,4800) and k in (384,1024,4096))
+                 or (m==240 and k==384) or (m==70 and k in (128,1024,12288,65408)))
+        if not extra:
+            shape_methods("strips",m,k,n)
+        ctrl = "tile8" if n==2 else "pinned" if k==128 else "vec8"
+        return {"auto","alias","look30","sh30","look10","sh10","look40","sh40","same30",
+                "b16","b48","s10","s30","f10","f40","carry","row8","dense",ctrl} | (
+                {"balanced"} if k==128 else set())
+    if suite=="radwide":
+        require(n in (4,6,8),"radix panel width")
+        extra = ((m in (19,39,78,509) and k in (128,1024))
+                 or (m==240 and k in (128,256,384,1024,4096,12288,24576,65408)))
+        if not extra:
+            shape_methods("wing",m,k,n)
+        return {"auto","alias","look","shift","samelook","halves","six","short","base4","dense","tile8"}
+    if suite=="sum2":
+        require(n==2 and ((m in (23,80,509,2040,4096,4097,16320)
+                           and k in (128,256,257,384,416,509,1024,1025,4096,4127))
+                          or (m in (2032,2048,2056) and k==384)), "sum2 shape")
+        base={"auto","alias","direct","added","again","row8","dense","tile8"}
+        return base if k%128 else base|{"b16","b48","f10","f40","s10","s30"}
+    if suite in ("strips","stripedge"):
+        require(n in (1,2),"stream width")
+        base={"auto","alias","b16","b48","same48","f10","f40","s10","s30","carry","dense"}
+        if suite=="strips":
+            require((m in (10,16,20,30,40,48,80,240,480,960,4080) and k==128) or
+                    (m in (80,480,1200) and k in (256,1024,4096)) or
+                    (m==240 and (k in (256,32768,65408) or k in range(1024,24577,1024))) or
+                    (m in (16320,65280,131040) and k==1024),"strip dimensions")
+        else:
+            require(m in (38,39,40,41,78,79,80,81,238,239,240,241) and k in (128,1024,12288),
+                    "strip edge dimensions")
+            base.update(("o30","o40"))
+        if k==128:
+            base.add("balanced")
+        base.add("tile8" if n==2 else "pinned" if k==128 else "vec8")
+        return base
+    if suite in ("wing", "wingtail"):
+        require(n in (4,6,8),"wing width")
+        primary = {"auto", "alias", "halves", "short", "six", "base4", "dense", "tile8"}
+        if suite == "wing":
+            require((m in (10,20,40,80,160,320,480,2040,4080) and k == 128)
+                    or (m in (20,80,320,2040,4080) and k in (384,1024,4096))
+                    or (m in (16320,65520,131040) and k==1024)
+                    or (m in (20,80) and k == 65408),"wing shape")
+            return primary | {"twin"} | ({"carry"} if n==4 else set())
+        require(m in (18,19,78,79,80,81,508,509) and k in (128,1024),"wing tail")
+        return primary | {"over5","over6","over84"}
     if suite in ("carry", "carrylong"):
         require(n in (1, 2, 4), "carry width")
         if suite == "carry":
@@ -118,6 +357,7 @@ def shape_methods(suite, m, k, n):
 
 def audit(rows, suite, phase, series, pairs):
     count, seed, _ = SCHEDULES[suite]
+    profile = linear_profile() if suite == "linear" else rescue_profile() if suite == "rescue" else None
     groups = collect(rows)
     require(len(groups) == count and len({k[0] for k in groups}) == count, "case count")
     controls = sorted(x for r in rows for x in probes(r))
@@ -142,13 +382,81 @@ def audit(rows, suite, phase, series, pairs):
         require(case == f"{base['band']}-{m}x{k}x{n}", "shape")
         require(set(first) == shape_methods(suite, m, k, n), "method set " + case)
         require(len(group) == 2 * pairs, "pair count")
-        if suite in ("duets", "spans", "edge3", "carry", "carrylong"):
-            require(base["band"] == suite, "family")
+        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide", "nine", "nine4", "cover", "cover4", "edgerule", "edgerule4", "fringe", "fringe4", "together", "together4", "linear", "rescue"):
+            if suite == "rescue":
+                require(case in profile,"unexpected rescue case")
+                ix,row = profile[case]
+                require(base["sha256"]==row["sha256"],"rescue input mismatch")
+                require(all(int(q["order_seed"])==971*series+ix for part in group.values()
+                            for q in part.values()), "rescue schedule")
+                for name, field in (("linear","linear_B"),("repair","repair_B"),
+                                    ("orient","orient_B"),("copyorient","orient_B"),
+                                    ("orientlookup","orient_B"),("signedcsr","csr_B")):
+                    require(first[name]["left_B"]==row[field] and int(first[name]["work_B"])==0,
+                            "rescue bytes "+name)
+            elif suite == "linear":
+                require(case in profile, "unexpected linear case")
+                ix, row = profile[case]
+                require(base["sha256"] == row["sha256"], "linear input mismatch")
+                require(all(int(q["order_seed"]) == 971*series+ix for part in group.values()
+                            for q in part.values()), "linear schedule")
+                for name in ("linear","copylinear","splitlookup"):
+                    require(int(first[name]["left_B"]) == int(row["payload_B"])+int(row["mask_B"])
+                            and int(first[name]["work_B"]) == 0, "linear bytes "+name)
+            else:
+                require(base["band"] == suite, "family")
             for h in ("left_B", "work_B"):
                 require(first["alias"][h] == base[h], "identity control")
+            if "row8" in first:
+                require(int(first["row8"]["left_B"])==m*k and int(first["row8"]["work_B"])==0,
+                        "direct INT8 payload")
+            if suite in ("edgerule","edgerule4","fringe","fringe4","together","together4"):
+                choice = edge_reader(m,k,n)
+                if suite.startswith("edgerule") and choice == "cover":
+                    require(10*(2*(m//18)+(m%18)//8) >= m, "infeasible edgerule")
+                for h in ("left_B","work_B"):
+                    require(first["route"][h]==first[choice][h], "edgerule size "+h)
+            if suite=="sum2":
+                for name in ("direct","added","again"):
+                    require(first[name]["left_B"]==first["direct"]["left_B"],"vector payload")
+                    staged=(k>128 if name=="direct" else k%128!=0)
+                    require(int(first[name]["work_B"])==(8*min(m,4096) if staged else 0),
+                            "vector workspace "+name)
+            for name in {"b16","b48","same48","s10","s30","f10","f40","o30","o40",
+                         "look10","look30","look40","sh10","sh30","sh40","same30"} & set(first):
+                q, r = divmod(m,10)
+                size = 2*q*k+r*(k//4)
+                if name in ("b16","b48","same48"):
+                    size=m*k//4
+                if name in ("o30","o40") and r>=8:
+                    size=2*(q+1)*k
+                require(int(first[name]["left_B"])==size and int(first[name]["work_B"])==0,
+                        "strip bytes "+name)
+            for name in {"cover","copycover"} & set(first):
+                q,r=divmod(m,18)
+                cap=16*q+r
+                u=cap//8
+                units=cap if m<18 or 10*u<m else 8*u
+                require(int(first[name]["left_B"])==units*(k//4) and
+                        int(first[name]["work_B"])==(4*k if n==4 and m>=18 else 0),"cover layout "+name)
+            for name in {"nine18", "nine36", "same9", "fringe", "fringe128", "copyfringe",
+                         "apart", "pairs", "together", "copytogether"} & set(first):
+                q, r = divmod(m,18)
+                require(int(first[name]["left_B"]) == 4*q*k + r*(k//4) and
+                        int(first[name]["work_B"]) == (4*k if n==4 and q else 0), "nine layout "+name)
             for name in {"span", "pair", "duo", "balanced"} & set(first):
                 require(int(first[name]["left_B"]) == m*k//4 and
                         int(first[name]["work_B"]) == (4*k if name in ("span", "pair") else 0), "prefix layout")
+            for name in {"halves","short","twin","six","over5","over6","over84","base4",
+                         "look","shift","samelook"} & set(first):
+                q, r = divmod(m, 10)
+                size = 2*q*k + r*(k//4)
+                if name=="base4":
+                    size = m*k//4
+                elif name.startswith("over") and q and r>=8:
+                    size = 2*(q+1)*k
+                require(int(first[name]["left_B"]) == size and
+                        int(first[name]["work_B"]) == k*n, "wide layout "+name)
             if "carry" in first:
                 q, r = divmod(m, 10)
                 require(int(first["carry"]["left_B"]) == 2*q*k + r*(k//4), "five-row bytes")

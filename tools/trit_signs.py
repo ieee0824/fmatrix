@@ -181,8 +181,10 @@ def sx(x, bits):
     return (x & (sign-1))-(x & sign)
 
 
-def builders(words):
-    """Identify the three table generation loops by their input LDM."""
+def builders(words, lengths=None):
+    """Identify the table generation loops by their input LDM."""
+    if lengths is None:
+        lengths = [BUILD[j] for j in (4, 6, 7)]
     result = set()
     sizes = []
     for i, ins in enumerate(words):
@@ -191,26 +193,30 @@ def builders(words):
             if target < i and words[target] in (0xe8b10154, 0xe8910054):
                 sizes.append(i+1-target)
                 result.update(range(target, i+1))
-    require(sizes == [BUILD[j] for j in (4, 6, 7)], "builder size")
+    require(sizes == lengths, "builder size")
     return result
 
 
 def check_words(words, build, c, mode):
+    wire = encode(c.rows, mode)
+    return execute(words, build, c, mode, wire, decode(c, wire, mode), price(c.m, mode))
+
+
+def execute(words, build, c, mode, wire, end_table, cost, *, phase=0):
     """Word-level checker restricted to the integer instructions in this
     one routine. Count each fetched position, including a false condition.
     Track exact external byte traffic, register shifts and pre-index updates.
     """
-    wire = encode(c.rows, mode)
-    end_table = decode(c, wire, mode)
-    cost = price(c.m, mode)
-    require(c.m <= 132, "small register check")
-    mem = bytearray([0xbd])*0x8000
-    a, b, dst, table, stack = 0x1000, 0x3000, 0x4000, 0x6000, 0x100
+    require(1 <= c.m <= 4096 and phase in (0, 1), "register check dimensions")
+    mem = bytearray([0xbd])*0x28000
+    a, b, dst, table, stack = 0x1000, 0x11000, 0x12000+4*phase, 0x23000, 0x100
+    require(len(wire) <= b-a and cost["table"] <= len(mem)-table, "mapped size")
     mem[a:a+len(wire)] = wire
     mem[b:b+512] = bytes(v & 255 for row in c.b for v in row)
     pack_into("<6I", mem, stack+4, dst, a, b, table, c.m, mode)
     count = Counter()
-    areas = (("stack", stack-20, 48), ("a", a, len(wire)), ("b", b, 512),
+    frame = cost.get("frame", 20)
+    areas = (("stack", stack-frame, frame+28), ("a", a, len(wire)), ("b", b, 512),
              ("c", dst, 16*c.m), ("table", table, cost["table"]))
 
     def access(ptr, n=4, value=None):
@@ -232,7 +238,7 @@ def check_words(words, build, c, mode):
     z = carry = False
     seen = set()
     while regs[15] != MASK:
-        require(0 <= pc < len(words) and steps < 50000, "branch")
+        require(0 <= pc < len(words) and steps < 50000 + 256*c.m, "branch")
         seen.add(pc)
         ins = words[pc]
         steps += 1
@@ -243,8 +249,9 @@ def check_words(words, build, c, mode):
         x, d, y = (ins >> 16) & 15, (ins >> 12) & 15, ins & 15
         if (ins >> 24) & 15 == 10:                         # B
             pc += 1 + sx(ins, 24)
-        elif (ins >> 24) & 15 == 8 and ins & (1 << 23):    # LDMIA / STMIA
-            ptr = regs[x]
+        elif (ins >> 23) & 31 in (17, 18):                 # LDM/STM, IA or DB
+            delta = 4*(ins & 0xffff).bit_count() if ins & (1 << 24) else 0
+            ptr = regs[x] - delta
             for j in range(16):
                 if ins & (1 << j):
                     if ins & (1 << 20):
@@ -253,7 +260,7 @@ def check_words(words, build, c, mode):
                         access(ptr, value=regs[j])
                     ptr += 4
             if ins & (1 << 21):
-                regs[x] = ptr
+                regs[x] = ptr-delta
         elif ins & 0x0ff00ff0 in (0x06100f10, 0x06100f70):  # SADD16 / SSUB16
             s = -1 if ins & 0x60 else 1
             regs[d] = sum(((sx(regs[x] >> k, 16)+s*sx(regs[y] >> k, 16)) & 65535) << k
@@ -272,9 +279,9 @@ def check_words(words, build, c, mode):
             regs[d], regs[d+1] = v & MASK, v >> 32
             if ins & (1 << 21):
                 regs[x] = ptr
-        elif ins == 0xe0d131b4:                             # LDRH R3,[R1],#20
+        elif ins in (0xe0d131b4, 0xe0d130b4):               # LDRH R3,[R1],#20 or #4
             regs[3] = access(regs[1], 2)
-            regs[1] += 20
+            regs[1] += 20 if ins == 0xe0d131b4 else 4
         elif ins & 0x0e400000 == 0x04000000:               # word LDR / STR
             offset = ins & 4095
             addr = regs[x]+(offset if ins & (1 << 23) else -offset)
@@ -296,11 +303,19 @@ def check_words(words, build, c, mode):
                 shift, typ = (ins >> 7) & 31, (ins >> 5) & 3
                 v = (regs[y] << shift, regs[y] >> shift, sx(regs[y], 32) >> shift)[typ] & MASK
             op, arg = (ins >> 21) & 15, regs[x]
-            if ins & (1 << 20):                            # CMP, SUBS
-                require(op in (2, 10), "flag source")
-                carry, z = arg >= v, arg == v
-            if op != 10:
-                regs[d] = {0: arg & v, 2: arg-v, 3: v-arg, 4: arg+v, 13: v}[op] & MASK
+            if ins & (1 << 20):                            # CMP, SUBS, TST
+                require(op in (2, 8, 10), "flag source")
+                if op == 8:
+                    # A rotated immediate sets C from bit 31. The unrotated
+                    # TST preserves the previous carry.
+                    require(ins & (1 << 25), "TST immediate")
+                    if rot:
+                        carry = bool(v & (1<<31))
+                    z = (arg & v) == 0
+                else:
+                    carry, z = arg >= v, arg == v
+            if op not in (8, 10):
+                regs[d] = {0: arg & v, 2: arg-v, 3: v-arg, 4: arg+v, 13: v, 14: arg & ~v}[op] & MASK
         else:
             raise ValueError(("unsupported word", pc-1, hex(ins)))
     require(regs[10] == 0xABC12345 and regs[13] == stack, "register or frame damage")
@@ -310,7 +325,7 @@ def check_words(words, build, c, mode):
     require(mem[table:table+cost["table"]] == end_table, "final A32 table")
     for k in ("a_read", "b_read", "table_read", "table_write", "read", "write",
               "stack_read", "stack_write"):
-        require(count["c_"+k if k in ("read", "write") else k] == cost[k], "traffic "+k)
+        require(count["c_"+k if k in ("read", "write") else k] == cost[k], f"traffic {k} expected {cost[k]}, counts {count}")
     return seen
 
 

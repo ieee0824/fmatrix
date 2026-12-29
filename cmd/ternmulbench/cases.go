@@ -27,6 +27,203 @@ func cases(set string) []shape {
 		}
 	}
 	switch set {
+	case "rescue":
+		for _, d := range rescueShapes {
+			for _, b := range rescueBands {
+				add(b, d[0], d[1], 1, 2)
+			}
+		}
+	case "linear":
+		for _, dims := range linearShapes {
+			for _, band := range linearBands(dims[0]) {
+				add(band, dims[0], dims[1], 1, 2)
+			}
+		}
+	case "together", "together4":
+		cols := []int{1, 2}
+		if set == "together4" {
+			cols = []int{4}
+		}
+		for _, k := range []int{128, 512, 2048, 8192, 65408} {
+			for h := 1; h <= 17; h++ {
+				add(set, h, k, cols...)
+			}
+			if k == 2048 || k == 8192 {
+				for r := range 18 {
+					add(set, 36+r, k, cols...)
+				}
+			}
+		}
+		for _, r := range []int{0, 3, 4, 5, 7, 8, 9, 11, 12, 13, 16, 17} {
+			add(set, 144+r, 65408, cols...)
+		}
+		for _, r := range []int{0, 4, 5, 8, 9, 12, 13, 16, 17} {
+			add(set, 720+r, 2048, cols...)
+		}
+	case "fringe", "fringe4":
+		cols := []int{1, 2}
+		if set == "fringe4" {
+			cols = []int{4}
+		}
+		for _, k := range []int{128, 256, 2048, 8192, 65408} {
+			for h := 1; h <= 4; h++ {
+				add(set, h, k, cols...)
+			}
+			if k == 65408 {
+				continue
+			}
+			for r := range 18 {
+				add(set, 36+r, k, cols...)
+			}
+		}
+		for r := range 18 {
+			add(set, 720+r, 2048, cols...)
+		}
+		for _, r := range []int{0, 1, 2, 3, 4, 7, 9, 16, 17} {
+			add(set, 144+r, 65408, cols...)
+		}
+	case "edgerule", "edgerule4":
+		cols := []int{1, 2}
+		if set == "edgerule4" {
+			cols = []int{4}
+		}
+		for _, base := range [][2]int{
+			{36, 384}, {54, 2048}, {90, 896}, {90, 1152},
+			{126, 8192}, {432, 2048}, {900, 512}, {1440, 2048},
+		} {
+			for r := range 18 {
+				add(set, base[0]+r, base[1], cols...)
+			}
+		}
+	case "cover", "cover4":
+		cols := []int{1, 2}
+		if set == "cover4" {
+			cols = []int{4}
+		}
+		for r := range 18 {
+			for _, k := range []int{128, 1024} {
+				add(set, 72+r, k, cols...)
+			}
+			for _, k := range []int{128, 4096} {
+				add(set, 720+r, k, cols...)
+			}
+		}
+		for _, m := range []int{18, 19, 21, 25, 35, 36, 37, 51, 53, 61, 62, 63, 64, 65, 67} {
+			add(set, m, 1024, cols...)
+		}
+		for _, m := range []int{35, 37, 79, 239, 721} {
+			add(set, m, 65408, cols...)
+		}
+	case "nine", "nine4":
+		cols := []int{1, 2}
+		if set == "nine4" {
+			cols = []int{4}
+		}
+		// 720 is divisible by 10, 16, 18, 30, 36, 40 and 48.
+		for _, k := range []int{128, 256, 384, 512, 768, 1024, 1152, 1536, 1664, 2048, 4096, 8192, 12288, 24576, 65408} {
+			add(set, 720, k, cols...)
+		}
+		for _, m := range []int{18, 19, 35, 36, 37, 70, 144, 180, 238, 240, 509, 719, 721, 1440, 2040, 2880, 4096} {
+			for _, k := range []int{128, 1024, 4096} {
+				add(set, m, k, cols...)
+			}
+		}
+		// Bracket each static instruction crossover for the four-column pair.
+		for _, q := range [][2]int{{144, 1664}, {288, 5120}, {432, 17536}} {
+			add(set, q[0], q[1]-128, cols...)
+			add(set, q[0], q[1], cols...)
+		}
+		for _, q := range [][2]int{{36, 65408}, {240, 65408}, {720, 6400}} {
+			add(set, q[0], q[1], cols...)
+		}
+	case "radix":
+		for _, s := range cases("strips") {
+			add(set, s.m, s.k, s.n)
+		}
+		for _, m := range []int{238, 239, 241} {
+			for _, k := range []int{128, 1024, 12288} {
+				add(set, m, k, 1, 2)
+			}
+		}
+		for _, m := range []int{509, 2040, 4096, 4800} {
+			for _, k := range []int{128, 384, 1024, 4096} {
+				if m == 4800 && k == 128 { // balanced is limited to 4096 rows.
+					add(set, 3840, k, 1, 2)
+					continue
+				}
+				add(set, m, k, 1, 2)
+			}
+		}
+		add(set, 240, 384, 1, 2)
+		for _, k := range []int{128, 1024, 12288, 65408} {
+			add(set, 70, k, 1, 2)
+		}
+	case "radwide":
+		for _, s := range cases("wing") {
+			add(set, s.m, s.k, s.n)
+		}
+		for _, m := range []int{19, 39, 78, 509} {
+			for _, k := range []int{128, 1024} {
+				add(set, m, k, 4, 6, 8)
+			}
+		}
+		for _, k := range []int{128, 256, 384, 1024, 4096, 12288, 24576, 65408} {
+			add(set, 240, k, 4, 6, 8)
+		}
+	case "sum2":
+		for _, m := range []int{23, 80, 509, 2040, 4096, 4097, 16320} {
+			for _, k := range []int{128, 256, 257, 384, 416, 509, 1024, 1025, 4096, 4127} {
+				add(set, m, k, 2)
+			}
+		}
+		for _, m := range []int{2032, 2048, 2056} {
+			add(set, m, 384, 2)
+		}
+	case "strips":
+		for _, m := range []int{10, 16, 20, 30, 40, 48, 80, 240, 480, 960, 4080} {
+			add(set, m, 128, 1, 2)
+		}
+		for _, m := range []int{80, 480, 1200} {
+			for _, k := range []int{256, 1024, 4096} {
+				add(set, m, k, 1, 2)
+			}
+		}
+		for _, k := range []int{256, 32768, 65408} {
+			add(set, 240, k, 1, 2)
+		}
+		for k := 1024; k <= 24576; k += 1024 {
+			add(set, 240, k, 1, 2)
+		}
+		for _, m := range []int{16320, 65280, 131040} {
+			add(set, m, 1024, 1, 2)
+		}
+	case "stripedge":
+		for _, m := range []int{38, 39, 40, 41, 78, 79, 80, 81, 238, 239, 240, 241} {
+			for _, k := range []int{128, 1024, 12288} {
+				add(set, m, k, 1, 2)
+			}
+		}
+	case "wing":
+		for _, m := range []int{10, 20, 40, 80, 160, 320, 480, 2040, 4080} {
+			add(set, m, 128, 4, 6, 8)
+		}
+		for _, m := range []int{20, 80, 320, 2040, 4080} {
+			for _, k := range []int{384, 1024, 4096} {
+				add(set, m, k, 4, 6, 8)
+			}
+		}
+		for _, m := range []int{16320, 65520, 131040} {
+			add(set, m, 1024, 4, 6, 8)
+		}
+		for _, m := range []int{20, 80} {
+			add(set, m, 65408, 4, 6, 8)
+		}
+	case "wingtail":
+		for _, m := range []int{18, 19, 78, 79, 80, 81, 508, 509} {
+			for _, k := range []int{128, 1024} {
+				add(set, m, k, 4, 6, 8)
+			}
+		}
 	case "carry":
 		for _, m := range []int{9, 10, 11, 16, 19, 20, 21, 30, 40, 80, 160, 320, 509, 510, 512, 1020, 1024, 1530, 1536, 2040, 2048, 3070, 3072, 4090, 4096} {
 			add(set, m, 128, 1, 2, 4)
@@ -136,6 +333,12 @@ func makeInput(s shape, seed uint64) *input {
 	g := rand.New(rand.NewPCG(seed, uint64(s.m)<<32|uint64(s.k)))
 	for i := range x.a {
 		x.a[i] = int8(g.Uint32N(3)) - 1
+	}
+	if rescueBand(s.band) {
+		fillRescue(x, seed)
+	}
+	if linearBand(s.band) {
+		fillLinear(x, seed)
 	}
 	g = rand.New(rand.NewPCG(seed^0x716351, uint64(s.k)<<32|uint64(s.n)))
 	for i := range x.b {

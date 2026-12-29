@@ -6,7 +6,7 @@ from fractions import Fraction
 from functools import cache
 
 from analyze import BASE, FOCUS, SETUP_FAMILIES, fmt, run
-from build_probe import ROOT, event0, require, INTEGRATED, RECIPE_FAMILIES
+from build_probe import ROOT, event0, require, INTEGRATED, LANE_TRIALS, RECIPE_FAMILIES
 from row_compact import read
 from row_order import output
 
@@ -55,6 +55,12 @@ def bands(family, case, m):
         panel = onecol_groups(family).get(case)
         require(panel is not None and (not m or m==panel[1]),"single-column panel")
         return panel[0]
+    if family in ("signbands","passes","seams","lanes",*LANE_TRIALS):
+        from row_signbands_plan import KINDS, SIZES
+        parts=case.split("-")
+        require(len(parts)==3 and parts[0]=="signbands" and parts[1] in KINDS and
+                any(str(n)==parts[2] and (not m or m==n) for n in SIZES),"sign band")
+        return parts[1]
     if family=="bipolar":
         from trit_bipolar import KINDS, SIZES
         parts = case.split("-")
@@ -118,7 +124,7 @@ def bands(family, case, m):
             if case.startswith(prefix+"held-"+name+"-"):
                 return name
         return bands("alternating",case[len(prefix):],m)
-    if family in ("turns","overlap","shifts"):
+    if family in ("turns","overlap","shifts","circuit"):
         for name in ("dots","holes","mixed","reverse"):
             if case.startswith("turns-"+name+"-"):
                 return name
@@ -433,6 +439,8 @@ def setup_bands(rows,count,family="stage23"):
             buckets = ("flat","ramp","four","five")
         elif family=="transfer":
             buckets = ("multiple","spoken","letters","width","mixed")
+        elif family in ("signbands","passes","seams","lanes",*LANE_TRIALS):
+            buckets = ("independent","eight","changes")
         elif family=="bipolar":
             buckets = ("sign","independent","eight","changes")
         elif family=="guardcol":
@@ -446,7 +454,7 @@ def setup_bands(rows,count,family="stage23"):
             buckets = ("difference","light","middle","uniform","sign","group","echo")
         elif family in RECIPE_FAMILIES:
             buckets = ("public","columns","piece8","piece4","piece2","piece1","few","cloud","iid")
-        if family in ("turns","overlap","shifts"):
+        if family in ("turns","overlap","shifts","circuit"):
             buckets = ("public","columns","piece8","piece4","piece2","piece1","dots","holes","mixed","reverse")
         if family=="alternating":
             buckets = ("public","columns","piece8","piece4","piece2","piece1")
@@ -498,6 +506,9 @@ def main(family, check):
         result.update(boundary(times,pairs,count))
     if family in SETUP_FAMILIES:
         result["setup_bands"] = setup_bands(read(folder/"setup_pairs.csv"),count,family)
+    if family=="circuit":
+        from reuse import CIRCUIT_TOTALS, report
+        result.update(report(cases,runs,CIRCUIT_TOTALS,bands))
     if family=="shifts":
         from reuse import SHIFTS_TOTALS, report
         result.update(report(cases,runs,SHIFTS_TOTALS,bands))
@@ -510,6 +521,18 @@ def main(family, check):
     if family=="onecol":
         from reuse import ONECOL_TOTALS, report
         result.update(report(cases,runs,ONECOL_TOTALS,bands))
+    if family in ("lanes","lanebatch"):
+        from reuse import LANES_TOTALS, report
+        result.update(report(cases,runs,LANES_TOTALS,bands))
+    if family=="seams":
+        from reuse import SEAMS_TOTALS, report
+        result.update(report(cases,runs,SEAMS_TOTALS,bands))
+    if family=="passes":
+        from reuse import PASSES_TOTALS, report
+        result.update(report(cases,runs,PASSES_TOTALS,bands))
+    if family=="signbands":
+        from reuse import SIGNBANDS_TOTALS, report
+        result.update(report(cases,runs,SIGNBANDS_TOTALS,bands))
     if family=="bipolar":
         from reuse import BIPOLAR_TOTALS, report
         result.update(report(cases,runs,BIPOLAR_TOTALS,bands))
@@ -589,7 +612,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol"))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes",*LANE_TRIALS))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)

@@ -10,6 +10,125 @@ from tern_product import CLOCKS, ROOT, SCHEDULES, audit, elapsed, paired, report
 
 
 def contrasts(suite, n, k=None):
+    if suite == "rescue":
+        spec = "tile8" if n==2 else "pinned" if k==128 else "vec8"
+        pairs = ["alias/auto","copyorient/orient","orient/orientlookup","orientlookup/look40",
+                 "orient/repair","linear/look40","repair/linear","orient/linear"]
+        pairs += [a+"/"+b for a in ("repair","orient")
+                  for b in ("look40","signedcsr","b48","nine36")]
+        return pairs+[a+"/"+b for a in ("linear","repair","orient","signedcsr","look40","b48","nine36")
+                      for b in ("auto","row8","dense",spec)]
+    if suite == "linear":
+        spec = "tile8" if n==2 else "pinned" if k==128 else "vec8"
+        pairs = ["alias/auto","copylinear/linear","linear/splitlookup","splitlookup/look40",
+                 "linear/look40","linear/look30","linear/sh40","linear/b48","linear/nine36",
+                 "sh40/look40","look40/look30"]
+        return pairs+[a+"/"+b for a in ("linear","splitlookup","look40","sh40","b48","nine36")
+                      for b in ("auto","row8","dense",spec)]
+    if suite in ("together","together4"):
+        base = "nine18" if n==4 else "nine36"
+        spec = "tile8" if n!=1 else "pinned" if k==128 else "vec8"
+        ctrl = ("auto","dense",spec) if n==4 else ("auto","dense","row8",spec)
+        pairs = ["alias/auto","copytogether/together","apart/fringe","pairs/fringe",
+                 "together/fringe","together/apart","pairs/apart","together/pairs",
+                 "together/route","together/cover","together/"+base,"fringe/"+base,
+                 "fringe/route","fringe/cover","route/"+base,"cover/"+base]
+        return pairs+[a+"/"+b for a in ("fringe","apart","pairs","together",base,"route") for b in ctrl]
+    if suite in ("fringe","fringe4"):
+        base = "nine18" if n==4 else "nine36"
+        spec = "tile8" if n!=1 else "pinned" if k==128 else "vec8"
+        ctrl = ("auto","dense",spec) if n==4 else ("auto","dense","row8",spec)
+        pairs = ["alias/auto","copyfringe/fringe","fringe/fringe128","fringe/"+base,
+                 "fringe128/"+base,"fringe/route","fringe/cover","route/"+base,"cover/"+base]
+        if n!=4:
+            pairs.append("nine36/nine18")
+        return pairs+[a+"/"+b for a in ("fringe","route","cover",base) for b in ctrl]
+    if suite in ("edgerule","edgerule4"):
+        base = "nine18" if n==4 else "nine36"
+        ctrl = ("auto","dense","tile8") if n==4 else ("auto","dense","row8","vec8" if n==1 else "tile8")
+        pairs = ["alias/auto","copycover/cover","route/cover","route/"+base,"cover/"+base]
+        if n!=4:
+            pairs.append("nine36/nine18")
+        return pairs+[a+"/"+b for a in ("route","cover",base) for b in ctrl]
+    if suite=="cover":
+        ctrl="tile8" if n==2 else "pinned" if k==128 else "vec8"
+        pairs=["alias/auto","copycover/cover","nine36/nine18","s30/s10","o30/s30","b48/b16",
+               "cover/nine36","cover/nine18","cover/b48","cover/s30","cover/o30","nine36/s30","nine36/b48"]
+        if n==1 and k==128:
+            pairs.extend(["cover/balanced","nine36/balanced"])
+        return pairs+[a+"/"+b for a in ("cover","nine36","o30","b48","s30")
+                      for b in ("auto","dense","row8",ctrl)]
+    if suite=="cover4":
+        pairs=["alias/auto","copycover/cover","cover/nine18","cover/pair","cover/base4","cover/six",
+               "cover/over6","nine18/pair","over6/six","pair/base4"]
+        return pairs+[a+"/"+b for a in ("cover","nine18","pair","over6")
+                      for b in ("auto","dense","tile8")]
+    if suite=="nine":
+        ctrl="tile8" if n==2 else "pinned" if k==128 else "vec8"
+        pairs=["alias/auto","same9/nine18","nine36/nine18","b48/b16","s30/s10","look30/sh30",
+               "s30/b48","look30/s30","look30/b48","row8/dense","row8/"+ctrl,ctrl+"/dense"]
+        trials=("nine18","nine36")
+        pairs.extend(a+"/"+b for a in trials for b in ("b16","b48","s10","s30","look30","sh30","carry"))
+        if k==128:
+            pairs.extend(a+"/balanced" for a in (*trials,"b48"))
+        return pairs+[a+"/"+b for a in (*trials,"b48","s30","look30","sh30","carry")
+                      for b in ("auto","row8","dense",ctrl)]
+    if suite=="nine4":
+        pairs=["alias/auto","same9/nine18","pair/base4","look/shift","look/base4",
+               "look/pair","halves/pair","short/pair","tile8/dense"]
+        controls=("pair","base4","look","shift","halves","six","short")
+        pairs.extend("nine18/"+b for b in controls)
+        return pairs+[a+"/"+b for a in ("nine18",*controls) for b in ("auto","dense","tile8")]
+    if suite=="radix":
+        ctrl="tile8" if n==2 else "pinned" if k==128 else "vec8"
+        pairs=["alias/auto","same30/look30","look10/sh10","look30/sh30","look40/sh40",
+               "look30/look10","look40/look10","look40/look30","sh30/sh10","sh40/sh10","sh40/sh30",
+               "b48/b16","s30/s10","f40/f10","s30/carry","s30/b48","f40/b48","f40/s30",
+               "row8/dense","row8/"+ctrl,ctrl+"/dense"]
+        trials=("look30","sh30","look40","sh40")
+        if k==128:
+            pairs.extend(name+"/balanced" for name in (*trials,"b48"))
+        pairs.extend(a+"/"+b for a in trials for b in ("s30","f40","b48","carry"))
+        return pairs+[a+"/"+b for a in (*trials,"s30","b48","f40","carry")
+                      for b in ("auto","row8","dense",ctrl)]
+    if suite=="radwide":
+        pairs=["alias/auto","samelook/look","look/shift","halves/six","short/halves",
+               "halves/base4","short/base4","six/base4","tile8/dense"]
+        pairs.extend(a+"/"+b for a in ("look","shift") for b in ("halves","short","base4","six"))
+        return pairs+[a+"/"+b for a in ("look","shift","six","short","halves","base4")
+                      for b in ("auto","dense","tile8")]
+    if suite=="sum2":
+        pairs=["alias/auto","again/added","added/direct","added/auto","direct/auto",
+               "added/dense","added/tile8","direct/dense","direct/tile8","tile8/dense",
+               "added/row8","direct/row8","row8/dense","row8/tile8"]
+        if k%128==0:
+            pairs.extend(name+"/"+ref for name in ("b48","s30","f40") for ref in ("added","dense","tile8","row8"))
+        return pairs
+    if suite in ("strips","stripedge"):
+        ctrl="tile8" if n==2 else "pinned" if k==128 else "vec8"
+        tests=["b48","f40","s30","carry"]
+        pairs=["alias/auto","same48/b48","b48/b16","f40/f10","s30/s10","s30/carry",
+               "s10/carry","f40/s30","s30/b48","f40/b48",ctrl+"/dense"]
+        if k==128:
+            tests.append("balanced")
+            pairs.extend(["b48/balanced","b16/balanced"])
+        if suite=="stripedge":
+            tests.extend(["o30","o40"])
+            pairs.extend(["o40/f40","o30/s30","o40/o30","o40/b48","o30/b48"])
+        return pairs+[a+"/"+b for a in tests for b in ("auto","dense",ctrl)]
+    if suite in ("wing","wingtail"):
+        base = ["alias/auto","short/halves","short/six","halves/six","short/auto","base4/auto",
+                "short/base4","halves/base4","six/base4","tile8/dense"]
+        checked = ["halves","short","six","base4"]
+        if suite=="wing":
+            base += ["twin/short"]
+            if n==4:
+                base += ["six/carry","short/carry"]
+        else:
+            base += ["over5/halves","over6/six","over84/short","over84/over5","over84/over6",
+                     "over84/base4","over5/base4","over6/base4","over84/auto"]
+            checked += ["over5","over6","over84"]
+        return base + [a+"/"+b for a in checked for b in ("dense","tile8")]
     if suite in ("carry", "carrylong"):
         pairs = ["alias/auto", "carry/auto", "carry/dense", "auto/dense"]
         ctrl = "tile8" if n > 1 else ("pinned" if k == 128 else "vec8")
@@ -141,7 +260,7 @@ def calculate(suite, check, root=ROOT, offsets=None):
     detail, summary = aggregate(entries)
     save(folder/"paired.csv", detail, check)
     save(folder/"summary.csv", summary, check)
-    if suite in ("duets", "spans", "edge3", "carry", "carrylong"):
+    if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide", "nine", "nine4", "cover", "cover4", "edgerule", "edgerule4", "fringe", "fringe4", "together", "together4", "linear", "rescue"):
         save(folder/"matched.csv", matched(detail, summary), check)
     print(len(detail), "series decisions", len(summary), "groups")
     return meta
