@@ -97,5 +97,13 @@ func TestHiddenDeep(t *testing.T) {
 		}
 		check(t, a, p, 1, false)
 		check(t, a, p, 4, false)
+		folded := p.ReuseCorrections()
+		expected := map[int]int{1296: 44064, 4096: 173824}[n]
+		fs := folded.Stats()
+		if fs.Multiplies != expected || fs.SavedMultiplies != s.Multiplies-expected || fs.Additions != s.Additions || fs.SharedTransfers != 4*b {
+			t.Fatal("shared", n, fs)
+		}
+		check(t, a, folded, 2, false)
+		t.Log("reused", n, fs, folded.RetainedBytes())
 	}
 }

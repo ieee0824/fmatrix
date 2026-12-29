@@ -67,6 +67,10 @@ func (p *Matrix) column(y, x []int64, step int, work []int64, rev int) {
 			for j := range h.v {
 				small[j] = x[cols[j*b+q]*step]
 			}
+			if h.reuse != nil {
+				h.reuse.forward(mid, small, b, q)
+				continue
+			}
 			var sum int64
 			if u := h.unit; u >= 0 {
 				sum = small[u]
@@ -113,15 +117,19 @@ func (p *Matrix) column(y, x []int64, step int, work []int64, rev int) {
 			for i := 1; i < len(h.v); i++ {
 				sum += mid[i*b+q]
 			}
-			for j, v := range h.v {
-				if j == h.unit {
-					small[j] = sum
-				} else {
-					small[j] = v * sum
+			if h.reuse != nil {
+				h.reuse.backward(small, mid, b, q, sum)
+			} else {
+				for j, v := range h.v {
+					if j == h.unit {
+						small[j] = sum
+					} else {
+						small[j] = v * sum
+					}
 				}
-			}
-			for _, s := range h.corrections {
-				small[s.j] += s.z * mid[s.i*b+q]
+				for _, s := range h.corrections {
+					small[s.j] += s.z * mid[s.i*b+q]
+				}
 			}
 			for j := range h.v {
 				y[cols[j*b+q]*step] += small[j]

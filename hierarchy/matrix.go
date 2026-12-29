@@ -37,6 +37,7 @@ type line struct {
 	children   []Matrix
 }
 type transfer struct {
+	reuse       *reuse
 	v           []int64 // nonzero, with v[unit]=1 if unit>=0
 	unit        int
 	corrections []correction
@@ -51,9 +52,10 @@ type correction struct {
 // +/-1, count as multiplies. Levels counts non-leaf depths. Expanded
 // transfers use all m² multipliers and store no sparse corrections.
 type Stats struct {
-	Order, Levels, Internal, Leaves int
-	Transfers, Corrections          int
-	Multiplies, Additions           int
+	Order, Levels, Internal, Leaves  int
+	Transfers, Corrections           int
+	SharedTransfers, SavedMultiplies int
+	Multiplies, Additions            int
 }
 
 // Search selects the way to recover the axes at each eligible node.
@@ -170,6 +172,11 @@ func (p *Matrix) count(s *Stats, depth int) {
 					s.Multiplies--
 				}
 				s.Additions += len(h.v) - 1 + len(h.corrections)
+				if h.reuse != nil {
+					s.SharedTransfers++
+					s.SavedMultiplies += h.reuse.saved
+					s.Multiplies -= h.reuse.saved
+				}
 			}
 			for i := range l.children {
 				l.children[i].count(s, depth+1)
@@ -202,7 +209,7 @@ func (p *Matrix) storage() uint64 {
 			l := &z.lines[side][g]
 			bytes += space(l.children) + space(l.transforms) + space(l.full)
 			for _, h := range l.transforms {
-				bytes += space(h.v) + space(h.corrections)
+				bytes += space(h.v) + space(h.corrections) + h.reuse.storage()
 			}
 			for i := range l.children {
 				bytes += l.children[i].storage()
