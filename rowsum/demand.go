@@ -58,6 +58,7 @@ func demandSets(rows neighbours, k int, left *int64) (demandGraph, bool) {
 		return demandGraph{}, false
 	}
 	d := demandGraph{inputs: k, roots: make([]int, m)}
+	initial := *left
 	names := make(map[parts]int)
 	var ids, terms []int
 	for y := range m {
@@ -69,7 +70,7 @@ func demandSets(rows neighbours, k int, left *int64) (demandGraph, bool) {
 			d.roots[y] = 1 + row[0]
 			continue
 		}
-		if len(row) >= bits.UintSize-1 {
+		if !fitsSplits(len(row), initial) || len(row) >= bits.UintSize-1 {
 			return demandGraph{}, false
 		}
 		masks := 1 << len(row)

@@ -28,7 +28,7 @@ func checkPriced[T Integer](t *testing.T, a []T, m, k int, opt PricedOptions) Pr
 		t.Fatal("base", base, s, err)
 	}
 	v := counts{s.Additions, s.Shared}
-	if p.References() != s.Additions+s.Shared+base.ActiveRows || p.Shared() != s.Shared ||
+	if s.Rejected != 0 || p.References() != s.Additions+s.Shared+base.ActiveRows || p.Shared() != s.Shared ||
 		p.References() > base.Nonzeros || s.Cost != opt.Prices.total(v) || s.Bound > s.Cost ||
 		s.Cost > opt.Prices.total(counts{base.Additions, b.Shared()}) ||
 		s.Cost > opt.Prices.total(counts{adds: base.DirectAdditions}) ||
@@ -72,7 +72,7 @@ func TestPricedFour(t *testing.T) {
 				opt := PricedOptions{Prices: p, Budget: budget}
 				prog, s, err := CompilePriced(a, 4, 4, opt)
 				count++
-				if err != nil || s.Bound > p.total(want) || s.Cost < p.total(want) ||
+				if err != nil || s.Rejected != 0 || s.Bound > p.total(want) || s.Cost < p.total(want) ||
 					s.Work > budget || prog.Shared() != s.Shared || prog.References() != s.Additions+s.Shared+s.Base.ActiveRows {
 					t.Fatal("bounds", err, rows, opt, s, want)
 				}

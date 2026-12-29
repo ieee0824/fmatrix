@@ -121,7 +121,7 @@ func collectWords(r, a neighbours, p Prices, left *int64) (inventory, bool) {
 			}
 		}
 		for _, z := range touched {
-			if !b.observe(y, meet[z], left) {
+			if !fitsMeeting(len(meet[z]), p, *left) || !b.observe(y, meet[z], left) {
 				return inventory{}, false
 			}
 			meet[z] = meet[z][:0]

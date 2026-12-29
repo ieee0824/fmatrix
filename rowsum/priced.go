@@ -11,7 +11,9 @@ var ErrPrice = errors.New("rowsum: invalid prices or search budget")
 // PricedOptions controls a second planning pass. The standard plan
 // and the independent row plan are always considered. Budget pays
 // for additional structural and dynamic searches, not multiplication.
-// A zero budget disables the second pass.
+// A zero budget disables the second pass. Each exponential solver
+// may spend at most 2^20 steps per component even when the total
+// budget is larger. Exhaustion yields a valid plan and a lower bound.
 type PricedOptions struct {
 	Base   Options
 	Prices Prices
@@ -33,6 +35,7 @@ type PricedStats struct {
 	WordStates                            int64
 	// TiesCertified certifies minimum Shared among cost minimizers.
 	TiesCertified bool
+	Rejected      int // internal witnesses rejected by the consistency check
 }
 
 // Optimal certifies only the weighted objective in the disjoint model.
@@ -125,6 +128,25 @@ func maxTerms(r neighbours) int {
 	return n
 }
 
+// Only attach the cost certificate to an actual witness. The reverse
+// problem has all g.cols outputs active; converting it back changes
+// additions by g.cols - active and preserves the number of shared sums.
+func (b *pricePlanner) witness(c circuit, target counts, rev bool, active int) (priceCandidate, bool) {
+	valid := tally(c) == target
+	if rev {
+		target.adds += len(c.out) - active
+		c = c.transpose()
+		c.lower = 0
+		valid = valid && tally(c) == target
+	}
+	if !valid {
+		b.s.Rejected++
+		return priceCandidate{}, false
+	}
+	b.s.ExactDP++
+	return priceCandidate{c, target, b.price.total(target), true}, true
+}
+
 func (b *pricePlanner) local(g relation, active int) priceCandidate {
 	p := b.price
 	direct := len(g.edges) - active
@@ -152,7 +174,7 @@ func (b *pricePlanner) local(g relation, active int) priceCandidate {
 			}
 			// Both searches are exact when they complete. Reserve at
 			// least half of the remaining budget for the demand DP.
-			allowance := b.left / 2
+			allowance := min(maxWindow, b.left/2)
 			// With at most four terms a row has at most seven root
 			// splits. On tiny budgets avoid setting up two solvers.
 			if maxTerms(rows) <= 4 && b.left < 1024 {
@@ -161,33 +183,28 @@ func (b *pricePlanner) local(g relation, active int) priceCandidate {
 			local := allowance
 			lib, ok := collectWords(rows, atoms, p, &local)
 			if ok {
-				_, selected, done := lib.selectWords(rows, p, &local, &b.bits)
+				target, selected, done := lib.selectWords(rows, p, &local, &b.bits)
 				if done {
-					b.left -= allowance - local
 					program := lib.build(rows, len(atoms.offset)-1, selected)
-					if rev {
-						program = program.transpose()
-						program.lower = 0
+					if z, valid := b.witness(program, target, rev, active); valid {
+						b.left -= allowance - local
+						b.s.BitDP++
+						return z
 					}
-					z := tally(program)
-					b.s.ExactDP++
-					b.s.BitDP++
-					return priceCandidate{program, z, p.total(z), true}
 				}
 			}
 			b.left -= allowance - local
-			if d, ok := demandSets(rows, len(atoms.offset)-1, &b.left); ok {
-				if _, path, done := d.minimize(p, &b.left, &b.w); done {
-					program := d.build(path)
-					if rev {
-						program = program.transpose()
-						program.lower = 0
+			allowance = min(maxWindow, b.left)
+			local = allowance
+			if d, ok := demandSets(rows, len(atoms.offset)-1, &local); ok {
+				if target, path, done := d.minimize(p, &local, &b.w); done {
+					if z, valid := b.witness(d.build(path), target, rev, active); valid {
+						b.left -= allowance - local
+						return z
 					}
-					z := tally(program)
-					b.s.ExactDP++
-					return priceCandidate{program, z, p.total(z), true}
 				}
 			}
+			b.left -= allowance - local
 		}
 	}
 	if best.program.out == nil {
