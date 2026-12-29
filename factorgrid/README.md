@@ -36,10 +36,11 @@ if err := p.MulTranspose(z, y, width, work); err != nil { return err }
 | [CompileJohnsonMethod](johnson.go) | [二人組と中央の層の計算](../docs/JOHNSON_PAIRS.md)を切り替え、同じ64ビット演算で比較する |
 | [RecognizeLayers](layers.go) と [CompileBetween](between.go) | [行と列で組の大きさが違う場合](../docs/JOHNSON_CROSS.md)の復元と積 |
 | [CompileIntersection](intersection.go) | [距離ごとの係数から直接積を作る](../docs/JOHNSON_IMPLICIT.md)。区間表の保存を省く |
+| [CompileProfileCube](profile_cube.go) と [CompileTernarySweep](ternary_sweep.go) | [同じ入力で多数の係数を試す](../docs/JOHNSON_SWEEP.md)。全結果を持たずに1行ずつ取り出せる |
 | [RecognizeRadial](profile.go) | [距離ごとに異なる値を持つ行列](../docs/JOHNSON_RADIAL.md)を復元し、係数を置き換えて再利用する |
 | [CompileParity](parity.go) | [奇偶で向きの決まる部分族](../docs/PARITY_GRID.md)の三つの計画。不一致は `ErrParity` |
 
-固定長整数で通常の認識、係数の構築は $O(mn)$ 時間、入出力とは別に $O(m+n)$ 語。順番の最適化には追加費用がある。軸数 $k$、コピーを除いた核が $p\times q$ のとき、順番まで含めた最悪時間は $O(mn+kpq)$。正方で全軸が二値の場合、通常の積は一列あたり $O(N\log N)$ 算術回である。$N$ は核の次数で、物理的なコピーと尺度に $O(m+n)$ 回が別にかかる。全ての計画は真の行列の構成を渡さずに作れる。
+固定長整数で通常の認識、係数の構築は $O(mn)$ 時間、入出力とは別に $O(m+n)$ 語。順番の最適化には追加費用がある。軸数 $k$、コピーを除いた核が $p\times q$ のとき、順番まで含めた最悪時間は $O(mn+kpq)$。正方で全軸が二値の場合、通常の積は一列あたり $O(N\log N)$ 算術回である。$N$ は核の次数で、物理的なコピーと尺度に $O(m+n)$ 回が別にかかる。通常の復元には行列の構成を渡す必要がない。交差数を指定して直接組み立てる計画や複数プロファイルの計画では、同じ論理座標とその形状を与える。
 
 ```sh
 go test -count=1 ./factorgrid
