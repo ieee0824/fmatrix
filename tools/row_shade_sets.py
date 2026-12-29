@@ -127,7 +127,7 @@ def predict(case, source_data, method):
 
 def generate(root, two_bases, orders):
     plans = {r["case"]: r for r in read(root/"plans.csv")}
-    assignments = {r["case"]: r for r in read(root/"assign.csv")}
+    assignments = {r["case"]: r for r in read(root/"assign.csv") if r["method"] == "profit"}
     for case in read(root/"cases.csv"):
         c = case["case"]
         data = source(case, plans[c], assignments[c], two_bases=two_bases)
@@ -150,7 +150,7 @@ def verify(root, orders, check, offline, *, two_bases):
             require(total == int(r["reads"]) and [total]+losses+[0] == sorted([total]+losses+[0], reverse=True)
                     and 0 <= int(r["moved"]) <= int(r["movable"]) and len(r["sha256"]) == 64, "line counts")
             if method in HEIGHT:
-                ref = {"raw2": "auto", "twice": "top2"}.get(method, "rank")
+                ref = {"raw2": orders[0], "twice": "top2"}.get(method, "rank")
                 col = "t"+str(HEIGHT[method])
                 require(int(r[col]) <= int(pairs[key, ref][col]), "loss "+key+" "+method)
     output(path, rows, check)
