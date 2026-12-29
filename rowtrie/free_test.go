@@ -4,6 +4,7 @@ import (
 	"math/rand/v2"
 	"slices"
 	"testing"
+	"unsafe"
 )
 
 // Keep *labeled* columns, including zeros and duplicates, in the oracle.
@@ -102,6 +103,7 @@ func TestFreeExhaustive(t *testing.T) {
 		a := make([]int8, m*k)
 		for {
 			checkFree(t, a, m, k, Options{})
+			checkFree(t, a, m, k, Options{PerPayloadByte: 1, MaxPatterns: 2})
 			i := 0
 			for ; i < len(a); i++ {
 				if int(a[i])+1 < z {
@@ -138,7 +140,7 @@ func TestFreeWithPrices(t *testing.T) {
 				a[i*k+j] = x
 			}
 		}
-		opt := Options{MaxPatterns: rng.IntN(m + 1), PerBlock: uint32(rng.IntN(5)), PerIndexByte: uint32(rng.IntN(3)), PerStep: uint32(rng.IntN(4))}
+		opt := Options{MaxPatterns: rng.IntN(m + 1), PerBlock: uint32(rng.IntN(5)), PerPayloadByte: uint32(rng.IntN(4)), PerIndexByte: uint32(rng.IntN(3)), PerStep: uint32(rng.IntN(4))}
 		checkFree(t, a, m, k, opt)
 	}
 }
@@ -175,5 +177,94 @@ func TestTypeBudget(t *testing.T) {
 	}
 	if l, err := OptimizeFree(v, 3, k, Options{}, 2); err != nil || l.Steps != 2*k || l.Additions != 2*(k-1) {
 		t.Fatal(l, err)
+	}
+}
+
+// Try every pair of positions for repeated columns 0,1, both orders of
+// columns 2,3 and all cuts that keep the repeated pair in one block.
+func together(a []int8, m int, opt Options) (best Layout, found bool) {
+	for i := 0; i < 4; i++ {
+		for j := i + 1; j < 4; j++ {
+			for _, rest := range [][2]int{{2, 3}, {3, 2}} {
+				p := make([]int8, len(a))
+				used := 0
+				for x := range 4 {
+					c := 0
+					if x != i && x != j {
+						c = rest[used]
+						used++
+					}
+					for r := range m {
+						p[4*r+x] = a[4*r+c]
+					}
+				}
+				v, ok := bruteWhere(p, m, 4, opt, func(bs []Block) bool {
+					for _, b := range bs {
+						if b.First <= i && j < b.End {
+							return true
+						}
+					}
+					return false
+				})
+				if ok && (!found || beats(v, best)) {
+					best = v
+					found = true
+				}
+			}
+		}
+	}
+	return
+}
+
+func TestSplittingIsNecessary(t *testing.T) {
+	for _, tc := range []struct {
+		rows, price, states int
+		free, joined        uint64
+	}{
+		{64, 2, 8, 552, 552}, {65, 2, 12, 557, 558}, {72, 1, 8, 297, 297}, {73, 1, 12, 299, 300},
+	} {
+		a := []int8{1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 2, 1, 0, 0, 1, 0, 0, 0, 2, 0, 2, 2, 0, 3}
+		for len(a) < tc.rows*4 {
+			a = append(a, 0, 0, 1, 0)
+		}
+		opt := Options{PerPayloadByte: uint32(tc.price), MaxPatterns: 5}
+		checkFree(t, a, tc.rows, 4, opt)
+		if _, err := OptimizeFree(a, tc.rows, 4, opt, tc.states-1); err != ErrBudget {
+			t.Fatal(err)
+		}
+		got, err := OptimizeFree(a, tc.rows, 4, opt, tc.states)
+		if err != nil {
+			t.Fatal(err)
+		}
+		best, ok := together(a, tc.rows, opt)
+		fixed := uint64(9*tc.price) * uint64(unsafe.Sizeof(term{}))
+		if unsafe.Sizeof(block{}) == 32 && (!ok || got.Score-fixed != tc.free || best.Score-fixed != tc.joined) {
+			t.Fatal(tc, got, best, ok)
+		}
+	}
+}
+
+// Digit 2 for a type of weight >=3 is a valid last block but cannot
+// itself be a closed prefix. Try arbitrary renamed copies and zeros.
+func TestFreeLongTypes(t *testing.T) {
+	rng := rand.New(rand.NewPCG(20261229, 823))
+	for trial := range 32 {
+		m := 3 + rng.IntN(14)
+		if trial < 12 {
+			m += 83
+		}
+		k := 5
+		if trial%10 == 0 {
+			k = 6
+		}
+		a := make([]int8, m*k)
+		for i := range m {
+			x, y := int8(rng.IntN(4)), int8(rng.IntN(3))
+			copy(a[k*i:], []int8{x, y, -x, -y, 3 * x})
+			if k == 6 {
+				a[k*i+5] = int8(rng.IntN(4))
+			}
+		}
+		checkFree(t, a, m, k, Options{PerStep: 1, PerPayloadByte: 2, MaxPatterns: 3 + rng.IntN(6)})
 	}
 }

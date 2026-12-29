@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"slices"
 	"testing"
+	"unsafe"
 )
 
 // No row ordering, divergence indices or state merging in the oracle.
@@ -46,8 +47,12 @@ func explicit(a []int8, m, k, lo, hi int) charge {
 }
 
 func brute(a []int8, m, k int, opt Options) (Layout, bool) {
+	return bruteWhere(a, m, k, opt, nil)
+}
+
+func bruteWhere(a []int8, m, k int, opt Options, allow func([]Block) bool) (Layout, bool) {
 	table := make([][]charge, k)
-	var direct, scaled uint64
+	var direct, scaled, terms uint64
 	for i := range m {
 		seen := false
 		for _, x := range a[i*k : (i+1)*k] {
@@ -63,10 +68,12 @@ func brute(a []int8, m, k int, opt Options) (Layout, bool) {
 	for j := range k {
 		coeff := map[int8]bool{}
 		for i := range m {
-			if x := a[i*k+j]; x != 0 && x != 1 {
+			if x := a[i*k+j]; x != 0 {
 				coeff[x] = true
 			}
 		}
+		terms += uint64(len(coeff))
+		delete(coeff, 1)
 		scaled += uint64(len(coeff))
 		table[j] = make([]charge, k+1)
 		for r := j + 1; r <= k; r++ {
@@ -101,20 +108,27 @@ func brute(a []int8, m, k int, opt Options) (Layout, bool) {
 				size = 4
 			}
 			p.IndexBytes += uint64(m * size)
+			if size != 0 {
+				p.PayloadBytes += uint64(unsafe.Sizeof(block{}))
+			}
 			p.Additions += t.adds
 			p.Steps += t.edges
 			first = r
 		}
-		if !valid {
+		if !valid || allow != nil && !allow(p.Blocks) {
 			continue
 		}
+		copyUse, addUse := make([]bool, len(p.Blocks)), make([]bool, len(p.Blocks))
 		for i := range m {
 			used := false
-			for _, b := range p.Blocks {
+			for j, b := range p.Blocks {
 				for _, x := range a[i*k+b.First : i*k+b.End] {
 					if x != 0 {
 						if used {
 							p.Additions++
+							addUse[j] = true
+						} else {
+							copyUse[j] = true
 						}
 						used = true
 						break
@@ -122,7 +136,13 @@ func brute(a []int8, m, k int, opt Options) (Layout, bool) {
 				}
 			}
 		}
-		p.Score = p.Additions + uint64(opt.PerBlock)*uint64(len(p.Blocks)) +
+		for j := range p.Blocks {
+			if copyUse[j] && addUse[j] {
+				p.PayloadBytes += uint64((m + 7) / 8)
+			}
+		}
+		p.PayloadBytes += p.IndexBytes + terms*uint64(unsafe.Sizeof(term{})) + p.Steps*uint64(unsafe.Sizeof(edge{}))
+		p.Score = p.Additions + p.PayloadBytes*uint64(opt.PerPayloadByte) + uint64(opt.PerBlock)*uint64(len(p.Blocks)) +
 			uint64(opt.PerIndexByte)*p.IndexBytes + uint64(opt.PerStep)*p.Steps
 		// Increasing cut masks prefer the smaller last start recursively.
 		if !found || beats(p, best) {
@@ -159,7 +179,7 @@ func checkAll(t *testing.T, a []int8, m, k int, opt Options) {
 	if err != nil || !ok || !slices.Equal(got.Blocks, want.Blocks) ||
 		got.Score != want.Score || got.Additions != want.Additions || got.DirectAdditions != want.DirectAdditions ||
 		got.Steps != want.Steps || got.IndexBytes != want.IndexBytes ||
-		got.PeakPatterns != want.PeakPatterns || got.Multiplies != want.Multiplies {
+		got.PeakPatterns != want.PeakPatterns || got.Multiplies != want.Multiplies || got.PayloadBytes != want.PayloadBytes {
 		t.Fatalf("%dx%d %+v: got %+v (%v), want %+v (feasible=%v); A=%v", m, k, opt, got, err, want, ok, a[:min(70, len(a))])
 	}
 }
@@ -169,7 +189,7 @@ func TestExhaustivePartitions(t *testing.T) {
 		m, k, alphabet := spec[0], spec[1], spec[2]
 		a := make([]int8, m*k)
 		for {
-			for _, opt := range []Options{{}, {MaxPatterns: 1}, {MaxPatterns: 2, PerIndexByte: 1, PerStep: 2}, {PerBlock: 2}} {
+			for _, opt := range []Options{{}, {MaxPatterns: 1}, {MaxPatterns: 2, PerIndexByte: 1, PerStep: 2}, {PerBlock: 2}, {PerPayloadByte: 1}, {PerPayloadByte: 3, MaxPatterns: 2, PerStep: 1}} {
 				checkAll(t, a, m, k, opt)
 			}
 			at := 0
@@ -202,7 +222,7 @@ func TestSignedAndLargeAlphabets(t *testing.T) {
 			}
 		}
 		checkAll(t, a, m, k, Options{MaxPatterns: rng.IntN(m + 1), PerStep: uint32(rng.IntN(4)),
-			PerIndexByte: uint32(rng.IntN(2)), PerBlock: uint32(rng.IntN(2))})
+			PerIndexByte: uint32(rng.IntN(2)), PerBlock: uint32(rng.IntN(2)), PerPayloadByte: uint32(rng.IntN(3))})
 	}
 	for _, n := range []int{255, 256, 65535, 65536} {
 		a := make([]int, n)
@@ -239,5 +259,29 @@ func TestLongAndInvalid(t *testing.T) {
 	got, err := Optimize(a, 4, k, Options{MaxPatterns: 1})
 	if err != nil || len(got.Blocks) != 1 || got.Additions != k-1 || got.Steps != k {
 		t.Fatal(got, err)
+	}
+}
+
+func TestFirstUseHistory(t *testing.T) {
+	var a []int8
+	for i := range 20 {
+		r := "011111111"
+		if i == 0 {
+			r = "111111101"
+		}
+		for _, x := range r {
+			a = append(a, int8(x-'0'))
+		}
+	}
+	opt := Options{PerPayloadByte: 1}
+	checkAll(t, a, 20, 9, opt)
+	p, l, err := Compile(a, 20, 9, opt)
+	if err != nil || p.PayloadBytes() != l.PayloadBytes || l.Score != l.Additions+p.PayloadBytes() {
+		t.Fatal(l, err)
+	}
+	// Closing either suffix after column eight has the same classes.
+	// At column nine, only the later start requires a bitmap.
+	if unsafe.Sizeof(block{}) == 32 && (len(l.Blocks) != 1 || l.Score-9*24 != 194) {
+		t.Fatal(l)
 	}
 }

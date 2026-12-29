@@ -68,7 +68,7 @@ func checkProgram(t *testing.T, p *Matrix, l Layout) {
 			prev[i] = true
 		}
 	}
-	if t0 != len(p.terms) || e0 != len(p.edges) || uint64(e0) != l.Steps ||
+	if p.PayloadBytes() != l.PayloadBytes || t0 != len(p.terms) || e0 != len(p.edges) || uint64(e0) != l.Steps ||
 		scaled != l.Multiplies || adds != l.Additions || uint64(len(p.ids)) != l.IndexBytes ||
 		p.clearOutput != slices.Contains(prev, false) {
 		t.Fatal("operation mismatch", adds, scaled, l)
