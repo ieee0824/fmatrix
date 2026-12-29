@@ -30,7 +30,7 @@ def details(inputs, samples, pairs):
                                maximum=max(diff))
 
 
-def run(args, *, experiment, suite, inputs, methods, pairs):
+def run(args, *, experiment, suite, inputs, methods, pairs, on_trace=None):
     folder = suite.ROOT/"cache"
     rows = read(suite.ROOT/"arm/counts.csv")
     counts = {(r["case"], r["phase"], r["method"]): r for r in rows}
@@ -41,7 +41,8 @@ def run(args, *, experiment, suite, inputs, methods, pairs):
         samples.load(folder/"samples.csv.gz")
     else:
         fresh, seen, samples = trace.measure(inputs, methods=methods, replay=True, experiment=experiment,
-                                             roster=suite.NAMES, layout=gap.peel.sf.corpus.signed.shape)
+                                             roster=suite.NAMES, layout=gap.peel.sf.corpus.signed.shape,
+                                             on_trace=on_trace)
         require(len(fresh) == len(inputs)*len(methods)*2, "ARM roster")
         for key, r in fresh.items():
             require({k: str(v) for k, v in r.items()} == counts[key], f"ARM counts changed {key}")

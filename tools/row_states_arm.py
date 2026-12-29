@@ -156,7 +156,8 @@ class Samples:
                     csv.writer(stream, lineterminator="\n").writerows(self.rows())
 
 
-def measure(inputs, methods=METHODS, replay=True, *, experiment="states", roster=METHODS, layout=shape, borrowed=()):
+def measure(inputs, methods=METHODS, replay=True, *, experiment="states", roster=METHODS, layout=shape, borrowed=(),
+            on_trace=None):
     out, markers = probe.build(experiment=experiment)
     plans = recipes(inputs) if experiment == "states" else None
     exe = out/"readcache"
@@ -188,6 +189,8 @@ def measure(inputs, methods=METHODS, replay=True, *, experiment="states", roster
         for name in inputs:
             raw = traces[name]
             r = rows[name, "full", label]
+            if on_trace is not None:
+                on_trace(name, label, r, raw)
             require(len(raw) >= r["loads"]+r["stores"], "incomplete memory events")
             seen.append(dict(case=name, method=label, lines=len(raw), sha256=trace_digest(raw)))
             merged.extend(raw)
