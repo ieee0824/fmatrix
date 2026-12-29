@@ -59,3 +59,106 @@ func TestPricesAllFour(t *testing.T) {
 	}
 	t.Log("price cases", 1<<16, "at minimum", tight, "certified", certified, "improved", improved, "raised rank", extra)
 }
+
+// Here d<=2 for every bundle. Each nonzero dependent uses one
+// pivot, so Q = R + (number of assigned nonzero vectors).
+func tinyCharge(a []uint16, mask []bool, r int) int {
+	for i, row := range mask {
+		for t := range 2 {
+			off := i/2*8 + i%2*2
+			if row {
+				if a[off+t] != 0 || a[off+t+4] != 0 {
+					r++
+				}
+			} else if a[off+4*t] != 0 || a[off+4*t+1] != 0 {
+				r++
+			}
+		}
+	}
+	return r
+}
+
+func TestTieOptAllFour(t *testing.T) {
+	d := Shape{4, 4, 2, 2}
+	a := make([]uint16, 16)
+	rp, pq, rq, rescued, reduced, tighter, worse := 0, 0, 0, 0, 0, 0, 0
+	for i := range 1 << 16 {
+		for j := range a {
+			a[j] = uint16(i >> j & 1)
+		}
+		start, _, err := Assign(a, d, Options{Mode: Exact})
+		if err != nil {
+			t.Fatal(i, err)
+		}
+		g, _ := field(a, d)
+		f, ok := g.rankFace(start.Witness)
+		if !ok {
+			t.Fatal(i)
+		}
+		bestR, bestP, bestQ, atRP, atRQ, atPQ := 17, 17, 17, 17, 17, 17
+		for bits := range 16 {
+			mask := maskAt(4, bits)
+			r, p := scores(a, d, mask)
+			q := tinyCharge(a, mask, r)
+			value, in := f.eval(mask)
+			if in != (r == len(start.Witness)) || in && value != q {
+				t.Fatal(i, bits, r, p, q, in, value)
+			}
+			if r < bestR {
+				bestR = r
+				atRP = p
+				atRQ = q
+			} else if r == bestR {
+				atRP = min(atRP, p)
+				atRQ = min(atRQ, q)
+			}
+			if p < bestP {
+				bestP = p
+				atPQ = q
+			} else if p == bestP {
+				atPQ = min(atPQ, q)
+			}
+			bestQ = min(bestQ, q)
+		}
+
+		if bestR != len(start.Witness) {
+			t.Fatal(i, bestR, start)
+		}
+		if atRP > bestP {
+			rp++
+		}
+		if atRQ > bestQ {
+			rq++
+		}
+		if atPQ > bestQ {
+			pq++
+		}
+		_, before := scores(a, d, start.ByRow)
+		if before > bestP && atRP == bestP {
+			rescued++
+		}
+		cut, q, err := WitnessCut(a, d, start.Witness)
+		if err != nil || q != atRQ {
+			t.Fatal(i, err, q, atRQ)
+		}
+		if q < tinyCharge(a, start.ByRow, bestR) {
+			reduced++
+		}
+		_, after := scores(a, d, cut.ByRow)
+		if after < before {
+			tighter++
+		}
+		if after > before {
+			worse++
+		}
+		s, lb, err := ComponentCut(a, d)
+		r, _ := scores(a, d, s.ByRow)
+		if err != nil || lb != bestQ || tinyCharge(a, s.ByRow, r) != bestQ {
+			t.Fatal(i, s, err, lb, bestQ)
+		}
+	}
+	t.Log("distinct optima R-P", rp, "P-Q", pq, "R-Q", rq, "P recoverable", rescued, "Q reduced", reduced, "P reduced", tighter, "P increased", worse)
+	if rp != 416 || rescued != 34506 || pq != 1092 {
+		t.Fatal(rp, rescued, pq)
+	}
+}

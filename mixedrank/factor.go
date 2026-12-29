@@ -175,7 +175,7 @@ func (p *program[T]) appendJob(raw []T, s side, group, t int, b *bundle, lifted 
 	}
 }
 
-func factor[T value](raw []T, g grid, s Split, lifted bool) (program[T], Stats, error) {
+func factor[T value](raw []T, g grid, s Split, lifted, follow bool) (program[T], Stats, error) {
 	p := program[T]{shape: g.Shape}
 	if len(s.ByRow) != g.nr*g.nc || len(s.Witness) > len(raw) {
 		return p, Stats{}, ErrSplit
@@ -189,6 +189,10 @@ func factor[T value](raw []T, g grid, s Split, lifted bool) (program[T], Stats, 
 	var b bundle
 	for _, row := range []bool{true, false} {
 		a := g.side(row)
+		var pref priority
+		if follow {
+			pref = a.prefer(s.Witness)
+		}
 		v, c := make([]uint16, a.dim), make([]uint16, a.dim)
 		var buf []int64
 		if lifted {
@@ -198,7 +202,7 @@ func factor[T value](raw []T, g grid, s Split, lifted bool) (program[T], Stats, 
 			list = list[:0]
 			for j := range a.other {
 				// Prefer a diagonal pivot, followed by cyclic order. The
-				// cost is order-independent; liftability can depend on it.
+				// dense price is order-independent; Q and liftability are not.
 				e := a.block(group, (group+j)%a.other)
 				if s.ByRow[e] == row {
 					list = append(list, e)
@@ -209,7 +213,7 @@ func factor[T value](raw []T, g grid, s Split, lifted bool) (program[T], Stats, 
 			}
 			for t := range a.span {
 				stats.Bundles++
-				b.factor(a, list, t, v, c)
+				b.factor(a, pref.order(list, t, a.span), t, v, c)
 				stats.Rank += len(b.pivots)
 				if lifted && !validLift(raw, a, t, &b, buf) {
 					stats.Fallbacks++
@@ -244,6 +248,9 @@ func factor[T value](raw []T, g grid, s Split, lifted bool) (program[T], Stats, 
 			stats.ContributingRows++
 		}
 	}
+	if follow && !stats.OptimalRank() {
+		return program[T]{}, Stats{}, ErrSplit
+	}
 	p.full = stats.ContributingRows == g.Rows
 	stats.Multiplies = len(p.coeff)
 	stats.Additions = stats.Multiplies - stats.ContributingRows
@@ -257,7 +264,7 @@ func Compile(a []uint16, shape Shape, split Split) (*Matrix, Stats, error) {
 	if err != nil {
 		return nil, Stats{}, err
 	}
-	p, s, err := factor(a, g, split, false)
+	p, s, err := factor(a, g, split, false, false)
 	if err != nil {
 		return nil, Stats{}, err
 	}
@@ -308,7 +315,7 @@ func CompileLifted(a []int64, shape Shape, split Split) (*Integer, Stats, error)
 }
 func lifted(a []int64, shape Shape, residues []uint16, split Split) (*Integer, Stats, error) {
 	g := grid{shape, residues, shape.Rows / shape.Height, shape.Cols / shape.Width}
-	p, s, err := factor(a, g, split, true)
+	p, s, err := factor(a, g, split, true, false)
 	if err != nil {
 		return nil, Stats{}, err
 	}
