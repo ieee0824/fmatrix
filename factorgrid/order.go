@@ -52,12 +52,17 @@ func CompileExtra(a []int64, m, n int, goal Objective, extra int) (*Matrix, erro
 			bound *= max(g.Rows, g.Cols)
 		}
 		end := max(l.Height, l.Width)
-		order, _ := choose(d, l, goal, end+min(extra, bound-end))
-		l = permute(l, order)
-		// The physical scales are independent of the order. Only
-		// the word numbers and the choice of representatives move.
-		remap(p.rows, d.row, l.Row)
-		remap(p.cols, d.col, l.Col)
+		order, ok := binaryOrder(d, l)
+		if !ok {
+			order, _ = choose(d, l, goal, end+min(extra, bound-end))
+		}
+		if order != nil {
+			l = permute(l, order)
+			// The physical scales are independent of the order. Only
+			// the word numbers and the choice of representatives move.
+			remap(p.rows, d.row, l.Row)
+			remap(p.cols, d.col, l.Col)
+		}
 	}
 	p.build(d, l.Axes, true)
 	return p, nil
