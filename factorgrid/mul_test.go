@@ -45,6 +45,18 @@ func checkApplication(t *testing.T, a []int64, m, n int, rng *rand.Rand, p *Matr
 	if p.live < max(p.h, p.w) || p.WorkLen() > p.live+min(m, n) || p.RetainedBytes() == 0 {
 		t.Fatal("size")
 	}
+	checkArithmetic(t, a, m, n, rng, p)
+}
+
+type integerCircuit interface {
+	Mul([]int64, []int64, int, []int64) error
+	MulTranspose([]int64, []int64, int, []int64) error
+	WorkLen() int
+	Stats() Stats
+}
+
+func checkArithmetic(t *testing.T, a []int64, m, n int, rng *rand.Rand, p integerCircuit) {
+	t.Helper()
 	work := make([]int64, p.WorkLen())
 	for i := range work {
 		work[i] = int64(rng.Uint64())
