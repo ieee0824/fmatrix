@@ -10,6 +10,7 @@ import (
 // Widths 2 may have any positive rational kernel of positive determinant.
 // Boundary scales may be nonzero rationals. Input entries remain integers.
 type Flexible struct {
+	streams    [][]byte
 	rows, cols []slot
 	mid        []uint64
 	dual       [][]edge
@@ -284,6 +285,10 @@ func (p *Flexible) RetainedBytes() uint64 {
 	}
 	for _, v := range p.wide {
 		n += uint64(cap(v)) * 8
+	}
+	n += uint64(cap(p.streams)) * uint64(unsafe.Sizeof([]byte{}))
+	for _, v := range p.streams {
+		n += uint64(cap(v))
 	}
 	return n
 }

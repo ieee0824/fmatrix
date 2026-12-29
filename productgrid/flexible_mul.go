@@ -55,6 +55,10 @@ func (p *Flexible) binaryProduct(v []int64, rev bool) {
 			h = len(p.dual) - 1 - k
 		}
 		step := 1 << h
+		if p.streams != nil {
+			packedProduct(v, p.streams[h], step, rev)
+			continue
+		}
 		layer := p.dual[h]
 		for base := 0; base < len(v); base += 2 * step {
 			for i := base; i < base+step; i++ {
