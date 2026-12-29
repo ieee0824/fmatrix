@@ -33,6 +33,10 @@ var ErrExtra = errors.New("factorgrid: negative extra capacity")
 // O(m+n+min(max(p,q)+extra,product(max(row_i,col_i)))) scratch words.
 // Time is O(m*n + k*p*q) for every capacity.
 func CompileExtra(a []int64, m, n int, goal Objective, extra int) (*Matrix, error) {
+	return compilePlanned(a, m, n, goal, extra, false)
+}
+
+func compilePlanned(a []int64, m, n int, goal Objective, extra int, joint bool) (*Matrix, error) {
 	if extra < 0 {
 		return nil, ErrExtra
 	}
@@ -52,9 +56,18 @@ func CompileExtra(a []int64, m, n int, goal Objective, extra int) (*Matrix, erro
 			bound *= max(g.Rows, g.Cols)
 		}
 		end := max(l.Height, l.Width)
+		limit := end + min(extra, bound-end)
+		if joint && movableOrder(l.Axes) {
+			order, path, c := jointOrder(d, l, goal, limit)
+			l = permute(l, order)
+			remap(p.rows, d.row, l.Row)
+			remap(p.cols, d.col, l.Col)
+			p.rebuild(c, d, l, path)
+			return p, nil
+		}
 		order, ok := binaryOrder(d, l)
 		if !ok {
-			order, _ = choose(d, l, goal, end+min(extra, bound-end))
+			order, _ = choose(d, l, goal, limit)
 		}
 		if order != nil {
 			l = permute(l, order)
