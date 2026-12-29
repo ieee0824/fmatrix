@@ -104,5 +104,5 @@
 python3 -B tools/zeroprobe/analyze.py lanetrio --check
 python3 -B tools/zeroprobe/effects.py lanetrio --check
 python3 -B tools/zeroprobe/lane_cost.py lanetrio --check
-python3 -B tools/zeroprobe/lane_joint.py lanetrio --check
+python3 -B tools/zeroprobe/lane_joint.py --check
 ```
