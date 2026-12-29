@@ -27,6 +27,12 @@ func cases(set string) []shape {
 		}
 	}
 	switch set {
+	case "classify":
+		for _, d := range routingShapes {
+			for _, b := range routingBands {
+				add(b, d[0], d[1], 1)
+			}
+		}
 	case "routing":
 		for _, d := range routingShapes {
 			for _, b := range routingBands {
