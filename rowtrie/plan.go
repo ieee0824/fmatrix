@@ -40,6 +40,8 @@ type Block struct {
 // omits unit coefficients and is independent of the choice of cuts.
 // IndexBytes counts only packed row IDs, not the transition program.
 type Layout struct {
+	// Order maps block positions to original column indices. Nil means identity.
+	Order                                           []int
 	Blocks                                          []Block
 	Score, Additions, Multiplies, Steps, IndexBytes uint64
 	DirectAdditions                                 uint64
@@ -225,6 +227,18 @@ func (f *frontier) advance(rows, end int, opt Options) (path, Block, bool) {
 	return best, block, true
 }
 
+func valid(cells, rows, cols int, opt Options) error {
+	if rows <= 0 || cols <= 0 || rows > math.MaxInt-2 || uint64(rows) > math.MaxUint32 ||
+		cells/rows != cols || cells%rows != 0 || opt.MaxPatterns < 0 {
+		return ErrShape
+	}
+	limit := uint64(2) + uint64(opt.PerStep) + 4*uint64(opt.PerIndexByte) + uint64(opt.PerBlock)
+	if uint64(cells) > math.MaxUint64/limit {
+		return ErrCost
+	}
+	return nil
+}
+
 // Optimize finds an optimal partition in the fixed column order. Each
 // block evaluates one trie of the observed row prefixes, with zero edges
 // passed through for free. Output rows accumulate nonempty block values.
@@ -232,13 +246,8 @@ func (f *frontier) advance(rows, end int, opt Options) (path, Block, bool) {
 // uses O(rows+cols) words and retains no copy of the input.
 func Optimize[T Integer](a []T, rows, cols int, opt Options) (Layout, error) {
 	var out Layout
-	if rows <= 0 || cols <= 0 || rows > math.MaxInt-2 || uint64(rows) > math.MaxUint32 ||
-		len(a)/rows != cols || len(a)%rows != 0 || opt.MaxPatterns < 0 {
-		return out, ErrShape
-	}
-	limit := uint64(2) + uint64(opt.PerStep) + 4*uint64(opt.PerIndexByte) + uint64(opt.PerBlock)
-	if uint64(len(a)) > math.MaxUint64/limit {
-		return out, ErrCost
+	if err := valid(len(a), rows, cols, opt); err != nil {
+		return out, err
 	}
 	f := newFrontier(rows)
 	seen := make([]bool, rows)

@@ -164,6 +164,10 @@ func Compile[T Integer](a []T, rows, cols int, opt Options) (*Matrix, Layout, er
 	if err != nil {
 		return nil, Layout{}, err
 	}
+	return compileLayout(a, rows, cols, l)
+}
+
+func compileLayout[T Integer](a []T, rows, cols int, l Layout) (*Matrix, Layout, error) {
 	if l.IndexBytes > math.MaxInt || l.Steps > uint64(math.MaxInt)/uint64(unsafe.Sizeof(edge{})) ||
 		l.Multiplies+uint64(cols) > uint64(math.MaxInt)/uint64(unsafe.Sizeof(term{})) {
 		return nil, Layout{}, ErrShape
@@ -176,7 +180,11 @@ func Compile[T Integer](a []T, rows, cols int, opt Options) (*Matrix, Layout, er
 		clear(g.slot)
 		live := 0
 		for j := b.First; j < b.End; j++ {
-			live = extend(p, g, a, j, live)
+			column := j
+			if l.Order != nil {
+				column = l.Order[j]
+			}
+			live = extend(p, g, a, column, live)
 		}
 		if live != b.Patterns {
 			return nil, Layout{}, errors.New("rowtrie: inconsistent slot count")
