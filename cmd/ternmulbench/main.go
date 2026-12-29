@@ -19,6 +19,9 @@ import (
 )
 
 func methods(s shape, blas bool) []string {
+	if patchBand(s.band) {
+		return patchMethods(s)
+	}
 	if routingBand(s.band) {
 		return routingMethods(s)
 	}
@@ -200,8 +203,8 @@ func methods(s shape, blas bool) []string {
 }
 
 func main() {
-	set := flag.String("set", "pilot", "check, pilot, lanes, tails, streaming, duets, spans, edge3, carry, carrylong, wing, wingtail, strips, stripedge, sum2, radix, radwide, nine, nine4, cover, cover4, edgerule, edgerule4, fringe, fringe4, together, together4, linear, rescue, routing, classify, burst, positions, fold or confirm")
-	phase := flag.String("phase", "verify", "verify, mul, pack or profile (linear, rescue or routing)")
+	set := flag.String("set", "pilot", "check, pilot, lanes, tails, streaming, duets, spans, edge3, carry, carrylong, wing, wingtail, strips, stripedge, sum2, radix, radwide, nine, nine4, cover, cover4, edgerule, edgerule4, fringe, fringe4, together, together4, linear, rescue, routing, classify, patch, burst, positions, fold or confirm")
+	phase := flag.String("phase", "verify", "verify, mul, pack or profile (linear, rescue, routing or patch)")
 	series := flag.Uint64("series", 1, "order series number")
 	pairs := flag.Int("pairs", 4, "shuffled then reversed pairs per case")
 	target := flag.Duration("target", 5*time.Millisecond, "approximate time per sample")
@@ -211,10 +214,12 @@ func main() {
 	blas := flag.Bool("blas", false, "also time single-thread Accelerate with native FP32 operands")
 	flag.Parse()
 	if *phase == "profile" {
-		if (*set != "linear" && *set != "rescue" && *set != "routing") || flag.NArg() != 0 || *only != "." || *which != "" || *blas {
-			panic("profile requires a complete linear, rescue or routing input set")
+		if (*set != "linear" && *set != "rescue" && *set != "routing" && *set != "patch") || flag.NArg() != 0 || *only != "." || *which != "" || *blas {
+			panic("profile requires a complete linear, rescue, routing or patch input set")
 		}
-		if *set == "routing" {
+		if *set == "patch" {
+			patchProfile(os.Stdout)
+		} else if *set == "routing" {
 			routingProfile(os.Stdout)
 		} else if *set == "rescue" {
 			rescueProfile(os.Stdout)
@@ -243,6 +248,9 @@ func main() {
 	}
 	if *set == "rescue" {
 		seed = rescueSeed
+	}
+	if *set == "patch" {
+		seed = patchSeed
 	}
 	if *set == "classify" && (*phase == "mul" || *only != "." || *which != "" || *blas) {
 		panic("classify requires its full verify or pack schedule")

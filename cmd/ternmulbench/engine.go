@@ -45,6 +45,8 @@ func scheduledEngine(x *input, name string, earlier map[string]*engine) *engine 
 	switch name {
 	case "pack", "packscalar", "packscan", "packnibble", "scalar", "scan", "nibble", "copynibble":
 		return classificationEngine(x, name, earlier)
+	case "fastrepair", "delayed", "pairfix", "copypairfix":
+		return patchEngine(x, name, earlier)
 	case "scan64", "indexedall", "indexed", "copyindex", "indexlookup":
 		return routingEngine(x, name, earlier)
 	case "repair", "orient", "copyorient", "orientlookup", "signedcsr":
