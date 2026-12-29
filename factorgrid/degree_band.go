@@ -61,6 +61,15 @@ func planBand(k, a, lo, hi int) (degreeBand, bool) {
 		}
 	}
 	b.k, b.weight, b.lo, b.hi, b.order = k, a, lo, hi, c[a]
+	if lo == a {
+		b.values = b.order
+		return b, true
+	}
+	if hi == 0 {
+		b.values = 1
+		b.downAdds = b.order - 1
+		return b, true
+	}
 	b.control = 3*(a+1) + 2*(hi+1)
 	if hi < a {
 		first, ok := bandChoose(k-1, hi)
@@ -70,30 +79,37 @@ func planBand(k, a, lo, hi int) (degreeBand, bool) {
 		}
 		b.spare = first - last
 	}
-	add := 0
+	// Sum (hi-j+1)*(C(k,a-j)-C(k,j)) and subtract the part
+	// below lo. The positive prefix alone can overflow an int.
+	// Two words suffice: its magnitude is at most (a+1)^2*C(k,a).
+	// Collect the positive terms first, then subtract. The final
+	// result is a count, so this sequence never borrows past zero.
+	var high, low uint
 	for j := 0; j <= hi; j++ {
-		delta := c[a-j] - c[j]
-		if delta > 0 && add > maxBandInt-delta {
-			return b, false
-		}
-		add += delta
-		if add > maxBandInt-b.downAdds {
-			return b, false
-		}
-		b.downAdds += add
-		if j >= lo {
+		h, l := bits.Mul(uint(hi-j+1), uint(c[a-j]))
+		var carry uint
+		low, carry = bits.Add(low, l, 0)
+		high += h + carry
+	}
+	for j := 0; j <= hi; j++ {
+		weight := hi - j + 1
+		if j < lo {
+			weight += k - a
+		} else {
 			if c[j] > maxBandWords-b.work() {
 				return b, false
 			}
 			b.values += c[j]
 		}
+		h, l := bits.Mul(uint(weight), uint(c[j]))
+		var borrow uint
+		low, borrow = bits.Sub(low, l, 0)
+		high -= h + borrow
 	}
-	for j := 0; j < lo; j++ {
-		if c[j] > b.downAdds/(k-a) {
-			return b, false
-		}
-		b.downAdds -= (k - a) * c[j]
+	if high != 0 || low > uint(maxBandInt) {
+		return b, false
 	}
+	b.downAdds = int(low)
 	if b.values > b.order && b.downAdds > maxBandInt-(b.values-b.order) {
 		return b, false
 	}
