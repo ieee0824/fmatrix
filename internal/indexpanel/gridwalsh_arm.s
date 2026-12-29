@@ -2,7 +2,7 @@
 
 #include "textflag.h"
 
-// In-place FWHT of 128 or 256 four-lane vectors. R11 keeps the
+// In-place FWHT of 2, 4, ..., 256 four-lane vectors. R11 keeps the
 // beginning and R12 the end. Every stage reads and writes n entries.
 TEXT ·gridWalshARM(SB),NOSPLIT,$0-8
     MOVW data+0(FP),R11

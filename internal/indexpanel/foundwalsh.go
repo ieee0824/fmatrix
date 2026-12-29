@@ -14,6 +14,7 @@ type FoundWalshPlan struct {
 	m, k     int
 	data     []byte
 	ordinary *BitCutPlan
+	scalar   bool
 }
 
 func (p *FoundWalshPlan) Bytes() int {
@@ -196,15 +197,80 @@ func PackFoundWalsh(a []int8, m, k, start int) (*FoundWalshPlan, error) {
 	return &FoundWalshPlan{m: m, k: k, data: z}, nil
 }
 
-func foundTable(w []uint32, b []int8, z []byte) []byte {
+// PackFoundDirect is a control for complete two-table experiments. It
+// assigns the same addresses as the transform but stores ordinary bit
+// masks at those addresses. Reject incomplete dictionaries rather than
+// silently changing the pitch or paying for artificial padding.
+func PackFoundDirect(a []int8, m, k, start int) (*BitCutPlan, error) {
+	if start < 0 || start >= k {
+		return nil, ErrShape
+	}
+	var groups [16]peelTable
+	n, err := peelGroups(a, m, k, start, true, &groups)
+	if err != nil || n != 2 {
+		return nil, ErrShape
+	}
+	for j := range n {
+		g := &groups[j]
+		var p walshPart
+		if len(g.terms) != 256 || !p.discover(g.terms, k) {
+			return nil, ErrShape
+		}
+		terms := make([]peelMask, 256)
+		for i, v := range g.terms {
+			terms[p.keys[i]] = v
+		}
+		g.terms = terms
+		for i, v := range g.code {
+			g.code[i] = p.keys[v]
+		}
+	}
+	p, err := emitPeel(groups[:2], m, k)
+	if err != nil {
+		return nil, err
+	}
+	if binary.LittleEndian.Uint16(p.data[1:]) != 256 || binary.LittleEndian.Uint16(p.data[3:]) != 512 {
+		return nil, ErrShape
+	}
+	ids := p.data[len(p.data)-2*m:]
+	for i := range m {
+		if ids[2*i] != groups[0].code[i] || ids[2*i+1] != groups[1].code[i] {
+			return nil, ErrShape
+		}
+	}
+	return p, nil
+}
+
+// PackFoundScalar uses the same transform and reader, with Go instead
+// of the A32 loop for the two lists of (address,column) additions.
+func PackFoundScalar(a []int8, m, k, start int) (*FoundWalshPlan, error) {
+	p, err := PackFoundWalsh(a, m, k, start)
+	if err == nil {
+		p.scalar = true
+	}
+	return p, err
+}
+
+func foundScatter(w []uint32, b []int8, z []byte, count int, scalar bool) []byte {
+	if count == 0 {
+		return z
+	}
+	if !scalar && foundScatterNative(w, b, z, count) {
+		return z[2*count:]
+	}
+	for range count {
+		gridIncrease(w, int(z[0]), codeInput(b, int(z[1]), false))
+		z = z[2:]
+	}
+	return z
+}
+
+func foundTable(w []uint32, b []int8, z []byte, scalar bool) []byte {
 	n, full, dups := 1<<z[0], int(z[1]), int(z[2])
 	extra := int(binary.LittleEndian.Uint16(z[3:]))
 	z = z[walshHeader:]
 	clear(w[:2*n])
-	for range full {
-		gridIncrease(w, int(z[0]), codeInput(b, int(z[1]), false))
-		z = z[2:]
-	}
+	z = foundScatter(w, b, z, full, scalar)
 	if n > 1 {
 		gridTransform(w, n)
 	}
@@ -214,11 +280,7 @@ func foundTable(w []uint32, b []int8, z []byte) []byte {
 		putRoundEntry(w, int(z[0]), roundEntry(w, int(z[1])))
 		z = z[2:]
 	}
-	for range extra {
-		gridIncrease(w, int(z[0]), codeInput(b, int(z[1]), false))
-		z = z[2:]
-	}
-	return z
+	return foundScatter(w, b, z, extra, scalar)
 }
 
 func (p *FoundWalshPlan) Mul4(dst []int32, b []int8, w []uint32) error {
@@ -229,8 +291,8 @@ func (p *FoundWalshPlan) Mul4(dst []int32, b []int8, w []uint32) error {
 		return p.ordinary.Mul4(dst, b, w)
 	}
 	z := p.data[2*p.m:]
-	z = foundTable(w[:512], b, z)
-	foundTable(w[512:1024], b, z)
+	z = foundTable(w[:512], b, z, p.scalar)
+	foundTable(w[512:1024], b, z, p.scalar)
 	ids := p.data[:2*p.m]
 	if gridScanNative(dst, ids, w) {
 		return nil

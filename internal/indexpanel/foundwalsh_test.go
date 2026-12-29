@@ -42,7 +42,7 @@ func checkFoundPart(t *testing.T, terms []peelMask, k int, rank, duplicates int)
 				b[i] = 127
 			}
 		}
-		if rest := foundTable(w[1:513], b, src); len(rest) != 0 || w[0] != 0xb6c53ba7 || w[513] != 0xb6c53ba7 {
+		if rest := foundTable(w[1:513], b, src, false); len(rest) != 0 || w[0] != 0xb6c53ba7 || w[513] != 0xb6c53ba7 {
 			t.Fatal("table bounds")
 		}
 		for i, r := range terms {
@@ -194,5 +194,88 @@ func TestFoundWalshGridAnchors(t *testing.T) {
 			}
 		}
 		checkFoundProduct(t, a, 128, 16, true)
+		checkFoundControls(t, a, 128, 16)
+	}
+}
+
+// The two control readers must preserve all 2*m byte addresses.
+// Use dictionary orders which need not agree with a generator's labels.
+func checkFoundControls(t *testing.T, a []int8, k, start int) {
+	t.Helper()
+	m := len(a) / k
+	base, err := PackFoundWalsh(a, m, k, start)
+	if err != nil || !base.Transformed() {
+		t.Fatal("expected transform")
+	}
+	old, err := PackFoundDirect(a, m, k, start)
+	if err != nil || !slices.Equal(old.data[old.Bytes()-2*m:], base.data[:2*m]) {
+		t.Fatal("addresses", err)
+	}
+	scalar, err := PackFoundScalar(a, m, k, start)
+	if err != nil || !scalar.scalar || !slices.Equal(scalar.data, base.data) {
+		t.Fatal("scalar plan", err)
+	}
+	dst := make([]int32, 4*m)
+	w := make([]uint32, max(old.WorkLen4(), 1024)+1)
+	for shift := range 3 {
+		b := make([]int8, 4*k+shift)[shift:]
+		for i := range b {
+			b[i] = int8(129*shift + 99*i)
+		}
+		gold := reference(a, b, m, k)
+		if old.Mul4(dst, b, w[shift%2:]) != nil || !slices.Equal(dst, gold) {
+			t.Fatal("direct")
+		}
+		clear(dst)
+		if scalar.Mul4(dst, b, w[(shift+1)%2:]) != nil || !slices.Equal(dst, gold) {
+			t.Fatal("scalar")
+		}
+		clear(dst)
+		if base.Mul4(dst, b, w[shift%2:]) != nil || !slices.Equal(dst, gold) {
+			t.Fatal("fast")
+		}
+	}
+}
+
+func TestFoundWalshPermute(t *testing.T) {
+	g := rand.New(rand.NewPCG(20261229, 16384))
+	var legend gridLegend
+	for _, parity := range []bool{false, true} {
+		makeGrid(&legend, parity)
+		for range 8 {
+			order := g.Perm(511)
+			left := make([]int, 128)
+			start := g.IntN(128)
+			// Put a full spanning set from one side first. Shuffle
+			// the rest independently, including the mixed columns.
+			for i := range left {
+				left[i] = i
+			}
+			first := 30
+			if parity {
+				first = 59
+				for i := range left {
+					left[i] = (i + 10) % 128
+				}
+			}
+			g.Shuffle(first, func(i, j int) { left[i], left[j] = left[j], left[i] })
+			g.Shuffle(128-first, func(i, j int) { i += first; j += first; left[i], left[j] = left[j], left[i] })
+			a := make([]int8, 128*511)
+			for i, id := range order {
+				var v peelMask
+				if id < 256 {
+					v = legend.left[id]
+				} else {
+					v = legend.right[id-255]
+				}
+				for j, c := range left {
+					a[i*128+(j+start)%128] = int8(v.bit(c))
+				}
+			}
+			checkFoundControls(t, a, 128, start)
+		}
+	}
+	if _, err := PackFoundDirect(make([]int8, 128), 1, 128, 0); err != ErrShape {
+		t.Fatal("incomplete")
 	}
 }
