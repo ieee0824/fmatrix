@@ -170,3 +170,119 @@ func TestAffineInvalid(t *testing.T) {
 		}
 	}
 }
+
+// Equality h + 2(b+S) + u = 20 + 2*(18+32) + 8 = 128.
+// Both explanations must pay their row replacements separately;
+// the inserted records count neither as originals nor as bit flips.
+func TestAffineInsertionBoundary(t *testing.T) {
+	type match struct{ l, r, y int }
+	var pairs []match
+	var spare []match
+	for i := range 256 {
+		if bits.OnesCount(uint(i))%2 == 0 {
+			pairs = append(pairs, match{i, i, i})
+		}
+	}
+	for direction, edges := range splitDirections(t) {
+		n := 12
+		if direction < 2 {
+			n = 14
+		}
+		for i, x := range edges {
+			l, r := x|256, (x^(1<<direction))|256
+			y := l
+			if i < n/2 {
+				y = r
+			}
+			if i < n {
+				pairs = append(pairs, match{l, r, y})
+			} else {
+				spare = append(spare, match{l, r, y})
+			}
+		}
+	}
+	for _, e := range spare[:8] {
+		pairs = append(pairs, match{e.l, -1, e.l}, match{-1, e.r, e.r})
+	}
+	seen := map[int]bool{}
+	for _, e := range pairs {
+		seen[e.y] = true
+	}
+	if len(pairs) != 244 || len(seen) != 244 {
+		t.Fatal("boundary observations")
+	}
+	for side := range 2 {
+		var err [9]int
+		originals := map[int]bool{}
+		insert := 0
+		for _, e := range pairs {
+			x, mask := e.l, 511
+			if side == 1 {
+				x, mask = e.r, 255
+			}
+			if x == -1 {
+				insert++
+				continue
+			}
+			if bits.OnesCount(uint(x&mask))&1 != 0 {
+				t.Fatal("original outside space")
+			}
+			originals[x] = true
+			if x != e.y {
+				v := uint(x ^ e.y)
+				if bits.OnesCount(v) != 1 {
+					t.Fatal("edge")
+				}
+				err[bits.TrailingZeros(v)]++
+			}
+		}
+		bad := 0
+		for _, n := range err {
+			bad += max(0, n-4)
+		}
+		if insert != 8 || len(originals) != 236 || bad != 18 {
+			t.Fatal(side, insert, len(originals), bad)
+		}
+	}
+}
+
+func TestAffineBelowInsertionBoundary(t *testing.T) {
+	// Translate the parity space to its other coset, remove 20
+	// points, repeat 11, replace 17, flip four bits in each of
+	// nine columns and insert nine rows. The bound becomes 127.
+	truth := make([]peelMask, 256)
+	for i := range truth {
+		truth[i][0] = uint32(i | ((1 ^ (bits.OnesCount(uint(i)) & 1)) << 8))
+	}
+	x := append(slices.Clone(truth[:236]), truth[:11]...)
+	for i := range 17 {
+		x[i][0] ^= 511
+	}
+	for j := range 9 {
+		for b := range 4 {
+			x[17+4*j+b][0] ^= 1 << j
+		}
+	}
+	for i := range 9 {
+		x = append(x, peelMask{uint32((177*i + 57) & 511)})
+	}
+	for start := range 16 {
+		assertAffine(t, x, truth, 16, start, 8, 20, 9)
+	}
+}
+
+func TestAffineOverlappingErrors(t *testing.T) {
+	// All columns have 63 flips; every projection still sees only
+	// 63 incorrect rows. The 8 largest marginal counts sum to 504.
+	truth := make([]peelMask, 256)
+	for i := range truth {
+		truth[i] = peelMask{uint32(i | ((i ^ (i >> 1) ^ 137) << 8))}
+	}
+	x := slices.Clone(truth)
+	for i := range 63 {
+		x[i][0] ^= 0xffff
+	}
+	for start := range 16 {
+		assertAffine(t, x, truth, 16, start, 8, 0, 0)
+	}
+}
