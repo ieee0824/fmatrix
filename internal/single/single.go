@@ -106,11 +106,47 @@ func probe() func() {
 	return func() { fm.Fixed(c, a, b, d, d, d) }
 }
 
+// RunMatched adds a second label for one method without recalibrating.
+// Its function, batch, input, scratch, and repetition count are shared.
+func (s Schedule) RunMatched(methods []Method, anchor string, emit func(Sample)) {
+	if anchor == "" || anchor == "duplicate" {
+		panic("invalid anchor")
+	}
+	for i, f := range methods {
+		if f.Name == anchor {
+			copyOf := f
+			copyOf.Name = "duplicate"
+			s.run(append(methods[:len(methods):len(methods)], copyOf), i, emit)
+			return
+		}
+	}
+	panic("missing anchor")
+}
+
+// ReferenceWindow measures only the same fixed dense product used for
+// the bracketing probes. Return the raw durations in collection order.
+func ReferenceWindow(target time.Duration) (reps int, samples [32]time.Duration) {
+	if target <= 0 || runtime.GOMAXPROCS(0) != 1 {
+		panic("reference window")
+	}
+	ref := Method{Name: "probe", Run: probe()}
+	reps = calibrate(ref, target)
+	for range 10 {
+		measure(ref, reps)
+	}
+	for i := range samples {
+		_, samples[i], _ = measure(ref, reps)
+	}
+	return
+}
+
 // Each pair consists of a seeded permutation and its exact reverse.
 // The same independent dense probe brackets every timed batch.
 // The GC is outside the measurement. Use a repetition cap when preparing
 // data. Setup costs belong in a separately named method.
-func (s Schedule) Run(methods []Method, emit func(Sample)) {
+func (s Schedule) Run(methods []Method, emit func(Sample)) { s.run(methods, -1, emit) }
+
+func (s Schedule) run(methods []Method, anchor int, emit func(Sample)) {
 	if s.Pairs <= 0 || s.Target <= 0 || s.Probe < 0 || len(methods) == 0 || runtime.GOMAXPROCS(0) != 1 {
 		panic("invalid single-thread schedule")
 	}
@@ -132,7 +168,11 @@ func (s Schedule) Run(methods []Method, emit func(Sample)) {
 	}
 	reps := make([]int, len(methods))
 	for i, f := range methods {
-		reps[i] = calibrate(f, s.Target)
+		if anchor >= 0 && i == len(methods)-1 {
+			reps[i] = reps[anchor]
+		} else {
+			reps[i] = calibrate(f, s.Target)
+		}
 	}
 	// Preallocate the observation log so file writes, formatting and GC
 	// cannot fall between any two methods in an ordered pass.

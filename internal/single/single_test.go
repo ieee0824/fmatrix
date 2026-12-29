@@ -50,3 +50,30 @@ func TestBatchCountsAndThread(t *testing.T) {
 		t.Fatal(calls, singles)
 	}
 }
+
+func TestMatchedSchedule(t *testing.T) {
+	defer Start()()
+	var events []Sample
+	calls := 0
+	anchor := Method{Name: "candidate", Cap: 1, Run: func() { calls++ }}
+	Schedule{Pairs: 3, Target: time.Millisecond, Seed: 451, Probe: 100 * time.Microsecond}.RunMatched(
+		[]Method{anchor, {Name: "other", Run: func() {}, Cap: 1}}, "candidate", func(s Sample) { events = append(events, s) })
+	// One warm-up and one calibration call, then two labels in six passes.
+	if calls != 14 || len(events) != 18 {
+		t.Fatal(calls, len(events))
+	}
+	for _, s := range events {
+		if s.Reps != 1 {
+			t.Fatal(s)
+		}
+	}
+	x, probe := ReferenceWindow(100 * time.Microsecond)
+	if x <= 0 {
+		t.Fatal("calibration")
+	}
+	for _, v := range probe {
+		if v <= 0 {
+			t.Fatal(v)
+		}
+	}
+}
