@@ -30,7 +30,7 @@ func region[T any](base uintptr, n int) []T {
 var current method4.Plan
 
 // Include one copy in dense setup for k divisible by 16, as in
-// tools/armprobe/guest. IDs 16–20, 22–34, 64–66 and 68–88 have no dense control.
+// tools/armprobe/guest. IDs 16–20, 22–34, 64–66 and 68–89 have no dense control.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 	if (s < 16 || s == 21 || (s >= 35 && s <= 59) || (s >= 61 && s <= 63) || s == 67) && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
@@ -182,6 +182,8 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PrepareLanes(id, a, m, k)
 	case 75:
 		return method4.PrepareBytePasses(id, a, m, k)
+	case 89:
+		return method4.PrepareRegscan(id, a, m, k)
 	case 88:
 		return method4.PrepareShorten(id, a, m, k)
 	case 87:
@@ -234,7 +236,7 @@ func dispatch() {
 	m, k := int(box[1]), int(box[2])
 	code, id, reps := int(box[3]), int(box[4]), int(box[5])
 	box[6] = 1
-	if m < 1 || m > maxRows || m > 16384 && code != 27 && code != 29 && code != 30 && code != 31 && code != 81 && code != 82 && code != 83 && code != 84 && code != 85 && code != 86 && code != 87 && code != 88 || k < 1 || k > 128 || reps < 1 || reps > 2048 {
+	if m < 1 || m > maxRows || m > 16384 && code != 27 && code != 29 && code != 30 && code != 31 && code != 81 && code != 82 && code != 83 && code != 84 && code != 85 && code != 86 && code != 87 && code != 88 && code != 89 || k < 1 || k > 128 || reps < 1 || reps > 2048 {
 		return
 	}
 	if code == 1 && (k != 128 || id < 0 || id >= len(method4.PaintNames)) ||
@@ -319,7 +321,8 @@ func dispatch() {
 		code == 86 && (k != 128 || id < 0 || id >= len(method4.JumpNames)) ||
 		code == 87 && (k != 128 || id < 0 || id >= len(method4.AffineNames)) ||
 		code == 88 && (k != 128 || id < 0 || id >= len(method4.ShortenNames)) ||
-		code < 1 || code == 60 || code > 88 {
+		code == 89 && (k != 128 || id < 0 || id >= len(method4.RegscanNames)) ||
+		code < 1 || code == 60 || code > 89 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)
@@ -337,7 +340,7 @@ func dispatch() {
 		n := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 48))))
 		size := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 4))))
 		if code == 57 && n != uintptr(64+18*m) || code == 58 && n != uintptr(80+36*m) ||
-			(code >= 64 && code <= 88) && n != 0 || (code == 59 || code >= 61 && code <= 63) && (n < 320 || n > 1<<20) || code < 57 && n < 1104 ||
+			(code >= 64 && code <= 89) && n != 0 || (code == 59 || code >= 61 && code <= 63) && (n < 320 || n > 1<<20) || code < 57 && n < 1104 ||
 			n > frameBytes || size > frameBytes-20 || off+((n+31)&^31) != size {
 			return
 		}
