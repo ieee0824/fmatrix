@@ -108,6 +108,47 @@ def verify_traces():
     return checks
 
 
+def lru_change(a, h, g, t):
+    """Largest jump in LRU risk for t common marks out of h old and g new."""
+    removed, added = h-t, g-t
+    rise = max(Fraction(added, a-h+1), Fraction(removed, a-g+1))
+    return added+t*min(1, rise)
+
+
+def verify_lru_change():
+    # Stack words in MRU order, identified by membership in the two sets.
+    # Absent slots can be filled below the last line with unrelated dummies.
+    from itertools import product
+    checked = 0
+    for a in range(1, 7):
+        # 1 = old only, 2 = new only, 3 = both. 0 has neither mark.
+        words = list(product(range(4), repeat=a))
+        for h in range(a+1):
+            for g in range(a+1):
+                for t in range(min(h, g)+1):
+                    best = None
+                    for w in words:
+                        if w.count(1) > h-t or w.count(2) > g-t or w.count(3) > t:
+                            continue
+
+                        def risk(flag, size):
+                            d, extra = a-size+1, 0
+                            score = size*d
+                            for k in w:
+                                if k & flag:
+                                    score -= max(0, d-extra)
+                                else:
+                                    extra += 1
+                            return Fraction(score, d)
+
+                        delta = risk(2, g)-risk(1, h)
+                        if best is None or delta > best:
+                            best = delta
+                    require(lru_change(a, h, g, t) == best, "sharp LRU change")
+                    checked += 1
+    return checked
+
+
 def verify_arithmetic():
     switches = 0
     for a in range(1, 18):
@@ -168,6 +209,7 @@ def verify_examples():
 
 if __name__ == "__main__":
     print(verify_arithmetic(), "marked-set changes checked")
+    print(verify_lru_change(), "LRU maxima over stack types checked")
     print(verify_traces(), "traces and initial conditions checked")
     verify_limits()
     verify_examples()
