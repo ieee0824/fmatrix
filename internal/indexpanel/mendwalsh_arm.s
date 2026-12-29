@@ -14,7 +14,7 @@ downNext:
     MOVBU.P 1(R2),R4
     MOVBU.P 1(R2),R5
     ADD R4<<3,R0,R4
-    MOVW (R1)(R5<<2),R5
+    MOVW R5<<2(R1),R5
     MOVM.IA (R4),[R6,R7]
     WORD $0xe68f8075 // SXTB16 R8,R5
     WORD $0xe68f9475 // SXTB16 R9,R5,ROR #8
