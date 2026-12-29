@@ -52,7 +52,7 @@ func (s *Radial) Compile(method JohnsonMethod) (*Johnson, error) {
 // the recovered labeling and scales. Here zero, repeated and negative
 // entries are all allowed. Results use the same wraparound as Matrix.Mul.
 // Use the recovered orientation, which can differ from another labeling.
-// The three pair methods cover the middle layer. PrunedPairs (r>=3)
+// DualSums and the three pair methods cover the middle layer. PrunedPairs (r>=3)
 // accepts every profile. SplitPairs (r>=2) requires matching parity
 // of w[i] and w[r-i] for 0<i<r and returns ErrLayerMethod otherwise.
 func (s *Radial) CompileProfile(weights []int64, method JohnsonMethod) (*Johnson, error) {
@@ -62,6 +62,9 @@ func (s *Radial) CompileProfile(weights []int64, method JohnsonMethod) (*Johnson
 	l := *s.l
 	l.rows = slices.Clone(l.rows)
 	l.cols = slices.Clone(l.cols)
+	if method == DualSums {
+		return dualSums(&l, weights)
+	}
 	if method != SubsetSums {
 		return profilePairs(&l, weights, method)
 	}
@@ -69,6 +72,25 @@ func (s *Radial) CompileProfile(weights []int64, method JohnsonMethod) (*Johnson
 	slices.Reverse(diag)
 	differences(diag)
 	return &Johnson{rows: l.rows, cols: l.cols, k: l.k, r: l.r, n: l.at(l.k, l.r), f: l.inclusion(), diag: diag}, nil
+}
+
+// For k=2r, d(X,Y)=|X intersect complement(Y)|. In particular
+// w[d]=2^d becomes a binomial expansion with every coefficient one.
+func dualSums(l *layer, w []int64) (*Johnson, error) {
+	if l.k != 2*l.r {
+		return nil, ErrLayerMethod
+	}
+	n := l.at(l.k, l.r)
+	for i, x := range l.cols {
+		z := n - 1 - x.index()
+		if x.word < 0 {
+			z = ^z
+		}
+		l.cols[i].word = z
+	}
+	diag := slices.Clone(w)
+	differences(diag)
+	return &Johnson{rows: l.rows, cols: l.cols, k: l.k, r: l.r, n: n, q: l.base, diag: diag, f: l.inclusion()}, nil
 }
 
 // Replace f(i) by the coefficients of f(t)=sum_j d[j]*C(t,j).

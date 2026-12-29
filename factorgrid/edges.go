@@ -22,6 +22,8 @@ const (
 	SplitPairs
 	// RedirectPairs uses the SplitPairs arithmetic with redirected reads.
 	RedirectPairs
+	// DualSums complements the input labels and uses the full sums.
+	DualSums
 )
 
 // ErrLayerMethod means the chosen circuit does not cover this layer.

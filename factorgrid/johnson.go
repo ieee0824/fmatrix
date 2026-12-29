@@ -25,7 +25,7 @@ func CompileJohnson(a []int64, m, n int) (*Johnson, error) {
 
 // CompileJohnsonMethod applies method after recognition. The edge methods
 // require base two and weight two. ThreeAnchors requires at least five points.
-// ComplementPairs requires k=2r. PrunedPairs also needs r>=3.
+// ComplementPairs and DualSums require k=2r. PrunedPairs also needs r>=3.
 // SplitPairs requires k=2r with r>=2. RedirectPairs requires k=2r,
 // base two and r>=3.
 func CompileJohnsonMethod(a []int64, m, n int, method JohnsonMethod) (*Johnson, error) {
@@ -37,11 +37,14 @@ func CompileJohnsonMethod(a []int64, m, n int, method JohnsonMethod) (*Johnson, 
 	if err != nil {
 		return nil, err
 	}
-	if method.folded() && l.base != 2 {
+	if method == DualSums || method.folded() && l.base != 2 {
 		w := make([]int64, l.r+1)
 		w[0] = 1
 		for i := 1; i <= l.r; i++ {
 			w[i] = w[i-1] * int64(l.base)
+		}
+		if method == DualSums {
+			return dualSums(l, w)
 		}
 		return profilePairs(l, w, method)
 	}
@@ -140,12 +143,7 @@ func (p *Johnson) stats(input int) Stats {
 			Additions: input - p.n + 4*p.n + p.k - saved}
 	}
 	low := p.f.size - p.n
-	mult := len(p.rows) + len(p.cols) + low
-	if p.q == 0 {
-		mult = len(p.rows) + len(p.cols) + p.profileMultiplies()
-	} else if p.q != 2 {
-		mult += p.n
-	}
+	mult := len(p.rows) + len(p.cols) + p.profileMultiplies()
 	return Stats{CoreRows: p.n, CoreCols: p.n, Multiplies: mult,
 		Additions: input - p.n + (2*(p.k-p.r)+1)*low, Coefficients: len(p.diag),
 		IndexBytes: p.indexBytes()}
