@@ -63,7 +63,7 @@ func (s stage) run(v, tmp []int64, tr bool) {
 		for x := range s.prefix {
 			for u := range step {
 				i := x*2*step + u
-				pos := (x*step + u) * 4
+				pos := s.index(x*step+u) * 4
 				t := s.coeff[pos : pos+4]
 				a, b := v[i], v[i+step]
 				v[i], v[i+step] = a*t[0]+b*t[col], a*t[row]+b*t[3]
@@ -81,7 +81,7 @@ func (s stage) run(v, tmp []int64, tr bool) {
 		}
 		for u := range step {
 			src, dst := x*c*step+u, x*r*step+u
-			pos := (x*step + u) * r * c
+			pos := s.index(x*step+u) * r * c
 			t := s.coeff[pos : pos+r*c]
 			if r <= c {
 				for i := range r {

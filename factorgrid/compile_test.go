@@ -21,7 +21,7 @@ func checkPaths(t *testing.T, a []int64, m, n int, p *Matrix) {
 				out := r.index() / (p.h / (s.prefix * s.Rows))
 				row, col := out%s.Rows, (c.index()/s.suffix)%s.Cols
 				pos := (out/s.Rows)*s.suffix + c.index()%s.suffix
-				w := uint64(s.coeff[(pos*s.Rows+row)*s.Cols+col])
+				w := uint64(s.coeff[(s.index(pos)*s.Rows+row)*s.Cols+col])
 				z.SetUint64(w)
 				x.Mul(&x, &z)
 			}

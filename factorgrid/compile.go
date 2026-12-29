@@ -16,6 +16,7 @@ type place struct {
 
 type stage struct {
 	Axis
+	address
 	prefix, suffix int
 	// In order of (old output prefix, remaining input suffix,
 	// current output digit, current input digit).
@@ -105,6 +106,16 @@ func (p place) index() int {
 // as much memory as dense storage. The exact integer coefficient paths
 // require no divisions or floating point at application time.
 func Compile(a []int64, m, n int) (*Matrix, error) {
+	return compile(a, m, n, false)
+}
+
+// CompileShared has the same semantics and operation counts as Compile.
+// Equal coefficient tables within each stage are stored once if doing so
+// reduces the total size including the indices.
+func CompileShared(a []int64, m, n int) (*Matrix, error) {
+	return compile(a, m, n, true)
+}
+func compile(a []int64, m, n int, share bool) (*Matrix, error) {
 	v, err := source(a, m, n)
 	if err != nil {
 		return nil, err
@@ -112,37 +123,59 @@ func Compile(a []int64, m, n int) (*Matrix, error) {
 	col, row := v.coordinates(), v.transpose().coordinates()
 	l := v.connect(row, col)
 	p, d := strip(v, l)
+	p.build(d, l.Axes, share)
+	return p, nil
+}
+
+func (p *Matrix) build(d core, axes []Axis, share bool) {
 	size := max(p.h, p.w)
 	prev, next := make([]uint64, size), make([]uint64, size)
 	for j := range p.w {
 		prev[j] = d.at(0, j)
 	}
+	var cat catalog
+	if share {
+		cat = newCatalog(size)
+	}
 	prefix, suffix, tail := 1, p.w, p.h
 	tmp := 0
-	for i, f := range l.Axes {
+	for i, f := range axes {
 		r, c := f.Rows, f.Cols
 		suffix /= c
 		tail /= r
 		tmp = max(tmp, min(r, c))
-		z := stage{f, prefix, suffix, make([]int64, prefix*suffix*r*c)}
+		count := prefix * suffix
+		z := stage{Axis: f, prefix: prefix, suffix: suffix}
+		tables := count
+		if share && count > 1 {
+			u := cat.classify(prev[:count*c], c, suffix)
+			mode, _ := layoutCost(r*c, count, u)
+			z.address = addressBook(mode, cat.id[:count])
+			if mode != 0 {
+				tables = u
+			}
+		}
+		z.coeff = make([]int64, tables*r*c)
 		for x := range prefix {
 			ref := x * r * tail
 			for s := range suffix {
+				pos := x*suffix + s
+				id := z.index(pos)
+				reuse := z.mode != 0 && cat.first[id] != pos
 				for h := range r {
-					start := ((x*suffix+s)*r + h) * c
+					start := (id*r + h) * c
 					t := z.coeff[start : start+c]
+					row := prev[x*c*suffix+s:]
+					if reuse {
+						// Classification is stable. A representative
+						// comes first and already fixes this entire row.
+						a := d.change(ref, h*tail, 0, row[0])
+						next[(x*r+h)*suffix+s] = a / uint64(t[0])
+						continue
+					}
 					g := uint64(0)
 					for j := range c {
-						// Changing this output digit always has the
-						// same ratio across past and future input digits.
-						u, b := d.at(ref+h*tail, j*suffix), d.at(ref, j*suffix)
-						k := gcd(u, b)
-						u, b = u/k, b/k
-						old := prev[(x*c+j)*suffix+s]
-						if old%b != 0 {
-							panic("non-integral path")
-						}
-						e := old / b * u
+						e := d.change(ref, h*tail, j*suffix, row[j*suffix])
 						t[j] = int64(e)
 						g = gcd(g, e)
 					}
@@ -163,14 +196,30 @@ func Compile(a []int64, m, n int) (*Matrix, error) {
 		}
 	}
 	p.work = size + tmp
-	return p, nil
+}
+
+// The row ratio is independent of all earlier and later input digits.
+// Its reduced denominator divides the GCD. Divide before multiplying.
+func (d core) change(ref, offset, col int, old uint64) uint64 {
+	if offset == 0 {
+		return old
+	}
+	u, b := d.at(ref+offset, col), d.at(ref, col)
+	k := gcd(u, b)
+	u, b = u/k, b/k
+	if old%b != 0 {
+		panic("non-integral path")
+	}
+	return old / b * u
 }
 
 // Stats counts all scalar products (including ones) and additions
 // for a single right-hand side. A first term incurs no addition.
+// Coefficients and IndexBytes count the stored stage payload only.
 type Stats struct {
 	Multiplies, Additions                     int
 	CoreRows, CoreCols, Factors, Coefficients int
+	IndexBytes                                int
 }
 
 func (p *Matrix) Stats() Stats          { return p.stats(false) }
@@ -188,8 +237,10 @@ func (p *Matrix) stats(transpose bool) Stats {
 			c = s.Rows
 		}
 		out.Coefficients += len(s.coeff)
-		out.Multiplies += len(s.coeff)
-		out.Additions += len(s.coeff) - len(s.coeff)/c
+		out.IndexBytes += len(s.codes)
+		count := s.Rows * s.Cols * s.prefix * s.suffix
+		out.Multiplies += count
+		out.Additions += count - count/c
 	}
 	return out
 }
@@ -200,7 +251,7 @@ func (p *Matrix) RetainedBytes() uint64 {
 	n := uint64(unsafe.Sizeof(*p)) + (uint64(cap(p.rows))+uint64(cap(p.cols)))*uint64(unsafe.Sizeof(place{})) +
 		uint64(cap(p.stages))*uint64(unsafe.Sizeof(stage{}))
 	for _, s := range p.stages {
-		n += uint64(cap(s.coeff)) * 8
+		n += uint64(cap(s.coeff))*8 + uint64(cap(s.codes))
 	}
 	return n
 }
