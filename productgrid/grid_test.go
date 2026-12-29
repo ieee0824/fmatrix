@@ -38,7 +38,11 @@ func generate(axes []Axis, seed uint64) ([]int64, int) {
 	return a, n
 }
 
-func checkProducts(t *testing.T, a []int64, n int, p *Matrix) {
+func checkProducts(t *testing.T, a []int64, n int, p interface {
+	WorkLen() int
+	Mul([]int64, []int64, int, []int64) error
+	MulTranspose([]int64, []int64, int, []int64) error
+}) {
 	t.Helper()
 	in := rand.New(rand.NewPCG(33, 55))
 	for _, cols := range []int{1, 4} {
