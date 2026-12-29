@@ -102,6 +102,12 @@ func (builder *planner) solve(a relation, allowSplit bool) circuit {
 func (builder *planner) split(b relation, p components, rows []int, atoms []id, c *circuit) {
 	s := builder.stats
 	s.Parts += p.count
+	s.JoinAdds += joinParts(b, p, rows, atoms, c, func(d relation) circuit { return builder.solve(d, false) }) - b.rows
+}
+
+// Split by incidence, relabel endpoints in each part and return the
+// number of nonempty partial outputs, including singleton parts.
+func joinParts(b relation, p components, rows []int, atoms []id, c *circuit, solvePart func(relation) circuit) int {
 	head := make([]int, len(p.parent))
 	next := make([]int, len(p.parent))
 	for j := len(next) - 1; j >= 0; j-- {
@@ -143,8 +149,8 @@ func (builder *planner) split(b relation, p components, rows []int, atoms []id, 
 			d.edges = append(d.edges, edge{r.local, x.local})
 		}
 		d.rows, d.cols = len(subrows), len(subatoms)
-		c.join(builder.solve(d, false), subrows, subatoms)
+		c.join(solvePart(d), subrows, subatoms)
 		used += d.rows
 	}
-	s.JoinAdds += used - b.rows
+	return used
 }

@@ -47,10 +47,19 @@ func Compile[T Integer](a []T, m, k int, opt Options) (*Matrix, Stats, error) {
 }
 
 func prepareGraph[T Integer](a []T, m, k int, opt Options) (*Matrix, Stats, circuit, error) {
+	p, s, g, err := indexAtoms(a, m, k)
+	if err != nil || s.Nonzeros == 0 {
+		return p, s, circuit{}, err
+	}
+	c := standard(g, &s, opt)
+	return p, s, c, nil
+}
+
+func indexAtoms[T Integer](a []T, m, k int) (*Matrix, Stats, relation, error) {
 	var s Stats
 	const maxIndex = uint64(math.MaxUint32)
 	if m <= 0 || k <= 0 || len(a)/m != k || len(a)%m != 0 || uint64(m) > maxIndex/2 || uint64(k) > maxIndex {
-		return nil, s, circuit{}, ErrShape
+		return nil, s, relation{}, ErrShape
 	}
 	s.Rows, s.Cols = m, k
 	for i := range m {
@@ -67,11 +76,11 @@ func prepareGraph[T Integer](a []T, m, k int, opt Options) (*Matrix, Stats, circ
 	// Two directed links per incidence. Sums and sources use 32-bit IDs.
 	if uint64(s.Nonzeros) > min(maxIndex/2-1, uint64(math.MaxInt)/2-1) ||
 		m > math.MaxInt-s.Nonzeros {
-		return nil, Stats{}, circuit{}, ErrShape
+		return nil, Stats{}, relation{}, ErrShape
 	}
 	p := &Matrix{rows: m, cols: k}
 	if s.Nonzeros == 0 {
-		return p, s, circuit{}, nil
+		return p, s, relation{}, nil
 	}
 	s.DirectAdditions = s.Nonzeros - s.ActiveRows
 	g := relation{rows: m, edges: make([]edge, 0, s.Nonzeros)}
@@ -111,14 +120,18 @@ func prepareGraph[T Integer](a []T, m, k int, opt Options) (*Matrix, Stats, circ
 		p.values = slices.Clone(p.values)
 	}
 	s.Atoms = g.cols
+	return p, s, g, nil
+}
+
+func standard(g relation, s *Stats, opt Options) circuit {
 	if opt.WedgeBudget == 0 {
 		opt.WedgeBudget = 16 * int64(s.Nonzeros)
 	}
-	builder := planner{opt, &s}
+	builder := planner{opt, s}
 	c := builder.solve(g, true)
 	s.Additions = len(c.sums)
 	s.LowerBound = c.lower
-	return p, s, c, nil
+	return c
 }
 
 type word interface{ uint8 | uint16 | uint32 }
