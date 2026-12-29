@@ -1,0 +1,204 @@
+package hierarchy
+
+import (
+	"math"
+	"math/bits"
+	"slices"
+)
+
+// Products of two original entries need up to 126 bits. Never round
+// their ratio or compare just the low word.
+func compare(x, y ratio) int {
+	ah, al := bits.Mul64(uint64(x.num), uint64(y.den))
+	bh, bl := bits.Mul64(uint64(y.num), uint64(x.den))
+	if ah < bh || ah == bh && al < bl {
+		return -1
+	}
+	if ah == bh && al == bl {
+		return 0
+	}
+	return 1
+}
+func times(x, y int64) int64 {
+	if x > 0 && y > 0 && x <= math.MaxInt64/y {
+		return x * y
+	}
+	return 0
+}
+func lcm(x, y int64) int64 { return times(x/gcd(x, y), y) }
+
+// Recover a primitive v from M_ij = d_i(v_j+S_ij), with positive
+// integers d_i,v_j and nonnegative S. Fewer than half of each column
+// may be corrected. Ratios below v_j/v_0 then need a correction in
+// column 0, and ratios above it need one in column j.
+func primitive(M []int64, m int) []int64 {
+	v := make([]int64, m)
+	ratios, mid := make([]ratio, m), make([]ratio, m)
+	common := int64(1)
+	for j := range m {
+		for i := range m {
+			ratios[i] = ratio{M[i*m+j], M[i*m]}
+		}
+		slices.SortFunc(ratios, compare)
+		r := ratios[m/2]
+		mid[j] = frac(r.num, r.den)
+		common = lcm(common, mid[j].den)
+		if common == 0 {
+			return nil
+		}
+	}
+	for j, x := range mid {
+		v[j] = times(common/x.den, x.num)
+		if v[j] == 0 {
+			return nil
+		}
+	}
+	return v
+}
+
+// fit replaces M by the recovered integer transfer. Each row needs at
+// least one unmodified entry. The row minimum gives d_i times the gcd
+// of v. Restore just enough of the common multiplier to keep all
+// corrections integral.
+func fit(M []int64, m int) (transfer, bool) {
+	w := primitive(M, m)
+	if w == nil {
+		return transfer{}, false
+	}
+	d := make([]int64, m)
+	c := int64(1)
+	for i := range m {
+		d[i] = math.MaxInt64
+		row := M[i*m:][:m]
+		for j, x := range row {
+			d[i] = min(d[i], x/w[j])
+		}
+		if d[i] == 0 {
+			return transfer{}, false
+		}
+		for _, x := range row {
+			c = lcm(c, d[i]/gcd(x, d[i]))
+			if c == 0 {
+				return transfer{}, false
+			}
+		}
+	}
+	h := transfer{v: w, unit: -1}
+	for j, x := range w {
+		w[j] = times(x, c)
+		if w[j] == 0 {
+			return transfer{}, false
+		}
+		if w[j] == 1 {
+			h.unit = j
+		}
+	}
+	used := make([]int, m)
+	for i, s := range d {
+		if s%c != 0 {
+			return transfer{}, false
+		}
+		s /= c
+		untouched := false
+		for j := range m {
+			k := i*m + j
+			if M[k]%s != 0 {
+				return transfer{}, false
+			}
+			M[k] /= s
+			diff := M[k] - w[j]
+			if diff < 0 {
+				return transfer{}, false
+			}
+			if diff == 0 {
+				untouched = true
+				continue
+			}
+			used[j]++
+			if 2*used[j] >= m {
+				return transfer{}, false
+			}
+			h.corrections = append(h.corrections, correction{i, j, diff})
+		}
+		if !untouched {
+			return transfer{}, false
+		}
+	}
+	return h, true
+}
+
+// Recover one set of children in forward orientation. Run the same
+// code on the transpose for the opposite set. Validate all entries,
+// including p=0 and j=0, by integer division with remainder.
+func (v view) factor(dst *line, b int, rows, cols []int) bool {
+	m := b / 2
+	M := make([]int64, m*m)
+	dst.transforms = make([]transfer, b)
+	dst.children = make([]Matrix, m)
+	for i := range m {
+		dst.children[i].dense = make([]int64, b*b)
+	}
+	for q := range b {
+		for i := range m {
+			for j := range m {
+				M[i*m+j] = v.get(rows[i*b], cols[j*b+q])
+			}
+		}
+		h, ok := fit(M, m)
+		if !ok {
+			return false
+		}
+		dst.transforms[q] = h
+		for i := range m {
+			weights := M[i*m:][:m]
+			child := dst.children[i].dense
+			for p := range b {
+				r := rows[i*b+p]
+				first := v.get(r, cols[q])
+				if first%weights[0] != 0 {
+					return false
+				}
+				scale := first / weights[0]
+				child[p*b+q] = scale
+				for j := 1; j < m; j++ {
+					x := v.get(r, cols[j*b+q])
+					if x%scale != 0 || x/scale != weights[j] {
+						return false
+					}
+				}
+			}
+		}
+	}
+	return true
+}
+
+func discover(a []int64, n, b int) *branches {
+	for _, x := range a {
+		if x <= 0 {
+			return nil
+		}
+	}
+	v := view{a, n, false}
+	z := v.indices(b)
+	if z == nil {
+		return nil
+	}
+	for side := range 2 {
+		for g := range 2 {
+			rows, cols := z.maps(side, g)
+			if !v.factor(&z.lines[side][g], b, rows, cols) {
+				return nil
+			}
+		}
+		v = v.transpose()
+	}
+	for side := range 2 {
+		for g := range 2 {
+			children := z.lines[side][g].children
+			for i := range children {
+				children[i] = build(children[i].dense, b, true)
+			}
+		}
+	}
+	return z
+}
