@@ -106,9 +106,9 @@ ARM1176JZF-Sの1コア、OSなし。日本時間2026年12月27日 21:11から202
 
 ## 実機の時間と区別した記録
 
-[QEMUでRAMの起動と復帰を確認した台帳](replays.csv)には85イメージ、89実験、入力と方式の組が46,615件ある。実機の測定まで終えたのは41,102件。次の9実験、計5,513件はQEMU照合までで、初代Zeroでの速度は未確定。
+[QEMUでRAMの起動と復帰を確認した台帳](replays.csv)には86イメージ、90実験、入力と方式の組が47,223件ある。実機の測定まで終えたのは41,102件。次の10実験、計6,121件はQEMU照合までで、初代Zeroでの速度は未確定。
 
-[duo](../row-order/duo/) · [tags](../row-order/tags/) · [paths](../row-order/paths/) · [hot](../row-order/hot/) · [a32](../row-order/a32/) · [jump](../row-order/jump/) · [affine](../row-order/affine/) · [shorten](../row-order/shorten/) · [regscan](../row-order/regscan/)
+[duo](../row-order/duo/) · [tags](../row-order/tags/) · [paths](../row-order/paths/) · [hot](../row-order/hot/) · [a32](../row-order/a32/) · [jump](../row-order/jump/) · [affine](../row-order/affine/) · [shorten](../row-order/shorten/) · [regscan](../row-order/regscan/) · [slots](../row-order/slots/)
 
 公開行列以外に、理論の上限を確かめるための人工入力も使う。一般のFP32行列積や学習全体、モデルの処理速度への換算は行わない。
 
