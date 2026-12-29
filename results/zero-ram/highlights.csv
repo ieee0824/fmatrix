@@ -78,3 +78,4 @@ reflected,mirror16,full16,全符号反転による半分の表と全表を4巡�
 lanetrio,lane2,lane1,左の128符号を4個ずつ圧縮し、2巡と1巡で積を3回
 reflectbatch,mirror16,lane4,反転して半分にした8符号表と4巡を比較し、左の圧縮は一括計時
 trifold,tri21,lane4,3巡21参照と4巡20参照で、右の表の生成と部分和の読書きを比較
+shift48,shift48,lane4,48+48+32の3巡と4巡を比較し、端の共有を505枠まで進めたときの費用も測る
