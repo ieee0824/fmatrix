@@ -43,13 +43,17 @@ func counts(data []spec) {
 }
 
 func main() {
-	suite := flag.String("suite", "blocks", "blocks or rank")
-	health := flag.String("health", "", "log of rank-series reference windows")
+	suite := flag.String("suite", "blocks", "blocks, rank or hidden")
+	health := flag.String("health", "", "log of reference windows for rank or hidden")
 	phase := flag.String("phase", "counts", "counts, product or setup")
 	seed := flag.Uint64("seed", 9701, "seed for job and method order")
 	smoke := flag.Bool("smoke", false, "two short driver checks only")
 	flag.Parse()
 	defer single.Start()()
+	if *suite == "hidden" {
+		runHidden(*phase, *health, *seed, *smoke)
+		return
+	}
 	if *suite == "rank" {
 		runRank(*phase, *health, *seed, *smoke)
 		return

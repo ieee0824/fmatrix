@@ -73,9 +73,11 @@ type query struct {
 	x, want, out []int64
 }
 
-func queries(f fixture, n int) query {
+func queries(f fixture, n int) query { return queryFrom(f, n, f.right(n)) }
+
+func queryFrom(f fixture, n int, x []int64) query {
 	m := f.m
-	q := query{n: n, x: f.right(n), out: make([]int64, m*n), want: make([]int64, m*n*benchpair.Changes)}
+	q := query{n: n, x: x, out: make([]int64, m*n), want: make([]int64, m*n*benchpair.Changes)}
 	// i,j,r with a different accumulation order from the microkernels.
 	for i := range m {
 		for j, t := range f.data[i*m : (i+1)*m] {
