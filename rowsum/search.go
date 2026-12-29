@@ -40,6 +40,21 @@ func (p *planner) improve(a relation, base circuit) circuit {
 				}
 				p.stats.PairCores++
 				base = tighter(base, alt)
+				// If both profiles fit, combine the all-neighbour block
+				// counts with the histogram from the dual orientation.
+				var extra int64
+				for y := 0; y < len(rows.offset)-1; y++ {
+					d := int64(len(rows.at(y)))
+					extra += d * (d - 1) / 2
+				}
+				if len(base.sums) > base.lower && extra <= p.left.OverlapBudget {
+					p.left.OverlapBudget -= extra
+					p.stats.OverlapWedges += extra
+					if rev {
+						rows, atoms = atoms, rows
+					}
+					base.lower = max(base.lower, profileLower(rows, atoms))
+				}
 			}
 		}
 	}
