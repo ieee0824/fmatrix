@@ -28,11 +28,19 @@ func squareBase(a, b, c, d uint64) uint64 {
 		b /= den
 	}
 	h, l := bits.Mul64(a, b)
+	if q := root128(h, l); q >= 2 {
+		return q
+	}
+	return 0
+}
+
+// root128 returns zero for a nonsquare.
+func root128(h, l uint64) uint64 {
 	var root uint64
 	for bit := uint64(1) << 63; bit != 0; bit >>= 1 {
 		t := root | bit
 		u, v := bits.Mul64(t, t)
-		if u == h && v == l && t >= 2 {
+		if u == h && v == l {
 			return t
 		}
 		if u < h || u == h && v < l {
