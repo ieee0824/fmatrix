@@ -1,6 +1,6 @@
 # 並びと倍率が分からない正の行列を、最も細かい直積に戻す
 
-[Go の解析器](../factorgrid/analyze.go) ・ [一方向の復元](../factorgrid/refine.go) ・ [独立な総当たり](../factorgrid/analyze_test.go) ・ [形を限定した以前の方法](PRODUCT_GRID.md)
+[整数の計算手順](FACTOR_GRID_PATHS.md) ・ [Go の解析器](../factorgrid/analyze.go) ・ [一方向の復元](../factorgrid/refine.go) ・ [独立な総当たり](../factorgrid/analyze_test.go) ・ [形を限定した以前の方法](PRODUCT_GRID.md)
 
 縦 $m$、横 $n$ の数表 $A$ がある。行と列にはそれぞれ、いくつかの記号を並べた住所が付いていたとする。各記号の組合せは一度ずつ現れる。行 $x$ と列 $y$ の値は、行の倍率、列の倍率、各記号の組に対応する小さな表の値を掛けた
 
