@@ -89,13 +89,8 @@ func serial(n int) []int {
 // quadrant. At least one pair, of rows or of columns, has a heavy
 // half. Select a fresh pair from its smallest heavy group: the first
 // repeated pair itself need not lie in that half.
-func (v view) halves(b int) (r, c [2][]int, ok bool) {
+func (v view) halves(b int, all []int, x histogram) (r, c [2][]int, ok bool) {
 	m, n := b/2, v.n
-	all := serial(n)
-	x, yes := v.minor(all, all, m, true)
-	if !yes {
-		return
-	}
 	u := v.transpose()
 	var y histogram
 	if len(x.heavy) != 0 {
@@ -127,7 +122,7 @@ func (v view) halves(b int) (r, c [2][]int, ok bool) {
 // or a seed of b rows reveals the inner column classes first.
 func (v view) quadrant(rows, cols []int, b int) (outer, inner [][]int) {
 	m := b / 2
-	h, ok := v.minor(rows, cols, m, false)
+	h, ok := v.seed(rows, cols, m, false)
 	if !ok {
 		return nil, nil
 	}
@@ -150,8 +145,8 @@ func (v view) quadrant(rows, cols []int, b int) (outer, inner [][]int) {
 	return
 }
 
-func (v view) minorIndices(b int) *branches {
-	rows, cols, ok := v.halves(b)
+func (v view) minorIndices(b int, all []int, x histogram) *branches {
+	rows, cols, ok := v.halves(b, all, x)
 	if !ok {
 		return nil
 	}
