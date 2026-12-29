@@ -120,6 +120,9 @@ def double(pipe):
     yield "AND R4<<3,R11,R14"
     yield "BCC "+name.lower()
     yield "RET"
+    if not pipe:
+        # Keep both loop starts congruent mod 32. This word is never executed.
+        yield "WORD $0xe1a00000"
 
 
 def pivot_ops():

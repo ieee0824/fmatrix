@@ -123,6 +123,7 @@ double:
     AND R4<<3,R11,R14
     BCC double
     RET
+    WORD $0xe1a00000
 
 TEXT ·ninePipeARM(SB),NOSPLIT,$4-16
     MOVW dst+0(FP),R0
