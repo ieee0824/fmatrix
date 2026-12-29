@@ -10,13 +10,17 @@ func tile(dst, a, x []int64, b, n int, acc bool) {
 		for i := range b {
 			row := a[i*b : (i+1)*b]
 			var u, v, w, z int64
-			for j := 0; j < b; j += 4 {
+			j := 0
+			for ; j+3 < b; j += 4 {
 				u += row[j] * x[j]
 				v += row[j+1] * x[j+1]
 				w += row[j+2] * x[j+2]
 				z += row[j+3] * x[j+3]
 			}
 			q := (u + v) + (w + z)
+			for ; j < b; j++ {
+				q += row[j] * x[j]
+			}
 			if acc {
 				q += dst[i]
 			}

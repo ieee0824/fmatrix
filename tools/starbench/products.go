@@ -9,6 +9,7 @@ import (
 )
 
 type plan struct {
+	fixedWork                 bool
 	mul                       func(dst, x, work []int64, n int)
 	words, mulCount, addCount int
 	bytes                     uint64
@@ -60,6 +61,13 @@ func recipes(f fixture) []recipe {
 	return list
 }
 
+func (p plan) work(n int) int {
+	if p.fixedWork {
+		return p.words
+	}
+	return p.words * n
+}
+
 type query struct {
 	n            int
 	x, want, out []int64
@@ -86,7 +94,7 @@ func queries(f fixture, n int) query {
 
 func (q query) method(name string, p plan) single.Method {
 	size := len(q.out)
-	w := make([]int64, p.words*q.n)
+	w := make([]int64, p.work(q.n))
 	for j := range w {
 		w[j] = -11
 	}
@@ -128,6 +136,15 @@ func (q query) blas(f fixture) single.Method {
 		}
 	}
 	batch := single.DoubleSequence(out, a, b, f.m, f.m, q.n, benchpair.Changes)
+	for i := range out {
+		out[i] = -1 - float64(q.want[(benchpair.Changes-1)*size+i])
+	}
+	batch(1)
+	for i, v := range out {
+		if v != float64(q.want[(benchpair.Changes-1)*size+i]) {
+			panic("FP64 batch mismatch")
+		}
+	}
 	return single.Method{Name: "blas", Run: func() { batch(1) }, Batch: batch}
 }
 func add(ms []single.Method, m single.Method) []single.Method {

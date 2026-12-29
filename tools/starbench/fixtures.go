@@ -129,5 +129,16 @@ func (f fixture) right(n int) []int64 {
 	for i := range x {
 		x[i] = rng.Int64N(31) - 15
 	}
+	if f.group == "permuted" {
+		_, cols := f.rankPerm()
+		tmp := make([]int64, f.m*n)
+		for j := range benchpair.Changes {
+			view := x[j*f.m*n:][:f.m*n]
+			copy(tmp, view)
+			for i, v := range cols {
+				copy(view[i*n:][:n], tmp[v*n:][:n])
+			}
+		}
+	}
 	return x
 }
