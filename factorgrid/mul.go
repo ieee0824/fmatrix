@@ -27,7 +27,7 @@ func (p *Matrix) apply(y, x []int64, width int, work []int64, tr bool) error {
 	if len(work) < p.work {
 		return ErrWork
 	}
-	size := max(p.h, p.w)
+	size := p.live
 	v, tmp := work[:size], work[size:p.work]
 	for j := range width {
 		for i := len(in) - 1; i >= 0; i-- {

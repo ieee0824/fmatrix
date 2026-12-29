@@ -26,9 +26,9 @@ type stage struct {
 // Matrix owns an integer circuit. All references to the input matrix
 // and the temporary normalized view are dropped after Compile.
 type Matrix struct {
-	rows, cols []place
-	h, w, work int
-	stages     []stage
+	rows, cols       []place
+	h, w, work, live int
+	stages           []stage
 }
 
 type core struct {
@@ -128,7 +128,13 @@ func compile(a []int64, m, n int, share bool) (*Matrix, error) {
 }
 
 func (p *Matrix) build(d core, axes []Axis, share bool) {
-	size := max(p.h, p.w)
+	size := p.w
+	volume := p.w
+	for _, f := range axes {
+		volume = volume / f.Cols * f.Rows
+		size = max(size, volume)
+	}
+	p.live = size
 	prev, next := make([]uint64, size), make([]uint64, size)
 	for j := range p.w {
 		prev[j] = d.at(0, j)

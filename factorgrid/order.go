@@ -21,6 +21,21 @@ var ErrObjective = errors.New("factorgrid: invalid objective")
 // its indices. Time O(m*n+k*p*q), auxiliary space O(m+n), with k
 // axes and a p by q primitive core on fixed-size integer inputs.
 func CompilePlanned(a []int64, m, n int, goal Objective) (*Matrix, error) {
+	return CompileExtra(a, m, n, goal, 0)
+}
+
+var ErrExtra = errors.New("factorgrid: negative extra capacity")
+
+// CompileExtra allows up to extra additional live int64 elements beyond
+// max(core height,core width). WorkLen includes the separate short
+// scratch vector. The objective still charges stage payload only for
+// storage. Extra need not be small, but planning can take up to
+// O(m+n+min(max(p,q)+extra,product(max(row_i,col_i)))) scratch words.
+// Time is O(m*n + k*p*q) for every capacity.
+func CompileExtra(a []int64, m, n int, goal Objective, extra int) (*Matrix, error) {
+	if extra < 0 {
+		return nil, ErrExtra
+	}
 	if goal != OperationsFirst && goal != StorageFirst {
 		return nil, ErrObjective
 	}
@@ -32,7 +47,12 @@ func CompilePlanned(a []int64, m, n int, goal Objective) (*Matrix, error) {
 	l := v.connect(row, col)
 	p, d := strip(v, l)
 	if len(l.Axes) > 1 {
-		order, _ := choose(d, l, goal)
+		bound := 1
+		for _, g := range l.Axes {
+			bound *= max(g.Rows, g.Cols)
+		}
+		end := max(l.Height, l.Width)
+		order, _ := choose(d, l, goal, end+min(extra, bound-end))
 		l = permute(l, order)
 		// The physical scales are independent of the order. Only
 		// the word numbers and the choice of representatives move.
@@ -94,8 +114,8 @@ type planner struct {
 	catalog   catalog
 }
 
-func newPlanner(d core, l Layout) *planner {
-	n, k := max(l.Height, l.Width), len(l.Axes)
+func newPlanner(d core, l Layout, n int) *planner {
+	k := len(l.Axes)
 	w := &planner{d: d, l: l, base: make([]uint64, l.Width),
 		old: make([]uint64, n), buf: make([]uint64, n),
 		row: make([]int, n), next: make([]int, n),
@@ -149,9 +169,9 @@ func (w *planner) state(mask int) int {
 	return n
 }
 
-func choose(d core, l Layout, goal Objective) ([]int, price) {
+func choose(d core, l Layout, goal Objective, capacity int) ([]int, price) {
 	k := len(l.Axes)
-	w := newPlanner(d, l)
+	w := newPlanner(d, l, capacity)
 	dp := make([]price, 1<<k)
 	for i := range dp {
 		dp[i].last = -1

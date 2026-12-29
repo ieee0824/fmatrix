@@ -104,7 +104,7 @@ func TestEveryContext(t *testing.T) {
 			l.Axes[j] = Axis{2, 2}
 		}
 		_, d := strip(v, l)
-		p := newPlanner(d, l)
+		p := newPlanner(d, l, n)
 		for mask := 0; mask < 1<<(h+1); mask += 2 {
 			if p.state(mask) != n || p.catalog.classify(p.old[:n], 2, n/2) != n/2 {
 				t.Fatal(h, mask)

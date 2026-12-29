@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func exhaustivePrice(t *testing.T, d core, l Layout, goal Objective) (price, int) {
+func exhaustivePrice(t *testing.T, d core, l Layout, goal Objective, capacity int) (price, int) {
 	order := make([]int, len(l.Axes))
 	for i := range order {
 		order[i] = i
@@ -20,7 +20,7 @@ func exhaustivePrice(t *testing.T, d core, l Layout, goal Objective) (price, int
 				order[pos], order[i] = order[i], order[pos]
 				g := l.Axes[order[pos]]
 				v := volume / g.Cols * g.Rows
-				if v <= max(l.Height, l.Width) {
+				if v <= capacity {
 					visit(pos+1, v)
 				}
 				order[pos], order[i] = order[i], order[pos]
@@ -76,7 +76,7 @@ func checkPlan(t *testing.T, a []int64, m, n int, rng *rand.Rand) int {
 	_, d := strip(v, l)
 	count := 0
 	for _, goal := range []Objective{OperationsFirst, StorageFirst} {
-		want, k := exhaustivePrice(t, d, l, goal)
+		want, k := exhaustivePrice(t, d, l, goal, max(l.Height, l.Width))
 		p, err := CompilePlanned(a, m, n, goal)
 		if err != nil {
 			t.Fatal(err)

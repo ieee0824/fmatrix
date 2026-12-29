@@ -35,11 +35,14 @@ func checkRun(t *testing.T, a []int64, m, n int, rng *rand.Rand) {
 		t.Fatal(err)
 	}
 	clear(raw)
+	if p.live != max(p.h, p.w) {
+		t.Fatal("unexpected buffer growth")
+	}
 	checkApplication(t, a, m, n, rng, p)
 }
 func checkApplication(t *testing.T, a []int64, m, n int, rng *rand.Rand, p *Matrix) {
 	t.Helper()
-	if p.WorkLen() > max(m, n)+min(m, n) || p.RetainedBytes() == 0 {
+	if p.live < max(p.h, p.w) || p.WorkLen() > p.live+min(m, n) || p.RetainedBytes() == 0 {
 		t.Fatal("size")
 	}
 	work := make([]int64, p.WorkLen())
