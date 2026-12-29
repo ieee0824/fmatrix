@@ -228,3 +228,83 @@ func TestSplitVoteInvalid(t *testing.T) {
 		}
 	}
 }
+
+// An observed dictionary with no duplicates need not come from a
+// dictionary of distinct words. If neither the coverage nor the noise
+// bound is given, two different spaces can *each* pass its own bound.
+func TestSplitVoteUnknownCoverage(t *testing.T) {
+	var rows []peelMask
+	var left, right [8]peelMask
+	for i := range 8 {
+		left[i][0] = 1<<i | 256
+		right[i][0] = 1<<i | 128
+	}
+	right[7][0] = 256
+	var counts [2][16]int
+	var seen [2][512]bool
+	observed := map[int]bool{}
+	add := func(l, r, x int) {
+		if bits.OnesCount(uint(l))&1 != 0 || bits.OnesCount(uint(r&255))&1 != 0 ||
+			observed[x] {
+			t.Fatal("bad witness", l, r, x)
+		}
+		observed[x] = true
+		for i, truth := range [2]int{l, r} {
+			seen[i][truth] = true
+			for j := range 16 {
+				counts[i][j] += ((truth ^ x) >> j) & 1
+			}
+		}
+		rows = append(rows, peelMask{uint32(x)})
+	}
+	for x := range 256 {
+		if bits.OnesCount(uint(x))&1 == 0 {
+			add(x, x, x)
+		}
+	}
+	for j, edges := range splitDirections(t) {
+		for i, x := range edges[:9] {
+			l, r := x|256, (x|256)^(1<<j)
+			if i < 4 {
+				add(l, r, r)
+			} else {
+				add(l, r, l)
+			}
+		}
+	}
+	// The left explanation repeats nine common words. For five of
+	// them an extra bit keeps the observed words distinct as well.
+	extra := 0
+	for y := range 256 {
+		if extra == 9 {
+			break
+		}
+		if bits.OnesCount(uint(y))&1 != 0 || seen[1][y|256] {
+			continue
+		}
+		x := y | 256
+		if extra >= 4 {
+			x = y | (1 << (9 + (extra-4)/4))
+		}
+		add(y, y|256, x)
+		extra++
+	}
+	if len(rows) != 209 || len(observed) != 209 {
+		t.Fatal("observations")
+	}
+	for i, h := range []int{56, 47} {
+		n := 0
+		for _, present := range seen[i] {
+			if present {
+				n++
+			}
+		}
+		if n != 256-h || slices.Max(counts[i][:]) != 4+i || h+16*(4+i) >= 128 {
+			t.Fatal("coverage or noise", n, counts[i])
+		}
+	}
+	for start := range 16 {
+		checkSplitSpan(t, rows, left[:], 16, start, 56)
+		checkSplitSpan(t, rows, right[:], 16, start, 47)
+	}
+}
