@@ -12,7 +12,7 @@ from build_probe import INTEGRATED, LANE_TRIALS, event0, inventory, require, NAM
 from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
-SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid","found","mend",
+SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid","found","mend","panel32",
                   "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","lanebatch","bytepasses","reflected","reflectbatch","trifold","shift48")
 
 FOCUS = {
@@ -195,6 +195,9 @@ FOCUS = {
             "base2/base4 serial2/serial4 issue2/issue4 pad2/pad4 word2/word4 early2/early4"),
     "anchor": ("full/fixed8 dense/fixed8 dense/full fixed8/peel0 dense/peel0 dense/prefix0 "
                "dense/live dense/rot8 dense/direct-or-csr"),
+    "panel32": ("panel/mend folded/panel prefix/folded packed/prefix packed/mend copypacked/packed "
+                "small/peel16 packed/small packed/peel16 packed/direct-or-csr packed/word4 "
+                "packed/word8 packed/word-rot word4/fast4 word-rot/rot8"),
     "mend": ("mend/peel16 mend/found mend/scalar mend/fast4 mend/rot8 mend/direct-or-csr "
              "copymend/mend scalar/peel16 found/peel16 peel16/rot8"),
     "found": ("found/peel16 found/matched found/scalar found/raw4 found/known2 "
