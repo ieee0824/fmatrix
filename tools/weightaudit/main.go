@@ -7,10 +7,13 @@ import (
 	"compress/gzip"
 	"crypto/sha256"
 	"encoding/binary"
+	"flag"
 	"fmt"
 	"io"
 	"math"
 	"os"
+
+	"fmatrix/internal/single"
 )
 
 func verified(path, digest string) []byte {
@@ -118,7 +121,15 @@ func audit(out io.Writer, data sample, x []input) {
 	}
 }
 func main() {
+	seed := flag.Uint64("bench", 0, "nonzero order seed for balanced single-thread measurements")
+	flag.Parse()
+	defer single.Start()()
 	data := load()
 	x := data.transform()
-	audit(os.Stdout, data, x)
+	if *seed == 0 {
+		audit(os.Stdout, data, x)
+		return
+	}
+	audit(os.Stderr, data, x)
+	measure(data, x, *seed)
 }
