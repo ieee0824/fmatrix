@@ -89,3 +89,4 @@ affine,offset,near,列ごとに0と1を入れ替えた規則を符号付きウ�
 shorten,stream,flat,8列を追加して256組を超えるとき、分類をやり直さずに番号だけ変える
 regscan,turn,word,同じ1バイトの番号を読み、4基点を行ごとに往復させる
 slots,word-dag,word-src,同じ命令と同じメモリ参照のまま、番号・表・加算の待ちをまとめて減らす
+relay,profit,events,外した表の補正を、別の表の空き番号に二行以上の組を入れて減らす
