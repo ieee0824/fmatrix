@@ -10,7 +10,7 @@ type Options struct{ WedgeBudget int64 }
 // The lower bound is for disjoint, cancellation-free additions of the
 // prepared atoms. It does not constrain other matrix algorithms.
 type Stats struct {
-	ExactCores                                          int
+	ExactCores, Omissions                               int
 	Rows, Cols, Nonzeros, ActiveRows, Atoms, Multiplies int
 	DirectAdditions, Additions, LowerBound              int
 	DuplicateRows, DuplicateAtoms, Private              int
@@ -56,6 +56,12 @@ func solve(a relation, budget *int64, s *Stats) circuit {
 	c := start(a.rows, a.cols)
 	b, rows, atoms, undo := reduced(a, &c, s)
 	if len(b.edges) > 0 {
+		if p, ok := missing(b); ok {
+			s.Omissions++
+			c.join(p, rows, atoms)
+			restore(&c, undo)
+			return c
+		}
 		var parts components
 		// All degrees two on one side are already optimal by transposition.
 		if len(b.edges) > 2*max(b.rows, b.cols) {
