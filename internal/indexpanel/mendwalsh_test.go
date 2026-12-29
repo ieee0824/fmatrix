@@ -17,6 +17,11 @@ func checkMendPart(t *testing.T, terms []peelMask, k int, rank, duplicates int) 
 	if !p.discoverAt(terms, k, 0) || p.rank != rank || p.ndups != duplicates {
 		t.Fatalf("discovery rank=%d copies=%d expected %d/%d", p.rank, p.ndups, rank, duplicates)
 	}
+	checkFittedPart(t, terms, k, &p)
+}
+
+func checkFittedPart(t *testing.T, terms []peelMask, k int, p *mendPart) {
+	t.Helper()
 	before := slices.Clone(terms)
 	src := make([]byte, p.size())
 	p.encode(src)
@@ -73,6 +78,12 @@ func checkMendProduct(t *testing.T, a []int8, k, start int, expected bool) {
 	if e != nil || p.Transformed() != expected || !slices.Equal(a, before) {
 		t.Fatal("plan", m, k, start, e, p.Transformed())
 	}
+	checkFittedProduct(t, a, k, p)
+}
+
+func checkFittedProduct(t *testing.T, a []int8, k int, p *MendWalshPlan) {
+	t.Helper()
+	m := len(a) / k
 	orig := slices.Clone(p.data)
 	dst, b := make([]int32, 4*m+2), make([]int8, 4*k)
 	dst[0], dst[len(dst)-1] = 43, -99
@@ -89,7 +100,7 @@ func checkMendProduct(t *testing.T, a []int8, k, start int, expected bool) {
 			}
 		}
 		if e := p.Mul4(dst[1:len(dst)-1], b, w[1:len(w)-1]); e != nil || !slices.Equal(dst[1:len(dst)-1], reference(a, b, m, k)) {
-			t.Fatal("answer", m, k, start, pass, e)
+			t.Fatal("answer", m, k, pass, e)
 		}
 	}
 	if !slices.Equal(orig, p.data) || dst[0] != 43 || dst[len(dst)-1] != -99 || w[0] != 332 || w[len(w)-1] != 254 {
