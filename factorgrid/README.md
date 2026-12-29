@@ -35,6 +35,7 @@ if err := p.MulTranspose(z, y, width, work); err != nil { return err }
 | [CompileJohnson](johnson.go) | [同じ個数を選ぶ全ての組](../docs/JOHNSON_LAYER.md)と未知の対応を復元して包含変換を行う。不一致は `ErrJohnson` |
 | [CompileJohnsonMethod](johnson.go) | [二人組と中央の層の計算](../docs/JOHNSON_PAIRS.md)を切り替え、同じ64ビット演算で比較する |
 | [RecognizeLayers](layers.go) と [CompileBetween](between.go) | [行と列で組の大きさが違う場合](../docs/JOHNSON_CROSS.md)の復元と積 |
+| [CompileBanded](banded.go) | [必要な次数だけの作業配列](../docs/JOHNSON_BAND.md)を正方向と転置で共用 |
 | [CompileIntersection](intersection.go) | [距離ごとの係数から直接積を作る](../docs/JOHNSON_IMPLICIT.md)。区間表の保存を省く |
 | [CompileProfileCube](profile_cube.go) と [CompileTernarySweep](ternary_sweep.go) | [同じ入力で多数の係数を試す](../docs/JOHNSON_SWEEP.md)。全結果を持たずに1行ずつ取り出せる |
 | [RecognizeRadial](profile.go) | [距離ごとに異なる値を持つ行列](../docs/JOHNSON_RADIAL.md)を復元し、係数を置き換えて再利用する |
