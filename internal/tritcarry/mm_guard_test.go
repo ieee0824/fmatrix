@@ -28,7 +28,7 @@ func mmPage(t *testing.T) []byte {
 	return buf
 }
 
-func mmEdge[T int8 | int32 | uint16](page []byte, length int, last bool) []T {
+func mmEdge[T int8 | int32 | uint16 | uint64](page []byte, length int, last bool) []T {
 	var value T
 	i := 0
 	if last {
