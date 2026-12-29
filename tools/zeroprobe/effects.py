@@ -206,6 +206,17 @@ def bands(family, case, m):
         tag = case.split("-")[1] if case.startswith("margin-") else None
         require(tag in ("q28","q38","q136","parity"),"unknown grid support")
         return tag
+    if family=="nine":
+        if case in ("corpus-mnist-2","corpus-mnist-3","corpus-mnist-4"):
+            require(not m or int(m)==10000,"MNIST panel size")
+            return "public"
+        prefix,kind,size = case.split("-")
+        sizes = ("1021","4096","12931")
+        if kind in ("fixed","full"):
+            sizes += ("257","258","259","260")
+        require(prefix=="nine" and kind in ("fixed","full","added","mixed") and size in sizes and
+                (not m or str(m)==size),"unknown nine-table fixture")
+        return kind
     if family=="bundle":
         if case.startswith("corpus-") or case.startswith("relay-sparse-"):
             return bands("relay",case,m)
@@ -538,6 +549,8 @@ def setup_bands(rows,count,family="stage23"):
             buckets = ("public","prior","grid","triples","mixed","tight","near","outside")
         if family=="margin":
             buckets = ("q28","q38","q136","parity")
+        if family=="nine":
+            buckets = ("public","fixed","full","added","mixed")
         if family=="bundle":
             buckets = ("public","sparse","edge","release","many","mixed","full")
         if family=="relay":
@@ -701,7 +714,7 @@ def main(family, check):
     if family=="octets":
         from reuse import OCTET_TOTALS, report
         result.update(report(cases,runs,OCTET_TOTALS,bands,free=OCTET_TOTALS[:2]))
-    if family in ("peel","grid","margin","anchor","duo","tags","paths","hot","a32","found","mend","panel32","pairvote","splitvote","jump","affine","shorten","regscan","slots","relay","bundle"):
+    if family in ("peel","grid","margin","anchor","duo","tags","paths","hot","a32","found","mend","panel32","pairvote","splitvote","jump","affine","shorten","regscan","slots","relay","bundle","nine"):
         # Secondary calculation, selected after the first peel trial.
         # Charge preparation once on each side for every fixed pair.
         from reuse import report
@@ -713,7 +726,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","found","mend","panel32","pairvote","splitvote","jump","affine","shorten","regscan","slots","relay","bundle","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","bytepasses","reflected","reflectbatch","trifold","shift48",*LANE_TRIALS))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","found","mend","panel32","pairvote","splitvote","jump","affine","shorten","regscan","slots","relay","bundle","nine","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","bytepasses","reflected","reflectbatch","trifold","shift48",*LANE_TRIALS))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)
