@@ -23,7 +23,7 @@ NAMES = ("paint", "colex", "routes", "biaxis", "layout", "fast", "boundary", "st
          "rows23", "radii", "streams23", "pascal", "twins", "trios", "switch23", "stage23",
          "census", "hop", "rotor", "hinge", "corpus128", "pairtrap", "bases", "suffixes",
          "votes", "peel", "grid", "margin", "anchor", "duo", "tags", "paths", "hot", "a32", "octets", "alternating", "opening", "turns", "braid", "arbor", "overlap", "shifts", "bias", "tiles", "quads", "sprout", "ribbon", "thread", "pairs512", "gate", "position", "compact512", "reclaim", "unfold", "emit", "transfer", "trit", "splice", "book", "hold", "gray", "narrow", "bipolar", "onecol", "guardcol", "signbands", "circuit", "passes", "seams", "lanes",
-         "lanebatch", "laneonce", "lanepair", "lanequad", "bytepasses", "reflected", "lanetrio", "reflectbatch")
+         "lanebatch", "laneonce", "lanepair", "lanequad", "bytepasses", "reflected", "lanetrio", "reflectbatch", "trifold")
 # For these trials every timed repetition rewinds the arena and prepares
 # a new plan before one multiplication. Keep in sync with guest phase 3.
 LANE_USES = {"laneonce": 1, "lanepair": 2, "lanequad": 4, "lanetrio": 3}
@@ -32,7 +32,7 @@ SIGN_SOURCES = {**dict.fromkeys(LANE_TRIALS, "lanes"), "reflectbatch":"reflected
 INTEGRATED = ("opening","braid", *LANE_USES)
 RECIPE_FAMILIES = ("arbor","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer")
 SIGNED_HINTS = {"trit":(64,18), "splice":(80,36), "onecol":(0,0), "guardcol":(0,0), "signbands":(0,0), "passes":(0,0), "seams":(0,0), "lanes":(0,0),
-                "bytepasses":(0,0), "reflected":(0,0), **dict.fromkeys(SIGN_SOURCES, (0,0))}
+                "bytepasses":(0,0), "reflected":(0,0), "trifold":(0,0), **dict.fromkeys(SIGN_SOURCES, (0,0))}
 BOOK_FAMILIES = ("book","hold","gray","narrow","bipolar")
 # The new corpus changes the monitor's input allowlist, never the reader.
 # The host enumerator keeps its own position so later protocol codes stay stable.
@@ -53,7 +53,7 @@ digitprobe paintprobe colexprobe translateprobe pricedprobe stepsprobe routeprob
 foldprobe raggedprobe tailprobe insideprobe dualprobe pitchprobe zerofastprobe boundaryprobe stripsprobe
 rows23probe radiiprobe streams23probe mirrorprobe shelfprobe overlayprobe pascalprobe twinsprobe triosprobe switch23probe
 switch23intoprobe stage23probe censusprobe hopprobe rotorprobe hingeprobe corpus128probe widekeysprobe pairtrapprobe basesprobe suffixesprobe votesprobe peelprobe gridprobe marginprobe anchorprobe duoprobe tagsprobe pathsprobe frequentprobe a32probe octetprobe alternatingprobe openingprobe turnsprobe braidprobe arborprobe overlapprobe shiftsprobe biasprobe tilesprobe quadsprobe sproutprobe ribbonprobe claspprobe reedprobe threadprobe pairs512probe gateprobe positionprobe compact512probe reclaimprobe unfoldprobe emitprobe transferprobe tritprobe spliceprobe bookprobe grayprobe maskprobe walkprobe digit3probe
-narrowprobe bytebookprobe escapeprobe fiveprobe bipolarprobe signsprobe onecolprobe circuitprobe passesprobe seamsprobe lanesprobe bytepassesprobe signmirrorprobe""".split()
+narrowprobe bytebookprobe escapeprobe fiveprobe bipolarprobe signsprobe onecolprobe circuitprobe passesprobe seamsprobe lanesprobe bytepassesprobe signmirrorprobe trifoldprobe""".split()
 
 
 def event0(family):
@@ -93,8 +93,8 @@ def checked_size(m,k,suite,aux=None):
     require(0 < m <= rows and 0 < k <= 128,"guest shape")
     pad = lambda x: (x+31) & ~31
     size = 64+pad(m*k)+pad(k*4)+pad(m*16)
-    if suite in ("reflected", "reflectbatch"):
-        require(m>=32, "reflected panel minimum")
+    if suite in ("reflected", "reflectbatch", "trifold"):
+        require(m>=32, "sign panel minimum")
     if suite == "bytepasses":
         require(m>=512, "partial sums need 4096 bytes of output space")
     if suite in BOOK_FAMILIES:
