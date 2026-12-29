@@ -1,6 +1,6 @@
 # 行と列の対応も倍率も分からない直積を、密行列から見つける
 
-[木との比較](PRODUCT_GRID_TQS.md) ・ [Go](../productgrid/grid.go) ・ [整数の倍率](../productgrid/scale.go) ・ [実行](../productgrid/mul.go) ・ [別の認識器との全比較](../productgrid/oracle_test.go)
+[三つの行番号による復元](PRODUCT_GRID_PEAKS.md) ・ [木との比較](PRODUCT_GRID_TQS.md) ・ [Go](../productgrid/grid.go) ・ [整数の倍率](../productgrid/scale.go) ・ [実行](../productgrid/mul.go) ・ [別の認識器との全比較](../productgrid/oracle_test.go)
 
 ## ラベルが消えても残る情報
 
