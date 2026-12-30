@@ -137,6 +137,9 @@ func (w *compiler) mode(rows []int, u, v int, sign int64) (int64, int) {
 // Cost of A_v = sign*A_u + offsets + residual. With no groups
 // the offset is zero throughout. The sign must agree across groups.
 func (w *compiler) loss(u, v int, sign int64, offsets []int64) int {
+	if w.unit {
+		return w.unitLoss(u, v, sign, offsets)
+	}
 	count := 0
 	if w.g == 0 {
 		for j := 0; j < len(w.a); j += w.n {

@@ -93,9 +93,15 @@ func (w *compiler) distance(u, v int, exact bool) int {
 		return w.charge(u, v, n)
 	}
 	n := 0
-	for i := range w.height() {
-		if w.value(i, u) != w.value(i, v) {
-			n++
+	if w.unit {
+		for i := range w.height() {
+			n += unitCost(w.value(i, u) - w.value(i, v))
+		}
+	} else {
+		for i := range w.height() {
+			if w.value(i, u) != w.value(i, v) {
+				n++
+			}
 		}
 	}
 	return w.charge(u, v, n)
@@ -109,14 +115,21 @@ func (w *compiler) height() int {
 }
 func (w *compiler) charge(u, v, n int) int {
 	if w.opt.Objective == Arithmetic {
-		if u != 0 && v != 0 {
-			return 2*n + 1
+		if !w.unit {
+			n *= 2
 		}
-		return 2 * n
+		if u != 0 && v != 0 {
+			n++
+		}
 	}
 	return n
 }
-func (w *compiler) maxEdge() int { return w.charge(1, 1, w.height()) }
+func (w *compiler) maxEdge() int {
+	if w.unit {
+		return 2*w.height() + 1
+	}
+	return w.charge(1, 1, w.height())
+}
 
 // Sorting records from the last row back toward the first keeps
 // every common prefix in a single contiguous block. Use exactly n

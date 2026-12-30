@@ -78,7 +78,11 @@ func CompileGroups(a []int64, m, n int, labels []int, g int, opt Options) (*Plan
 	if err != nil {
 		return nil, err
 	}
-	opt = w.opt
+	return w.emit(w.selectTree()), nil
+}
+
+func (w *compiler) selectTree() []edge {
+	opt, n := w.opt, w.n
 	var best []edge
 	if opt.Search == SparseExact {
 		best = w.sparseTree()
@@ -110,7 +114,7 @@ func CompileGroups(a []int64, m, n int, labels []int, g int, opt Options) (*Plan
 			}
 		}
 	}
-	return w.emit(best), nil
+	return best
 }
 
 // Real column IDs are one based. Column zero is identically zero.
@@ -129,6 +133,7 @@ type compiler struct {
 	order, pivot, cols []int
 	sign               []int64
 	visits             uint64
+	unit               bool
 }
 
 func (w *compiler) groupRows() bool {

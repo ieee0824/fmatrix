@@ -67,7 +67,18 @@ func (w *compiler) emit(tree []edge) *Plan {
 				nz++
 			}
 		}
-		if w.opt.Objective == Arithmetic {
+		if w.unit {
+			n = 0
+			for j := range w.m {
+				v := w.a[j*w.n+e.v-1] - sign*w.at(j*w.n, e.u)
+				if w.g != 0 {
+					v -= offsets[w.group(j)]
+				}
+				if v != 0 {
+					n++
+				}
+			}
+		} else if w.opt.Objective == Arithmetic {
 			n -= nz
 		}
 		if e.u == 0 {
@@ -130,6 +141,13 @@ func (w *compiler) emit(tree []edge) *Plan {
 	if w.opt.Objective == Arithmetic {
 		products, adds := p.Operations()
 		p.stat.Price = products + adds
+		if w.unit {
+			for _, v := range p.coef {
+				if v == 1 || v == -1 {
+					p.stat.Price--
+				}
+			}
+		}
 	}
 	if p.stat.Price > p.stat.SearchWeight {
 		panic("orbit: refit increased weight")
