@@ -29,6 +29,12 @@ func mergeHistory(d, r int, entries []mergeEntry, reverse bool, emit func(a, c, 
 // visit gets original entry IDs and predecessor IDs in lexical order.
 // last means the history includes every nonzero of this output.
 func mergeScan(d, r int, entries []mergeEntry, reverse bool, emit func(a, c, b int), pair func(i, j, h int), visit func(id, prev, h int, last bool)) {
+	mergeMarkedScan(d, r, entries, reverse, emit, pair, visit, nil)
+}
+
+// Each representative also needs its original entry ID when the
+// price of a split depends on numerical prefix sums for that row.
+func mergeMarkedScan(d, r int, entries []mergeEntry, reverse bool, emit func(a, c, b int), pair func(i, j, h int), visit func(id, prev, h int, last bool), marked func(id, c int)) {
 	n := len(entries)
 	if n == 0 {
 		return
@@ -155,7 +161,7 @@ func mergeScan(d, r int, entries []mergeEntry, reverse bool, emit func(a, c, b i
 			// Only the nearest higher-priority occurrence on either
 			// side can minimize the last differing leaf: moving farther
 			// away only enlarges the interval used for the maximum.
-			for pass := 0; emit != nil && pass < 2; pass++ {
+			for pass := 0; (emit != nil || marked != nil) && pass < 2; pass++ {
 				stack = stack[:0]
 				for k := range order {
 					j := k
@@ -192,6 +198,9 @@ func mergeScan(d, r int, entries []mergeEntry, reverse bool, emit func(a, c, b i
 				if visit != nil {
 					visit(i, occ[i].prev, h, b == d)
 				}
+			}
+			if marked != nil {
+				marked(i, cuts[j]-1)
 			}
 			if emit != nil && cuts[j] != 0 {
 				emit(a, cuts[j]-1, b)
