@@ -327,7 +327,7 @@ func OptimizeMergeSplits(active, maxDegree, cover int, checks uint64) (MergeSpli
 					panic("small tree below lower bound")
 				}
 				z.Lower = base + bill
-			} else if h = p.refine(&z, checks); h == nil {
+			} else if h = p.refineWithComplement(&z, checks); h == nil {
 				h = p.makeHierarchy(^uint64(0))
 			}
 		}
