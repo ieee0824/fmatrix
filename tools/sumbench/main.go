@@ -87,7 +87,7 @@ func main() {
 	tapes := flag.Bool("tapes", false, "compare executable formats for ordered and unrestricted sums")
 	health := flag.String("health", "", "write load probes to a new file for merge or tape timings")
 	band := flag.Bool("band", false, "count band search bounds and candidate costs")
-	search := flag.String("search", "", "count tiers, rotations, excess, schedules, components, rounded, reverse, encoding, tapes, runs, stages, live or capacity")
+	search := flag.String("search", "", "count tiers, rotations, excess, schedules, components, rounded, reverse, encoding, tapes, runs, stages, live, capacity, hierarchy or footprint")
 	flag.Parse()
 	defer single.Start()()
 	if *tapes {

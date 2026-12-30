@@ -24,6 +24,12 @@ func searchCounts(mode string, data []sample) {
 	var fields []any
 	var trial func(searchTrial)
 	switch mode {
+	case "hierarchy":
+		fields = []any{"limit", "budget", "method", "initial_lower", "initial_cover", "price_lower", "split_lower", "attained", "certified", "lower", "fits", "cover", "height", "pieces", "width", "splits", "rows", "symbols", "adds", "opt_reverse", "reverse_adds", "muls", "retained_B", "work_B"}
+		trial = searchTrial.hierarchy
+	case "footprint":
+		fields = []any{"limit", "method", "refs", "runs", "bits", "index_B", "payload_B", "retained_B", "work1_B", "work4_B", "total1_B", "total4_B", "lower_B", "states"}
+		trial = searchTrial.footprint
 	case "tiers":
 		fields = []any{"request", "width", "factor", "degrees", "by_level", "bottom", "other", "rows", "symbols", "splits", "adds", "muls", "retained_B", "work_B"}
 		trial = searchTrial.tiers
