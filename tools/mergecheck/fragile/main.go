@@ -1,5 +1,5 @@
 // Command fragile counts work on two dense families and their
-// sign-flipped partners. It emits no wall times and uses no input files.
+// sign-flipped partners. The optional -time mode has a fixed roster.
 package main
 
 import (
@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"fmatrix/factorgrid"
+	"fmatrix/internal/benchpair"
 )
 
 const header = "r,n,k,family,seed,case,flipped_rows,direction,method,verified_cells,sum,abs_sum," +
@@ -253,10 +254,22 @@ func main() {
 	sizes := flag.String("r", "8,16", "comma-separated block lengths 8,16,32; square matrix order is r*r")
 	family := flag.String("family", "both", "individual, pooled or both")
 	seed := flag.Uint64("seed", 4723, "nonzero 32-bit seed")
+	timed := flag.Bool("time", false, "run matched products on the seven pooled cases")
+	cmd := benchpair.Register(flag.CommandLine, 55201)
 	flag.Parse()
+	flag.Visit(func(f *flag.Flag) {
+		counts := f.Name == "r" || f.Name == "family" || f.Name == "seed"
+		if f.Name != "time" && counts == *timed {
+			panic("option for the wrong mode: -" + f.Name)
+		}
+	})
 	if flag.NArg() != 0 {
 		flag.Usage()
 		os.Exit(2)
+	}
+	if *timed {
+		cmd.Execute(timedJobs(), "positive")
+		return
 	}
 	if err := run(os.Stdout, *sizes, *family, *seed); err != nil {
 		fmt.Fprintln(os.Stderr, err)
