@@ -202,6 +202,10 @@ const (
 	// CenterNewton also uses a finite Newton series on attainable
 	// indices. A constant-difference leaf costs one coefficient visit.
 	CenterNewton
+	// CenterGuided orders the full residual coordinates by a deterministic
+	// multilevel potential, then uses CenterCut. Each unprojected subset
+	// appearance adds a visit before the cut search.
+	CenterGuided
 )
 
 // CompileCentered builds A[i,j] = profile[popcount(rows[i] & cols[j])].
@@ -231,6 +235,8 @@ func CompileCentered(rows, cols []uint64, p, q uint64, profile []int64, method C
 		c.prefix()
 	case CenterNewton:
 		return c.newton(profile)
+	case CenterGuided:
+		return c.guided()
 	case CenterDirect:
 		c.closeAll(c.rows, c.cols, 0, 0)
 	default:
