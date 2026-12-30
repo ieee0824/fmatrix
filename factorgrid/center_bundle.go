@@ -6,12 +6,11 @@ import "math/bits"
 // in exactly the same row-column pairs. Refinement by one label splits
 // each current block into the present and absent positions. Keep just
 // its earliest coordinate and sum the signed shifts.
-func (c *centerCompiler) bundle() cutKernel {
-	active := centerSupport(c.rows) & centerSupport(c.cols)
+func centerMemberships(x, y []centerLabel, active uint64) ([64]uint64, int) {
 	var groups [64]uint64
 	groups[0] = active
 	n := 1
-	for _, z := range [][]centerLabel{c.rows, c.cols} {
+	for _, z := range [][]centerLabel{x, y} {
 		for _, x := range z {
 			if n >= bits.OnesCount64(active) {
 				break
@@ -25,6 +24,11 @@ func (c *centerCompiler) bundle() cutKernel {
 			}
 		}
 	}
+	return groups, n
+}
+func (c *centerCompiler) bundle() cutKernel {
+	active := centerSupport(c.rows) & centerSupport(c.cols)
+	groups, n := centerMemberships(c.rows, c.cols, active)
 	if n >= bits.OnesCount64(active) {
 		return centerUnit{c: c}
 	}

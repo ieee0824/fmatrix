@@ -209,6 +209,8 @@ const (
 	// CenterQuotient refines the prefix states by the values remaining
 	// on each row branch. Each reachable incoming state costs one visit.
 	CenterQuotient
+	// CenterRegroup repeats CenterBundle at every take branch.
+	CenterRegroup
 )
 
 // CompileCentered builds A[i,j] = profile[popcount(rows[i] & cols[j])].
@@ -242,6 +244,8 @@ func CompileCentered(rows, cols []uint64, p, q uint64, profile []int64, method C
 		return c.guided()
 	case CenterQuotient:
 		c.quotient()
+	case CenterRegroup:
+		return c.regroup()
 	case CenterDirect:
 		c.closeAll(c.rows, c.cols, 0, 0)
 	default:

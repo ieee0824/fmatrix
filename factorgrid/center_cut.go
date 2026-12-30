@@ -3,7 +3,8 @@ package factorgrid
 import "math/bits"
 
 // CutPrice returns the exact single-vector arithmetic price minimized
-// by CenterCut, CenterBundle, CenterNewton or CenterGuided. Charge each scalar multiplication, even by 0 and 1,
+// by CenterCut, CenterBundle, CenterNewton, CenterGuided or CenterRegroup.
+// Charge each scalar multiplication, even by 0 and 1,
 // and each addition. Stats counts only operations in the final stream.
 // Returns 0 for constructions without this objective.
 func (p *Centered) CutPrice() uint64 { return p.cutPrice }
@@ -14,6 +15,8 @@ func (p *Centered) CutPrice() uint64 { return p.cutPrice }
 func centerExcess(p, q int) int64 { return 2*int64(p)*int64(q) - int64(p) - int64(q) }
 
 type centerCutPlan struct {
+	active   uint64
+	step     *[64]int
 	extra    int64
 	children []*centerCutPlan // take the first len(children) points in turn
 }
@@ -48,7 +51,7 @@ func centerTypes(z []centerLabel) int {
 // solved, distinct offsets give a lower bound above degree zero. A suffix minimum
 // lets one test rule out the entire remaining chain. Return nil if
 // no plan has extra strictly below cap, or the visit budget ran out.
-func (c *centerCompiler) planCut(x, y []centerLabel, cap int64, degree int) *centerCutPlan {
+func (c *centerCompiler) planCut(x, y []centerLabel, cap int64, degree int, stepSize *[64]int) *centerCutPlan {
 	if !c.spend(uint64(len(x))+uint64(len(y))) || cap <= 0 {
 		return nil
 	}
@@ -56,13 +59,16 @@ func (c *centerCompiler) planCut(x, y []centerLabel, cap int64, degree int) *cen
 		return &centerCutPlan{}
 	}
 	active := centerSupport(x) & centerSupport(y)
+	if stepSize != nil {
+		active, stepSize = centerRegroup(x, y, active, stepSize)
+	}
 	r, _ := centerGroups(x, active)
 	s, _ := centerGroups(y, active)
 	p, q := len(r), len(s)
 	best := min(cap, centerExcess(p, q))
 	var answer *centerCutPlan
 	if best < cap {
-		answer = &centerCutPlan{extra: best}
+		answer = &centerCutPlan{extra: best, active: active, step: stepSize}
 	}
 	a, b := centerTypes(r), centerTypes(s)
 	if active == 0 || int64(p+q-2)+2*int64((a-1)*(b-1)) >= best {
@@ -107,7 +113,7 @@ func (c *centerCompiler) planCut(x, y []centerLabel, cap int64, degree int) *cen
 		ix, iy := rx.at(bit), sy.at(bit)
 		xx := centerSelected(r, ix, bit)
 		yy := centerSelected(s, iy, bit)
-		child := c.planCut(xx, yy, best-(step.suffix+delta-step.floor), degree-1)
+		child := c.planCut(xx, yy, best-(step.suffix+delta-step.floor), degree-1, stepSize)
 		if c.full {
 			return nil
 		}
@@ -118,7 +124,7 @@ func (c *centerCompiler) planCut(x, y []centerLabel, cap int64, degree int) *cen
 		selected = append(selected, child)
 		if cost := step.total + delta; cost < best {
 			best = cost
-			answer = &centerCutPlan{extra: cost, children: selected}
+			answer = &centerCutPlan{extra: cost, children: selected, active: active, step: stepSize}
 		}
 	}
 	return answer
@@ -151,6 +157,12 @@ func (c *centerCompiler) writeCut(plan *centerCutPlan, x, y []centerLabel, k cut
 		return
 	}
 	active := centerSupport(x) & centerSupport(y)
+	if plan.step != nil {
+		active = plan.active
+		kernel := k.(centerStride)
+		kernel.step = plan.step
+		k = kernel
+	}
 	r, id := centerGroups(x, active)
 	s, jd := centerGroups(y, active)
 	c.centerSum(s, y, jd)
@@ -222,7 +234,10 @@ func (c *centerCompiler) cutProduct(k cutKernel) (*Centered, error) {
 	return c.cutDegree(k, 65)
 }
 func (c *centerCompiler) cutDegree(k cutKernel, degree int) (*Centered, error) {
-	node := c.planCut(c.rows, c.cols, 1<<62, degree)
+	return c.cutWeighted(k, degree, nil)
+}
+func (c *centerCompiler) cutWeighted(k cutKernel, degree int, weights *[64]int) (*Centered, error) {
+	node := c.planCut(c.rows, c.cols, 1<<62, degree, weights)
 	if c.full || node == nil {
 		return nil, ErrCenterLimit
 	}
