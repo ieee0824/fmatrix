@@ -193,6 +193,9 @@ const (
 	// the input groups at each visited node, incident groups along skip
 	// paths (including reconstruction) and the terminal group pairs.
 	CenterCut
+	// CenterBundle first coalesces simultaneous flips, dropping zero
+	// net shifts. The remaining positions use the CenterCut objective.
+	CenterBundle
 )
 
 // CompileCentered builds A[i,j] = profile[popcount(rows[i] & cols[j])].
@@ -216,6 +219,8 @@ func CompileCentered(rows, cols []uint64, p, q uint64, profile []int64, method C
 		c.buckets()
 	case CenterCut:
 		return c.cutProduct(centerUnit{c: c})
+	case CenterBundle:
+		return c.cutProduct(c.bundle())
 	case CenterDirect:
 		c.closeAll(c.rows, c.cols, 0, 0)
 	default:
