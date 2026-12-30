@@ -86,8 +86,14 @@ func main() {
 	merge := flag.Bool("merge", false, "compare ordered merge trees, including shuffled public controls")
 	health := flag.String("health", "", "write load probes to a new file for merge timings")
 	band := flag.Bool("band", false, "count band search bounds and candidate costs")
+	search := flag.String("search", "", "count tiers, rotations, excess, schedules, components, rounded, reverse, encoding, tapes, runs, stages, live or capacity")
 	flag.Parse()
 	defer single.Start()()
+	if *search != "" {
+		check(!*merge && !*band && *phase == "counts", "use -search by itself for counts only")
+		searchCounts(*search, mergeCountData(*set, *dir))
+		return
+	}
 	if *band {
 		check(!*merge && *phase == "counts", "use -band for counts only")
 		bandCounts(mergeCountData(*set, *dir))
