@@ -103,7 +103,10 @@ func sparseForks(r int, entries []mergeEntry, order, rank []int, depth mergeMax)
 		for len(stack) > 0 {
 			pop()
 		}
-		roots[first.out] = values[0]
+		// A local optimizer can ask for only the fork schedule with r=0.
+		if r != 0 {
+			roots[first.out] = values[0]
+		}
 	}
 	return joins, heads, roots
 }
