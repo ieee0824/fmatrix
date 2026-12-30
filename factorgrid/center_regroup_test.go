@@ -105,7 +105,11 @@ func TestCenterChildCollapse(t *testing.T) {
 		if want := uint64(regroupExhaust(c.rows, c.cols, weights)) + uint64(len(e.y)); want != p.CutPrice() {
 			t.Fatal(i, want, p.CutPrice())
 		}
-		t.Log("baseline, global groups", e.compile(t, CenterCut).CutPrice(), e.compile(t, CenterBundle).CutPrice())
+		baseline, global := e.compile(t, CenterCut).CutPrice(), e.compile(t, CenterBundle).CutPrice()
+		if baseline != []uint64{15, 507}[i] || global != []uint64{15, 409}[i] {
+			t.Fatal(i, baseline, global)
+		}
+		t.Log("baseline, global groups", baseline, global)
 		if p.CutPrice() != []uint64{13, 409}[i] {
 			t.Fatal(i, p.CutPrice(), p.Stats())
 		}
