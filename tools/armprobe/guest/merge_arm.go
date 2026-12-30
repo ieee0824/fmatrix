@@ -4,7 +4,7 @@ package main
 
 import "fmatrix/factorgrid"
 
-const layerModes = 8
+const layerModes = 24
 
 // Reuse the factor-grid wire format. Include the dense-to-sparse
 // conversion for every search which accepts triples.
@@ -24,6 +24,9 @@ func compileLayer(id int, a []int64, m, n, w int) (factorProgram, error) {
 		if v != 0 {
 			terms = append(terms, factorgrid.MergeTerm{Row: j / n, Col: j % n, Value: v})
 		}
+	}
+	if id >= 8 {
+		return compileSearchLayer(id, a, m, n, w, terms)
 	}
 	if id < 5 {
 		mode := factorgrid.MergeWaves
