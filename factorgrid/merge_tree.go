@@ -20,6 +20,9 @@ const (
 	MergeBalanced MergeMode = iota
 	// MergePrefix attaches one additional coordinate at a time.
 	MergePrefix
+	// MergeIntervals minimizes additions over all ordered binary trees
+	// whose leaves are in input order. It shares exact coefficient classes.
+	MergeIntervals
 )
 
 // With ByRows false, leaves correspond to columns and the program runs
@@ -30,6 +33,9 @@ type MergeOptions struct {
 	ByRows bool
 	// Gates limits the number of scalar expressions. Zero means 2^20.
 	Gates int
+	// For MergeIntervals, Checks caps nonzeros + d + (d³-d)/6,
+	// where d is the number of leaves. Zero means 2^26.
+	Checks uint64
 }
 
 // ErrMergeLimit indicates that the requested compilation exceeds its budget.
@@ -205,10 +211,11 @@ func newMergeSource(a []int64, m, n int, byRows bool) (mergeSource, error) {
 
 // CompileMerge builds an exact evaluation stream for a row-major
 // m by n matrix. It reads the coefficients only during compilation.
-// Fixed tree shapes require deterministic O(m*n) time.
+// Fixed tree shapes require deterministic O(m*n) time. Interval
+// optimization requires O(m*n+d³) time for d leaves.
 func CompileMerge(a []int64, m, n int, opt MergeOptions) (*MergeTree, error) {
 	s, err := newMergeSource(a, m, n, opt.ByRows)
-	if err != nil || opt.Mode > MergePrefix || opt.Gates < 0 || opt.Gates > linearMax {
+	if err != nil || opt.Mode > MergeIntervals || opt.Gates < 0 || opt.Gates > linearMax {
 		return nil, ErrShape
 	}
 	if opt.Gates == 0 {
@@ -216,6 +223,17 @@ func CompileMerge(a []int64, m, n int, opt MergeOptions) (*MergeTree, error) {
 	}
 	b := mergeBuild{mergeSource: s, linearBuilder: linearBuilder{inputs: s.leaves, limit: opt.Gates},
 		zip: newMergeZip(s.outputs), buf: make([]wire, s.outputs+1)}
+	if opt.Mode == MergeIntervals {
+		limit, err := mergeBudget(s.leaves, opt)
+		if err != nil {
+			return nil, err
+		}
+		nz, err := s.nonzeros(limit)
+		if err != nil {
+			return nil, err
+		}
+		b.split, _ = mergeIntervals(s.leaves, s.outputs, nz)
+	}
 	var root mergeBlock
 	if opt.Mode == MergePrefix {
 		root = b.leaf(0)
