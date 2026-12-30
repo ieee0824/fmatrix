@@ -46,7 +46,7 @@ def command(*args):
 def compile_guest(out, columns=False, *, index=False, groups=False, compact=False, match=False, quota=False,
                   locality=False, policy=False, order=False, nested=False, ten=False, adjacent=False, circle=False,
                   circle_ten=False, four=False, bands=False, fragments=False, controls=False, intervals=False,
-                  experiment=None, factor=False, layer=False, merge=False):
+                  experiment=None, factor=False, layer=False, merge=False, tape=False):
     version = command("go", "env", "GOVERSION")
     if version != "go1.27.5":
         raise ValueError(f"this experimental arena requires Go 1.27.5, found {version}")
@@ -205,6 +205,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     match = match or quota
     compact = compact or match
     tags = "armprobe,columns,indexprobe" if index or groups or compact else "armprobe,columns" if columns else "armprobe"
+    if tape and not merge:
+        raise ValueError("tape probe requires the merge guest")
     if layer and merge:
         raise ValueError("choose only one factor guest")
     if factor or layer or merge:
@@ -215,6 +217,8 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
             tags += ",layerprobe"
         if merge:
             tags += ",mergeprobe"
+        if tape:
+            tags += ",tapeprobe"
     if groups or compact:
         tags += ",groupprobe"
     if compact:
