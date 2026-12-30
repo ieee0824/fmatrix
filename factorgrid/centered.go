@@ -199,6 +199,9 @@ const (
 	// CenterPrefix aggregates equal suffix and partial-count states
 	// in increasing bit order. Each visited input state costs one visit.
 	CenterPrefix
+	// CenterNewton also uses a finite Newton series on attainable
+	// indices. A constant-difference leaf costs one coefficient visit.
+	CenterNewton
 )
 
 // CompileCentered builds A[i,j] = profile[popcount(rows[i] & cols[j])].
@@ -226,6 +229,8 @@ func CompileCentered(rows, cols []uint64, p, q uint64, profile []int64, method C
 		return c.cutProduct(c.bundle())
 	case CenterPrefix:
 		c.prefix()
+	case CenterNewton:
+		return c.newton(profile)
 	case CenterDirect:
 		c.closeAll(c.rows, c.cols, 0, 0)
 	default:

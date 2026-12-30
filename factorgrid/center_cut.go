@@ -3,7 +3,7 @@ package factorgrid
 import "math/bits"
 
 // CutPrice returns the exact single-vector arithmetic price minimized
-// by CenterCut or CenterBundle. Charge each scalar multiplication, even by 0 and 1,
+// by CenterCut, CenterBundle or CenterNewton. Charge each scalar multiplication, even by 0 and 1,
 // and each addition. Stats counts only operations in the final stream.
 // Returns 0 for constructions without this objective.
 func (p *Centered) CutPrice() uint64 { return p.cutPrice }
