@@ -34,7 +34,11 @@ func queries(d sample, n int) batch {
 }
 
 func (q batch) method(name string, p plan) single.Method {
-	work := make([]int64, q.n*p.words)
+	words := p.words
+	if !p.fixed {
+		words *= q.n
+	}
+	work := make([]int64, words)
 	stride := len(q.b) / changes
 	for i := range q.out {
 		q.out[i] = 99999999

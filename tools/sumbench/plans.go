@@ -15,6 +15,7 @@ type plan struct {
 	words, adds, muls int
 	summary           rowsum.Stats
 	blocks            int
+	fixed             bool // scratch is shared across right-hand sides
 }
 
 // The variants of each family use the same A. DDC reads packed bits

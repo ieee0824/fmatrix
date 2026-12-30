@@ -84,11 +84,16 @@ func main() {
 	quick := flag.Bool("smoke", false, "short schedule for checking the driver only")
 	long := flag.Bool("long", false, "12 pairs, 50ms probes and batches; use the eight setup inputs")
 	merge := flag.Bool("merge", false, "compare ordered merge trees, including shuffled public controls")
+	health := flag.String("health", "", "write load probes to a new file for merge timings")
 	flag.Parse()
 	defer single.Start()()
 	if *merge {
-		check(*phase == "counts", "only counts for -merge")
-		mergeCounts(mergeCountData(*set, *dir))
+		if *phase == "counts" {
+			mergeCounts(mergeCountData(*set, *dir))
+		} else {
+			check(*set == "public", "merge timings require -set public")
+			mergeTime(*dir, *phase, *health, *seed, *quick)
+		}
 		return
 	}
 	var data []sample

@@ -75,7 +75,7 @@ func mergePlan(d sample, name string) plan {
 }
 
 func mergeRecipes(d sample) []string {
-	names := []string{"tree", "sparse-tree", "cores", "guard", "greedy", "half", "chain", "byrow", "guard-rows"}
+	names := []string{"tree", "sparse-tree", "cores", "waves", "guard", "greedy", "half", "chain", "byrow", "guard-rows"}
 	return append(names, recipes(d)...)
 }
 
@@ -84,6 +84,8 @@ func mergeCompiled(d sample, name string) (plan, *factorgrid.MergeTree) {
 	switch name {
 	case "tree":
 		opt.Mode = factorgrid.MergeIntervals
+	case "waves":
+		opt.Mode = factorgrid.MergeWaves
 	case "cores":
 		opt.Mode = factorgrid.MergeCores
 	case "guard", "guard-rows":
@@ -120,7 +122,7 @@ func mergeCompiled(d sample, name string) (plan, *factorgrid.MergeTree) {
 	}
 	die(err)
 	stats := p.Stats()
-	return plan{mul: p.Mul, adds: stats.Additions, muls: stats.Multiplies, words: p.WorkLen(),
+	return plan{mul: p.Mul, adds: stats.Additions, muls: stats.Multiplies, words: p.WorkLen(), fixed: true,
 		payload: uint64(stats.IndexBytes + 8*stats.Coefficients), retained: p.RetainedBytes()}, p
 }
 
@@ -162,7 +164,7 @@ func mergeCounts(data []sample) {
 				chain = p
 			case "prefix":
 				check(p.adds == chain.adds && p.muls == chain.muls, d.name+" prefix price")
-			case "sparse-tree", "cores":
+			case "sparse-tree", "cores", "waves":
 				check(p.adds == best.adds && p.muls == best.muls, d.name+" sparse price")
 			case "half", "greedy", "trie", "guard":
 				check(p.adds >= best.adds && p.muls == best.muls, d.name+" tree minimum")
