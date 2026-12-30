@@ -48,6 +48,7 @@ def cases_by_name():
             out[key] = row
         return out
 
+    encoded = indexed("encoding.csv", "method", lambda r: True)
     tapes = indexed("tapes.csv", "method", lambda r: True)
     runs = indexed("runs.csv", None, lambda r: r["limit"] == "0" and r["price"] == "4")
     stages = indexed("stages.csv", None, lambda r: r["limit"] == "0" and r["shared_price"] == "6")
@@ -56,6 +57,8 @@ def cases_by_name():
         pairs.require(set(x) == NEW | CONTROLS, c)
         for method in ("binary", "fold", "trim", "first", "tree"):
             pairs.require(all(x[method][k] == tapes[c, method][k] for k in (*metrics, "work4_B")), x[method])
+        for method in ("binary", "fold", "runs", "rings", "carry"):
+            pairs.require(all(x[method][k] == encoded[c, method][k] for k in (*metrics, "work4_B")), x[method])
         pairs.require(all(x["runs"][k] == runs[c][k] for k in ("payload_B", "retained_B", "work1_B", "work4_B")), c)
         pairs.require(all(x["stages"][k] == stages[c][k] for k in ("payload_B", "retained_B", "work1_B", "work4_B")), c)
         pairs.require(all(x["binary-scalar"][k] == x["binary"][k] for k in metrics), c)
