@@ -120,6 +120,12 @@ func compileFlow(e []mergeEntry, m, d int, mode MergeMode) (*MergeFlow, error) {
 	if err != nil {
 		return nil, err
 	}
+	return emitFlow(e, m, d, order, rank, depth, nil), nil
+}
+
+// The optional depth list preserves the original branch of a pair,
+// even if individual rows skip structurally empty subtrees.
+func emitFlow(e []mergeEntry, m, d int, order, rank []int, depth mergeMax, heights *[]int32) *MergeFlow {
 	joins, heads, roots := sparseForks(m, e, order, rank, depth)
 	p := &MergeFlow{m: m, d: d, col: make([]int32, d+1)}
 	wire := make([]int32, len(e)+len(joins))
@@ -173,6 +179,9 @@ func compileFlow(e []mergeEntry, m, d int, mode MergeMode) (*MergeFlow, error) {
 			if pair != prev {
 				prev = pair
 				p.pairs = append(p.pairs, pair)
+				if heights != nil {
+					*heights = append(*heights, int32(h))
+				}
 				self = append(self, self[a] && self[flowAbs(b)])
 			}
 			id := int32(len(self) - 1)
@@ -185,7 +194,7 @@ func compileFlow(e []mergeEntry, m, d int, mode MergeMode) (*MergeFlow, error) {
 	p.routes = make([]flowRoute, len(self))
 	p.makeSinks(roots, wire)
 	p.connect()
-	return p, nil
+	return p
 }
 
 // Self-negative subexpressions place no constraint on global orientation.
