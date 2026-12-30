@@ -174,11 +174,12 @@ func (b *linearBuilder) scaleLeaves(entries []mergeEntry, values []wire) {
 // space for k input positions in the chosen orientation.
 // MergeCores adds the sum of the cubes of the remaining component
 // widths to time and the square of their maximum width to space.
+// MergeWaves removes the logarithmic factor from the prepass.
 // In MergeIntervals, Checks counts only the submatrix induced
 // by outputs with two or more nonzeros and their k incident leaves.
 func CompileMergeSparse(terms []MergeTerm, m, n int, opt MergeOptions) (*MergeTree, error) {
 	if min(m, n) < 1 || max(m, n) > linearMax || len(terms) > linearMax ||
-		opt.Gates < 0 || opt.Gates > linearMax || (opt.Mode > MergeIntervals && opt.Mode != MergeGuarded && opt.Mode != MergeCores) {
+		opt.Gates < 0 || opt.Gates > linearMax || opt.Mode == MergeGreedy || opt.Mode > MergeWaves {
 		return nil, ErrShape
 	}
 	if opt.Gates == 0 {
@@ -188,7 +189,7 @@ func CompileMergeSparse(terms []MergeTerm, m, n int, opt MergeOptions) (*MergeTr
 	if opt.ByRows {
 		d, r = r, d
 	}
-	if opt.Mode == MergeGuarded || opt.Mode == MergeCores {
+	if opt.Mode >= MergeGuarded {
 		if limit, err := guardLimit(m, n, opt); err != nil || len(terms) > limit {
 			return nil, ErrMergeLimit
 		}
@@ -218,7 +219,7 @@ func compileEntries(entries []mergeEntry, d, r int, opt MergeOptions) (*MergeTre
 	res := &MergeTree{reverse: opt.ByRows}
 	var rank []int
 	var depth mergeMax
-	if opt.Mode == MergeCores {
+	if opt.Mode == MergeCores || opt.Mode == MergeWaves {
 		var err error
 		rank, depth, res.core, err = peelDepth(d, r, entries, opt)
 		if err != nil {

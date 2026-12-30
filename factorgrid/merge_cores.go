@@ -75,7 +75,11 @@ func peelDepth(d, r int, entries []mergeEntry, opt MergeOptions) ([]int, mergeMa
 		return rank, mergeMax{}, stats, nil
 	}
 	_, g := mergeGuards(n, r, core)
-	priority, seen := peelBoundaries(n, g)
+	peel := peelBoundaries
+	if opt.Mode == MergeWaves {
+		peel = waveBoundaries
+	}
+	priority, seen := peel(n, g)
 	if seen == n-1 {
 		return rank, newMergeMax(priority), stats, nil
 	}
