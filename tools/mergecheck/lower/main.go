@@ -37,6 +37,9 @@ type table struct {
 	// addition cost for the t leaves, W their total Hamming weight,
 	// and z is 1 if the empty input label is present.
 	lower [][2]profile
+	// Before allowing either rank or active count to decrease. This
+	// stronger entry is needed when a child spans its parent's row space.
+	exact [][2]profile
 }
 
 // The first two indices are upper bounds on the real row rank and the
@@ -106,6 +109,25 @@ func roundBound(x, i int) int {
 	return (x + g - 1) &^ (g - 1)
 }
 
+// For a full-rank child, every coordinate active on the parent remains
+// active: a coordinate zero on the whole child span would also vanish on
+// all parent labels. The other choice has rank at most rank-1. Keep the
+// two choices separate until after the maximization over slopes.
+func (c *certificate) children(rank, active, count, empty int) [2]*profile {
+	same := c[rank][active]
+	if count == 1 {
+		return [2]*profile{&same.lower[1][empty]}
+	}
+	var choices [2]*profile
+	if count-empty >= rank {
+		choices[0] = &same.exact[count][empty]
+	}
+	if rank > 1 && count-empty < 1<<(rank-1) {
+		choices[1] = &c[rank-1][active].lower[count][empty]
+	}
+	return choices
+}
+
 // Each exact rank r, active count h requires at least
 // (2+h-r)*2^(r-1) distinct projected columns. The r independent
 // coordinates give 2^r subset sums. Along each further nonzero column,
@@ -120,6 +142,7 @@ func build(d int) *certificate {
 			tab := &table{
 				top:   topWeights(rank, h),
 				lower: make([][2]profile, n+1),
+				exact: make([][2]profile, n+1),
 			}
 			c[rank][h] = tab
 			// A single empty label has cost and weight zero.
@@ -144,8 +167,18 @@ func build(d int) *certificate {
 						end = t - 1
 					}
 					for s := 1; s <= end; s++ {
-						relax(dst, &tab.lower[s][z], &tab.lower[t-s][0],
-							last, price, tab.top[s-z], tab.top[t-s], tab.top[t-z])
+						l := c.children(rank, h, s, z)
+						r := c.children(rank, h, t-s, 0)
+						for _, x := range l {
+							if x == nil {
+								continue
+							}
+							for _, y := range r {
+								if y != nil {
+									relax(dst, x, y, last, price, tab.top[s-z], tab.top[t-s], tab.top[t-z])
+								}
+							}
+						}
 					}
 
 					// Include all families with a smaller rank or fewer
@@ -153,6 +186,7 @@ func build(d int) *certificate {
 					// must not be charged to these families.
 					for i := 0; i <= last; i++ {
 						x := roundBound(dst[i], i)
+						tab.exact[t][z][i] = x
 						if rank > 1 && t-z < n/2 {
 							if y := c[rank-1][h].lower[t][z][i]; y < x {
 								x = y
@@ -280,8 +314,8 @@ func (c *certificate) checkSmall() error {
 			}
 			for i := 0; i <= scale*d; i++ {
 				inequalities++
-				lower := tab.lower[t][z][i]
-				if lower > scale*exact[f]-i*weight {
+				lower := tab.exact[t][z][i]
+				if tab.lower[t][z][i] > lower || lower > scale*exact[f]-i*weight {
 					return fmt.Errorf("invalid certificate at d=%d family=%x slope=%d lower=%d exact=%d weight=%d",
 						d, f, i, lower, exact[f], weight)
 				}
