@@ -25,17 +25,8 @@ func (p *MergeTree) RunTape(maxTerms, price int) (*MergeTape, MergeRunStats, err
 		maxTerms = linearMax
 	}
 	a := unpackTape(&p.program)
-	cap := a.capacities(maxTerms)
-	runs, v := chooseRuns(cap, price)
-	s = MergeRunStats{Price: price, Runs: len(runs), Expanded: v.expanded, Cost: int64(2*len(a.gates)+len(a.roots)) - v.score}
-	for _, r := range cap {
-		if r == 0 {
-			s.Trials += 2
-		} else {
-			s.Trials += r
-		}
-	}
-	t := a.runStream(runs, &s)
+	runs, s := a.planRuns(maxTerms, price)
+	t := a.runStream(runs, &s, 0)
 	if int64(len(t.refs))+int64(price)*int64(len(runs)) != s.Cost {
 		panic("run price")
 	}
@@ -44,9 +35,24 @@ func (p *MergeTree) RunTape(maxTerms, price int) (*MergeTape, MergeRunStats, err
 	return q, s, nil
 }
 
+func (a *tapeGraph) planRuns(maxTerms, price int) ([]tapeRun, MergeRunStats) {
+	cap := a.capacities(maxTerms)
+	runs, v := chooseRuns(cap, price)
+	s := MergeRunStats{Price: price, Runs: len(runs), Expanded: v.expanded, Cost: int64(2*len(a.gates)+len(a.roots)) - v.score}
+	for _, r := range cap {
+		if r == 0 {
+			s.Trials += 2
+		} else {
+			s.Trials += r
+		}
+	}
+	return runs, s
+}
+
 // Remove any parent-before-child prefix of the exclusive tree.
-// Interior gates which remain always have two retained operands.
-func (a *tapeGraph) runStream(runs []tapeRun, s *MergeRunStats) tapeStream {
+// Each expansion into a shared root removes another reference
+// from the binary prefix, without changing the output decisions.
+func (a *tapeGraph) runStream(runs []tapeRun, s *MergeRunStats, shared int) tapeStream {
 	start := a.inputs + len(a.products) + 1
 	rolled := 0
 	var stack []int
@@ -88,7 +94,7 @@ func (a *tapeGraph) runStream(runs []tapeRun, s *MergeRunStats) tapeStream {
 		// Empty outputs in a one-term run read the immutable zero at
 		// address zero. Empty outputs in a zero-term run cost no address.
 		x := make([]uint32, len(t.refs)+rolled)
-		j := 2 * (len(a.gates) - s.Expanded)
+		j := 2*(len(a.gates)-s.Expanded) - shared
 		copy(x, t.refs[:j])
 		at := j
 		i = 0

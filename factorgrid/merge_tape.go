@@ -17,6 +17,7 @@ type MergeTape struct {
 	long            tapeLists[uint32]
 	last            []uint64
 	runs            []tapeRun
+	groups          []tapeStage
 }
 
 type tapeIndex interface{ uint16 | uint32 }
@@ -36,6 +37,9 @@ const (
 	// MergeRunTape uses variable-length output runs of equal arity,
 	// with the default price of four operand words per run.
 	MergeRunTape
+	// MergeStageTape also selects groups of equal-arity shared roots.
+	// Default prices are six words per group and four per output run.
+	MergeStageTape
 )
 
 // MergeTapeLayout describes the orientation in which the tree was compiled.
@@ -51,6 +55,10 @@ type MergeTapeLayout struct {
 
 // Tape converts an already compiled tree. No access to the matrix is needed.
 func (p *MergeTree) Tape(mode MergeTapeMode) (*MergeTape, error) {
+	if mode == MergeStageTape {
+		q, _, e := p.StageTape(0, 6, 4)
+		return q, e
+	}
 	if mode == MergeRunTape {
 		q, _, e := p.RunTape(0, 4)
 		return q, e
@@ -154,10 +162,10 @@ func (p *MergeTape) WorkLenFor(width int) int {
 }
 
 func (p *MergeTape) indexBytes() int {
-	return (p.layout.References+p.layout.Headers)*(p.layout.IndexBits/8) + 8*(len(p.last)+len(p.products)+len(p.runs))
+	return (p.layout.References+p.layout.Headers)*(p.layout.IndexBits/8) + 8*(len(p.last)+len(p.products)+len(p.runs)) + 12*len(p.groups)
 }
 func (p *MergeTape) RetainedBytes() uint64 {
-	return uint64(unsafe.Sizeof(*p)) + 8*uint64(cap(p.products)+cap(p.constants)+cap(p.last)+cap(p.runs)) +
+	return uint64(unsafe.Sizeof(*p)) + 8*uint64(cap(p.products)+cap(p.constants)+cap(p.last)+cap(p.runs)) + 12*uint64(cap(p.groups)) +
 		2*uint64(cap(p.short.refs)+cap(p.short.lengths)) + 4*uint64(cap(p.long.refs)+cap(p.long.lengths))
 }
 func (p *MergeTape) Stats() Stats          { return p.stats(false) }
