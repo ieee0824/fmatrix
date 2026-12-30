@@ -70,10 +70,25 @@ func mergeNull(d sample) sample {
 }
 
 func mergePlan(d sample, name string) plan {
+	p, _ := mergeCompiled(d, name)
+	return p
+}
+
+func mergeRecipes(d sample) []string {
+	names := []string{"tree", "sparse-tree", "cores", "guard", "greedy", "half", "chain", "byrow", "guard-rows"}
+	return append(names, recipes(d)...)
+}
+
+func mergeCompiled(d sample, name string) (plan, *factorgrid.MergeTree) {
 	opt := factorgrid.MergeOptions{Gates: 2 * len(d.a)}
 	switch name {
 	case "tree":
 		opt.Mode = factorgrid.MergeIntervals
+	case "cores":
+		opt.Mode = factorgrid.MergeCores
+	case "guard", "guard-rows":
+		opt.Mode = factorgrid.MergeGuarded
+		opt.ByRows = name == "guard-rows"
 	case "greedy":
 		opt.Mode = factorgrid.MergeGreedy
 	case "chain":
@@ -84,7 +99,7 @@ func mergePlan(d sample, name string) plan {
 	case "sparse-tree":
 		opt.Mode = factorgrid.MergeIntervals
 	default:
-		return compile(d, name)
+		return compile(d, name), nil
 	}
 	var p *factorgrid.MergeTree
 	var err error
@@ -106,7 +121,7 @@ func mergePlan(d sample, name string) plan {
 	die(err)
 	stats := p.Stats()
 	return plan{mul: p.Mul, adds: stats.Additions, muls: stats.Multiplies, words: p.WorkLen(),
-		payload: uint64(stats.IndexBytes + 8*stats.Coefficients), retained: p.RetainedBytes()}
+		payload: uint64(stats.IndexBytes + 8*stats.Coefficients), retained: p.RetainedBytes()}, p
 }
 
 func mergeCountData(which, dir string) []sample {
@@ -125,7 +140,7 @@ func mergeCountData(which, dir string) []sample {
 
 func mergeCounts(data []sample) {
 	w := csv.NewWriter(os.Stdout)
-	record(w, "case", "group", "m", "k", "nnz", "method", "adds", "muls", "payload_B", "retained_B", "work1_B")
+	record(w, "case", "group", "m", "k", "nnz", "method", "adds", "muls", "payload_B", "retained_B", "work1_B", "mandatory", "lower", "active", "cores", "widest", "split_checks")
 	for _, d := range data {
 		nnz := 0
 		for _, v := range d.a {
@@ -135,8 +150,8 @@ func mergeCounts(data []sample) {
 		}
 		right := []batch{queries(d, 1), queries(d, 4)}
 		var best, chain plan
-		for _, name := range []string{"tree", "sparse-tree", "half", "greedy", "byrow", "chain", "prefix", "trie", "rowsum", "mode", "csr", "dense"} {
-			p := mergePlan(d, name)
+		for _, name := range mergeRecipes(d) {
+			p, z := mergeCompiled(d, name)
 			for _, q := range right {
 				q.method(name, p)
 			}
@@ -147,13 +162,29 @@ func mergeCounts(data []sample) {
 				chain = p
 			case "prefix":
 				check(p.adds == chain.adds && p.muls == chain.muls, d.name+" prefix price")
-			case "sparse-tree":
+			case "sparse-tree", "cores":
 				check(p.adds == best.adds && p.muls == best.muls, d.name+" sparse price")
-			case "half", "greedy", "trie":
+			case "half", "greedy", "trie", "guard":
 				check(p.adds >= best.adds && p.muls == best.muls, d.name+" tree minimum")
 			}
 			check(p.retained >= p.payload, d.name+" retained size")
-			record(w, d.name, d.group, d.m, d.k, nnz, name, p.adds, p.muls, p.payload, p.retained, 8*p.words)
+			var base, lower, active, pieces, widest, splits any
+			base, lower, active, pieces, widest, splits = "", "", "", "", "", ""
+			if b, l, ok := z.GuardBounds(); ok {
+				check(0 <= b && b <= l && l <= p.adds, d.name+" guard bounds")
+				if name == "guard" {
+					check(l <= best.adds && (b == l) == (b == best.adds), d.name+" floor test")
+				}
+				base, lower = b, l
+			}
+			if l, ok := z.GreedyBound(); ok {
+				check(l <= best.adds && p.adds <= 2*l, d.name+" greedy lower")
+				lower = l
+			}
+			if core, ok := z.CoreStats(); ok {
+				active, pieces, widest, splits = core.Active, core.Count, core.Widest, core.Splits
+			}
+			record(w, d.name, d.group, d.m, d.k, nnz, name, p.adds, p.muls, p.payload, p.retained, 8*p.words, base, lower, active, pieces, widest, splits)
 		}
 		w.Flush()
 		die(w.Error())
