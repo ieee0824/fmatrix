@@ -196,6 +196,9 @@ const (
 	// CenterBundle first coalesces simultaneous flips, dropping zero
 	// net shifts. The remaining positions use the CenterCut objective.
 	CenterBundle
+	// CenterPrefix aggregates equal suffix and partial-count states
+	// in increasing bit order. Each visited input state costs one visit.
+	CenterPrefix
 )
 
 // CompileCentered builds A[i,j] = profile[popcount(rows[i] & cols[j])].
@@ -221,6 +224,8 @@ func CompileCentered(rows, cols []uint64, p, q uint64, profile []int64, method C
 		return c.cutProduct(centerUnit{c: c})
 	case CenterBundle:
 		return c.cutProduct(c.bundle())
+	case CenterPrefix:
+		c.prefix()
 	case CenterDirect:
 		c.closeAll(c.rows, c.cols, 0, 0)
 	default:
