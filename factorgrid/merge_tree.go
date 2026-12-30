@@ -13,6 +13,7 @@ type MergeTree struct {
 	certified bool
 	guarded   bool
 	pairs     int32
+	core      *MergeCoreStats
 	program   linearProgram
 	reverse   bool
 }
@@ -36,6 +37,9 @@ const (
 	// between histories of repeated pairs. GuardBounds certifies
 	// optimality whenever the returned count meets its lower bound.
 	MergeGuarded
+	// MergeCores is exact. Commit all zero-excess cuts before
+	// running the cubic interval optimizer on each remaining piece.
+	MergeCores
 )
 
 // With ByRows false, leaves correspond to columns and the program runs
@@ -49,6 +53,7 @@ type MergeOptions struct {
 	// For MergeIntervals, Checks caps nonzeros + d + (d³-d)/6,
 	// where d is the number of leaves. For MergeGreedy, Checks
 	// caps m*n. For MergeGuarded, Checks caps m+n+nonzeros.
+	// MergeCores also counts the candidate splits of the remaining intervals.
 	// Zero means 2^26.
 	Checks uint64
 }
@@ -68,8 +73,14 @@ func (p *MergeTree) Cols() int {
 	}
 	return len(p.program.in)
 }
-func (p *MergeTree) WorkLen() int          { return p.program.work }
-func (p *MergeTree) RetainedBytes() uint64 { return uint64(unsafe.Sizeof(*p)) + p.program.payload() }
+func (p *MergeTree) WorkLen() int { return p.program.work }
+func (p *MergeTree) RetainedBytes() uint64 {
+	size := uint64(unsafe.Sizeof(*p)) + p.program.payload()
+	if p.core != nil {
+		size += uint64(unsafe.Sizeof(*p.core))
+	}
+	return size
+}
 func (p *MergeTree) Stats() Stats          { return p.stats(false) }
 func (p *MergeTree) TransposeStats() Stats { return p.stats(true) }
 func (p *MergeTree) stats(tr bool) Stats {
@@ -231,13 +242,13 @@ func newMergeSource(a []int64, m, n int, byRows bool) (mergeSource, error) {
 // takes O(m*n+(d+s)log(d+1)) time for s nonzeros.
 func CompileMerge(a []int64, m, n int, opt MergeOptions) (*MergeTree, error) {
 	s, err := newMergeSource(a, m, n, opt.ByRows)
-	if err != nil || opt.Mode > MergeGuarded || opt.Gates < 0 || opt.Gates > linearMax {
+	if err != nil || opt.Mode > MergeCores || opt.Gates < 0 || opt.Gates > linearMax {
 		return nil, ErrShape
 	}
 	if opt.Gates == 0 {
 		opt.Gates = 1 << 20
 	}
-	if opt.Mode == MergeGuarded {
+	if opt.Mode == MergeGuarded || opt.Mode == MergeCores {
 		limit, err := guardLimit(m, n, opt)
 		if err != nil {
 			return nil, err

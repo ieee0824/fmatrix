@@ -47,39 +47,15 @@ func sparseDepth(d, r int, entries []mergeEntry, opt MergeOptions) ([]int, merge
 		}
 		return rank, splitDepth(d, opt.Mode, nil), nil
 	}
-	weight := make([]int, r)
-	for _, e := range entries {
-		weight[e.out]++
-	}
-	count := 0
-	for _, e := range entries {
-		if weight[e.out] > 1 {
-			rank[e.leaf] = 1
-			count++
-		}
-	}
-	k := 0
-	for i, v := range rank {
-		if v != 0 {
-			rank[i] = k
-			k++
-		}
-	}
+	core, k := sparseCore(r, entries, rank)
 	if k == 0 {
 		return rank, mergeMax{}, nil
 	}
 	limit, err := mergeBudget(k, opt)
-	if err != nil || count > limit {
+	if err != nil || len(core) > limit {
 		return nil, mergeMax{}, ErrMergeLimit
 	}
 
-	core := make([]mergeEntry, 0, count)
-	for _, e := range entries {
-		if weight[e.out] > 1 {
-			e.leaf = rank[e.leaf]
-			core = append(core, e)
-		}
-	}
 	split, _ := mergeIntervals(k, r, core)
 	return rank, splitDepth(k, opt.Mode, split), nil
 }
@@ -196,11 +172,13 @@ func (b *linearBuilder) scaleLeaves(entries []mergeEntry, values []wire) {
 // s=len(terms). Interval search adds O(k³) time and O(k²) space.
 // MergeGuarded takes O(m+n+(s+k)log(k+1)) time and O(m+n+s)
 // space for k input positions in the chosen orientation.
+// MergeCores adds the sum of the cubes of the remaining component
+// widths to time and the square of their maximum width to space.
 // In MergeIntervals, Checks counts only the submatrix induced
 // by outputs with two or more nonzeros and their k incident leaves.
 func CompileMergeSparse(terms []MergeTerm, m, n int, opt MergeOptions) (*MergeTree, error) {
 	if min(m, n) < 1 || max(m, n) > linearMax || len(terms) > linearMax ||
-		opt.Gates < 0 || opt.Gates > linearMax || (opt.Mode > MergeIntervals && opt.Mode != MergeGuarded) {
+		opt.Gates < 0 || opt.Gates > linearMax || (opt.Mode > MergeIntervals && opt.Mode != MergeGuarded && opt.Mode != MergeCores) {
 		return nil, ErrShape
 	}
 	if opt.Gates == 0 {
@@ -210,7 +188,7 @@ func CompileMergeSparse(terms []MergeTerm, m, n int, opt MergeOptions) (*MergeTr
 	if opt.ByRows {
 		d, r = r, d
 	}
-	if opt.Mode == MergeGuarded {
+	if opt.Mode == MergeGuarded || opt.Mode == MergeCores {
 		if limit, err := guardLimit(m, n, opt); err != nil || len(terms) > limit {
 			return nil, ErrMergeLimit
 		}
@@ -240,7 +218,13 @@ func compileEntries(entries []mergeEntry, d, r int, opt MergeOptions) (*MergeTre
 	res := &MergeTree{reverse: opt.ByRows}
 	var rank []int
 	var depth mergeMax
-	if opt.Mode == MergeGuarded {
+	if opt.Mode == MergeCores {
+		var err error
+		rank, depth, res.core, err = peelDepth(d, r, entries, opt)
+		if err != nil {
+			return nil, err
+		}
+	} else if opt.Mode == MergeGuarded {
 		base, g := mergeGuards(d, r, entries)
 		priority, extra := guardOrder(d, g)
 		res.guarded = true
