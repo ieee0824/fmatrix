@@ -57,7 +57,10 @@ func TestMergeBandProducts(t *testing.T) {
 					t.Fatal("full band", lo, hi, got)
 				}
 				if len(terms) > 0 && (b == 2 || b == 4 || b == s.Active) {
-					checkArithmetic(t, a, m, n, rng, p)
+					// Scratch size can change with the chosen tree. Do not let
+					// its random initialization change later input matrices.
+					values := rand.New(rand.NewPCG(uint64(z), uint64(2*b)))
+					checkArithmetic(t, a, m, n, values, p)
 				}
 				if b >= s.Active {
 					break
