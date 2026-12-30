@@ -1,0 +1,5 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+cap63-128,fp-pairs,128,128,128,paired,dense,1.40407677,dense,1.36784170,faster,1,1,faster
+full-128,fp-pairs,128,128,128,paired,dense,1.00571507,dense,1.00267693,held,1,1,held
+six-128,fp-pairs,128,128,128,paired,dense,0.83506410,dense,0.80061035,slower,1,1,slower
+six-96,fp-pairs,96,96,96,paired,dense,0.79914690,dense,0.79924533,slower,1,1,slower
