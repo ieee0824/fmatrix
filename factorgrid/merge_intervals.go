@@ -13,6 +13,28 @@ type mergeSweep struct {
 }
 
 func newMergeSweep(d, n int, entries []mergeEntry) mergeSweep {
+	return taggedSweep(d, n, entries, nil)
+}
+
+// mergeTagged gives every nonempty output a global symbol for its
+// complete restriction. Equal symbols mean equal sparse words. A full
+// word can be interleaved with partial histories of other outputs, so
+// advance the symbol on every lexical change, even for a partial word.
+func mergeTagged(d int, entries []mergeEntry, id []int, next int) ([]int, int, int) {
+	clear(id)
+	z := taggedSweep(d, len(id), entries, func(i, prev, h int, last bool) {
+		if h > 0 {
+			next++
+		}
+		if last {
+			id[entries[i].out] = next
+		}
+	})
+	split, cost := solveMergeDP(d, len(entries), z.delta, z.advance)
+	return split, cost, next
+}
+
+func taggedSweep(d, n int, entries []mergeEntry, visit func(id, prev, h int, last bool)) mergeSweep {
 	z := mergeSweep{d: d, delta: make([]int, d*d), head: make([]int, d)}
 	change := func(at, remove, restore int) {
 		z.changes = append(z.changes, mergeChange{z.head[at], remove, restore})
@@ -20,7 +42,7 @@ func newMergeSweep(d, n int, entries []mergeEntry) mergeSweep {
 	}
 	// All entries with a>h are invisible. Count them from the start
 	// and withdraw them only when their next nonzero enters the interval.
-	mergeEvents(d, n, entries, false, func(a, c, b int) {
+	mergeScan(d, n, entries, false, func(a, c, b int) {
 		if c < 0 {
 			return
 		}
@@ -28,7 +50,7 @@ func newMergeSweep(d, n int, entries []mergeEntry) mergeSweep {
 		if b < d {
 			change(b, c*d+a, -1)
 		}
-	})
+	}, nil, visit)
 	mergeEvents(d, n, entries, true, func(a, c, b int) {
 		if c < 0 {
 			return

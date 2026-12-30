@@ -23,6 +23,12 @@ func mergeEvents(d, r int, entries []mergeEntry, reverse bool, emit func(a, c, b
 // history ending at j, h is one plus the last position where that history
 // differs from its predecessor in reversed-prefix order. Use j+1 if first.
 func mergeHistory(d, r int, entries []mergeEntry, reverse bool, emit func(a, c, b int), pair func(i, j, h int)) {
+	mergeScan(d, r, entries, reverse, emit, pair, nil)
+}
+
+// visit gets original entry IDs and predecessor IDs in lexical order.
+// last means the history includes every nonzero of this output.
+func mergeScan(d, r int, entries []mergeEntry, reverse bool, emit func(a, c, b int), pair func(i, j, h int), visit func(id, prev, h int, last bool)) {
 	n := len(entries)
 	if n == 0 {
 		return
@@ -175,12 +181,17 @@ func mergeHistory(d, r int, entries []mergeEntry, reverse bool, emit func(a, c, 
 
 		for j, i := range order {
 			b := nextLeaf(i)
-			if pair != nil && occ[i].prev >= 0 {
+			if pair != nil || visit != nil {
 				h := a + 1
 				if j > 0 {
 					h = diffs[lo+j-1]
 				}
-				pair(leaf(occ[i].prev), a, h)
+				if pair != nil && occ[i].prev >= 0 {
+					pair(leaf(occ[i].prev), a, h)
+				}
+				if visit != nil {
+					visit(i, occ[i].prev, h, b == d)
+				}
 			}
 			if emit != nil && cuts[j] != 0 {
 				emit(a, cuts[j]-1, b)
