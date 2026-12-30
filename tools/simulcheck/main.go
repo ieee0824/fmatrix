@@ -77,7 +77,7 @@ func reference(a, b six, n int) answers {
 	return y
 }
 
-func methods(n int) []single.Method {
+func inputs(n, rowCount int) (*operand, [benchpair.Changes]*operand) {
 	r := rand.New(rand.NewPCG(553, uint64(n)))
 	draw := func() (raw six) {
 		for h := range raw {
@@ -88,16 +88,42 @@ func methods(n int) []single.Method {
 		}
 		return
 	}
-	a := prepare(draw(), false, n)
+	left := draw()
+	if rowCount > 0 {
+		// Separate stream, so replacing the left inputs doesn't change
+		// the right inputs in the capped-support job.
+		g := rand.New(rand.NewPCG(554, uint64(rowCount)))
+		for _, m := range left {
+			for i := range n {
+				row := m[i*n:][:n]
+				clear(row)
+				for _, j := range g.Perm(n)[:rowCount] {
+					row[j] = int8(2*g.IntN(2) - 1)
+				}
+			}
+		}
+	}
+	a := prepare(left, false, n)
 	var b [benchpair.Changes]*operand
-	var pan [benchpair.Changes][count / 2]panInput
+	for j := range b {
+		right := draw()
+		if rowCount == n {
+			for _, m := range right {
+				for i := range m {
+					m[i] = int8(2*r.IntN(2) - 1)
+				}
+			}
+		}
+		b[j] = prepare(right, true, n)
+	}
+	return a, b
+}
+
+func methods(n, rowCount int, fpPairs bool) []single.Method {
+	a, b := inputs(n, rowCount)
 	var want [benchpair.Changes]answers
 	for j := range b {
-		b[j] = prepare(draw(), true, n)
 		want[j] = reference(a.raw, b[j].raw, n)
-		for h := range pan[j] {
-			pan[j][h] = preparePan(a.raw[2*h], b[j].raw[2*h], a.raw[2*h+1], b[j].contiguous[2*h+1], n)
-		}
 	}
 	y := outputs(n)
 	var out []single.Method
@@ -120,6 +146,16 @@ func methods(n int) []single.Method {
 				f(j)
 			}
 		}})
+	}
+	if fpPairs {
+		addPairs(add, n, a, b, y)
+		return out
+	}
+	var pan [benchpair.Changes][count / 2]panInput
+	for j := range b {
+		for h := range pan[j] {
+			pan[j][h] = preparePan(a.raw[2*h], b[j].raw[2*h], a.raw[2*h+1], b[j].contiguous[2*h+1], n)
+		}
 	}
 	add("dense", func(j int) {
 		for h := range count {
@@ -158,15 +194,27 @@ func methods(n int) []single.Method {
 
 func main() {
 	cmd := benchpair.Register(flag.CommandLine, 55301)
+	fpPairs := flag.Bool("fp-pairs", false, "compare separate and packed SGEMM on guarded ternary inputs")
 	flag.Parse()
 	if flag.NArg() != 0 {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *fpPairs {
+		for _, c := range pairCases {
+			n := c.n
+			jobs = append(jobs, benchpair.Job{
+				Name: c.name, Group: "fp-pairs", M: n, K: n, N: n,
+				Methods: func() []single.Method { return methods(n, c.rowCount, true) },
+			})
+		}
+		cmd.Execute(jobs, "paired")
+		return
+	}
 	for _, n := range []int{96, 128} {
 		jobs = append(jobs, benchpair.Job{
 			Name: fmt.Sprintf("six-%d", n), Group: "ternary", M: n, K: n, N: n,
-			Methods: func() []single.Method { return methods(n) },
+			Methods: func() []single.Method { return methods(n, 0, false) },
 		})
 	}
 	cmd.Execute(jobs, "radix")

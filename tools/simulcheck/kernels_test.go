@@ -10,7 +10,7 @@ import (
 func TestKernels(t *testing.T) {
 	defer single.Start()()
 	for _, n := range []int{96, 128} {
-		for _, m := range methods(n) {
+		for _, m := range methods(n, 0, false) {
 			if v := testing.AllocsPerRun(2, m.Run); v != 0 {
 				t.Fatalf("n=%d %s: %g allocations", n, m.Name, v)
 			}
