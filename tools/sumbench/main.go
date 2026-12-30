@@ -83,8 +83,14 @@ func main() {
 	seed := flag.Uint64("seed", 8421, "permutation seed")
 	quick := flag.Bool("smoke", false, "short schedule for checking the driver only")
 	long := flag.Bool("long", false, "12 pairs, 50ms probes and batches; use the eight setup inputs")
+	merge := flag.Bool("merge", false, "compare ordered merge trees, including shuffled public controls")
 	flag.Parse()
 	defer single.Start()()
+	if *merge {
+		check(*phase == "counts", "only counts for -merge")
+		mergeCounts(mergeCountData(*set, *dir))
+		return
+	}
 	var data []sample
 	if *set == "generated" || *set == "all" {
 		data = append(data, generated()...)
