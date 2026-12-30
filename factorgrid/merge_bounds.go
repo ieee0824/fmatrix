@@ -20,9 +20,6 @@ func (p *MergeTree) GuardBounds() (base, lower int, ok bool) {
 	if p == nil || !p.guarded {
 		return 0, 0, false
 	}
-	change := 0
-	if p.reverse {
-		change = p.program.revAdds - p.program.adds
-	}
+	change := p.changeInAdds()
 	return int(p.pairs) + change, p.lower + change, true
 }
