@@ -16,14 +16,21 @@ const (
 	// FlowCredit stops enforcing signs once the savings already
 	// cover every possible additional output sign in this column.
 	FlowCredit
+	// FlowImmediate normalizes each negative singleton at its gate.
+	FlowImmediate
+	// FlowPositive protects all live positive edges. Its negations
+	// never exceed FlowImmediate, even for a single input column.
+	FlowPositive
+	// FlowReady ignores a recipient with an arrived positive operand.
+	FlowReady
 )
 
 // MergeFlowStats counts numerical operations separately from visits.
 // Repairs are already included in Negations. Edges counts logical
 // operand uses, two per dense pair or one per active contribution.
 type MergeFlowStats struct {
-	Products, Adds, Negations, Repairs               uint64
-	Inputs, Outputs, Leaves, Edges, Pairs, Cancelled uint64
+	Products, Adds, Negations, Repairs                       uint64
+	Inputs, Outputs, Leaves, Edges, Pairs, Cancelled, Probes uint64
 }
 
 func (s MergeFlowStats) Operations() uint64 { return s.Products + s.Adds + s.Negations }
@@ -54,7 +61,7 @@ func (w *MergeFlowWorker) RetainedBytes() uint64 {
 // required. Invalid shapes or policies leave y and the worker alone.
 func (w *MergeFlowWorker) Mul(y, x []int64, width int, mode MergeFlowMode) (MergeFlowStats, error) {
 	var s MergeFlowStats
-	if w == nil || w.p == nil || mode > FlowCredit || width < 1 || width > twoSideLimit ||
+	if w == nil || w.p == nil || mode > FlowReady || width < 1 || width > twoSideLimit ||
 		len(x)%width != 0 || len(x)/width != w.p.d || len(y)%width != 0 || len(y)/width != w.p.m ||
 		(len(x) != len(y) && &x[0] == &y[0]) {
 		return s, ErrShape
@@ -147,7 +154,7 @@ func (w *MergeFlowWorker) sparse(x []int64, stride int, mode MergeFlowMode, s *M
 			w.val[id] = 0
 			if z != 0 {
 				neg := next < 0
-				if neg && guarded && p.routes[id].guard {
+				if neg && (guarded && p.routes[id].guard || mode >= FlowImmediate && w.normalize(id, mode, s)) {
 					neg = false
 					z = -z
 					s.Negations++
@@ -236,4 +243,34 @@ func (w *MergeFlowWorker) write(y []int64, stride int, mode MergeFlowMode, s *Me
 		}
 		from = end
 	}
+}
+
+// Only inspect recipients of a nonzero negative value. This second
+// pass reads at most one additional entry per active edge overall.
+func (w *MergeFlowWorker) normalize(id int32, mode MergeFlowMode, s *MergeFlowStats) bool {
+	if mode == FlowImmediate {
+		return true
+	}
+	p := w.p
+	r := p.routes[id]
+	if !r.positive || mode == FlowPositive {
+		return r.positive
+	}
+	found := r.only
+	for _, k := range p.to[p.routes[id-1].end:r.end] {
+		s.Probes++
+		if k < 0 || !p.routes[k].live {
+			continue
+		}
+		// Both operands are below k in level. If a positive operand
+		// has already arrived, k cannot pass on a negative orientation.
+		if w.val[k] != 0 && w.link[k] > 0 {
+			continue
+		}
+		if found {
+			return true
+		}
+		found = true
+	}
+	return false
 }

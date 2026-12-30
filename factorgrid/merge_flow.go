@@ -21,8 +21,8 @@ type MergeFlow struct {
 // All wires use one-based indices. Only the second operand can be negative.
 type flowPair struct{ a, b int32 }
 type flowRoute struct {
-	end, level  int32
-	sink, guard bool
+	end, level                        int32
+	sink, guard, positive, live, only bool
 }
 
 // Physical rows [previous end, mid) and [mid,end) need +src and -src.
@@ -32,8 +32,8 @@ func (p *MergeFlow) Rows() int { return p.m }
 func (p *MergeFlow) Cols() int { return p.d }
 
 type MergeFlowLayout struct {
-	Leaves, Products, Pairs, Depth int
-	Outputs, Negations, Guards     int
+	Leaves, Products, Pairs, Depth             int
+	Outputs, Negations, Guards, PositiveGuards int
 }
 
 // Layout counts gates before input-dependent pruning. Outputs counts
@@ -56,6 +56,9 @@ func (p *MergeFlow) Layout() MergeFlowLayout {
 	for _, r := range p.routes {
 		if r.guard {
 			s.Guards++
+		}
+		if r.positive {
+			s.PositiveGuards++
 		}
 	}
 	return s
@@ -283,13 +286,24 @@ func (p *MergeFlow) connect() {
 	for _, s := range p.sinks {
 		if s.mid == s.end && s.src != 0 {
 			live[s.src] = 1
+			r[s.src].only = true
 			if int(s.src) > len(p.coef) {
 				p.only++
 			}
 		}
 	}
+	positive := append([]int32(nil), live...)
 	for i := len(p.pairs) - 1; i >= 0; i-- {
 		id := base + int32(i)
+		if positive[id] > 0 {
+			r[id].live = true
+			r[id].positive = positive[id] > 1
+			e := p.pairs[i]
+			positive[e.a]++
+			if e.b > 0 {
+				positive[e.b]++
+			}
+		}
 		if live[id] == 0 {
 			continue
 		}

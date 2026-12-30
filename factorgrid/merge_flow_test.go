@@ -37,8 +37,8 @@ func flowTestPlan(t *testing.T, a []int64, m, d int, mode MergeMode) *MergeFlow 
 func flowTestWorker(t *testing.T, p *MergeFlow, w *MergeFlowWorker, b, want []int64, width int) {
 	t.Helper()
 	l := p.Layout()
-	var dense, guarded MergeFlowStats
-	for _, mode := range []MergeFlowMode{FlowGuarded, FlowDense, FlowDeferred, FlowCredit, FlowGuarded} {
+	var dense, guarded, immediate MergeFlowStats
+	for _, mode := range []MergeFlowMode{FlowGuarded, FlowDense, FlowDeferred, FlowCredit, FlowImmediate, FlowPositive, FlowReady, FlowGuarded} {
 		out := make([]int64, len(want))
 		for k := range out {
 			out[k] = 13
@@ -80,6 +80,16 @@ func flowTestWorker(t *testing.T, p *MergeFlow, w *MergeFlowWorker, b, want []in
 		case FlowCredit:
 			if s.Adds+s.Negations > dense.Adds+dense.Negations || s.Products != guarded.Products || s.Edges != guarded.Edges || s.Repairs > guarded.Repairs {
 				t.Fatal("early release", s, dense, guarded)
+			}
+		case FlowImmediate:
+			immediate = s
+			if s.Adds+s.Negations > dense.Adds+dense.Negations {
+				t.Fatal(s, dense)
+			}
+		case FlowPositive, FlowReady:
+			if s.Negations > immediate.Negations || s.Probes > s.Edges ||
+				s.Adds != guarded.Adds || s.Products != guarded.Products || s.Edges != guarded.Edges || s.Cancelled != guarded.Cancelled {
+				t.Fatal("positive edge guard", mode, s, immediate)
 			}
 		case FlowDeferred:
 			if s.Repairs != 0 || s.Adds != guarded.Adds || s.Products != guarded.Products || s.Edges != guarded.Edges ||
@@ -227,7 +237,7 @@ func TestMergeFlowLimits(t *testing.T) {
 			t.Fatal(c, e, s)
 		}
 	}
-	for _, mode := range []MergeFlowMode{FlowGuarded, FlowDeferred, FlowDense, FlowCredit} {
+	for _, mode := range []MergeFlowMode{FlowGuarded, FlowDeferred, FlowDense, FlowCredit, FlowImmediate, FlowPositive, FlowReady} {
 		n := testing.AllocsPerRun(30, func() {
 			if _, e := w.Mul(y, x, 1, mode); e != nil {
 				panic(e)
@@ -235,6 +245,42 @@ func TestMergeFlowLimits(t *testing.T) {
 		})
 		if n != 0 || y[0] != -1 {
 			t.Fatal(n, y)
+		}
+	}
+}
+
+// The left half groups x2-x3, arriving as the right term of
+// j*x0+(x2-x3). The other subtree subtracts j*x4.
+// Positive-edge guards help when x0 is zero. A known positive
+// contribution exempts the recipients of the second input.
+func TestMergeFlowReady(t *testing.T) {
+	const q = 5
+	var a []int64
+	for j := int64(1); j <= q; j++ {
+		a = append(a, j, 0, 1, -1, -j, 0, 0, 0)
+	}
+	p := flowTestPlan(t, a, q, 8, MergeBalanced)
+	w := p.NewWorker()
+	if l := p.Layout(); l.Guards != 0 || l.PositiveGuards != 1 {
+		t.Fatal(l)
+	}
+	for _, first := range []int64{0, 2} {
+		x := []int64{first, 0, 0, 1, 1, 0, 0, 0}
+		want := flowOracle(a, x, q, 8, 1)
+		flowTestWorker(t, p, w, x, want, 1)
+		for _, mode := range []MergeFlowMode{FlowGuarded, FlowImmediate, FlowPositive, FlowReady} {
+			got := make([]int64, q)
+			s, e := w.Mul(got, x, 1, mode)
+			n := uint64(1)
+			if mode == FlowGuarded {
+				n = q
+			}
+			if first != 0 && (mode == FlowGuarded || mode == FlowReady) {
+				n = 0
+			}
+			if e != nil || s.Negations != n || !slices.Equal(got, want) {
+				t.Fatal(first, mode, n, s, got, want, e)
+			}
 		}
 	}
 }
