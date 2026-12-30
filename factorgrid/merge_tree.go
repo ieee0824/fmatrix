@@ -11,6 +11,8 @@ import (
 type MergeTree struct {
 	lower     int
 	certified bool
+	guarded   bool
+	pairs     int32
 	program   linearProgram
 	reverse   bool
 }
@@ -30,6 +32,10 @@ const (
 	// For a matrix without zeros the addition count in the built
 	// orientation is at most twice the optimal interval price.
 	MergeGreedy
+	// MergeGuarded selects the boundary with fewest disagreements
+	// between histories of repeated pairs. GuardBounds certifies
+	// optimality whenever the returned count meets its lower bound.
+	MergeGuarded
 )
 
 // With ByRows false, leaves correspond to columns and the program runs
@@ -42,7 +48,8 @@ type MergeOptions struct {
 	Gates int
 	// For MergeIntervals, Checks caps nonzeros + d + (d³-d)/6,
 	// where d is the number of leaves. For MergeGreedy, Checks
-	// caps m*n. Zero means 2^26 for either method.
+	// caps m*n. For MergeGuarded, Checks caps m+n+nonzeros.
+	// Zero means 2^26.
 	Checks uint64
 }
 
@@ -220,14 +227,26 @@ func newMergeSource(a []int64, m, n int, byRows bool) (mergeSource, error) {
 // CompileMerge builds an exact evaluation stream for a row-major
 // m by n matrix. It reads the coefficients only during compilation.
 // Fixed tree shapes require deterministic O(m*n) time. Interval
-// optimization requires O(m*n+d³) time for d leaves.
+// optimization requires O(m*n+d³) time for d leaves. MergeGuarded
+// takes O(m*n+(d+s)log(d+1)) time for s nonzeros.
 func CompileMerge(a []int64, m, n int, opt MergeOptions) (*MergeTree, error) {
 	s, err := newMergeSource(a, m, n, opt.ByRows)
-	if err != nil || opt.Mode > MergeGreedy || opt.Gates < 0 || opt.Gates > linearMax {
+	if err != nil || opt.Mode > MergeGuarded || opt.Gates < 0 || opt.Gates > linearMax {
 		return nil, ErrShape
 	}
 	if opt.Gates == 0 {
 		opt.Gates = 1 << 20
+	}
+	if opt.Mode == MergeGuarded {
+		limit, err := guardLimit(m, n, opt)
+		if err != nil {
+			return nil, err
+		}
+		entries, err := s.nonzeros(limit)
+		if err != nil {
+			return nil, err
+		}
+		return compileEntries(entries, s.leaves, s.outputs, opt)
 	}
 	b := mergeBuild{mergeSource: s, linearBuilder: linearBuilder{inputs: s.leaves, limit: opt.Gates},
 		zip: newMergeZip(s.outputs), buf: make([]wire, s.outputs+1)}
