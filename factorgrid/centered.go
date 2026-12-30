@@ -184,6 +184,10 @@ const (
 	CenterHistogram
 	// CenterPostings visits offset pairs, column list entries and list hits.
 	CenterPostings
+	// CenterExpand visits each subset of each projected label once.
+	CenterExpand
+	// CenterBuckets visits each raw subset and each directly closed pair per band.
+	CenterBuckets
 )
 
 // CompileCentered builds A[i,j] = profile[popcount(rows[i] & cols[j])].
@@ -201,6 +205,10 @@ func CompileCentered(rows, cols []uint64, p, q uint64, profile []int64, method C
 		c.project(c.histogram)
 	case CenterPostings:
 		c.project(c.postings)
+	case CenterExpand:
+		c.project(c.expand)
+	case CenterBuckets:
+		c.buckets()
 	case CenterDirect:
 		c.closeAll(c.rows, c.cols, 0, 0)
 	default:
