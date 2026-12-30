@@ -71,6 +71,10 @@ func (l tapeLists[T]) forward(p *MergeTape, y, x []int64, n int, w []int64) {
 		for i := range named {
 			w[start+i] = w[refs[2*i]] + w[refs[2*i+1]]
 		}
+		if len(p.runs) > 0 {
+			emitRuns(p.runs, refs[2*named:], y, n, w)
+			return
+		}
 		for i, r := range refs[2*named:] {
 			y[i*n] = w[r]
 		}
@@ -105,6 +109,7 @@ func (l tapeLists[T]) backward(p *MergeTape, y, x []int64, n int, w []int64) {
 	products := len(p.products)
 	named := p.layout.Named
 	j := len(l.refs)
+	run := len(p.runs) - 1
 	for i := named + p.outputs - 1; i >= 0; i-- {
 		var v int64
 		count := 2
@@ -116,6 +121,12 @@ func (l tapeLists[T]) backward(p *MergeTape, y, x []int64, n int, w []int64) {
 		}
 		if len(l.lengths) != 0 {
 			count = int(l.lengths[i])
+		}
+		if i >= named && run >= 0 {
+			for run > 0 && i-named < int(p.runs[run-1].end) {
+				run--
+			}
+			count = int(p.runs[run].arity)
 		}
 		for range count {
 			j--

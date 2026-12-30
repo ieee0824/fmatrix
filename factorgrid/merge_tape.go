@@ -16,6 +16,7 @@ type MergeTape struct {
 	short           tapeLists[uint16]
 	long            tapeLists[uint32]
 	last            []uint64
+	runs            []tapeRun
 }
 
 type tapeIndex interface{ uint16 | uint32 }
@@ -32,6 +33,9 @@ const (
 	// Each of these saves one index word and costs one additional addition
 	// in either direction. This does not optimize the byte size of the whole plan.
 	MergeTrimTape
+	// MergeRunTape uses variable-length output runs of equal arity,
+	// with the default price of four operand words per run.
+	MergeRunTape
 )
 
 // MergeTapeLayout describes the orientation in which the tree was compiled.
@@ -40,13 +44,17 @@ const (
 // expressions. Upper bounds the best possible saving, in index words,
 // compared with Fold under whole-expression substitution. Equality certifies it.
 type MergeTapeLayout struct {
-	Mode                                  MergeTapeMode
-	Named, References, Headers, IndexBits int
-	Candidates, Edges, Extra, Upper       int
+	Mode                                        MergeTapeMode
+	Named, References, Headers, IndexBits, Runs int
+	Candidates, Edges, Extra, Upper             int
 }
 
 // Tape converts an already compiled tree. No access to the matrix is needed.
 func (p *MergeTree) Tape(mode MergeTapeMode) (*MergeTape, error) {
+	if mode == MergeRunTape {
+		q, _, e := p.RunTape(0, 4)
+		return q, e
+	}
 	if p == nil || p.Rows() == 0 || p.Cols() == 0 || mode > MergeTrimTape {
 		return nil, ErrShape
 	}
@@ -61,6 +69,9 @@ func (p *MergeTree) Tape(mode MergeTapeMode) (*MergeTape, error) {
 		a.trim(&z)
 	}
 	t := a.encode(binary, z.Extra)
+	return p.packTape(&a, t, z), nil
+}
+func (p *MergeTree) packTape(a *tapeGraph, t tapeStream, z MergeTapeLayout) *MergeTape {
 	z.Named = t.slots - 1 - a.inputs - len(a.products)
 	z.Headers, z.References = len(t.lengths), len(t.refs)
 	q := &MergeTape{inputs: a.inputs, outputs: len(a.roots), adds: p.program.adds + z.Extra,
@@ -91,7 +102,7 @@ func (p *MergeTree) Tape(mode MergeTapeMode) (*MergeTape, error) {
 		q.long = tapeLists[uint32]{t.refs, t.lengths}
 	}
 	q.layout = z
-	return q, nil
+	return q
 }
 
 // For each nonzero address mark its last source occurrence. The transpose
@@ -143,10 +154,10 @@ func (p *MergeTape) WorkLenFor(width int) int {
 }
 
 func (p *MergeTape) indexBytes() int {
-	return (p.layout.References+p.layout.Headers)*(p.layout.IndexBits/8) + 8*(len(p.last)+len(p.products))
+	return (p.layout.References+p.layout.Headers)*(p.layout.IndexBits/8) + 8*(len(p.last)+len(p.products)+len(p.runs))
 }
 func (p *MergeTape) RetainedBytes() uint64 {
-	return uint64(unsafe.Sizeof(*p)) + 8*uint64(cap(p.products)+cap(p.constants)+cap(p.last)) +
+	return uint64(unsafe.Sizeof(*p)) + 8*uint64(cap(p.products)+cap(p.constants)+cap(p.last)+cap(p.runs)) +
 		2*uint64(cap(p.short.refs)+cap(p.short.lengths)) + 4*uint64(cap(p.long.refs)+cap(p.long.lengths))
 }
 func (p *MergeTape) Stats() Stats          { return p.stats(false) }

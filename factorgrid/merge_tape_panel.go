@@ -33,6 +33,10 @@ func (l tapeLists[T]) forward4(p *MergeTape, y, x []int64, n int, w []int64) {
 			b := panelAt(w, int(refs[2*i+1]))
 			*panelAt(w, start+i) = tapePanel{a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3] + b[3]}
 		}
+		if len(p.runs) > 0 {
+			emitRuns4(p.runs, refs[2*named:], y, n, w)
+			return
+		}
 		for i, r := range refs[2*named:] {
 			*(*tapePanel)(y[i*n:]) = *panelAt(w, int(r))
 		}
@@ -63,6 +67,7 @@ func (l tapeLists[T]) backward4(p *MergeTape, y, x []int64, n int, w []int64) {
 	products := len(p.products)
 	named := p.layout.Named
 	j := len(l.refs)
+	run := len(p.runs) - 1
 	for i := named + p.outputs - 1; i >= 0; i-- {
 		var v *tapePanel
 		count := 2
@@ -74,6 +79,12 @@ func (l tapeLists[T]) backward4(p *MergeTape, y, x []int64, n int, w []int64) {
 		}
 		if len(l.lengths) != 0 {
 			count = int(l.lengths[i])
+		}
+		if i >= named && run >= 0 {
+			for run > 0 && i-named < int(p.runs[run-1].end) {
+				run--
+			}
+			count = int(p.runs[run].arity)
 		}
 		for range count {
 			j--
