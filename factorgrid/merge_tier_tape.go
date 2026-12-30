@@ -69,13 +69,31 @@ type tierTape struct {
 	last                            int
 }
 
-func (t tierLayout) tape(d int, core []mergeEntry) tierTape {
+func initialTierTape(d, groups int, core []mergeEntry) tierTape {
 	s := len(core)
 	order := linearOrder(s, func(i int) uint64 {
 		e := core[i]
 		return uint64(e.out)<<32 | uint64(e.leaf)
 	})
-	p := tierTape{order, make([]int, t.groups), make([]int, s), make([]int, s), make([]int, s), 0}
+	p := tierTape{order, make([]int, groups), make([]int, s), make([]int, s), make([]int, s), 0}
+	// Include position as well as coefficient. Different positions
+	// can pass through a chain of unary groups without new symbols.
+	prev, code := make([]int64, d), make([]int, d)
+	for _, i := range linearOrder(s, func(j int) uint64 { return uint64(core[order[j]].value) }) {
+		e := core[order[i]]
+		if prev[e.leaf] != e.value {
+			p.last++
+			prev[e.leaf], code[e.leaf] = e.value, p.last
+		}
+		p.mate[i] = i
+		p.label[i] = code[e.leaf]
+	}
+	return p
+}
+
+func (t tierLayout) tape(d int, core []mergeEntry) tierTape {
+	p := initialTierTape(d, t.groups, core)
+	order, s := p.order, len(core)
 	boundary := make([]int, d)
 	for h, l := range t.levels {
 		for j := 1; j < l.childCount; j++ {
@@ -95,18 +113,6 @@ func (t tierLayout) tape(d int, core []mergeEntry) tierTape {
 			p.next[i] = p.heads[g]
 			p.heads[g] = i + 1
 		}
-	}
-	// Include position as well as coefficient. Different positions
-	// can pass through a chain of unary groups without new symbols.
-	prev, code := make([]int64, d), make([]int, d)
-	for _, i := range linearOrder(s, func(j int) uint64 { return uint64(core[order[j]].value) }) {
-		e := core[order[i]]
-		if prev[e.leaf] != e.value {
-			p.last++
-			prev[e.leaf], code[e.leaf] = e.value, p.last
-		}
-		p.mate[i] = i
-		p.label[i] = code[e.leaf]
 	}
 	return p
 }
