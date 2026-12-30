@@ -20,6 +20,7 @@ type CenterLimits struct{ Visits, Gates int }
 // Centered is an immutable signed integer program with one execution
 // stream for the matrix and its transpose. No labels are retained.
 type Centered struct {
+	cutPrice            uint64
 	program             linearProgram
 	m, n, visits, gates int
 }
@@ -188,6 +189,10 @@ const (
 	CenterExpand
 	// CenterBuckets visits each raw subset and each directly closed pair per band.
 	CenterBuckets
+	// CenterCut minimizes a fixed-order binary expansion cost. It counts
+	// the input groups at each visited node, incident groups along skip
+	// paths (including reconstruction) and the terminal group pairs.
+	CenterCut
 )
 
 // CompileCentered builds A[i,j] = profile[popcount(rows[i] & cols[j])].
@@ -209,6 +214,8 @@ func CompileCentered(rows, cols []uint64, p, q uint64, profile []int64, method C
 		c.project(c.expand)
 	case CenterBuckets:
 		c.buckets()
+	case CenterCut:
+		return c.cutProduct(centerUnit{c: c})
 	case CenterDirect:
 		c.closeAll(c.rows, c.cols, 0, 0)
 	default:
