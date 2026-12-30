@@ -180,6 +180,10 @@ type CenterMethod uint8
 const (
 	// CenterDirect visits all distinct pairs after combining exact copies.
 	CenterDirect CenterMethod = iota
+	// CenterHistogram groups projected pairs by intersection count per row.
+	CenterHistogram
+	// CenterPostings visits offset pairs, column list entries and list hits.
+	CenterPostings
 )
 
 // CompileCentered builds A[i,j] = profile[popcount(rows[i] & cols[j])].
@@ -193,6 +197,10 @@ func CompileCentered(rows, cols []uint64, p, q uint64, profile []int64, method C
 		return nil, err
 	}
 	switch method {
+	case CenterHistogram:
+		c.project(c.histogram)
+	case CenterPostings:
+		c.project(c.postings)
 	case CenterDirect:
 		c.closeAll(c.rows, c.cols, 0, 0)
 	default:
