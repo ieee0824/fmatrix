@@ -194,7 +194,7 @@ def run(out, markers, label, data, w, modes, meta, shift, *,
         yield {**sample, **event}
 
 
-def main(*, layer=False, programs=cases, names=NAMES, validate=check_stats):
+def main(*, layer=False, merge=False, programs=cases, names=NAMES, validate=check_stats):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--case", action="append", help="run a subset of named cases")
     ap.add_argument("--shift", type=int, choices=(3, 7), default=3)
@@ -204,7 +204,7 @@ def main(*, layer=False, programs=cases, names=NAMES, validate=check_stats):
     top.mkdir(exist_ok=True)
     out = Path(tempfile.mkdtemp(dir=top, prefix="factor-check.")).resolve()
     print(out, file=sys.stderr)
-    markers = probe.compile_guest(out, factor=True, layer=layer)
+    markers = probe.compile_guest(out, factor=True, layer=layer, merge=merge)
     probe.compile_plugin(out)
     calibration = probe.boot(out, markers, "calibration", shift=args.shift)
     if len(calibration) != 3:

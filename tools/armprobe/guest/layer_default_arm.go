@@ -1,4 +1,4 @@
-//go:build arm && armprobe && !columns && factorprobe && !layerprobe
+//go:build arm && armprobe && !columns && factorprobe && !layerprobe && !mergeprobe
 
 package main
 
