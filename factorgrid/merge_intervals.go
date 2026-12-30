@@ -77,16 +77,19 @@ func mergeBudget(d int, opt MergeOptions) (int, error) {
 // addition than nonzero terms per active row before sharing).
 func mergeIntervals(d, n int, entries []mergeEntry) (split []int, price int) {
 	z := newMergeSweep(d, n, entries)
+	return solveMergeDP(d, len(entries), z.delta, z.advance)
+}
+func solveMergeDP(d, count int, delta []int, advance func(int)) (split []int, price int) {
 	split = make([]int, d*d)
 	dp := make([]int, d*d)
 	sums := make([]int, d)
 	for h := range d {
-		z.advance(h)
+		advance(h)
 		clear(sums[:h+1])
 		for l := h; l >= 0; l-- {
-			best, cut, gates := len(entries)+1, 0, 0
+			best, cut, gates := count+1, 0, 0
 			for t := h; t >= l; t-- {
-				sums[t] += z.delta[l*d+t]
+				sums[t] += delta[l*d+t]
 				gates += sums[t]
 				if t == l {
 					break

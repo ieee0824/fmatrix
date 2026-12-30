@@ -228,11 +228,10 @@ func CompileMerge(a []int64, m, n int, opt MergeOptions) (*MergeTree, error) {
 		if err != nil {
 			return nil, err
 		}
-		nz, err := s.nonzeros(limit)
+		b.split, _, err = s.bestIntervals(limit)
 		if err != nil {
 			return nil, err
 		}
-		b.split, _ = mergeIntervals(s.leaves, s.outputs, nz)
 	}
 	var root mergeBlock
 	if opt.Mode == MergePrefix {
