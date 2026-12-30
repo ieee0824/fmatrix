@@ -84,11 +84,21 @@ func main() {
 	quick := flag.Bool("smoke", false, "short schedule for checking the driver only")
 	long := flag.Bool("long", false, "12 pairs, 50ms probes and batches; use the eight setup inputs")
 	merge := flag.Bool("merge", false, "compare ordered merge trees, including shuffled public controls")
-	health := flag.String("health", "", "write load probes to a new file for merge timings")
+	tapes := flag.Bool("tapes", false, "compare executable formats for ordered and unrestricted sums")
+	health := flag.String("health", "", "write load probes to a new file for merge or tape timings")
 	band := flag.Bool("band", false, "count band search bounds and candidate costs")
 	search := flag.String("search", "", "count tiers, rotations, excess, schedules, components, rounded, reverse, encoding, tapes, runs, stages, live or capacity")
 	flag.Parse()
 	defer single.Start()()
+	if *tapes {
+		check(!*merge && !*band && *search == "" && *set == "public", "use -tapes with -set public")
+		if *phase == "counts" {
+			tapeCounts(public(*dir))
+		} else {
+			tapeVariants.time(*dir, *phase, *health, *seed, *quick)
+		}
+		return
+	}
 	if *search != "" {
 		check(!*merge && !*band && *phase == "counts", "use -search by itself for counts only")
 		searchCounts(*search, mergeCountData(*set, *dir))
@@ -104,7 +114,7 @@ func main() {
 			mergeCounts(mergeCountData(*set, *dir))
 		} else {
 			check(*set == "public", "merge timings require -set public")
-			mergeTime(*dir, *phase, *health, *seed, *quick)
+			orderedVariants.time(*dir, *phase, *health, *seed, *quick)
 		}
 		return
 	}
