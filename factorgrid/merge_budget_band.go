@@ -1,5 +1,7 @@
 package factorgrid
 
+import "slices"
+
 // Retain the signed changes and bounds on how many times each
 // marginal price is available. The relaxation is exact only when its
 // choices can be rebalanced on the actual number of parent vertices.
@@ -79,7 +81,17 @@ func (p *budgetBracket) band(k, room uint64, tiesOnly bool) *budgetBand {
 // optimal multiplicity, given the other choices, is a ceiling division.
 // Each complete forest has at most limit middle children in total.
 func (b *budgetBand) prepare(room uint64) uint64 {
-	free := make(map[int]int)
+	// Compress the free gains explicitly, so the guest needs no
+	// random hash seed or map initialization during planning.
+	var keys []int
+	for _, e := range b.jobs {
+		if e.price == 0 {
+			keys = append(keys, e.step)
+		}
+	}
+	slices.Sort(keys)
+	keys = slices.Compact(keys)
+	free := make([]int, len(keys))
 	for _, e := range b.jobs {
 		if e.price != 0 {
 			continue
@@ -87,8 +99,9 @@ func (b *budgetBand) prepare(room uint64) uint64 {
 		if e.step <= 0 {
 			panic("nonpositive free marginal")
 		}
-		n := min(b.limit, free[e.step]+e.count)
-		free[e.step] = n
+		i, _ := slices.BinarySearch(keys, e.step)
+		n := min(b.limit, free[i]+e.count)
+		free[i] = n
 		if int64(e.step)*int64(n) > int64(b.gain)*int64(b.copies) {
 			b.gain, b.copies = e.step, n
 		}

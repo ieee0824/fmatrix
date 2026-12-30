@@ -144,22 +144,49 @@ func (p *budgetBracket) residueLower(r uint64) uint64 {
 	return p.lo.total.extra + q
 }
 
-func (g *budgetGraph) edits(n int, via []budgetMove) (map[budgetMove]int, int) {
+type budgetRequest struct {
+	move  budgetMove
+	count int
+}
+type budgetRequests []budgetRequest
+
+func (a budgetRequests) use(v budgetMove, n int) int {
+	for i := range a {
+		if a[i].move == v {
+			used := min(a[i].count, n)
+			a[i].count -= used
+			return used
+		}
+	}
+	return 0
+}
+
+// The number of distinct edges is O(w^2). Linear lookups along
+// a path of length <G fit the charged G*(G+edgeCount) time bound.
+func (g *budgetGraph) edits(n int, via []budgetMove) (budgetRequests, int) {
 	m := g.pivot.delta
 	left := int64(n)
-	take := map[budgetMove]int{}
+	var take budgetRequests
+	record := func(v budgetMove, num int) {
+		for i := range take {
+			if take[i].move == v {
+				take[i].count += num
+				return
+			}
+		}
+		take = append(take, budgetRequest{v, num})
+	}
 	for pos := n % m; pos != 0; {
 		v := via[pos]
-		take[v]++
+		record(v, 1)
 		left -= int64(v.delta)
 		pos = (pos + m - v.delta%m) % m
 	}
 	if left < 0 || left > 2*int64(linearMax) {
 		return nil, 0
 	}
-	take[g.pivot] = int(left / int64(m))
-	dropped := take[g.drop]
-	delete(take, g.drop)
+	record(g.pivot, int(left/int64(m)))
+	dropped := take.use(g.drop, m)
 	return take, dropped
 }
 
@@ -170,7 +197,7 @@ type budgetCopies struct {
 // Number of occurrences is determined top down. Use at most one
 // edit per parent. A different distribution might also work; a
 // failed reconstruction leaves the price bound valid.
-func (g *budgetGraph) allocate(t *budgetTable, take map[budgetMove]int, drops int) []budgetCopies {
+func (g *budgetGraph) allocate(t *budgetTable, take budgetRequests, drops int) []budgetCopies {
 	z := make([]budgetCopies, len(t.items))
 	limit := t.d + drops
 	leaves := 0
@@ -185,10 +212,8 @@ func (g *budgetGraph) allocate(t *budgetTable, take map[budgetMove]int, drops in
 			if x.count > limit {
 				return nil
 			}
-			x.inc = min(take[v.add], x.count)
-			x.dec = min(take[v.remove], x.count-x.inc)
-			take[v.add] -= x.inc
-			take[v.remove] -= x.dec
+			x.inc = take.use(v.add, x.count)
+			x.dec = take.use(v.remove, x.count-x.inc)
 			middle := int64(t.items[pos].middle)*int64(x.count) + int64(x.inc-x.dec)
 			if middle < 0 || middle > int64(limit) {
 				return nil
@@ -215,8 +240,8 @@ func (g *budgetGraph) allocate(t *budgetTable, take map[budgetMove]int, drops in
 	if leaves != limit {
 		return nil
 	}
-	for _, count := range take {
-		if count != 0 {
+	for _, req := range take {
+		if req.count != 0 {
 			return nil
 		}
 	}
