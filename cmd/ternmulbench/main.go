@@ -19,6 +19,12 @@ import (
 )
 
 func methods(s shape, blas bool) []string {
+	if patchBand(s.band) {
+		return patchMethods(s)
+	}
+	if routingBand(s.band) {
+		return routingMethods(s)
+	}
 	if rescueBand(s.band) {
 		return rescueMethods(s)
 	}
@@ -197,8 +203,8 @@ func methods(s shape, blas bool) []string {
 }
 
 func main() {
-	set := flag.String("set", "pilot", "check, pilot, lanes, tails, streaming, duets, spans, edge3, carry, carrylong, wing, wingtail, strips, stripedge, sum2, radix, radwide, nine, nine4, cover, cover4, edgerule, edgerule4, fringe, fringe4, together, together4, linear, rescue, burst, positions, fold or confirm")
-	phase := flag.String("phase", "verify", "verify, mul, pack or profile (linear or rescue)")
+	set := flag.String("set", "pilot", "check, pilot, lanes, tails, streaming, duets, spans, edge3, carry, carrylong, wing, wingtail, strips, stripedge, sum2, radix, radwide, nine, nine4, cover, cover4, edgerule, edgerule4, fringe, fringe4, together, together4, linear, rescue, routing, classify, patch, burst, positions, fold or confirm")
+	phase := flag.String("phase", "verify", "verify, mul, pack or profile (linear, rescue, routing or patch)")
 	series := flag.Uint64("series", 1, "order series number")
 	pairs := flag.Int("pairs", 4, "shuffled then reversed pairs per case")
 	target := flag.Duration("target", 5*time.Millisecond, "approximate time per sample")
@@ -208,10 +214,14 @@ func main() {
 	blas := flag.Bool("blas", false, "also time single-thread Accelerate with native FP32 operands")
 	flag.Parse()
 	if *phase == "profile" {
-		if (*set != "linear" && *set != "rescue") || flag.NArg() != 0 || *only != "." || *which != "" || *blas {
-			panic("profile requires a complete linear or rescue input set")
+		if (*set != "linear" && *set != "rescue" && *set != "routing" && *set != "patch") || flag.NArg() != 0 || *only != "." || *which != "" || *blas {
+			panic("profile requires a complete linear, rescue, routing or patch input set")
 		}
-		if *set == "rescue" {
+		if *set == "patch" {
+			patchProfile(os.Stdout)
+		} else if *set == "routing" {
+			routingProfile(os.Stdout)
+		} else if *set == "rescue" {
 			rescueProfile(os.Stdout)
 		} else {
 			linearProfile(os.Stdout)
@@ -238,6 +248,15 @@ func main() {
 	}
 	if *set == "rescue" {
 		seed = rescueSeed
+	}
+	if *set == "patch" {
+		seed = patchSeed
+	}
+	if *set == "classify" && (*phase == "mul" || *only != "." || *which != "" || *blas) {
+		panic("classify requires its full verify or pack schedule")
+	}
+	if *set == "routing" || *set == "classify" {
+		seed = routingSeed
 	}
 	if *set == "linear" {
 		seed = linearSeed
@@ -279,6 +298,9 @@ func main() {
 		}
 		x := makeInput(s, seed)
 		list := methods(s, *blas)
+		if *set == "classify" {
+			list = classificationNames
+		}
 		if *which != "" {
 			list = strings.Split(*which, ",")
 		}
@@ -292,7 +314,13 @@ func main() {
 			impl[name] = e
 			e.verify(x)
 			if *phase != "verify" {
-				group = append(group, e.method(*phase))
+				method := e.method(*phase)
+				if *set == "classify" && !strings.HasPrefix(name, "pack") {
+					// A scan allocates at most a rounded-up group bitmap.
+					// Avoid very short batches for early rejections.
+					method.Cap = (24 << 20) / (32 + (s.m/10+7)/8)
+				}
+				group = append(group, method)
 			}
 		}
 		units := rights

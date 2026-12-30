@@ -72,7 +72,9 @@ static int bad_schedule(const struct spec *v, u32 n) {
     return 1;
   if (v->family < 57)
     return n < 1104u;
-  if (v->family == 67)
+  if (v->family == 81 || v->family == 82 || v->family == 83 || v->family == 84 || v->family == 85 || v->family == 86 || v->family == 87 || v->family == 88 || v->family == 89 || v->family == 90)
+    return v->m > 65536u || v->k != 128u || n != 0u;
+  if (v->family == 67 || v->family == 91 || v->family == 92 || v->family == 93 || v->family == 94 || v->family == 95 || v->family == 96 || v->family == 97)
     return v->m > 16384u || v->k != 128u || n != 0u;
   if (v->m > 4096u || v->k != 128u)
     return 1;
@@ -80,7 +82,7 @@ static int bad_schedule(const struct spec *v, u32 n) {
     case 64:
     case 65:
     case 66:
-    case 68: case 69: case 70: case 71: case 72: case 73: case 74: return n != 0u;
+    case 68: case 69: case 70: case 71: case 72: case 73: case 74: case 75: case 76: case 77: case 78: case 79: case 80: return n != 0u;
     case 57: return n != 64u + 18u*v->m;
     case 58: return n != 80u + 36u*v->m;
     case 59:
@@ -116,12 +118,14 @@ static u32 load(const u32 *in, u32 len, u32 *out) {
 
 static int timed(u32 phase, int pmu, u32 *out) {
   MAIL[0] = phase;
-  // Only the batched conversion image has a multi-call setup. Its
+  // Only the batched conversion trials have a multi-call setup. The
   // validated row count sets a power of two, never a host repeat field.
   u32 repeat = 1;
-  if (phase == 1 && MAIL[3] == 71)
-    while (repeat < 32 && repeat * MAIL[1] < 2048)
+  if (phase == 1 && (MAIL[3] == 71 || MAIL[3] == 78 || MAIL[3] == 79 || MAIL[3] == 80)) {
+    u32 cap = MAIL[3] == 71 ? 32 : 64;
+    while (repeat < cap && repeat * MAIL[1] < 2048)
       repeat <<= 1;
+  }
   profile counters = {0};
   if (pmu && !profile_start(&counters))
     return 0;

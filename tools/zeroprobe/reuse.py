@@ -12,6 +12,16 @@ GUARDCOL_TOTALS = tuple("pick/dense sample/dense guard/dense guard/pick guard/ce
 ONECOL_TOTALS = ("pick/dense","pick/raw","pick/one","pick/fewopt","sample/pick","sample/dense",
                  "raw/padraw","one/padfive","fewopt/few","batchraw/pick","batchfive/pick")
 CIRCUIT_TOTALS = ("both/stagger","lead4/both","ring/both","ring/stagger","ring/tuned","both/index","ring/index","pipe/ring","pipe/both","pipe/stagger")
+SHIFT48_TOTALS = tuple(("shift48/lane2 shift48/lane4 shift48/lane1 chain48/shift48 "
+                        "chain48/lane2 chain48/lane4 chain48/lane1 shift48/tri21 "
+                        "chain48/tri21 go48/shift48 lane4/lane2 lane2/lane1").split())
+TRIFOLD_TOTALS = tuple(("tri21/lane2 tri21/lane4 tri21/lane1 tri21/mirror16 tri21/full16 "
+                        "tri21/rawpass tri21/signs44 lane4/lane2 lane2/lane1 lane4/lane1").split())
+REFLECTED_TOTALS = tuple(("mirror16/full16 mirror16/fit16 mirror16/lane4 mirror16/pair16 mirror16/rawpass "
+                          "mirror16/signs44 fit16/pair16 lane4/rawpass fit16/lane4 fit16/full16").split())
+BYTE_TOTALS = tuple(("tail16/lane4 front17/lane4 tail16/front17 full16/lane4 tail16/full16 "
+                     "split16/tail16 front17/full16 pair16/tail16 tail16/rawpass "
+                     "front17/rawpass lane4/rawpass lane4/join4 tail16/join4 front17/join4").split())
 LANES_TOTALS = tuple(("lane2/rawpass lane4/join4 lane1/signs44 lane2/lane1 lane4/lane2 "
                       "lane4/lane1 lane4/laneturn lane4/steppass lane4/planes4 lane2/go2 "
                       "lane4/go4 rawpass/signs44 join4/rawpass").split())

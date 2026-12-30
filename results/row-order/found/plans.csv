@@ -1,0 +1,11 @@
+case,rank,full,dups,extra
+grid-general-sample-1021,8 8,30 30,0 0,68 68
+grid-general-sample-4093,8 8,30 30,0 0,68 68
+grid-general-sample-12289,8 8,30 30,0 0,68 68
+grid-general-sorted-65516,8 8,30 30,0 0,68 68
+grid-general-shuffled-65516,8 8,30 30,0 0,68 68
+grid-parity-sample-1021,8 8,118 69,0 0,0 0
+grid-parity-sample-4093,8 8,118 69,0 0,0 0
+grid-parity-sample-12289,8 8,118 69,0 0,0 0
+grid-parity-sorted-32896,8 8,118 69,0 0,0 0
+grid-parity-shuffled-32896,8 8,118 69,0 0,0 0

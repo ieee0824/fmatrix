@@ -1,0 +1,7 @@
+group,method,reference,n,insn_ratio,speed1,speed2,faster,slower,held,reversals
+focus,peel16,raw4,48,1.000109,1.038700,1.038868,23,9,16,0
+focus,known2,raw4,48,1.000109,1.038305,1.038406,23,9,16,0
+focus,walsh2,raw4,48,1.493907,1.623671,1.623850,48,0,0,0
+focus,walsh2,known2,48,1.468605,1.507329,1.507439,48,0,0,0
+focus,peel16,known2,48,1.000000,1.000083,1.000092,0,0,48,0
+other,walsh2,peel16,48,1.468605,1.507525,1.507570,48,0,0,0

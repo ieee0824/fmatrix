@@ -5,7 +5,7 @@ from build_probe import checked_size,frame_layout
 
 class FrameLimits(unittest.TestCase):
     def test_spans(self):
-        for suite,exponent,frame_mib,arena_mib in (("peel",14,4,32),("grid",16,10,20)):
+        for suite,exponent,frame_mib,arena_mib in (("peel",14,4,32),("grid",16,10,20),("found",16,10,20),("mend",16,10,20),("panel32",16,10,20),("pairvote",16,10,20),("splitvote",16,10,20),("jump",16,10,20),("affine",16,10,20),("shorten",16,10,20),("regscan",16,10,20),("slots",16,10,20)):
             frame,m,arena = frame_layout(suite)
             self.assertEqual((frame,m,arena),(frame_mib<<20,1<<exponent,arena_mib<<20))
             self.assertEqual((16<<20)+2*frame+(8<<20)+arena,64<<20)

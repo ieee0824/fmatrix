@@ -30,7 +30,7 @@ func region[T any](base uintptr, n int) []T {
 var current method4.Plan
 
 // Include one copy in dense setup for k divisible by 16, as in
-// tools/armprobe/guest. IDs 16–20, 22–34, 64–66 and 68–74 have no dense control.
+// tools/armprobe/guest. IDs 16–20, 22–34, 64–66 and 68–97 have no dense control.
 func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 	if (s < 16 || s == 21 || (s >= 35 && s <= 59) || (s >= 61 && s <= 63) || s == 67) && id == 0 && k%16 == 0 {
 		a = append([]int8(nil), a...)
@@ -178,8 +178,50 @@ func prepare(s, id int, a []int8, m, k int) (method4.Plan, error) {
 		return method4.PreparePasses(id, a, m, k)
 	case 69:
 		return method4.PrepareSeams(id, a, m, k)
-	case 70, 71, 72, 73, 74:
+	case 70, 71, 72, 73, 74, 77:
 		return method4.PrepareLanes(id, a, m, k)
+	case 75:
+		return method4.PrepareBytePasses(id, a, m, k)
+	case 97:
+		return method4.PrepareLedge(id, a, m, k)
+	case 96:
+		return method4.PrepareVaried(id, a, m, k)
+	case 95:
+		return method4.PrepareShade(id, a, m, k)
+	case 94:
+		return method4.PrepareGap(id, a, m, k)
+	case 93:
+		return method4.PrepareNine(id, a, m, k)
+	case 92:
+		return method4.PrepareBundle(id, a, m, k)
+	case 91:
+		return method4.PrepareRelay(id, a, m, k)
+	case 90:
+		return method4.PrepareSlots(id, a, m, k)
+	case 89:
+		return method4.PrepareRegscan(id, a, m, k)
+	case 88:
+		return method4.PrepareShorten(id, a, m, k)
+	case 87:
+		return method4.PrepareAffine(id, a, m, k)
+	case 86:
+		return method4.PrepareJump(id, a, m, k)
+	case 85:
+		return method4.PrepareSplitvote(id, a, m, k)
+	case 84:
+		return method4.PreparePairvote(id, a, m, k)
+	case 83:
+		return method4.PreparePanel32(id, a, m, k)
+	case 82:
+		return method4.PrepareMend(id, a, m, k)
+	case 81:
+		return method4.PrepareFound(id, a, m, k)
+	case 80:
+		return method4.PrepareShift48(id, a, m, k)
+	case 79:
+		return method4.PrepareTrifold(id, a, m, k)
+	case 76, 78:
+		return method4.PrepareReflected(id, a, m, k)
 	case 57:
 		offset := 64 + m*128 + 512 + (16*m+31)&^31
 		return method4.PrepareTrit(id, a, m, k, region[byte](uintptr(address+offset), 64+18*m))
@@ -210,7 +252,7 @@ func dispatch() {
 	m, k := int(box[1]), int(box[2])
 	code, id, reps := int(box[3]), int(box[4]), int(box[5])
 	box[6] = 1
-	if m < 1 || m > maxRows || m > 16384 && code != 27 && code != 29 && code != 30 && code != 31 || k < 1 || k > 128 || reps < 1 || reps > 2048 {
+	if m < 1 || m > maxRows || m > 16384 && code != 27 && code != 29 && code != 30 && code != 31 && code != 81 && code != 82 && code != 83 && code != 84 && code != 85 && code != 86 && code != 87 && code != 88 && code != 89 && code != 90 || k < 1 || k > 128 || reps < 1 || reps > 2048 {
 		return
 	}
 	if code == 1 && (k != 128 || id < 0 || id >= len(method4.PaintNames)) ||
@@ -282,8 +324,29 @@ func dispatch() {
 		code == 67 && (k != 128 || id < 0 || id >= len(method4.CircuitNames)) ||
 		code == 68 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.PassesNames)) ||
 		code == 69 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.SeamsNames)) ||
-		code >= 70 && code <= 74 && (k != 128 || m > 4096 || id < 0 || id >= len(method4.LanesNames)) ||
-		code < 1 || code == 60 || code > 74 {
+		(code >= 70 && code <= 74 || code == 77) && (k != 128 || m > 4096 || id < 0 || id >= len(method4.LanesNames)) ||
+		code == 75 && (k != 128 || m < 512 || m > 4096 || id < 0 || id >= len(method4.BytePassesNames)) ||
+		(code == 76 || code == 78) && (k != 128 || m < 32 || m > 4096 || id < 0 || id >= len(method4.ReflectedNames)) ||
+		code == 79 && (k != 128 || m < 32 || m > 4096 || id < 0 || id >= len(method4.TrifoldNames)) ||
+		code == 80 && (k != 128 || m < 32 || m > 4096 || id < 0 || id >= len(method4.Shift48Names)) ||
+		code == 81 && (k != 128 || id < 0 || id >= len(method4.FoundNames)) ||
+		code == 82 && (k != 128 || id < 0 || id >= len(method4.MendNames)) ||
+		code == 83 && (k != 128 || id < 0 || id >= len(method4.Panel32Names)) ||
+		code == 84 && (k != 128 || id < 0 || id >= len(method4.PairvoteNames)) ||
+		code == 85 && (k != 128 || id < 0 || id >= len(method4.SplitvoteNames)) ||
+		code == 86 && (k != 128 || id < 0 || id >= len(method4.JumpNames)) ||
+		code == 87 && (k != 128 || id < 0 || id >= len(method4.AffineNames)) ||
+		code == 88 && (k != 128 || id < 0 || id >= len(method4.ShortenNames)) ||
+		code == 89 && (k != 128 || id < 0 || id >= len(method4.RegscanNames)) ||
+		code == 90 && (k != 128 || id < 0 || id >= len(method4.SlotsNames)) ||
+		code == 91 && (k != 128 || id < 0 || id >= len(method4.RelayNames)) ||
+		code == 92 && (k != 128 || id < 0 || id >= len(method4.BundleNames)) ||
+		code == 93 && (k != 128 || id < 0 || id >= len(method4.NineNames)) ||
+		code == 94 && (k != 128 || id < 0 || id >= len(method4.GapNames)) ||
+		code == 95 && (k != 128 || id < 0 || id >= len(method4.ShadeNames)) ||
+		code == 96 && (k != 128 || id < 0 || id >= len(method4.VariedNames)) ||
+		code == 97 && (k != 128 || id < 0 || id >= len(method4.LedgeNames)) ||
+		code < 1 || code == 60 || code > 97 {
 		return
 	}
 	rhs := uintptr(address + 64 + (m*k+31)&^31)
@@ -301,7 +364,7 @@ func dispatch() {
 		n := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 48))))
 		size := uintptr(*(*uint32)(unsafe.Pointer(uintptr(address + 4))))
 		if code == 57 && n != uintptr(64+18*m) || code == 58 && n != uintptr(80+36*m) ||
-			(code >= 64 && code <= 74) && n != 0 || (code == 59 || code >= 61 && code <= 63) && (n < 320 || n > 1<<20) || code < 57 && n < 1104 ||
+			(code >= 64 && code <= 97) && n != 0 || (code == 59 || code >= 61 && code <= 63) && (n < 320 || n > 1<<20) || code < 57 && n < 1104 ||
 			n > frameBytes || size > frameBytes-20 || off+((n+31)&^31) != size {
 			return
 		}
@@ -353,13 +416,15 @@ func dispatch() {
 			return
 		}
 	case 3:
-		if code == 37 || code == 39 || code >= 72 && code <= 74 {
+		if code == 37 || code == 39 || code >= 72 && code <= 74 || code == 77 {
 			// A fixed number of products from a raw matrix. Each plan lives only until
 			// the next rewind. Phase 4 checks dst and guards without using
 			// the old plan referenced by current.
 			raw := region[int8](address+64, m*k)
 			uses := 1
-			if code >= 72 {
+			if code == 77 {
+				uses = 3
+			} else if code >= 72 {
 				uses = 1 << (code - 72)
 			}
 			for range reps {

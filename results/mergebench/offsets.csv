@@ -1,0 +1,2 @@
+cases,optimal_results,global_certificates,edge_certificates,unique_certificates,rare_cases,worst_numerator,worst_denominator,balanced_optimal,reverse_wins,columns_beat_four,ratio_cases
+32768,32048,3074,3074,3074,658,3,2,32120,81,72,15784

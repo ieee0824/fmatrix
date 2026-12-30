@@ -12,10 +12,24 @@ from build_probe import INTEGRATED, LANE_TRIALS, event0, inventory, require, NAM
 from schedule import BASE, header, PASSES, PAIRS, paths, schedule
 from row_order import output
 
-SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid",
-                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","lanebatch")
+SETUP_FAMILIES = ("stage23","census","pairtrap","suffixes","votes","peel","grid","found","mend","panel32","pairvote","splitvote","jump","affine","shorten","regscan","slots","relay","bundle","nine","gap","shade","varied","ledge",
+                  "margin","anchor","duo","tags","paths","hot","a32","octets","alternating","turns","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","lanebatch","bytepasses","reflected","reflectbatch","trifold","shift48")
 
 FOCUS = {
+    "shift48": ("shift48/lane2 shift48/lane4 shift48/lane1 chain48/shift48 chain48/lane2 "
+                "chain48/lane4 chain48/lane1 shift48/tri21 chain48/tri21 copychain/chain48 "
+                "go48/shift48 tri21/lane4 lane4/lane2 lane2/lane1 lane4/lane1"),
+    "trifold": ("tri21/lane2 tri21/lane4 tri21/lane1 tri21/mirror16 tri21/full16 "
+                "tri21/rawpass tri21/signs44 copy21/tri21 lane1/signs44 lane2/rawpass "
+                "lane4/lane2 lane2/lane1 lane4/lane1 lane4/mirror16 lane4/full16"),
+    "reflected": ("mirror16/full16 mirror16/fit16 mirror16/lane4 mirror16/pair16 mirror16/rawpass "
+                  "mirror16/signs44 copy16/mirror16 fit16/pair16 lane4/rawpass fit16/lane4 "
+                  "fit16/full16 pair16/full16 lane4/signs44 full16/lane4"),
+    "bytepasses": ("tail16/lane4 front17/lane4 tail16/front17 full16/lane4 tail16/full16 "
+                   "split16/tail16 split16/full16 front17/full16 pair16/tail16 "
+                   "pair16/full16 tail16/rawpass front17/rawpass lane4/rawpass lane4/join4 "
+                   "go4/join4 join4/signs44 rawpass/signs44 tail16/join4 front17/join4 "
+                   "full16/join4 tail16/signs44 front17/signs44"),
     "lanes": ("lane2/rawpass lane4/join4 lane1/signs44 laneturn/turn2 lane2/lane1 "
               "lane4/lane2 lane4/lane1 lane4/laneturn lane4/steppass lane4/planes4 "
               "lane1/go1 lane2/go2 laneturn/goturn lane4/go4 go1/signs44 go2/rawpass "
@@ -181,6 +195,90 @@ FOCUS = {
             "base2/base4 serial2/serial4 issue2/issue4 pad2/pad4 word2/word4 early2/early4"),
     "anchor": ("full/fixed8 dense/fixed8 dense/full fixed8/peel0 dense/peel0 dense/prefix0 "
                "dense/live dense/rot8 dense/direct-or-csr"),
+    "ledge": ("top2/profit top2/rank rank/profit raw2/profit "
+             "cycle/profit top1/rank top3/rank top4/rank "
+             "gt8/profit gt10/profit gt12/profit gt14/profit "
+             "gt16/profit gt12/top2 gt12/gt8 gt12/gt10 "
+             "gt12/gt14 gt12/gt16 copy2/top2 top2/raw2 "
+             "top2/cycle top2/keep profit/keep top2/wide "
+             "profit/wide keep/wide top2/word top2/track "
+             "top2/word-rot top2/direct-or-csr wide/word-rot wide/direct-or-csr"),
+    "varied": ("top2/rank top2/profit rank/profit raw2/profit "
+             "cycle/profit rank-cycle/rank top1/rank top3/rank "
+             "top4/rank twice/top2 copy2/top2 limit3/top2 "
+             "limit4/top2 limit3/profit limit4/profit limit3/limit4 "
+             "top2/raw2 top2/cycle top2/top1 top2/top3 "
+             "top2/top4 top2/keep profit/keep top2/wide "
+             "profit/wide keep/wide top2/word top2/track "
+             "top2/word-rot top2/direct-or-csr wide/word-rot wide/direct-or-csr"),
+    "shade": ("top2/rank top2/auto rank/auto raw2/auto "
+             "cycle/auto rank-cycle/rank top1/rank top3/rank "
+             "top4/rank twice/top2 copy2/top2 top2/raw2 "
+             "top2/cycle top2/rank-cycle top2/top1 top2/top3 "
+             "top2/top4 top2/profit top2/wide-dag top2/direct-or-csr "
+             "auto/wide-dag auto/front middle/front rank/wide-dag"),
+    "gap": ("middle/front back/front middle/back auto/front "
+             "ranked/front middle-rank/ranked middle-rank/middle copyauto/auto "
+             "front/pipe auto/pipe auto/profit auto/wide-dag "
+             "middle/wide-dag middle-rank/wide-dag auto/zero auto/word "
+             "auto/track auto/word-rot auto/direct-or-csr pipe/wide-dag "
+             "wide-dag/wide"),
+    "nine": ("pipe/wide-dag pipe/profit pipe/row9 pipe/double "
+             "double/triple pipe/triple row9/profit copypipe/pipe "
+             "seed/mirror zero/seed zero/pipe zero/profit "
+             "seed/pipe seed/row9 pipe-bundle/pipe zero-bundle/zero "
+             "pipe-bundle/bundle zero-bundle/bundle wide-dag/wide profit/wide-dag "
+             "pipe/word pipe/track pipe/word-rot pipe/direct-or-csr"),
+    "bundle": ("bundle/profit bundle/events bundle/paid bundle/fill "
+             "bundle/trim bundle/cover copybundle/bundle paid/profit "
+             "trim/profit fill/profit profit/events cover/events "
+             "bundle/keep bundle/word bundle/wide bundle/sign-all "
+             "bundle/track bundle/live bundle/word4 bundle/word8 "
+             "bundle/word-rot bundle/direct-or-csr paid/cover trim/cover"),
+    "relay": ("profit/events events/keep profit/keep cover/profit "
+             "space/profit rewrite/profit copyprofit/profit keep/word "
+             "keep/track keep/live keep/wide keep/sign-all "
+             "profit/sign-all profit/word profit/wide profit/track "
+             "profit/live profit/word4 profit/word8 profit/word-rot "
+             "profit/direct-or-csr cover/keep space/keep rewrite/keep"),
+    "slots": ("word-dag/word-src word-sum/word-src word-dag/word-sum word-src/word "
+             "turn-dag/turn-src turn-sum/turn-src turn-dag/turn-sum turn-src/turn "
+             "wide-dag/wide-src wide-sum/wide-src wide-dag/wide-sum wide-src/wide "
+             "copydag/word-dag turn-dag/word-dag wide-dag/turn-dag wide-dag/word-dag "
+             "word-dag/track turn-dag/track wide-dag/track word-dag/word-rot "
+             "turn-dag/word-rot wide-dag/word-rot word-dag/direct-or-csr wide-dag/direct-or-csr"),
+    "regscan": ("turn/word wide/turn word/pad pad/bytes "
+             "bytes/original copyturn/turn original/track word/track "
+             "turn/original turn/track turn/prefix16 turn/live "
+             "turn/peel16 turn/word4 turn/word8 turn/word-rot "
+             "turn/direct-or-csr wide/original wide/track wide/prefix16 "
+             "wide/live wide/word4 wide/word8 wide/word-rot "
+             "wide/direct-or-csr wide/peel16 word/original wide/word"),
+    "shorten": ("stream/flat flat/batched stream/batched codes/plain "
+             "track/codes track/plain track/prefix16 copytrack/track "
+             "track/stream track/batched track/word4 track/word8 "
+             "track/word-rot track/peel16 track/direct-or-csr prefix16/peel16"),
+    "affine": ("offset/near translated/offset rapid/translated rapid/stationary "
+             "rapid/scalar copyrapid/rapid rapid/near rapid/small "
+             "rapid/peel16 rapid/batched rapid/word4 rapid/word8 "
+             "rapid/word-rot rapid/direct-or-csr stationary/offset batched/small"),
+    "jump": ("batched/small writer/small meet/small blocks/meet "
+             "gaps/meet jump/blocks batched/blocks batched/writer "
+             "fused/batched copyfused/fused small/peel16 batched/peel16 "
+             "batched/word4 batched/word8 batched/word-rot batched/direct-or-csr"),
+    "splitvote": ("near/vote73 near/packed near/small near/peel16 near/word4 "
+                  "near/word8 near/word-rot near/direct-or-csr near/window window/learn "
+                  "near/learn copynear/near vote73/packed packed/small small/peel16"),
+    "pairvote": ("vote73/packed vote73/small vote73/peel16 vote73/vote1 vote73/vote7 "
+                 "vote73/word4 vote73/word8 vote73/word-rot vote73/direct-or-csr retry/vote73 "
+                 "retry/packed copyvote/vote73 vote7/vote1 packed/small small/peel16"),
+    "panel32": ("panel/mend folded/panel prefix/folded packed/prefix packed/mend copypacked/packed "
+                "small/peel16 packed/small packed/peel16 packed/direct-or-csr packed/word4 "
+                "packed/word8 packed/word-rot word4/fast4 word-rot/rot8"),
+    "mend": ("mend/peel16 mend/found mend/scalar mend/fast4 mend/rot8 mend/direct-or-csr "
+             "copymend/mend scalar/peel16 found/peel16 peel16/rot8"),
+    "found": ("found/peel16 found/matched found/scalar found/raw4 found/known2 "
+              "found/walsh2 copyfound/found scalar/matched matched/peel16 peel16/known2 walsh2/raw4"),
     "margin": ("peel16/raw4 known2/raw4 walsh2/raw4 walsh2/known2 peel16/known2"),
     "grid": ("peel0/prefix0 peel16/prefix16 peel16/peel0 prefix0/long peel16/live peel16/raw4 "
              "known2/raw4 peel16/known2 walsh2/known2 walsh2/raw4 peel16/rot8 peel16/fast4 peel16/direct-or-csr"),
@@ -245,6 +343,7 @@ FOCUS = {
              "arm-paint12/arm-paint16 arm-pick16/arm-pick24"),
 }
 FOCUS["hold"] = FOCUS["book"]
+FOCUS["reflectbatch"] = FOCUS["reflected"]
 for _family in LANE_TRIALS:
     FOCUS[_family] = FOCUS["lanes"]
 
@@ -265,11 +364,11 @@ def fold(x):
 
 
 def setup_copies(family, m):
-    if family != "lanebatch":
+    if family not in ("lanebatch","reflectbatch","trifold","shift48"):
         return 1
-    require(65 <= m <= 4096, "batched rows")
+    require((65 if family=="lanebatch" else 32) <= m <= 4096, "batched rows")
     reps = 1
-    while reps < 32 and reps*m < 2048:
+    while reps < 64 and reps*m < 2048:
         reps *= 2
     return reps
 
@@ -277,7 +376,7 @@ def setup_copies(family, m):
 def normalize_setup(v, family, m):
     # Raw USB counters span the batch. All estimates and effects
     # downstream use the cost of one preparation, even for m=65.
-    if family == "lanebatch":
+    if family in ("lanebatch","reflectbatch","trifold","shift48"):
         count = setup_copies(family, m)
         v["setup_copies"] = count
         v["setup_us"] /= count

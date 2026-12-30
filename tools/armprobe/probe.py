@@ -46,7 +46,7 @@ def command(*args):
 def compile_guest(out, columns=False, *, index=False, groups=False, compact=False, match=False, quota=False,
                   locality=False, policy=False, order=False, nested=False, ten=False, adjacent=False, circle=False,
                   circle_ten=False, four=False, bands=False, fragments=False, controls=False, intervals=False,
-                  experiment=None):
+                  experiment=None, factor=False, layer=False, merge=False, tape=False, budget=False):
     version = command("go", "env", "GOVERSION")
     if version != "go1.27.5":
         raise ValueError(f"this experimental arena requires Go 1.27.5, found {version}")
@@ -90,7 +90,24 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     tagged = experiment == "tags" or paths_case
     duo = experiment == "duo" or tagged
     anchor = experiment == "anchor" or duo
-    grid = experiment == "grid" or anchor
+    ledge = experiment == "ledge"
+    varied = experiment == "varied" or ledge
+    shade = experiment == "shade" or varied
+    gap = experiment == "gap" or shade
+    nine = experiment == "nine" or gap
+    bundle = experiment == "bundle" or nine
+    relay = experiment == "relay" or bundle
+    slots = experiment == "slots" or relay
+    regscan = experiment == "regscan" or slots
+    shorten = experiment == "shorten" or regscan
+    affine = experiment == "affine" or shorten
+    jump = experiment == "jump" or affine
+    splitvote = experiment == "splitvote" or jump
+    pairvote = experiment == "pairvote" or splitvote
+    panel32 = experiment == "panel32" or pairvote
+    mend = experiment == "mend" or panel32
+    found = experiment == "found" or mend
+    grid = experiment == "grid" or found or anchor
     peel = experiment == "peel" or grid
     votes = experiment == "votes" or peel
     suffixes = experiment == "suffixes" or votes
@@ -102,7 +119,9 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     position = experiment == "position"
     compact512 = experiment == "compact512"
     guardcol = experiment == "guardcol"
-    reflected = experiment == "reflected"
+    shift48 = experiment == "shift48"
+    trifold = experiment == "trifold" or shift48
+    reflected = experiment == "reflected" or trifold
     bytepasses = experiment == "bytepasses" or reflected
     lanes = experiment == "lanes" or bytepasses
     seams = experiment == "seams" or lanes
@@ -186,6 +205,24 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
     match = match or quota
     compact = compact or match
     tags = "armprobe,columns,indexprobe" if index or groups or compact else "armprobe,columns" if columns else "armprobe"
+    if budget and not tape:
+        raise ValueError("budget probe requires the tape guest")
+    if tape and not merge:
+        raise ValueError("tape probe requires the merge guest")
+    if layer and merge:
+        raise ValueError("choose only one factor guest")
+    if factor or layer or merge:
+        if tags != "armprobe" or experiment:
+            raise ValueError("factor probe requires the default guest")
+        tags += ",factorprobe"
+        if layer:
+            tags += ",layerprobe"
+        if merge:
+            tags += ",mergeprobe"
+        if tape:
+            tags += ",tapeprobe"
+            if budget:
+                tags += ",budgetprobe"
     if groups or compact:
         tags += ",groupprobe"
     if compact:
@@ -250,7 +287,7 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",hopprobe"
     if rotor:
         tags += ",rotorprobe"
-    if octets:
+    if octets or panel32:
         tags += ",octetprobe"
     if alternating:
         tags += ",alternatingprobe"
@@ -300,6 +337,10 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
             tags += ",bytepassesprobe"
         if reflected:
             tags += ",signmirrorprobe"
+        if trifold:
+            tags += ",trifoldprobe"
+        if shift48:
+            tags += ",shift48probe"
     if narrow:
         tags += ",narrowprobe,bytebookprobe,escapeprobe,fiveprobe"
     if gray:
@@ -342,6 +383,40 @@ def compile_guest(out, columns=False, *, index=False, groups=False, compact=Fals
         tags += ",peelprobe"
     if grid:
         tags += ",gridprobe"
+    if found:
+        tags += ",foundprobe"
+    if mend:
+        tags += ",mendprobe"
+    if panel32:
+        tags += ",panel32probe"
+    if pairvote:
+        tags += ",pairvoteprobe"
+    if splitvote:
+        tags += ",splitvoteprobe"
+    if jump:
+        tags += ",jumpprobe"
+    if affine:
+        tags += ",affineprobe"
+    if shorten:
+        tags += ",shortenprobe"
+    if regscan:
+        tags += ",duoprobe,regscanprobe"
+    if slots:
+        tags += ",slotsprobe"
+    if ledge:
+        tags += ",ledgeprobe"
+    if varied:
+        tags += ",variedprobe"
+    if shade:
+        tags += ",shadeprobe"
+    if gap:
+        tags += ",gapprobe"
+    if nine:
+        tags += ",nineprobe"
+    if bundle:
+        tags += ",bundleprobe"
+    if relay:
+        tags += ",relayprobe,anchorprobe,tagsprobe,pathsprobe,frequentprobe,a32probe"
     if anchor:
         tags += ",anchorprobe"
     if duo:
@@ -499,7 +574,7 @@ def build(columns=False, *, index=False, groups=False, compact=False, match=Fals
     if "," in str(out):
         raise ValueError("QEMU options require a working path without commas")
     print(f"armprobe files in {out}", file=sys.stderr)
-    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "boundary", "mirror", "shelf", "overlay", "pascal", "translate", "priced", "fence", "partial", "routes", "paint", "layout", "fast", "strips", "twins", "trios", "census", "hop", "rotor", "octets", "alternating", "opening", "turns", "braid", "arbor", "overlap", "shifts", "circuit", "bias", "tiles", "quads", "sprout", "ribbon", "thread", "unfold", "pairs512", "reclaim", "emit", "transfer", "trit", "splice", "book", "gray", "narrow", "bipolar", "onecol", "guardcol", "signbands", "passes", "seams", "lanes", "bytepasses", "reflected", "compact512", "position", "gate", "hinge", "bases", "corpus128", "widekeys", "pairtrap", "suffixes", "votes", "peel", "grid", "anchor", "duo", "tags", "paths", "hot", "a32", "frontier", "parents", "warm", "buckets", "rows23", "radii", "streams23", "switch23", "switch23into", "stage23"))
+    compile_plugin(out, work_writes=experiment in ("inside", "biaxis", "streams", "colex", "boundary", "mirror", "shelf", "overlay", "pascal", "translate", "priced", "fence", "partial", "routes", "paint", "layout", "fast", "strips", "twins", "trios", "census", "hop", "rotor", "octets", "alternating", "opening", "turns", "braid", "arbor", "overlap", "shifts", "circuit", "bias", "tiles", "quads", "sprout", "ribbon", "thread", "unfold", "pairs512", "reclaim", "emit", "transfer", "trit", "splice", "book", "gray", "narrow", "bipolar", "onecol", "guardcol", "signbands", "passes", "seams", "lanes", "bytepasses", "reflected", "trifold", "shift48", "compact512", "position", "gate", "hinge", "bases", "corpus128", "widekeys", "pairtrap", "suffixes", "votes", "peel", "grid", "found", "mend", "panel32", "pairvote", "splitvote", "jump", "affine", "shorten", "regscan", "slots", "relay", "bundle", "nine", "gap", "shade", "varied", "ledge", "anchor", "duo", "tags", "paths", "hot", "a32", "frontier", "parents", "warm", "buckets", "rows23", "radii", "streams23", "switch23", "switch23into", "stage23"))
     return out, compile_guest(out, columns, index=index, groups=groups, compact=compact, match=match,
                               quota=quota, locality=locality, policy=policy, order=order, nested=nested, ten=ten,
                               adjacent=adjacent, circle=circle, circle_ten=circle_ten, four=four, bands=bands,

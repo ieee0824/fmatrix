@@ -55,8 +55,19 @@ def bands(family, case, m):
         panel = onecol_groups(family).get(case)
         require(panel is not None and (not m or m==panel[1]),"single-column panel")
         return panel[0]
-    if family in ("signbands","passes","seams","lanes",*LANE_TRIALS):
-        from row_signbands_plan import KINDS, SIZES
+    if family in ("signbands","passes","seams","lanes","bytepasses","reflected","reflectbatch","trifold","shift48",*LANE_TRIALS):
+        if family in ("reflected","reflectbatch"):
+            from row_reflected_arm import KINDS, SIZES
+        elif family=="shift48":
+            from row_signbands_plan import KINDS
+            from row_shift48_arm import SIZES
+        elif family=="trifold":
+            from row_signbands_plan import KINDS
+            from row_trifold_arm import SIZES
+        elif family=="bytepasses":
+            from row_bytepasses_arm import KINDS, SIZES
+        else:
+            from row_signbands_plan import KINDS, SIZES
         parts=case.split("-")
         require(len(parts)==3 and parts[0]=="signbands" and parts[1] in KINDS and
                 any(str(n)==parts[2] and (not m or m==n) for n in SIZES),"sign band")
@@ -195,7 +206,106 @@ def bands(family, case, m):
         tag = case.split("-")[1] if case.startswith("margin-") else None
         require(tag in ("q28","q38","q136","parity"),"unknown grid support")
         return tag
-    if family=="grid":
+    if family=="ledge":
+        prefix,kind,value = case.split("-")
+        require(prefix=="ledge","unknown width case")
+        if kind in ("mnist","fashion","kmnist"):
+            require(value in tuple(map(str,range(48,129,8))) and (not m or int(m)==10000),"unknown image width")
+        else:
+            require(kind in ("clash","inverse","uniform") and value in tuple(map(str,range(4,10)))
+                    and (not m or int(m)==4096),"unknown dictionary count")
+        return kind
+    if family=="varied":
+        labels = {"tic":958,"mushroom":8124,"nursery":12960,"connect":4096,
+                  "car":1728,"balance":625,"chess":3196}
+        prefix,kind,tile = case.split("-")
+        if (prefix,kind)==("corpus","uci"):
+            require(tile in labels and (not m or int(m)==labels[tile]),"unknown UCI panel")
+        else:
+            require((prefix,kind) in (("corpus","mnist"),("varied","fashion"),("varied","kmnist")) and
+                    tile in tuple(map(str,range(7))) and (not m or int(m)==10000),"unknown full image panel")
+        return kind
+    if family=="shade":
+        if not case.startswith("shade-"):
+            return bands("gap",case,m)
+        valid = {"fashion": ("0-10000","1-2048","3-1024","5-2048"),
+                 "kmnist": ("0-4096","3-1024","4-1024","5-2048")}
+        prefix,kind,tile,size = case.split("-")
+        require(prefix=="shade" and tile+"-"+size in valid.get(kind,()) and
+                (not m or str(m)==size),"unknown held image shape")
+        return kind
+    if family=="gap":
+        if not case.startswith("gap-"):
+            return bands("nine",case,m)
+        prefix,kind,size = case.split("-")
+        require(prefix=="gap" and kind in ("clash","inverse","uniform","spread") and
+                size in ("1021","4096","12289") and (not m or str(m)==size),"unknown scratch placement fixture")
+        return kind
+    if family=="nine":
+        if case in ("corpus-mnist-2","corpus-mnist-3","corpus-mnist-4"):
+            require(not m or int(m)==10000,"MNIST panel size")
+            return "public"
+        prefix,kind,size = case.split("-")
+        sizes = ("1021","4096","12931")
+        if kind in ("fixed","full"):
+            sizes += ("257","258","259","260")
+        require(prefix=="nine" and kind in ("fixed","full","added","mixed") and size in sizes and
+                (not m or str(m)==size),"unknown nine-table fixture")
+        return kind
+    if family=="bundle":
+        if case.startswith("corpus-") or case.startswith("relay-sparse-"):
+            return bands("relay",case,m)
+        prefix,kind,size = case.split("-")
+        require(prefix=="bundle" and kind in ("edge","release","many","mixed","full") and
+                size in ("513","1023","4099") and (not m or str(m)==size),"unknown bundle fixture")
+        return kind
+    if family=="relay":
+        if case.startswith("corpus-"):
+            return "public"
+        prefix,kind,size = case.split("-")
+        require(prefix=="relay" and kind in ("single","joint","sparse","crowded","none") and
+                size in ("512","1021","4096") and (not m or str(m)==size),"unknown relay fixture")
+        return kind
+    if family=="slots":
+        if case.startswith("slots-"):
+            _,g,size = case.split("-")
+            require(g in ("03","05","06","07","08","09","10") and size in ("257","4096") and
+                    (not m or str(m)==size),"unknown timing fixture")
+            return "short" if size=="257" else "long"
+        return bands("regscan",case,m)
+    if family=="regscan":
+        if case.startswith("regscan-"):
+            require(case in (f"regscan-{i:02}" for i in range(1,17)),"unknown width")
+            return "width"
+        for prefix,label in (("corpus-","public"),("trap-","trap"),("suffixes-","suffix")):
+            if case.startswith(prefix):
+                return label
+        raise ValueError("unknown regscan case")
+    if family=="shorten":
+        return bands("jump",case,m)
+    if family=="affine":
+        shape = case.split("-")[1] if case.startswith("affine-") else None
+        require(shape in ("linear","one","scattered","opposite","aligned","constant","missing","limit","burst","overlap","low","high","heavy") and (not m or case==f"affine-{shape}-{m}"),"unknown affine trial")
+        return shape
+    if family=="jump":
+        for prefix,label in (("corpus-","public"),("trap-","trap"),("suffixes-","suffix")):
+            if case.startswith(prefix):
+                return label
+        shape = bands("splitvote",case,m)
+        return "independent" if shape in ("clean","all4","burst","heavy") else "dependent"
+    if family=="splitvote":
+        shape = case.split("-")[1] if case.startswith("splitvote-") else None
+        require(shape in ("clean","all4","repeat","scramble","missing","plus","minus","mixed","uneven","burst","heavy"),"unknown split trial")
+        return shape
+    if family=="pairvote":
+        shape = case.split("-")[1] if case.startswith("pairvote-") else None
+        require(shape in ("clean","two","early","three","pilot","all2","all4","burst","heavy"),"unknown pair trial")
+        return shape
+    if family in ("mend","panel32"):
+        shape = case.split("-")[1] if case.startswith("mend-") else None
+        require(shape in ("clean","add","remove","both","two","three","early"),"unknown correction")
+        return shape
+    if family in ("grid","found"):
         shape = case.split("-")[1] if case.startswith("grid-") else None
         require(shape in ("general","parity"),"unknown construction")
         return shape
@@ -439,7 +549,7 @@ def setup_bands(rows,count,family="stage23"):
             buckets = ("flat","ramp","four","five")
         elif family=="transfer":
             buckets = ("multiple","spoken","letters","width","mixed")
-        elif family in ("signbands","passes","seams","lanes",*LANE_TRIALS):
+        elif family in ("signbands","passes","seams","lanes","bytepasses","reflected","reflectbatch","trifold","shift48",*LANE_TRIALS):
             buckets = ("independent","eight","changes")
         elif family=="bipolar":
             buckets = ("sign","independent","eight","changes")
@@ -474,7 +584,37 @@ def setup_bands(rows,count,family="stage23"):
             buckets = ("public","prior","grid","triples","mixed","tight","near","outside")
         if family=="margin":
             buckets = ("q28","q38","q136","parity")
-        if family=="grid":
+        if family=="ledge":
+            buckets = ("mnist","fashion","kmnist","clash","inverse","uniform")
+        if family=="varied":
+            buckets = ("uci","mnist","fashion","kmnist")
+        if family=="shade":
+            buckets = ("public","fixed","full","added","mixed","clash","inverse","uniform","spread","fashion","kmnist")
+        if family=="gap":
+            buckets = ("public","fixed","full","added","mixed","clash","inverse","uniform","spread")
+        if family=="nine":
+            buckets = ("public","fixed","full","added","mixed")
+        if family=="bundle":
+            buckets = ("public","sparse","edge","release","many","mixed","full")
+        if family=="relay":
+            buckets = ("public","single","joint","sparse","crowded","none")
+        if family=="slots":
+            buckets = ("public","trap","suffix","width","short","long")
+        if family=="regscan":
+            buckets = ("public","trap","suffix","width")
+        if family=="shorten":
+            buckets = ("public","trap","suffix","independent","dependent")
+        if family=="affine":
+            buckets = ("linear","one","scattered","opposite","aligned","constant","missing","limit","burst","overlap","low","high","heavy")
+        if family=="jump":
+            buckets = ("public","trap","suffix","independent","dependent")
+        if family=="splitvote":
+            buckets = ("clean","all4","repeat","scramble","missing","plus","minus","mixed","uneven","burst","heavy")
+        if family=="pairvote":
+            buckets = ("clean","two","early","three","pilot","all2","all4","burst","heavy")
+        if family in ("mend","panel32"):
+            buckets = ("clean","add","remove","both","two","three","early")
+        if family in ("grid","found"):
             buckets = ("general","parity")
         if family=="votes":
             buckets = ("public","trap","reverse","local","plane","after","before")
@@ -521,6 +661,18 @@ def main(family, check):
     if family=="onecol":
         from reuse import ONECOL_TOTALS, report
         result.update(report(cases,runs,ONECOL_TOTALS,bands))
+    if family in ("reflected","reflectbatch"):
+        from reuse import REFLECTED_TOTALS, report
+        result.update(report(cases,runs,REFLECTED_TOTALS,bands))
+    if family=="shift48":
+        from reuse import SHIFT48_TOTALS, report
+        result.update(report(cases,runs,SHIFT48_TOTALS,bands))
+    if family=="trifold":
+        from reuse import TRIFOLD_TOTALS, report
+        result.update(report(cases,runs,TRIFOLD_TOTALS,bands))
+    if family=="bytepasses":
+        from reuse import BYTE_TOTALS, report
+        result.update(report(cases,runs,BYTE_TOTALS,bands))
     if family in ("lanes","lanebatch"):
         from reuse import LANES_TOTALS, report
         result.update(report(cases,runs,LANES_TOTALS,bands))
@@ -605,6 +757,11 @@ def main(family, check):
     if family=="octets":
         from reuse import OCTET_TOTALS, report
         result.update(report(cases,runs,OCTET_TOTALS,bands,free=OCTET_TOTALS[:2]))
+    if family in ("peel","grid","margin","anchor","duo","tags","paths","hot","a32","found","mend","panel32","pairvote","splitvote","jump","affine","shorten","regscan","slots","relay","bundle","nine","gap","shade","varied","ledge"):
+        # Secondary calculation, selected after the first peel trial.
+        # Charge preparation once on each side for every fixed pair.
+        from reuse import report
+        result.update(report(cases,runs,tuple(FOCUS[family].split()),bands))
     for name,rows in result.items():
         output(folder/(name+".csv"),rows,check)
         print(family,name,len(rows))
@@ -612,7 +769,7 @@ def main(family, check):
 
 if __name__=="__main__":
     ap = ArgumentParser(description=__doc__)
-    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes",*LANE_TRIALS))
+    ap.add_argument("family",choices=("routes","fast","layout","biaxis","boundary","strips","rows23","radii","streams23","pascal","twins","trios","switch23","stage23","census","hop","rotor","hinge","corpus128","pairtrap","bases","suffixes","votes","peel","grid","margin","anchor","duo","tags","paths","hot","a32","found","mend","panel32","pairvote","splitvote","jump","affine","shorten","regscan","slots","relay","bundle","nine","gap","shade","varied","ledge","octets","alternating","opening","turns","braid","arbor","overlap","shifts","bias","tiles","quads","sprout","ribbon","thread","pairs512","gate","position","compact512","reclaim","unfold","emit","transfer","trit","splice","book","hold","gray","narrow","bipolar","onecol","guardcol","signbands","circuit","passes","seams","lanes","bytepasses","reflected","reflectbatch","trifold","shift48",*LANE_TRIALS))
     ap.add_argument("--check",action="store_true")
     args = ap.parse_args()
     main(args.family,args.check)

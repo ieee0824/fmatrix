@@ -1,5 +1,5 @@
 """Count mirrored sign tables and direct controls before measuring the board."""
-from argparse import ArgumentParser
+import row_sign_arm_common as shared
 
 import row_bytepasses_arm as plain
 import sign_mirror
@@ -7,7 +7,7 @@ import sign_bytepasses
 import sign_passes
 import sign_seams
 import trit_signs
-from row_signbands_plan import FIXTURES, KINDS, digest, output, panel, read, require, wire
+from row_signbands_plan import KINDS, digest, output, read, require
 from row_states_arm import measure
 from row_trit_arm import shape
 
@@ -38,52 +38,8 @@ def encodings(c):
 
 
 def jobs_for(smoke=False,offline=False,saved=False,frames=False):
-    cached = offline or saved
-    prior = iter(read(ROOT/"plans.csv")) if cached else None
-    inputs = iter(read(ROOT/"cases.csv")) if cached else None
-    jobs = {}
-    sizes = [(m,kind) for m in SIZES for kind in KINDS]
-    if frames:
-        FIXTURES.mkdir(parents=True,exist_ok=True)
-    for m,kind in sizes:
-        key = f"signbands-{kind}-{m}"
-        if cached:
-            row = next(inputs)
-            payloads = [None]*len(NAMES)
-        else:
-            c = panel(kind,m)
-            data,row = wire(c)
-            payloads = encodings(c)
-            if frames and not (FIXTURES/(key+".pmm1")).exists():
-                with (FIXTURES/(key+".pmm1")).open("xb") as f:
-                    f.write(data)
-        require(row["case"]==key and row["band"]==kind and int(row["m"])==m
-                and int(row["k"])==128 and int(row["nnz"])==128*m and int(row["degree"])==0
-                and int(row["frame_B"])==576+128*m+((16*m+31)&~31), "input shape")
-        if not offline:
-            buf = (FIXTURES/(key+".pmm1")).read_bytes()
-            end = 576+128*m
-            require(digest(buf)==row["frame"] and digest(buf[64:end])==row["inputs"] and
-                    digest(buf[end:end+16*m])==row["answer"], "frame digest "+key)
-        plans = {}
-        for name, encoded in zip(NAMES,payloads,strict=True):
-            prev = next(prior) if cached else None
-            if cached:
-                sha = prev["left_sha"]
-                require(len(bytes.fromhex(sha)) == 32, "digest")
-            else:
-                require(len(encoded)==16*m, "one bit per sign")
-                sha = digest(encoded)
-            p = dict(case=key, **metadata(name,m), left_sha=sha)
-            plans[name] = {k:str(v) for k,v in p.items()}
-            require(not cached or prev==plans[name], "plan "+key+" "+name)
-        for names in (("mirror16","copy16"),("full16","pair16","fit16")):
-            require(len({plans[n]["left_sha"] for n in names})==1, "different left data")
-        if not smoke or key.removeprefix("signbands-") in SMOKE:
-            jobs[key] = plans, {k:str(v) for k,v in row.items()}
-    require(not cached or (next(inputs,None) is None and next(prior,None) is None), "extra plan")
-    require(len(jobs)==(len(SMOKE) if smoke else 63),"roster")
-    return jobs
+    equal = (("mirror16","copy16"),("full16","pair16","fit16"))
+    return shared.cases(ROOT,NAMES,SIZES,SMOKE,metadata,encodings,equal,smoke,offline,saved,frames)
 
 
 def verify(jobs,counts):
@@ -118,28 +74,4 @@ def verify(jobs,counts):
 
 
 if __name__ == "__main__":
-    parser = ArgumentParser(description=__doc__)
-    for opt in ("--check","--offline","--smoke","--saved","--plan","--frames"):
-        parser.add_argument(opt,action="store_true")
-    args = parser.parse_args()
-    require(not args.offline or args.check, "--offline needs --check")
-    require(not args.smoke or not (args.check or args.plan or args.saved), "smoke runs the guest")
-    require(not args.saved or not (args.offline or args.plan), "--saved uses local fixtures")
-    require(not args.frames or not (args.offline or args.saved), "--frames rebuilds inputs")
-    jobs = jobs_for(args.smoke,args.offline,args.saved,args.frames)
-    if not args.smoke:
-        output(ROOT/"cases.csv",[r for _,r in jobs.values()],args.check)
-        output(ROOT/"plans.csv",[p for plans,_ in jobs.values() for p in plans.values()],args.check)
-    dest = ROOT/"arm/counts.csv"
-    if args.plan:
-        raise SystemExit
-    if args.offline:
-        rows = read(dest)
-        counts = {(r["case"],r["phase"],r["method"]):r for r in rows}
-        require(len(counts)==len(rows),"duplicate trace")
-    else:
-        counts,_,_ = measure(jobs,methods=NAMES,replay=False,experiment="reflected",
-                             roster=NAMES,layout=shape)
-    print("verified",verify(jobs,counts),"products per direction")
-    if not args.smoke:
-        output(dest,counts.values(),args.check)
+    shared.run(ROOT,NAMES,__doc__,jobs_for,verify)

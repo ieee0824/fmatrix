@@ -27,6 +27,24 @@ func cases(set string) []shape {
 		}
 	}
 	switch set {
+	case "patch":
+		for _, d := range rescueShapes {
+			for _, b := range patchBands {
+				add(b, d[0], d[1], 1, 2)
+			}
+		}
+	case "classify":
+		for _, d := range routingShapes {
+			for _, b := range routingBands {
+				add(b, d[0], d[1], 1)
+			}
+		}
+	case "routing":
+		for _, d := range routingShapes {
+			for _, b := range routingBands {
+				add(b, d[0], d[1], 1, 2)
+			}
+		}
 	case "rescue":
 		for _, d := range rescueShapes {
 			for _, b := range rescueBands {
@@ -333,6 +351,12 @@ func makeInput(s shape, seed uint64) *input {
 	g := rand.New(rand.NewPCG(seed, uint64(s.m)<<32|uint64(s.k)))
 	for i := range x.a {
 		x.a[i] = int8(g.Uint32N(3)) - 1
+	}
+	if patchBand(s.band) {
+		fillPatch(x, seed)
+	}
+	if routingBand(s.band) {
+		fillRouting(x, seed)
 	}
 	if rescueBand(s.band) {
 		fillRescue(x, seed)

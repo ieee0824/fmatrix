@@ -1,0 +1,10 @@
+{
+  "sha256": "22b32eaf4c867f7f1c3c3cd6480f7394914aba6c53335ca90f90b113e674cd2f",
+  "roster": "7bc024b7cdb5f92eb98caff68ef3dd02dd7f75e822846252d8eb3d7219b4729d",
+  "family": "affine",
+  "checked": 672,
+  "series": 2,
+  "rows": 10752,
+  "began": "2026-12-29T09:28:06+00:00",
+  "ended": "2026-12-29T09:50:12+00:00"
+}

@@ -14,6 +14,8 @@ from single import collect, probes
 ROOT = Path(__file__).resolve().parents[1] / "results/row-order/ternary"
 # Name maps to (number of shapes, seed, [(phase, series count, pairs)]).
 SCHEDULES = {
+    "patch": (216, 2026122954, [("mul",3,10),("pack",2,8)]),
+    "routing": (264, 2026122948, [("mul",3,10),("pack",2,8)]),
     "rescue": (162, 2026122946, [("mul",3,12),("pack",2,8)]),
     "linear": (124, 2026122923, [("mul",3,10),("pack",2,8)]),
     "pilot": (66, 2026122807, [("mul", 2, 4), ("pack", 1, 3)]),
@@ -190,7 +192,113 @@ def rescue_profile(path=ROOT/"rescue"/"profile.csv"):
     return out
 
 
+ROUTING_SHAPES = ((80,128),(240,128),(80,512),(90,512),(100,512),(110,512),(720,512),
+                  (80,2048),(240,2048),(1920,2048),(80,8192),(80,65408))
+ROUTING_BANDS = ("rspread","rcluster","rshuffle","rhard","rquarter","rnearly",
+                 "ronly","rnone","riid05","riid10","riid20")
+
+
+PATCH_BANDS = ("p05","p10","p12","p14","p16","p18","p20","p25","p30","ptwo","pfour","pmix")
+
+
+def patch_profile(path=ROOT/"patch"/"profile.csv"):
+    with path.open() as f:
+        rows = list(csv.DictReader(f))
+    book = {}
+    cases = [(m,k,b,n) for m,k in RESCUE_SHAPES for b in PATCH_BANDS for n in (1,2)]
+    require(len(rows)==len(cases)==SCHEDULES["patch"][0],"patch dimensions")
+    for i,(r,(m,k,b,n)) in enumerate(zip(rows,cases,strict=True)):
+        tag = f"{b}-{m}x{k}x{n}"
+        require(r["case"]==tag and r["band"]==b and len(bytes.fromhex(r["sha256"]))==32 and
+                [int(r[h]) for h in ("m","k","n","seed")]==[m,k,n,SCHEDULES["patch"][1]],
+                "patch order, digest or dimensions")
+        g,e,z,x,c,y,u,p = (int(r[h]) for h in
+            ("groups","eligible","nnz","exceptions","common","rare","events","payload_B"))
+        require(g==m//10 and 0<=e<=g and p==2*g*k and g-e<=x<=2*k*(g-e)
+                and y>=0 and c>=0 and x==c+y and 3*c+4*y<=z<=m*k,"patch counts")
+        fallback = 4*x>p//16
+        require(r["fallback"]==str(fallback).lower() and u==(0 if fallback else x) and
+            [int(r[h]) for h in ("repair_B","linear_B","csr_B")]==
+            [p+4*u,p+((g+7)//8 if 0<e<g else 0),2*z+4*(2*m+1)],"patch bytes")
+        if b in ("ptwo","pfour","pmix"):
+            require(x==p//128 and z==4*x and e==0 and not fallback,"planted positions")
+            if b!="pmix":
+                require(y==(x if b=="pfour" else 0),"planted coefficient support")
+        elif b!="p05":
+            require(int(rows[i-2]["nnz"])<=z,"nonzero count decreased")
+        if n==2:
+            require(all(rows[i-1][h]==r[h] for h in r if h not in ("case","n","sha256")),
+                    "left changed across right widths")
+        book[tag]=i,r
+    return book
+
+
+def routing_profile(path=ROOT/"routing"/"profile.csv"):
+    from itertools import groupby
+    with path.open() as f:
+        rows = list(csv.DictReader(f))
+    expected = [(m,k,b,n) for m,k in ROUTING_SHAPES for b in ROUTING_BANDS for n in (1,2)]
+    require(len(rows)==len(expected)==SCHEDULES["routing"][0],"routing profile size")
+    out = {}
+    def reads(x):
+        return x//4+x%4
+    for i,(r,(m,k,b,n)) in enumerate(zip(rows,expected)):
+        case = f"{b}-{m}x{k}x{n}"
+        require(r["case"]==case and r["band"]==b and len(bytes.fromhex(r["sha256"]))==32 and
+                [int(r[h]) for h in ("m","k","n","seed")]==[m,k,n,SCHEDULES["routing"][1]],
+                "routing order, digest or dimensions")
+        g,e,used,body,nnz,ex,ok,changed,scalar,vec = (int(r[h]) for h in (
+            "groups","eligible","used","payload_B","nnz","exceptions","oriented","changed","scanned","vector_B"))
+        flags = r["status"]
+        require(g==m//10 and body==2*k*g and len(flags)==g and set(flags)<={"0","1"} and
+                e==flags.count("1"),"routing labels")
+        runs = [len(list(v)) for _,v in groupby(flags)]
+        require(int(r["runs"])==len(runs) and int(r["original_reads"])==sum(map(reads,runs)),
+                "ordered sweeps")
+        # Enumerate every feasible cut independently of the implementation.
+        best = max(s for s in range(e+1) if reads(s)+reads(g-s)==reads(g))
+        require(used==best and int(r["indexedall_reads"])==reads(e)+reads(g-e) and
+                int(r["indexed_reads"])==int(r["lookup_reads"])==reads(g),"indexed sweeps")
+        require(e*2*k+g-e<=scalar<=vec<=body and vec%64==0 and vec-scalar<=63*(g-e),
+                "scan lengths")
+        require(e<=ok<=g and ok-e<=changed<=2*(ok-e) and g-e<=ex<=2*k*(g-e)
+                and 3*ex<=nnz<=m*k, "routing alternatives")
+        def mask(x):
+            return (g+7)//8 if 0<x<g else 0
+        def table(x):
+            return 2*(1+g) if 0<x<g else 0
+        require([int(r[h+"_B"]) for h in ("linear","indexedall","indexed","repair","orient","csr")] ==
+                [body+mask(e),body+table(e),body+table(used),body+(4*ex if 4*ex<=body//16 else 0),
+                 body+mask(ok)+(2*g if changed else 0),2*nnz+4*(2*m+1)],"routing bytes")
+        if b in ("rspread","rcluster","rshuffle","rquarter","rnearly","ronly"):
+            require(ex==g-e and scalar==body, "planted last miss")
+            if b=="rshuffle":
+                require(e==(g+1)//2,"shuffled count")
+            else:
+                target = {"rspread":("10"*g)[:g],"rcluster":"1"*((g+1)//2)+"0"*(g//2),
+                          "rquarter":("1000"*g)[:g],"rnearly":"1"*(g//2)+"0"+"1"*(g-1-g//2),
+                          "ronly":"1"*g}
+                require(flags==target[b],"planted routing order")
+        if b=="rhard":
+            require(flags==("10"*g)[:g],"dense failures")
+        if n==2:
+            require(all(rows[i-1][h]==r[h] for h in r if h not in ("case","n","sha256")),
+                    "routing left changed with width")
+        out[case] = i,r
+    return out
+
+
 def shape_methods(suite, m, k, n):
+    if suite == "patch":
+        require((m,k) in RESCUE_SHAPES and n in (1,2), "patch shape")
+        return {"auto","alias","look30","look40","repair","fastrepair","delayed","pairfix",
+                "copypairfix","scan64","b16","b48","nine18","nine36","row8","dense","signedcsr",
+                "tile8" if n==2 else "pinned" if k==128 else "vec8"}
+    if suite == "routing":
+        require((m,k) in ROUTING_SHAPES and n in (1,2), "routing shape")
+        return {"auto","alias","look30","look40","linear","scan64","indexedall","indexed",
+                "copyindex","indexlookup","repair","orient","signedcsr","b16","b48","nine18",
+                "nine36","row8","dense","tile8" if n==2 else "pinned" if k==128 else "vec8"}
     if suite == "rescue":
         require((m,k) in RESCUE_SHAPES and n in (1,2), "rescue shape")
         return {"auto","alias","look30","look40","linear","repair","orient","copyorient",
@@ -357,7 +465,7 @@ def shape_methods(suite, m, k, n):
 
 def audit(rows, suite, phase, series, pairs):
     count, seed, _ = SCHEDULES[suite]
-    profile = linear_profile() if suite == "linear" else rescue_profile() if suite == "rescue" else None
+    profile = linear_profile() if suite == "linear" else rescue_profile() if suite == "rescue" else routing_profile() if suite == "routing" else patch_profile() if suite == "patch" else None
     groups = collect(rows)
     require(len(groups) == count and len({k[0] for k in groups}) == count, "case count")
     controls = sorted(x for r in rows for x in probes(r))
@@ -382,8 +490,32 @@ def audit(rows, suite, phase, series, pairs):
         require(case == f"{base['band']}-{m}x{k}x{n}", "shape")
         require(set(first) == shape_methods(suite, m, k, n), "method set " + case)
         require(len(group) == 2 * pairs, "pair count")
-        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide", "nine", "nine4", "cover", "cover4", "edgerule", "edgerule4", "fringe", "fringe4", "together", "together4", "linear", "rescue"):
-            if suite == "rescue":
+        if suite in ("duets", "spans", "edge3", "carry", "carrylong", "wing", "wingtail", "strips", "stripedge", "sum2", "radix", "radwide", "nine", "nine4", "cover", "cover4", "edgerule", "edgerule4", "fringe", "fringe4", "together", "together4", "linear", "rescue", "routing", "patch"):
+            if suite=="routing":
+                require(case in profile,"unexpected routing case")
+                ix,row = profile[case]
+                require(base["sha256"]==row["sha256"],"routing input mismatch")
+                require(all(int(q["order_seed"])==971*series+ix for part in group.values()
+                            for q in part.values()),"routing schedule")
+                for name,field in (("linear","linear_B"),("scan64","linear_B"),
+                                   ("indexedall","indexedall_B"),("indexed","indexed_B"),
+                                   ("copyindex","indexed_B"),("indexlookup","indexed_B"),
+                                   ("look40","payload_B"),("look30","payload_B"),
+                                   ("repair","repair_B"),("orient","orient_B"),("signedcsr","csr_B")):
+                    require(first[name]["left_B"]==row[field] and int(first[name]["work_B"])==0,
+                            "routing bytes "+name)
+            elif suite == "patch":
+                require(case in profile,"unexpected patch case")
+                ix,row = profile[case]
+                require(base["sha256"]==row["sha256"],"patch input mismatch")
+                require(all(int(q["order_seed"])==971*series+ix for part in group.values()
+                            for q in part.values()), "patch schedule")
+                sizes = {**dict.fromkeys(("repair","fastrepair","delayed","pairfix","copypairfix"),"repair_B"),
+                         "scan64":"linear_B","signedcsr":"csr_B","look40":"payload_B"}
+                for name, field in sizes.items():
+                    require(first[name]["left_B"]==row[field] and int(first[name]["work_B"])==0,
+                            "patch bytes "+name)
+            elif suite == "rescue":
                 require(case in profile,"unexpected rescue case")
                 ix,row = profile[case]
                 require(base["sha256"]==row["sha256"],"rescue input mismatch")

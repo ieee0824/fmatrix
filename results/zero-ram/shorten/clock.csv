@@ -1,0 +1,3 @@
+series,n,midr,cache,low_MHz,median_MHz,high_MHz,short,overflow,drift,bad,setup_overflow,setup_short,setup_drift,setup_bad,control_n,control_p95,repeat
+1,16896,0x410fb767,0x1d152152,699.950950,700.003869,700.064614,0,0,0,0,0,0,0,0,0,,0
+2,16896,0x410fb767,0x1d152152,699.951921,700.003794,700.064132,0,0,0,0,0,0,0,0,0,,0

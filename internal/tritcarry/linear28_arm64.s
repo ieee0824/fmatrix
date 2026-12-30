@@ -38,3 +38,16 @@
 #define STREAM_ONE ·linear28One
 #define STREAM_TWO ·linear28Two
 #include "stream_five_body.h"
+
+#define ROUTE_ONE ·routeLinearOne
+#define ROUTE_TWO ·routeLinearTwo
+#define ROUTE_START START
+#define ROUTE_RIGHT1 RIGHT1
+#define ROUTE_RIGHT2 RIGHT2
+#define ROUTE_ALL(op) ALL(op)
+#define ROUTE_BLOCK(op,d,ptr) BLOCK(op,d,ptr)
+#define ROUTE_COEFF THREE
+#define ROUTE_STEP $32
+#define ROUTE_LOW(d,v) OUTLO(d,v)
+#define ROUTE_HIGH(d,v) OUTHI(d,v)
+#include "route28_body.h"

@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
 from analyze import FOCUS
-from build_probe import INTEGRATED, LANE_TRIALS, LANE_USES, require
+from build_probe import INTEGRATED, LANE_USES, SIGN_SOURCES, require
 from row_compact import read
 from schedule import BASE
 
@@ -55,7 +55,7 @@ def render():
     pending = [f for f in pins if f not in completed]
     links = []
     for f in pending:
-        folder = "lanes" if f in LANE_TRIALS else f
+        folder = SIGN_SOURCES.get(f,f)
         require((BASE.parent/"row-order"/folder/"arm/counts.csv").is_file(),"unverified suite "+f)
         links.append(f'[{f}](../row-order/{folder}/)')
     images = len({r["suite"] for r in pins.values()})
