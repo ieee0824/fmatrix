@@ -1,4 +1,4 @@
-package simulcheck
+package main
 
 import (
 	"math"

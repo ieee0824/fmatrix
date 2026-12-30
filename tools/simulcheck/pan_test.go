@@ -1,5 +1,5 @@
 // Arithmetic checks for independent products. No timing or kernel dispatch.
-package simulcheck
+package main
 
 import (
 	"math/rand/v2"
