@@ -194,27 +194,45 @@ func CompileMergeSparse(terms []MergeTerm, m, n int, opt MergeOptions) (*MergeTr
 			return nil, ErrMergeLimit
 		}
 	}
+	entries, err := mergeTerms(terms, m, n, opt.ByRows)
+	if err != nil {
+		return nil, err
+	}
+	return compileEntries(entries, d, r, opt)
+}
+
+func mergeTerms(terms []MergeTerm, m, n int, byRows bool) ([]mergeEntry, error) {
 	entries := make([]mergeEntry, len(terms))
 	for i, v := range terms {
 		if v.Row < 0 || v.Row >= m || v.Col < 0 || v.Col >= n || v.Value == 0 {
 			return nil, ErrShape
 		}
 		e := mergeEntry{v.Col, v.Row, v.Value}
-		if opt.ByRows {
+		if byRows {
 			e.out, e.leaf = e.leaf, e.out
 		}
 		entries[i] = e
 	}
-	return compileEntries(entries, d, r, opt)
+
+	return entries, nil
 }
 
-func compileEntries(entries []mergeEntry, d, r int, opt MergeOptions) (*MergeTree, error) {
+func mergeEntryOrder(entries []mergeEntry) ([]int, error) {
 	key := func(i int) uint64 { e := entries[i]; return uint64(e.out)<<32 | uint64(e.leaf) }
 	order := linearOrder(len(entries), key)
 	for i := 1; i < len(order); i++ {
 		if key(order[i]) == key(order[i-1]) {
 			return nil, ErrShape
 		}
+	}
+
+	return order, nil
+}
+
+func compileEntries(entries []mergeEntry, d, r int, opt MergeOptions) (*MergeTree, error) {
+	order, err := mergeEntryOrder(entries)
+	if err != nil {
+		return nil, err
 	}
 	res := &MergeTree{reverse: opt.ByRows}
 	var rank []int
@@ -243,9 +261,15 @@ func compileEntries(entries []mergeEntry, d, r int, opt MergeOptions) (*MergeTre
 			return nil, err
 		}
 	}
+	return emitMerges(res, d, r, opt.Gates, entries, order, rank, depth)
+}
+
+// Emit the full sparse program, including outputs and coefficient
+// products dropped by a search that only needs to count additions.
+func emitMerges(res *MergeTree, d, r, gates int, entries []mergeEntry, order, rank []int, depth mergeMax) (*MergeTree, error) {
 	forks, heads, roots := sparseForks(r, entries, order, rank, depth)
 	values := make([]wire, len(entries)+len(forks))
-	b := linearBuilder{inputs: d, limit: opt.Gates}
+	b := linearBuilder{inputs: d, limit: gates}
 	b.scaleLeaves(entries, values)
 	if b.full {
 		return nil, ErrMergeLimit
