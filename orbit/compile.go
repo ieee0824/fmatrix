@@ -74,26 +74,11 @@ func Compile(a []int64, m, n int, opt Options) (*Plan, error) {
 // every integer in [0,g) and have length m. With g=0 (no shifts) or
 // g=1 (global shift), pass nil. Plans own all their data.
 func CompileGroups(a []int64, m, n int, labels []int, g int, opt Options) (*Plan, error) {
-	if !valid(m, n) || len(a) != m*n || g < 0 || g > m || g < 2 && len(labels) != 0 || g >= 2 && len(labels) != m ||
-		opt.Objective > Arithmetic || opt.Search > SparseExact || opt.Passes < 0 || opt.Passes > maxElements || opt.Search >= Exact && opt.Passes > 1 {
-		return nil, ErrShape
+	w, err := prepare(a, m, n, labels, g, opt)
+	if err != nil {
+		return nil, err
 	}
-	if opt.Passes == 0 {
-		opt.Passes = 1
-		if opt.Search <= Refit {
-			opt.Passes = 2
-		}
-	}
-	if opt.Search == Complete && uint64(opt.Passes) > (^uint64(0)-uint64(n))/(uint64(n)*uint64(n+1)/2) {
-		return nil, ErrShape
-	}
-	w := compiler{a: a, m: m, n: n, g: g, labels: labels, opt: opt}
-	if !w.groupRows() {
-		return nil, ErrShape
-	}
-	w.keys = make([]uint64, max(m+1, n+1))
-	w.tmp = make([]int, max(m+1, n+1))
-	w.modeIDs = make([]int, m+1)
+	opt = w.opt
 	var best []edge
 	if opt.Search == SparseExact {
 		best = w.sparseTree()
@@ -177,4 +162,28 @@ func (w *compiler) groupRows() bool {
 		pos[g]++
 	}
 	return true
+}
+
+func prepare(a []int64, m, n int, labels []int, g int, opt Options) (*compiler, error) {
+	if !valid(m, n) || len(a) != m*n || g < 0 || g > m || g < 2 && len(labels) != 0 || g >= 2 && len(labels) != m ||
+		opt.Objective > Arithmetic || opt.Search > SparseExact || opt.Passes < 0 || opt.Passes > maxElements || opt.Search >= Exact && opt.Passes > 1 {
+		return nil, ErrShape
+	}
+	if opt.Passes == 0 {
+		opt.Passes = 1
+		if opt.Search <= Refit {
+			opt.Passes = 2
+		}
+	}
+	if opt.Search == Complete && uint64(opt.Passes) > (^uint64(0)-uint64(n))/(uint64(n)*uint64(n+1)/2) {
+		return nil, ErrShape
+	}
+	w := compiler{a: a, m: m, n: n, g: g, labels: labels, opt: opt}
+	if !w.groupRows() {
+		return nil, ErrShape
+	}
+	w.keys = make([]uint64, max(m+1, n+1))
+	w.tmp = make([]int, max(m+1, n+1))
+	w.modeIDs = make([]int, m+1)
+	return &w, nil
 }
