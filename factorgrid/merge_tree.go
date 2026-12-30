@@ -9,8 +9,10 @@ import (
 // inner products that have equal coefficients over a piece of one axis.
 // No labels, factorization or nonzero pattern are required.
 type MergeTree struct {
-	program linearProgram
-	reverse bool
+	lower     int
+	certified bool
+	program   linearProgram
+	reverse   bool
 }
 
 type MergeMode uint8
@@ -23,6 +25,11 @@ const (
 	// MergeIntervals minimizes additions over all ordered binary trees
 	// whose leaves are in input order. It shares exact coefficient classes.
 	MergeIntervals
+	// MergeGreedy joins the cheapest adjacent pair in linear time
+	// and space in the dense input size. Available in CompileMerge.
+	// For a matrix without zeros the addition count in the built
+	// orientation is at most twice the optimal interval price.
+	MergeGreedy
 )
 
 // With ByRows false, leaves correspond to columns and the program runs
@@ -34,7 +41,8 @@ type MergeOptions struct {
 	// Gates limits the number of scalar expressions. Zero means 2^20.
 	Gates int
 	// For MergeIntervals, Checks caps nonzeros + d + (d³-d)/6,
-	// where d is the number of leaves. Zero means 2^26.
+	// where d is the number of leaves. For MergeGreedy, Checks
+	// caps m*n. Zero means 2^26 for either method.
 	Checks uint64
 }
 
@@ -215,7 +223,7 @@ func newMergeSource(a []int64, m, n int, byRows bool) (mergeSource, error) {
 // optimization requires O(m*n+d³) time for d leaves.
 func CompileMerge(a []int64, m, n int, opt MergeOptions) (*MergeTree, error) {
 	s, err := newMergeSource(a, m, n, opt.ByRows)
-	if err != nil || opt.Mode > MergeIntervals || opt.Gates < 0 || opt.Gates > linearMax {
+	if err != nil || opt.Mode > MergeGreedy || opt.Gates < 0 || opt.Gates > linearMax {
 		return nil, ErrShape
 	}
 	if opt.Gates == 0 {
@@ -234,7 +242,25 @@ func CompileMerge(a []int64, m, n int, opt MergeOptions) (*MergeTree, error) {
 		}
 	}
 	var root mergeBlock
-	if opt.Mode == MergePrefix {
+	var lower int
+	var certified bool
+	if opt.Mode == MergeGreedy {
+		limit := opt.Checks
+		if limit == 0 {
+			limit = 1 << 26
+		}
+		if uint64(len(a)) > min(limit, uint64(linearMax)) {
+			return nil, ErrMergeLimit
+		}
+		root, lower = b.greedy()
+		certified = true
+		for _, v := range a {
+			if v == 0 {
+				certified = false
+				break
+			}
+		}
+	} else if opt.Mode == MergePrefix {
 		root = b.leaf(0)
 		for i := 1; i < s.leaves && !b.full; i++ {
 			root = b.join(root, b.leaf(i))
@@ -253,5 +279,5 @@ func CompileMerge(a []int64, m, n int, opt MergeOptions) (*MergeTree, error) {
 	if !ok {
 		return nil, ErrMergeLimit
 	}
-	return &MergeTree{program: p, reverse: opt.ByRows}, nil
+	return &MergeTree{program: p, reverse: opt.ByRows, lower: lower, certified: certified}, nil
 }
