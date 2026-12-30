@@ -17,6 +17,10 @@ type MergeSplitDesign struct {
 	Num, Den           uint64
 	Modulus            int
 	Residue, Recovered bool
+	// BandChecks counts charged cells in the optional signed-capacity
+	// step. Balanced indicates successful reconstruction from that step.
+	BandChecks uint64
+	Balanced   bool
 }
 
 // Exact reports equality of a certified lower bound and the attained
@@ -160,7 +164,7 @@ func (g *budgetGraph) edits(n int, via []budgetMove) (map[budgetMove]int, int) {
 }
 
 type budgetCopies struct {
-	count, inc, dec int
+	count, inc, dec, step int
 }
 
 // Number of occurrences is determined top down. Use at most one
@@ -232,7 +236,7 @@ func (t *budgetTable) realize(z []budgetCopies) MergeHierarchy {
 			return
 		}
 		x := &z[a*t.side+b]
-		k := t.at(a, b).middle
+		k := t.at(a, b).middle + x.step
 		if x.inc > 0 {
 			k++
 			x.inc--
@@ -264,12 +268,14 @@ func (t *budgetTable) realize(z []budgetCopies) MergeHierarchy {
 // OptimizeMergeSplits tries to minimize split count for a prescribed
 // reverse guarantee. It applies the same local table limits as
 // DesignMergeBudget. An impossible shape returns ErrMergeLimit.
-// Checks bounds the optional residue search by G*(G+edgeCount) for
-// G residues (default 2^24). On exhaustion a valid hierarchy and a
+// Checks (default 2^24) covers the residue search G*(G+edges)
+// plus optional signed-capacity DP tables. The latter also respect
+// the physical array limit. On exhaustion a valid hierarchy and a
 // lower bound are returned. Call Exact to check certification.
 //
-// Planning takes O(active + log^4(active+2) + checks) expected time and
-// O(active + log^2(active+2)) space. See docs/MERGE_RESIDUE.md.
+// Expected time is O(active + log^4(active+2) + checks) and space
+// O(active + log^2(active+2) + checks). See docs/MERGE_RESIDUE.md
+// and docs/MERGE_BANDS.md.
 func OptimizeMergeSplits(active, maxDegree, cover int, checks uint64) (MergeSplitDesign, error) {
 	var z MergeSplitDesign
 	d := active
@@ -301,6 +307,9 @@ func OptimizeMergeSplits(active, maxDegree, cover int, checks uint64) (MergeSpli
 		n := d - p.lo.total.leaves
 		dist, via := g.shortest(n%z.Modulus, checks)
 		if dist != infinitePenalty {
+			if n%z.Modulus != 0 {
+				checks -= uint64(z.Modulus) * uint64(z.Modulus+len(g.edges))
+			}
 			z.Residue = true
 			z.Lower = base + p.residueLower(dist)
 			if take, drops := g.edits(n, via); take != nil {
@@ -318,7 +327,7 @@ func OptimizeMergeSplits(active, maxDegree, cover int, checks uint64) (MergeSpli
 					panic("small tree below lower bound")
 				}
 				z.Lower = base + bill
-			} else {
+			} else if h = p.refine(&z, checks); h == nil {
 				h = p.makeHierarchy(^uint64(0))
 			}
 		}
@@ -328,7 +337,7 @@ func OptimizeMergeSplits(active, maxDegree, cover int, checks uint64) (MergeSpli
 	bill, peak := hierarchyBill(h)
 	z.Splits, z.Cover, z.Degree = bill+base, ratio, peak
 	if err != nil || z.Lower < z.PriceLower || z.Splits < z.Lower || z.Degree > b ||
-		z.Cover > cover || z.Recovered && z.Lower != z.Splits {
+		z.Cover > cover || (z.Recovered || z.Balanced) && z.Lower != z.Splits {
 		panic("invalid split design")
 	}
 	return z, nil
