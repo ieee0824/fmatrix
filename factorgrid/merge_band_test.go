@@ -42,7 +42,7 @@ func TestMergeBandProducts(t *testing.T) {
 				if got.Multiplies != want.Multiplies ||
 					s.Mandatory > s.Lower || s.Lower > want.Additions || got.Additions < want.Additions ||
 					got.Additions > s.Upper || s.Lower < lo || s.Upper > hi ||
-					got.Additions != min(s.Costs[0], s.Costs[1], s.Costs[2], s.Costs[3]) ||
+					got.Additions != min(s.Costs[0], s.Costs[1], s.Costs[2], s.Costs[3], s.Costs[4]) ||
 					s.Costs[1] > s.Upper || s.Width != min(b, s.Active) {
 					t.Fatal(z, m, n, tr, b, want, got, s, lo, hi)
 				}

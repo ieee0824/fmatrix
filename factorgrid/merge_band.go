@@ -3,12 +3,12 @@ package factorgrid
 // MergeBandStats counts additions in the direction of Mul. Mandatory
 // counts pair types. Lower and Upper bound the best ordered tree using
 // clipped and extended intervals. Actual costs are computed after
-// reconstruction, for the low, high, combined and balanced trees in
+// reconstruction, for the low, high, combined, balanced and exact-block trees in
 // that order. A cost of -1 means that candidate exceeded Gates.
 type MergeBandStats struct {
 	Active, Width           int
 	Mandatory, Lower, Upper int
-	Costs                   [4]int
+	Costs                   [5]int
 }
 
 // CompileMergeBand approximates only the choice of ordered tree. The
@@ -16,7 +16,9 @@ type MergeBandStats struct {
 // time is O(m+n+s+k*b²), space O(m+n+s+k*b). Checks charges m+n+s+k*b².
 // Width must be at least two. A plan with Stats().Additions == Lower is
 // optimal in the chosen ordered model. Upper is also achievable, though
-// gates can limit what is emitted. See CompileMergeSparse for term rules.
+// gates can limit what is emitted. With q=ceil(k/(b+1)) >= 1, the
+// fifth candidate costs at most 1+ceil(log2 q) times the optimum.
+// See CompileMergeSparse for term rules.
 func CompileMergeBand(terms []MergeTerm, m, n, width int, opt MergeSearchOptions) (*MergeTree, MergeBandStats, error) {
 	var z MergeBandStats
 	if width < 2 {
@@ -75,6 +77,7 @@ func CompileMergeBand(terms []MergeTerm, m, n, width int, opt MergeSearchOptions
 		attempt(i, newMergeMax(order))
 	}
 	attempt(3, splitDepth(d, MergeBalanced, nil))
+	attempt(4, newMergeMax(a.blocks(prices.price)))
 	if best == nil {
 		return nil, MergeBandStats{}, ErrMergeLimit
 	}
