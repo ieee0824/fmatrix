@@ -16,6 +16,13 @@ type mergeOccurrence struct {
 // With linear static range maxima and fixed-width coefficient sorting,
 // time and space are O(d+r+len(entries)). No dense leaf/output table is used.
 func mergeEvents(d, r int, entries []mergeEntry, reverse bool, emit func(a, c, b int)) {
+	mergeHistory(d, r, entries, reverse, emit, nil)
+}
+
+// pair(i,j,h) visits each consecutive pair of nonzero positions. For a
+// history ending at j, h is one plus the last position where that history
+// differs from its predecessor in reversed-prefix order. Use j+1 if first.
+func mergeHistory(d, r int, entries []mergeEntry, reverse bool, emit func(a, c, b int), pair func(i, j, h int)) {
 	n := len(entries)
 	if n == 0 {
 		return
@@ -142,7 +149,7 @@ func mergeEvents(d, r int, entries []mergeEntry, reverse bool, emit func(a, c, b
 			// Only the nearest higher-priority occurrence on either
 			// side can minimize the last differing leaf: moving farther
 			// away only enlarges the interval used for the maximum.
-			for pass := 0; pass < 2; pass++ {
+			for pass := 0; emit != nil && pass < 2; pass++ {
 				stack = stack[:0]
 				for k := range order {
 					j := k
@@ -168,7 +175,14 @@ func mergeEvents(d, r int, entries []mergeEntry, reverse bool, emit func(a, c, b
 
 		for j, i := range order {
 			b := nextLeaf(i)
-			if cuts[j] != 0 {
+			if pair != nil && occ[i].prev >= 0 {
+				h := a + 1
+				if j > 0 {
+					h = diffs[lo+j-1]
+				}
+				pair(leaf(occ[i].prev), a, h)
+			}
+			if emit != nil && cuts[j] != 0 {
 				emit(a, cuts[j]-1, b)
 			}
 			// Even an occurrence that emitted nothing is part of the
