@@ -106,12 +106,7 @@ func mergeCompiled(d sample, name string) (plan, *factorgrid.MergeTree) {
 	var p *factorgrid.MergeTree
 	var err error
 	if name == "sparse-tree" {
-		var nz []factorgrid.MergeTerm
-		for j, v := range d.a {
-			if v != 0 {
-				nz = append(nz, factorgrid.MergeTerm{Row: j / d.k, Col: j % d.k, Value: int64(v)})
-			}
-		}
+		nz := sparseTerms(d)
 		p, err = factorgrid.CompileMergeSparse(nz, d.m, d.k, opt)
 	} else {
 		a := make([]int64, len(d.a))
