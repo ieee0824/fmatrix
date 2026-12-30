@@ -74,3 +74,21 @@ for shift in 3 7; do
   python3 -B tools/armprobe/merge_tapes.py --shift "$shift" --verify results/mergebench/tapes_arm.csv
 done
 ```
+
+## 様々な大きさの群を含む木の検査
+
+[ARMv6 の計数](budget_arm.csv)は `87ccdd01` で記録した。上の 10 例では 11 方式、追加した 39、95、174、573、778 入力の例では整数の補正とつなぎ方を変えた 6 方式を調べた。計 140 プログラムで、正方向と転置方向の合計 52,441 要素が直接積と一致した。準備中の累計確保は最大 1,133,160 バイト、残す計画は最大 12,688 バイト、積の作業配列は最大 49,568 バイト。ゲストの積と転置積で追加の確保はなかった。
+
+実行ファイルが変わると、同じ数式でも L1 の計数や準備に使う命令数が変わる。`becfc650` のソースで 3 表を取り直すと、`budget` は準備の 139 行で L1 関連の値だけが変わった。`search` と `tapes` では準備の各 52 行、9 行で命令数も変わった。各表とも積・転置積の命令数、演算数、計画と作業の容量は記録時と一致した。同一ビルドで仮想時計を変えた場合は全項目が一致した。これらは低資源環境での動作検査に用い、所要時間の比較には用いない。
+
+下の手順は各回で [Python の密積](../../tools/armprobe/factor_grid.py)と全要素を比較する。同じソースでは `--verify` が全イベントを検査する。別のコミットの表に対しては [merge_compare.py](../../tools/armprobe/merge_compare.py) が結果の個数・形状・演算・容量などの一致を要求し、変わったイベント数を別に知らせる。過去の全イベントと一致するか検査するときは、各表に記したコミットで `--verify` にその表を渡す。
+
+~~~sh
+mkdir -p build
+for suite in budget search tapes; do
+  out="build/check-$suite"
+  python3 -B "tools/armprobe/merge_$suite.py" --shift 3 > "$out-3.csv"
+  python3 -B "tools/armprobe/merge_$suite.py" --shift 7 --verify "$out-3.csv" > "$out-7.csv"
+  python3 -B tools/armprobe/merge_compare.py "$suite" "$out-3.csv" "$out-7.csv"
+done
+~~~
