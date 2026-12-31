@@ -1,0 +1,8 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+carry-128,inputs,128,128,128,fixedshift,fixed,0.77885949,fixed,0.77764151,slower,1,1,slower
+check3-128,inputs,128,128,128,fixedshift,fixed,1.35335253,fixed,1.35054153,faster,1,1,faster
+check3-96,inputs,96,96,96,fixedshift,fixed,1.25258219,fixed,1.25718498,faster,1,1,faster
+check4-128,inputs,128,128,128,fixedshift,fixed,1.35049490,fixed,1.35309078,faster,1,1,faster
+check4-96,inputs,96,96,96,fixedshift,fixed,1.22881640,fixed,1.25104074,faster,1,1,faster
+six-128,inputs,128,128,128,fixedshift,fixed,1.35392417,fixed,1.35219741,faster,1,1,faster
+six-96,inputs,96,96,96,fixedshift,fixed,1.25351578,fixed,1.25751267,faster,1,1,faster
