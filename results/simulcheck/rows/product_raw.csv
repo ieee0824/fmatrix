@@ -1,0 +1,15 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+square-1024,rows,1024,1024,1024,twoRaw,denseRaw,1.60764148,denseRaw,1.58378951,faster,1,1,faster
+square-128,rows,128,128,128,twoRaw,denseRaw,1.21438892,denseRaw,1.19897928,faster,1,1,faster
+square-128-a,rows,128,128,128,twoRaw,denseRaw,1.20665866,denseRaw,1.20554664,faster,1,1,faster
+square-128-b,rows,128,128,128,twoRaw,denseRaw,1.19733404,denseRaw,1.21089171,faster,1,1,faster
+square-192,rows,192,192,192,twoRaw,denseRaw,1.29036714,denseRaw,1.29079254,faster,1,1,faster
+square-256,rows,256,256,256,twoRaw,denseRaw,1.14136623,denseRaw,1.14243784,faster,1,1,faster
+square-256-a,rows,256,256,256,twoRaw,denseRaw,1.14036545,denseRaw,1.13991133,faster,1,1,faster
+square-256-b,rows,256,256,256,twoRaw,denseRaw,1.13792320,denseRaw,1.13950855,faster,1,1,faster
+square-384,rows,384,384,384,twoRaw,denseRaw,1.36293294,denseRaw,1.33805059,faster,1,1,faster
+square-512,rows,512,512,512,twoRaw,denseRaw,1.40998361,denseRaw,1.40449257,held,1,1,held
+square-512-a,rows,512,512,512,twoRaw,denseRaw,1.38080841,denseRaw,1.40276902,held,1,1,held
+square-512-b,rows,512,512,512,twoRaw,denseRaw,1.38293446,denseRaw,1.39711691,held,1,1,held
+square-768,rows,768,768,768,twoRaw,denseRaw,1.48193009,denseRaw,1.48931150,faster,1,1,faster
+square-96,rows,96,96,96,twoRaw,denseRaw,1.15786951,denseRaw,1.17092335,faster,1,1,faster

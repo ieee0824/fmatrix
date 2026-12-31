@@ -141,6 +141,24 @@ Apple M2、1スレッドの計測。三値は −1・0・1。異なる行列積6
 
 [全時間](overlap/product_times.csv) · [対比較](overlap/product_paired.csv) · [上限あり](overlap/product_primary.csv) · [上限なし](overlap/product_full.csv) · [従来の判定との比較](overlap/product_guard.csv) · [事前検査](overlap/product_windows.csv) · [生データ](overlap/raw/)
 
+## 8　最終結果が小さいときに部分和の正確さを保証する
+
+[部分和の証明と検査するビット](../../docs/SIMULTANEOUS.md)を参照。第7節と同じく、事前に左右を別々に準備する費用は含めない。非零の位置の照合、2枚に分ける復号、結果による検査は含める。上限を超えた場合は個別に計算する。各回に返すのは単精度の配列6枚。
+
+|内積長|詰めた対|位置の照合数、12対あたり|個別 µs|結果も検査 µs|倍率|判定|
+|---:|---:|---:|---:|---:|---:|---|
+|176|12/12|0|39.85〜40.07|38.10〜38.12|1.046〜1.050|保留|
+|184|36/36|0〜6|41.99〜42.33|38.83〜38.92|1.080〜1.090|3入力で高速|
+|192|36/36|516〜868|41.82〜42.11|39.39〜40.43|1.026〜1.068|2入力で高速、1入力で保留|
+|200|0/12|上限で中止|45.18〜45.24|45.09〜45.15|1.002〜1.003|保留|
+|208|0/12|上限で中止|46.34〜46.39|46.35〜46.51|0.999〜1.000|保留|
+
+長さ184、192は各3入力、ほかは1入力。最大非零数と非零位置の照合で許可された対では、積の後で再計算が必要になったのは0件。再計算が必要な入力は単体テストで別に検査した。計1,296観測。18件の事前検査と全ての複製の検査が通った。長さ176の個別計算の第2系列だけ安定対が11対で、ほかは全て12対だった。全対と安定対の両方で判定した。
+
+長さ192で種553のとき、第7節で231,449件だった照合は516件に減った。節約した一部は出力全体の検査費用に消える。長さ184では5%の基準を全入力で超えたが、192では種9553の第1系列が1.026倍にとどまった。長さ176で第7節の検査も可能なら、今回の検査を一律に使う理由は乏しい。
+
+[全時間](post/product_times.csv) · [対比較](post/product_paired.csv) · [主判定](post/product_primary.csv) · [事前検査](post/product_windows.csv) · [生データ](post/raw/)
+
 ### この比較をどこまで使えるか
 
 ここで得た値はこのホストの Go と Accelerate の実測で、汎用の最速記録は主張しない。個別の対照は同じ SGEMM を順に6回呼ぶ。異なる積を同時実行する専用 batched GEMM や他社のライブラリとは未比較。乱数を変えた入力間と、同じ入力で実行順だけを変えた系列間は区別した。試行数は異なる入力の枚数を意味しない。長さ176では左右の非零位置の検査を計時したが、元の三値からマスクと詰めた値を作る時間は含まない。この条件の倍率を入力変換込みの倍率としては使えない。
@@ -153,7 +171,7 @@ Apple M2、1スレッドの計測。三値は −1・0・1。異なる行列積6
 
 ~~~bash
 go test -count=1 ./tools/simulcheck ./tools/schedulecheck ./internal/benchpair
-for group in initial fp layout vector inputs depth overlap; do
+for group in initial fp layout vector inputs depth overlap post; do
     base=results/simulcheck
     case "$group" in
         initial) mode=; series=553 ;;
@@ -163,6 +181,7 @@ for group in initial fp layout vector inputs depth overlap; do
         inputs) mode=--raw; series=557 ;;
         depth) mode=--depth; series=558 ;;
         overlap) mode=--overlap; series=559 ;;
+        post) mode=--post; series=560 ;;
     esac
     if [ "$group" != initial ]; then base="$base/$group"; fi
     python3 tools/simulcheck/report.py --check $mode
