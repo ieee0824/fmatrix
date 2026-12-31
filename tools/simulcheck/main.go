@@ -240,9 +240,10 @@ func main() {
 	calls := flag.Bool("calls", false, "diagnose the Go to BLAS call boundary without decoding")
 	sequence := flag.Bool("sequence", false, "repeat the full reference loop in C while decoding packed outputs in Go")
 	cross := flag.Bool("cross", false, "fix the number of trits per byte while varying the number of cross-byte pairs")
+	axis := flag.Bool("axis", false, "compare row and column packing on single-thread Gonum")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis} {
 		if selected {
 			modes++
 		}
@@ -251,6 +252,10 @@ func main() {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *axis {
+		cmd.Execute(axisJobs(), "cols")
+		return
+	}
 	if *cross {
 		cmd.Execute(crossJobs(), "one")
 		return
