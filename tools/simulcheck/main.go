@@ -1,5 +1,5 @@
-// Command simulcheck compares one batch of six independent ternary
-// products under several exact input representations.
+// Command simulcheck compares a batch of six independent ternary
+// products or one product using several exact input representations.
 package main
 
 //go:generate go run genvector.go
@@ -239,9 +239,10 @@ func main() {
 	tile := flag.Bool("tile", false, "decode pairs immediately after each smaller row panel")
 	calls := flag.Bool("calls", false, "diagnose the Go to BLAS call boundary without decoding")
 	sequence := flag.Bool("sequence", false, "repeat the full reference loop in C while decoding packed outputs in Go")
+	cross := flag.Bool("cross", false, "fix the number of trits per byte while varying the number of cross-byte pairs")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross} {
 		if selected {
 			modes++
 		}
@@ -250,6 +251,10 @@ func main() {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *cross {
+		cmd.Execute(crossJobs(), "one")
+		return
+	}
 	if *sequence {
 		cmd.Execute(sequenceJobs(), "three")
 		return

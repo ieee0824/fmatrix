@@ -73,6 +73,23 @@ func (r *rowData) verify(name string, dst []float32, f func(int)) single.Method 
 }
 
 var rowMethods func(*rowData) []single.Method
+var crossMethods func(*rowData) []single.Method
+
+func crossJobs() []benchpair.Job {
+	if crossMethods == nil || single.SGEMM == nil {
+		panic("-cross needs GOEXPERIMENT=simd with -tags accelerate")
+	}
+	var jobs []benchpair.Job
+	for i, tag := range []string{"", "-a", "-b"} {
+		for _, n := range []int{32, 128, 512, 1024} {
+			k := max(512, n)
+			c := rectCase{fmt.Sprintf("cross-%d%s", n, tag), k, k, n, []uint64{553, 15553, 16553}[i]}
+			jobs = append(jobs, benchpair.Job{Name: c.name, Group: "cross", M: c.m, K: c.k, N: c.n, Methods: func() []single.Method { return crossMethods(drawRows(c)) }})
+		}
+	}
+	return jobs
+}
+
 var sequenceMethods func(*rowData) []single.Method
 
 func sequenceJobs() []benchpair.Job {
