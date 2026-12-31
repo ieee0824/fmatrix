@@ -148,4 +148,30 @@ func {{$name}}(lo, hi, p []float32) bool {
 	return flagged(f.Or(g), 256) || tail&65536 != 0
 {{end}}}
 {{end}}
+
+// A and U are disjoint row panels of the same matrix. Only the left
+// side is packed. This reader can overwrite the packed product with hi.
+func twoRows(lo, hi []float32) {
+	w := simd.Float32s{}.Len()
+	end := len(hi)-len(hi)%({{.Unroll}}*w)
+	lo = lo[:len(hi)]
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 35))
+	scale := simd.BroadcastFloat32s(1.0 / (1 << 12))
+	i := 0
+	for ; i < end; i += {{.Unroll}} * w {
+		l, h := lo[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w], hi[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w]
+{{range .Pairs}}
+		x, y {{.Bind}} simd.LoadFloat32s(h{{.Left}}), simd.LoadFloat32s(h{{.Right}})
+		r, s {{.Bind}} x.Add(bias).Sub(bias), y.Add(bias).Sub(bias)
+		x.Sub(r).Store(l{{.Left}})
+		y.Sub(s).Store(l{{.Right}})
+		r.Mul(scale).Store(h{{.Left}})
+		s.Mul(scale).Store(h{{.Right}})
+{{end}}	}
+	for ; i < len(hi); i++ {
+		v := int32(hi[i])
+		u := (v + 2048) >> 12
+		lo[i],hi[i] = float32(v-(u<<12)),float32(u)
+	}
+}
 `

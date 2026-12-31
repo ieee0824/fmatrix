@@ -1,0 +1,98 @@
+package main
+
+import (
+	"fmt"
+	"math/rand/v2"
+
+	"fmatrix/internal/benchpair"
+	"fmatrix/internal/single"
+)
+
+// One ordinary matrix product per query, not a batch of six.
+type rowData struct {
+	m, k, n int
+	a       []int8
+	b       [benchpair.Changes][]int8
+	want    [benchpair.Changes][]int32
+}
+
+func drawRows(c rectCase) *rowData {
+	if c.m < 1 || c.k < 1 || c.k > 2047 || c.n < 1 {
+		panic("invalid single product")
+	}
+	r := &rowData{m: c.m, k: c.k, n: c.n}
+	g := rand.New(rand.NewPCG(c.seed, uint64(c.k)))
+	draw := func(size int) []int8 {
+		z := make([]int8, size)
+		for j := range z {
+			z[j] = int8(g.IntN(3)) - 1
+		}
+		return z
+	}
+	r.a = draw(r.m * r.k)
+	for j := range r.b {
+		r.b[j] = draw(r.k * r.n)
+	}
+	r.reference()
+	return r
+}
+
+func (r *rowData) reference() {
+	for h, b := range r.b {
+		w := make([]int32, r.m*r.n)
+		for i := range r.m {
+			row := w[i*r.n:][:r.n]
+			for j := range r.k {
+				x := int32(r.a[i*r.k+j])
+				for k, v := range b[j*r.n:][:r.n] {
+					row[k] += x * int32(v)
+				}
+			}
+		}
+		r.want[h] = w
+	}
+}
+
+func (r *rowData) verify(name string, dst []float32, f func(int)) single.Method {
+	for h, w := range r.want {
+		for i := range dst {
+			dst[i] = 9999
+		}
+		f(h)
+		for i, x := range w {
+			if dst[i] != float32(x) {
+				panic(fmt.Sprintf("%s batch %d offset %d got %v want %d", name, h, i, dst[i], x))
+			}
+		}
+	}
+	return single.Method{Name: name, Run: func() {
+		for h := range r.b {
+			f(h)
+		}
+	}}
+}
+
+var rowMethods func(*rowData) []single.Method
+
+func rowJobs() []benchpair.Job {
+	if rowMethods == nil || single.SGEMM == nil {
+		panic("-rows needs GOEXPERIMENT=simd with -tags accelerate")
+	}
+	var jobs []benchpair.Job
+	for _, s := range []struct {
+		tag   string
+		seed  uint64
+		sizes []int
+	}{
+		{"", 553, []int{96, 128, 192, 256, 384, 512, 768, 1024}},
+		{"-a", 11553, []int{128, 256, 512}},
+		{"-b", 12553, []int{128, 256, 512}},
+	} {
+		for _, n := range s.sizes {
+			c := rectCase{fmt.Sprintf("square-%d%s", n, s.tag), n, n, n, s.seed}
+			jobs = append(jobs, benchpair.Job{Name: c.name, Group: "rows", M: n, K: n, N: n,
+				Methods: func() []single.Method { return rowMethods(drawRows(c)) }})
+		}
+	}
+	return jobs
+}

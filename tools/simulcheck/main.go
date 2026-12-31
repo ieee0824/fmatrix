@@ -233,9 +233,10 @@ func main() {
 	depth := flag.Bool("depth", false, "vary inner dimension with six equal FP32 output shapes")
 	overlap := flag.Bool("overlap", false, "recheck the supports of long rows and columns")
 	post := flag.Bool("post", false, "certify exact partial sums from the final packed value")
+	rows := flag.Bool("rows", false, "combine disjoint row panels within one product")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows} {
 		if selected {
 			modes++
 		}
@@ -244,6 +245,10 @@ func main() {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *rows {
+		cmd.Execute(rowJobs(), "two")
+		return
+	}
 	if *post {
 		if postMethods == nil || single.SGEMM == nil {
 			panic("-post needs GOEXPERIMENT=simd with -tags accelerate")

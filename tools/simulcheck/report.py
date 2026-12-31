@@ -24,13 +24,21 @@ def main():
     mode.add_argument("--depth", action="store_true")
     mode.add_argument("--overlap", action="store_true")
     mode.add_argument("--post", action="store_true")
+    mode.add_argument("--rows", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
     jobs = [("six-96", "96"), ("six-128", "128")]
     group, anchor, seeds = "ternary", "radix", (55301, 55302)
     primary, controls = {"radix", "pan"}, {"bits", "dense", "blas32"}
-    if args.post:
+    if args.rows:
+        base = base / "rows"
+        names = ["dense", "two", "denseRaw", "twoRaw"]
+        jobs = [(f"square-{n}", str(n)) for n in (96,128,192,256,384,512,768,1024)]
+        jobs += [(f"square-{n}-{tag}", str(n)) for tag in ("a","b") for n in (128,256,512)]
+        group, anchor, seeds = "rows", "two", (56101, 56102)
+        primary, controls = {"two"}, {"dense"}
+    elif args.post:
         base = base / "post"
         names = ["dense", "post"]
         depths = ("176", "184", "192", "200", "208", "184-a", "184-b", "192-a", "192-b")
@@ -83,6 +91,8 @@ def main():
                                 method=name, batch="false", cap="0"), r)
         cases.setdefault(key, {})[name] = r
     comparisons = {"primary": (primary, controls)}
+    if args.rows:
+        comparisons["raw"] = ({"twoRaw"}, {"denseRaw"})
     if args.vector:
         comparisons["float"] = ({"shiftfp"}, {"native"})
     if args.raw:
