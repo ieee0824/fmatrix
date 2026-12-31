@@ -1,0 +1,10 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+strides-1001,strides,1001,1001,1001,split,dense,0.95350095,dense,0.99215739,held,1,1,held
+strides-1001-a,strides,1001,1001,1001,split,dense,0.99101282,dense,1.01920821,held,1,1,held
+strides-1001-b,strides,1001,1001,1001,split,dense,0.99050700,dense,0.98576198,held,1,1,held
+strides-1024,strides,1024,1024,1024,split,dense,0.94394670,dense,1.00088636,held,1,0,held
+strides-1024-a,strides,1024,1024,1024,split,dense,1.00057049,dense,1.01379060,held,1,1,held
+strides-1024-b,strides,1024,1024,1024,split,dense,0.99694553,dense,0.99820925,held,0,0,held
+strides-768,strides,768,768,768,split,dense,0.94527608,dense,0.93631298,held,1,1,held
+strides-768-a,strides,768,768,768,split,dense,0.95677715,dense,0.96509695,held,1,0,held
+strides-768-b,strides,768,768,768,split,dense,0.97806782,dense,0.93046861,held,0,0,held
