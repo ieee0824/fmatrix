@@ -25,13 +25,21 @@ def main():
     mode.add_argument("--overlap", action="store_true")
     mode.add_argument("--post", action="store_true")
     mode.add_argument("--rows", action="store_true")
+    mode.add_argument("--triple", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
     jobs = [("six-96", "96"), ("six-128", "128")]
     group, anchor, seeds = "ternary", "radix", (55301, 55302)
     primary, controls = {"radix", "pan"}, {"bits", "dense", "blas32"}
-    if args.rows:
+    if args.triple:
+        base = base / "triple"
+        names = ["dense", "two", "fixed3", "three"]
+        jobs = [(f"panel-{k}", "384") for k in (128,176,192,256,272,288,320)]
+        jobs += [(f"panel-{k}-{tag}", "384") for tag in ("a","b") for k in (176,256,272)]
+        group, anchor, seeds = "triple", "three", (56201, 56202)
+        primary, controls = {"three"}, {"two"}
+    elif args.rows:
         base = base / "rows"
         names = ["dense", "two", "denseRaw", "twoRaw"]
         jobs = [(f"square-{n}", str(n)) for n in (96,128,192,256,384,512,768,1024)]
@@ -86,13 +94,16 @@ def main():
     for j, r in enumerate(audit):
         key, side = jobs[j // len(names)]
         name = names[j % len(names)]
-        depth = key.split("-")[1] if args.depth or args.overlap or args.post else side
+        depth = key.split("-")[1] if args.depth or args.overlap or args.post or args.triple else side
         pairs.require(r == dict(case=key, group=group, m=side, k=depth, n=side,
                                 method=name, batch="false", cap="0"), r)
         cases.setdefault(key, {})[name] = r
     comparisons = {"primary": (primary, controls)}
     if args.rows:
         comparisons["raw"] = ({"twoRaw"}, {"denseRaw"})
+    if args.triple:
+        comparisons["order"] = ({"three"}, {"fixed3"})
+        comparisons["dense"] = ({"three"}, {"dense"})
     if args.vector:
         comparisons["float"] = ({"shiftfp"}, {"native"})
     if args.raw:

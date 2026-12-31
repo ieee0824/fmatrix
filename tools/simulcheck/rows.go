@@ -73,6 +73,33 @@ func (r *rowData) verify(name string, dst []float32, f func(int)) single.Method 
 }
 
 var rowMethods func(*rowData) []single.Method
+var tripleMethods func(*rowData) []single.Method
+
+func tripleCases() []rectCase {
+	var out []rectCase
+	for i, tag := range []string{"", "-a", "-b"} {
+		depths := []int{176, 256, 272}
+		if i == 0 {
+			depths = []int{128, 176, 192, 256, 272, 288, 320}
+		}
+		for _, k := range depths {
+			out = append(out, rectCase{fmt.Sprintf("panel-%d%s", k, tag), 384, k, 384, []uint64{553, 13553, 14553}[i]})
+		}
+	}
+	return out
+}
+
+func tripleJobs() []benchpair.Job {
+	if tripleMethods == nil || single.SGEMM == nil {
+		panic("-triple needs GOEXPERIMENT=simd with -tags accelerate")
+	}
+	var jobs []benchpair.Job
+	for _, c := range tripleCases() {
+		jobs = append(jobs, benchpair.Job{Name: c.name, Group: "triple", M: c.m, K: c.k, N: c.n,
+			Methods: func() []single.Method { return tripleMethods(drawRows(c)) }})
+	}
+	return jobs
+}
 
 func rowJobs() []benchpair.Job {
 	if rowMethods == nil || single.SGEMM == nil {

@@ -36,7 +36,8 @@ func main() {
 		Slots   []string
 		Pairs   []pair
 		Readers []string
-	}{unroll, slots, pairs, []string{"vectorReadFloat", "postRead"}}
+		Triples []string
+	}{unroll, slots, pairs, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}}
 	var src bytes.Buffer
 	if err := template.Must(template.New("vectors").Parse(source)).Execute(&src, data); err != nil {
 		panic(err)
@@ -174,4 +175,40 @@ func twoRows(lo, hi []float32) {
 		lo[i],hi[i] = float32(v-(u<<12)),float32(u)
 	}
 }
+{{range $name:=.Triples}}
+// The last output initially holds the packed product. No mixed
+// term occurs for three rows with a common right operand.
+func {{$name}}(lo,mid,hi []float32) bool {
+	w := simd.Float32s{}.Len()
+	end := len(hi)-len(hi)%({{$.Unroll}}*w)
+	lo,mid = lo[:len(hi)],mid[:len(hi)]
+	a, b := simd.BroadcastFloat32s(1.5 * (1 << 31)), simd.BroadcastFloat32s(1.5 * (1 << 39))
+	s,t := simd.BroadcastFloat32s(1.0 / (1 << 8)),simd.BroadcastFloat32s(1.0 / (1 << 16))
+{{if eq $name "threeChecked"}}	bias:=simd.BroadcastInt32s(64*257)
+	var f,g simd.Int32s
+	var tail int32
+{{end}}	i := 0
+	for ; i < end; i += {{$.Unroll}} * w {
+		l,m,h := lo[i:i+{{$.Unroll}}*w:i+{{$.Unroll}}*w],mid[i:i+{{$.Unroll}}*w:i+{{$.Unroll}}*w],hi[i:i+{{$.Unroll}}*w:i+{{$.Unroll}}*w]
+{{range $.Pairs}}
+		x, y {{.Bind}} simd.LoadFloat32s(h{{.Left}}), simd.LoadFloat32s(h{{.Right}})
+		r, v {{.Bind}} x.Add(a).Sub(a), y.Add(a).Sub(a)
+		p, q {{.Bind}} x.Add(b).Sub(b), y.Add(b).Sub(b)
+		x.Sub(r).Store(l{{.Left}})
+		y.Sub(v).Store(l{{.Right}})
+		r.Sub(p).Mul(s).Store(m{{.Left}})
+		v.Sub(q).Mul(s).Store(m{{.Right}})
+		p.Mul(t).Store(h{{.Left}})
+		q.Mul(t).Store(h{{.Right}})
+{{if eq $name "threeChecked"}}		f,g = f.Or(x.ConvertToInt32().Add(bias)),g.Or(y.ConvertToInt32().Add(bias))
+{{end}}{{end}}	}
+	for ; i<len(hi); i++ {
+		z:=int32(hi[i])
+		lo[i],mid[i],hi[i]=float32(int8(z)),float32(int8((z+128)>>8)),float32((z+32768)>>16)
+{{if eq $name "threeChecked"}}		tail |= z+64*257
+{{end}}	}
+{{if eq $name "threeChecked"}}	return flagged(f.Or(g),128*257) || tail&(128*257)!=0
+{{else}}	return false
+{{end}}}
+{{end}}
 `

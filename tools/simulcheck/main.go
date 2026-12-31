@@ -234,9 +234,10 @@ func main() {
 	overlap := flag.Bool("overlap", false, "recheck the supports of long rows and columns")
 	post := flag.Bool("post", false, "certify exact partial sums from the final packed value")
 	rows := flag.Bool("rows", false, "combine disjoint row panels within one product")
+	triple := flag.Bool("triple", false, "assign three row panels to digits according to support")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple} {
 		if selected {
 			modes++
 		}
@@ -245,6 +246,10 @@ func main() {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *triple {
+		cmd.Execute(tripleJobs(), "three")
+		return
+	}
 	if *rows {
 		cmd.Execute(rowJobs(), "two")
 		return
