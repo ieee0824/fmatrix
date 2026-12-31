@@ -78,7 +78,11 @@ func reference(a, b six, n int) answers {
 }
 
 func inputs(n, rowCount int) (*operand, [benchpair.Changes]*operand) {
-	r := rand.New(rand.NewPCG(553, uint64(n)))
+	return drawInputs(n, rowCount, 553)
+}
+
+func drawInputs(n, rowCount int, seed uint64) (*operand, [benchpair.Changes]*operand) {
+	r := rand.New(rand.NewPCG(seed, uint64(n)))
 	draw := func() (raw six) {
 		for h := range raw {
 			raw[h] = make([]int8, n*n)
@@ -121,6 +125,10 @@ func inputs(n, rowCount int) (*operand, [benchpair.Changes]*operand) {
 
 func methods(n, rowCount int, fpPairs bool) []single.Method {
 	a, b := inputs(n, rowCount)
+	return preparedMethods(a, b, n, fpPairs, false)
+}
+
+func preparedMethods(a *operand, b [benchpair.Changes]*operand, n int, fpPairs, layout bool) []single.Method {
 	var want [benchpair.Changes]answers
 	for j := range b {
 		want[j] = reference(a.raw, b[j].raw, n)
@@ -148,7 +156,10 @@ func methods(n, rowCount int, fpPairs bool) []single.Method {
 		}})
 	}
 	if fpPairs {
-		addPairs(add, n, a, b, y)
+		addPairs(add, n, a, b, y, layout)
+		if layout {
+			out = append(out, nativeOutput(n, a, b, want))
+		}
 		return out
 	}
 	var pan [benchpair.Changes][count / 2]panInput
@@ -195,11 +206,25 @@ func methods(n, rowCount int, fpPairs bool) []single.Method {
 func main() {
 	cmd := benchpair.Register(flag.CommandLine, 55301)
 	fpPairs := flag.Bool("fp-pairs", false, "compare separate and packed SGEMM on guarded ternary inputs")
+	layout := flag.Bool("layout", false, "compare symmetric and unequal shifts on independent ternary inputs")
 	flag.Parse()
-	if flag.NArg() != 0 {
+	if flag.NArg() != 0 || *fpPairs && *layout {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *layout {
+		for _, c := range layoutCases {
+			jobs = append(jobs, benchpair.Job{
+				Name: c.name, Group: "layout", M: c.n, K: c.n, N: c.n,
+				Methods: func() []single.Method {
+					a, b := c.inputs()
+					return preparedMethods(a, b, c.n, true, true)
+				},
+			})
+		}
+		cmd.Execute(jobs, "shift")
+		return
+	}
 	if *fpPairs {
 		for _, c := range pairCases {
 			n := c.n

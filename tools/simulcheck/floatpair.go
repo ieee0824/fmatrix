@@ -100,7 +100,7 @@ func pairPlans(a *operand, b [benchpair.Changes]*operand, n int) (plans [benchpa
 	return
 }
 
-func addPairs(add func(string, func(int)), n int, a *operand, b [benchpair.Changes]*operand, y answers) {
+func addPairs(add func(string, func(int)), n int, a *operand, b [benchpair.Changes]*operand, y answers, layout bool) {
 	if single.SGEMM == nil {
 		panic("-fp-pairs needs -tags accelerate on macOS with cgo")
 	}
@@ -128,4 +128,7 @@ func addPairs(add func(string, func(int)), n int, a *operand, b [benchpair.Chang
 			separate(y[2*h], y[2*h+1], tmp, p.d)
 		}
 	})
+	if layout {
+		addShift(add, n, a, b, y, tmp, one)
+	}
 }

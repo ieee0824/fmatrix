@@ -16,7 +16,9 @@ class Simultaneous(Study):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--check", action="store_true")
-    p.add_argument("--fp-pairs", action="store_true")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--fp-pairs", action="store_true")
+    mode.add_argument("--layout", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
@@ -29,6 +31,13 @@ def main():
         jobs += [("cap63-128", "128"), ("full-128", "128")]
         group, anchor, seeds = "fp-pairs", "paired", (55401, 55402)
         primary, controls = {"paired"}, {"dense"}
+    elif args.layout:
+        base = base / "layout"
+        names = ["dense", "paired", "shift", "native"]
+        jobs += [(f"check{j}-{n}", n) for j in (1, 2) for n in ("96", "128")]
+        jobs += [("carry-128", "128")]
+        group, anchor, seeds = "layout", "shift", (55501, 55502)
+        primary, controls = {"shift"}, {"dense", "paired"}
     cases = {}
     audit = pairs.table(base / "audit.csv")
     pairs.require(len(audit) == len(jobs) * len(names), "audit size")
