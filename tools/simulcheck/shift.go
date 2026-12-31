@@ -9,7 +9,7 @@ import (
 
 // (A+256U)(B+512V) = AB + 256*(2AV+UB) + 2^17 UV.
 // Only AB and UV are requested. The middle digit may wrap. The input
-// and support checks are for ternary matrices with at most 128 terms.
+// and support checks use row/column counts from ternary matrices.
 type route uint8
 
 const (
@@ -19,11 +19,17 @@ const (
 )
 
 func shiftRoute(a, u, b, v int) route {
-	if min(a, u, b, v) < 0 || max(a, u, b, v) > 128 {
-		panic("support outside 0..128")
+	if min(a, u, b, v) < 0 {
+		panic("negative support")
 	}
-	l, t, h := min(a, b), 2*min(a, v)+min(u, b), min(u, v)
-	if l >= 128 || t > 383 || l+256*t+(1<<17)*h > 1<<24 {
+	// Bound each contribution before multiplying. A longer inner
+	// dimension is fine when the relevant overlaps remain small.
+	l, x, y, h := min(a, b), min(a, v), min(u, b), min(u, v)
+	if l >= 128 || x > 191 || y > 383 || h > 128 {
+		return ordinary
+	}
+	t := 2*x + y
+	if t > 383 || l+256*t+(1<<17)*h > 1<<24 {
 		return ordinary
 	}
 	if t < 256 {

@@ -1,0 +1,61 @@
+package main
+
+import (
+	"math/rand/v2"
+
+	"fmatrix/internal/benchpair"
+	"fmatrix/internal/single"
+)
+
+type rectCase struct {
+	name    string
+	m, k, n int
+	seed    uint64
+}
+
+var rectCases = []rectCase{
+	{"depth-96", 128, 96, 128, 553},
+	{"depth-128", 128, 128, 128, 553},
+	{"depth-144", 128, 144, 128, 553},
+	{"depth-160", 128, 160, 128, 553},
+	{"depth-168", 128, 168, 128, 553},
+	{"depth-176", 128, 176, 128, 553},
+	{"depth-192", 128, 192, 128, 553},
+	{"depth-160-a", 128, 160, 128, 5553},
+	{"depth-160-b", 128, 160, 128, 6553},
+}
+
+func (c rectCase) inputs() (six, [benchpair.Changes]six) {
+	g := rand.New(rand.NewPCG(c.seed, uint64(c.k)))
+	draw := func(size int) (data six) {
+		for i := range data {
+			data[i] = make([]int8, size)
+			for j := range data[i] {
+				data[i][j] = int8(g.IntN(3)) - 1
+			}
+		}
+		return
+	}
+	a := draw(c.m * c.k)
+	var b [benchpair.Changes]six
+	for j := range b {
+		b[j] = draw(c.k * c.n)
+	}
+	return a, b
+}
+
+var rectMethods func(rectCase) []single.Method
+
+func depthJobs() []benchpair.Job {
+	if rectMethods == nil || single.SGEMM == nil {
+		panic("-depth needs GOEXPERIMENT=simd with -tags accelerate")
+	}
+	var jobs []benchpair.Job
+	for _, c := range rectCases {
+		jobs = append(jobs, benchpair.Job{
+			Name: c.name, Group: "depth", M: c.m, K: c.k, N: c.n,
+			Methods: func() []single.Method { return rectMethods(c) },
+		})
+	}
+	return jobs
+}

@@ -65,11 +65,16 @@ func outputs(n int) (y answers) {
 }
 
 func reference(a, b six, n int) answers {
-	y := outputs(n)
+	return referenceRect(a, b, n, n, n)
+}
+
+func referenceRect(a, b six, m, depth, n int) answers {
+	var y answers
 	for v := range y {
-		for i := range n {
-			for k := range n {
-				x := int32(a[v][i*n+k])
+		y[v] = make([]int32, m*n)
+		for i := range m {
+			for k := range depth {
+				x := int32(a[v][i*depth+k])
 				for j := range n {
 					y[v][i*n+j] += x * int32(b[v][k*n+j])
 				}
@@ -225,9 +230,10 @@ func main() {
 	layout := flag.Bool("layout", false, "compare symmetric and unequal shifts on independent ternary inputs")
 	vector := flag.Bool("vector", false, "compare SIMD output conversion with and without asymmetric packing")
 	raw := flag.Bool("raw", false, "include expanding or packing int8 inputs on every call")
+	depth := flag.Bool("depth", false, "vary inner dimension with six equal FP32 output shapes")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth} {
 		if selected {
 			modes++
 		}
@@ -236,6 +242,10 @@ func main() {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *depth {
+		cmd.Execute(depthJobs(), "inplace")
+		return
+	}
 	if *layout || *vector || *raw {
 		group := "layout"
 		cases := layoutCases

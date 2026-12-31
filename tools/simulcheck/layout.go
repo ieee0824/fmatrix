@@ -68,9 +68,13 @@ func nativeOutput(n int, a *operand, b [benchpair.Changes]*operand, want [benchp
 }
 
 func floatOutput(name string, n int, want [benchpair.Changes]answers, run func(int, *[count][]float32)) single.Method {
+	return verifyFloat(name, n*n, want, run)
+}
+
+func verifyFloat(name string, size int, want [benchpair.Changes]answers, run func(int, *[count][]float32)) single.Method {
 	var out [count][]float32
 	for h := range out {
-		out[h] = make([]float32, n*n)
+		out[h] = make([]float32, size)
 	}
 	for j := range want {
 		for h := range out {
