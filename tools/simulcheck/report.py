@@ -49,13 +49,21 @@ def main():
     mode.add_argument("--triple", action="store_true")
     mode.add_argument("--storage", action="store_true")
     mode.add_argument("--tile", action="store_true")
+    mode.add_argument("--calls", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
     jobs = [("six-96", "96"), ("six-128", "128")]
     group, anchor, seeds = "ternary", "radix", (55301, 55302)
     primary, controls = {"radix", "pan"}, {"bits", "dense", "blas32"}
-    if args.tile:
+    if args.calls:
+        base = base / "calls"
+        names = ["dense", "four", "loop"]
+        jobs = [("small","128"), ("dense384","384"), ("dense512","512"),
+                ("packed512","512"), ("panel512","512")]
+        group, anchor, seeds = "calls", "loop", (56501, 56502)
+        primary, controls = {"loop"}, {"dense"}
+    elif args.tile:
         base = base / "tile"
         names = ["dense", "tilebase", "two", "tile", "denseRaw", "twoRaw", "tileRaw"]
         jobs = [(f"tile-{n}", str(n)) for n in (256,384,512,1024)]
@@ -132,10 +140,14 @@ def main():
         key, side = jobs[j // len(names)]
         name = names[j % len(names)]
         depth = key.split("-")[1] if args.depth or args.overlap or args.post or args.triple else side
-        pairs.require(r == dict(case=key, group=group, m=side, k=depth, n=side,
-                                method=name, batch="false", cap="0"), r)
+        height = {"packed512": "256", "panel512": "64"}.get(key, side) if args.calls else side
+        batch = "true" if args.calls and name == "loop" else "false"
+        pairs.require(r == dict(case=key, group=group, m=height, k=depth, n=side,
+                                method=name, batch=batch, cap="0"), r)
         cases.setdefault(key, {})[name] = r
     comparisons = {"primary": (primary, controls)}
+    if args.calls:
+        comparisons["four"] = ({"four"}, {"dense"})
     if args.tile:
         comparisons["raw"] = ({"tileRaw"}, {"denseRaw"})
         comparisons["same"] = ({"tile"}, {"tilebase"})
