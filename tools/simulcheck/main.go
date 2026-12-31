@@ -238,9 +238,10 @@ func main() {
 	storage := flag.Bool("storage", false, "convert packed trits to computation digits on each call")
 	tile := flag.Bool("tile", false, "decode pairs immediately after each smaller row panel")
 	calls := flag.Bool("calls", false, "diagnose the Go to BLAS call boundary without decoding")
+	sequence := flag.Bool("sequence", false, "repeat the full reference loop in C while decoding packed outputs in Go")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence} {
 		if selected {
 			modes++
 		}
@@ -249,6 +250,10 @@ func main() {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *sequence {
+		cmd.Execute(sequenceJobs(), "three")
+		return
+	}
 	if *calls {
 		cmd.Execute(callJobs(), "loop")
 		return

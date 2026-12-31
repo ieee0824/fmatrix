@@ -73,6 +73,22 @@ func (r *rowData) verify(name string, dst []float32, f func(int)) single.Method 
 }
 
 var rowMethods func(*rowData) []single.Method
+var sequenceMethods func(*rowData) []single.Method
+
+func sequenceJobs() []benchpair.Job {
+	if sequenceMethods == nil || single.BLASSequence == nil {
+		panic("-sequence needs GOEXPERIMENT=simd with -tags accelerate")
+	}
+	var jobs []benchpair.Job
+	for _, c := range tripleCases() {
+		if c.k != 176 && c.k != 256 && c.k != 272 {
+			continue
+		}
+		jobs = append(jobs, benchpair.Job{Name: c.name, Group: "sequence", M: c.m, K: c.k, N: c.n, Methods: func() []single.Method { return sequenceMethods(drawRows(c)) }})
+	}
+	return jobs
+}
+
 var tileMethods func(*rowData) []single.Method
 
 func tileJobs() []benchpair.Job {

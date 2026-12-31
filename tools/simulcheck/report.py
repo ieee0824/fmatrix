@@ -50,13 +50,20 @@ def main():
     mode.add_argument("--storage", action="store_true")
     mode.add_argument("--tile", action="store_true")
     mode.add_argument("--calls", action="store_true")
+    mode.add_argument("--sequence", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
     jobs = [("six-96", "96"), ("six-128", "128")]
     group, anchor, seeds = "ternary", "radix", (55301, 55302)
     primary, controls = {"radix", "pan"}, {"bits", "dense", "blas32"}
-    if args.calls:
+    if args.sequence:
+        base = base / "sequence"
+        names = ["dense", "go", "two", "three"]
+        jobs = [(f"panel-{k}{tag}", "384") for tag in ("","-a","-b") for k in (176,256,272)]
+        group, anchor, seeds = "sequence", "three", (56601, 56602)
+        primary, controls = {"three"}, {"dense"}
+    elif args.calls:
         base = base / "calls"
         names = ["dense", "four", "loop"]
         jobs = [("small","128"), ("dense384","384"), ("dense512","512"),
@@ -139,13 +146,17 @@ def main():
     for j, r in enumerate(audit):
         key, side = jobs[j // len(names)]
         name = names[j % len(names)]
-        depth = key.split("-")[1] if args.depth or args.overlap or args.post or args.triple else side
+        depth = key.split("-")[1] if args.depth or args.overlap or args.post or args.triple or args.sequence else side
         height = {"packed512": "256", "panel512": "64"}.get(key, side) if args.calls else side
-        batch = "true" if args.calls and name == "loop" else "false"
+        batch = "true" if ((args.calls and name == "loop") or (args.sequence and name == "dense")) else "false"
         pairs.require(r == dict(case=key, group=group, m=height, k=depth, n=side,
                                 method=name, batch=batch, cap="0"), r)
         cases.setdefault(key, {})[name] = r
     comparisons = {"primary": (primary, controls)}
+    if args.sequence:
+        comparisons["two"] = ({"two"}, {"dense"})
+        comparisons["vs_two"] = ({"three"}, {"two"})
+        comparisons["call"] = ({"dense"}, {"go"})
     if args.calls:
         comparisons["four"] = ({"four"}, {"dense"})
     if args.tile:
@@ -178,7 +189,7 @@ def main():
     study = Simultaneous(base, "simul", seeds, anchor, set(names), comparisons, set())
     for name, rows in study.analyze(cases, "product", False):
         pairs.emit(rows, base / f"product_{name}.csv", args.check)
-    if group in {"rows", "triple", "storage", "tile", "calls"}:
+    if group in {"rows", "triple", "storage", "tile", "calls", "sequence"}:
         pairs.emit(clocks(base, seeds), base / "product_clocks.csv", args.check)
 
 
