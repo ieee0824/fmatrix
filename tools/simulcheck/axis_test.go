@@ -1,6 +1,8 @@
 package main
 
 import (
+	"runtime"
+	"runtime/debug"
 	"testing"
 
 	"fmatrix/internal/single"
@@ -8,11 +10,16 @@ import (
 
 func TestAxisProducts(t *testing.T) {
 	defer single.Start()()
+	// AllocsPerRun reads process-wide counters. Match the timing
+	// schedule by completing GC after setup, outside the single run.
+	defer debug.SetGCPercent(debug.SetGCPercent(-1))
 	for _, c := range append(axisCases(), rectCase{"unit", 1, 1, 1, 1}, rectCase{"odd", 11, 2047, 7, 2}, rectCase{"even", 10, 2047, 6, 3}) {
 		r := drawRows(c)
-		for _, m := range makeAxis(r) {
-			if testing.AllocsPerRun(1, m.Run) != 0 {
-				t.Fatal(c, m.Name, "worker or allocation")
+		methods := makeAxis(r)
+		runtime.GC()
+		for _, m := range methods {
+			if n := testing.AllocsPerRun(1, m.Run); n != 0 {
+				t.Fatal(c, m.Name, "allocations", n)
 			}
 		}
 		if r.m <= 11 {
