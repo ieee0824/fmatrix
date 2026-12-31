@@ -53,33 +53,36 @@ func (c layoutCase) inputs() (*operand, [benchpair.Changes]*operand) {
 // A secondary time reference: return six independent native FP32
 // outputs, with no conversion. This has a different output type.
 func nativeOutput(n int, a *operand, b [benchpair.Changes]*operand, want [benchpair.Changes]answers) single.Method {
+	return floatOutput("native", n, want, func(j int, out *[count][]float32) {
+		for h := range out {
+			single.SGEMM(out[h], a.fp[h], b[j].fp[h], n, n, n, n)
+		}
+	})
+}
+
+func floatOutput(name string, n int, want [benchpair.Changes]answers, run func(int, *[count][]float32)) single.Method {
 	var out [count][]float32
 	for h := range out {
 		out[h] = make([]float32, n*n)
 	}
-	run := func(j int) {
-		for h := range out {
-			single.SGEMM(out[h], a.fp[h], b[j].fp[h], n, n, n, n)
-		}
-	}
-	for j := range b {
+	for j := range want {
 		for h := range out {
 			for i := range out[h] {
 				out[h][i] = 9999
 			}
 		}
-		run(j)
+		run(j, &out)
 		for h := range out {
 			for i, v := range out[h] {
 				if v != float32(want[j][h][i]) {
-					panic("native SGEMM result")
+					panic(name + " SGEMM result")
 				}
 			}
 		}
 	}
-	return single.Method{Name: "native", Run: func() {
-		for j := range b {
-			run(j)
+	return single.Method{Name: name, Run: func() {
+		for j := range want {
+			run(j, &out)
 		}
 	}}
 }

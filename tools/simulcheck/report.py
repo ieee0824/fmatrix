@@ -19,6 +19,7 @@ def main():
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--fp-pairs", action="store_true")
     mode.add_argument("--layout", action="store_true")
+    mode.add_argument("--vector", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
@@ -31,13 +32,18 @@ def main():
         jobs += [("cap63-128", "128"), ("full-128", "128")]
         group, anchor, seeds = "fp-pairs", "paired", (55401, 55402)
         primary, controls = {"paired"}, {"dense"}
-    elif args.layout:
-        base = base / "layout"
-        names = ["dense", "paired", "shift", "native"]
+    elif args.layout or args.vector:
         jobs += [(f"check{j}-{n}", n) for j in (1, 2) for n in ("96", "128")]
         jobs += [("carry-128", "128")]
-        group, anchor, seeds = "layout", "shift", (55501, 55502)
-        primary, controls = {"shift"}, {"dense", "paired"}
+        if args.layout:
+            names = ["dense", "paired", "shift", "native"]
+            group, anchor, seeds = "layout", "shift", (55501, 55502)
+            primary, controls = {"shift"}, {"dense", "paired"}
+        else:
+            names = ["dense", "shift", "native", "shiftfp"]
+            group, anchor, seeds = "vector", "shift", (55601, 55602)
+            primary, controls = {"shift"}, {"dense"}
+        base = base / group
     cases = {}
     audit = pairs.table(base / "audit.csv")
     pairs.require(len(audit) == len(jobs) * len(names), "audit size")
@@ -47,8 +53,10 @@ def main():
         pairs.require(r == dict(case=key, group=group, m=side, k=side, n=side,
                                 method=name, batch="false", cap="0"), r)
         cases.setdefault(key, {})[name] = r
-    study = Simultaneous(base, "simul", seeds, anchor, set(names),
-                         {"primary": (primary, controls)}, set())
+    comparisons = {"primary": (primary, controls)}
+    if args.vector:
+        comparisons["float"] = ({"shiftfp"}, {"native"})
+    study = Simultaneous(base, "simul", seeds, anchor, set(names), comparisons, set())
     for name, rows in study.analyze(cases, "product", False):
         pairs.emit(rows, base / f"product_{name}.csv", args.check)
 

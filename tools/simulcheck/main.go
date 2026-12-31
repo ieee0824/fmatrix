@@ -2,6 +2,8 @@
 // products under several exact input representations.
 package main
 
+//go:generate go run genvector.go
+
 import (
 	"flag"
 	"fmt"
@@ -133,35 +135,47 @@ func preparedMethods(a *operand, b [benchpair.Changes]*operand, n int, fpPairs, 
 	for j := range b {
 		want[j] = reference(a.raw, b[j].raw, n)
 	}
-	y := outputs(n)
-	var out []single.Method
-	add := func(name string, f func(int)) {
-		for j := range b {
-			for h := range y {
-				for i, x := range want[j][h] {
-					y[h][i] = ^x
-				}
-			}
-			f(j)
-			for h := range y {
-				if !slices.Equal(y[h], want[j][h]) {
-					panic(fmt.Sprintf("%s n=%d batch %d result %d", name, n, j, h))
-				}
-			}
-		}
-		out = append(out, single.Method{Name: name, Run: func() {
-			for j := range benchpair.Changes {
-				f(j)
-			}
-		}})
-	}
+	r := verified{y: outputs(n), want: &want}
 	if fpPairs {
-		addPairs(add, n, a, b, y, layout)
+		addPairs(r.add, n, a, b, r.y, layout)
 		if layout {
-			out = append(out, nativeOutput(n, a, b, want))
+			r.out = append(r.out, nativeOutput(n, a, b, want))
 		}
-		return out
+		return r.out
 	}
+	addOriginal(r.add, n, a, b, r.y)
+	return r.out
+}
+
+type verified struct {
+	y    answers
+	want *[benchpair.Changes]answers
+	out  []single.Method
+}
+
+func (r *verified) add(name string, f func(int)) {
+	y, want := r.y, r.want
+	for j := range want {
+		for h := range y {
+			for i, x := range want[j][h] {
+				y[h][i] = ^x
+			}
+		}
+		f(j)
+		for h := range y {
+			if !slices.Equal(y[h], want[j][h]) {
+				panic(fmt.Sprintf("%s length %d batch %d result %d", name, len(y[h]), j, h))
+			}
+		}
+	}
+	r.out = append(r.out, single.Method{Name: name, Run: func() {
+		for j := range benchpair.Changes {
+			f(j)
+		}
+	}})
+}
+
+func addOriginal(add func(string, func(int)), n int, a *operand, b [benchpair.Changes]*operand, y answers) {
 	var pan [benchpair.Changes][count / 2]panInput
 	for j := range b {
 		for h := range pan[j] {
@@ -200,23 +214,35 @@ func preparedMethods(a *operand, b [benchpair.Changes]*operand, n int, fpPairs, 
 			}
 		})
 	}
-	return out
 }
+
+var vectorMethods func(layoutCase) []single.Method
 
 func main() {
 	cmd := benchpair.Register(flag.CommandLine, 55301)
 	fpPairs := flag.Bool("fp-pairs", false, "compare separate and packed SGEMM on guarded ternary inputs")
 	layout := flag.Bool("layout", false, "compare symmetric and unequal shifts on independent ternary inputs")
+	vector := flag.Bool("vector", false, "compare SIMD output conversion with and without asymmetric packing")
 	flag.Parse()
-	if flag.NArg() != 0 || *fpPairs && *layout {
+	if flag.NArg() != 0 || *fpPairs && (*layout || *vector) || *layout && *vector {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
-	if *layout {
+	if *layout || *vector {
+		group := "layout"
+		if *vector {
+			if vectorMethods == nil || single.SGEMM == nil {
+				panic("-vector needs GOEXPERIMENT=simd with -tags accelerate")
+			}
+			group = "vector"
+		}
 		for _, c := range layoutCases {
 			jobs = append(jobs, benchpair.Job{
-				Name: c.name, Group: "layout", M: c.n, K: c.n, N: c.n,
+				Name: c.name, Group: group, M: c.n, K: c.n, N: c.n,
 				Methods: func() []single.Method {
+					if *vector {
+						return vectorMethods(c)
+					}
 					a, b := c.inputs()
 					return preparedMethods(a, b, c.n, true, true)
 				},
