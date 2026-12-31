@@ -1,4 +1,4 @@
-"""Check the five-trit storage decoder and two-row multiply on raspi0.
+"""Check five-trit storage and exact two- and three-row products on raspi0.
 
 All generated files stay in a fresh build directory. Only our ARM ELF and
 generated input go into QEMU. We compare every single-precision output bit.
@@ -59,19 +59,28 @@ def receive(out, shift, expected):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="compare the output list to the archive")
-    parser.add_argument("--wide", action="store_true", help="exercise the nonbinary bases and extreme digits")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--wide", action="store_true", help="exercise the nonbinary bases and extreme digits")
+    mode.add_argument("--levels", action="store_true", help="check every certified three-digit base")
     opt = parser.parse_args()
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix="simul-arm.", dir=build))
     print(out, file=sys.stderr)
-    fixtures = "wide_fixtures.go" if opt.wide else "fixtures.go"
-    stem = "arm-wide" if opt.wide else "arm"
+    fixtures = "wide_fixtures.go" if opt.wide or opt.levels else "fixtures.go"
+    stem = "arm-levels" if opt.levels else "arm-wide" if opt.wide else "arm"
     for p in [HERE / fixtures, HERE / "guest_arm.go", HERE / "wide_guest_arm.go", HERE / "vfp_arm.s",
               HERE.parent / "storage.go", ROOT / "tools/armprobe/guest/boot_arm.s"]:
         shutil.copyfile(p, out / p.name)
     env = dict(os.environ, GOEXPERIMENT="")
-    table = subprocess.check_output(["go", "run", fixtures, "storage.go"], cwd=out, env=env)
+    command = ["go", "run", fixtures, "storage.go"]
+    if opt.wide or opt.levels:
+        for name in ("wide.go", "levels.go"):
+            shutil.copyfile(HERE.parent / name, out / name)
+            command.append(name)
+    if opt.levels:
+        command.append("levels")
+    table = subprocess.check_output(command, cwd=out, env=env)
     env.update(GOOS="linux", GOARCH="arm", GOARM="6", CGO_ENABLED="0")
     subprocess.run(["go", "build", "-trimpath", "-buildvcs=false", "-tags=armprobe",
                     "-ldflags=-E main.boot -T 0x101000", "-o", "guest.elf", "."],

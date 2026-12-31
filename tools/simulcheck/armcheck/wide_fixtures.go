@@ -20,6 +20,14 @@ func main() {
 		}
 	}
 	limits := [][4]int{{5794, 2, 2895, 2895}, {322, 3, 160, 161}, {310, 3, 154, 174}}
+	if len(os.Args) == 2 && os.Args[1] == "levels" {
+		limits = nil
+		for _, d := range tripleLevels {
+			limits = append(limits, [4]int{d.base, 3, d.low, d.high})
+		}
+	} else if len(os.Args) != 1 {
+		panic("unexpected fixture arguments")
+	}
 	count := 0
 	for _, s := range limits {
 		count += 1 + (1 << s[1])
