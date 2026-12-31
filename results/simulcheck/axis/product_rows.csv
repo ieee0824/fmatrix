@@ -1,0 +1,13 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+axis-127,axis,63,2047,127,rows,dense,1.58170682,dense,1.57980492,faster,1,1,faster
+axis-127-a,axis,63,2047,127,rows,dense,1.58223040,dense,1.57686446,faster,1,1,faster
+axis-127-b,axis,63,2047,127,rows,dense,1.58104052,dense,1.58165338,faster,1,1,faster
+axis-191,axis,63,127,191,rows,dense,1.53086587,dense,1.52804241,faster,1,1,faster
+axis-191-a,axis,63,127,191,rows,dense,1.53842886,dense,1.53552429,faster,1,1,faster
+axis-191-b,axis,63,127,191,rows,dense,1.54107724,dense,1.53826425,faster,1,1,faster
+axis-192,axis,64,512,192,rows,dense,1.57688233,dense,1.57832743,faster,1,1,faster
+axis-192-a,axis,64,512,192,rows,dense,1.57716658,dense,1.57534341,faster,1,1,faster
+axis-192-b,axis,64,512,192,rows,dense,1.57591855,dense,1.57404858,faster,1,1,faster
+axis-64,axis,192,512,64,rows,dense,1.74349695,dense,1.74503699,faster,1,1,faster
+axis-64-a,axis,192,512,64,rows,dense,1.74283754,dense,1.74554090,faster,1,1,faster
+axis-64-b,axis,192,512,64,rows,dense,1.74173110,dense,1.74335403,faster,1,1,faster
