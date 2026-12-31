@@ -53,13 +53,20 @@ def main():
     mode.add_argument("--sequence", action="store_true")
     mode.add_argument("--cross", action="store_true")
     mode.add_argument("--axis", action="store_true")
+    mode.add_argument("--columns", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
     jobs = [("six-96", "96"), ("six-128", "128")]
     group, anchor, seeds = "ternary", "radix", (55301, 55302)
     primary, controls = {"radix", "pan"}, {"bits", "dense", "blas32"}
-    if args.axis:
+    if args.columns:
+        base = base / "columns"
+        names = ["dense", "go", "rows", "cols"]
+        jobs = [(f"columns-{n}{tag}", str(n)) for tag in ("", "-a", "-b") for n in (128, 256, 512, 1024)]
+        group, anchor, seeds = "columns", "dense", (56901, 56902)
+        primary, controls = {"rows"}, {"dense"}
+    elif args.axis:
         base = base / "axis"
         names = ["dense", "rows", "cols"]
         jobs = [(f"axis-{n}{tag}", str(n)) for tag in ("", "-a", "-b") for n in (192, 64, 191, 127)]
@@ -167,11 +174,16 @@ def main():
         if args.axis:
             height, depth = {"192": ("64", "512"), "64": ("192", "512"),
                              "191": ("63", "127"), "127": ("63", "2047")}[side]
-        batch = "true" if ((args.calls and name == "loop") or (args.sequence and name == "dense")) else "false"
+        batch = "true" if ((args.calls and name == "loop") or ((args.sequence or args.columns) and name == "dense")) else "false"
         pairs.require(r == dict(case=key, group=group, m=height, k=depth, n=side,
                                 method=name, batch=batch, cap="0"), r)
         cases.setdefault(key, {})[name] = r
     comparisons = {"primary": (primary, controls)}
+    if args.columns:
+        comparisons["cols"] = ({"cols"}, {"dense"})
+        comparisons["axis"] = ({"cols"}, {"rows"})
+        comparisons["go"] = ({"rows"}, {"go"})
+        comparisons["call"] = ({"dense"}, {"go"})
     if args.axis:
         comparisons["cols"] = ({"cols"}, {"dense"})
         comparisons["rows"] = ({"rows"}, {"dense"})
@@ -218,7 +230,7 @@ def main():
     study = Simultaneous(base, "simul", seeds, anchor, set(names), comparisons, set())
     for name, rows in study.analyze(cases, "product", False):
         pairs.emit(rows, base / f"product_{name}.csv", args.check)
-    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis"}:
+    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns"}:
         pairs.emit(clocks(base, seeds), base / "product_clocks.csv", args.check)
 
 

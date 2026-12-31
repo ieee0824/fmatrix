@@ -12,8 +12,7 @@ func init() { sequenceMethods = makeSequence }
 // Give the ordinary product the same four ordered inputs but move
 // the whole repetition loop into C. The single output is overwritten
 // after each query in exactly the same way as the packed callers.
-func makeSequence(r *rowData) []single.Method {
-	w := r.tripleWork()
+func (r *rowData) referenceLoop(w *rowWork) single.Method {
 	size := r.k * r.n
 	b := make([]float32, (2*benchpair.Changes-1)*size)
 	for j := 0; j < 2*benchpair.Changes-1; j++ {
@@ -41,9 +40,15 @@ func makeSequence(r *rowData) []single.Method {
 		}
 	}
 	loop := s(0)
+	return single.Method{Name: "dense", Run: func() { loop(1) }, Batch: loop}
+}
+
+func makeSequence(r *rowData) []single.Method {
+	w := r.tripleWork()
+	ref := r.referenceLoop(w)
 	p := r.triple(true)
 	return []single.Method{
-		{Name: "dense", Run: func() { loop(1) }, Batch: loop},
+		ref,
 		r.verify("go", w.dst, func(j int) { single.SGEMM(w.dst, w.expanded, w.b[j], r.m, r.k, r.n, r.k) }),
 		r.verify("two", w.dst, func(j int) { r.product2(w.dst, w.pair, w.b[j]) }),
 		r.verify("three", w.dst, func(j int) { p.run(r, w, j) }),

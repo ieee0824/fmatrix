@@ -73,6 +73,22 @@ func (r *rowData) verify(name string, dst []float32, f func(int)) single.Method 
 }
 
 var rowMethods func(*rowData) []single.Method
+var columnMethods func(*rowData) []single.Method
+
+func columnJobs() []benchpair.Job {
+	if columnMethods == nil || single.BLASSequence == nil {
+		panic("-columns needs GOEXPERIMENT=simd and Accelerate")
+	}
+	var jobs []benchpair.Job
+	for i, tag := range []string{"", "-a", "-b"} {
+		for _, n := range []int{128, 256, 512, 1024} {
+			c := rectCase{fmt.Sprintf("columns-%d%s", n, tag), n, n, n, []uint64{19553, 20553, 21553}[i]}
+			jobs = append(jobs, benchpair.Job{Name: c.name, Group: "columns", M: c.m, K: c.k, N: c.n, Methods: func() []single.Method { return columnMethods(drawRows(c)) }})
+		}
+	}
+	return jobs
+}
+
 var crossMethods func(*rowData) []single.Method
 
 func crossJobs() []benchpair.Job {
