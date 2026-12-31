@@ -242,9 +242,10 @@ func main() {
 	cross := flag.Bool("cross", false, "fix the number of trits per byte while varying the number of cross-byte pairs")
 	axis := flag.Bool("axis", false, "compare row and column packing on single-thread Gonum")
 	columns := flag.Bool("columns", false, "compare row and column packing with a repeated BLAS reference")
+	radixRange := flag.Bool("range", false, "use exact nonbinary spacing for three packed rows")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange} {
 		if selected {
 			modes++
 		}
@@ -253,6 +254,10 @@ func main() {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *radixRange {
+		cmd.Execute(rangeJobs(), "wide")
+		return
+	}
 	if *columns {
 		cmd.Execute(columnJobs(), "dense")
 		return

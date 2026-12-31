@@ -461,6 +461,188 @@ func twoRowsTo(lo, hi, src []float32) {
 	}
 }
 
+// A reciprocal followed by rounding near 1.5*2^23. The caller
+// must supply one of the certified radices and bounded digits.
+// The error bound covers fused and separately rounded operations.
+
+func splitWide2(lo, hi []float32, base float32) {
+	w := simd.Float32s{}.Len()
+	end := len(hi) - len(hi)%(16*w)
+	lo = lo[:len(hi)]
+	const bias = float32(1.5 * (1 << 23))
+	d, neg := simd.BroadcastFloat32s(bias), simd.BroadcastFloat32s(-base)
+	u := simd.BroadcastFloat32s(1 / base)
+	i := 0
+	for ; i < end; i += 16 * w {
+		l, h := lo[i:i+16*w:i+16*w], hi[i:i+16*w:i+16*w]
+
+		x, y := simd.LoadFloat32s(h), simd.LoadFloat32s(h[1*w:])
+		p, q := x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
+		p.MulAdd(neg, x).Store(l)
+		q.MulAdd(neg, y).Store(l[1*w:])
+		p.Store(h)
+		q.Store(h[1*w:])
+
+		x, y = simd.LoadFloat32s(h[2*w:]), simd.LoadFloat32s(h[3*w:])
+		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
+		p.MulAdd(neg, x).Store(l[2*w:])
+		q.MulAdd(neg, y).Store(l[3*w:])
+		p.Store(h[2*w:])
+		q.Store(h[3*w:])
+
+		x, y = simd.LoadFloat32s(h[4*w:]), simd.LoadFloat32s(h[5*w:])
+		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
+		p.MulAdd(neg, x).Store(l[4*w:])
+		q.MulAdd(neg, y).Store(l[5*w:])
+		p.Store(h[4*w:])
+		q.Store(h[5*w:])
+
+		x, y = simd.LoadFloat32s(h[6*w:]), simd.LoadFloat32s(h[7*w:])
+		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
+		p.MulAdd(neg, x).Store(l[6*w:])
+		q.MulAdd(neg, y).Store(l[7*w:])
+		p.Store(h[6*w:])
+		q.Store(h[7*w:])
+
+		x, y = simd.LoadFloat32s(h[8*w:]), simd.LoadFloat32s(h[9*w:])
+		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
+		p.MulAdd(neg, x).Store(l[8*w:])
+		q.MulAdd(neg, y).Store(l[9*w:])
+		p.Store(h[8*w:])
+		q.Store(h[9*w:])
+
+		x, y = simd.LoadFloat32s(h[10*w:]), simd.LoadFloat32s(h[11*w:])
+		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
+		p.MulAdd(neg, x).Store(l[10*w:])
+		q.MulAdd(neg, y).Store(l[11*w:])
+		p.Store(h[10*w:])
+		q.Store(h[11*w:])
+
+		x, y = simd.LoadFloat32s(h[12*w:]), simd.LoadFloat32s(h[13*w:])
+		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
+		p.MulAdd(neg, x).Store(l[12*w:])
+		q.MulAdd(neg, y).Store(l[13*w:])
+		p.Store(h[12*w:])
+		q.Store(h[13*w:])
+
+		x, y = simd.LoadFloat32s(h[14*w:]), simd.LoadFloat32s(h[15*w:])
+		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
+		p.MulAdd(neg, x).Store(l[14*w:])
+		q.MulAdd(neg, y).Store(l[15*w:])
+		p.Store(h[14*w:])
+		q.Store(h[15*w:])
+	}
+	for ; i < len(hi); i++ {
+		x := hi[i]
+		p := float32(float32(x*(1/base))+bias) - bias
+		lo[i] = x - base*p
+		hi[i] = p
+	}
+}
+
+func splitWide3(lo, mid, hi []float32, base float32) {
+	w := simd.Float32s{}.Len()
+	end := len(hi) - len(hi)%(16*w)
+	lo = lo[:len(hi)]
+	const bias = float32(1.5 * (1 << 23))
+	d, neg := simd.BroadcastFloat32s(bias), simd.BroadcastFloat32s(-base)
+	u := simd.BroadcastFloat32s(1 / base)
+	mid = mid[:len(hi)]
+	v := simd.BroadcastFloat32s(1 / (base * base))
+	i := 0
+	for ; i < end; i += 16 * w {
+		l, h := lo[i:i+16*w:i+16*w], hi[i:i+16*w:i+16*w]
+		m := mid[i : i+16*w : i+16*w]
+
+		x, y := simd.LoadFloat32s(h), simd.LoadFloat32s(h[1*w:])
+		p, q := x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
+		p.MulAdd(neg, x).Store(l)
+		q.MulAdd(neg, y).Store(l[1*w:])
+		r, s := x.MulAdd(v, d).Sub(d), y.MulAdd(v, d).Sub(d)
+		r.MulAdd(neg, p).Store(m)
+		s.MulAdd(neg, q).Store(m[1*w:])
+		r.Store(h)
+		s.Store(h[1*w:])
+
+		x, y = simd.LoadFloat32s(h[2*w:]), simd.LoadFloat32s(h[3*w:])
+		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
+		p.MulAdd(neg, x).Store(l[2*w:])
+		q.MulAdd(neg, y).Store(l[3*w:])
+		r, s = x.MulAdd(v, d).Sub(d), y.MulAdd(v, d).Sub(d)
+		r.MulAdd(neg, p).Store(m[2*w:])
+		s.MulAdd(neg, q).Store(m[3*w:])
+		r.Store(h[2*w:])
+		s.Store(h[3*w:])
+
+		x, y = simd.LoadFloat32s(h[4*w:]), simd.LoadFloat32s(h[5*w:])
+		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
+		p.MulAdd(neg, x).Store(l[4*w:])
+		q.MulAdd(neg, y).Store(l[5*w:])
+		r, s = x.MulAdd(v, d).Sub(d), y.MulAdd(v, d).Sub(d)
+		r.MulAdd(neg, p).Store(m[4*w:])
+		s.MulAdd(neg, q).Store(m[5*w:])
+		r.Store(h[4*w:])
+		s.Store(h[5*w:])
+
+		x, y = simd.LoadFloat32s(h[6*w:]), simd.LoadFloat32s(h[7*w:])
+		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
+		p.MulAdd(neg, x).Store(l[6*w:])
+		q.MulAdd(neg, y).Store(l[7*w:])
+		r, s = x.MulAdd(v, d).Sub(d), y.MulAdd(v, d).Sub(d)
+		r.MulAdd(neg, p).Store(m[6*w:])
+		s.MulAdd(neg, q).Store(m[7*w:])
+		r.Store(h[6*w:])
+		s.Store(h[7*w:])
+
+		x, y = simd.LoadFloat32s(h[8*w:]), simd.LoadFloat32s(h[9*w:])
+		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
+		p.MulAdd(neg, x).Store(l[8*w:])
+		q.MulAdd(neg, y).Store(l[9*w:])
+		r, s = x.MulAdd(v, d).Sub(d), y.MulAdd(v, d).Sub(d)
+		r.MulAdd(neg, p).Store(m[8*w:])
+		s.MulAdd(neg, q).Store(m[9*w:])
+		r.Store(h[8*w:])
+		s.Store(h[9*w:])
+
+		x, y = simd.LoadFloat32s(h[10*w:]), simd.LoadFloat32s(h[11*w:])
+		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
+		p.MulAdd(neg, x).Store(l[10*w:])
+		q.MulAdd(neg, y).Store(l[11*w:])
+		r, s = x.MulAdd(v, d).Sub(d), y.MulAdd(v, d).Sub(d)
+		r.MulAdd(neg, p).Store(m[10*w:])
+		s.MulAdd(neg, q).Store(m[11*w:])
+		r.Store(h[10*w:])
+		s.Store(h[11*w:])
+
+		x, y = simd.LoadFloat32s(h[12*w:]), simd.LoadFloat32s(h[13*w:])
+		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
+		p.MulAdd(neg, x).Store(l[12*w:])
+		q.MulAdd(neg, y).Store(l[13*w:])
+		r, s = x.MulAdd(v, d).Sub(d), y.MulAdd(v, d).Sub(d)
+		r.MulAdd(neg, p).Store(m[12*w:])
+		s.MulAdd(neg, q).Store(m[13*w:])
+		r.Store(h[12*w:])
+		s.Store(h[13*w:])
+
+		x, y = simd.LoadFloat32s(h[14*w:]), simd.LoadFloat32s(h[15*w:])
+		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
+		p.MulAdd(neg, x).Store(l[14*w:])
+		q.MulAdd(neg, y).Store(l[15*w:])
+		r, s = x.MulAdd(v, d).Sub(d), y.MulAdd(v, d).Sub(d)
+		r.MulAdd(neg, p).Store(m[14*w:])
+		s.MulAdd(neg, q).Store(m[15*w:])
+		r.Store(h[14*w:])
+		s.Store(h[15*w:])
+	}
+	for ; i < len(hi); i++ {
+		x := hi[i]
+		p := float32(float32(x*(1/base))+bias) - bias
+		lo[i] = x - base*p
+		h := float32(float32(x*(1/(base*base)))+bias) - bias
+		mid[i], hi[i] = p-base*h, h
+	}
+}
+
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.
 func threeDirect(lo, mid, hi []float32) bool {

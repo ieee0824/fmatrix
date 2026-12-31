@@ -38,7 +38,8 @@ func main() {
 		Readers []string
 		Triples []string
 		Splits  []string
-	}{unroll, slots, pairs, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo"}}
+		Digits  []int
+	}{unroll, slots, pairs, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo"}, []int{2, 3}}
 	var src bytes.Buffer
 	if err := template.Must(template.New("vectors").Parse(source)).Execute(&src, data); err != nil {
 		panic(err)
@@ -177,6 +178,46 @@ func {{$name}}(lo, hi, p []float32) bool {
 		u := (v + 2048) >> 12
 		lo[i],hi[i] = float32(v-(u<<12)),float32(u)
 	}
+}
+{{end}}
+// A reciprocal followed by rounding near 1.5*2^23. The caller
+// must supply one of the certified radices and bounded digits.
+// The error bound covers fused and separately rounded operations.
+{{range $digits:=.Digits}}
+func {{if eq $digits 2}}splitWide2(lo,hi{{else}}splitWide3(lo,mid,hi{{end}} []float32, base float32) {
+	w:=simd.Float32s{}.Len()
+	end:=len(hi)-len(hi)%({{$.Unroll}}*w)
+	lo=lo[:len(hi)]
+	const bias = float32(1.5*(1<<23))
+	d,neg:=simd.BroadcastFloat32s(bias),simd.BroadcastFloat32s(-base)
+	u:=simd.BroadcastFloat32s(1/base)
+{{if eq $digits 3}}	mid=mid[:len(hi)]
+	v:=simd.BroadcastFloat32s(1/(base*base))
+{{end}}	i:=0
+	for ;i < end;i+={{$.Unroll}}*w{
+		l,h:=lo[i:i+{{$.Unroll}}*w:i+{{$.Unroll}}*w],hi[i:i+{{$.Unroll}}*w:i+{{$.Unroll}}*w]
+{{if eq $digits 3}}		m:=mid[i:i+{{$.Unroll}}*w:i+{{$.Unroll}}*w]
+{{end}}{{range $.Pairs}}
+		x,y {{.Bind}} simd.LoadFloat32s(h{{.Left}}),simd.LoadFloat32s(h{{.Right}})
+		p,q {{.Bind}} x.MulAdd(u,d).Sub(d),y.MulAdd(u,d).Sub(d)
+		p.MulAdd(neg,x).Store(l{{.Left}})
+		q.MulAdd(neg,y).Store(l{{.Right}})
+{{if eq $digits 3}}		r,s {{.Bind}} x.MulAdd(v,d).Sub(d),y.MulAdd(v,d).Sub(d)
+		r.MulAdd(neg,p).Store(m{{.Left}})
+		s.MulAdd(neg,q).Store(m{{.Right}})
+		r.Store(h{{.Left}})
+		s.Store(h{{.Right}})
+{{else}}		p.Store(h{{.Left}})
+		q.Store(h{{.Right}})
+{{end}}{{end}}	}
+	for ;i<len(hi);i++ {
+		x:=hi[i]
+		p:=float32(float32(x*(1/base))+bias)-bias
+		lo[i]=x-base*p
+{{if eq $digits 3}}		h:=float32(float32(x*(1/(base*base)))+bias)-bias
+		mid[i],hi[i]=p-base*h,h
+{{else}}		hi[i]=p
+{{end}}	}
 }
 {{end}}{{range $name:=.Triples}}
 // The last output initially holds the packed product. No mixed
