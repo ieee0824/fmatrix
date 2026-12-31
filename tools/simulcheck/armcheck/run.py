@@ -59,16 +59,19 @@ def receive(out, shift, expected):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="compare the output list to the archive")
+    parser.add_argument("--wide", action="store_true", help="exercise the nonbinary bases and extreme digits")
     opt = parser.parse_args()
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix="simul-arm.", dir=build))
     print(out, file=sys.stderr)
-    for p in [HERE / "fixtures.go", HERE / "guest_arm.go", HERE / "vfp_arm.s",
+    fixtures = "wide_fixtures.go" if opt.wide else "fixtures.go"
+    stem = "arm-wide" if opt.wide else "arm"
+    for p in [HERE / fixtures, HERE / "guest_arm.go", HERE / "wide_guest_arm.go", HERE / "vfp_arm.s",
               HERE.parent / "storage.go", ROOT / "tools/armprobe/guest/boot_arm.s"]:
         shutil.copyfile(p, out / p.name)
     env = dict(os.environ, GOEXPERIMENT="")
-    table = subprocess.check_output(["go", "run", "fixtures.go", "storage.go"], cwd=out, env=env)
+    table = subprocess.check_output(["go", "run", fixtures, "storage.go"], cwd=out, env=env)
     env.update(GOOS="linux", GOARCH="arm", GOARM="6", CGO_ENABLED="0")
     subprocess.run(["go", "build", "-trimpath", "-buildvcs=false", "-tags=armprobe",
                     "-ldflags=-E main.boot -T 0x101000", "-o", "guest.elf", "."],
@@ -78,13 +81,13 @@ def main():
         receive(out, shift, expected)
     digests = "".join(f"{hashlib.sha256((out/name).read_bytes()).hexdigest()}  {name}\n"
                       for name in ("input.bin", "expected.bin"))
-    (out / "arm.sha256").write_text(digests)
+    (out / (stem + ".sha256")).write_text(digests)
     print(digests, file=sys.stderr, end="")
     archive = ROOT / "results/simulcheck"
     if opt.check:
-        if table != (archive / "arm.csv").read_bytes():
+        if table != (archive / (stem + ".csv")).read_bytes():
             raise ValueError("case metadata differs from the archive")
-        if digests != (archive / "arm.sha256").read_text():
+        if digests != (archive / (stem + ".sha256")).read_text():
             raise ValueError("input or reference differs from the archive")
     sys.stdout.buffer.write(table)
 

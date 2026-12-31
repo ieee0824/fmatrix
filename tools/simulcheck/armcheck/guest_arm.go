@@ -23,6 +23,10 @@ func run() {
 	// Only the private, generated input.bin layout is accepted here.
 	data := (*[1 << 20]byte)(unsafe.Pointer(uintptr(0x06000000)))[:]
 	cases := *(*uint32)(unsafe.Pointer(&data[0]))
+	if cases&(1<<31) != 0 {
+		runWide(data, cases&^(1<<31))
+		return
+	}
 	off := 4
 	for i := uint32(0); i < cases; i++ {
 		shape := (*[3]uint32)(unsafe.Pointer(&data[off]))
