@@ -1,6 +1,8 @@
-"""Validate all six-product calls with the existing two-series rules."""
+"""Validate packed products with the two-series rules and report clock discrepancies."""
 import argparse
+from collections import defaultdict
 from pathlib import Path
+from statistics import median
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -11,6 +13,25 @@ class Simultaneous(Study):
     def roster(self, cases, phase):
         pairs.require(phase == "product", phase)
         return {(c, int(v["dense"]["n"])): set(v) | {"duplicate"} for c, v in cases.items()}
+
+
+def clocks(base, seeds):
+    """All observations, including those excluded by the stability checks."""
+    samples = defaultdict(list)
+    for seed in seeds:
+        for r in pairs.table(base / "raw" / f"product-{seed}.csv.gz"):
+            key = (r["case"], r["m"], r["k"], r["n"], r["method"])
+            samples[key].append(tuple(int(r[t + "_ns"]) for t in ("wall", "cpu", "thread")))
+    rows = []
+    for (case, m, k, n, method), values in sorted(samples.items()):
+        pairs.require(len(values) == len(seeds) * 24, (case, method))
+        row = dict(case=case, m=m, k=k, n=n, method=method, samples=len(values))
+        for j, col in ((1, "process"), (2, "thread")):
+            row[col + "_per_wall"] = median(v[j] / v[0] for v in values)
+            row[col + "_low"] = sum(100*v[j] < 95*v[0] for v in values)
+            row[col + "_high"] = sum(100*v[j] > 105*v[0] for v in values)
+        rows.append(row)
+    return rows
 
 
 def main():
@@ -26,13 +47,21 @@ def main():
     mode.add_argument("--post", action="store_true")
     mode.add_argument("--rows", action="store_true")
     mode.add_argument("--triple", action="store_true")
+    mode.add_argument("--storage", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
     jobs = [("six-96", "96"), ("six-128", "128")]
     group, anchor, seeds = "ternary", "radix", (55301, 55302)
     primary, controls = {"radix", "pan"}, {"bits", "dense", "blas32"}
-    if args.triple:
+    if args.storage:
+        base = base / "storage"
+        names = ["dense", "five", "four", "panel", "denseRaw", "twoRaw"]
+        jobs = [(f"store-{n}", str(n)) for n in (128,256,512,1024)]
+        jobs += [(f"store-{n}-{tag}", str(n)) for tag in ("a","b") for n in (128,256,512)]
+        group, anchor, seeds = "storage", "five", (56301, 56302)
+        primary, controls = {"five"}, {"dense"}
+    elif args.triple:
         base = base / "triple"
         names = ["dense", "two", "fixed3", "three"]
         jobs = [(f"panel-{k}", "384") for k in (128,176,192,256,272,288,320)]
@@ -99,6 +128,12 @@ def main():
                                 method=name, batch="false", cap="0"), r)
         cases.setdefault(key, {})[name] = r
     comparisons = {"primary": (primary, controls)}
+    if args.storage:
+        comparisons["four"] = ({"five"}, {"four"})
+        comparisons["panel"] = ({"panel"}, {"five"})
+        comparisons["panelbase"] = ({"panel"}, {"dense"})
+        comparisons["uncompressed"] = ({"five"}, {"twoRaw"})
+        comparisons["raw"] = ({"five"}, {"denseRaw"})
     if args.rows:
         comparisons["raw"] = ({"twoRaw"}, {"denseRaw"})
     if args.triple:
@@ -116,6 +151,8 @@ def main():
     study = Simultaneous(base, "simul", seeds, anchor, set(names), comparisons, set())
     for name, rows in study.analyze(cases, "product", False):
         pairs.emit(rows, base / f"product_{name}.csv", args.check)
+    if group in {"rows", "triple", "storage", "tile", "calls"}:
+        pairs.emit(clocks(base, seeds), base / "product_clocks.csv", args.check)
 
 
 if __name__ == "__main__":

@@ -73,6 +73,26 @@ func (r *rowData) verify(name string, dst []float32, f func(int)) single.Method 
 }
 
 var rowMethods func(*rowData) []single.Method
+var storageMethods func(*rowData) []single.Method
+
+func storageJobs() []benchpair.Job {
+	if storageMethods == nil || single.SGEMM == nil {
+		panic("-storage needs GOEXPERIMENT=simd with -tags accelerate")
+	}
+	var jobs []benchpair.Job
+	for i, tag := range []string{"", "-a", "-b"} {
+		sizes := []int{128, 256, 512}
+		if i == 0 {
+			sizes = []int{128, 256, 512, 1024}
+		}
+		for _, n := range sizes {
+			c := rectCase{fmt.Sprintf("store-%d%s", n, tag), n, n, n, []uint64{553, 15553, 16553}[i]}
+			jobs = append(jobs, benchpair.Job{Name: c.name, Group: "storage", M: n, K: n, N: n, Methods: func() []single.Method { return storageMethods(drawRows(c)) }})
+		}
+	}
+	return jobs
+}
+
 var tripleMethods func(*rowData) []single.Method
 
 func tripleCases() []rectCase {

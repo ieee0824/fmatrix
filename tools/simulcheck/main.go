@@ -235,9 +235,10 @@ func main() {
 	post := flag.Bool("post", false, "certify exact partial sums from the final packed value")
 	rows := flag.Bool("rows", false, "combine disjoint row panels within one product")
 	triple := flag.Bool("triple", false, "assign three row panels to digits according to support")
+	storage := flag.Bool("storage", false, "convert packed trits to computation digits on each call")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage} {
 		if selected {
 			modes++
 		}
@@ -246,6 +247,10 @@ func main() {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *storage {
+		cmd.Execute(storageJobs(), "five")
+		return
+	}
 	if *triple {
 		cmd.Execute(tripleJobs(), "three")
 		return
