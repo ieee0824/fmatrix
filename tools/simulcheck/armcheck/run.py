@@ -1,0 +1,93 @@
+"""Check the five-trit storage decoder and two-row multiply on raspi0.
+
+All generated files stay in a fresh build directory. Only our ARM ELF and
+generated input go into QEMU. We compare every single-precision output bit.
+"""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import select
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+
+
+def receive(out, shift, expected):
+    args = [
+        "qemu-system-arm", "-M", "raspi0", "-accel", "tcg,thread=single",
+        "-icount", f"shift={shift},align=off,sleep=off",
+        "-display", "none", "-serial", "stdio", "-monitor", "none", "-nic", "none",
+        "-device", f"loader,file={out / 'guest.elf'},cpu-num=0",
+        "-device", f"loader,file={out / 'input.bin'},addr=0x06000000,force-raw=on",
+    ]
+    result = bytearray()
+    with (out / f"guest-{shift}.log").open("wb") as log, subprocess.Popen(
+            args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, bufsize=0, stderr=log) as proc:
+        try:
+            deadline = time.monotonic() + 60
+            while len(result) < len(expected):
+                delay = min(8, max(0, deadline - time.monotonic()))
+                if not select.select([proc.stdout], [], [], delay)[0]:
+                    raise TimeoutError(f"guest stopped at {len(result)} bytes")
+                chunk = proc.stdout.read(min(65536, len(expected)-len(result)))
+                if not chunk:
+                    raise EOFError(f"QEMU terminated at {len(result)} bytes")
+                result.extend(chunk)
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+            (out / f"answer-{shift}.bin").write_bytes(result)
+    if result != expected:
+        pos = next(i for i, (a, b) in enumerate(zip(result, expected)) if a != b) & ~3
+        raise ValueError((shift, pos, struct.unpack_from("<I", result, pos),
+                          struct.unpack_from("<I", expected, pos)))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true", help="compare the output list to the archive")
+    opt = parser.parse_args()
+    build = ROOT / "build"
+    build.mkdir(exist_ok=True)
+    out = Path(tempfile.mkdtemp(prefix="simul-arm.", dir=build))
+    print(out, file=sys.stderr)
+    for p in [HERE / "fixtures.go", HERE / "guest_arm.go", HERE / "vfp_arm.s",
+              HERE.parent / "storage.go", ROOT / "tools/armprobe/guest/boot_arm.s"]:
+        shutil.copyfile(p, out / p.name)
+    env = dict(os.environ, GOEXPERIMENT="")
+    table = subprocess.check_output(["go", "run", "fixtures.go", "storage.go"], cwd=out, env=env)
+    env.update(GOOS="linux", GOARCH="arm", GOARM="6", CGO_ENABLED="0")
+    subprocess.run(["go", "build", "-trimpath", "-buildvcs=false", "-tags=armprobe",
+                    "-ldflags=-E main.boot -T 0x101000", "-o", "guest.elf", "."],
+                   cwd=out, env=env, check=True)
+    expected = (out / "expected.bin").read_bytes()
+    for shift in (3, 7):
+        receive(out, shift, expected)
+    digests = "".join(f"{hashlib.sha256((out/name).read_bytes()).hexdigest()}  {name}\n"
+                      for name in ("input.bin", "expected.bin"))
+    (out / "arm.sha256").write_text(digests)
+    print(digests, file=sys.stderr, end="")
+    archive = ROOT / "results/simulcheck"
+    if opt.check:
+        if table != (archive / "arm.csv").read_bytes():
+            raise ValueError("case metadata differs from the archive")
+        if digests != (archive / "arm.sha256").read_text():
+            raise ValueError("input or reference differs from the archive")
+    sys.stdout.buffer.write(table)
+
+
+if __name__ == "__main__":
+    main()

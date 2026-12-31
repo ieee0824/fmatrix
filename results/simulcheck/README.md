@@ -199,6 +199,36 @@ Apple M2、1スレッドの計測。三値は −1・0・1。第1〜8節は異�
 
 [全時間](rows/product_times.csv) · [対比較](rows/product_paired.csv) · [準備済み](rows/product_primary.csv) · [変換込み](rows/product_raw.csv) · [時計ごとの検査](rows/product_clocks.csv) · [事前検査](rows/product_windows.csv) · [生データ](rows/raw/)
 
+## 10　どの行を最上位に置くと速いか
+
+出力を384×384に固定した単精度の行列積1回。左384行を128行ずつに分け、3行分を8ビット間隔で詰める。最上位だけは非零数が255まででも、さらに上の桁へ影響しない。[行の割り当てと通過率](../../docs/SIMULTANEOUS.md)で、どの行を移せばよいかを求めた。元の順を維持する fixed3 と、非零の多い行を上位へ動かす three を、前節と同じ2行方式 two と比べた。入力変換と計画は計時外。復号・検査・行を元の順に戻す時間は含む。
+
+|内積長|元の順での処理|交換を許可した処理|交換数|2行 µs|元の順 µs|交換を許可 µs|対2行の倍率|対2行の判定|
+|---:|---|---|---:|---:|---:|---:|---:|---|
+|128|3行を直接復号|3行を直接復号|0|32.72〜32.78|28.56〜28.57|28.55〜28.57|1.143〜1.145|高速|
+|176|3行を検査|3行を直接復号|8、13、17|39.44〜39.50|37.66〜37.71|33.51〜34.47|1.146〜1.177|3入力で高速|
+|192|3行を検査|3行を検査|0|41.00〜41.03|39.19〜39.20|39.19〜39.26|1.045|保留|
+|256|2行、2行、3行を検査|3行を検査|4、2、0|48.75〜48.98|45.03〜48.95|45.03〜45.64|1.071〜1.085|3入力で高速|
+|272|2行|3行を検査|21、18、29|50.40〜50.73|50.44〜50.62|48.32〜48.64|1.038〜1.048|保留|
+|288|2行|2行|0|51.74|51.72〜51.83|51.63〜51.71|0.998〜1.002|保留|
+|320|2行|2行|0|55.18〜55.20|54.95〜55.13|54.94〜55.16|0.997〜1.000|保留|
+
+内積長176、256、272の3入力は種553、13553、14553の順。ほかは各1入力の探索値。3行で計算した後に再計算した例はなかった。
+
+**行順を変えた効果が最も明確だったのは176。** 下2桁を両方とも非零数127以下にできたので、全出力の桁の検査が不要になった。元の順で3行を処理する場合に対しても、復元込みで1.093〜1.124倍になった。256では交換が必要だった2入力で速く、交換0回の1入力は保留。272では元の順だと全て2行に戻るところを3行で計算できたが、2行に勝つという5%の条件は満たさなかった。288と320は表の3方式とも2行を使った比較である。
+
+全3,120観測。26件の事前検査と全ての複製検査が通った。3行の割り当てと2行を比べると、全条件で各系列7〜12対の安定対を得た。**通常の SGEMM 1回に対する比較は全条件で保留**。そちらは安定対が各系列0〜5対で、6対に達しなかった。この節の倍率は桁を詰める方式どうしの差に限る。
+
+[全時間](triple/product_times.csv) · [対比較](triple/product_paired.csv) · [対2行](triple/product_primary.csv) · [元の順との比較](triple/product_order.csv) · [通常のSGEMMとの比較](triple/product_dense.csv) · [時計の検査](triple/product_clocks.csv) · [事前検査](triple/product_windows.csv) · [生データ](triple/raw/)
+
+## ARMv6での答えの照合
+
+QEMU 11.1.2 の raspi0、単一の仮想CPUで、5個1バイトの保存形式から12ビットずらした2行分の値を作り、行列積を求めた。ゲストは OS なしの Go 1.27.5、GOARM=6。ホストと同じ [storage.go](../../tools/simulcheck/storage.go) を使い、積と2桁の復号は VFP を使う [Go のスカラー計算](../../tools/simulcheck/armcheck/guest_arm.go)で行った。実機や SD カード、Mac の計算ライブラリは必要ない。
+
+ホストが仮想マシンに渡すのはゲスト本体と圧縮した入力だけ。整数の直接積で作った正解はホストに残す。ゲストは1〜5行ずつ左を読み、答えを仮想シリアル経由でホストへ返す。[10条件](arm.csv)には96、128、256角のほか、奇数行、内積長2,047で上下限の値を取る入力も含めた。**92,810個の答えと90個の補ったゼロ**は、仮想時計の設定を変えた2回の起動で、全て単精度のビット列まで一致した。[入力と正解の識別子](arm.sha256)も保存した。ここから実機での速度は推定しない。
+
+リポジトリのルートで `python3 -B tools/simulcheck/armcheck/run.py --check` を実行すると、Go、Python 3、qemu-system-arm を使って再検査できる。生成物は毎回 build 内の別ディレクトリに残す。
+
 ## 記録の検査と再実行
 
 [計測ごとのソースと実行ファイルの識別子](../../docs/SIMUL_CHECK.md)を残した。系列は入力を変えるための種とは別で、計測の順序だけを決める。判定の根拠は全ての経過時間・プロセス時間・スレッド時間、前後の独立な負荷検査と同一手順の複製である。物理コアの固定はしていない。
@@ -207,7 +237,7 @@ Apple M2、1スレッドの計測。三値は −1・0・1。第1〜8節は異�
 
 ~~~bash
 go test -count=1 ./tools/simulcheck ./tools/schedulecheck ./internal/benchpair
-for group in initial fp layout vector inputs depth overlap post rows; do
+for group in initial fp layout vector inputs depth overlap post rows triple; do
     base=results/simulcheck
     case "$group" in
         initial) mode=; series=553 ;;
@@ -219,6 +249,7 @@ for group in initial fp layout vector inputs depth overlap post rows; do
         overlap) mode=--overlap; series=559 ;;
         post) mode=--post; series=560 ;;
         rows) mode=--rows; series=561 ;;
+        triple) mode=--triple; series=562 ;;
     esac
     if [ "$group" != initial ]; then base="$base/$group"; fi
     python3 tools/simulcheck/report.py --check $mode
