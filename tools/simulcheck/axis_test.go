@@ -3,6 +3,7 @@ package main
 import (
 	"runtime"
 	"runtime/debug"
+	"slices"
 	"testing"
 
 	"fmatrix/internal/single"
@@ -65,6 +66,26 @@ func TestAxisWork(t *testing.T) {
 			t.Fatal(c, a, both, union)
 		}
 		t.Logf("%s M=%d K=%d N=%d a=%d c=%d normal=%d rows=%d cols=%d", c.name, c.m, c.k, c.n, a, both, a*c.n, union*c.n, a*((c.n+1)/2))
+	}
+}
+
+func TestWidths(t *testing.T) {
+	defer single.Start()()
+	defer debug.SetGCPercent(debug.SetGCPercent(-1))
+	left := map[uint64][]int8{}
+	for _, c := range widthCases() {
+		r := drawRows(c)
+		if x, ok := left[c.seed]; ok && !slices.Equal(x, r.a) {
+			t.Fatal("changed left", c)
+		}
+		left[c.seed] = r.a
+		methods := makeAxis(r)
+		runtime.GC()
+		for _, q := range methods {
+			if n := testing.AllocsPerRun(1, q.Run); n != 0 {
+				t.Fatal(c, q.Name, n)
+			}
+		}
 	}
 }
 

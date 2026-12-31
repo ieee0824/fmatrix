@@ -56,13 +56,20 @@ def main():
     mode.add_argument("--columns", action="store_true")
     mode.add_argument("--range", action="store_true")
     mode.add_argument("--long", action="store_true")
+    mode.add_argument("--widths", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
     jobs = [("six-96", "96"), ("six-128", "128")]
     group, anchor, seeds = "ternary", "radix", (55301, 55302)
     primary, controls = {"radix", "pan"}, {"bits", "dense", "blas32"}
-    if args.long:
+    if args.widths:
+        base = base / "widths"
+        names = ["dense", "rows", "cols"]
+        jobs = [(f"width-{n}{tag}", str(n)) for tag in ("", "-a", "-b") for n in (32, 64, 72, 80, 96, 128, 192)]
+        group, anchor, seeds = "widths", "cols", (57201, 57202)
+        primary, controls = {"cols"}, {"rows"}
+    elif args.long:
         base = base / "long"
         names = ["dense", "power", "wide"]
         jobs = [(s + tag, "256") for tag in ("", "-a", "-b")
@@ -191,6 +198,8 @@ def main():
         if args.axis:
             height, depth = {"192": ("64", "512"), "64": ("192", "512"),
                              "191": ("63", "127"), "127": ("63", "2047")}[side]
+        if args.widths:
+            height, depth = "64", "512"
         loop_ref = args.sequence or args.columns or args.range or args.long
         batch = "true" if ((args.calls and name == "loop") or (loop_ref and name == "dense")) else "false"
         pairs.require(r == dict(case=key, group=group, m=height, k=depth, n=side,
@@ -209,7 +218,7 @@ def main():
         comparisons["axis"] = ({"cols"}, {"rows"})
         comparisons["go"] = ({"rows"}, {"go"})
         comparisons["call"] = ({"dense"}, {"go"})
-    if args.axis:
+    if args.axis or args.widths:
         comparisons["cols"] = ({"cols"}, {"dense"})
         comparisons["rows"] = ({"rows"}, {"dense"})
     if args.cross:
@@ -255,7 +264,7 @@ def main():
     study = Simultaneous(base, "simul", seeds, anchor, set(names), comparisons, set())
     for name, rows in study.analyze(cases, "product", False):
         pairs.emit(rows, base / f"product_{name}.csv", args.check)
-    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long"}:
+    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long", "widths"}:
         pairs.emit(clocks(base, seeds), base / "product_clocks.csv", args.check)
 
 

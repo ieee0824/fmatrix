@@ -28,9 +28,28 @@ func axisCases() []rectCase {
 }
 
 func axisJobs() []benchpair.Job {
+	return gonumJobs("axis", axisCases())
+}
+
+// Hold M, K and the left input fixed as only N varies across
+// independent jobs within a seed. None reaches four output blocks.
+func widthCases() []rectCase {
+	var out []rectCase
+	for i, tag := range []string{"", "-a", "-b"} {
+		for _, n := range []int{32, 64, 72, 80, 96, 128, 192} {
+			out = append(out, rectCase{fmt.Sprintf("width-%d%s", n, tag), 64, 512, n, []uint64{25553, 26553, 27553}[i]})
+		}
+	}
+	return out
+}
+
+func gonumJobs(group string, cases []rectCase) []benchpair.Job {
 	var jobs []benchpair.Job
-	for _, c := range axisCases() {
-		jobs = append(jobs, benchpair.Job{Name: c.name, Group: "axis", M: c.m, K: c.k, N: c.n,
+	for _, c := range cases {
+		if ((c.m+63)/64)*((c.n+63)/64) >= 4 {
+			panic("Gonum worker threshold")
+		}
+		jobs = append(jobs, benchpair.Job{Name: c.name, Group: group, M: c.m, K: c.k, N: c.n,
 			Methods: func() []single.Method { return makeAxis(drawRows(c)) }})
 	}
 	return jobs

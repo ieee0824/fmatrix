@@ -244,9 +244,10 @@ func main() {
 	columns := flag.Bool("columns", false, "compare row and column packing with a repeated BLAS reference")
 	radixRange := flag.Bool("range", false, "use exact nonbinary spacing for three packed rows")
 	long := flag.Bool("long", false, "extend two exact signed digits to inner dimension 2895")
+	widths := flag.Bool("widths", false, "vary the output width only on unseen Gonum inputs")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths} {
 		if selected {
 			modes++
 		}
@@ -255,6 +256,10 @@ func main() {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *widths {
+		cmd.Execute(gonumJobs("widths", widthCases()), "cols")
+		return
+	}
 	if *long {
 		cmd.Execute(longJobs(), "wide")
 		return
