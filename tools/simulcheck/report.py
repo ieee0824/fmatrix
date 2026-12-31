@@ -23,13 +23,21 @@ def main():
     mode.add_argument("--raw", action="store_true")
     mode.add_argument("--depth", action="store_true")
     mode.add_argument("--overlap", action="store_true")
+    mode.add_argument("--post", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
     jobs = [("six-96", "96"), ("six-128", "128")]
     group, anchor, seeds = "ternary", "radix", (55301, 55302)
     primary, controls = {"radix", "pan"}, {"bits", "dense", "blas32"}
-    if args.overlap:
+    if args.post:
+        base = base / "post"
+        names = ["dense", "post"]
+        depths = ("176", "184", "192", "200", "208", "184-a", "184-b", "192-a", "192-b")
+        jobs = [("depth-" + k, "128") for k in depths]
+        group, anchor, seeds = "post", "post", (56001, 56002)
+        primary, controls = {"post"}, {"dense"}
+    elif args.overlap:
         base = base / "overlap"
         names = ["dense", "inplace", "overlap", "limited"]
         jobs = [("depth-" + k, "128") for k in ("160", "168", "176", "184", "192", "176-a", "176-b")]
@@ -70,7 +78,7 @@ def main():
     for j, r in enumerate(audit):
         key, side = jobs[j // len(names)]
         name = names[j % len(names)]
-        depth = key.split("-")[1] if args.depth or args.overlap else side
+        depth = key.split("-")[1] if args.depth or args.overlap or args.post else side
         pairs.require(r == dict(case=key, group=group, m=side, k=depth, n=side,
                                 method=name, batch="false", cap="0"), r)
         cases.setdefault(key, {})[name] = r

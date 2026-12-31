@@ -9,6 +9,29 @@ import (
 	"fmatrix/internal/single"
 )
 
+func init() { postMethods = makePostMethods }
+
+func makePostMethods(c rectCase) []single.Method {
+	a, b := c.inputs()
+	return prepareRect(a, b, c.m, c.k, c.n).postStudy()
+}
+
+func (r *rectPlan) postStudy() []single.Method {
+	var want [benchpair.Changes]answers
+	for j := range r.b {
+		want[j] = referenceRect(r.a.input, r.b[j].input, r.m, r.k, r.n)
+	}
+	p := postPrepare(r)
+	return []single.Method{
+		verifyFloat("dense", r.m*r.n, want, func(j int, dst *[count][]float32) {
+			for i := range count {
+				r.one(dst[i], j, i)
+			}
+		}),
+		verifyFloat("post", r.m*r.n, want, func(j int, dst *[count][]float32) { p.run(r, j, dst) }),
+	}
+}
+
 // Bound the absolute mass of a packed dot, then use its computed value
 // to exclude any rounding in the summation tree. See SIMULTANEOUS.md.
 // Below, "light" and "heavy" refer to the factors 1 and 2 in 2AV+UB.

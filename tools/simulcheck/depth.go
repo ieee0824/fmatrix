@@ -55,6 +55,19 @@ var overlapCases = []rectCase{
 }
 
 var rectMethods func(rectCase, bool) []single.Method
+var postMethods func(rectCase) []single.Method
+
+var postCases = []rectCase{
+	{"depth-176", 128, 176, 128, 553},
+	{"depth-184", 128, 184, 128, 553},
+	{"depth-192", 128, 192, 128, 553},
+	{"depth-200", 128, 200, 128, 553},
+	{"depth-208", 128, 208, 128, 553},
+	{"depth-184-a", 128, 184, 128, 9553},
+	{"depth-184-b", 128, 184, 128, 10553},
+	{"depth-192-a", 128, 192, 128, 9553},
+	{"depth-192-b", 128, 192, 128, 10553},
+}
 
 func depthJobs(overlap bool) []benchpair.Job {
 	if rectMethods == nil || single.SGEMM == nil {

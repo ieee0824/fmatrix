@@ -6,7 +6,115 @@ import (
 	"math/rand/v2"
 	"simd"
 	"testing"
+
+	"fmatrix/internal/benchpair"
+	"fmatrix/internal/single"
 )
+
+func TestPostFallback(t *testing.T) {
+	if single.SGEMM == nil {
+		t.Skip("needs Accelerate")
+	}
+	defer single.Start()()
+	const m, k, n = 13, 192, 17
+	var a six
+	var b [benchpair.Changes]six
+	for i := range a {
+		a[i] = make([]int8, m*k)
+		for j := range b {
+			b[j][i] = make([]int8, k*n)
+		}
+	}
+	for h := range k {
+		row := []int8{0, 0, 0, 0, 0, 0}
+		col := []int8{0, 0, 0, 0, 0, 0}
+		// Pair 0 cannot represent its true odd packed answer 2^24+1.
+		if h < 128 {
+			row[1], col[1] = 1, 1
+		}
+		if h == 128 {
+			row[0], col[0] = 1, 1
+		}
+		// Pair 1 would wrap the low byte. Pair 2 would carry to high.
+		if h < 159 {
+			row[2], col[2] = 1, 1
+		}
+		if h < 140 {
+			row[4], col[5] = 1, 1
+		}
+		for i := range a {
+			for y := range m {
+				a[i][y*k+h] = row[i] * (1 - 2*int8(y%2))
+			}
+			for j := range b {
+				for x := range n {
+					b[j][i][h*n+x] = col[i] * (1 - 2*int8((j+x)%2))
+				}
+			}
+		}
+	}
+	r := prepareRect(a, b, m, k, n)
+	r.postStudy()
+	p := postPrepare(r)
+	var dst [count][]float32
+	for i := range dst {
+		dst[i] = make([]float32, m*n)
+	}
+	for j := range b {
+		if packed, replaced := p.run(r, j, &dst); packed != 3 || replaced != 3 {
+			t.Fatal(j, packed, replaced)
+		}
+	}
+}
+
+func TestPostCases(t *testing.T) {
+	if single.SGEMM == nil {
+		t.Skip("needs Accelerate")
+	}
+	defer single.Start()()
+	for _, c := range postCases {
+		a, b := c.inputs()
+		r := prepareRect(a, b, c.m, c.k, c.n)
+		for _, m := range r.postStudy() {
+			if testing.AllocsPerRun(1, m.Run) != 0 {
+				t.Fatal(c, m.Name)
+			}
+		}
+		p := postPrepare(r)
+		var dst [count][]float32
+		for i := range dst {
+			dst[i] = make([]float32, c.m*c.n)
+		}
+		total, replaced, checks, peak := 0, 0, 0, 0
+		for j := range b {
+			n, re := p.run(r, j, &dst)
+			total += n
+			replaced += re
+			for h, pair := range p.pairs[j] {
+				cost := len(p.left[h]) * len(p.right[j][h])
+				peak = max(peak, cost)
+				if pair.route == ordinary || !mixCheck(p.left[h], p.right[j][h], comparisonLimit) {
+					continue
+				}
+				checks += cost
+				z := dst[0]
+				single.SGEMM(z, pair.left, pair.right, c.m, c.k, c.n, c.k)
+				for row := range c.m {
+					for col := range c.n {
+						var sum int64
+						for q := range c.k {
+							sum += int64(pair.left[row*c.k+q]) * int64(pair.right[q*c.n+col])
+						}
+						if float64(z[row*c.n+col]) != float64(sum) {
+							t.Fatal("raw packed sum", c, j, h, row, col)
+						}
+					}
+				}
+			}
+		}
+		t.Log(c.name, "packed/replaced/comparisons/max candidates", total, replaced, checks, peak)
+	}
+}
 
 func TestPostProof(t *testing.T) {
 	const w = postLow + 256*postMiddle + (1<<17)*postHigh

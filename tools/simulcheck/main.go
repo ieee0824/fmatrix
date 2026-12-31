@@ -232,9 +232,10 @@ func main() {
 	raw := flag.Bool("raw", false, "include expanding or packing int8 inputs on every call")
 	depth := flag.Bool("depth", false, "vary inner dimension with six equal FP32 output shapes")
 	overlap := flag.Bool("overlap", false, "recheck the supports of long rows and columns")
+	post := flag.Bool("post", false, "certify exact partial sums from the final packed value")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post} {
 		if selected {
 			modes++
 		}
@@ -243,6 +244,17 @@ func main() {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *post {
+		if postMethods == nil || single.SGEMM == nil {
+			panic("-post needs GOEXPERIMENT=simd with -tags accelerate")
+		}
+		for _, c := range postCases {
+			jobs = append(jobs, benchpair.Job{Name: c.name, Group: "post", M: c.m, K: c.k, N: c.n,
+				Methods: func() []single.Method { return postMethods(c) }})
+		}
+		cmd.Execute(jobs, "post")
+		return
+	}
 	if *depth || *overlap {
 		if *overlap {
 			cmd.Execute(depthJobs(true), "limited")
