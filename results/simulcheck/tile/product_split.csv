@@ -1,0 +1,9 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+tile-1024,tile,1024,1024,1024,tile,two,0.86659208,two,0.87863304,held,1,1,held
+tile-1024-a,tile,1024,1024,1024,tile,two,0.84638509,two,0.86940132,held,1,1,held
+tile-1024-b,tile,1024,1024,1024,tile,two,0.86475385,two,0.86869548,held,1,1,held
+tile-256,tile,256,256,256,tile,two,1.00188589,two,1.00021109,held,1,1,held
+tile-384,tile,384,384,384,tile,two,0.97400626,two,0.97241542,held,1,1,held
+tile-512,tile,512,512,512,tile,two,0.92550514,two,0.94713329,held,1,1,held
+tile-512-a,tile,512,512,512,tile,two,0.94657044,two,0.93688667,held,1,1,held
+tile-512-b,tile,512,512,512,tile,two,0.93695869,two,0.94404572,held,1,1,held
