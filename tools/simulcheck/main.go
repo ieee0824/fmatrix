@@ -217,35 +217,48 @@ func addOriginal(add func(string, func(int)), n int, a *operand, b [benchpair.Ch
 }
 
 var vectorMethods func(layoutCase) []single.Method
+var rawMethods func(layoutCase) []single.Method
 
 func main() {
 	cmd := benchpair.Register(flag.CommandLine, 55301)
 	fpPairs := flag.Bool("fp-pairs", false, "compare separate and packed SGEMM on guarded ternary inputs")
 	layout := flag.Bool("layout", false, "compare symmetric and unequal shifts on independent ternary inputs")
 	vector := flag.Bool("vector", false, "compare SIMD output conversion with and without asymmetric packing")
+	raw := flag.Bool("raw", false, "include expanding or packing int8 inputs on every call")
 	flag.Parse()
-	if flag.NArg() != 0 || *fpPairs && (*layout || *vector) || *layout && *vector {
+	modes := 0
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw} {
+		if selected {
+			modes++
+		}
+	}
+	if flag.NArg() != 0 || modes > 1 {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
-	if *layout || *vector {
+	if *layout || *vector || *raw {
 		group := "layout"
-		if *vector {
-			if vectorMethods == nil || single.SGEMM == nil {
-				panic("-vector needs GOEXPERIMENT=simd with -tags accelerate")
-			}
-			group = "vector"
+		cases := layoutCases
+		makeMethods := func(c layoutCase) []single.Method {
+			a, b := c.inputs()
+			return preparedMethods(a, b, c.n, true, true)
 		}
-		for _, c := range layoutCases {
+		switch {
+		case *vector:
+			group = "vector"
+			makeMethods = vectorMethods
+		case *raw:
+			group = "inputs"
+			cases = rawCases
+			makeMethods = rawMethods
+		}
+		if makeMethods == nil || single.SGEMM == nil {
+			panic("check -tags accelerate and enable GOEXPERIMENT=simd for -vector and -raw")
+		}
+		for _, c := range cases {
 			jobs = append(jobs, benchpair.Job{
 				Name: c.name, Group: group, M: c.n, K: c.n, N: c.n,
-				Methods: func() []single.Method {
-					if *vector {
-						return vectorMethods(c)
-					}
-					a, b := c.inputs()
-					return preparedMethods(a, b, c.n, true, true)
-				},
+				Methods: func() []single.Method { return makeMethods(c) },
 			})
 		}
 		cmd.Execute(jobs, "shift")

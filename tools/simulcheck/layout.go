@@ -20,6 +20,13 @@ var layoutCases = []layoutCase{
 	{"carry-128", 128, 0},
 }
 
+var rawCases = []layoutCase{
+	{"six-96", 96, 553}, {"six-128", 128, 553},
+	{"check3-96", 96, 3553}, {"check3-128", 128, 3553},
+	{"check4-96", 96, 4553}, {"check4-128", 128, 4553},
+	{"carry-128", 128, 0},
+}
+
 func (c layoutCase) inputs() (*operand, [benchpair.Changes]*operand) {
 	if c.seed != 0 {
 		return drawInputs(c.n, 0, c.seed)

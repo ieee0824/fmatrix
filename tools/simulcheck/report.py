@@ -20,6 +20,7 @@ def main():
     mode.add_argument("--fp-pairs", action="store_true")
     mode.add_argument("--layout", action="store_true")
     mode.add_argument("--vector", action="store_true")
+    mode.add_argument("--raw", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
@@ -32,16 +33,21 @@ def main():
         jobs += [("cap63-128", "128"), ("full-128", "128")]
         group, anchor, seeds = "fp-pairs", "paired", (55401, 55402)
         primary, controls = {"paired"}, {"dense"}
-    elif args.layout or args.vector:
-        jobs += [(f"check{j}-{n}", n) for j in (1, 2) for n in ("96", "128")]
+    elif args.layout or args.vector or args.raw:
+        checks = (3, 4) if args.raw else (1, 2)
+        jobs += [(f"check{j}-{n}", n) for j in checks for n in ("96", "128")]
         jobs += [("carry-128", "128")]
         if args.layout:
             names = ["dense", "paired", "shift", "native"]
             group, anchor, seeds = "layout", "shift", (55501, 55502)
             primary, controls = {"shift"}, {"dense", "paired"}
-        else:
+        elif args.vector:
             names = ["dense", "shift", "native", "shiftfp"]
             group, anchor, seeds = "vector", "shift", (55601, 55602)
+            primary, controls = {"shift"}, {"dense"}
+        else:
+            names = ["dense", "shift", "fixed", "fixedshift"]
+            group, anchor, seeds = "inputs", "shift", (55701, 55702)
             primary, controls = {"shift"}, {"dense"}
         base = base / group
     cases = {}
@@ -56,6 +62,8 @@ def main():
     comparisons = {"primary": (primary, controls)}
     if args.vector:
         comparisons["float"] = ({"shiftfp"}, {"native"})
+    if args.raw:
+        comparisons["fixed"] = ({"fixedshift"}, {"fixed"})
     study = Simultaneous(base, "simul", seeds, anchor, set(names), comparisons, set())
     for name, rows in study.analyze(cases, "product", False):
         pairs.emit(rows, base / f"product_{name}.csv", args.check)
