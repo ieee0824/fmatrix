@@ -44,17 +44,31 @@ func (c rectCase) inputs() (six, [benchpair.Changes]six) {
 	return a, b
 }
 
-var rectMethods func(rectCase) []single.Method
+var overlapCases = []rectCase{
+	{"depth-160", 128, 160, 128, 553},
+	{"depth-168", 128, 168, 128, 553},
+	{"depth-176", 128, 176, 128, 553},
+	{"depth-184", 128, 184, 128, 553},
+	{"depth-192", 128, 192, 128, 553},
+	{"depth-176-a", 128, 176, 128, 7553},
+	{"depth-176-b", 128, 176, 128, 8553},
+}
 
-func depthJobs() []benchpair.Job {
+var rectMethods func(rectCase, bool) []single.Method
+
+func depthJobs(overlap bool) []benchpair.Job {
 	if rectMethods == nil || single.SGEMM == nil {
-		panic("-depth needs GOEXPERIMENT=simd with -tags accelerate")
+		panic("-depth and -overlap need GOEXPERIMENT=simd with -tags accelerate")
+	}
+	cases, group := rectCases, "depth"
+	if overlap {
+		cases, group = overlapCases, "overlap"
 	}
 	var jobs []benchpair.Job
-	for _, c := range rectCases {
+	for _, c := range cases {
 		jobs = append(jobs, benchpair.Job{
-			Name: c.name, Group: "depth", M: c.m, K: c.k, N: c.n,
-			Methods: func() []single.Method { return rectMethods(c) },
+			Name: c.name, Group: group, M: c.m, K: c.k, N: c.n,
+			Methods: func() []single.Method { return rectMethods(c, overlap) },
 		})
 	}
 	return jobs

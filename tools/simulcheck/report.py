@@ -22,13 +22,20 @@ def main():
     mode.add_argument("--vector", action="store_true")
     mode.add_argument("--raw", action="store_true")
     mode.add_argument("--depth", action="store_true")
+    mode.add_argument("--overlap", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
     jobs = [("six-96", "96"), ("six-128", "128")]
     group, anchor, seeds = "ternary", "radix", (55301, 55302)
     primary, controls = {"radix", "pan"}, {"bits", "dense", "blas32"}
-    if args.depth:
+    if args.overlap:
+        base = base / "overlap"
+        names = ["dense", "inplace", "overlap", "limited"]
+        jobs = [("depth-" + k, "128") for k in ("160", "168", "176", "184", "192", "176-a", "176-b")]
+        group, anchor, seeds = "overlap", "limited", (55901, 55902)
+        primary, controls = {"limited"}, {"dense"}
+    elif args.depth:
         base = base / "depth"
         names = ["dense", "separate", "inplace"]
         jobs = [("depth-" + k, "128") for k in ("96", "128", "144", "160", "168", "176", "192", "160-a", "160-b")]
@@ -63,7 +70,7 @@ def main():
     for j, r in enumerate(audit):
         key, side = jobs[j // len(names)]
         name = names[j % len(names)]
-        depth = key.split("-")[1] if args.depth else side
+        depth = key.split("-")[1] if args.depth or args.overlap else side
         pairs.require(r == dict(case=key, group=group, m=side, k=depth, n=side,
                                 method=name, batch="false", cap="0"), r)
         cases.setdefault(key, {})[name] = r
@@ -74,6 +81,9 @@ def main():
         comparisons["fixed"] = ({"fixedshift"}, {"fixed"})
     if args.depth:
         comparisons["storage"] = ({"inplace"}, {"separate"})
+    if args.overlap:
+        comparisons["full"] = ({"overlap"}, {"dense"})
+        comparisons["guard"] = ({"limited"}, {"inplace"})
     study = Simultaneous(base, "simul", seeds, anchor, set(names), comparisons, set())
     for name, rows in study.analyze(cases, "product", False):
         pairs.emit(rows, base / f"product_{name}.csv", args.check)

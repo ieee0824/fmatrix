@@ -231,9 +231,10 @@ func main() {
 	vector := flag.Bool("vector", false, "compare SIMD output conversion with and without asymmetric packing")
 	raw := flag.Bool("raw", false, "include expanding or packing int8 inputs on every call")
 	depth := flag.Bool("depth", false, "vary inner dimension with six equal FP32 output shapes")
+	overlap := flag.Bool("overlap", false, "recheck the supports of long rows and columns")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap} {
 		if selected {
 			modes++
 		}
@@ -242,8 +243,12 @@ func main() {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
-	if *depth {
-		cmd.Execute(depthJobs(), "inplace")
+	if *depth || *overlap {
+		if *overlap {
+			cmd.Execute(depthJobs(true), "limited")
+			return
+		}
+		cmd.Execute(depthJobs(false), "inplace")
 		return
 	}
 	if *layout || *vector || *raw {

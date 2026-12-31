@@ -48,7 +48,7 @@ func TestRectInplace(t *testing.T) {
 			}
 		}
 	}
-	r.methods()
+	r.methods(false)
 	var out [count][]float32
 	for i := range out {
 		out[i] = make([]float32, m*n)
@@ -66,7 +66,7 @@ func TestDepthCases(t *testing.T) {
 	for _, c := range rectCases {
 		a, b := c.inputs()
 		r := prepareRect(a, b, c.m, c.k, c.n)
-		for _, m := range r.methods() {
+		for _, m := range r.methods(false) {
 			if testing.AllocsPerRun(1, m.Run) != 0 {
 				t.Fatal(c, m.Name)
 			}

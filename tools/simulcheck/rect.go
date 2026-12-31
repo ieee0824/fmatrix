@@ -105,26 +105,31 @@ func (r *rectPlan) run(j int, dst *[count][]float32, tmp []float32) (repairs int
 	return
 }
 
-func makeRectMethods(c rectCase) []single.Method {
+func makeRectMethods(c rectCase, overlap bool) []single.Method {
 	left, right := c.inputs()
 	r := prepareRect(left, right, c.m, c.k, c.n)
-	return r.methods()
+	return r.methods(overlap)
 }
 
-func (r *rectPlan) methods() []single.Method {
+func (r *rectPlan) methods(overlap bool) []single.Method {
 	var want [benchpair.Changes]answers
 	size := r.m * r.n
 	tmp := make([]float32, size)
 	for j := range r.b {
 		want[j] = referenceRect(r.a.input, r.b[j].input, r.m, r.k, r.n)
 	}
+	dense := verifyFloat("dense", size, want, func(j int, dst *[count][]float32) {
+		for h := range dst {
+			r.one(dst[h], j, h)
+		}
+	})
+	inplace := verifyFloat("inplace", size, want, func(j int, dst *[count][]float32) { r.run(j, dst, nil) })
+	if overlap {
+		return append([]single.Method{dense, inplace}, extraMethods(r, want)...)
+	}
 	return []single.Method{
-		verifyFloat("dense", size, want, func(j int, dst *[count][]float32) {
-			for h := range dst {
-				r.one(dst[h], j, h)
-			}
-		}),
+		dense,
 		verifyFloat("separate", size, want, func(j int, dst *[count][]float32) { r.run(j, dst, tmp) }),
-		verifyFloat("inplace", size, want, func(j int, dst *[count][]float32) { r.run(j, dst, nil) }),
+		inplace,
 	}
 }

@@ -34,3 +34,32 @@ func TestSupportBounds(t *testing.T) {
 		}
 	}
 }
+
+// q is the probability of 128 or more successes among k independent
+// positions, each with probability num/denom. Count even the rare tail
+// via positive terms, avoiding subtraction near one.
+func upperTail(k int, num, denom int64) float64 {
+	n, d := new(big.Int), new(big.Int)
+	for i := 128; i <= k; i++ {
+		b := new(big.Int).Binomial(int64(k), int64(i))
+		b.Mul(b, new(big.Int).Exp(big.NewInt(num), big.NewInt(int64(i)), nil))
+		b.Mul(b, new(big.Int).Exp(big.NewInt(denom-num), big.NewInt(int64(k-i)), nil))
+		n.Add(n, b)
+	}
+	d.Exp(big.NewInt(denom), big.NewInt(int64(k)), nil)
+	p, _ := new(big.Rat).SetFrac(n, d).Float64()
+	return p
+}
+
+func TestOverlapCost(t *testing.T) {
+	const entries = 4 * 128 * 128
+	for _, k := range []int{160, 168, 176, 184, 192} {
+		p := upperTail(k, 2, 3)
+		cost := entries * p * p
+		reject := entries * upperTail(k, 4, 9)
+		if reject <= 0 || reject > 0.00003 || k == 176 && (cost < 165 || cost > 166) {
+			t.Fatal(k, cost, reject)
+		}
+		t.Logf("K=%d expected checks <= %.10g, uncapped rejection <= %.10g", k, cost, reject)
+	}
+}
