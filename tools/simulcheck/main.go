@@ -236,9 +236,10 @@ func main() {
 	rows := flag.Bool("rows", false, "combine disjoint row panels within one product")
 	triple := flag.Bool("triple", false, "assign three row panels to digits according to support")
 	storage := flag.Bool("storage", false, "convert packed trits to computation digits on each call")
+	tile := flag.Bool("tile", false, "decode pairs immediately after each smaller row panel")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile} {
 		if selected {
 			modes++
 		}
@@ -247,6 +248,10 @@ func main() {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *tile {
+		cmd.Execute(tileJobs(), "tile")
+		return
+	}
 	if *storage {
 		cmd.Execute(storageJobs(), "five")
 		return

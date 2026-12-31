@@ -48,13 +48,21 @@ def main():
     mode.add_argument("--rows", action="store_true")
     mode.add_argument("--triple", action="store_true")
     mode.add_argument("--storage", action="store_true")
+    mode.add_argument("--tile", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
     jobs = [("six-96", "96"), ("six-128", "128")]
     group, anchor, seeds = "ternary", "radix", (55301, 55302)
     primary, controls = {"radix", "pan"}, {"bits", "dense", "blas32"}
-    if args.storage:
+    if args.tile:
+        base = base / "tile"
+        names = ["dense", "tilebase", "two", "tile", "denseRaw", "twoRaw", "tileRaw"]
+        jobs = [(f"tile-{n}", str(n)) for n in (256,384,512,1024)]
+        jobs += [(f"tile-{n}-{tag}", str(n)) for tag in ("a","b") for n in (512,1024)]
+        group, anchor, seeds = "tile", "tile", (56401, 56402)
+        primary, controls = {"tile"}, {"dense"}
+    elif args.storage:
         base = base / "storage"
         names = ["dense", "five", "four", "panel", "denseRaw", "twoRaw"]
         jobs = [(f"store-{n}", str(n)) for n in (128,256,512,1024)]
@@ -128,6 +136,13 @@ def main():
                                 method=name, batch="false", cap="0"), r)
         cases.setdefault(key, {})[name] = r
     comparisons = {"primary": (primary, controls)}
+    if args.tile:
+        comparisons["raw"] = ({"tileRaw"}, {"denseRaw"})
+        comparisons["same"] = ({"tile"}, {"tilebase"})
+        comparisons["original"] = ({"two"}, {"dense"})
+        comparisons["originalraw"] = ({"twoRaw"}, {"denseRaw"})
+        comparisons["split"] = ({"tile"}, {"two"})
+        comparisons["splitraw"] = ({"tileRaw"}, {"twoRaw"})
     if args.storage:
         comparisons["four"] = ({"five"}, {"four"})
         comparisons["panel"] = ({"panel"}, {"five"})

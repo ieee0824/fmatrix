@@ -73,6 +73,26 @@ func (r *rowData) verify(name string, dst []float32, f func(int)) single.Method 
 }
 
 var rowMethods func(*rowData) []single.Method
+var tileMethods func(*rowData) []single.Method
+
+func tileJobs() []benchpair.Job {
+	if tileMethods == nil || single.SGEMM == nil {
+		panic("-tile needs GOEXPERIMENT=simd with -tags accelerate")
+	}
+	var jobs []benchpair.Job
+	for i, tag := range []string{"", "-a", "-b"} {
+		sizes := []int{512, 1024}
+		if i == 0 {
+			sizes = []int{256, 384, 512, 1024}
+		}
+		for _, n := range sizes {
+			c := rectCase{fmt.Sprintf("tile-%d%s", n, tag), n, n, n, []uint64{553, 11553, 12553}[i]}
+			jobs = append(jobs, benchpair.Job{Name: c.name, Group: "tile", M: n, K: n, N: n, Methods: func() []single.Method { return tileMethods(drawRows(c)) }})
+		}
+	}
+	return jobs
+}
+
 var storageMethods func(*rowData) []single.Method
 
 func storageJobs() []benchpair.Job {
