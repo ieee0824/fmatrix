@@ -246,17 +246,23 @@ func main() {
 	long := flag.Bool("long", false, "extend two exact signed digits to inner dimension 2895")
 	widths := flag.Bool("widths", false, "vary the output width only on unseen Gonum inputs")
 	strides := flag.Bool("strides", false, "measure stored right-column pairs and a split dense reference")
+	scatter := flag.Bool("scatter", false, "write the three digits to their final rows without a restoring copy")
+	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter} {
 		if selected {
 			modes++
 		}
 	}
-	if flag.NArg() != 0 || modes > 1 {
+	if flag.NArg() != 0 || modes > 1 || *settle != "" && !*scatter {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *scatter {
+		runScatter(cmd, *settle)
+		return
+	}
 	if *strides {
 		cmd.Execute(stridesJobs(), "cols5")
 		return

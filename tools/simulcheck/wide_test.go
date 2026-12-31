@@ -11,7 +11,7 @@ import (
 // binary32 reciprocal used by the decoder, represented exactly in Rat.
 func TestWideCertificate(t *testing.T) {
 	integer := func(x int) *big.Rat { return big.NewRat(int64(x), 1) }
-	for _, d := range []digitLimits{widePair, wideTriples[0], wideTriples[1]} {
+	for _, d := range append([]digitLimits{widePair}, tripleLevels[:]...) {
 		digits := 3
 		if d == widePair {
 			digits = 2
