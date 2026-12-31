@@ -245,9 +245,10 @@ func main() {
 	radixRange := flag.Bool("range", false, "use exact nonbinary spacing for three packed rows")
 	long := flag.Bool("long", false, "extend two exact signed digits to inner dimension 2895")
 	widths := flag.Bool("widths", false, "vary the output width only on unseen Gonum inputs")
+	strides := flag.Bool("strides", false, "measure stored right-column pairs and a split dense reference")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides} {
 		if selected {
 			modes++
 		}
@@ -256,6 +257,10 @@ func main() {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *strides {
+		cmd.Execute(stridesJobs(), "cols5")
+		return
+	}
 	if *widths {
 		cmd.Execute(gonumJobs("widths", widthCases()), "cols")
 		return
