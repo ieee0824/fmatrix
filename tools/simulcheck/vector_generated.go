@@ -460,6 +460,92 @@ func twoRowsTo(lo, hi, src []float32) {
 		lo[i], hi[i] = float32(v-(u<<12)), float32(u)
 	}
 }
+func checkedLong(lo, hi []float32) bool {
+	w := simd.Float32s{}.Len()
+	end := len(hi) - len(hi)%(16*w)
+	lo = lo[:len(hi)]
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 35))
+	scale := simd.BroadcastFloat32s(1.0 / (1 << 12))
+	var f, g simd.Int32s
+	test := simd.BroadcastInt32s(1024)
+	var tail int32
+	i := 0
+	for ; i < end; i += 16 * w {
+		l, h := lo[i:i+16*w:i+16*w], hi[i:i+16*w:i+16*w]
+		q := h
+
+		x, y := simd.LoadFloat32s(q), simd.LoadFloat32s(q[1*w:])
+		f, g = f.Or(x.ConvertToInt32().Add(test)), g.Or(y.ConvertToInt32().Add(test))
+		r, s := x.Add(bias).Sub(bias), y.Add(bias).Sub(bias)
+		x.Sub(r).Store(l)
+		y.Sub(s).Store(l[1*w:])
+		r.Mul(scale).Store(h)
+		s.Mul(scale).Store(h[1*w:])
+
+		x, y = simd.LoadFloat32s(q[2*w:]), simd.LoadFloat32s(q[3*w:])
+		f, g = f.Or(x.ConvertToInt32().Add(test)), g.Or(y.ConvertToInt32().Add(test))
+		r, s = x.Add(bias).Sub(bias), y.Add(bias).Sub(bias)
+		x.Sub(r).Store(l[2*w:])
+		y.Sub(s).Store(l[3*w:])
+		r.Mul(scale).Store(h[2*w:])
+		s.Mul(scale).Store(h[3*w:])
+
+		x, y = simd.LoadFloat32s(q[4*w:]), simd.LoadFloat32s(q[5*w:])
+		f, g = f.Or(x.ConvertToInt32().Add(test)), g.Or(y.ConvertToInt32().Add(test))
+		r, s = x.Add(bias).Sub(bias), y.Add(bias).Sub(bias)
+		x.Sub(r).Store(l[4*w:])
+		y.Sub(s).Store(l[5*w:])
+		r.Mul(scale).Store(h[4*w:])
+		s.Mul(scale).Store(h[5*w:])
+
+		x, y = simd.LoadFloat32s(q[6*w:]), simd.LoadFloat32s(q[7*w:])
+		f, g = f.Or(x.ConvertToInt32().Add(test)), g.Or(y.ConvertToInt32().Add(test))
+		r, s = x.Add(bias).Sub(bias), y.Add(bias).Sub(bias)
+		x.Sub(r).Store(l[6*w:])
+		y.Sub(s).Store(l[7*w:])
+		r.Mul(scale).Store(h[6*w:])
+		s.Mul(scale).Store(h[7*w:])
+
+		x, y = simd.LoadFloat32s(q[8*w:]), simd.LoadFloat32s(q[9*w:])
+		f, g = f.Or(x.ConvertToInt32().Add(test)), g.Or(y.ConvertToInt32().Add(test))
+		r, s = x.Add(bias).Sub(bias), y.Add(bias).Sub(bias)
+		x.Sub(r).Store(l[8*w:])
+		y.Sub(s).Store(l[9*w:])
+		r.Mul(scale).Store(h[8*w:])
+		s.Mul(scale).Store(h[9*w:])
+
+		x, y = simd.LoadFloat32s(q[10*w:]), simd.LoadFloat32s(q[11*w:])
+		f, g = f.Or(x.ConvertToInt32().Add(test)), g.Or(y.ConvertToInt32().Add(test))
+		r, s = x.Add(bias).Sub(bias), y.Add(bias).Sub(bias)
+		x.Sub(r).Store(l[10*w:])
+		y.Sub(s).Store(l[11*w:])
+		r.Mul(scale).Store(h[10*w:])
+		s.Mul(scale).Store(h[11*w:])
+
+		x, y = simd.LoadFloat32s(q[12*w:]), simd.LoadFloat32s(q[13*w:])
+		f, g = f.Or(x.ConvertToInt32().Add(test)), g.Or(y.ConvertToInt32().Add(test))
+		r, s = x.Add(bias).Sub(bias), y.Add(bias).Sub(bias)
+		x.Sub(r).Store(l[12*w:])
+		y.Sub(s).Store(l[13*w:])
+		r.Mul(scale).Store(h[12*w:])
+		s.Mul(scale).Store(h[13*w:])
+
+		x, y = simd.LoadFloat32s(q[14*w:]), simd.LoadFloat32s(q[15*w:])
+		f, g = f.Or(x.ConvertToInt32().Add(test)), g.Or(y.ConvertToInt32().Add(test))
+		r, s = x.Add(bias).Sub(bias), y.Add(bias).Sub(bias)
+		x.Sub(r).Store(l[14*w:])
+		y.Sub(s).Store(l[15*w:])
+		r.Mul(scale).Store(h[14*w:])
+		s.Mul(scale).Store(h[15*w:])
+	}
+	for ; i < len(hi); i++ {
+		v := int32(hi[i])
+		tail |= v + 1024
+		u := (v + 2048) >> 12
+		lo[i], hi[i] = float32(v-(u<<12)), float32(u)
+	}
+	return flagged(f.Or(g), 2048) || tail&2048 != 0
+}
 
 // A reciprocal followed by rounding near 1.5*2^23. The caller
 // must supply one of the certified radices and bounded digits.

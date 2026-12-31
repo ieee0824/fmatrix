@@ -55,13 +55,22 @@ def main():
     mode.add_argument("--axis", action="store_true")
     mode.add_argument("--columns", action="store_true")
     mode.add_argument("--range", action="store_true")
+    mode.add_argument("--long", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
     jobs = [("six-96", "96"), ("six-128", "128")]
     group, anchor, seeds = "ternary", "radix", (55301, 55302)
     primary, controls = {"radix", "pan"}, {"bits", "dense", "blas32"}
-    if args.range:
+    if args.long:
+        base = base / "long"
+        names = ["dense", "power", "wide"]
+        jobs = [(s + tag, "256") for tag in ("", "-a", "-b")
+                for s in ("uniform-2047", "uniform-2048", "uniform-2895", "rich-2895")]
+        jobs.append(("positive-2895", "256"))
+        group, anchor, seeds = "long", "wide", (57101, 57102)
+        primary, controls = {"wide"}, {"dense"}
+    elif args.range:
         base = base / "range"
         names = ["dense", "two", "three", "wide"]
         jobs = [(f"range-{k}{tag}", "384") for tag in ("", "-a", "-b") for k in (160, 176, 192, 208, 224)]
@@ -174,19 +183,23 @@ def main():
     for j, r in enumerate(audit):
         key, side = jobs[j // len(names)]
         name = names[j % len(names)]
-        depth = key.split("-")[1] if args.depth or args.overlap or args.post or args.triple or args.sequence or args.range else side
+        variable_k = args.depth or args.overlap or args.post or args.triple or args.sequence or args.range or args.long
+        depth = key.split("-")[1] if variable_k else side
         height = {"packed512": "256", "panel512": "64"}.get(key, side) if args.calls else side
         if args.cross:
             height = depth = str(max(512, int(side)))
         if args.axis:
             height, depth = {"192": ("64", "512"), "64": ("192", "512"),
                              "191": ("63", "127"), "127": ("63", "2047")}[side]
-        loop_ref = args.sequence or args.columns or args.range
+        loop_ref = args.sequence or args.columns or args.range or args.long
         batch = "true" if ((args.calls and name == "loop") or (loop_ref and name == "dense")) else "false"
         pairs.require(r == dict(case=key, group=group, m=height, k=depth, n=side,
                                 method=name, batch=batch, cap="0"), r)
         cases.setdefault(key, {})[name] = r
     comparisons = {"primary": (primary, controls)}
+    if args.long:
+        comparisons["power"] = ({"wide"}, {"power"})
+        comparisons["guard"] = ({"power"}, {"dense"})
     if args.range:
         comparisons["dense"] = ({"wide"}, {"dense"})
         comparisons["two"] = ({"wide"}, {"two"})
@@ -242,7 +255,7 @@ def main():
     study = Simultaneous(base, "simul", seeds, anchor, set(names), comparisons, set())
     for name, rows in study.analyze(cases, "product", False):
         pairs.emit(rows, base / f"product_{name}.csv", args.check)
-    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range"}:
+    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long"}:
         pairs.emit(clocks(base, seeds), base / "product_clocks.csv", args.check)
 
 

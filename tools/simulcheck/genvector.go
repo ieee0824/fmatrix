@@ -39,7 +39,7 @@ func main() {
 		Triples []string
 		Splits  []string
 		Digits  []int
-	}{unroll, slots, pairs, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo"}, []int{2, 3}}
+	}{unroll, slots, pairs, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo", "checkedLong"}, []int{2, 3}}
 	var src bytes.Buffer
 	if err := template.Must(template.New("vectors").Parse(source)).Execute(&src, data); err != nil {
 		panic(err)
@@ -154,20 +154,24 @@ func {{$name}}(lo, hi, p []float32) bool {
 
 // A and U are disjoint row panels of the same matrix. Only the left
 // side is packed. This reader can overwrite the packed product with hi.
-{{range $name:=.Splits}}func {{$name}}(lo, hi{{if eq $name "twoRowsTo"}}, src{{end}} []float32) {
+{{range $name:=.Splits}}func {{$name}}(lo, hi{{if eq $name "twoRowsTo"}}, src{{end}} []float32){{if eq $name "checkedLong"}} bool{{end}} {
 	w := simd.Float32s{}.Len()
 	end := len(hi)-len(hi)%({{$.Unroll}}*w)
 	lo = lo[:len(hi)]
 	bias := simd.BroadcastFloat32s(1.5 * (1 << 35))
 	scale := simd.BroadcastFloat32s(1.0 / (1 << 12))
-	i := 0
+	{{if eq $name "checkedLong"}}var f,g simd.Int32s
+        test:=simd.BroadcastInt32s(1024)
+        var tail int32
+{{end}}    i := 0
 	for ; i < end; i += {{$.Unroll}} * w {
 		l, h := lo[i:i+{{$.Unroll}}*w:i+{{$.Unroll}}*w], hi[i:i+{{$.Unroll}}*w:i+{{$.Unroll}}*w]
 {{if eq $name "twoRowsTo"}}		q := src[i:i+{{$.Unroll}}*w:i+{{$.Unroll}}*w]
 {{else}}		q := h
 {{end}}{{range $.Pairs}}
 		x, y {{.Bind}} simd.LoadFloat32s(q{{.Left}}), simd.LoadFloat32s(q{{.Right}})
-		r, s {{.Bind}} x.Add(bias).Sub(bias), y.Add(bias).Sub(bias)
+		{{if eq $name "checkedLong"}}f,g=f.Or(x.ConvertToInt32().Add(test)),g.Or(y.ConvertToInt32().Add(test))
+{{end}}        r, s {{.Bind}} x.Add(bias).Sub(bias), y.Add(bias).Sub(bias)
 		x.Sub(r).Store(l{{.Left}})
 		y.Sub(s).Store(l{{.Right}})
 		r.Mul(scale).Store(h{{.Left}})
@@ -175,10 +179,12 @@ func {{$name}}(lo, hi, p []float32) bool {
 {{end}}	}
 	for ; i < len(hi); i++ {
 		v := int32({{if eq $name "twoRowsTo"}}src{{else}}hi{{end}}[i])
-		u := (v + 2048) >> 12
+		{{if eq $name "checkedLong"}}tail|=v+1024
+{{end}}        u := (v + 2048) >> 12
 		lo[i],hi[i] = float32(v-(u<<12)),float32(u)
 	}
-}
+{{if eq $name "checkedLong"}}return flagged(f.Or(g),2048)||tail&2048!=0
+{{end}}}
 {{end}}
 // A reciprocal followed by rounding near 1.5*2^23. The caller
 // must supply one of the certified radices and bounded digits.
