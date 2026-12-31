@@ -1,6 +1,6 @@
 //go:build ignore
 
-// Generate the three equally unrolled portable SIMD conversion loops.
+// Generate equally unrolled portable SIMD conversion loops.
 package main
 
 import (
@@ -32,10 +32,11 @@ func main() {
 		}
 	}
 	data := struct {
-		Unroll int
-		Slots  []string
-		Pairs  []pair
-	}{unroll, slots, pairs}
+		Unroll  int
+		Slots   []string
+		Pairs   []pair
+		Readers []string
+	}{unroll, slots, pairs, []string{"vectorReadFloat", "postRead"}}
 	var src bytes.Buffer
 	if err := template.Must(template.New("vectors").Parse(source)).Execute(&src, data); err != nil {
 		panic(err)
@@ -57,7 +58,7 @@ package main
 
 import "simd"
 
-// All three loops run on the same multiple of the SIMD length.
+// All loops run on the same multiple of the SIMD length.
 // The remaining elements, if any, are processed with scalar instructions.
 func vectorInts(dst []int32, p []float32) {
 	w := simd.Int32s{}.Len()
@@ -105,38 +106,46 @@ func vectorRead(lo, hi []int32, p []float32) bool {
 	return flagged(f.Or(g), 65536) || tail&65536 != 0
 }
 
+{{range $name := .Readers}}
 // Near 1.5*2^31 the spacing is 256. The rounding residual
 // is the low digit. The nine low mantissa bits hold the mixed digit.
-func vectorReadFloat(lo, hi, p []float32) bool {
+func {{$name}}(lo, hi, p []float32) bool {
 	w := simd.Int32s{}.Len()
-	end := len(p) - len(p)%({{.Unroll}}*w)
+	end := len(p) - len(p)%({{$.Unroll}}*w)
 	lo, hi = lo[:len(p)], hi[:len(p)]
 	var f, g simd.Int32s
 	big := simd.BroadcastFloat32s(highBias)
 	small := simd.BroadcastFloat32s(1.5 * (1 << 31))
 	scale := simd.BroadcastFloat32s(1.0 / (1 << 17))
 	sub := simd.BroadcastFloat32s(-1.5 * (1 << 23))
-	test := simd.BroadcastInt32s(128)
-	i := 0
-	for ; i < end; i += {{.Unroll}} * w {
-		q, l, h := p[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w], lo[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w], hi[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w]
+{{if eq $name "postRead"}}	b1, b2 := simd.BroadcastInt32s(postBias1), simd.BroadcastInt32s(postBias2)
+{{else}}	test := simd.BroadcastInt32s(128)
+{{end}}	i := 0
+	for ; i < end; i += {{$.Unroll}} * w {
+		q, l, h := p[i:i+{{$.Unroll}}*w:i+{{$.Unroll}}*w], lo[i:i+{{$.Unroll}}*w:i+{{$.Unroll}}*w], hi[i:i+{{$.Unroll}}*w:i+{{$.Unroll}}*w]
 
-{{range .Pairs}}
+{{range $.Pairs}}
 		x, y {{.Bind}} simd.LoadFloat32s(q{{.Left}}), simd.LoadFloat32s(q{{.Right}})
 		r, s {{.Bind}} x.Add(small), y.Add(small)
 		x.Sub(r.Sub(small)).Store(l{{.Left}})
 		y.Sub(s.Sub(small)).Store(l{{.Right}})
 		x.Add(big).MulAdd(scale, sub).Store(h{{.Left}})
 		y.Add(big).MulAdd(scale, sub).Store(h{{.Right}})
-		f, g = f.Or(r.ToBits().BitsToInt32().Add(test)), g.Or(s.ToBits().BitsToInt32().Add(test))
-{{end}}	}
+{{if eq $name "postRead"}}		u, v {{.Bind}} x.ConvertToInt32(), y.ConvertToInt32()
+		f, g = f.Or(u.Add(b1).Or(u.Add(b2))), g.Or(v.Add(b1).Or(v.Add(b2)))
+{{else}}		f, g = f.Or(r.ToBits().BitsToInt32().Add(test)), g.Or(s.ToBits().BitsToInt32().Add(test))
+{{end}}{{end}}	}
 	var tail int32
 	for ; i < len(p); i++ {
 		x := p[i]
 		h := float32(x+highBias)*float32(1.0/(1<<17)) - float32(1.5*(1<<23))
 		lo[i], hi[i] = float32(int8(int32(x))), h
-		tail |= int32(x) + 32896
+{{if eq $name "postRead"}}		tail |= (int32(x)+postBias1) | (int32(x)+postBias2)
+	}
+	return flagged(f.Or(g), postMask) || tail&postMask != 0
+{{else}}		tail |= int32(x) + 32896
 	}
 	return flagged(f.Or(g), 256) || tail&65536 != 0
-}
+{{end}}}
+{{end}}
 `

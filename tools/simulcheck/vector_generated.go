@@ -6,7 +6,7 @@ package main
 
 import "simd"
 
-// All three loops run on the same multiple of the SIMD length.
+// All loops run on the same multiple of the SIMD length.
 // The remaining elements, if any, are processed with scalar instructions.
 func vectorInts(dst []int32, p []float32) {
 	w := simd.Int32s{}.Len()
@@ -212,4 +212,102 @@ func vectorReadFloat(lo, hi, p []float32) bool {
 		tail |= int32(x) + 32896
 	}
 	return flagged(f.Or(g), 256) || tail&65536 != 0
+}
+
+// Near 1.5*2^31 the spacing is 256. The rounding residual
+// is the low digit. The nine low mantissa bits hold the mixed digit.
+func postRead(lo, hi, p []float32) bool {
+	w := simd.Int32s{}.Len()
+	end := len(p) - len(p)%(16*w)
+	lo, hi = lo[:len(p)], hi[:len(p)]
+	var f, g simd.Int32s
+	big := simd.BroadcastFloat32s(highBias)
+	small := simd.BroadcastFloat32s(1.5 * (1 << 31))
+	scale := simd.BroadcastFloat32s(1.0 / (1 << 17))
+	sub := simd.BroadcastFloat32s(-1.5 * (1 << 23))
+	b1, b2 := simd.BroadcastInt32s(postBias1), simd.BroadcastInt32s(postBias2)
+	i := 0
+	for ; i < end; i += 16 * w {
+		q, l, h := p[i:i+16*w:i+16*w], lo[i:i+16*w:i+16*w], hi[i:i+16*w:i+16*w]
+
+		x, y := simd.LoadFloat32s(q), simd.LoadFloat32s(q[1*w:])
+		r, s := x.Add(small), y.Add(small)
+		x.Sub(r.Sub(small)).Store(l)
+		y.Sub(s.Sub(small)).Store(l[1*w:])
+		x.Add(big).MulAdd(scale, sub).Store(h)
+		y.Add(big).MulAdd(scale, sub).Store(h[1*w:])
+		u, v := x.ConvertToInt32(), y.ConvertToInt32()
+		f, g = f.Or(u.Add(b1).Or(u.Add(b2))), g.Or(v.Add(b1).Or(v.Add(b2)))
+
+		x, y = simd.LoadFloat32s(q[2*w:]), simd.LoadFloat32s(q[3*w:])
+		r, s = x.Add(small), y.Add(small)
+		x.Sub(r.Sub(small)).Store(l[2*w:])
+		y.Sub(s.Sub(small)).Store(l[3*w:])
+		x.Add(big).MulAdd(scale, sub).Store(h[2*w:])
+		y.Add(big).MulAdd(scale, sub).Store(h[3*w:])
+		u, v = x.ConvertToInt32(), y.ConvertToInt32()
+		f, g = f.Or(u.Add(b1).Or(u.Add(b2))), g.Or(v.Add(b1).Or(v.Add(b2)))
+
+		x, y = simd.LoadFloat32s(q[4*w:]), simd.LoadFloat32s(q[5*w:])
+		r, s = x.Add(small), y.Add(small)
+		x.Sub(r.Sub(small)).Store(l[4*w:])
+		y.Sub(s.Sub(small)).Store(l[5*w:])
+		x.Add(big).MulAdd(scale, sub).Store(h[4*w:])
+		y.Add(big).MulAdd(scale, sub).Store(h[5*w:])
+		u, v = x.ConvertToInt32(), y.ConvertToInt32()
+		f, g = f.Or(u.Add(b1).Or(u.Add(b2))), g.Or(v.Add(b1).Or(v.Add(b2)))
+
+		x, y = simd.LoadFloat32s(q[6*w:]), simd.LoadFloat32s(q[7*w:])
+		r, s = x.Add(small), y.Add(small)
+		x.Sub(r.Sub(small)).Store(l[6*w:])
+		y.Sub(s.Sub(small)).Store(l[7*w:])
+		x.Add(big).MulAdd(scale, sub).Store(h[6*w:])
+		y.Add(big).MulAdd(scale, sub).Store(h[7*w:])
+		u, v = x.ConvertToInt32(), y.ConvertToInt32()
+		f, g = f.Or(u.Add(b1).Or(u.Add(b2))), g.Or(v.Add(b1).Or(v.Add(b2)))
+
+		x, y = simd.LoadFloat32s(q[8*w:]), simd.LoadFloat32s(q[9*w:])
+		r, s = x.Add(small), y.Add(small)
+		x.Sub(r.Sub(small)).Store(l[8*w:])
+		y.Sub(s.Sub(small)).Store(l[9*w:])
+		x.Add(big).MulAdd(scale, sub).Store(h[8*w:])
+		y.Add(big).MulAdd(scale, sub).Store(h[9*w:])
+		u, v = x.ConvertToInt32(), y.ConvertToInt32()
+		f, g = f.Or(u.Add(b1).Or(u.Add(b2))), g.Or(v.Add(b1).Or(v.Add(b2)))
+
+		x, y = simd.LoadFloat32s(q[10*w:]), simd.LoadFloat32s(q[11*w:])
+		r, s = x.Add(small), y.Add(small)
+		x.Sub(r.Sub(small)).Store(l[10*w:])
+		y.Sub(s.Sub(small)).Store(l[11*w:])
+		x.Add(big).MulAdd(scale, sub).Store(h[10*w:])
+		y.Add(big).MulAdd(scale, sub).Store(h[11*w:])
+		u, v = x.ConvertToInt32(), y.ConvertToInt32()
+		f, g = f.Or(u.Add(b1).Or(u.Add(b2))), g.Or(v.Add(b1).Or(v.Add(b2)))
+
+		x, y = simd.LoadFloat32s(q[12*w:]), simd.LoadFloat32s(q[13*w:])
+		r, s = x.Add(small), y.Add(small)
+		x.Sub(r.Sub(small)).Store(l[12*w:])
+		y.Sub(s.Sub(small)).Store(l[13*w:])
+		x.Add(big).MulAdd(scale, sub).Store(h[12*w:])
+		y.Add(big).MulAdd(scale, sub).Store(h[13*w:])
+		u, v = x.ConvertToInt32(), y.ConvertToInt32()
+		f, g = f.Or(u.Add(b1).Or(u.Add(b2))), g.Or(v.Add(b1).Or(v.Add(b2)))
+
+		x, y = simd.LoadFloat32s(q[14*w:]), simd.LoadFloat32s(q[15*w:])
+		r, s = x.Add(small), y.Add(small)
+		x.Sub(r.Sub(small)).Store(l[14*w:])
+		y.Sub(s.Sub(small)).Store(l[15*w:])
+		x.Add(big).MulAdd(scale, sub).Store(h[14*w:])
+		y.Add(big).MulAdd(scale, sub).Store(h[15*w:])
+		u, v = x.ConvertToInt32(), y.ConvertToInt32()
+		f, g = f.Or(u.Add(b1).Or(u.Add(b2))), g.Or(v.Add(b1).Or(v.Add(b2)))
+	}
+	var tail int32
+	for ; i < len(p); i++ {
+		x := p[i]
+		h := float32(x+highBias)*float32(1.0/(1<<17)) - float32(1.5*(1<<23))
+		lo[i], hi[i] = float32(int8(int32(x))), h
+		tail |= (int32(x) + postBias1) | (int32(x) + postBias2)
+	}
+	return flagged(f.Or(g), postMask) || tail&postMask != 0
 }
