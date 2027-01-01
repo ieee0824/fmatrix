@@ -69,6 +69,7 @@ def main():
     mode.add_argument("--quartet", action="store_true", help="check four rows with 5-bit or mixed-width carries")
     mode.add_argument("--middle", action="store_true", help="check right triples using only middle digits")
     mode.add_argument("--scaled", action="store_true", help="check scaled triples and nonfinite partial sums")
+    mode.add_argument("--adjacent", action="store_true", help="check three adjacent observations, overflow and repair")
     opt = parser.parse_args()
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
@@ -80,7 +81,14 @@ def main():
     stem = "arm-levels" if opt.levels else "arm-wide" if opt.wide else "arm"
     shared = [HERE / "vfp_arm.s", ROOT / "tools/armprobe/guest/boot_arm.s"]
     tags = "armprobe"
-    if opt.scaled:
+    if opt.adjacent:
+        stem, tags = "arm-adjacent", "armprobe,adjacentprobe"
+        files = [HERE / "adjacent_fixtures.go", HERE / "adjacent_guest_arm.go",
+                 HERE.parent / "digitcore.go",
+                 HERE.parent / "adjacent_core.go",
+                 HERE.parent / "adjacent.go"]
+        command = ["go", "run", "adjacent_fixtures.go", "adjacent_core.go", "digitcore.go"]
+    elif opt.scaled:
         stem, tags = "arm-scaled", "armprobe,scaledprobe"
         files = [HERE / "scaled_fixtures.go", HERE / "scaled_guest_arm.go",
                  HERE.parent / "digitcore.go", HERE.parent / "middle_core.go",
