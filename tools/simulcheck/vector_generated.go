@@ -3439,6 +3439,213 @@ func splitOctetsFull(dst, src []float32, h int, valid []int32) int {
 	return 0
 }
 
+func splitLadder1(p *ladderPlan, dst, src []float32, bound int) bool {
+	w := simd.Float32s{}.Len()
+	step := 1 * w
+	h, g, q := p.h, p.v.g, p.v.q
+	lim := simd.BroadcastFloat32s(float32(q - 1 - bound))
+	inv := simd.BroadcastFloat32s(scaledBack)
+	r := simd.BroadcastFloat32s(scaledBack / float32(q))
+	t := simd.BroadcastFloat32s(1 / float32(q))
+	n := simd.BroadcastFloat32s(-float32(q))
+	a := simd.BroadcastFloat32s(-float32(g))
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	all := simd.BroadcastInt32s(-1)
+	i := 0
+	for ; i+step <= h; i += step {
+		s0 := src[0*h+i : 0*h+i+step]
+		s1 := src[1*h+i : 1*h+i+step]
+		d0 := dst[0*h+i : 0*h+i+step]
+		d1 := dst[1*h+i : 1*h+i+step]
+		d2 := dst[2*h+i : 2*h+i+step]
+		d3 := dst[3*h+i : 3*h+i+step]
+		d4 := dst[4*h+i : 4*h+i+step]
+		good := p.good[i : i+step]
+		y0_0 := simd.LoadFloat32s(s0)
+		y1_0 := simd.LoadFloat32s(s1)
+		v0_0 := y0_0.MulAdd(r, bias).Sub(bias)
+		v1_0 := y1_0.MulAdd(r, bias).Sub(bias)
+		e0 := v1_0.MulAdd(a, v0_0)
+		top0 := e0.MulAdd(t, bias).Sub(bias)
+		x0_0 := v0_0.MulAdd(n, y0_0.Mul(inv))
+		x0_0.Store(d0)
+		x1_0 := v1_0.MulAdd(n, y1_0.Mul(inv))
+		x1_0.Store(d1)
+		low0 := top0.MulAdd(n, e0)
+		low0.Store(d2)
+		last0 := simd.Float32s{}.Sub(top0)
+		last0.Store(d4)
+		last0.MulAdd(a, v1_0).Store(d3)
+		ok0 := low0.Abs().LessEqual(lim).ToInt32s()
+		ok0 = ok0.And(x0_0.Abs().LessEqual(lim).ToInt32s())
+		ok0 = ok0.And(x1_0.Abs().LessEqual(lim).ToInt32s())
+		ok0.Store(good)
+		all = all.And(ok0)
+	}
+	var lanes [16]int32
+	all.Store(lanes[:])
+	bad := false
+	for j := range w {
+		bad = bad || lanes[j] == 0
+	}
+	for ; i < h; i++ {
+		p.good[i] = 1
+		if !p.tail(dst, src, bound, i) {
+			p.good[i] = 0
+			bad = true
+		}
+	}
+	return bad
+}
+
+func splitLadder2(p *ladderPlan, dst, src []float32, bound int) bool {
+	w := simd.Float32s{}.Len()
+	step := 2 * w
+	h, g, q := p.h, p.v.g, p.v.q
+	lim := simd.BroadcastFloat32s(float32(q - 1 - bound))
+	inv := simd.BroadcastFloat32s(scaledBack)
+	r := simd.BroadcastFloat32s(scaledBack / float32(q))
+	t := simd.BroadcastFloat32s(1 / float32(q))
+	n := simd.BroadcastFloat32s(-float32(q))
+	a := simd.BroadcastFloat32s(-float32(g))
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	all := simd.BroadcastInt32s(-1)
+	i := 0
+	for ; i+step <= h; i += step {
+		s0 := src[0*h+i : 0*h+i+step]
+		s1 := src[1*h+i : 1*h+i+step]
+		d0 := dst[0*h+i : 0*h+i+step]
+		d1 := dst[1*h+i : 1*h+i+step]
+		d2 := dst[2*h+i : 2*h+i+step]
+		d3 := dst[3*h+i : 3*h+i+step]
+		d4 := dst[4*h+i : 4*h+i+step]
+		good := p.good[i : i+step]
+		y0_0 := simd.LoadFloat32s(s0)
+		y1_0 := simd.LoadFloat32s(s1)
+		v0_0 := y0_0.MulAdd(r, bias).Sub(bias)
+		v1_0 := y1_0.MulAdd(r, bias).Sub(bias)
+		y0_1 := simd.LoadFloat32s(s0[1*w:])
+		y1_1 := simd.LoadFloat32s(s1[1*w:])
+		v0_1 := y0_1.MulAdd(r, bias).Sub(bias)
+		v1_1 := y1_1.MulAdd(r, bias).Sub(bias)
+		e0 := v1_0.MulAdd(a, v0_0)
+		top0 := e0.MulAdd(t, bias).Sub(bias)
+		x0_0 := v0_0.MulAdd(n, y0_0.Mul(inv))
+		x0_0.Store(d0)
+		x1_0 := v1_0.MulAdd(n, y1_0.Mul(inv))
+		x1_0.Store(d1)
+		low0 := top0.MulAdd(n, e0)
+		low0.Store(d2)
+		last0 := simd.Float32s{}.Sub(top0)
+		last0.Store(d4)
+		last0.MulAdd(a, v1_0).Store(d3)
+		ok0 := low0.Abs().LessEqual(lim).ToInt32s()
+		ok0 = ok0.And(x0_0.Abs().LessEqual(lim).ToInt32s())
+		ok0 = ok0.And(x1_0.Abs().LessEqual(lim).ToInt32s())
+		ok0.Store(good)
+		all = all.And(ok0)
+		e1 := v1_1.MulAdd(a, v0_1)
+		top1 := e1.MulAdd(t, bias).Sub(bias)
+		x0_1 := v0_1.MulAdd(n, y0_1.Mul(inv))
+		x0_1.Store(d0[1*w:])
+		x1_1 := v1_1.MulAdd(n, y1_1.Mul(inv))
+		x1_1.Store(d1[1*w:])
+		low1 := top1.MulAdd(n, e1)
+		low1.Store(d2[1*w:])
+		last1 := simd.Float32s{}.Sub(top1)
+		last1.Store(d4[1*w:])
+		last1.MulAdd(a, v1_1).Store(d3[1*w:])
+		ok1 := low1.Abs().LessEqual(lim).ToInt32s()
+		ok1 = ok1.And(x0_1.Abs().LessEqual(lim).ToInt32s())
+		ok1 = ok1.And(x1_1.Abs().LessEqual(lim).ToInt32s())
+		ok1.Store(good[1*w:])
+		all = all.And(ok1)
+	}
+	var lanes [16]int32
+	all.Store(lanes[:])
+	bad := false
+	for j := range w {
+		bad = bad || lanes[j] == 0
+	}
+	for ; i < h; i++ {
+		p.good[i] = 1
+		if !p.tail(dst, src, bound, i) {
+			p.good[i] = 0
+			bad = true
+		}
+	}
+	return bad
+}
+
+func splitLadderCube(p *ladderPlan, dst, src []float32, bound int) bool {
+	w := simd.Float32s{}.Len()
+	step := w
+	h, g, q := p.h, p.v.g, p.v.q
+	lim := simd.BroadcastFloat32s(float32(q - 1 - bound))
+	inv := simd.BroadcastFloat32s(scaledBack)
+	r := simd.BroadcastFloat32s(scaledBack / float32(q))
+	t := simd.BroadcastFloat32s(1 / float32(q))
+	n := simd.BroadcastFloat32s(-float32(q))
+	a := simd.BroadcastFloat32s(-float32(g))
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	all := simd.BroadcastInt32s(-1)
+	i := 0
+	for ; i+step <= h; i += step {
+		s0 := src[0*h+i : 0*h+i+step]
+		s1 := src[1*h+i : 1*h+i+step]
+		s2 := src[2*h+i : 2*h+i+step]
+		d0 := dst[0*h+i : 0*h+i+step]
+		d1 := dst[1*h+i : 1*h+i+step]
+		d2 := dst[2*h+i : 2*h+i+step]
+		d3 := dst[3*h+i : 3*h+i+step]
+		d4 := dst[4*h+i : 4*h+i+step]
+		d5 := dst[5*h+i : 5*h+i+step]
+		d6 := dst[6*h+i : 6*h+i+step]
+		good := p.good[i : i+step]
+		y0 := simd.LoadFloat32s(s0)
+		y1 := simd.LoadFloat32s(s1)
+		y2 := simd.LoadFloat32s(s2)
+		v0 := y0.MulAdd(r, bias).Sub(bias)
+		v1 := y1.MulAdd(r, bias).Sub(bias)
+		v2 := y2.MulAdd(r, bias).Sub(bias)
+		e := v2.MulAdd(a, v1).MulAdd(a, v0)
+		top := e.MulAdd(t, bias).Sub(bias)
+		x0 := v0.MulAdd(n, y0.Mul(inv))
+		x0.Store(d0)
+		x1 := v1.MulAdd(n, y1.Mul(inv))
+		x1.Store(d1)
+		x2 := v2.MulAdd(n, y2.Mul(inv))
+		x2.Store(d2)
+		low := top.MulAdd(n, e)
+		low.Store(d3)
+		last := top
+		last.Store(d6)
+		pen := last.MulAdd(a, v2)
+		pen.Store(d5)
+		pen.MulAdd(a, v1).Store(d4)
+		ok := low.Abs().LessEqual(lim).ToInt32s()
+		ok = ok.And(x0.Abs().LessEqual(lim).ToInt32s())
+		ok = ok.And(x1.Abs().LessEqual(lim).ToInt32s())
+		ok = ok.And(x2.Abs().LessEqual(lim).ToInt32s())
+		ok.Store(good)
+		all = all.And(ok)
+	}
+	var lanes [16]int32
+	all.Store(lanes[:])
+	bad := false
+	for j := range w {
+		bad = bad || lanes[j] == 0
+	}
+	for ; i < h; i++ {
+		p.good[i] = 1
+		if !p.tail(dst, src, bound, i) {
+			p.good[i] = 0
+			bad = true
+		}
+	}
+	return bad
+}
+
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.
 func threeDirect(lo, mid, hi []float32) bool {
