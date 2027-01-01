@@ -528,6 +528,55 @@ func {{.Name}}(p *bandPlan, out, src []float32) bool {
     return failed
 }
 {{end}}
+{{range .Bands}}
+// One right check for each interleaved group. The first middle
+// coefficient is one. Only a mismatch requires a second pass.
+func splitMiddle{{.Unroll}}(p *middlePlan,out,raw []float32)bool {
+    h,q:=p.h,p.q
+    w:=simd.Float32s{}.Len()
+    step:={{.Unroll}}*w
+    bias:=simd.BroadcastFloat32s(1.5*(1<<23))
+    var any simd.Float32s
+    failed:=false
+    for a:=range p.spans{
+        span:=&p.spans[a]
+        lane:=span.first
+        for ;lane+step<=span.end;lane+=step{
+{{range $i,$off:=.Slots}}            var pred{{$i}} simd.Float32s
+{{end}}            for pos:=range span.count{
+                i,d:=lane+pos*q,&span.step[pos]
+                u,v:=simd.BroadcastFloat32s(d.u),simd.BroadcastFloat32s(d.v)
+                neg,neg2:=simd.BroadcastFloat32s(d.negB),simd.BroadcastFloat32s(d.negC)
+                src:=raw[i:i+step:i+step]
+                lo,mid,hi:=out[i:i+step:i+step],out[h+i:h+i+step:h+i+step],out[2*h+i:2*h+i+step:2*h+i+step]
+{{range $i,$offset:=.Slots}}                x{{$i}}:=simd.LoadFloat32s(src{{$offset}})
+                a{{$i}},t{{$i}}:=x{{$i}}.MulAdd(u,bias).Sub(bias),x{{$i}}.MulAdd(v,bias).Sub(bias)
+                r{{$i}},s{{$i}}:=a{{$i}}.MulAdd(neg,x{{$i}}),t{{$i}}.MulAdd(neg2,a{{$i}})
+                r{{$i}}.Store(lo{{$offset}})
+                s{{$i}}.Store(mid{{$offset}})
+                t{{$i}}.Store(hi{{$offset}})
+{{end}}                if pos==0{
+{{range $i,$offset:=.Slots}}                    pred{{$i}}=s{{$i}}
+{{end}}                }else{
+                    beta:=simd.BroadcastFloat32s(d.scale)
+{{range $i,$offset:=.Slots}}                    pred{{$i}}=s{{$i}}.MulAdd(beta,pred{{$i}})
+{{end}}                }
+            }
+            checks,delta:=raw[h+lane:h+lane+step],p.delta[lane:lane+step]
+{{range $i,$offset:=.Slots}}            diff{{$i}}:=simd.LoadFloat32s(checks{{$offset}}).Sub(pred{{$i}})
+            diff{{$i}}.Store(delta{{$offset}})
+            any=any.Max(diff{{$i}}.Abs())
+{{end}}        }
+        for ;lane<span.end;lane++{
+            failed=middleScalar(p,span,out,raw,lane)||failed
+        }
+    }
+    var alerts [16]float32
+    any.Store(alerts[:])
+    for i:=range w{failed=failed||alerts[i]!=0}
+    return failed
+}
+{{end}}
 {{range $name:=.Triples}}
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.
