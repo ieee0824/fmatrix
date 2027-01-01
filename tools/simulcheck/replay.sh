@@ -43,7 +43,7 @@ work=$(go test -count=1 -v ./tools/digitwork) || { printf '%s\n' "$work"; exit 1
 printf '%s\n' "$work" | sed -n 's/^word-work,//p' | cmp - results/simulcheck/word/work.csv
 plan=$(FMATRIX_CHECK_PLAN=1 go test -count=1 -v -run '^TestPortableCarryPlan$' ./tools/simulcheck) || { printf '%s\n' "$plan"; exit 1; }
 printf '%s\n' "$plan" | sed -n 's/^plan,//p' | cmp - results/simulcheck/carry/packets.csv
-for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word parity energy carry chain stripe peak geometry margin lanes quartet envelope; do
+for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word parity energy carry chain stripe peak geometry margin lanes quartet envelope bands; do
     base=results/simulcheck
     case "$group" in
         initial) mode=; series=553 ;;
@@ -81,6 +81,7 @@ for group in initial fp layout vector inputs depth overlap post rows triple stor
         lanes) mode=--lanes; series=585 ;;
         quartet) mode=--quartet; series=586 ;;
         envelope) mode=--envelope; series=587 ;;
+        bands) mode=--bands; series=588 ;;
     esac
     if [ "$group" != initial ]; then base="$base/$group"; fi
     printf '%s\n' "$group"
@@ -106,6 +107,7 @@ python3 -B tools/simulcheck/settle.py --margin
 python3 -B tools/simulcheck/settle.py --lanes
 python3 -B tools/simulcheck/settle.py --quartet
 python3 -B tools/simulcheck/settle.py --envelope
+python3 -B tools/simulcheck/settle.py --bands
 python3 -B tools/simulcheck/choose.py --check
 python3 -B tools/simulcheck/test_sensitivity.py
 python3 -B tools/simulcheck/sensitivity.py --check
@@ -121,3 +123,4 @@ python3 -B tools/simulcheck/sensitivity.py --margin --check
 python3 -B tools/simulcheck/sensitivity.py --lanes --check
 python3 -B tools/simulcheck/sensitivity.py --quartet --check
 python3 -B tools/simulcheck/sensitivity.py --envelope --check
+python3 -B tools/simulcheck/sensitivity.py --bands --check
