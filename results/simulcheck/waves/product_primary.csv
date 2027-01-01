@@ -1,0 +1,13 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+waves-1024,waves,1440,1024,1440,waves,cols5,1.05678782,cols5,1.02897812,held,1,1,held
+waves-1024-a,waves,1440,1024,1440,waves,cols5,1.06242392,cols5,1.06111595,held,1,1,held
+waves-1024-b,waves,1440,1024,1440,waves,cols5,1.06244492,cols5,1.10455313,held,1,0,held
+waves-2047,waves,1440,2047,1440,waves,cols5,1.20702129,cols5,1.22996664,faster,1,1,faster
+waves-2047-a,waves,1440,2047,1440,waves,cols5,1.19207231,cols5,1.17655516,held,1,1,held
+waves-2047-b,waves,1440,2047,1440,waves,cols5,1.23695738,cols5,1.19070883,held,1,0,held
+waves-2560,waves,1440,2560,1440,waves,cols5,1.33764416,cols5,1.29120339,held,1,0,faster
+waves-2560-a,waves,1440,2560,1440,waves,cols5,1.33387051,cols5,1.34583195,held,1,0,held
+waves-2560-b,waves,1440,2560,1440,waves,cols5,1.34627903,cols5,1.32297297,held,1,1,held
+waves-3072,waves,1440,3072,1440,waves,cols5,1.26537044,cols5,1.27020918,faster,1,1,faster
+waves-3072-a,waves,1440,3072,1440,waves,cols5,1.30416042,cols5,1.27742569,faster,1,1,faster
+waves-3072-b,waves,1440,3072,1440,waves,cols5,1.31707560,cols5,1.24690886,held,1,0,held
