@@ -247,24 +247,25 @@ func main() {
 	widths := flag.Bool("widths", false, "vary the output width only on unseen Gonum inputs")
 	strides := flag.Bool("strides", false, "measure stored right-column pairs and a split dense reference")
 	scatter := flag.Bool("scatter", false, "write the three digits to their final rows without a restoring copy")
-	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter")
+	confirm := flag.Bool("confirm", false, "repeat the entire split and compressed comparison with independent inputs")
+	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter or -confirm")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm} {
 		if selected {
 			modes++
 		}
 	}
-	if flag.NArg() != 0 || modes > 1 || *settle != "" && !*scatter {
+	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm) {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
 	if *scatter {
-		runScatter(cmd, *settle)
+		runSettled(cmd, *settle, scatterJobs(), "scatter")
 		return
 	}
-	if *strides {
-		cmd.Execute(stridesJobs(), "cols5")
+	if *strides || *confirm {
+		runSettled(cmd, *settle, stridesJobs(*confirm), "cols5")
 		return
 	}
 	if *widths {

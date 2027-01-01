@@ -25,15 +25,19 @@ func storeColumns(b []int8, k, n int) []byte {
 
 var stridesMethods func(*rowData) []single.Method
 
-func stridesJobs() []benchpair.Job {
+func stridesJobs(holdout bool) []benchpair.Job {
 	if stridesMethods == nil || single.BLASSequence == nil {
-		panic("-strides needs GOEXPERIMENT=simd and Accelerate")
+		panic("-strides and -confirm need GOEXPERIMENT=simd and Accelerate")
+	}
+	group, seeds := "strides", [3]uint64{28553, 29553, 30553}
+	if holdout {
+		group, seeds = "confirm", [3]uint64{34553, 35553, 36553}
 	}
 	var jobs []benchpair.Job
 	for i, tag := range []string{"", "-a", "-b"} {
 		for _, n := range []int{768, 1001, 1024} {
-			c := rectCase{fmt.Sprintf("strides-%d%s", n, tag), n, n, n, []uint64{28553, 29553, 30553}[i]}
-			jobs = append(jobs, benchpair.Job{Name: c.name, Group: "strides", M: n, K: n, N: n, Methods: func() []single.Method { return stridesMethods(drawRows(c)) }})
+			c := rectCase{fmt.Sprintf("%s-%d%s", group, n, tag), n, n, n, seeds[i]}
+			jobs = append(jobs, benchpair.Job{Name: c.name, Group: group, M: n, K: n, N: n, Methods: func() []single.Method { return stridesMethods(drawRows(c)) }})
 		}
 	}
 	return jobs

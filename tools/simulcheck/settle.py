@@ -1,4 +1,5 @@
-"""Replay every optional warmup before the predeclared scatter comparison."""
+"""Replay the independent reference warmups before a full comparison."""
+import argparse
 import csv
 import gzip
 from itertools import groupby
@@ -10,7 +11,7 @@ def require(test, message):
         raise ValueError(message)
 
 
-def audit(base, seed):
+def audit(base, seed, count):
     with gzip.open(base / f"product-{seed}.csv.gz", "rt") as f:
         order = list(dict.fromkeys(r["case"] for r in csv.DictReader(f)))
     seen = []
@@ -33,10 +34,14 @@ def audit(base, seed):
             require(passed == 2 or steps == 16, (case, steps))
             capped += passed != 2
             attempts += steps
-    require(seen == order and len(seen) == 18, seed)
+    require(seen == order and len(seen) == count, seed)
     print(seed, len(seen), "jobs", attempts, "warmup windows", capped, "unsettled at cap")
 
 
 if __name__ == "__main__":
-    for s in (57401, 57402):
-        audit(Path(__file__).resolve().parents[2] / "results/simulcheck/scatter/raw", s)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--confirm", action="store_true")
+    selection = parser.parse_args()
+    group, series, n = ("confirm", 57500, 9) if selection.confirm else ("scatter", 57400, 18)
+    for s in (series + 1, series + 2):
+        audit(Path(__file__).resolve().parents[2] / "results/simulcheck" / group / "raw", s, n)

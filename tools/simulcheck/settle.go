@@ -14,7 +14,7 @@ import (
 // Warm up independently of matrix performance. Do not inspect, discard,
 // or repeat a measured pair. The standard load test still follows this
 // step even when the warmup reaches its cap.
-func beforeScatter(name string, seed uint64, w io.Writer, probe func(time.Duration) (int, [32]time.Duration)) {
+func warmReference(name string, seed uint64, w io.Writer, probe func(time.Duration) (int, [32]time.Duration)) {
 	consecutive := 0
 	for step := range 16 {
 		reps, v := probe(20 * time.Millisecond)
@@ -35,11 +35,10 @@ func beforeScatter(name string, seed uint64, w io.Writer, probe func(time.Durati
 	}
 }
 
-func runScatter(cmd *benchpair.Command, path string) {
-	jobs := scatterJobs()
+func runSettled(cmd *benchpair.Command, path string, jobs []benchpair.Job, anchor string) {
 	if path != "" {
 		if cmd.Audit || cmd.Smoke || cmd.Case != "" || cmd.Width >= 0 || cmd.Health == "" || path == cmd.Health {
-			panic("use -settle with a complete -scatter -health run")
+			panic("use -settle with a complete -scatter or -confirm run and -health")
 		}
 		out, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 		if err != nil {
@@ -56,10 +55,10 @@ func runScatter(cmd *benchpair.Command, path string) {
 		for j, job := range jobs {
 			jobs[j].Methods = func() []single.Method {
 				methods := job.Methods()
-				beforeScatter(job.Name, cmd.Seed, out, single.ReferenceWindow)
+				warmReference(job.Name, cmd.Seed, out, single.ReferenceWindow)
 				return methods
 			}
 		}
 	}
-	cmd.Execute(jobs, "scatter")
+	cmd.Execute(jobs, anchor)
 }

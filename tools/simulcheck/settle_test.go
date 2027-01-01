@@ -14,7 +14,7 @@ func TestScatterLoad(t *testing.T) {
 	}{{"yy", 2}, {"yyn", 2}, {"ynnyy", 5}, {"yn", 16}, {"", 16}} {
 		var b bytes.Buffer
 		called := 0
-		beforeScatter("fixture", 57401, &b, func(target time.Duration) (int, [32]time.Duration) {
+		warmReference("fixture", 57401, &b, func(target time.Duration) (int, [32]time.Duration) {
 			if target != 20*time.Millisecond {
 				t.Fatal(target)
 			}

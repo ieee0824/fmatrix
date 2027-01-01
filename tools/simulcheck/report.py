@@ -59,6 +59,7 @@ def main():
     mode.add_argument("--widths", action="store_true")
     mode.add_argument("--strides", action="store_true")
     mode.add_argument("--scatter", action="store_true")
+    mode.add_argument("--confirm", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
@@ -72,11 +73,12 @@ def main():
         jobs += [("fresh-224" + tag, "384") for tag in ("", "-a", "-b")]
         group, anchor, seeds = "scatter", "scatter", (57401, 57402)
         primary, controls = {"scatter"}, {"wide"}
-    elif args.strides:
-        base = base / "strides"
+    elif args.strides or args.confirm:
+        group, seeds = ("confirm", (57501, 57502)) if args.confirm else ("strides", (57301, 57302))
+        base = base / group
         names = ["dense", "split", "rows", "cols", "plain5", "rows5", "cols5"]
-        jobs = [(f"strides-{n}{tag}", str(n)) for tag in ("", "-a", "-b") for n in (768, 1001, 1024)]
-        group, anchor, seeds = "strides", "cols5", (57301, 57302)
+        jobs = [(f"{group}-{n}{tag}", str(n)) for tag in ("", "-a", "-b") for n in (768, 1001, 1024)]
+        anchor = "cols5"
         primary, controls = {"cols5"}, {"plain5"}
     elif args.widths:
         base = base / "widths"
@@ -215,9 +217,9 @@ def main():
                              "191": ("63", "127"), "127": ("63", "2047")}[side]
         if args.widths:
             height, depth = "64", "512"
-        loop_ref = args.sequence or args.columns or args.range or args.long or args.strides or args.scatter
+        loop_ref = args.sequence or args.columns or args.range or args.long or args.strides or args.scatter or args.confirm
         repeated = (args.calls and name == "loop") or (loop_ref and name == "dense")
-        batch = "true" if repeated or (args.strides and name == "split") else "false"
+        batch = "true" if repeated or ((args.strides or args.confirm) and name == "split") else "false"
         pairs.require(r == dict(case=key, group=group, m=height, k=depth, n=side,
                                 method=name, batch=batch, cap="0"), r)
         cases.setdefault(key, {})[name] = r
@@ -229,7 +231,7 @@ def main():
         comparisons["levels"] = ({"levels"}, {"scatter"})
         comparisons["levels_dense"] = ({"levels"}, {"dense"})
         comparisons["levels_previous"] = ({"levels"}, {"three"})
-    if args.strides:
+    if args.strides or args.confirm:
         comparisons["stored"] = ({"cols5"}, {"rows5"})
         comparisons["storedrows"] = ({"rows5"}, {"plain5"})
         comparisons["dense"] = ({"cols"}, {"dense"})
@@ -295,7 +297,7 @@ def main():
     study = Simultaneous(base, "simul", seeds, anchor, set(names), comparisons, set())
     for name, rows in study.analyze(cases, "product", False):
         pairs.emit(rows, base / f"product_{name}.csv", args.check)
-    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long", "widths", "strides", "scatter"}:
+    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long", "widths", "strides", "scatter", "confirm"}:
         pairs.emit(clocks(base, seeds), base / "product_clocks.csv", args.check)
 
 
