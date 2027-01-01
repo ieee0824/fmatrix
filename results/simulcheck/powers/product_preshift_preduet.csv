@@ -1,0 +1,13 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+powers-384,powers,1440,384,1440,preshift,preduet,0.82015569,preduet,0.81926108,slower,1,1,slower
+powers-384-a,powers,1440,384,1440,preshift,preduet,0.82990582,preduet,0.83858930,slower,1,1,slower
+powers-384-b,powers,1440,384,1440,preshift,preduet,0.81759660,preduet,0.84079400,slower,1,1,slower
+powers-496,powers,1440,496,1440,preshift,preduet,0.85282051,preduet,0.82976180,held,1,1,held
+powers-496-a,powers,1440,496,1440,preshift,preduet,0.85111391,preduet,0.81787990,slower,1,1,slower
+powers-496-b,powers,1440,496,1440,preshift,preduet,0.86568706,preduet,0.84610263,slower,1,1,slower
+powers-511,powers,1440,511,1440,preshift,preduet,0.86508988,preduet,0.82833852,slower,1,1,slower
+powers-511-a,powers,1440,511,1440,preshift,preduet,0.85045230,preduet,0.85062445,slower,1,1,slower
+powers-511-b,powers,1440,511,1440,preshift,preduet,0.85698431,preduet,0.85308742,slower,1,1,slower
+powers-640,powers,1440,640,1440,preshift,preduet,0.87093548,preduet,0.86827790,slower,1,1,slower
+powers-640-a,powers,1440,640,1440,preshift,preduet,0.86792020,preduet,0.86103458,slower,1,1,slower
+powers-640-b,powers,1440,640,1440,preshift,preduet,0.86113887,preduet,0.86482757,slower,1,1,slower
