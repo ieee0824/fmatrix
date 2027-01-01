@@ -70,13 +70,20 @@ def main():
     mode.add_argument("--geometry", action="store_true")
     mode.add_argument("--margin", action="store_true")
     mode.add_argument("--lanes", action="store_true")
+    mode.add_argument("--quartet", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
     jobs = [("six-96", "96"), ("six-128", "128")]
     group, anchor, seeds = "ternary", "radix", (55301, 55302)
     primary, controls = {"radix", "pan"}, {"bits", "dense", "blas32"}
-    if args.lanes:
+    if args.quartet:
+        base = base / "quartet"
+        names = ["dense", "two", "cols", "stripe", "lanes", "quartet", "simple", "fixed", "stream"]
+        jobs = [(f"quartet-{k}{tag}", "1536") for tag in ("", "-a", "-b") for k in (640, 768, 1024, 1152)]
+        group, anchor, seeds = "quartet", "quartet", (58601, 58602)
+        primary, controls = {"quartet"}, {"two", "cols", "stripe", "lanes"}
+    elif args.lanes:
         base = base / "lanes"
         names = ["dense", "two", "cols", "stripe", "peak", "witness", "solo", "lanes", "broad"]
         jobs = [(f"lanes-{k}{tag}", "1536") for tag in ("", "-a", "-b") for k in (512, 768, 1024, 1152)]
@@ -283,7 +290,7 @@ def main():
     for j, r in enumerate(audit):
         key, side = jobs[j // len(names)]
         name = names[j % len(names)]
-        variable_k = args.depth or args.overlap or args.post or args.triple or args.sequence or args.range or args.long or args.scatter or args.parity or args.energy or args.carry or args.stripe or args.peak or args.margin or args.lanes
+        variable_k = args.depth or args.overlap or args.post or args.triple or args.sequence or args.range or args.long or args.scatter or args.parity or args.energy or args.carry or args.stripe or args.peak or args.margin or args.lanes or args.quartet
         depth = key.split("-")[1] if variable_k else side
         height = {"packed512": "256", "panel512": "64"}.get(key, side) if args.calls else side
         if args.cross:
@@ -297,13 +304,23 @@ def main():
             depth = "224" if side == "384" else "1024"
         if args.chain or args.geometry:
             depth = "1024"
-        loop_ref = args.sequence or args.columns or args.range or args.long or args.strides or args.scatter or args.confirm or args.word or args.parity or args.energy or args.carry or args.chain or args.stripe or args.peak or args.geometry or args.margin or args.lanes
+        loop_ref = args.sequence or args.columns or args.range or args.long or args.strides or args.scatter or args.confirm or args.word or args.parity or args.energy or args.carry or args.chain or args.stripe or args.peak or args.geometry or args.margin or args.lanes or args.quartet
         repeated = (args.calls and name == "loop") or (loop_ref and name == "dense")
         batch = "true" if repeated or ((args.strides or args.confirm) and name == "split") else "false"
         pairs.require(r == dict(case=key, group=group, m=height, k=depth, n=side,
                                 method=name, batch=batch, cap="0"), r)
         cases.setdefault(key, {})[name] = r
     comparisons = {"primary": (primary, controls)}
+    if args.quartet:
+        for method in ("quartet", "simple", "stream", "fixed"):
+            for control in ("cols", "stripe", "lanes", "dense"):
+                comparisons[method + "_" + control] = ({method}, {control})
+        comparisons["quartet_simple"] = ({"quartet"}, {"simple"})
+        comparisons["quartet_fixed"] = ({"quartet"}, {"fixed"})
+        comparisons["stream_quartet"] = ({"stream"}, {"quartet"})
+        comparisons["lanes_cols"] = ({"lanes"}, {"cols"})
+        comparisons["stripe_cols"] = ({"stripe"}, {"cols"})
+        comparisons["cols_dense"] = ({"cols"}, {"dense"})
     if args.lanes:
         for method in ("lanes", "broad", "witness", "solo"):
             for control in ("cols", "stripe", "peak", "dense"):
@@ -448,7 +465,7 @@ def main():
     study = Simultaneous(base, "simul", seeds, anchor, set(names), comparisons, set())
     for name, rows in study.analyze(cases, "product", False):
         pairs.emit(rows, base / f"product_{name}.csv", args.check)
-    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long", "widths", "strides", "scatter", "confirm", "word", "parity", "energy", "carry", "chain", "stripe", "peak", "geometry", "margin", "lanes"}:
+    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long", "widths", "strides", "scatter", "confirm", "word", "parity", "energy", "carry", "chain", "stripe", "peak", "geometry", "margin", "lanes", "quartet"}:
         pairs.emit(clocks(base, seeds), base / "product_clocks.csv", args.check)
 
 

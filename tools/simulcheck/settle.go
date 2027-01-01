@@ -38,7 +38,7 @@ func warmReference(name string, seed uint64, w io.Writer, probe func(time.Durati
 func runSettled(cmd *benchpair.Command, path string, jobs []benchpair.Job, anchor string) {
 	if path != "" {
 		if cmd.Audit || cmd.Smoke || cmd.Case != "" || cmd.Width >= 0 || cmd.Health == "" || path == cmd.Health {
-			panic("use -settle with a complete -scatter, -confirm, -word, -parity, -energy, -carry, -chain, -stripe, -peak, -geometry, -margin or -lanes run and -health")
+			panic("use -settle with a complete -scatter, -confirm, -word, -parity, -energy, -carry, -chain, -stripe, -peak, -geometry, -margin, -lanes or -quartet run and -health")
 		}
 		out, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 		if err != nil {
