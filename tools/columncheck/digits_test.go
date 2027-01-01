@@ -20,7 +20,7 @@ func checkDigitsLimit(t *testing.T, p digitPlan, grid bool) {
 	} else {
 		d := new(big.Int).Quo(p.base, num(2))
 		r.Add(r, d.Mul(d, num(p.s-1+(p.m-1)*(p.d-1))))
-		r.Add(r, num(2))
+		r.Add(r, num(1))
 	}
 	if p.cost().Cmp(p.lower()) < 0 || p.cost().Cmp(r) > 0 {
 		t.Fatal(p.k, p.n, p.m, p.cost(), r, p.lower())
