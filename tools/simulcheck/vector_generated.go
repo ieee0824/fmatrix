@@ -974,6 +974,61 @@ func splitCheckRow(lo, mid, hi, src, verify []float32, radix, lowWeight, midWeig
 	}
 }
 
+// Sum a second linear form of the provisional digits while storing them.
+// Each coefficient and every partial result are integers in [-2^24,2^24].
+func splitStripe(lo, mid, hi, src, verify []float32, radix, lowWeight, midWeight int) {
+	w := simd.Float32s{}.Len()
+	end := len(src) - len(src)%(4*w)
+	lo, mid, hi, verify = lo[:len(src)], mid[:len(src)], hi[:len(src)], verify[:len(src)]
+	const bias = float32(1.5 * (1 << 23))
+	d, neg := simd.BroadcastFloat32s(bias), simd.BroadcastFloat32s(-float32(radix))
+	u := simd.BroadcastFloat32s(1.0 / float32(radix))
+	v := simd.BroadcastFloat32s(1.0 / float32(radix*radix))
+	low, high := simd.BroadcastFloat32s(float32(lowWeight)), simd.BroadcastFloat32s(float32(midWeight))
+	i := 0
+	for ; i < end; i += 4 * w {
+		l, m := lo[i:i+4*w:i+4*w], mid[i:i+4*w:i+4*w]
+		h, in := hi[i:i+4*w:i+4*w], src[i:i+4*w:i+4*w]
+		t := verify[i : i+4*w : i+4*w]
+
+		x, y := simd.LoadFloat32s(in), simd.LoadFloat32s(in[1*w:])
+		p, q := x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
+		r, s := x.MulAdd(v, d).Sub(d), y.MulAdd(v, d).Sub(d)
+		xx, yy := p.MulAdd(neg, x), q.MulAdd(neg, y)
+		rr, ss := r.MulAdd(neg, p), s.MulAdd(neg, q)
+		xx.Store(l)
+		yy.Store(l[1*w:])
+		rr.Store(m)
+		ss.Store(m[1*w:])
+		r.Store(h)
+		s.Store(h[1*w:])
+		rr.MulAdd(high, xx.MulAdd(low, simd.LoadFloat32s(t))).Store(t)
+		ss.MulAdd(high, yy.MulAdd(low, simd.LoadFloat32s(t[1*w:]))).Store(t[1*w:])
+
+		x, y = simd.LoadFloat32s(in[2*w:]), simd.LoadFloat32s(in[3*w:])
+		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
+		r, s = x.MulAdd(v, d).Sub(d), y.MulAdd(v, d).Sub(d)
+		xx, yy = p.MulAdd(neg, x), q.MulAdd(neg, y)
+		rr, ss = r.MulAdd(neg, p), s.MulAdd(neg, q)
+		xx.Store(l[2*w:])
+		yy.Store(l[3*w:])
+		rr.Store(m[2*w:])
+		ss.Store(m[3*w:])
+		r.Store(h[2*w:])
+		s.Store(h[3*w:])
+		rr.MulAdd(high, xx.MulAdd(low, simd.LoadFloat32s(t[2*w:]))).Store(t[2*w:])
+		ss.MulAdd(high, yy.MulAdd(low, simd.LoadFloat32s(t[3*w:]))).Store(t[3*w:])
+	}
+	for ; i < len(src); i++ {
+		z := int(src[i])
+		x := centeredOdd(z, radix)
+		p := (z - x) / radix
+		y := centeredOdd(p, radix)
+		lo[i], mid[i], hi[i] = float32(x), float32(y), float32((p-y)/radix)
+		verify[i] += float32(lowWeight*x + midWeight*y)
+	}
+}
+
 // Accumulate squared lower and middle residues while writing all outputs.
 // Each lane gets at most 512 pairs with absolute value <=128. Wider rows
 // are split by the caller. Never add the lane totals in binary32.

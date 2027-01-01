@@ -12,6 +12,11 @@ import (
 )
 
 type pair struct{ Left, Right, Bind string }
+type checkLoop struct {
+	Name   string
+	Unroll int
+	Pairs  []pair
+}
 
 func main() {
 	const unroll = 16
@@ -35,11 +40,12 @@ func main() {
 		Unroll  int
 		Slots   []string
 		Pairs   []pair
+		Checks  []checkLoop
 		Readers []string
 		Triples []string
 		Splits  []string
 		Wide    []string
-	}{unroll, slots, pairs, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo", "checkedLong"}, []string{"splitWide2", "splitWide3", "splitWide3To"}}
+	}{unroll, slots, pairs, []checkLoop{{"splitCheckRow", unroll, pairs}, {"splitStripe", 4, pairs[:2]}}, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo", "checkedLong"}, []string{"splitWide2", "splitWide3", "splitWide3To"}}
 	var src bytes.Buffer
 	if err := template.Must(template.New("vectors").Parse(source)).Execute(&src, data); err != nil {
 		panic(err)
@@ -228,9 +234,10 @@ func {{$name}}(lo,{{if ne $name "splitWide2"}}mid,{{end}}hi{{if eq $name "splitW
 {{end}}	}
 }
 {{end}}
+{{range .Checks}}
 // Sum a second linear form of the provisional digits while storing them.
 // Each coefficient and every partial result are integers in [-2^24,2^24].
-func splitCheckRow(lo,mid,hi,src,verify []float32,radix,lowWeight,midWeight int) {
+func {{.Name}}(lo,mid,hi,src,verify []float32,radix,lowWeight,midWeight int) {
     w:=simd.Float32s{}.Len()
     end:=len(src)-len(src)%({{.Unroll}}*w)
     lo,mid,hi,verify=lo[:len(src)],mid[:len(src)],hi[:len(src)],verify[:len(src)]
@@ -269,6 +276,7 @@ func splitCheckRow(lo,mid,hi,src,verify []float32,radix,lowWeight,midWeight int)
     }
 }
 
+{{end}}
 // Accumulate squared lower and middle residues while writing all outputs.
 // Each lane gets at most 512 pairs with absolute value <=128. Wider rows
 // are split by the caller. Never add the lane totals in binary32.
