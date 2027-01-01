@@ -101,6 +101,10 @@ func TestWordExact(t *testing.T) {
 			}
 			for _, l := range []*Left{NewLeft(a, m, k), SingleLeft(a, m, k)} {
 				w := l.Scratch()
+				stage := NewStagedRight(b, k, n)
+				if got := w.Mul(dst, l, stage); got != 0 || !slices.Equal(dst, ref) {
+					t.Fatal("widening", k, trial, got)
+				}
 				for _, d := range []int{5, 6, 7, 8, 9, 10, 11, 12, 0} {
 					r := NewRight(b, k, n, d)
 					for j := range dst {
@@ -119,6 +123,14 @@ func TestWordExact(t *testing.T) {
 					if trial == 2 && k == 1024 && d == 9 && repaired == 0 {
 						t.Fatal("intermediate carry missed")
 					}
+				}
+				// Make sure that the first interval overwrites earlier
+				// wide sums or sticky failure bits from the same workspace.
+				for i := range dst {
+					dst[i] = 12345
+				}
+				if got := w.Mul(dst, l, stage); got != 0 || !slices.Equal(dst, ref) {
+					t.Fatal("widening after ordinary", k, trial, got)
 				}
 			}
 		}

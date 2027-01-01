@@ -31,7 +31,7 @@ func wordCounts(l *Left, r *Right) (int, int, int) {
 // This follows the same PCG stream and four changes as simulcheck -word.
 // Print a portable record without counting the same left input four times.
 func TestWordStudyWork(t *testing.T) {
-	fmt.Println("word-work,seed,m,k,n,method,d,t,groups,padded,left_bytes,right_bytes,table_adds,update_adds,checks,outputs,repairs_in_four")
+	fmt.Println("word-work,seed,m,k,n,method,d,t,groups,padded,left_bytes,right_bytes,table_adds,update_adds,checks,widenings,wide_adds,outputs,repairs_in_four")
 	for _, seed := range []uint64{37553, 38553, 39553} {
 		for _, shape := range [][3]int{{384, 224, 8}, {1024, 1024, 9}} {
 			m, k, d := shape[0], shape[1], shape[2]
@@ -56,22 +56,31 @@ func TestWordStudyWork(t *testing.T) {
 				l    *Left
 				bits int
 			}{
-				{"unit", SingleLeft(a, m, k), d}, {"full", five, 0}, {"guarded", five, d},
+				{"unit", SingleLeft(a, m, k), d}, {"full", five, 0}, {"guarded", five, d}, {"staged", five, -1},
 			} {
 				var r *Right
 				s := tc.l.Scratch()
 				repairs := 0
 				for _, x := range b {
-					r = NewRight(x, k, n, tc.bits)
+					if tc.bits == -1 {
+						r = NewStagedRight(x, k, n)
+					} else {
+						r = NewRight(x, k, n, tc.bits)
+					}
 					repairs += s.Mul(dst, tc.l, r)
 				}
 				build, update, check := wordCounts(tc.l, r)
 				if (tc.bits == 0) != (check == 0) || (tc.l.span == 1) != (build == 0) || repairs != 0 {
 					t.Fatal(shape, seed, tc.name, build, check, repairs)
 				}
-				fmt.Printf("word-work,%d,%d,%d,%d,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
+				widen, wideAdds := 0, 0
+				if r.staged {
+					widen, check = check, 0
+					wideAdds = 2 * (len(r.checks) - 1) * m * (len(r.data) * tile / k)
+				}
+				fmt.Printf("word-work,%d,%d,%d,%d,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
 					seed, m, k, n, tc.name, r.d, r.t, (n+r.t-1)/r.t, len(r.data)*tile/k,
-					len(tc.l.code), len(r.data)*8*tile, build, update, check, m*n, repairs)
+					len(tc.l.code), len(r.data)*8*tile, build, update, check, widen, wideAdds, m*n, repairs)
 			}
 		}
 	}

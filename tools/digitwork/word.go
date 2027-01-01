@@ -25,6 +25,7 @@ type Right struct {
 	bias, flag, mask uint64
 	data             []group
 	checks           []int // cumulative number of processed inner positions
+	staged           bool  // widen the eight packed bytes before continuing
 }
 
 // NewLeft uses five-trit blocks with signed table lookup.
@@ -107,12 +108,12 @@ func NewRight(b []int8, k, n, d int) *Right {
 // Scratch contains only the currently processed output tile and table.
 // Reuse one Scratch serially for many different right operands.
 type Scratch struct {
-	table    [entries]group
-	sum, bad []group
+	table         [entries]group
+	sum, aux, odd []group // aux holds either sticky failures or widened even digits
 }
 
 func (l *Left) Scratch() *Scratch {
-	return &Scratch{sum: make([]group, l.m), bad: make([]group, l.m)}
+	return &Scratch{sum: make([]group, l.m), aux: make([]group, l.m), odd: make([]group, l.m)}
 }
 
 // Each positive c with largest power p has a unique form p+r, where
@@ -167,7 +168,7 @@ func (s *Scratch) add(code []int8) {
 // high bit set. Lower digits that passed cannot have altered it.
 // After any failure the whole word is repaired once, at the very end.
 func (s *Scratch) screen(r *Right) {
-	bad := s.bad[:len(s.sum)]
+	bad := s.aux[:len(s.sum)]
 	for i := range s.sum {
 		v, b := &s.sum[i], &bad[i]
 		for j := range tile {
@@ -212,7 +213,7 @@ func (s *Scratch) Mul(dst []float32, l *Left, r *Right) int {
 		right := r.data[block*l.k:][:l.k]
 		clear(s.sum)
 		if r.flag != 0 {
-			clear(s.bad)
+			clear(s.aux)
 		}
 		checks := r.checks
 		for q, k := 0, 0; k < l.k; q, k = q+1, k+l.span {
@@ -224,11 +225,22 @@ func (s *Scratch) Mul(dst []float32, l *Left, r *Right) int {
 			}
 			s.add(l.code[q*l.m:][:l.m])
 			if len(checks) > 0 && end == checks[0] {
-				s.screen(r)
+				if r.staged {
+					s.widen(k < stageLength)
+					if end < l.k {
+						clear(s.sum)
+					}
+				} else {
+					s.screen(r)
+				}
 				checks = checks[1:]
 			}
 		}
 		begin := block * tile * r.t
+		if r.staged {
+			s.storeWide(dst, r, begin)
+			continue
+		}
 		for i := range l.m {
 			row := dst[i*r.n:][:r.n]
 			for j := 0; j < tile; j++ {
@@ -237,7 +249,7 @@ func (s *Scratch) Mul(dst []float32, l *Left, r *Right) int {
 					break
 				}
 				out := row[col:min(r.n, col+r.t)]
-				if r.flag != 0 && s.bad[i][j] != 0 {
+				if r.flag != 0 && s.aux[i][j] != 0 {
 					l.repair(out, i, j, right, r)
 					repairs++
 					continue
