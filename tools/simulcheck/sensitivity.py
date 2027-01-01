@@ -37,7 +37,7 @@ def comparisons(path):
         label = table.stem[len("product_"):]
         if label in {"times", "clocks", "paired", "windows"}:
             continue
-        if path.name in ("parity", "energy", "carry", "stripe", "peak", "geometry", "margin") and label == "primary":
+        if path.name in ("parity", "energy", "carry", "stripe", "peak", "geometry", "margin", "lanes") and label == "primary":
             # The fastest baseline can change between orders. Bound the
             # fixed comparisons separately in their dedicated rows.
             continue
@@ -83,9 +83,10 @@ def main():
     mode.add_argument("--peak", action="store_true", help="certify packed integer sums after multiplication")
     mode.add_argument("--geometry", action="store_true", help="compare independent and coupled lower digits with global energy checks")
     mode.add_argument("--margin", action="store_true", help="use an a posteriori margin to avoid extra check rows")
+    mode.add_argument("--lanes", action="store_true", help="confirm questionable carry bounds using partial supports on either side")
     args = parser.parse_args()
-    if args.word or args.parity or args.energy or args.carry or args.chain or args.stripe or args.peak or args.geometry or args.margin:
-        chosen = next(k for k in ("word", "parity", "energy", "carry", "chain", "stripe", "peak", "geometry", "margin") if getattr(args, k))
+    if args.word or args.parity or args.energy or args.carry or args.chain or args.stripe or args.peak or args.geometry or args.margin or args.lanes:
+        chosen = next(k for k in ("word", "parity", "energy", "carry", "chain", "stripe", "peak", "geometry", "margin", "lanes") if getattr(args, k))
         path = BASE / chosen
         pairs.emit(list(comparisons(path)), path / "sensitivity.csv", args.check)
         return

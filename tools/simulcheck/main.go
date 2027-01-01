@@ -257,18 +257,23 @@ func main() {
 	peak := flag.Bool("peak", false, "certify packed integer sums after multiplication")
 	geometry := flag.Bool("geometry", false, "compare independent and coupled lower digits with global energy checks")
 	margin := flag.Bool("margin", false, "use an a posteriori margin to avoid extra check rows")
-	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter, -confirm, -word, -parity, -energy, -carry, -chain, -stripe, -peak, -geometry or -margin")
+	lanes := flag.Bool("lanes", false, "confirm questionable carry bounds using partial supports on either side")
+	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter, -confirm, -word, -parity, -energy, -carry, -chain, -stripe, -peak, -geometry, -margin or -lanes")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm, *word, *parity, *energy, *carry, *chain, *stripe, *peak, *geometry, *margin} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm, *word, *parity, *energy, *carry, *chain, *stripe, *peak, *geometry, *margin, *lanes} {
 		if selected {
 			modes++
 		}
 	}
-	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm || *word || *parity || *energy || *carry || *chain || *stripe || *peak || *geometry || *margin) {
+	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm || *word || *parity || *energy || *carry || *chain || *stripe || *peak || *geometry || *margin || *lanes) {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *lanes {
+		runSettled(cmd, *settle, lanesJobs(), "lanes")
+		return
+	}
 	if *margin {
 		runSettled(cmd, *settle, marginJobs(), "margin")
 		return
