@@ -64,6 +64,7 @@ def main():
     mode.add_argument("--levels", action="store_true", help="check every certified three-digit base")
     mode.add_argument("--word", action="store_true", help="check the signed table kernel and word repair counts")
     mode.add_argument("--cert", action="store_true", help="check triple preparation, squared sums and row repairs")
+    mode.add_argument("--chain", action="store_true", help="check linked verification and carry recovery")
     opt = parser.parse_args()
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
@@ -73,7 +74,12 @@ def main():
     stem = "arm-levels" if opt.levels else "arm-wide" if opt.wide else "arm"
     shared = [HERE / "vfp_arm.s", ROOT / "tools/armprobe/guest/boot_arm.s"]
     tags = "armprobe"
-    if opt.cert:
+    if opt.chain:
+        stem, tags = "arm-chain", "armprobe,chainprobe"
+        files = [HERE / "chain_fixtures.go", HERE / "chain_guest_arm.go",
+                 HERE.parent / "digitcore.go", HERE.parent / "chain.go"]
+        command = ["go", "run", "chain_fixtures.go"]
+    elif opt.cert:
         stem, tags = "arm-cert", "armprobe,certprobe"
         files = [HERE / "cert_fixtures.go", HERE / "cert_guest_arm.go",
                  HERE.parent / "digitcore.go", HERE.parent / "checkrow.go", HERE.parent / "carry.go"]
