@@ -75,13 +75,20 @@ def main():
     mode.add_argument("--bands", action="store_true")
     mode.add_argument("--middle", action="store_true")
     mode.add_argument("--slab", action="store_true")
+    mode.add_argument("--scaled", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
     jobs = [("six-96", "96"), ("six-128", "128")]
     group, anchor, seeds = "ternary", "radix", (55301, 55302)
     primary, controls = {"radix", "pan"}, {"bits", "dense", "blas32"}
-    if args.slab:
+    if args.scaled:
+        base = base / "scaled"
+        names = ["dense", "two", "cols", "stripe", "bands", "middle", "scaled", "normal", "stress", "full"]
+        jobs = [(f"scaled-{k}{tag}", "1536") for tag in ("", "-a", "-b") for k in (512, 768, 1024, 1152)]
+        group, anchor, seeds = "scaled", "scaled", (59101, 59102)
+        primary, controls = {"scaled"}, {"two", "cols", "stripe", "bands", "middle"}
+    elif args.slab:
         base = base / "slab"
         names = ["dense", "two", "cols", "stripe", "middle", "quartet", "slab", "indexed", "compact", "full", "short56", "short48", "short32"]
         jobs = [(f"slab-{k}{tag}", "1536") for tag in ("", "-a", "-b") for k in (512, 768, 1024, 1152)]
@@ -318,7 +325,7 @@ def main():
     for j, r in enumerate(audit):
         key, side = jobs[j // len(names)]
         name = names[j % len(names)]
-        variable_k = args.depth or args.overlap or args.post or args.triple or args.sequence or args.range or args.long or args.scatter or args.parity or args.energy or args.carry or args.stripe or args.peak or args.margin or args.lanes or args.quartet or args.envelope or args.bands or args.middle or args.slab
+        variable_k = args.depth or args.overlap or args.post or args.triple or args.sequence or args.range or args.long or args.scatter or args.parity or args.energy or args.carry or args.stripe or args.peak or args.margin or args.lanes or args.quartet or args.envelope or args.bands or args.middle or args.slab or args.scaled
         depth = key.split("-")[1] if variable_k else side
         height = {"packed512": "256", "panel512": "64"}.get(key, side) if args.calls else side
         if args.cross:
@@ -332,13 +339,24 @@ def main():
             depth = "224" if side == "384" else "1024"
         if args.chain or args.geometry:
             depth = "1024"
-        loop_ref = args.sequence or args.columns or args.range or args.long or args.strides or args.scatter or args.confirm or args.word or args.parity or args.energy or args.carry or args.chain or args.stripe or args.peak or args.geometry or args.margin or args.lanes or args.quartet or args.envelope or args.bands or args.middle or args.slab
+        loop_ref = args.sequence or args.columns or args.range or args.long or args.strides or args.scatter or args.confirm or args.word or args.parity or args.energy or args.carry or args.chain or args.stripe or args.peak or args.geometry or args.margin or args.lanes or args.quartet or args.envelope or args.bands or args.middle or args.slab or args.scaled
         repeated = (args.calls and name == "loop") or (loop_ref and name == "dense")
         batch = "true" if repeated or ((args.strides or args.confirm) and name == "split") else "false"
         pairs.require(r == dict(case=key, group=group, m=height, k=depth, n=side,
                                 method=name, batch=batch, cap="0"), r)
         cases.setdefault(key, {})[name] = r
     comparisons = {"primary": (primary, controls)}
+    if args.scaled:
+        for method in ("scaled", "normal", "stress", "full"):
+            for control in ("cols", "stripe", "bands", "middle", "dense"):
+                comparisons[f"{method}_{control}"] = ({method}, {control})
+        comparisons["scaled_normal"] = ({"scaled"}, {"normal"})
+        comparisons["stress_full"] = ({"stress"}, {"full"})
+        comparisons["scaled_stress"] = ({"scaled"}, {"stress"})
+        comparisons["middle_cols"] = ({"middle"}, {"cols"})
+        comparisons["middle_stripe"] = ({"middle"}, {"stripe"})
+        comparisons["stripe_cols"] = ({"stripe"}, {"cols"})
+        comparisons["cols_dense"] = ({"cols"}, {"dense"})
     if args.slab:
         for method in ("slab", "indexed", "compact", "full", "short56", "short48", "short32"):
             for control in ("cols", "stripe", "middle", "quartet", "dense"):
@@ -536,7 +554,7 @@ def main():
     study = Simultaneous(base, "simul", seeds, anchor, set(names), comparisons, set())
     for name, rows in study.analyze(cases, "product", False):
         pairs.emit(rows, base / f"product_{name}.csv", args.check)
-    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long", "widths", "strides", "scatter", "confirm", "word", "parity", "energy", "carry", "chain", "stripe", "peak", "geometry", "margin", "lanes", "quartet", "envelope", "bands", "middle", "slab"}:
+    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long", "widths", "strides", "scatter", "confirm", "word", "parity", "energy", "carry", "chain", "stripe", "peak", "geometry", "margin", "lanes", "quartet", "envelope", "bands", "middle", "slab", "scaled"}:
         pairs.emit(clocks(base, seeds), base / "product_clocks.csv", args.check)
 
 
