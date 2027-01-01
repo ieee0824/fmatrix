@@ -741,6 +741,73 @@ func splitAdjacent{{$u.Unroll}}(p *adjacentPlan,x,y,src []float32,limit int)bool
     return bad
 }
 {{end}}
+{{range $u:=.Adjacent}}
+// Four adjacent products from one byte. Any invalid upper endpoint,
+// including NaN, is repaired after the vector loop.
+func splitFifth{{$u.Unroll}}(p *fifthPlan,x,y,src []float32)bool{
+    w:=simd.Float32s{}.Len()
+    step:={{$u.Unroll}}*w
+    h,v:=p.h,p.table.rule
+    a,b:=v.a,v.b
+    bound:=simd.BroadcastFloat32s(float32(p.k))
+    bias:=simd.BroadcastFloat32s(1.5*(1<<23))
+    inv:=simd.BroadcastFloat32s(scaledBack)
+    ia:=simd.BroadcastFloat32s(1/float32(a))
+    c1:=simd.BroadcastFloat32s(1/float32(b))
+    c2:=simd.BroadcastFloat32s(-1/float32(b*b))
+    c3:=simd.BroadcastFloat32s(1/float32(b*b*b))
+    c4:=simd.BroadcastFloat32s(-1/float32(b*b*b*b))
+    na,nb:=simd.BroadcastFloat32s(-float32(a)),simd.BroadcastFloat32s(-float32(b))
+    all:=simd.BroadcastInt32s(-1)
+    i:=0
+    for ;i+step<=h;i+=step{
+        r0,r1:=src[i:i+step],src[h+i:h+i+step]
+        r2,r3:=src[2*h+i:2*h+i+step],src[3*h+i:3*h+i+step]
+        x0,x1:=x[i:i+step],x[h+i:h+i+step]
+        x2,x3,x4:=x[2*h+i:2*h+i+step],x[3*h+i:3*h+i+step],x[4*h+i:4*h+i+step]
+        y0,y1:=y[i:i+step],y[h+i:h+i+step]
+        y2,y3,y4:=y[2*h+i:2*h+i+step],y[3*h+i:3*h+i+step],y[4*h+i:4*h+i+step]
+        good:=p.good[i:i+step]
+{{range $j,$off:=$u.Slots}}        z0_{{$j}}:=simd.LoadFloat32s(r0{{$off}}).Mul(inv)
+        z1_{{$j}}:=simd.LoadFloat32s(r1{{$off}}).Mul(inv)
+        z2_{{$j}}:=simd.LoadFloat32s(r2{{$off}}).Mul(inv)
+        z3_{{$j}}:=simd.LoadFloat32s(r3{{$off}}).Mul(inv)
+{{end}}{{range $j,$off:=$u.Slots}}        z4_{{$j}}:=z3_{{$j}}.MulAdd(c1,z2_{{$j}}.MulAdd(c2,z1_{{$j}}.MulAdd(c3,z0_{{$j}}.Mul(c4)))).Add(bias).Sub(bias)
+        z3_{{$j}}=z4_{{$j}}.MulAdd(nb,z3_{{$j}})
+        z2_{{$j}}=z3_{{$j}}.MulAdd(nb,z2_{{$j}})
+        z1_{{$j}}=z2_{{$j}}.MulAdd(nb,z1_{{$j}})
+        z0_{{$j}}=z1_{{$j}}.MulAdd(nb,z0_{{$j}})
+{{end}}{{range $j,$off:=$u.Slots}}
+        hi0_{{$j}}:=z0_{{$j}}.MulAdd(ia,bias).Sub(bias)
+        hi0_{{$j}}.Store(y0{{$off}})
+        hi0_{{$j}}.MulAdd(na,z0_{{$j}}).Store(x0{{$off}})
+        hi1_{{$j}}:=z1_{{$j}}.MulAdd(ia,bias).Sub(bias)
+        hi1_{{$j}}.Store(y1{{$off}})
+        hi1_{{$j}}.MulAdd(na,z1_{{$j}}).Store(x1{{$off}})
+        hi2_{{$j}}:=z2_{{$j}}.MulAdd(ia,bias).Sub(bias)
+        hi2_{{$j}}.Store(y2{{$off}})
+        hi2_{{$j}}.MulAdd(na,z2_{{$j}}).Store(x2{{$off}})
+        hi3_{{$j}}:=z3_{{$j}}.MulAdd(ia,bias).Sub(bias)
+        hi3_{{$j}}.Store(y3{{$off}})
+        hi3_{{$j}}.MulAdd(na,z3_{{$j}}).Store(x3{{$off}})
+        hi4_{{$j}}:=z4_{{$j}}.MulAdd(ia,bias).Sub(bias)
+        hi4_{{$j}}.Store(y4{{$off}})
+        hi4_{{$j}}.MulAdd(na,z4_{{$j}}).Store(x4{{$off}})
+        valid{{$j}}:=hi0_{{$j}}.Abs().LessEqual(bound).ToInt32s()
+        valid{{$j}}.Store(good{{$off}})
+        all=all.And(valid{{$j}})
+{{end}}    }
+    var lanes [16]int32
+    all.Store(lanes[:])
+    bad:=false
+    for j:=range w{bad=bad||lanes[j]==0}
+    for ;i<h;i++{
+        p.good[i]=1
+        if !v.scalar(p.k,h,i,x,y,src){p.good[i]=0;bad=true}
+    }
+    return bad
+}
+{{end}}
 {{range $name:=.Triples}}
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.

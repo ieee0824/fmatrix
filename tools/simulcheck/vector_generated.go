@@ -2839,6 +2839,176 @@ func splitAdjacent2(p *adjacentPlan, x, y, src []float32, limit int) bool {
 	return bad
 }
 
+// Four adjacent products from one byte. Any invalid upper endpoint,
+// including NaN, is repaired after the vector loop.
+func splitFifth1(p *fifthPlan, x, y, src []float32) bool {
+	w := simd.Float32s{}.Len()
+	step := 1 * w
+	h, v := p.h, p.table.rule
+	a, b := v.a, v.b
+	bound := simd.BroadcastFloat32s(float32(p.k))
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	inv := simd.BroadcastFloat32s(scaledBack)
+	ia := simd.BroadcastFloat32s(1 / float32(a))
+	c1 := simd.BroadcastFloat32s(1 / float32(b))
+	c2 := simd.BroadcastFloat32s(-1 / float32(b*b))
+	c3 := simd.BroadcastFloat32s(1 / float32(b*b*b))
+	c4 := simd.BroadcastFloat32s(-1 / float32(b*b*b*b))
+	na, nb := simd.BroadcastFloat32s(-float32(a)), simd.BroadcastFloat32s(-float32(b))
+	all := simd.BroadcastInt32s(-1)
+	i := 0
+	for ; i+step <= h; i += step {
+		r0, r1 := src[i:i+step], src[h+i:h+i+step]
+		r2, r3 := src[2*h+i:2*h+i+step], src[3*h+i:3*h+i+step]
+		x0, x1 := x[i:i+step], x[h+i:h+i+step]
+		x2, x3, x4 := x[2*h+i:2*h+i+step], x[3*h+i:3*h+i+step], x[4*h+i:4*h+i+step]
+		y0, y1 := y[i:i+step], y[h+i:h+i+step]
+		y2, y3, y4 := y[2*h+i:2*h+i+step], y[3*h+i:3*h+i+step], y[4*h+i:4*h+i+step]
+		good := p.good[i : i+step]
+		z0_0 := simd.LoadFloat32s(r0).Mul(inv)
+		z1_0 := simd.LoadFloat32s(r1).Mul(inv)
+		z2_0 := simd.LoadFloat32s(r2).Mul(inv)
+		z3_0 := simd.LoadFloat32s(r3).Mul(inv)
+		z4_0 := z3_0.MulAdd(c1, z2_0.MulAdd(c2, z1_0.MulAdd(c3, z0_0.Mul(c4)))).Add(bias).Sub(bias)
+		z3_0 = z4_0.MulAdd(nb, z3_0)
+		z2_0 = z3_0.MulAdd(nb, z2_0)
+		z1_0 = z2_0.MulAdd(nb, z1_0)
+		z0_0 = z1_0.MulAdd(nb, z0_0)
+
+		hi0_0 := z0_0.MulAdd(ia, bias).Sub(bias)
+		hi0_0.Store(y0)
+		hi0_0.MulAdd(na, z0_0).Store(x0)
+		hi1_0 := z1_0.MulAdd(ia, bias).Sub(bias)
+		hi1_0.Store(y1)
+		hi1_0.MulAdd(na, z1_0).Store(x1)
+		hi2_0 := z2_0.MulAdd(ia, bias).Sub(bias)
+		hi2_0.Store(y2)
+		hi2_0.MulAdd(na, z2_0).Store(x2)
+		hi3_0 := z3_0.MulAdd(ia, bias).Sub(bias)
+		hi3_0.Store(y3)
+		hi3_0.MulAdd(na, z3_0).Store(x3)
+		hi4_0 := z4_0.MulAdd(ia, bias).Sub(bias)
+		hi4_0.Store(y4)
+		hi4_0.MulAdd(na, z4_0).Store(x4)
+		valid0 := hi0_0.Abs().LessEqual(bound).ToInt32s()
+		valid0.Store(good)
+		all = all.And(valid0)
+	}
+	var lanes [16]int32
+	all.Store(lanes[:])
+	bad := false
+	for j := range w {
+		bad = bad || lanes[j] == 0
+	}
+	for ; i < h; i++ {
+		p.good[i] = 1
+		if !v.scalar(p.k, h, i, x, y, src) {
+			p.good[i] = 0
+			bad = true
+		}
+	}
+	return bad
+}
+
+// Four adjacent products from one byte. Any invalid upper endpoint,
+// including NaN, is repaired after the vector loop.
+func splitFifth2(p *fifthPlan, x, y, src []float32) bool {
+	w := simd.Float32s{}.Len()
+	step := 2 * w
+	h, v := p.h, p.table.rule
+	a, b := v.a, v.b
+	bound := simd.BroadcastFloat32s(float32(p.k))
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	inv := simd.BroadcastFloat32s(scaledBack)
+	ia := simd.BroadcastFloat32s(1 / float32(a))
+	c1 := simd.BroadcastFloat32s(1 / float32(b))
+	c2 := simd.BroadcastFloat32s(-1 / float32(b*b))
+	c3 := simd.BroadcastFloat32s(1 / float32(b*b*b))
+	c4 := simd.BroadcastFloat32s(-1 / float32(b*b*b*b))
+	na, nb := simd.BroadcastFloat32s(-float32(a)), simd.BroadcastFloat32s(-float32(b))
+	all := simd.BroadcastInt32s(-1)
+	i := 0
+	for ; i+step <= h; i += step {
+		r0, r1 := src[i:i+step], src[h+i:h+i+step]
+		r2, r3 := src[2*h+i:2*h+i+step], src[3*h+i:3*h+i+step]
+		x0, x1 := x[i:i+step], x[h+i:h+i+step]
+		x2, x3, x4 := x[2*h+i:2*h+i+step], x[3*h+i:3*h+i+step], x[4*h+i:4*h+i+step]
+		y0, y1 := y[i:i+step], y[h+i:h+i+step]
+		y2, y3, y4 := y[2*h+i:2*h+i+step], y[3*h+i:3*h+i+step], y[4*h+i:4*h+i+step]
+		good := p.good[i : i+step]
+		z0_0 := simd.LoadFloat32s(r0).Mul(inv)
+		z1_0 := simd.LoadFloat32s(r1).Mul(inv)
+		z2_0 := simd.LoadFloat32s(r2).Mul(inv)
+		z3_0 := simd.LoadFloat32s(r3).Mul(inv)
+		z0_1 := simd.LoadFloat32s(r0[1*w:]).Mul(inv)
+		z1_1 := simd.LoadFloat32s(r1[1*w:]).Mul(inv)
+		z2_1 := simd.LoadFloat32s(r2[1*w:]).Mul(inv)
+		z3_1 := simd.LoadFloat32s(r3[1*w:]).Mul(inv)
+		z4_0 := z3_0.MulAdd(c1, z2_0.MulAdd(c2, z1_0.MulAdd(c3, z0_0.Mul(c4)))).Add(bias).Sub(bias)
+		z3_0 = z4_0.MulAdd(nb, z3_0)
+		z2_0 = z3_0.MulAdd(nb, z2_0)
+		z1_0 = z2_0.MulAdd(nb, z1_0)
+		z0_0 = z1_0.MulAdd(nb, z0_0)
+		z4_1 := z3_1.MulAdd(c1, z2_1.MulAdd(c2, z1_1.MulAdd(c3, z0_1.Mul(c4)))).Add(bias).Sub(bias)
+		z3_1 = z4_1.MulAdd(nb, z3_1)
+		z2_1 = z3_1.MulAdd(nb, z2_1)
+		z1_1 = z2_1.MulAdd(nb, z1_1)
+		z0_1 = z1_1.MulAdd(nb, z0_1)
+
+		hi0_0 := z0_0.MulAdd(ia, bias).Sub(bias)
+		hi0_0.Store(y0)
+		hi0_0.MulAdd(na, z0_0).Store(x0)
+		hi1_0 := z1_0.MulAdd(ia, bias).Sub(bias)
+		hi1_0.Store(y1)
+		hi1_0.MulAdd(na, z1_0).Store(x1)
+		hi2_0 := z2_0.MulAdd(ia, bias).Sub(bias)
+		hi2_0.Store(y2)
+		hi2_0.MulAdd(na, z2_0).Store(x2)
+		hi3_0 := z3_0.MulAdd(ia, bias).Sub(bias)
+		hi3_0.Store(y3)
+		hi3_0.MulAdd(na, z3_0).Store(x3)
+		hi4_0 := z4_0.MulAdd(ia, bias).Sub(bias)
+		hi4_0.Store(y4)
+		hi4_0.MulAdd(na, z4_0).Store(x4)
+		valid0 := hi0_0.Abs().LessEqual(bound).ToInt32s()
+		valid0.Store(good)
+		all = all.And(valid0)
+
+		hi0_1 := z0_1.MulAdd(ia, bias).Sub(bias)
+		hi0_1.Store(y0[1*w:])
+		hi0_1.MulAdd(na, z0_1).Store(x0[1*w:])
+		hi1_1 := z1_1.MulAdd(ia, bias).Sub(bias)
+		hi1_1.Store(y1[1*w:])
+		hi1_1.MulAdd(na, z1_1).Store(x1[1*w:])
+		hi2_1 := z2_1.MulAdd(ia, bias).Sub(bias)
+		hi2_1.Store(y2[1*w:])
+		hi2_1.MulAdd(na, z2_1).Store(x2[1*w:])
+		hi3_1 := z3_1.MulAdd(ia, bias).Sub(bias)
+		hi3_1.Store(y3[1*w:])
+		hi3_1.MulAdd(na, z3_1).Store(x3[1*w:])
+		hi4_1 := z4_1.MulAdd(ia, bias).Sub(bias)
+		hi4_1.Store(y4[1*w:])
+		hi4_1.MulAdd(na, z4_1).Store(x4[1*w:])
+		valid1 := hi0_1.Abs().LessEqual(bound).ToInt32s()
+		valid1.Store(good[1*w:])
+		all = all.And(valid1)
+	}
+	var lanes [16]int32
+	all.Store(lanes[:])
+	bad := false
+	for j := range w {
+		bad = bad || lanes[j] == 0
+	}
+	for ; i < h; i++ {
+		p.good[i] = 1
+		if !v.scalar(p.k, h, i, x, y, src) {
+			p.good[i] = 0
+			bad = true
+		}
+	}
+	return bad
+}
+
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.
 func threeDirect(lo, mid, hi []float32) bool {
