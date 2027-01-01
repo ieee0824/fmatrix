@@ -2,6 +2,42 @@
 # Validate the archived measurements. Does not run a new benchmark.
 set -eu
 cd "$(dirname "$0")/../.."
+recompute=0
+if [ "$#" -eq 1 ] && [ "$1" = --recompute ]; then
+    recompute=1
+    export GOMAXPROCS=1 VECLIB_MAXIMUM_THREADS=1
+    mkdir -p build
+    scratch=$(mktemp -d build/simul-recompute.XXXXXXXX)
+    printf 'Recomputing all answers under %s\n' "$scratch"
+    GOEXPERIMENT=simd go build -tags accelerate -o "$scratch/simul" ./tools/simulcheck
+elif [ "$#" -ne 0 ]; then
+    echo "usage: sh tools/simulcheck/replay.sh [--recompute]" >&2
+    exit 2
+fi
+
+# Repeat every output comparison. For the opt-in large studies, also
+# compare the per-input counts, including repairs and fallback branches.
+# The word table and portable packet counts are checked below on all hosts.
+recompute_answers() {
+    "$scratch/simul" -audit $mode > "$scratch/$group-audit.csv"
+    cmp "$scratch/$group-audit.csv" "$base/audit.csv"
+    # Starting at 577 every study stores an opt-in work.csv.
+    if [ "$series" -lt 577 ]; then return; fi
+    prefix=$group
+    if [ "$group" = parity ]; then prefix=odd; fi
+    key=$(printf '%s' "$group" | tr '[:lower:]' '[:upper:]')
+    log="$scratch/$group-work.log"
+    env "FMATRIX_CHECK_$key=1" GOEXPERIMENT=simd go test -count=1 -v -tags accelerate \
+        -run '^Test(.*StudyWork|GeoFallbackInput)$' ./tools/simulcheck > "$log" || {
+        tail -30 "$log" >&2
+        exit 1
+    }
+    sed -n "s/^$prefix-work,//p" "$log" | cmp - "$base/work.csv"
+    if [ "$group" = carry ]; then
+        sed -n 's/^carry-packets,//p' "$log" | cmp - "$base/packets.csv"
+    fi
+}
+
 go test -count=1 ./tools/simulcheck ./tools/schedulecheck ./internal/benchpair
 work=$(go test -count=1 -v ./tools/digitwork) || { printf '%s\n' "$work"; exit 1; }
 printf '%s\n' "$work" | sed -n 's/^word-work,//p' | cmp - results/simulcheck/word/work.csv
@@ -44,6 +80,7 @@ for group in initial fp layout vector inputs depth overlap post rows triple stor
     esac
     if [ "$group" != initial ]; then base="$base/$group"; fi
     printf '%s\n' "$group"
+    if [ "$recompute" = 1 ]; then recompute_answers; fi
     python3 tools/simulcheck/report.py --check $mode
     for i in 01 02; do
         seed="$series$i"
