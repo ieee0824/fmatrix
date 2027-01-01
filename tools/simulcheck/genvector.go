@@ -41,11 +41,12 @@ func main() {
 		Slots   []string
 		Pairs   []pair
 		Checks  []checkLoop
+		Mixed   []checkLoop
 		Readers []string
 		Triples []string
 		Splits  []string
 		Wide    []string
-	}{unroll, slots, pairs, []checkLoop{{"splitCheckRow", unroll, pairs}, {"splitStripe", 4, pairs[:2]}, {"splitPeak", unroll, pairs}, {"splitGuard", 8, pairs[:4]}}, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo", "checkedLong"}, []string{"splitWide2", "splitWide3", "splitWide3To"}}
+	}{unroll, slots, pairs, []checkLoop{{"splitCheckRow", unroll, pairs}, {"splitStripe", 4, pairs[:2]}, {"splitPeak", unroll, pairs}, {"splitGuard", 8, pairs[:4]}}, []checkLoop{{"splitOdd", unroll, pairs}, {"splitMargin", 8, pairs[:4]}}, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo", "checkedLong"}, []string{"splitWide2", "splitWide3", "splitWide3To"}}
 	var src bytes.Buffer
 	if err := template.Must(template.New("vectors").Parse(source)).Execute(&src, data); err != nil {
 		panic(err)
@@ -348,10 +349,11 @@ func splitEnergy(lo,mid,hi []float32,radix int) (int64,bool) {
     return total,false
 }
 
+{{range .Mixed}}{{$margin:=eq .Name "splitMargin"}}
 // Check the actual residuals, including non-fused multiply/add rounding.
 // A wrong trit sum differs by at least one radix, hence the support
 // threshold forces a rescan before such a value can escape.
-func splitOdd(lo,mid,hi,src []float32,radix oddRadix,lowLimit,midLimit int) bool {
+func {{.Name}}(lo,mid,hi,src []float32,radix oddRadix,lowLimit,midLimit int{{if $margin}},rawLimit int{{end}}) bool {
     w:=simd.Float32s{}.Len()
     end:=len(src)-len(src)%({{.Unroll}}*w)
     lo,mid,hi=lo[:len(src)],mid[:len(src)],hi[:len(src)]
@@ -361,7 +363,8 @@ func splitOdd(lo,mid,hi,src []float32,radix oddRadix,lowLimit,midLimit int) bool
     u:=simd.BroadcastFloat32s(1.0/float32(radix.low))
     v:=simd.BroadcastFloat32s(1.0/float32(radix.low*radix.middle))
     var f,g,a,b simd.Float32s
-    i:=0
+{{if $margin}}    var topA,topB simd.Float32s
+{{end}}    i:=0
     for ;i<end;i+={{.Unroll}}*w {
         l,m:=lo[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w],mid[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w]
         h,in:=hi[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w],src[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w]
@@ -377,15 +380,18 @@ func splitOdd(lo,mid,hi,src []float32,radix oddRadix,lowLimit,midLimit int) bool
         ss.Store(m{{.Right}})
         r.Store(h{{.Left}})
         s.Store(h{{.Right}})
-        f,g=f.Max(xx.Abs()),g.Max(yy.Abs())
+{{if $margin}}        topA,topB=topA.Max(x.Abs()),topB.Max(y.Abs())
+{{end}}        f,g=f.Max(xx.Abs()),g.Max(yy.Abs())
         a,b=a.Max(rr.Abs()),b.Max(ss.Abs())
 {{end}}    }
     var left,right [16]float32
     f.Max(g).Store(left[:])
     a.Max(b).Store(right[:])
-    failed:=false
+{{if $margin}}    var raw [16]float32
+    topA.Max(topB).Store(raw[:])
+{{end}}    failed:=false
     for j:=range w {
-        failed=failed || int(left[j])>=lowLimit || int(right[j])>=midLimit
+        failed=failed || int(left[j])>=lowLimit || int(right[j])>=midLimit{{if $margin}} || int(raw[j])>rawLimit{{end}}
     }
     for ;i<len(src);i++ {
         z:=int(src[i])
@@ -393,10 +399,11 @@ func splitOdd(lo,mid,hi,src []float32,radix oddRadix,lowLimit,midLimit int) bool
         q:=(p+(radix.middle/2)*oddSign(p))/radix.middle
         x,y:=z-radix.low*p,p-radix.middle*q
         lo[i],mid[i],hi[i]=float32(x),float32(y),float32(q)
-        failed=failed || oddAbs(x)>=lowLimit || oddAbs(y)>=midLimit
+        failed=failed || oddAbs(x)>=lowLimit || oddAbs(y)>=midLimit{{if $margin}} || oddAbs(z)>rawLimit{{end}}
     }
     return failed
 }
+{{end}}
 {{range $name:=.Triples}}
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.
