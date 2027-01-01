@@ -3009,6 +3009,123 @@ func splitFifth2(p *fifthPlan, x, y, src []float32) bool {
 	return bad
 }
 
+func splitDuet1(v duetRule, dst, src []float32, h int) bool {
+	w := simd.Float32s{}.Len()
+	step := 1 * w
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	inv := simd.BroadcastFloat32s(scaledBack)
+	low := simd.BroadcastFloat32s(scaledBack / float32(v.q))
+	minusQ := simd.BroadcastFloat32s(-float32(v.q))
+	plusG := simd.BroadcastFloat32s(float32(v.g))
+	minusG := simd.BroadcastFloat32s(-float32(v.g))
+	upper := simd.BroadcastFloat32s(1 / float32(v.g*(v.g+1)))
+	minusH := simd.BroadcastFloat32s(-float32(v.g * (v.g + 1)))
+	var all simd.Float32s
+	i := 0
+	for ; i+step <= h; i += step {
+		lo, hi := src[i:i+step], src[h+i:h+i+step]
+		x, y := dst[i:i+step], dst[h+i:h+i+step]
+		u, z, outW := dst[2*h+i:2*h+i+step], dst[3*h+i:3*h+i+step], dst[4*h+i:4*h+i+step]
+		a0, b0 := simd.LoadFloat32s(lo), simd.LoadFloat32s(hi)
+		p0, s0 := a0.MulAdd(low, bias).Sub(bias), b0.MulAdd(low, bias).Sub(bias)
+		gap0 := s0.Sub(p0)
+		e0 := gap0.MulAdd(minusG, p0)
+		p0.MulAdd(minusQ, a0.Mul(inv)).Store(x)
+		s0.MulAdd(minusQ, b0.Mul(inv)).Store(u)
+		d0 := e0.MulAdd(upper, bias).Sub(bias)
+		shared0 := d0.MulAdd(minusH, e0)
+		v0 := d0.MulAdd(plusG, gap0)
+		shared0.Store(outW)
+		v0.Store(z)
+		v0.Add(d0).Store(y)
+		all = all.Add(shared0)
+	}
+	var sums [16]float32
+	all.Store(sums[:])
+	failed := false
+	for j := range w {
+		failed = failed || !scaledFinite(sums[j])
+	}
+	for ; i < h; i++ {
+		a, b := src[i], src[h+i]
+		if !scaledFinite(a) || !scaledFinite(b) {
+			dst[4*h+i] = a + b
+			failed = true
+			continue
+		}
+		values := v.decode(int(a*scaledBack), int(b*scaledBack))
+		for j, x := range values {
+			dst[i+j*h] = float32(x)
+		}
+	}
+	return failed
+}
+
+func splitDuet2(v duetRule, dst, src []float32, h int) bool {
+	w := simd.Float32s{}.Len()
+	step := 2 * w
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	inv := simd.BroadcastFloat32s(scaledBack)
+	low := simd.BroadcastFloat32s(scaledBack / float32(v.q))
+	minusQ := simd.BroadcastFloat32s(-float32(v.q))
+	plusG := simd.BroadcastFloat32s(float32(v.g))
+	minusG := simd.BroadcastFloat32s(-float32(v.g))
+	upper := simd.BroadcastFloat32s(1 / float32(v.g*(v.g+1)))
+	minusH := simd.BroadcastFloat32s(-float32(v.g * (v.g + 1)))
+	var all simd.Float32s
+	i := 0
+	for ; i+step <= h; i += step {
+		lo, hi := src[i:i+step], src[h+i:h+i+step]
+		x, y := dst[i:i+step], dst[h+i:h+i+step]
+		u, z, outW := dst[2*h+i:2*h+i+step], dst[3*h+i:3*h+i+step], dst[4*h+i:4*h+i+step]
+		a0, b0 := simd.LoadFloat32s(lo), simd.LoadFloat32s(hi)
+		p0, s0 := a0.MulAdd(low, bias).Sub(bias), b0.MulAdd(low, bias).Sub(bias)
+		a1, b1 := simd.LoadFloat32s(lo[1*w:]), simd.LoadFloat32s(hi[1*w:])
+		p1, s1 := a1.MulAdd(low, bias).Sub(bias), b1.MulAdd(low, bias).Sub(bias)
+		gap0 := s0.Sub(p0)
+		e0 := gap0.MulAdd(minusG, p0)
+		p0.MulAdd(minusQ, a0.Mul(inv)).Store(x)
+		s0.MulAdd(minusQ, b0.Mul(inv)).Store(u)
+		gap1 := s1.Sub(p1)
+		e1 := gap1.MulAdd(minusG, p1)
+		p1.MulAdd(minusQ, a1.Mul(inv)).Store(x[1*w:])
+		s1.MulAdd(minusQ, b1.Mul(inv)).Store(u[1*w:])
+		d0 := e0.MulAdd(upper, bias).Sub(bias)
+		shared0 := d0.MulAdd(minusH, e0)
+		v0 := d0.MulAdd(plusG, gap0)
+		shared0.Store(outW)
+		v0.Store(z)
+		v0.Add(d0).Store(y)
+		all = all.Add(shared0)
+		d1 := e1.MulAdd(upper, bias).Sub(bias)
+		shared1 := d1.MulAdd(minusH, e1)
+		v1 := d1.MulAdd(plusG, gap1)
+		shared1.Store(outW[1*w:])
+		v1.Store(z[1*w:])
+		v1.Add(d1).Store(y[1*w:])
+		all = all.Add(shared1)
+	}
+	var sums [16]float32
+	all.Store(sums[:])
+	failed := false
+	for j := range w {
+		failed = failed || !scaledFinite(sums[j])
+	}
+	for ; i < h; i++ {
+		a, b := src[i], src[h+i]
+		if !scaledFinite(a) || !scaledFinite(b) {
+			dst[4*h+i] = a + b
+			failed = true
+			continue
+		}
+		values := v.decode(int(a*scaledBack), int(b*scaledBack))
+		for j, x := range values {
+			dst[i+j*h] = float32(x)
+		}
+	}
+	return failed
+}
+
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.
 func threeDirect(lo, mid, hi []float32) bool {

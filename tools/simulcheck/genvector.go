@@ -808,6 +808,55 @@ func splitFifth{{$u.Unroll}}(p *fifthPlan,x,y,src []float32)bool{
     return bad
 }
 {{end}}
+{{range $u:=.Adjacent}}
+func splitDuet{{$u.Unroll}}(v duetRule,dst,src []float32,h int)bool{
+    w:=simd.Float32s{}.Len()
+    step:={{$u.Unroll}}*w
+    bias:=simd.BroadcastFloat32s(1.5*(1<<23))
+    inv:=simd.BroadcastFloat32s(scaledBack)
+    low:=simd.BroadcastFloat32s(scaledBack/float32(v.q))
+    minusQ:=simd.BroadcastFloat32s(-float32(v.q))
+    plusG:=simd.BroadcastFloat32s(float32(v.g))
+    minusG:=simd.BroadcastFloat32s(-float32(v.g))
+    upper:=simd.BroadcastFloat32s(1/float32(v.g*(v.g+1)))
+    minusH:=simd.BroadcastFloat32s(-float32(v.g*(v.g+1)))
+    var all simd.Float32s
+    i:=0
+    for ;i+step<=h;i+=step{
+        lo,hi:=src[i:i+step],src[h+i:h+i+step]
+        x,y:=dst[i:i+step],dst[h+i:h+i+step]
+        u,z,outW:=dst[2*h+i:2*h+i+step],dst[3*h+i:3*h+i+step],dst[4*h+i:4*h+i+step]
+{{range $j,$off:=$u.Slots}}        a{{$j}},b{{$j}}:=simd.LoadFloat32s(lo{{$off}}),simd.LoadFloat32s(hi{{$off}})
+        p{{$j}},s{{$j}}:=a{{$j}}.MulAdd(low,bias).Sub(bias),b{{$j}}.MulAdd(low,bias).Sub(bias)
+{{end}}{{range $j,$off:=$u.Slots}}        gap{{$j}}:=s{{$j}}.Sub(p{{$j}})
+        e{{$j}}:=gap{{$j}}.MulAdd(minusG,p{{$j}})
+        p{{$j}}.MulAdd(minusQ,a{{$j}}.Mul(inv)).Store(x{{$off}})
+        s{{$j}}.MulAdd(minusQ,b{{$j}}.Mul(inv)).Store(u{{$off}})
+{{end}}{{range $j,$off:=$u.Slots}}        d{{$j}}:=e{{$j}}.MulAdd(upper,bias).Sub(bias)
+        shared{{$j}}:=d{{$j}}.MulAdd(minusH,e{{$j}})
+        v{{$j}}:=d{{$j}}.MulAdd(plusG,gap{{$j}})
+        shared{{$j}}.Store(outW{{$off}})
+        v{{$j}}.Store(z{{$off}})
+        v{{$j}}.Add(d{{$j}}).Store(y{{$off}})
+        all=all.Add(shared{{$j}})
+{{end}}    }
+    var sums [16]float32
+    all.Store(sums[:])
+    failed:=false
+    for j:=range w{failed=failed||!scaledFinite(sums[j])}
+    for ;i<h;i++{
+        a,b:=src[i],src[h+i]
+        if !scaledFinite(a)||!scaledFinite(b){
+            dst[4*h+i]=a+b
+            failed=true
+            continue
+        }
+        values:=v.decode(int(a*scaledBack),int(b*scaledBack))
+        for j,x:=range values{dst[i+j*h]=float32(x)}
+    }
+    return failed
+}
+{{end}}
 {{range $name:=.Triples}}
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.
