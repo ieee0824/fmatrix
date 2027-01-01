@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 	"math/big"
+	"os"
 )
 
 type plan struct {
@@ -221,6 +222,14 @@ var shapes = [][2]int{{3, 2}, {4, 2}, {5, 2}, {5, 3}, {7, 3}, {8, 3}, {9, 4}, {1
 var lengths = []int{512, 768, 1024, 1152, 1536, 2048, 4096}
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "-chain" {
+		showChain()
+		return
+	}
+	if len(os.Args) != 1 {
+		fmt.Fprintln(os.Stderr, "usage: columncheck [-chain]")
+		os.Exit(2)
+	}
 	fmt.Println("k,columns,observations,private,shared,moduli,lower,constructed")
 	for _, k := range lengths {
 		for _, t := range shapes {
