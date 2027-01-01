@@ -274,18 +274,23 @@ func main() {
 	twist := flag.Bool("twist", false, "compare two-word accumulation with separate decoding over long inner dimensions")
 	couple := flag.Bool("couple", false, "compare shared checks and local recovery for two rows by three columns")
 	joined := flag.Bool("joined", false, "compare scalar checks placed in the same product as six outputs")
-	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter, -confirm, -word, -parity, -energy, -carry, -chain, -stripe, -peak, -geometry, -margin, -lanes, -quartet, -envelope, -bands, -middle, -slab, -scaled, -nines, -adjacent, -fifth, -duet, -powers, -octets, -ladders, -twist, -couple or -joined")
+	room := flag.Bool("room", false, "compare in-place panel schedules with compressed inputs on each call")
+	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter, -confirm, -word, -parity, -energy, -carry, -chain, -stripe, -peak, -geometry, -margin, -lanes, -quartet, -envelope, -bands, -middle, -slab, -scaled, -nines, -adjacent, -fifth, -duet, -powers, -octets, -ladders, -twist, -couple, -joined or -room")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm, *word, *parity, *energy, *carry, *chain, *stripe, *peak, *geometry, *margin, *lanes, *quartet, *envelope, *bands, *middle, *slab, *scaled, *nines, *adjacent, *fifth, *duet, *powers, *octets, *ladders, *twist, *couple, *joined} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm, *word, *parity, *energy, *carry, *chain, *stripe, *peak, *geometry, *margin, *lanes, *quartet, *envelope, *bands, *middle, *slab, *scaled, *nines, *adjacent, *fifth, *duet, *powers, *octets, *ladders, *twist, *couple, *joined, *room} {
 		if selected {
 			modes++
 		}
 	}
-	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm || *word || *parity || *energy || *carry || *chain || *stripe || *peak || *geometry || *margin || *lanes || *quartet || *envelope || *bands || *middle || *slab || *scaled || *nines || *adjacent || *fifth || *duet || *powers || *octets || *ladders || *twist || *couple || *joined) {
+	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm || *word || *parity || *energy || *carry || *chain || *stripe || *peak || *geometry || *margin || *lanes || *quartet || *envelope || *bands || *middle || *slab || *scaled || *nines || *adjacent || *fifth || *duet || *powers || *octets || *ladders || *twist || *couple || *joined || *room) {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *room {
+		runSettled(cmd, *settle, roomJobs(), "room")
+		return
+	}
 	if *joined {
 		runSettled(cmd, *settle, joinedJobs(), "joined")
 		return

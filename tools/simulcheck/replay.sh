@@ -58,7 +58,7 @@ work=$(go test -count=1 -v ./tools/digitwork) || { printf '%s\n' "$work"; exit 1
 printf '%s\n' "$work" | sed -n 's/^word-work,//p' | cmp - results/simulcheck/word/work.csv
 plan=$(FMATRIX_CHECK_PLAN=1 go test -count=1 -v -run '^TestPortableCarryPlan$' ./tools/simulcheck) || { printf '%s\n' "$plan"; exit 1; }
 printf '%s\n' "$plan" | sed -n 's/^plan,//p' | cmp - results/simulcheck/carry/packets.csv
-for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word parity energy carry chain stripe peak geometry margin lanes quartet envelope bands middle slab scaled nines adjacent fifth duet powers octets ladders twist couple joined; do
+for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word parity energy carry chain stripe peak geometry margin lanes quartet envelope bands middle slab scaled nines adjacent fifth duet powers octets ladders twist couple joined room; do
     base=results/simulcheck
     case "$group" in
         initial) mode=; series=553 ;;
@@ -110,6 +110,7 @@ for group in initial fp layout vector inputs depth overlap post rows triple stor
         twist) mode=--twist; series=599 ;;
         couple) mode=--couple; series=600 ;;
         joined) mode=--joined; series=601 ;;
+        room) mode=--room; series=602 ;;
     esac
     if [ "$group" != initial ]; then base="$base/$group"; fi
     printf '%s\n' "$group"
@@ -149,6 +150,7 @@ python3 -B tools/simulcheck/settle.py --ladders
 python3 -B tools/simulcheck/settle.py --twist
 python3 -B tools/simulcheck/settle.py --couple
 python3 -B tools/simulcheck/settle.py --joined
+python3 -B tools/simulcheck/settle.py --room
 python3 -B tools/simulcheck/choose.py --check
 python3 -B tools/simulcheck/test_sensitivity.py
 python3 -B tools/simulcheck/sensitivity.py --check
@@ -178,3 +180,4 @@ python3 -B tools/simulcheck/sensitivity.py --ladders --check
 python3 -B tools/simulcheck/sensitivity.py --twist --check
 python3 -B tools/simulcheck/sensitivity.py --couple --check
 python3 -B tools/simulcheck/sensitivity.py --joined --check
+python3 -B tools/simulcheck/sensitivity.py --room --check

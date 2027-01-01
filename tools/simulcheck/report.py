@@ -86,13 +86,20 @@ def main():
     mode.add_argument("--twist", action="store_true")
     mode.add_argument("--couple", action="store_true")
     mode.add_argument("--joined", action="store_true")
+    mode.add_argument("--room", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
     jobs = [("six-96", "96"), ("six-128", "128")]
     group, anchor, seeds = "ternary", "radix", (55301, 55302)
     primary, controls = {"radix", "pan"}, {"bits", "dense", "blas32"}
-    if args.joined:
+    if args.room:
+        base = base / "room"
+        names = ["dense", "plain5", "rows5", "cols5", "room", "uniform", "static", "outside", "single"]
+        jobs = [(f"room-{k}{tag}", "1440") for tag in ("", "-a", "-b") for k in (1024, 1536, 1920, 2047)]
+        group, anchor, seeds = "room", "room", (60201, 60202)
+        primary, controls = {"room"}, {"plain5", "rows5", "cols5"}
+    elif args.joined:
         base = base / "joined"
         names = ["dense", "cols", "powers", "duet", "fifth", "ladders", "couple", "extra", "joined", "short", "split", "square"]
         jobs = [(f"joined-{k}{tag}", "1440") for tag in ("", "-a", "-b") for k in (512, 640, 768, 1024)]
@@ -395,7 +402,7 @@ def main():
     for j, r in enumerate(audit):
         key, side = jobs[j // len(names)]
         name = names[j % len(names)]
-        variable_k = args.depth or args.overlap or args.post or args.triple or args.sequence or args.range or args.long or args.scatter or args.parity or args.energy or args.carry or args.stripe or args.peak or args.margin or args.lanes or args.quartet or args.envelope or args.bands or args.middle or args.slab or args.scaled or args.nines or args.adjacent or args.fifth or args.duet or args.powers or args.octets or args.ladders or args.twist or args.couple or args.joined
+        variable_k = args.depth or args.overlap or args.post or args.triple or args.sequence or args.range or args.long or args.scatter or args.parity or args.energy or args.carry or args.stripe or args.peak or args.margin or args.lanes or args.quartet or args.envelope or args.bands or args.middle or args.slab or args.scaled or args.nines or args.adjacent or args.fifth or args.duet or args.powers or args.octets or args.ladders or args.twist or args.couple or args.joined or args.room
         depth = key.split("-")[1] if variable_k else side
         if args.nines:
             depth = "512"
@@ -413,13 +420,21 @@ def main():
             depth = "224" if side == "384" else "1024"
         if args.chain or args.geometry:
             depth = "1024"
-        loop_ref = args.sequence or args.columns or args.range or args.long or args.strides or args.scatter or args.confirm or args.word or args.parity or args.energy or args.carry or args.chain or args.stripe or args.peak or args.geometry or args.margin or args.lanes or args.quartet or args.envelope or args.bands or args.middle or args.slab or args.scaled or args.nines or args.adjacent or args.fifth or args.duet or args.powers or args.octets or args.ladders or args.twist or args.couple or args.joined
+        loop_ref = args.sequence or args.columns or args.range or args.long or args.strides or args.scatter or args.confirm or args.word or args.parity or args.energy or args.carry or args.chain or args.stripe or args.peak or args.geometry or args.margin or args.lanes or args.quartet or args.envelope or args.bands or args.middle or args.slab or args.scaled or args.nines or args.adjacent or args.fifth or args.duet or args.powers or args.octets or args.ladders or args.twist or args.couple or args.joined or args.room
         repeated = (args.calls and name == "loop") or (loop_ref and name == "dense")
         batch = "true" if repeated or ((args.strides or args.confirm) and name == "split") else "false"
         pairs.require(r == dict(case=key, group=group, m=height, k=depth, n=side,
                                 method=name, batch=batch, cap="0"), r)
         cases.setdefault(key, {})[name] = r
     comparisons = {"primary": (primary, controls)}
+    if args.room:
+        for method in ("room", "uniform", "static", "outside", "single"):
+            for control in ("dense", "plain5", "rows5", "cols5"):
+                comparisons[f"{method}_{control}"] = ({method}, {control})
+        for other in ("uniform", "static", "outside", "single"):
+            comparisons[f"room_{other}"] = ({"room"}, {other})
+        for method in ("rows5", "cols5"):
+            comparisons[f"{method}_plain5"] = ({method}, {"plain5"})
     if args.joined:
         for method in ("joined", "short", "split", "square"):
             for control in ("dense", "cols", "powers", "duet", "fifth", "ladders", "couple", "extra"):
@@ -743,7 +758,7 @@ def main():
     study = Simultaneous(base, "simul", seeds, anchor, set(names), comparisons, set())
     for name, rows in study.analyze(cases, "product", False):
         pairs.emit(rows, base / f"product_{name}.csv", args.check)
-    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long", "widths", "strides", "scatter", "confirm", "word", "parity", "energy", "carry", "chain", "stripe", "peak", "geometry", "margin", "lanes", "quartet", "envelope", "bands", "middle", "slab", "scaled", "nines", "adjacent", "fifth", "duet", "powers", "octets", "ladders", "twist", "couple", "joined"}:
+    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long", "widths", "strides", "scatter", "confirm", "word", "parity", "energy", "carry", "chain", "stripe", "peak", "geometry", "margin", "lanes", "quartet", "envelope", "bands", "middle", "slab", "scaled", "nines", "adjacent", "fifth", "duet", "powers", "octets", "ladders", "twist", "couple", "joined", "room"}:
         pairs.emit(clocks(base, seeds), base / "product_clocks.csv", args.check)
 
 
