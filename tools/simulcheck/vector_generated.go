@@ -3126,6 +3126,177 @@ func splitDuet2(v duetRule, dst, src []float32, h int) bool {
 	return failed
 }
 
+func splitPowers(dst, src []float32, h int) bool {
+	w := simd.Float32s{}.Len()
+	step := 2 * w
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	ia := simd.BroadcastFloat32s(1.0 / 32)
+	ib := simd.BroadcastFloat32s(1.0 / 1024)
+	a := simd.BroadcastFloat32s(32)
+	na := simd.BroadcastFloat32s(-32)
+	nb := simd.BroadcastFloat32s(-1024)
+	i := 0
+	for ; i+step <= h; i += step {
+		lo, hi := src[i:i+step], src[h+i:h+i+step]
+		x, y := dst[i:i+step], dst[h+i:h+i+step]
+		u, v, outW := dst[2*h+i:2*h+i+step], dst[3*h+i:3*h+i+step], dst[4*h+i:4*h+i+step]
+		r0 := simd.LoadFloat32s(lo)
+		s0 := simd.LoadFloat32s(hi)
+		h0 := s0.MulAdd(ia, bias).Sub(bias)
+		r1 := simd.LoadFloat32s(lo[1*w:])
+		s1 := simd.LoadFloat32s(hi[1*w:])
+		h1 := s1.MulAdd(ia, bias).Sub(bias)
+		t0 := h0.MulAdd(na, s0)
+		f0 := t0.MulAdd(na, r0)
+		k0 := f0.MulAdd(ib, bias).Sub(bias)
+		k0.MulAdd(nb, f0).Store(x)
+		t1 := h1.MulAdd(na, s1)
+		f1 := t1.MulAdd(na, r1)
+		k1 := f1.MulAdd(ib, bias).Sub(bias)
+		k1.MulAdd(nb, f1).Store(x[1*w:])
+		p0 := k0.MulAdd(a, t0)
+		yy0 := p0.MulAdd(ib, bias).Sub(bias)
+		ww0 := yy0.MulAdd(nb, p0)
+		yy0.Store(y)
+		ww0.Store(outW)
+		b0 := yy0.MulAdd(a, h0.Sub(k0))
+		vv0 := b0.MulAdd(ib, bias).Sub(bias)
+		vv0.Store(v)
+		vv0.MulAdd(nb, b0).Store(u)
+		p1 := k1.MulAdd(a, t1)
+		yy1 := p1.MulAdd(ib, bias).Sub(bias)
+		ww1 := yy1.MulAdd(nb, p1)
+		yy1.Store(y[1*w:])
+		ww1.Store(outW[1*w:])
+		b1 := yy1.MulAdd(a, h1.Sub(k1))
+		vv1 := b1.MulAdd(ib, bias).Sub(bias)
+		vv1.Store(v[1*w:])
+		vv1.MulAdd(nb, b1).Store(u[1*w:])
+	}
+	failed := false
+	for ; i < h; i++ {
+		r, s := src[i], src[h+i]
+		for j, z := range decodePowers(int(r), int(s)) {
+			dst[i+j*h] = float32(z)
+		}
+	}
+	return failed
+}
+
+func splitPowersGuarded(dst, src []float32, h int) bool {
+	w := simd.Float32s{}.Len()
+	step := 2 * w
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	ia := simd.BroadcastFloat32s(1.0 / 32)
+	ib := simd.BroadcastFloat32s(1.0 / 1024)
+	a := simd.BroadcastFloat32s(32)
+	na := simd.BroadcastFloat32s(-32)
+	nb := simd.BroadcastFloat32s(-1024)
+	inv := simd.BroadcastFloat32s(scaledBack)
+	var all simd.Float32s
+	i := 0
+	for ; i+step <= h; i += step {
+		lo, hi := src[i:i+step], src[h+i:h+i+step]
+		x, y := dst[i:i+step], dst[h+i:h+i+step]
+		u, v, outW := dst[2*h+i:2*h+i+step], dst[3*h+i:3*h+i+step], dst[4*h+i:4*h+i+step]
+		r0 := simd.LoadFloat32s(lo).Mul(inv)
+		s0 := simd.LoadFloat32s(hi).Mul(inv)
+		h0 := s0.MulAdd(ia, bias).Sub(bias)
+		r1 := simd.LoadFloat32s(lo[1*w:]).Mul(inv)
+		s1 := simd.LoadFloat32s(hi[1*w:]).Mul(inv)
+		h1 := s1.MulAdd(ia, bias).Sub(bias)
+		t0 := h0.MulAdd(na, s0)
+		f0 := t0.MulAdd(na, r0)
+		k0 := f0.MulAdd(ib, bias).Sub(bias)
+		k0.MulAdd(nb, f0).Store(x)
+		t1 := h1.MulAdd(na, s1)
+		f1 := t1.MulAdd(na, r1)
+		k1 := f1.MulAdd(ib, bias).Sub(bias)
+		k1.MulAdd(nb, f1).Store(x[1*w:])
+		p0 := k0.MulAdd(a, t0)
+		yy0 := p0.MulAdd(ib, bias).Sub(bias)
+		ww0 := yy0.MulAdd(nb, p0)
+		yy0.Store(y)
+		ww0.Store(outW)
+		all = all.Add(ww0)
+		b0 := yy0.MulAdd(a, h0.Sub(k0))
+		vv0 := b0.MulAdd(ib, bias).Sub(bias)
+		vv0.Store(v)
+		vv0.MulAdd(nb, b0).Store(u)
+		p1 := k1.MulAdd(a, t1)
+		yy1 := p1.MulAdd(ib, bias).Sub(bias)
+		ww1 := yy1.MulAdd(nb, p1)
+		yy1.Store(y[1*w:])
+		ww1.Store(outW[1*w:])
+		all = all.Add(ww1)
+		b1 := yy1.MulAdd(a, h1.Sub(k1))
+		vv1 := b1.MulAdd(ib, bias).Sub(bias)
+		vv1.Store(v[1*w:])
+		vv1.MulAdd(nb, b1).Store(u[1*w:])
+	}
+	failed := false
+	var sums [16]float32
+	all.Store(sums[:])
+	for j := range w {
+		failed = failed || !scaledFinite(sums[j])
+	}
+	for ; i < h; i++ {
+		r, s := src[i], src[h+i]
+		if !scaledFinite(r) || !scaledFinite(s) {
+			dst[4*h+i] = r + s
+			failed = true
+			continue
+		}
+		r *= scaledBack
+		s *= scaledBack
+		for j, z := range decodePowers(int(r), int(s)) {
+			dst[i+j*h] = float32(z)
+		}
+	}
+	return failed
+}
+
+func splitPowersShift(dst, src []float32, h int) {
+	w := simd.Int32s{}.Len()
+	step := 2 * w
+	bias := simd.BroadcastInt32s(512 * 32801)
+	mask := simd.BroadcastInt32s(1023)
+	mid := simd.BroadcastInt32s(512)
+	i := 0
+	for ; i+step <= h; i += step {
+		lo, hi := src[i:i+step], src[h+i:h+i+step]
+		x, y := dst[i:i+step], dst[h+i:h+i+step]
+		u, v, outW := dst[2*h+i:2*h+i+step], dst[3*h+i:3*h+i+step], dst[4*h+i:4*h+i+step]
+		r0 := simd.LoadFloat32s(lo).ConvertToInt32().Add(bias)
+		s0 := simd.LoadFloat32s(hi).ConvertToInt32().Add(bias)
+		r1 := simd.LoadFloat32s(lo[1*w:]).ConvertToInt32().Add(bias)
+		s1 := simd.LoadFloat32s(hi[1*w:]).ConvertToInt32().Add(bias)
+		xx0 := r0.Sub(s0.ShiftAllLeft(5)).And(mask)
+		p0 := r0.Sub(xx0).ShiftAllRight(5)
+		ww0 := p0.And(mask)
+		b0 := s0.Sub(ww0).ShiftAllRight(5)
+		xx1 := r1.Sub(s1.ShiftAllLeft(5)).And(mask)
+		p1 := r1.Sub(xx1).ShiftAllRight(5)
+		ww1 := p1.And(mask)
+		b1 := s1.Sub(ww1).ShiftAllRight(5)
+		xx0.Sub(mid).ConvertToFloat32().Store(x)
+		p0.ShiftAllRight(10).Sub(mid).ConvertToFloat32().Store(y)
+		b0.And(mask).Sub(mid).ConvertToFloat32().Store(u)
+		b0.ShiftAllRight(10).Sub(mid).ConvertToFloat32().Store(v)
+		ww0.Sub(mid).ConvertToFloat32().Store(outW)
+		xx1.Sub(mid).ConvertToFloat32().Store(x[1*w:])
+		p1.ShiftAllRight(10).Sub(mid).ConvertToFloat32().Store(y[1*w:])
+		b1.And(mask).Sub(mid).ConvertToFloat32().Store(u[1*w:])
+		b1.ShiftAllRight(10).Sub(mid).ConvertToFloat32().Store(v[1*w:])
+		ww1.Sub(mid).ConvertToFloat32().Store(outW[1*w:])
+	}
+	for ; i < h; i++ {
+		for j, z := range decodePowers(int(src[i]), int(src[h+i])) {
+			dst[i+j*h] = float32(z)
+		}
+	}
+}
+
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.
 func threeDirect(lo, mid, hi []float32) bool {

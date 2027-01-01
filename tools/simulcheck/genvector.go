@@ -857,6 +857,86 @@ func splitDuet{{$u.Unroll}}(v duetRule,dst,src []float32,h int)bool{
     return failed
 }
 {{end}}
+{{range $guard:=.Switches}}
+func splitPowers{{if $guard}}Guarded{{end}}(dst,src []float32,h int)bool{
+    w:=simd.Float32s{}.Len()
+    step:=2*w
+    bias:=simd.BroadcastFloat32s(1.5*(1<<23))
+    ia:=simd.BroadcastFloat32s(1.0/32)
+    ib:=simd.BroadcastFloat32s(1.0/1024)
+    a:=simd.BroadcastFloat32s(32)
+    na:=simd.BroadcastFloat32s(-32)
+    nb:=simd.BroadcastFloat32s(-1024)
+{{if $guard}}    inv:=simd.BroadcastFloat32s(scaledBack)
+    var all simd.Float32s
+{{end}}    i:=0
+    for ;i+step<=h;i+=step{
+        lo,hi:=src[i:i+step],src[h+i:h+i+step]
+        x,y:=dst[i:i+step],dst[h+i:h+i+step]
+        u,v,outW:=dst[2*h+i:2*h+i+step],dst[3*h+i:3*h+i+step],dst[4*h+i:4*h+i+step]
+{{range $j,$off:=slice $.Slots 0 2}}        r{{$j}}:=simd.LoadFloat32s(lo{{$off}}){{if $guard}}.Mul(inv){{end}}
+        s{{$j}}:=simd.LoadFloat32s(hi{{$off}}){{if $guard}}.Mul(inv){{end}}
+        h{{$j}}:=s{{$j}}.MulAdd(ia,bias).Sub(bias)
+{{end}}{{range $j,$off:=slice $.Slots 0 2}}        t{{$j}}:=h{{$j}}.MulAdd(na,s{{$j}})
+        f{{$j}}:=t{{$j}}.MulAdd(na,r{{$j}})
+        k{{$j}}:=f{{$j}}.MulAdd(ib,bias).Sub(bias)
+        k{{$j}}.MulAdd(nb,f{{$j}}).Store(x{{$off}})
+{{end}}{{range $j,$off:=slice $.Slots 0 2}}        p{{$j}}:=k{{$j}}.MulAdd(a,t{{$j}})
+        yy{{$j}}:=p{{$j}}.MulAdd(ib,bias).Sub(bias)
+        ww{{$j}}:=yy{{$j}}.MulAdd(nb,p{{$j}})
+        yy{{$j}}.Store(y{{$off}})
+        ww{{$j}}.Store(outW{{$off}})
+{{if $guard}}        all=all.Add(ww{{$j}})
+{{end}}        b{{$j}}:=yy{{$j}}.MulAdd(a,h{{$j}}.Sub(k{{$j}}))
+        vv{{$j}}:=b{{$j}}.MulAdd(ib,bias).Sub(bias)
+        vv{{$j}}.Store(v{{$off}})
+        vv{{$j}}.MulAdd(nb,b{{$j}}).Store(u{{$off}})
+{{end}}    }
+    failed:=false
+{{if $guard}}    var sums [16]float32
+    all.Store(sums[:])
+    for j:=range w{failed=failed||!scaledFinite(sums[j])}
+{{end}}    for ;i<h;i++{
+        r,s:=src[i],src[h+i]
+{{if $guard}}        if !scaledFinite(r)||!scaledFinite(s){
+            dst[4*h+i]=r+s
+            failed=true
+            continue
+        }
+        r*=scaledBack
+        s*=scaledBack
+{{end}}        for j,z:=range decodePowers(int(r),int(s)){dst[i+j*h]=float32(z)}
+    }
+    return failed
+}
+{{end}}
+func splitPowersShift(dst,src []float32,h int){
+    w:=simd.Int32s{}.Len()
+    step:=2*w
+    bias:=simd.BroadcastInt32s(512*32801)
+    mask:=simd.BroadcastInt32s(1023)
+    mid:=simd.BroadcastInt32s(512)
+    i:=0
+    for ;i+step<=h;i+=step{
+        lo,hi:=src[i:i+step],src[h+i:h+i+step]
+        x,y:=dst[i:i+step],dst[h+i:h+i+step]
+        u,v,outW:=dst[2*h+i:2*h+i+step],dst[3*h+i:3*h+i+step],dst[4*h+i:4*h+i+step]
+{{range $j,$off:=slice $.Slots 0 2}}        r{{$j}}:=simd.LoadFloat32s(lo{{$off}}).ConvertToInt32().Add(bias)
+        s{{$j}}:=simd.LoadFloat32s(hi{{$off}}).ConvertToInt32().Add(bias)
+{{end}}{{range $j,$off:=slice $.Slots 0 2}}        xx{{$j}}:=r{{$j}}.Sub(s{{$j}}.ShiftAllLeft(5)).And(mask)
+        p{{$j}}:=r{{$j}}.Sub(xx{{$j}}).ShiftAllRight(5)
+        ww{{$j}}:=p{{$j}}.And(mask)
+        b{{$j}}:=s{{$j}}.Sub(ww{{$j}}).ShiftAllRight(5)
+{{end}}{{range $j,$off:=slice $.Slots 0 2}}        xx{{$j}}.Sub(mid).ConvertToFloat32().Store(x{{$off}})
+        p{{$j}}.ShiftAllRight(10).Sub(mid).ConvertToFloat32().Store(y{{$off}})
+        b{{$j}}.And(mask).Sub(mid).ConvertToFloat32().Store(u{{$off}})
+        b{{$j}}.ShiftAllRight(10).Sub(mid).ConvertToFloat32().Store(v{{$off}})
+        ww{{$j}}.Sub(mid).ConvertToFloat32().Store(outW{{$off}})
+{{end}}    }
+    for ;i<h;i++{
+        for j,z:=range decodePowers(int(src[i]),int(src[h+i])){dst[i+j*h]=float32(z)}
+    }
+}
 {{range $name:=.Triples}}
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.
