@@ -6,6 +6,8 @@
 
 [多倍長整数のGo実装](../tools/columncheck/main.go) ・ [列を実際にまとめる試験](../tools/columncheck/main_test.go) ・ [84条件の係数](../results/simulcheck/column-packing.csv) ・ [両側で隣り合う列を使う場合の最適値](ENDPOINT_BOUND.md)
 
+[列を1本減らすときの最適値と、上位に桁を足す方法](COLUMN_CHAIN.md) ・ [複数本減らす場合の下限と等号の条件](COLUMN_DENSITY.md)
+
 ## 1　どれだけ小さくできるか
 
 $K$ を内積長、$Q=2K+1$ とする。右の三値行列 $B$ から $n$ 列を取り、固定した整数行列 $C$（$m\times n$）で $BC^\mathsf T$ を作る。$1\le m\le n$。左の任意の三値行 $A$ に対し、$x=(AB)^\mathsf T$ の $n$ 成分を、$z=Cx$ の $m$ 個の整数だけから一意に得られることを要求する。$K,n,m$ と $C$ は復号側に分かっている。元の行列を読み直す操作や追加の検査値は使わない。
