@@ -261,18 +261,23 @@ func main() {
 	quartet := flag.Bool("quartet", false, "combine four ternary rows with packed carry words")
 	envelope := flag.Bool("envelope", false, "reuse the output for the primary and choose an interval from ternary tails")
 	bands := flag.Bool("bands", false, "sparse checks shared by interleaved right triples")
-	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter, -confirm, -word, -parity, -energy, -carry, -chain, -stripe, -peak, -geometry, -margin, -lanes, -quartet, -envelope or -bands")
+	middle := flag.Bool("middle", false, "right triple checks using middle digits only")
+	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter, -confirm, -word, -parity, -energy, -carry, -chain, -stripe, -peak, -geometry, -margin, -lanes, -quartet, -envelope, -bands or -middle")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm, *word, *parity, *energy, *carry, *chain, *stripe, *peak, *geometry, *margin, *lanes, *quartet, *envelope, *bands} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm, *word, *parity, *energy, *carry, *chain, *stripe, *peak, *geometry, *margin, *lanes, *quartet, *envelope, *bands, *middle} {
 		if selected {
 			modes++
 		}
 	}
-	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm || *word || *parity || *energy || *carry || *chain || *stripe || *peak || *geometry || *margin || *lanes || *quartet || *envelope || *bands) {
+	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm || *word || *parity || *energy || *carry || *chain || *stripe || *peak || *geometry || *margin || *lanes || *quartet || *envelope || *bands || *middle) {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *middle {
+		runSettled(cmd, *settle, middleJobs(), "middle")
+		return
+	}
 	if *bands {
 		runSettled(cmd, *settle, bandsJobs(), "bands")
 		return

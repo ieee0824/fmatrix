@@ -55,6 +55,7 @@ if __name__ == "__main__":
     mode.add_argument("--quartet", action="store_true")
     mode.add_argument("--envelope", action="store_true")
     mode.add_argument("--bands", action="store_true")
+    mode.add_argument("--middle", action="store_true")
     selection = parser.parse_args()
     group, series, n = ("confirm", 57500, 9) if selection.confirm else ("scatter", 57400, 18)
     if selection.word:
@@ -83,5 +84,7 @@ if __name__ == "__main__":
         group, series, n = "envelope", 58700, 18
     if selection.bands:
         group, series, n = "bands", 58800, 12
+    if selection.middle:
+        group, series, n = "middle", 58900, 12
     for s in (series + 1, series + 2):
         audit(Path(__file__).resolve().parents[2] / "results/simulcheck" / group / "raw", s, n)
