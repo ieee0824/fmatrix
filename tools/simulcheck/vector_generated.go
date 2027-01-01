@@ -3851,6 +3851,482 @@ func twistPairsChecked(lo, hi, src []float32, add bool) bool {
 	return false
 }
 
+func splitCoupleMax(p *couplePlan, x, y, raw []float32, wx, wy int) bool {
+	h, v := p.h, p.v
+	w := simd.Float32s{}.Len()
+	step := 2 * w
+	s := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	inv := simd.BroadcastFloat32s(scaledBack)
+	invB := simd.BroadcastFloat32s(scaledBack / float32(v.b))
+	invAB := simd.BroadcastFloat32s(scaledBack / float32(v.a*v.b))
+	nb := simd.BroadcastFloat32s(-float32(v.b))
+	na := simd.BroadcastFloat32s(-float32(v.a))
+	invA := simd.BroadcastFloat32s(scaledBack / float32(v.a))
+	nbD := simd.BroadcastFloat32s(-scaledUnit * float32(v.b))
+	nt := simd.BroadcastFloat32s(-float32(v.t))
+	cx := simd.BroadcastFloat32s(float32(v.a - wx))
+	cy := simd.BroadcastFloat32s(float32(v.a - wy))
+	all := simd.BroadcastInt32s(-1)
+	i := 0
+	for ; i+step <= h; i += step {
+		p0, p1 := raw[i:i+step], raw[h+i:h+i+step]
+		x0, x1, x2 := x[i:i+step], x[h+i:h+i+step], x[2*h+i:2*h+i+step]
+		y0, y1, y2 := y[i:i+step], y[h+i:h+i+step], y[2*h+i:2*h+i+step]
+		ok := p.good[i : i+step]
+		a0, b0 := simd.LoadFloat32s(p0), simd.LoadFloat32s(p1)
+		r0 := b0.MulAdd(invB, s).Sub(s)
+		top0 := a0.MulAdd(invAB, s).Sub(s)
+		end0 := b0.MulAdd(invAB, s).Sub(s)
+		mid0 := r0.MulAdd(nb, b0.Mul(inv))
+		u0 := mid0.MulAdd(nbD, a0)
+		q0 := u0.MulAdd(invA, s).Sub(s)
+		a1, b1 := simd.LoadFloat32s(p0[1*w:]), simd.LoadFloat32s(p1[1*w:])
+		r1 := b1.MulAdd(invB, s).Sub(s)
+		top1 := a1.MulAdd(invAB, s).Sub(s)
+		end1 := b1.MulAdd(invAB, s).Sub(s)
+		mid1 := r1.MulAdd(nb, b1.Mul(inv))
+		u1 := mid1.MulAdd(nbD, a1)
+		q1 := u1.MulAdd(invA, s).Sub(s)
+
+		first0 := q0.MulAdd(na, u0.Mul(inv))
+		low0 := top0.MulAdd(nb, q0)
+		last0 := end0.MulAdd(na, top0.MulAdd(nt, r0))
+		first0.Store(x0)
+		mid0.Store(x1)
+		last0.Store(x2)
+		low0.Store(y0)
+		top0.Store(y1)
+		end0.Store(y2)
+		keep0 := first0.Abs().Less(cx).And(mid0.Abs().Less(cx)).And(last0.Abs().Less(cx))
+		valid0 := keep0.And(low0.Abs().Less(cy)).ToInt32s()
+		valid0.Store(ok)
+		all = all.And(valid0)
+		first1 := q1.MulAdd(na, u1.Mul(inv))
+		low1 := top1.MulAdd(nb, q1)
+		last1 := end1.MulAdd(na, top1.MulAdd(nt, r1))
+		first1.Store(x0[1*w:])
+		mid1.Store(x1[1*w:])
+		last1.Store(x2[1*w:])
+		low1.Store(y0[1*w:])
+		top1.Store(y1[1*w:])
+		end1.Store(y2[1*w:])
+		keep1 := first1.Abs().Less(cx).And(mid1.Abs().Less(cx)).And(last1.Abs().Less(cx))
+		valid1 := keep1.And(low1.Abs().Less(cy)).ToInt32s()
+		valid1.Store(ok[1*w:])
+		all = all.And(valid1)
+	}
+	var lane [16]int32
+	all.Store(lane[:])
+	bad := false
+	for j := range w {
+		bad = bad || lane[j] == 0
+	}
+	for ; i < h; i++ {
+		p.good[i] = 1
+		if !p.tail(x, y, raw, wx, wy, i, false) {
+			p.good[i] = 0
+			bad = true
+		}
+	}
+	return bad
+}
+
+func splitCoupleOne(p *couplePlan, x, y, raw []float32, wx, wy int) bool {
+	h, v := p.h, p.v
+	w := simd.Float32s{}.Len()
+	step := 1 * w
+	s := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	inv := simd.BroadcastFloat32s(scaledBack)
+	invB := simd.BroadcastFloat32s(scaledBack / float32(v.b))
+	invAB := simd.BroadcastFloat32s(scaledBack / float32(v.a*v.b))
+	nb := simd.BroadcastFloat32s(-float32(v.b))
+	na := simd.BroadcastFloat32s(-float32(v.a))
+	invA := simd.BroadcastFloat32s(scaledBack / float32(v.a))
+	nbD := simd.BroadcastFloat32s(-scaledUnit * float32(v.b))
+	nt := simd.BroadcastFloat32s(-float32(v.t))
+	cx := simd.BroadcastFloat32s(float32(v.a - wx))
+	cy := simd.BroadcastFloat32s(float32(v.a - wy))
+	all := simd.BroadcastInt32s(-1)
+	i := 0
+	for ; i+step <= h; i += step {
+		p0, p1 := raw[i:i+step], raw[h+i:h+i+step]
+		x0, x1, x2 := x[i:i+step], x[h+i:h+i+step], x[2*h+i:2*h+i+step]
+		y0, y1, y2 := y[i:i+step], y[h+i:h+i+step], y[2*h+i:2*h+i+step]
+		ok := p.good[i : i+step]
+		a0, b0 := simd.LoadFloat32s(p0), simd.LoadFloat32s(p1)
+		r0 := b0.MulAdd(invB, s).Sub(s)
+		top0 := a0.MulAdd(invAB, s).Sub(s)
+		end0 := b0.MulAdd(invAB, s).Sub(s)
+		mid0 := r0.MulAdd(nb, b0.Mul(inv))
+		u0 := mid0.MulAdd(nbD, a0)
+		q0 := u0.MulAdd(invA, s).Sub(s)
+
+		first0 := q0.MulAdd(na, u0.Mul(inv))
+		low0 := top0.MulAdd(nb, q0)
+		last0 := end0.MulAdd(na, top0.MulAdd(nt, r0))
+		first0.Store(x0)
+		mid0.Store(x1)
+		last0.Store(x2)
+		low0.Store(y0)
+		top0.Store(y1)
+		end0.Store(y2)
+		keep0 := first0.Abs().Less(cx).And(mid0.Abs().Less(cx)).And(last0.Abs().Less(cx))
+		valid0 := keep0.And(low0.Abs().Less(cy)).ToInt32s()
+		valid0.Store(ok)
+		all = all.And(valid0)
+	}
+	var lane [16]int32
+	all.Store(lane[:])
+	bad := false
+	for j := range w {
+		bad = bad || lane[j] == 0
+	}
+	for ; i < h; i++ {
+		p.good[i] = 1
+		if !p.tail(x, y, raw, wx, wy, i, false) {
+			p.good[i] = 0
+			bad = true
+		}
+	}
+	return bad
+}
+
+func splitCoupleSquare(p *couplePlan, x, y, raw []float32, wx, wy int) bool {
+	h, v := p.h, p.v
+	w := simd.Float32s{}.Len()
+	step := 2 * w
+	s := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	inv := simd.BroadcastFloat32s(scaledBack)
+	invB := simd.BroadcastFloat32s(scaledBack / float32(v.b))
+	invAB := simd.BroadcastFloat32s(scaledBack / float32(v.a*v.b))
+	nb := simd.BroadcastFloat32s(-float32(v.b))
+	na := simd.BroadcastFloat32s(-float32(v.a))
+	invA := simd.BroadcastFloat32s(scaledBack / float32(v.a))
+	nbD := simd.BroadcastFloat32s(-scaledUnit * float32(v.b))
+	nt := simd.BroadcastFloat32s(-float32(v.t))
+	cx := simd.BroadcastFloat32s(float32((v.a - wx) * (v.a - wx)))
+	cy := simd.BroadcastFloat32s(float32(v.a - wy))
+	all := simd.BroadcastInt32s(-1)
+	i := 0
+	for ; i+step <= h; i += step {
+		p0, p1 := raw[i:i+step], raw[h+i:h+i+step]
+		x0, x1, x2 := x[i:i+step], x[h+i:h+i+step], x[2*h+i:2*h+i+step]
+		y0, y1, y2 := y[i:i+step], y[h+i:h+i+step], y[2*h+i:2*h+i+step]
+		ok := p.good[i : i+step]
+		a0, b0 := simd.LoadFloat32s(p0), simd.LoadFloat32s(p1)
+		r0 := b0.MulAdd(invB, s).Sub(s)
+		top0 := a0.MulAdd(invAB, s).Sub(s)
+		end0 := b0.MulAdd(invAB, s).Sub(s)
+		mid0 := r0.MulAdd(nb, b0.Mul(inv))
+		u0 := mid0.MulAdd(nbD, a0)
+		q0 := u0.MulAdd(invA, s).Sub(s)
+		a1, b1 := simd.LoadFloat32s(p0[1*w:]), simd.LoadFloat32s(p1[1*w:])
+		r1 := b1.MulAdd(invB, s).Sub(s)
+		top1 := a1.MulAdd(invAB, s).Sub(s)
+		end1 := b1.MulAdd(invAB, s).Sub(s)
+		mid1 := r1.MulAdd(nb, b1.Mul(inv))
+		u1 := mid1.MulAdd(nbD, a1)
+		q1 := u1.MulAdd(invA, s).Sub(s)
+
+		first0 := q0.MulAdd(na, u0.Mul(inv))
+		low0 := top0.MulAdd(nb, q0)
+		last0 := end0.MulAdd(na, top0.MulAdd(nt, r0))
+		first0.Store(x0)
+		mid0.Store(x1)
+		last0.Store(x2)
+		low0.Store(y0)
+		top0.Store(y1)
+		end0.Store(y2)
+		sum0 := first0.Mul(first0)
+		sum0 = mid0.MulAdd(mid0, sum0)
+		keep0 := last0.MulAdd(last0, sum0).Less(cx)
+		valid0 := keep0.And(low0.Abs().Less(cy)).ToInt32s()
+		valid0.Store(ok)
+		all = all.And(valid0)
+		first1 := q1.MulAdd(na, u1.Mul(inv))
+		low1 := top1.MulAdd(nb, q1)
+		last1 := end1.MulAdd(na, top1.MulAdd(nt, r1))
+		first1.Store(x0[1*w:])
+		mid1.Store(x1[1*w:])
+		last1.Store(x2[1*w:])
+		low1.Store(y0[1*w:])
+		top1.Store(y1[1*w:])
+		end1.Store(y2[1*w:])
+		sum1 := first1.Mul(first1)
+		sum1 = mid1.MulAdd(mid1, sum1)
+		keep1 := last1.MulAdd(last1, sum1).Less(cx)
+		valid1 := keep1.And(low1.Abs().Less(cy)).ToInt32s()
+		valid1.Store(ok[1*w:])
+		all = all.And(valid1)
+	}
+	var lane [16]int32
+	all.Store(lane[:])
+	bad := false
+	for j := range w {
+		bad = bad || lane[j] == 0
+	}
+	for ; i < h; i++ {
+		p.good[i] = 1
+		if !p.tail(x, y, raw, wx, wy, i, true) {
+			p.good[i] = 0
+			bad = true
+		}
+	}
+	return bad
+}
+
+func splitCoupleMaxUnit(p *couplePlan, x, y, raw []float32, wx, wy int) bool {
+	h, v := p.h, p.v
+	w := simd.Float32s{}.Len()
+	step := 2 * w
+	s := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	inv := simd.BroadcastFloat32s(scaledBack)
+	invB := simd.BroadcastFloat32s(scaledBack / float32(v.b))
+	invAB := simd.BroadcastFloat32s(scaledBack / float32(v.a*v.b))
+	nb := simd.BroadcastFloat32s(-float32(v.b))
+	na := simd.BroadcastFloat32s(-float32(v.a))
+	cx := simd.BroadcastFloat32s(float32(v.a - wx))
+	cy := simd.BroadcastFloat32s(float32(v.a - wy))
+	all := simd.BroadcastInt32s(-1)
+	i := 0
+	for ; i+step <= h; i += step {
+		p0, p1 := raw[i:i+step], raw[h+i:h+i+step]
+		x0, x1, x2 := x[i:i+step], x[h+i:h+i+step], x[2*h+i:2*h+i+step]
+		y0, y1, y2 := y[i:i+step], y[h+i:h+i+step], y[2*h+i:2*h+i+step]
+		ok := p.good[i : i+step]
+		a0, b0 := simd.LoadFloat32s(p0), simd.LoadFloat32s(p1)
+		r0 := b0.MulAdd(invB, s).Sub(s)
+		top0 := a0.MulAdd(invAB, s).Sub(s)
+		end0 := b0.MulAdd(invAB, s).Sub(s)
+		q0 := a0.MulAdd(invB, s).Sub(s)
+		mid0 := r0.MulAdd(nb, b0.Mul(inv))
+		a1, b1 := simd.LoadFloat32s(p0[1*w:]), simd.LoadFloat32s(p1[1*w:])
+		r1 := b1.MulAdd(invB, s).Sub(s)
+		top1 := a1.MulAdd(invAB, s).Sub(s)
+		end1 := b1.MulAdd(invAB, s).Sub(s)
+		q1 := a1.MulAdd(invB, s).Sub(s)
+		mid1 := r1.MulAdd(nb, b1.Mul(inv))
+
+		first0 := q0.MulAdd(na, a0.Mul(inv))
+		low0 := top0.MulAdd(nb, q0.Sub(mid0))
+		last0 := end0.MulAdd(na, r0.Sub(top0))
+		first0.Store(x0)
+		mid0.Store(x1)
+		last0.Store(x2)
+		low0.Store(y0)
+		top0.Store(y1)
+		end0.Store(y2)
+		keep0 := first0.Abs().Less(cx).And(mid0.Abs().Less(cx)).And(last0.Abs().Less(cx))
+		valid0 := keep0.And(low0.Abs().Less(cy)).ToInt32s()
+		valid0.Store(ok)
+		all = all.And(valid0)
+		first1 := q1.MulAdd(na, a1.Mul(inv))
+		low1 := top1.MulAdd(nb, q1.Sub(mid1))
+		last1 := end1.MulAdd(na, r1.Sub(top1))
+		first1.Store(x0[1*w:])
+		mid1.Store(x1[1*w:])
+		last1.Store(x2[1*w:])
+		low1.Store(y0[1*w:])
+		top1.Store(y1[1*w:])
+		end1.Store(y2[1*w:])
+		keep1 := first1.Abs().Less(cx).And(mid1.Abs().Less(cx)).And(last1.Abs().Less(cx))
+		valid1 := keep1.And(low1.Abs().Less(cy)).ToInt32s()
+		valid1.Store(ok[1*w:])
+		all = all.And(valid1)
+	}
+	var lane [16]int32
+	all.Store(lane[:])
+	bad := false
+	for j := range w {
+		bad = bad || lane[j] == 0
+	}
+	for ; i < h; i++ {
+		p.good[i] = 1
+		if !p.tail(x, y, raw, wx, wy, i, false) {
+			p.good[i] = 0
+			bad = true
+		}
+	}
+	return bad
+}
+
+func splitCoupleOneUnit(p *couplePlan, x, y, raw []float32, wx, wy int) bool {
+	h, v := p.h, p.v
+	w := simd.Float32s{}.Len()
+	step := 1 * w
+	s := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	inv := simd.BroadcastFloat32s(scaledBack)
+	invB := simd.BroadcastFloat32s(scaledBack / float32(v.b))
+	invAB := simd.BroadcastFloat32s(scaledBack / float32(v.a*v.b))
+	nb := simd.BroadcastFloat32s(-float32(v.b))
+	na := simd.BroadcastFloat32s(-float32(v.a))
+	cx := simd.BroadcastFloat32s(float32(v.a - wx))
+	cy := simd.BroadcastFloat32s(float32(v.a - wy))
+	all := simd.BroadcastInt32s(-1)
+	i := 0
+	for ; i+step <= h; i += step {
+		p0, p1 := raw[i:i+step], raw[h+i:h+i+step]
+		x0, x1, x2 := x[i:i+step], x[h+i:h+i+step], x[2*h+i:2*h+i+step]
+		y0, y1, y2 := y[i:i+step], y[h+i:h+i+step], y[2*h+i:2*h+i+step]
+		ok := p.good[i : i+step]
+		a0, b0 := simd.LoadFloat32s(p0), simd.LoadFloat32s(p1)
+		r0 := b0.MulAdd(invB, s).Sub(s)
+		top0 := a0.MulAdd(invAB, s).Sub(s)
+		end0 := b0.MulAdd(invAB, s).Sub(s)
+		q0 := a0.MulAdd(invB, s).Sub(s)
+		mid0 := r0.MulAdd(nb, b0.Mul(inv))
+
+		first0 := q0.MulAdd(na, a0.Mul(inv))
+		low0 := top0.MulAdd(nb, q0.Sub(mid0))
+		last0 := end0.MulAdd(na, r0.Sub(top0))
+		first0.Store(x0)
+		mid0.Store(x1)
+		last0.Store(x2)
+		low0.Store(y0)
+		top0.Store(y1)
+		end0.Store(y2)
+		keep0 := first0.Abs().Less(cx).And(mid0.Abs().Less(cx)).And(last0.Abs().Less(cx))
+		valid0 := keep0.And(low0.Abs().Less(cy)).ToInt32s()
+		valid0.Store(ok)
+		all = all.And(valid0)
+	}
+	var lane [16]int32
+	all.Store(lane[:])
+	bad := false
+	for j := range w {
+		bad = bad || lane[j] == 0
+	}
+	for ; i < h; i++ {
+		p.good[i] = 1
+		if !p.tail(x, y, raw, wx, wy, i, false) {
+			p.good[i] = 0
+			bad = true
+		}
+	}
+	return bad
+}
+
+func splitCoupleSquareUnit(p *couplePlan, x, y, raw []float32, wx, wy int) bool {
+	h, v := p.h, p.v
+	w := simd.Float32s{}.Len()
+	step := 2 * w
+	s := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	inv := simd.BroadcastFloat32s(scaledBack)
+	invB := simd.BroadcastFloat32s(scaledBack / float32(v.b))
+	invAB := simd.BroadcastFloat32s(scaledBack / float32(v.a*v.b))
+	nb := simd.BroadcastFloat32s(-float32(v.b))
+	na := simd.BroadcastFloat32s(-float32(v.a))
+	cx := simd.BroadcastFloat32s(float32((v.a - wx) * (v.a - wx)))
+	cy := simd.BroadcastFloat32s(float32(v.a - wy))
+	all := simd.BroadcastInt32s(-1)
+	i := 0
+	for ; i+step <= h; i += step {
+		p0, p1 := raw[i:i+step], raw[h+i:h+i+step]
+		x0, x1, x2 := x[i:i+step], x[h+i:h+i+step], x[2*h+i:2*h+i+step]
+		y0, y1, y2 := y[i:i+step], y[h+i:h+i+step], y[2*h+i:2*h+i+step]
+		ok := p.good[i : i+step]
+		a0, b0 := simd.LoadFloat32s(p0), simd.LoadFloat32s(p1)
+		r0 := b0.MulAdd(invB, s).Sub(s)
+		top0 := a0.MulAdd(invAB, s).Sub(s)
+		end0 := b0.MulAdd(invAB, s).Sub(s)
+		q0 := a0.MulAdd(invB, s).Sub(s)
+		mid0 := r0.MulAdd(nb, b0.Mul(inv))
+		a1, b1 := simd.LoadFloat32s(p0[1*w:]), simd.LoadFloat32s(p1[1*w:])
+		r1 := b1.MulAdd(invB, s).Sub(s)
+		top1 := a1.MulAdd(invAB, s).Sub(s)
+		end1 := b1.MulAdd(invAB, s).Sub(s)
+		q1 := a1.MulAdd(invB, s).Sub(s)
+		mid1 := r1.MulAdd(nb, b1.Mul(inv))
+
+		first0 := q0.MulAdd(na, a0.Mul(inv))
+		low0 := top0.MulAdd(nb, q0.Sub(mid0))
+		last0 := end0.MulAdd(na, r0.Sub(top0))
+		first0.Store(x0)
+		mid0.Store(x1)
+		last0.Store(x2)
+		low0.Store(y0)
+		top0.Store(y1)
+		end0.Store(y2)
+		sum0 := first0.Mul(first0)
+		sum0 = mid0.MulAdd(mid0, sum0)
+		keep0 := last0.MulAdd(last0, sum0).Less(cx)
+		valid0 := keep0.And(low0.Abs().Less(cy)).ToInt32s()
+		valid0.Store(ok)
+		all = all.And(valid0)
+		first1 := q1.MulAdd(na, a1.Mul(inv))
+		low1 := top1.MulAdd(nb, q1.Sub(mid1))
+		last1 := end1.MulAdd(na, r1.Sub(top1))
+		first1.Store(x0[1*w:])
+		mid1.Store(x1[1*w:])
+		last1.Store(x2[1*w:])
+		low1.Store(y0[1*w:])
+		top1.Store(y1[1*w:])
+		end1.Store(y2[1*w:])
+		sum1 := first1.Mul(first1)
+		sum1 = mid1.MulAdd(mid1, sum1)
+		keep1 := last1.MulAdd(last1, sum1).Less(cx)
+		valid1 := keep1.And(low1.Abs().Less(cy)).ToInt32s()
+		valid1.Store(ok[1*w:])
+		all = all.And(valid1)
+	}
+	var lane [16]int32
+	all.Store(lane[:])
+	bad := false
+	for j := range w {
+		bad = bad || lane[j] == 0
+	}
+	for ; i < h; i++ {
+		p.good[i] = 1
+		if !p.tail(x, y, raw, wx, wy, i, true) {
+			p.good[i] = 0
+			bad = true
+		}
+	}
+	return bad
+}
+
+// All candidate digits are now certified individually or replaced.
+// The final Horner step may overshoot the finite check. A rounded
+// value outside +/-2^24 cannot equal a finite observation below it.
+func coupleMismatch(y, check []float32, m int) bool {
+	w, h, span := simd.Float32s{}.Len(), len(y), len(check)
+	factor := simd.BroadcastFloat32s(float32(m))
+	inv := simd.BroadcastFloat32s(scaledBack)
+	all := simd.BroadcastInt32s(-1)
+	j := 0
+	common := h % span
+	if common == 0 {
+		common = span
+	}
+	for ; j+w <= span; j += w {
+		if j < common && j+w > common {
+			break
+		}
+		a := simd.LoadFloat32s(y[j:])
+		for i := j + span; i < h; i += span {
+			a = a.MulAdd(factor, simd.LoadFloat32s(y[i:]))
+		}
+		all = all.And(a.Equal(simd.LoadFloat32s(check[j:]).Mul(inv)).ToInt32s())
+	}
+	var lane [16]int32
+	all.Store(lane[:])
+	for i := range w {
+		if lane[i] == 0 {
+			return true
+		}
+	}
+	for ; j < span; j++ {
+		var p int64
+		for i := j; i < h; i += span {
+			p = p*int64(m) + int64(y[i])
+		}
+		if !scaledFinite(check[j]) || p != int64(check[j]*scaledBack) {
+			return true
+		}
+	}
+	return false
+}
+
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.
 func threeDirect(lo, mid, hi []float32) bool {

@@ -54,7 +54,8 @@ func main() {
 		Bands    []bandLoop
 		Switches []bool
 		Adjacent []bandLoop
-	}{unroll, slots, pairs, []checkLoop{{"splitCheckRow", unroll, pairs}, {"splitStripe", 4, pairs[:2]}, {"splitPeak", unroll, pairs}, {"splitGuard", 8, pairs[:4]}}, []checkLoop{{"splitOdd", unroll, pairs}, {"splitMargin", 8, pairs[:4]}, {"splitEnvelope", unroll, pairs}}, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo", "checkedLong"}, []string{"splitWide2", "splitWide3", "splitWide3To"}, []bandLoop{{"splitBands1", 1, slots[:1]}, {"splitBands4", 4, slots[:4]}}, []bool{false, true}, []bandLoop{{"splitAdjacent1", 1, slots[:1]}, {"splitAdjacent2", 2, slots[:2]}}}
+		Couple   []bandLoop
+	}{unroll, slots, pairs, []checkLoop{{"splitCheckRow", unroll, pairs}, {"splitStripe", 4, pairs[:2]}, {"splitPeak", unroll, pairs}, {"splitGuard", 8, pairs[:4]}}, []checkLoop{{"splitOdd", unroll, pairs}, {"splitMargin", 8, pairs[:4]}, {"splitEnvelope", unroll, pairs}}, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo", "checkedLong"}, []string{"splitWide2", "splitWide3", "splitWide3To"}, []bandLoop{{"splitBands1", 1, slots[:1]}, {"splitBands4", 4, slots[:4]}}, []bool{false, true}, []bandLoop{{"splitAdjacent1", 1, slots[:1]}, {"splitAdjacent2", 2, slots[:2]}}, []bandLoop{{"Max", 2, slots[:2]}, {"One", 1, slots[:1]}, {"Square", 2, slots[:2]}}}
 	var src bytes.Buffer
 	if err := template.Must(template.New("vectors").Parse(source)).Execute(&src, data); err != nil {
 		panic(err)
@@ -1279,6 +1280,96 @@ func twistPairs{{if $checked}}Checked(lo,hi,src []float32,add bool)bool{{else}}A
     {{if $checked}}return false{{end}}
 }
 {{end}}
+
+{{range $unit:=.Switches}}{{range $cfg:= $.Couple}}
+func splitCouple{{$cfg.Name}}{{if $unit}}Unit{{end}}(p *couplePlan,x,y,raw []float32,wx,wy int)bool{
+    h,v:=p.h,p.v
+    w:=simd.Float32s{}.Len()
+    step:={{$cfg.Unroll}}*w
+    s:=simd.BroadcastFloat32s(1.5*(1<<23))
+    inv:=simd.BroadcastFloat32s(scaledBack)
+    invB:=simd.BroadcastFloat32s(scaledBack/float32(v.b))
+    invAB:=simd.BroadcastFloat32s(scaledBack/float32(v.a*v.b))
+    nb:=simd.BroadcastFloat32s(-float32(v.b))
+    na:=simd.BroadcastFloat32s(-float32(v.a))
+    {{if not $unit}}invA:=simd.BroadcastFloat32s(scaledBack/float32(v.a))
+    nbD:=simd.BroadcastFloat32s(-scaledUnit*float32(v.b))
+    nt:=simd.BroadcastFloat32s(-float32(v.t))
+    {{end}}{{if eq $cfg.Name "Square"}}cx:=simd.BroadcastFloat32s(float32((v.a-wx)*(v.a-wx)))
+    {{else}}cx:=simd.BroadcastFloat32s(float32(v.a-wx))
+    {{end}}cy:=simd.BroadcastFloat32s(float32(v.a-wy))
+    all:=simd.BroadcastInt32s(-1)
+    i:=0
+    for ;i+step<=h;i+=step{
+        p0,p1:=raw[i:i+step],raw[h+i:h+i+step]
+        x0,x1,x2:=x[i:i+step],x[h+i:h+i+step],x[2*h+i:2*h+i+step]
+        y0,y1,y2:=y[i:i+step],y[h+i:h+i+step],y[2*h+i:2*h+i+step]
+        ok:=p.good[i:i+step]
+{{range $j,$at:=$cfg.Slots}}        a{{$j}},b{{$j}}:=simd.LoadFloat32s(p0{{$at}}),simd.LoadFloat32s(p1{{$at}})
+        r{{$j}}:=b{{$j}}.MulAdd(invB,s).Sub(s)
+        top{{$j}}:=a{{$j}}.MulAdd(invAB,s).Sub(s)
+        end{{$j}}:=b{{$j}}.MulAdd(invAB,s).Sub(s)
+        {{if $unit}}q{{$j}}:=a{{$j}}.MulAdd(invB,s).Sub(s)
+        {{end}}mid{{$j}}:=r{{$j}}.MulAdd(nb,b{{$j}}.Mul(inv))
+        {{if not $unit}}u{{$j}}:=mid{{$j}}.MulAdd(nbD,a{{$j}})
+        q{{$j}}:=u{{$j}}.MulAdd(invA,s).Sub(s)
+        {{end}}{{end}}
+{{range $j,$at:=$cfg.Slots}}        first{{$j}}:=q{{$j}}.MulAdd(na,{{if $unit}}a{{$j}}{{else}}u{{$j}}{{end}}.Mul(inv))
+        low{{$j}}:=top{{$j}}.MulAdd(nb,q{{$j}}{{if $unit}}.Sub(mid{{$j}}){{end}})
+        last{{$j}}:=end{{$j}}.MulAdd(na,{{if $unit}}r{{$j}}.Sub(top{{$j}}){{else}}top{{$j}}.MulAdd(nt,r{{$j}}){{end}})
+        first{{$j}}.Store(x0{{$at}})
+        mid{{$j}}.Store(x1{{$at}})
+        last{{$j}}.Store(x2{{$at}})
+        low{{$j}}.Store(y0{{$at}})
+        top{{$j}}.Store(y1{{$at}})
+        end{{$j}}.Store(y2{{$at}})
+        {{if eq $cfg.Name "Square"}}sum{{$j}}:=first{{$j}}.Mul(first{{$j}})
+        sum{{$j}}=mid{{$j}}.MulAdd(mid{{$j}},sum{{$j}})
+        keep{{$j}}:=last{{$j}}.MulAdd(last{{$j}},sum{{$j}}).Less(cx)
+        {{else}}keep{{$j}}:=first{{$j}}.Abs().Less(cx).And(mid{{$j}}.Abs().Less(cx)).And(last{{$j}}.Abs().Less(cx))
+        {{end}}valid{{$j}}:=keep{{$j}}.And(low{{$j}}.Abs().Less(cy)).ToInt32s()
+        valid{{$j}}.Store(ok{{$at}})
+        all=all.And(valid{{$j}})
+{{end}}    }
+    var lane [16]int32
+    all.Store(lane[:])
+    bad:=false
+    for j:=range w{bad=bad||lane[j]==0}
+    for ;i<h;i++{
+        p.good[i]=1
+        if !p.tail(x,y,raw,wx,wy,i,{{if eq $cfg.Name "Square"}}true{{else}}false{{end}}){p.good[i]=0;bad=true}
+    }
+    return bad
+}
+{{end}}{{end}}
+
+// All candidate digits are now certified individually or replaced.
+// The final Horner step may overshoot the finite check. A rounded
+// value outside +/-2^24 cannot equal a finite observation below it.
+func coupleMismatch(y,check []float32,m int)bool{
+    w,h,span:=simd.Float32s{}.Len(),len(y),len(check)
+    factor:=simd.BroadcastFloat32s(float32(m))
+    inv:=simd.BroadcastFloat32s(scaledBack)
+    all:=simd.BroadcastInt32s(-1)
+    j:=0
+    common:=h%span
+    if common==0{common=span}
+    for ;j+w<=span;j+=w{
+        if j<common&&j+w>common{break}
+        a:=simd.LoadFloat32s(y[j:])
+        for i:=j+span;i<h;i+=span{a=a.MulAdd(factor,simd.LoadFloat32s(y[i:]))}
+        all=all.And(a.Equal(simd.LoadFloat32s(check[j:]).Mul(inv)).ToInt32s())
+    }
+    var lane [16]int32
+    all.Store(lane[:])
+    for i:=range w{if lane[i]==0{return true}}
+    for ;j<span;j++{
+        var p int64
+        for i:=j;i<h;i+=span{p=p*int64(m)+int64(y[i])}
+        if !scaledFinite(check[j])||p!=int64(check[j]*scaledBack){return true}
+    }
+    return false
+}
 
 {{range $name:=.Triples}}
 // The last output initially holds the packed product. No mixed
