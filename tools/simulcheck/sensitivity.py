@@ -37,7 +37,7 @@ def comparisons(path):
         label = table.stem[len("product_"):]
         if label in {"times", "clocks", "paired", "windows"}:
             continue
-        if path.name in ("parity", "energy", "carry", "stripe", "peak", "geometry", "margin", "lanes", "quartet", "envelope", "bands", "middle", "slab", "scaled", "nines", "adjacent") and label == "primary":
+        if path.name in ("parity", "energy", "carry", "stripe", "peak", "geometry", "margin", "lanes", "quartet", "envelope", "bands", "middle", "slab", "scaled", "nines", "adjacent", "fifth") and label == "primary":
             # The fastest baseline can change between orders. Bound the
             # fixed comparisons separately in their dedicated rows.
             continue
@@ -92,9 +92,10 @@ def main():
     mode.add_argument("--scaled", action="store_true", help="turn inexact integer accumulation into detectable overflow")
     mode.add_argument("--nines", action="store_true", help="compare eight and nine triples per check at fixed depth")
     mode.add_argument("--adjacent", action="store_true", help="pack a pair of rows and overlapping right columns")
+    mode.add_argument("--fifth", action="store_true", help="recover ten outputs from four products and five-trit bytes")
     args = parser.parse_args()
-    if args.word or args.parity or args.energy or args.carry or args.chain or args.stripe or args.peak or args.geometry or args.margin or args.lanes or args.quartet or args.envelope or args.bands or args.middle or args.slab or args.scaled or args.nines or args.adjacent:
-        chosen = next(k for k in ("word", "parity", "energy", "carry", "chain", "stripe", "peak", "geometry", "margin", "lanes", "quartet", "envelope", "bands", "middle", "slab", "scaled", "nines", "adjacent") if getattr(args, k))
+    if args.word or args.parity or args.energy or args.carry or args.chain or args.stripe or args.peak or args.geometry or args.margin or args.lanes or args.quartet or args.envelope or args.bands or args.middle or args.slab or args.scaled or args.nines or args.adjacent or args.fifth:
+        chosen = next(k for k in ("word", "parity", "energy", "carry", "chain", "stripe", "peak", "geometry", "margin", "lanes", "quartet", "envelope", "bands", "middle", "slab", "scaled", "nines", "adjacent", "fifth") if getattr(args, k))
         path = BASE / chosen
         pairs.emit(list(comparisons(path)), path / "sensitivity.csv", args.check)
         return

@@ -60,6 +60,7 @@ if __name__ == "__main__":
     mode.add_argument("--scaled", action="store_true")
     mode.add_argument("--nines", action="store_true")
     mode.add_argument("--adjacent", action="store_true")
+    mode.add_argument("--fifth", action="store_true")
     selection = parser.parse_args()
     group, series, n = ("confirm", 57500, 9) if selection.confirm else ("scatter", 57400, 18)
     if selection.word:
@@ -98,5 +99,7 @@ if __name__ == "__main__":
         group, series, n = "nines", 59200, 12
     if selection.adjacent:
         group, series, n = "adjacent", 59300, 12
+    if selection.fifth:
+        group, series, n = "fifth", 59400, 12
     for s in (series + 1, series + 2):
         audit(Path(__file__).resolve().parents[2] / "results/simulcheck" / group / "raw", s, n)
