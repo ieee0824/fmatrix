@@ -107,7 +107,7 @@ func TestCheckRowSplit(t *testing.T) {
 						}
 						src[j] = float32(z)
 					}
-					splitCheckRow(lo, mid, hi, src, observed, b, m, scale)
+					splitCheckRow(lo, mid, hi, src, observed, b, scale, m*scale)
 					for j, z := range src {
 						x, y, h := int(lo[j]), int(mid[j]), int(hi[j])
 						if oddAbs(x) > b/2+4 || oddAbs(y) > b/2+4 || x+b*(y+b*h) != int(z) {

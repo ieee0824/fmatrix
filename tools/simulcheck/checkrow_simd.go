@@ -54,7 +54,7 @@ func (p *checkRows) run(r *rowData, w *rowWork, j int) (st checkStats) {
 		for i := start; i < end; i++ {
 			off := i * n
 			splitCheckRow(w.dst[off:][:n], w.dst[size+off:][:n], w.dst[2*size+off:][:n],
-				p.product[off:][:n], p.verify, p.base[i], p.mod, scale)
+				p.product[off:][:n], p.verify, p.base[i], scale, p.mod*scale)
 			scale *= p.mod * p.mod
 		}
 		got := p.product[(h+group)*n:][:n]

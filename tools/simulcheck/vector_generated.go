@@ -837,7 +837,7 @@ func splitWide3To(lo, mid, hi, src []float32, base float32) {
 
 // Sum a second linear form of the provisional digits while storing them.
 // Each coefficient and every partial result are integers in [-2^24,2^24].
-func splitCheckRow(lo, mid, hi, src, verify []float32, radix, modulus, scale int) {
+func splitCheckRow(lo, mid, hi, src, verify []float32, radix, lowWeight, midWeight int) {
 	w := simd.Float32s{}.Len()
 	end := len(src) - len(src)%(16*w)
 	lo, mid, hi, verify = lo[:len(src)], mid[:len(src)], hi[:len(src)], verify[:len(src)]
@@ -845,7 +845,7 @@ func splitCheckRow(lo, mid, hi, src, verify []float32, radix, modulus, scale int
 	d, neg := simd.BroadcastFloat32s(bias), simd.BroadcastFloat32s(-float32(radix))
 	u := simd.BroadcastFloat32s(1.0 / float32(radix))
 	v := simd.BroadcastFloat32s(1.0 / float32(radix*radix))
-	low, high := simd.BroadcastFloat32s(float32(scale)), simd.BroadcastFloat32s(float32(modulus*scale))
+	low, high := simd.BroadcastFloat32s(float32(lowWeight)), simd.BroadcastFloat32s(float32(midWeight))
 	i := 0
 	for ; i < end; i += 16 * w {
 		l, m := lo[i:i+16*w:i+16*w], mid[i:i+16*w:i+16*w]
@@ -970,7 +970,7 @@ func splitCheckRow(lo, mid, hi, src, verify []float32, radix, modulus, scale int
 		p := (z - x) / radix
 		y := centeredOdd(p, radix)
 		lo[i], mid[i], hi[i] = float32(x), float32(y), float32((p-y)/radix)
-		verify[i] += float32(scale * (x + modulus*y))
+		verify[i] += float32(lowWeight*x + midWeight*y)
 	}
 }
 
