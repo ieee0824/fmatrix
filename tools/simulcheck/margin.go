@@ -139,6 +139,14 @@ func marginOrder(weight []int, balanced bool) [][3]int {
 }
 
 func (r *rowData) margin(mask *overlapMasks, balanced bool) *marginPlan {
+	p := r.marginGroups(mask, balanced)
+	if len(p.groups) > 0 {
+		p.product = make([]float32, len(p.groups)*r.n)
+	}
+	return p
+}
+
+func (r *rowData) marginGroups(mask *overlapMasks, balanced bool) *marginPlan {
 	if r.m < 1 || r.n < 1 || r.k < 1 || r.k > 2047 {
 		panic("margin shape")
 	}
@@ -146,7 +154,7 @@ func (r *rowData) margin(mask *overlapMasks, balanced bool) *marginPlan {
 		return &marginPlan{}
 	}
 	h, k := r.m/3, r.k
-	p := &marginPlan{groups: make([]marginTriple, h), masks: mask, left: make([]float32, h*k), product: make([]float32, h*r.n)}
+	p := &marginPlan{groups: make([]marginTriple, h), masks: mask, left: make([]float32, h*k)}
 	for i, rows := range marginOrder(mask.weight, balanced) {
 		weights := [3]int{mask.weight[rows[0]], mask.weight[rows[1]], mask.weight[rows[2]]}
 		radix, lim, s := safeMargin(weights)
