@@ -67,6 +67,7 @@ def main():
     mode.add_argument("--chain", action="store_true", help="check linked verification and carry recovery")
     mode.add_argument("--geometry", action="store_true", help="verify mixed triples, a posteriori bounds and exact score checks")
     mode.add_argument("--quartet", action="store_true", help="check four rows with 5-bit or mixed-width carries")
+    mode.add_argument("--middle", action="store_true", help="check right triples using only middle digits")
     opt = parser.parse_args()
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
@@ -78,7 +79,12 @@ def main():
     stem = "arm-levels" if opt.levels else "arm-wide" if opt.wide else "arm"
     shared = [HERE / "vfp_arm.s", ROOT / "tools/armprobe/guest/boot_arm.s"]
     tags = "armprobe"
-    if opt.quartet:
+    if opt.middle:
+        stem, tags = "arm-middle", "armprobe,middleprobe"
+        files = [HERE / "middle_fixtures.go", HERE / "middle_guest_arm.go",
+                 HERE.parent / "digitcore.go", HERE.parent / "middle_core.go", HERE.parent / "middle.go"]
+        command = ["go", "run", "middle_fixtures.go", "middle_core.go"]
+    elif opt.quartet:
         stem, tags = "arm-quartet", "armprobe,quartetprobe"
         files = [HERE / "quartet_fixtures.go", HERE / "quartet_guest_arm.go",
                  HERE.parent / "digitcore.go", HERE.parent / "quartet_core.go",
