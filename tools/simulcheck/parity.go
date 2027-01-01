@@ -111,12 +111,6 @@ func (r *rowData) parityPlan(fit bool) *parityPlan {
 	return p
 }
 
-func oddAbs(x int) int {
-	if x < 0 {
-		return -x
-	}
-	return x
-}
 func oddSign(x int) int {
 	if x < 0 {
 		return -1

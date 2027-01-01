@@ -228,6 +228,101 @@ func {{$name}}(lo,{{if ne $name "splitWide2"}}mid,{{end}}hi{{if eq $name "splitW
 {{end}}	}
 }
 {{end}}
+// Sum a second linear form of the provisional digits while storing them.
+// Each coefficient and every partial result are integers in [-2^24,2^24].
+func splitCheckRow(lo,mid,hi,src,verify []float32,radix,modulus,scale int) {
+    w:=simd.Float32s{}.Len()
+    end:=len(src)-len(src)%({{.Unroll}}*w)
+    lo,mid,hi,verify=lo[:len(src)],mid[:len(src)],hi[:len(src)],verify[:len(src)]
+    const bias=float32(1.5*(1<<23))
+    d,neg:=simd.BroadcastFloat32s(bias),simd.BroadcastFloat32s(-float32(radix))
+    u:=simd.BroadcastFloat32s(1.0/float32(radix))
+    v:=simd.BroadcastFloat32s(1.0/float32(radix*radix))
+    low,high:=simd.BroadcastFloat32s(float32(scale)),simd.BroadcastFloat32s(float32(modulus*scale))
+    i:=0
+    for ;i<end;i+={{.Unroll}}*w {
+        l,m:=lo[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w],mid[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w]
+        h,in:=hi[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w],src[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w]
+        t:=verify[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w]
+{{range .Pairs}}
+        x,y {{.Bind}} simd.LoadFloat32s(in{{.Left}}),simd.LoadFloat32s(in{{.Right}})
+        p,q {{.Bind}} x.MulAdd(u,d).Sub(d),y.MulAdd(u,d).Sub(d)
+        r,s {{.Bind}} x.MulAdd(v,d).Sub(d),y.MulAdd(v,d).Sub(d)
+        xx,yy {{.Bind}} p.MulAdd(neg,x),q.MulAdd(neg,y)
+        rr,ss {{.Bind}} r.MulAdd(neg,p),s.MulAdd(neg,q)
+        xx.Store(l{{.Left}})
+        yy.Store(l{{.Right}})
+        rr.Store(m{{.Left}})
+        ss.Store(m{{.Right}})
+        r.Store(h{{.Left}})
+        s.Store(h{{.Right}})
+        rr.MulAdd(high,xx.MulAdd(low,simd.LoadFloat32s(t{{.Left}}))).Store(t{{.Left}})
+        ss.MulAdd(high,yy.MulAdd(low,simd.LoadFloat32s(t{{.Right}}))).Store(t{{.Right}})
+{{end}}    }
+    for ;i<len(src);i++ {
+        z:=int(src[i])
+        x:=centeredOdd(z,radix)
+        p:=(z-x)/radix
+        y:=centeredOdd(p,radix)
+        lo[i],mid[i],hi[i]=float32(x),float32(y),float32((p-y)/radix)
+        verify[i]+=float32(scale*(x+modulus*y))
+    }
+}
+
+// Accumulate squared lower and middle residues while writing all outputs.
+// Each lane gets at most 512 pairs with absolute value <=128. Wider rows
+// are split by the caller. Never add the lane totals in binary32.
+func splitEnergy(lo,mid,hi []float32,radix int) (int64,bool) {
+    w:=simd.Float32s{}.Len()
+    if len(hi)>512*w || radix<65 || radix>255 || radix%2==0 {panic("energy interval")}
+    end:=len(hi)-len(hi)%({{.Unroll}}*w)
+    lo,mid=lo[:len(hi)],mid[:len(hi)]
+    const bias=float32(1.5*(1<<23))
+    d,neg:=simd.BroadcastFloat32s(bias),simd.BroadcastFloat32s(-float32(radix))
+    u:=simd.BroadcastFloat32s(1.0/float32(radix))
+    v:=simd.BroadcastFloat32s(1.0/float32(radix*radix))
+    var f,g,a,b,lf,lg simd.Float32s
+    i:=0
+    for ;i<end;i+={{.Unroll}}*w {
+        l,m:=lo[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w],mid[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w]
+        h:=hi[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w]
+{{range .Pairs}}
+        x,y {{.Bind}} simd.LoadFloat32s(h{{.Left}}),simd.LoadFloat32s(h{{.Right}})
+        p,q {{.Bind}} x.MulAdd(u,d).Sub(d),y.MulAdd(u,d).Sub(d)
+        r,s {{.Bind}} x.MulAdd(v,d).Sub(d),y.MulAdd(v,d).Sub(d)
+        xx,yy {{.Bind}} p.MulAdd(neg,x),q.MulAdd(neg,y)
+        rr,ss {{.Bind}} r.MulAdd(neg,p),s.MulAdd(neg,q)
+        xx.Store(l{{.Left}})
+        yy.Store(l{{.Right}})
+        rr.Store(m{{.Left}})
+        ss.Store(m{{.Right}})
+        r.Store(h{{.Left}})
+        s.Store(h{{.Right}})
+        f,g=xx.MulAdd(xx,f),yy.MulAdd(yy,g)
+        a,b=rr.MulAdd(rr,a),ss.MulAdd(ss,b)
+        lf,lg=lf.Max(xx.Abs()).Max(rr.Abs()),lg.Max(yy.Abs()).Max(ss.Abs())
+{{end}}    }
+    var sums,peak [16]float32
+    f.Add(g).Add(a.Add(b)).Store(sums[:])
+    lf.Max(lg).Store(peak[:])
+    var total int64
+    notCentered:=false
+    for j:=range w {
+        notCentered=notCentered || int(peak[j])>radix/2
+        total+=int64(sums[j])
+    }
+    for ;i<len(hi);i++ {
+        z:=int(hi[i])
+        x:=centeredOdd(z,radix)
+        p:=(z-x)/radix
+        y:=centeredOdd(p,radix)
+        lo[i],mid[i],hi[i]=float32(x),float32(y),float32((p-y)/radix)
+        total+=int64(x*x+y*y)
+    }
+    if notCentered {return centerRow(lo,mid,hi,radix),true}
+    return total,false
+}
+
 // Check the actual residuals, including non-fused multiply/add rounding.
 // A wrong trit sum differs by at least one radix, hence the support
 // threshold forces a rescan before such a value can escape.
