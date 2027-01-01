@@ -1,0 +1,13 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+joined-1024,joined,1440,1024,1440,joined,powers,0.80750605,powers,0.79297473,slower,1,1,slower
+joined-1024-a,joined,1440,1024,1440,joined,powers,0.79661274,powers,0.78966000,slower,1,1,slower
+joined-1024-b,joined,1440,1024,1440,joined,powers,0.80358999,powers,0.80800576,slower,1,1,slower
+joined-512,joined,1440,512,1440,joined,powers,0.83397478,powers,0.83196266,slower,1,1,slower
+joined-512-a,joined,1440,512,1440,joined,powers,0.86090437,powers,0.82174170,slower,1,1,slower
+joined-512-b,joined,1440,512,1440,joined,powers,0.83960131,powers,0.84061895,slower,1,1,slower
+joined-640,joined,1440,640,1440,joined,powers,0.85621788,powers,0.85705431,slower,1,1,slower
+joined-640-a,joined,1440,640,1440,joined,powers,0.85757459,powers,0.85831021,slower,1,1,slower
+joined-640-b,joined,1440,640,1440,joined,powers,0.85854123,powers,0.82789465,slower,1,1,slower
+joined-768,joined,1440,768,1440,joined,powers,0.84932276,powers,0.84485598,slower,1,1,slower
+joined-768-a,joined,1440,768,1440,joined,powers,0.85125823,powers,0.83747089,slower,1,1,slower
+joined-768-b,joined,1440,768,1440,joined,powers,0.83161026,powers,0.85522670,held,1,1,held
