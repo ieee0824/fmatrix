@@ -10,6 +10,8 @@ type peakLimit struct {
 
 type peakPlan struct {
 	*carryRows
+	masks                     *overlapMasks
+	wideCheck                 bool
 	limits                    []peakLimit
 	checkMass                 []int
 	bad                       []bool
@@ -18,6 +20,7 @@ type peakPlan struct {
 
 type peakStats struct {
 	carryStats
+	supportStats
 	rescans, raw, digits, aux, bypass, direct int
 }
 
@@ -43,6 +46,18 @@ func peakChoice(k int, room bool) (b, m, g int) {
 }
 
 func (r *rowData) peakPlan(room bool) *peakPlan {
+	return r.packedPeak(room, nil, false)
+}
+
+func (r *rowData) packedPeak(room bool, masks *overlapMasks, wideCheck bool) *peakPlan {
+	p := r.makePeakPlan(room, masks, wideCheck)
+	if wideCheck && p.carryRows == nil {
+		return r.makePeakPlan(room, masks, false)
+	}
+	return p
+}
+
+func (r *rowData) makePeakPlan(room bool, masks *overlapMasks, wideCheck bool) *peakPlan {
 	if r.m < 1 || r.n < 1 || r.k < 1 || r.k > 2047 {
 		panic("peak shape")
 	}
@@ -51,7 +66,7 @@ func (r *rowData) peakPlan(room bool) *peakPlan {
 	q := (h + g - 1) / g
 	p := &peakPlan{carryRows: &carryRows{h: h, weight: make([]int, 3*h), left: make([]float32, (h+q)*k),
 		product: make([]float32, (h+q)*r.n), verify: make([]float32, r.n), packets: make([]carryPacket, 0, q)},
-		limits: make([]peakLimit, h), checkMass: make([]int, q), bad: make([]bool, r.n)}
+		masks: masks, wideCheck: wideCheck, limits: make([]peakLimit, h), checkMass: make([]int, q), bad: make([]bool, r.n)}
 	for i := range r.m {
 		for _, x := range r.a[i*k:][:k] {
 			p.weight[i] += int(x & 1)
@@ -87,7 +102,7 @@ func (r *rowData) peakPlan(room bool) *peakPlan {
 		for range size {
 			t *= m
 		}
-		u := (t - 1 + b - 1) / b
+		u := checkCoefficient(t, m, b, wideCheck)
 		pk := carryPacket{first, size, b, m, t, u}
 		scale := (t - 1) / (m - 1) * (u + 1)
 		if bound*scale > 1<<24 {
@@ -122,7 +137,7 @@ func (r *rowData) peakPlan(room bool) *peakPlan {
 
 // Never allow an unproved provisional digit to influence a decision
 // on its lane. A lane is just one output column in this packet.
-func (p *peakPlan) flag(i int, raw, lo, mid []float32, st *peakStats) {
+func (p *peakPlan) flag(i, right int, raw, lo, mid []float32, st *peakStats) {
 	v := p.limits[i]
 	st.rescans++
 	for j, x := range raw {
@@ -134,7 +149,14 @@ func (p *peakPlan) flag(i int, raw, lo, mid []float32, st *peakStats) {
 		if digit {
 			st.digits++
 		}
-		if mass || digit {
+		if (mass || digit) && !p.bad[j] {
+			if p.masks != nil {
+				pk := p.packets[0]
+				a, b := [3]int{i, i + p.h, i + 2*p.h}, [3]int{j, j, j}
+				if p.masks.certify(right, a, b, pk.b, pk.m, mass, digit, int(x), int(lo[j]), int(mid[j]), &st.supportStats) {
+					continue
+				}
+			}
 			p.bad[j] = true
 		}
 	}
