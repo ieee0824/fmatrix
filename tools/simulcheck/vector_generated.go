@@ -3297,6 +3297,148 @@ func splitPowersShift(dst, src []float32, h int) {
 	}
 }
 
+// The full loop needs no exceptional lanes. The short loop checks
+// only the three high digits. Integer repair consumes the same input.
+func splitOctets(dst, src []float32, h int, valid []int32) int {
+	w := simd.Float32s{}.Len()
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	i76 := simd.BroadcastFloat32s(1.0 / 76)
+	i663 := simd.BroadcastFloat32s(1.0 / 663)
+	n76 := simd.BroadcastFloat32s(-76)
+	n663 := simd.BroadcastFloat32s(-663)
+	n439 := simd.BroadcastFloat32s(-439584)
+	i439 := simd.BroadcastFloat32s(1.0 / 439584)
+	pos9 := simd.BroadcastFloat32s(9)
+	p5784 := simd.BroadcastFloat32s(5784)
+	i0 := simd.BroadcastFloat32s(1.0 / 50460)
+	i1 := simd.BroadcastFloat32s(1.0 / 50458)
+	i2 := simd.BroadcastFloat32s(1.0 / 50388)
+	n0 := simd.BroadcastFloat32s(-50460)
+	n1 := simd.BroadcastFloat32s(-50458)
+	n2 := simd.BroadcastFloat32s(-50388)
+	lim0 := simd.BroadcastFloat32s(50460 - 122*331 - 1)
+	lim1 := simd.BroadcastFloat32s(50458 - 107*331 - 1)
+	lim2 := simd.BroadcastFloat32s(50388 - 107*331 - 1)
+	neg16 := simd.BroadcastFloat32s(-16)
+	pos21 := simd.BroadcastFloat32s(21)
+	all := simd.BroadcastInt32s(-1)
+	i := 0
+	for ; i+w <= h; i += w {
+		a := simd.LoadFloat32s(src[i:])
+		b := simd.LoadFloat32s(src[h+i:])
+		c := simd.LoadFloat32s(src[2*h+i:])
+		y0 := a.MulAdd(i0, bias).Sub(bias)
+		y1 := b.MulAdd(i1, bias).Sub(bias)
+		y2 := c.MulAdd(i2, bias).Sub(bias)
+		e0 := y0.MulAdd(n0, a)
+		e1 := y1.MulAdd(n1, b)
+		e2 := y2.MulAdd(n2, c)
+		ok0 := e0.Abs().LessEqual(lim0).ToInt32s()
+		ok1 := e1.Abs().LessEqual(lim1).ToInt32s()
+		ok2 := e2.Abs().LessEqual(lim2).ToInt32s()
+		ok := ok0.And(ok1).And(ok2)
+		ok.Store(valid[i:])
+		all = all.And(ok)
+		A := y1.MulAdd(neg16, e0)
+		B := y0.MulAdd(pos21, e1)
+		C := y1.MulAdd(pos21, y0.MulAdd(pos9, e2))
+		k := C.MulAdd(i76, bias).Sub(bias)
+		s := k.MulAdd(n76, C)
+		f := s.MulAdd(p5784, B.MulAdd(n76, A))
+		m := f.MulAdd(i439, bias).Sub(bias)
+		p := m.MulAdd(n439, f)
+		x1 := p.MulAdd(i663, bias).Sub(bias)
+		u1 := m.MulAdd(n76, s)
+		u2 := k.Add(m)
+		u0 := x1.MulAdd(pos9, u1.MulAdd(n76, B))
+		u0.Store(dst[i:])
+		u1.Store(dst[h+i:])
+		u2.Store(dst[2*h+i:])
+		y0.Store(dst[3*h+i:])
+		y1.Store(dst[4*h+i:])
+		y2.Store(dst[5*h+i:])
+		x1.MulAdd(n663, p).Store(dst[6*h+i:])
+		x1.Store(dst[7*h+i:])
+	}
+	for ; i < h; i++ {
+		octetAt(dst, src, i, h)
+		valid[i] = 1
+	}
+	var lanes [16]int32
+	all.Store(lanes[:])
+	for j := range w {
+		if lanes[j] == 0 {
+			return octetRepair(dst, src, h, valid)
+		}
+	}
+	return 0
+}
+
+// The full loop needs no exceptional lanes. The short loop checks
+// only the three high digits. Integer repair consumes the same input.
+func splitOctetsFull(dst, src []float32, h int, valid []int32) int {
+	w := simd.Float32s{}.Len()
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	i76 := simd.BroadcastFloat32s(1.0 / 76)
+	i663 := simd.BroadcastFloat32s(1.0 / 663)
+	n76 := simd.BroadcastFloat32s(-76)
+	n663 := simd.BroadcastFloat32s(-663)
+	n439 := simd.BroadcastFloat32s(-439584)
+	i439 := simd.BroadcastFloat32s(1.0 / 439584)
+	pos9 := simd.BroadcastFloat32s(9)
+	p5784 := simd.BroadcastFloat32s(5784)
+	n5784 := simd.BroadcastFloat32s(-5784)
+	i5784 := simd.BroadcastFloat32s(1.0 / 5784)
+	i440 := simd.BroadcastFloat32s(1.0 / 440199)
+	n70 := simd.BroadcastFloat32s(-70)
+	pos663 := simd.BroadcastFloat32s(663)
+	i := 0
+	for ; i+w <= h; i += w {
+		a := simd.LoadFloat32s(src[i:])
+		b := simd.LoadFloat32s(src[h+i:])
+		c := simd.LoadFloat32s(src[2*h+i:])
+		g := a.MulAdd(i439, bias).Sub(bias)
+		j := b.MulAdd(i5784, bias).Sub(bias)
+		k := c.MulAdd(i76, bias).Sub(bias)
+		A := g.MulAdd(n439, a)
+		B := j.MulAdd(n5784, b)
+		C := k.MulAdd(n76, c)
+		// F=A-76*B+5784*C.
+		f := C.MulAdd(p5784, B.MulAdd(n76, A))
+		m := f.MulAdd(i439, bias).Sub(bias)
+		p := m.MulAdd(n439, f)
+		x1 := p.MulAdd(i663, bias).Sub(bias)
+		r2 := g.Sub(j).Add(k).Add(m)
+		r1 := r2.MulAdd(n76, c)
+		r0 := x1.MulAdd(pos9, r1.MulAdd(n76, b))
+		q := r0.MulAdd(pos9, r1.Mul(pos663))
+		t := q.MulAdd(i440, bias).Sub(bias)
+		y := t.MulAdd(n70, r0).MulAdd(i663, bias).Sub(bias)
+		residual := t.MulAdd(n663, y.MulAdd(pos9, r1))
+		change := residual.MulAdd(i663, bias).Sub(bias)
+		y1 := t.Add(change)
+		lo0 := y1.MulAdd(n70, r0)
+		lo2 := y1.MulAdd(pos9, r2)
+		y0 := lo0.MulAdd(i663, bias).Sub(bias)
+		y2 := lo2.MulAdd(i663, bias).Sub(bias)
+		u0 := y0.MulAdd(n663, lo0)
+		u1 := y1.MulAdd(n663, y0.MulAdd(pos9, r1))
+		u2 := y2.MulAdd(n663, lo2)
+		u0.Store(dst[i:])
+		u1.Store(dst[h+i:])
+		u2.Store(dst[2*h+i:])
+		y0.Store(dst[3*h+i:])
+		y1.Store(dst[4*h+i:])
+		y2.Store(dst[5*h+i:])
+		x1.MulAdd(n663, p).Store(dst[6*h+i:])
+		x1.Store(dst[7*h+i:])
+	}
+	for ; i < h; i++ {
+		octetAt(dst, src, i, h)
+	}
+	return 0
+}
+
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.
 func threeDirect(lo, mid, hi []float32) bool {
