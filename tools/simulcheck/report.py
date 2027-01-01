@@ -68,13 +68,20 @@ def main():
     mode.add_argument("--stripe", action="store_true")
     mode.add_argument("--peak", action="store_true")
     mode.add_argument("--geometry", action="store_true")
+    mode.add_argument("--margin", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
     jobs = [("six-96", "96"), ("six-128", "128")]
     group, anchor, seeds = "ternary", "radix", (55301, 55302)
     primary, controls = {"radix", "pan"}, {"bits", "dense", "blas32"}
-    if args.geometry:
+    if args.margin:
+        base = base / "margin"
+        names = ["dense", "two", "cols", "fit", "stripe", "aligned", "margin", "balance"]
+        jobs = [(f"margin-{k}{tag}", "1536") for tag in ("", "-a", "-b") for k in (288, 320, 352, 384, 400, 416)]
+        group, anchor, seeds = "margin", "margin", (58401, 58402)
+        primary, controls = {"margin"}, {"two", "cols", "fit", "stripe", "aligned"}
+    elif args.geometry:
         base = base / "geometry"
         names = ["dense", "two", "cols", "peak", "retry", "square", "diamond", "octet", "rebuild"]
         jobs = [(f"geometry-{n}{tag}", str(n)) for tag in ("", "-a", "-b") for n in (384, 768, 1536)]
@@ -269,7 +276,7 @@ def main():
     for j, r in enumerate(audit):
         key, side = jobs[j // len(names)]
         name = names[j % len(names)]
-        variable_k = args.depth or args.overlap or args.post or args.triple or args.sequence or args.range or args.long or args.scatter or args.parity or args.energy or args.carry or args.stripe or args.peak
+        variable_k = args.depth or args.overlap or args.post or args.triple or args.sequence or args.range or args.long or args.scatter or args.parity or args.energy or args.carry or args.stripe or args.peak or args.margin
         depth = key.split("-")[1] if variable_k else side
         height = {"packed512": "256", "panel512": "64"}.get(key, side) if args.calls else side
         if args.cross:
@@ -283,13 +290,22 @@ def main():
             depth = "224" if side == "384" else "1024"
         if args.chain or args.geometry:
             depth = "1024"
-        loop_ref = args.sequence or args.columns or args.range or args.long or args.strides or args.scatter or args.confirm or args.word or args.parity or args.energy or args.carry or args.chain or args.stripe or args.peak or args.geometry
+        loop_ref = args.sequence or args.columns or args.range or args.long or args.strides or args.scatter or args.confirm or args.word or args.parity or args.energy or args.carry or args.chain or args.stripe or args.peak or args.geometry or args.margin
         repeated = (args.calls and name == "loop") or (loop_ref and name == "dense")
         batch = "true" if repeated or ((args.strides or args.confirm) and name == "split") else "false"
         pairs.require(r == dict(case=key, group=group, m=height, k=depth, n=side,
                                 method=name, batch=batch, cap="0"), r)
         cases.setdefault(key, {})[name] = r
     comparisons = {"primary": (primary, controls)}
+    if args.margin:
+        for method in ("margin", "balance"):
+            for control in ("two", "cols", "fit", "stripe", "aligned", "dense"):
+                comparisons[method + "_" + control] = ({method}, {control})
+        comparisons["balance_margin"] = ({"balance"}, {"margin"})
+        comparisons["aligned_stripe"] = ({"aligned"}, {"stripe"})
+        comparisons["aligned_cols"] = ({"aligned"}, {"cols"})
+        comparisons["fit_cols"] = ({"fit"}, {"cols"})
+        comparisons["cols_dense"] = ({"cols"}, {"dense"})
     if args.geometry:
         for method in ("square", "diamond", "octet"):
             for control in ("two", "cols", "peak", "dense", "retry"):
@@ -416,7 +432,7 @@ def main():
     study = Simultaneous(base, "simul", seeds, anchor, set(names), comparisons, set())
     for name, rows in study.analyze(cases, "product", False):
         pairs.emit(rows, base / f"product_{name}.csv", args.check)
-    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long", "widths", "strides", "scatter", "confirm", "word", "parity", "energy", "carry", "chain", "stripe", "peak", "geometry"}:
+    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long", "widths", "strides", "scatter", "confirm", "word", "parity", "energy", "carry", "chain", "stripe", "peak", "geometry", "margin"}:
         pairs.emit(clocks(base, seeds), base / "product_clocks.csv", args.check)
 
 
