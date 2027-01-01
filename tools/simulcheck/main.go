@@ -268,18 +268,23 @@ func main() {
 	adjacent := flag.Bool("adjacent", false, "pack a pair of rows and overlapping right columns")
 	fifth := flag.Bool("fifth", false, "recover ten outputs from four products and five-trit bytes")
 	duet := flag.Bool("duet", false, "recover five outputs from two products of a shared column")
-	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter, -confirm, -word, -parity, -energy, -carry, -chain, -stripe, -peak, -geometry, -margin, -lanes, -quartet, -envelope, -bands, -middle, -slab, -scaled, -nines, -adjacent, -fifth or -duet")
+	powers := flag.Bool("powers", false, "compare five-column shifts with exact power-of-two remainders")
+	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter, -confirm, -word, -parity, -energy, -carry, -chain, -stripe, -peak, -geometry, -margin, -lanes, -quartet, -envelope, -bands, -middle, -slab, -scaled, -nines, -adjacent, -fifth, -duet or -powers")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm, *word, *parity, *energy, *carry, *chain, *stripe, *peak, *geometry, *margin, *lanes, *quartet, *envelope, *bands, *middle, *slab, *scaled, *nines, *adjacent, *fifth, *duet} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm, *word, *parity, *energy, *carry, *chain, *stripe, *peak, *geometry, *margin, *lanes, *quartet, *envelope, *bands, *middle, *slab, *scaled, *nines, *adjacent, *fifth, *duet, *powers} {
 		if selected {
 			modes++
 		}
 	}
-	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm || *word || *parity || *energy || *carry || *chain || *stripe || *peak || *geometry || *margin || *lanes || *quartet || *envelope || *bands || *middle || *slab || *scaled || *nines || *adjacent || *fifth || *duet) {
+	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm || *word || *parity || *energy || *carry || *chain || *stripe || *peak || *geometry || *margin || *lanes || *quartet || *envelope || *bands || *middle || *slab || *scaled || *nines || *adjacent || *fifth || *duet || *powers) {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *powers {
+		runSettled(cmd, *settle, powersJobs(), "powers")
+		return
+	}
 	if *duet {
 		runSettled(cmd, *settle, duetJobs(), "duet")
 		return
