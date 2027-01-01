@@ -65,6 +65,7 @@ def main():
     mode.add_argument("--word", action="store_true", help="check the signed table kernel and word repair counts")
     mode.add_argument("--cert", action="store_true", help="check triple preparation, squared sums and row repairs")
     mode.add_argument("--chain", action="store_true", help="check linked verification and carry recovery")
+    mode.add_argument("--geometry", action="store_true", help="verify mixed triples, a posteriori bounds and exact score checks")
     opt = parser.parse_args()
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
@@ -74,7 +75,12 @@ def main():
     stem = "arm-levels" if opt.levels else "arm-wide" if opt.wide else "arm"
     shared = [HERE / "vfp_arm.s", ROOT / "tools/armprobe/guest/boot_arm.s"]
     tags = "armprobe"
-    if opt.chain:
+    if opt.geometry:
+        stem, tags = "arm-geometry", "armprobe,geometryprobe"
+        files = [HERE / "geometry_fixtures.go", HERE / "geometry_guest_arm.go",
+                 HERE.parent / "digitcore.go", HERE.parent / "geometry_core.go"]
+        command = ["go", "run", "geometry_fixtures.go", "digitcore.go", "geometry_core.go"]
+    elif opt.chain:
         stem, tags = "arm-chain", "armprobe,chainprobe"
         files = [HERE / "chain_fixtures.go", HERE / "chain_guest_arm.go",
                  HERE.parent / "digitcore.go", HERE.parent / "chain.go"]
