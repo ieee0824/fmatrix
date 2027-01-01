@@ -1,0 +1,11 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+store-1024,storage,1024,1024,1024,panel,five,0.90983440,five,0.91853743,slower,1,1,slower
+store-128,storage,128,128,128,panel,five,0.99961367,five,0.99722778,held,1,1,held
+store-128-a,storage,128,128,128,panel,five,1.00214018,five,1.00122927,held,1,1,held
+store-128-b,storage,128,128,128,panel,five,1.00136862,five,1.00027667,held,1,1,held
+store-256,storage,256,256,256,panel,five,1.00081972,five,1.00247593,held,1,1,held
+store-256-a,storage,256,256,256,panel,five,1.00842492,five,1.00559733,held,1,1,held
+store-256-b,storage,256,256,256,panel,five,1.00195671,five,1.01044323,held,1,1,held
+store-512,storage,512,512,512,panel,five,0.92933139,five,0.92947585,slower,1,1,slower
+store-512-a,storage,512,512,512,panel,five,0.92258340,five,0.92228957,slower,1,1,slower
+store-512-b,storage,512,512,512,panel,five,0.92607093,five,0.92740449,slower,1,1,slower

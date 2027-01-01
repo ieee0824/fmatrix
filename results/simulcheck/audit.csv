@@ -1,0 +1,11 @@
+case,group,m,k,n,method,batch,cap
+six-96,ternary,96,96,96,dense,false,0
+six-96,ternary,96,96,96,pan,false,0
+six-96,ternary,96,96,96,radix,false,0
+six-96,ternary,96,96,96,bits,false,0
+six-96,ternary,96,96,96,blas32,false,0
+six-128,ternary,128,128,128,dense,false,0
+six-128,ternary,128,128,128,pan,false,0
+six-128,ternary,128,128,128,radix,false,0
+six-128,ternary,128,128,128,bits,false,0
+six-128,ternary,128,128,128,blas32,false,0

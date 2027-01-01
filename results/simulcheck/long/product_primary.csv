@@ -1,0 +1,14 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+positive-2895,long,256,2895,256,wide,dense,1.81027078,dense,1.75774557,held,1,1,held
+rich-2895,long,256,2895,256,wide,dense,1.81387777,dense,1.82149152,faster,1,1,faster
+rich-2895-a,long,256,2895,256,wide,dense,1.73693094,dense,1.73033250,held,1,1,held
+rich-2895-b,long,256,2895,256,wide,dense,1.73080462,dense,1.83234108,held,1,1,held
+uniform-2047,long,256,2047,256,wide,dense,1.69271442,dense,1.82217977,held,1,1,held
+uniform-2047-a,long,256,2047,256,wide,dense,1.77089866,dense,1.60895124,held,1,1,held
+uniform-2047-b,long,256,2047,256,wide,dense,1.72084136,dense,1.71465154,held,1,1,held
+uniform-2048,long,256,2048,256,wide,dense,1.74886235,dense,1.66050538,held,1,1,held
+uniform-2048-a,long,256,2048,256,wide,dense,1.74166640,dense,1.71352560,held,1,1,held
+uniform-2048-b,long,256,2048,256,wide,dense,1.74079425,dense,1.70101315,held,1,1,held
+uniform-2895,long,256,2895,256,wide,dense,1.72757006,dense,1.88033459,faster,1,1,faster
+uniform-2895-a,long,256,2895,256,wide,dense,1.80480583,dense,1.83459966,faster,1,1,faster
+uniform-2895-b,long,256,2895,256,wide,dense,1.83345064,dense,2.01745779,held,1,1,held

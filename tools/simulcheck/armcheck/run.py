@@ -1,0 +1,133 @@
+"""Check five-trit storage, packed products, signed tables and auxiliary rows on raspi0.
+
+All generated files stay in a fresh build directory. Only our ARM ELF and
+generated input go into QEMU. We compare every single-precision output bit.
+"""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import select
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+
+
+def receive(out, shift, expected):
+    args = [
+        "qemu-system-arm", "-M", "raspi0", "-accel", "tcg,thread=single",
+        "-icount", f"shift={shift},align=off,sleep=off",
+        "-display", "none", "-serial", "stdio", "-monitor", "none", "-nic", "none",
+        "-device", f"loader,file={out / 'guest.elf'},cpu-num=0",
+        "-device", f"loader,file={out / 'input.bin'},addr=0x06000000,force-raw=on",
+    ]
+    result = bytearray()
+    with (out / f"guest-{shift}.log").open("wb") as log, subprocess.Popen(
+            args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, bufsize=0, stderr=log) as proc:
+        try:
+            deadline = time.monotonic() + 60
+            while len(result) < len(expected):
+                delay = min(8, max(0, deadline - time.monotonic()))
+                if not select.select([proc.stdout], [], [], delay)[0]:
+                    raise TimeoutError(f"guest stopped at {len(result)} bytes")
+                chunk = proc.stdout.read(min(65536, len(expected)-len(result)))
+                if not chunk:
+                    raise EOFError(f"QEMU terminated at {len(result)} bytes")
+                result.extend(chunk)
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+            (out / f"answer-{shift}.bin").write_bytes(result)
+    if result != expected:
+        pos = next(i for i, (a, b) in enumerate(zip(result, expected)) if a != b) & ~3
+        raise ValueError((shift, pos, struct.unpack_from("<I", result, pos),
+                          struct.unpack_from("<I", expected, pos)))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true", help="compare the output list to the archive")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--wide", action="store_true", help="exercise the nonbinary bases and extreme digits")
+    mode.add_argument("--levels", action="store_true", help="check every certified three-digit base")
+    mode.add_argument("--word", action="store_true", help="check the signed table kernel and word repair counts")
+    mode.add_argument("--cert", action="store_true", help="check triple preparation, squared sums and row repairs")
+    mode.add_argument("--chain", action="store_true", help="check linked verification and carry recovery")
+    mode.add_argument("--geometry", action="store_true", help="verify mixed triples, a posteriori bounds and exact score checks")
+    opt = parser.parse_args()
+    build = ROOT / "build"
+    build.mkdir(exist_ok=True)
+    # The guest combines a subset of Go sources with ARM-only types.
+    # Keep its explicit "go build ." out of the host's "go test ./...".
+    out = Path(tempfile.mkdtemp(prefix="_simul-arm.", dir=build))
+    print(out, file=sys.stderr)
+    fixtures = "wide_fixtures.go" if opt.wide or opt.levels else "fixtures.go"
+    stem = "arm-levels" if opt.levels else "arm-wide" if opt.wide else "arm"
+    shared = [HERE / "vfp_arm.s", ROOT / "tools/armprobe/guest/boot_arm.s"]
+    tags = "armprobe"
+    if opt.geometry:
+        stem, tags = "arm-geometry", "armprobe,geometryprobe"
+        files = [HERE / "geometry_fixtures.go", HERE / "geometry_guest_arm.go",
+                 HERE.parent / "digitcore.go", HERE.parent / "geometry_core.go"]
+        command = ["go", "run", "geometry_fixtures.go", "digitcore.go", "geometry_core.go"]
+    elif opt.chain:
+        stem, tags = "arm-chain", "armprobe,chainprobe"
+        files = [HERE / "chain_fixtures.go", HERE / "chain_guest_arm.go",
+                 HERE.parent / "digitcore.go", HERE.parent / "chain.go"]
+        command = ["go", "run", "chain_fixtures.go"]
+    elif opt.cert:
+        stem, tags = "arm-cert", "armprobe,certprobe"
+        files = [HERE / "cert_fixtures.go", HERE / "cert_guest_arm.go",
+                 HERE.parent / "digitcore.go", HERE.parent / "checkrow.go", HERE.parent / "carry.go"]
+        command = ["go", "run", "cert_fixtures.go"]
+    elif opt.word:
+        stem, tags = "arm-word", "armprobe,wordprobe"
+        files = [HERE / "word_fixtures.go", HERE / "word_guest_arm.go"]
+        command = ["go", "run", "-tags=armprobe", "word_fixtures.go"]
+    else:
+        files = [HERE / fixtures, HERE / "guest_arm.go", HERE / "wide_guest_arm.go", HERE.parent / "storage.go"]
+        command = ["go", "run", fixtures, "storage.go"]
+    for p in shared + files:
+        shutil.copyfile(p, out / p.name)
+    env = dict(os.environ, GOEXPERIMENT="")
+    if opt.wide or opt.levels:
+        for name in ("wide.go", "levels.go"):
+            shutil.copyfile(HERE.parent / name, out / name)
+            command.append(name)
+    if opt.levels:
+        command.append("levels")
+    table = subprocess.check_output(command, cwd=out, env=env)
+    env.update(GOOS="linux", GOARCH="arm", GOARM="6", CGO_ENABLED="0")
+    subprocess.run(["go", "build", "-trimpath", "-buildvcs=false", "-tags=" + tags,
+                    "-ldflags=-E main.boot -T 0x101000", "-o", "guest.elf", "."],
+                   cwd=out, env=env, check=True)
+    expected = (out / "expected.bin").read_bytes()
+    for shift in (3, 7):
+        receive(out, shift, expected)
+    digests = "".join(f"{hashlib.sha256((out/name).read_bytes()).hexdigest()}  {name}\n"
+                      for name in ("input.bin", "expected.bin"))
+    (out / (stem + ".sha256")).write_text(digests)
+    print(digests, file=sys.stderr, end="")
+    archive = ROOT / "results/simulcheck"
+    if opt.check:
+        if table != (archive / (stem + ".csv")).read_bytes():
+            raise ValueError("case metadata differs from the archive")
+        if digests != (archive / (stem + ".sha256")).read_text():
+            raise ValueError("input or reference differs from the archive")
+    sys.stdout.buffer.write(table)
+
+
+if __name__ == "__main__":
+    main()

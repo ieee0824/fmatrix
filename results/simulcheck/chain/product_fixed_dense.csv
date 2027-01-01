@@ -1,0 +1,7 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+chain-1536,chain,1536,1024,1536,fixed,dense,1.38849380,dense,1.40919136,faster,1,1,faster
+chain-1536-a,chain,1536,1024,1536,fixed,dense,1.39159211,dense,1.47000698,faster,1,1,faster
+chain-1536-b,chain,1536,1024,1536,fixed,dense,1.41425715,dense,1.44327706,faster,1,1,faster
+chain-384,chain,384,1024,384,fixed,dense,1.40298601,dense,1.36958288,held,1,1,held
+chain-384-a,chain,384,1024,384,fixed,dense,1.36058877,dense,1.31937109,faster,1,1,faster
+chain-384-b,chain,384,1024,384,fixed,dense,1.38169484,dense,1.38231723,held,1,1,held

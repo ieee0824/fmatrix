@@ -1,0 +1,10 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+geometry-1536,geometry,1536,1024,1536,square,retry,1.64737426,retry,1.66527090,faster,1,1,faster
+geometry-1536-a,geometry,1536,1024,1536,square,retry,1.34156168,retry,1.35897611,faster,1,1,faster
+geometry-1536-b,geometry,1536,1024,1536,square,retry,1.62267889,retry,1.56752637,faster,1,1,faster
+geometry-384,geometry,384,1024,384,square,retry,1.03614602,retry,0.98619737,held,1,1,held
+geometry-384-a,geometry,384,1024,384,square,retry,1.42121850,retry,1.37849107,held,1,1,held
+geometry-384-b,geometry,384,1024,384,square,retry,1.15795004,retry,1.15986453,held,1,1,held
+geometry-768,geometry,768,1024,768,square,retry,1.49163094,retry,1.51940790,faster,1,1,faster
+geometry-768-a,geometry,768,1024,768,square,retry,1.70530669,retry,1.70441276,held,0,1,faster
+geometry-768-b,geometry,768,1024,768,square,retry,1.73390568,retry,1.73002099,held,1,1,held

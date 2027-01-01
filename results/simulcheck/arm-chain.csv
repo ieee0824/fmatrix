@@ -1,0 +1,12 @@
+case,m,k,n,answers,inner_changed,outer_changed
+unit,384,1,3,1152,0,0
+tiny,384,127,5,1920,0,0
+random,384,512,7,2688,0,0
+random,384,1024,13,4992,12,2
+dense,384,1024,3,1152,204,52
+center,384,1024,2,768,6,0
+outerfirst,384,1024,2,768,0,2
+outerlast,384,1024,2,768,0,2
+innerA,384,1024,2,768,2,0
+innerB,384,1024,2,768,2,0
+randomsums,384,1024,3,1152,202,52

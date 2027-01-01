@@ -1,0 +1,16 @@
+case,group,m,k,n,method,batch,cap
+small,calls,128,128,128,dense,false,0
+small,calls,128,128,128,four,false,0
+small,calls,128,128,128,loop,true,0
+dense384,calls,384,384,384,dense,false,0
+dense384,calls,384,384,384,four,false,0
+dense384,calls,384,384,384,loop,true,0
+dense512,calls,512,512,512,dense,false,0
+dense512,calls,512,512,512,four,false,0
+dense512,calls,512,512,512,loop,true,0
+packed512,calls,256,512,512,dense,false,0
+packed512,calls,256,512,512,four,false,0
+packed512,calls,256,512,512,loop,true,0
+panel512,calls,64,512,512,dense,false,0
+panel512,calls,64,512,512,four,false,0
+panel512,calls,64,512,512,loop,true,0

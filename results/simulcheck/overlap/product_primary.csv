@@ -1,0 +1,8 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+depth-160,overlap,128,160,128,limited,dense,1.10547618,dense,1.10768411,faster,1,1,faster
+depth-168,overlap,128,168,128,limited,dense,1.15722745,dense,1.15853559,faster,1,1,faster
+depth-176,overlap,128,176,128,limited,dense,1.13934508,dense,1.14209780,faster,1,1,faster
+depth-176-a,overlap,128,176,128,limited,dense,1.13951400,dense,1.14156934,faster,1,1,faster
+depth-176-b,overlap,128,176,128,limited,dense,1.13475714,dense,1.13603531,faster,1,1,faster
+depth-184,overlap,128,184,128,limited,dense,0.99885196,dense,0.99932639,held,1,1,held
+depth-192,overlap,128,192,128,limited,dense,0.99879679,dense,1.00050099,held,1,1,held

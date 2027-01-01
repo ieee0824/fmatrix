@@ -1,0 +1,72 @@
+"""Replay the independent reference warmups before a full comparison."""
+import argparse
+import csv
+import gzip
+from itertools import groupby
+from pathlib import Path
+
+
+def require(test, message):
+    if not test:
+        raise ValueError(message)
+
+
+def audit(base, seed, count):
+    with gzip.open(base / f"product-{seed}.csv.gz", "rt") as f:
+        order = list(dict.fromkeys(r["case"] for r in csv.DictReader(f)))
+    seen = []
+    attempts = 0
+    capped = 0
+    with gzip.open(base / f"settle-{seed}.csv.gz", "rt") as f:
+        for case, rows in groupby(csv.DictReader(f), key=lambda r: r["case"]):
+            seen.append(case)
+            passed = steps = 0
+            for step, items in groupby(rows, key=lambda r: r["step"]):
+                chunk = list(items)
+                require(steps == int(step) < 16 and passed < 2, (case, step))
+                require([int(r["index"]) for r in chunk] == list(range(32)), (case, step))
+                require(all(int(r["series"]) == seed and int(r["reps"]) == int(chunk[0]["reps"]) > 0
+                            for r in chunk), (case, step))
+                v = sorted(int(r["wall_ns"]) for r in chunk)
+                require(v[0] > 0, (case, step))
+                passed = passed + 1 if 10*v[28] <= 11*v[3] else 0
+                steps += 1
+            require(passed == 2 or steps == 16, (case, steps))
+            capped += passed != 2
+            attempts += steps
+    require(seen == order and len(seen) == count, seed)
+    print(seed, len(seen), "jobs", attempts, "warmup windows", capped, "unsettled at cap")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--confirm", action="store_true")
+    mode.add_argument("--word", action="store_true")
+    mode.add_argument("--parity", action="store_true")
+    mode.add_argument("--energy", action="store_true")
+    mode.add_argument("--carry", action="store_true")
+    mode.add_argument("--chain", action="store_true")
+    mode.add_argument("--stripe", action="store_true")
+    mode.add_argument("--peak", action="store_true")
+    mode.add_argument("--geometry", action="store_true")
+    selection = parser.parse_args()
+    group, series, n = ("confirm", 57500, 9) if selection.confirm else ("scatter", 57400, 18)
+    if selection.word:
+        group, series, n = "word", 57600, 6
+    if selection.parity:
+        group, series, n = "parity", 57700, 18
+    if selection.energy:
+        group, series, n = "energy", 57800, 18
+    if selection.carry:
+        group, series, n = "carry", 57900, 18
+    if selection.chain:
+        group, series, n = "chain", 58000, 6
+    if selection.stripe:
+        group, series, n = "stripe", 58100, 18
+    if selection.peak:
+        group, series, n = "peak", 58200, 12
+    if selection.geometry:
+        group, series, n = "geometry", 58300, 9
+    for s in (series + 1, series + 2):
+        audit(Path(__file__).resolve().parents[2] / "results/simulcheck" / group / "raw", s, n)

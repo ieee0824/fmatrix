@@ -1,0 +1,424 @@
+"""Validate packed products with the two-series rules and report clock discrepancies."""
+import argparse
+from collections import defaultdict
+from pathlib import Path
+from statistics import median
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from starbench.study_report import Study, pairs
+
+
+class Simultaneous(Study):
+    def roster(self, cases, phase):
+        pairs.require(phase == "product", phase)
+        return {(c, int(v["dense"]["n"])): set(v) | {"duplicate"} for c, v in cases.items()}
+
+
+def clocks(base, seeds):
+    """All observations, including those excluded by the stability checks."""
+    samples = defaultdict(list)
+    for seed in seeds:
+        for r in pairs.table(base / "raw" / f"product-{seed}.csv.gz"):
+            key = (r["case"], r["m"], r["k"], r["n"], r["method"])
+            samples[key].append(tuple(int(r[t + "_ns"]) for t in ("wall", "cpu", "thread")))
+    rows = []
+    for (case, m, k, n, method), values in sorted(samples.items()):
+        pairs.require(len(values) == len(seeds) * 24, (case, method))
+        row = dict(case=case, m=m, k=k, n=n, method=method, samples=len(values))
+        for j, col in ((1, "process"), (2, "thread")):
+            row[col + "_per_wall"] = median(v[j] / v[0] for v in values)
+            row[col + "_low"] = sum(100*v[j] < 95*v[0] for v in values)
+            row[col + "_high"] = sum(100*v[j] > 105*v[0] for v in values)
+        rows.append(row)
+    return rows
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--check", action="store_true")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--fp-pairs", action="store_true")
+    mode.add_argument("--layout", action="store_true")
+    mode.add_argument("--vector", action="store_true")
+    mode.add_argument("--raw", action="store_true")
+    mode.add_argument("--depth", action="store_true")
+    mode.add_argument("--overlap", action="store_true")
+    mode.add_argument("--post", action="store_true")
+    mode.add_argument("--rows", action="store_true")
+    mode.add_argument("--triple", action="store_true")
+    mode.add_argument("--storage", action="store_true")
+    mode.add_argument("--tile", action="store_true")
+    mode.add_argument("--calls", action="store_true")
+    mode.add_argument("--sequence", action="store_true")
+    mode.add_argument("--cross", action="store_true")
+    mode.add_argument("--axis", action="store_true")
+    mode.add_argument("--columns", action="store_true")
+    mode.add_argument("--range", action="store_true")
+    mode.add_argument("--long", action="store_true")
+    mode.add_argument("--widths", action="store_true")
+    mode.add_argument("--strides", action="store_true")
+    mode.add_argument("--scatter", action="store_true")
+    mode.add_argument("--confirm", action="store_true")
+    mode.add_argument("--word", action="store_true")
+    mode.add_argument("--parity", action="store_true")
+    mode.add_argument("--energy", action="store_true")
+    mode.add_argument("--carry", action="store_true")
+    mode.add_argument("--chain", action="store_true")
+    mode.add_argument("--stripe", action="store_true")
+    mode.add_argument("--peak", action="store_true")
+    mode.add_argument("--geometry", action="store_true")
+    args = p.parse_args()
+    base = pairs.ROOT / "results" / "simulcheck"
+    names = ["dense", "pan", "radix", "bits", "blas32"]
+    jobs = [("six-96", "96"), ("six-128", "128")]
+    group, anchor, seeds = "ternary", "radix", (55301, 55302)
+    primary, controls = {"radix", "pan"}, {"bits", "dense", "blas32"}
+    if args.geometry:
+        base = base / "geometry"
+        names = ["dense", "two", "cols", "peak", "retry", "square", "diamond", "octet", "rebuild"]
+        jobs = [(f"geometry-{n}{tag}", str(n)) for tag in ("", "-a", "-b") for n in (384, 768, 1536)]
+        group, anchor, seeds = "geometry", "diamond", (58301, 58302)
+        primary, controls = {"diamond"}, {"two", "cols", "peak", "square"}
+    elif args.peak:
+        base = base / "peak"
+        names = ["dense", "two", "cols", "spare", "stripe", "room", "peak"]
+        jobs = [(f"peak-{k}{tag}", "1536") for tag in ("", "-a", "-b") for k in (512, 768, 1024, 1152)]
+        group, anchor, seeds = "peak", "peak", (58201, 58202)
+        primary, controls = {"peak"}, {"two", "cols", "spare", "stripe"}
+    elif args.stripe:
+        base = base / "stripe"
+        names = ["dense", "two", "cols", "fit", "spare", "four", "stripe"]
+        jobs = [(f"stripe-{k}{tag}", "1536") for tag in ("", "-a", "-b") for k in (288, 320, 512, 640, 768, 1024)]
+        group, anchor, seeds = "stripe", "stripe", (58101, 58102)
+        primary, controls = {"stripe"}, {"two", "cols", "fit", "spare"}
+    elif args.chain:
+        base = base / "chain"
+        names = ["dense", "two", "cols", "fixed", "spare", "chain"]
+        jobs = [(f"chain-{n}{tag}", str(n)) for tag in ("", "-a", "-b") for n in (384, 1536)]
+        group, anchor, seeds = "chain", "chain", (58001, 58002)
+        primary, controls = {"chain"}, {"fixed"}
+    elif args.carry:
+        base = base / "carry"
+        names = ["dense", "two", "cols", "fit", "checkrow", "energy", "carry", "spare", "fresh"]
+        jobs = [(f"carry-{k}{tag}", "1536") for tag in ("", "-a", "-b") for k in (288, 320, 512, 640, 768, 1024)]
+        group, anchor, seeds = "carry", "carry", (57901, 57902)
+        primary, controls = {"carry"}, {"two", "cols"}
+    elif args.energy:
+        base = base / "energy"
+        names = ["dense", "two", "cols", "restart", "energy", "checkrow", "rebuild"]
+        jobs = []
+        for tag in ("", "-a", "-b"):
+            jobs.extend((f"energy-{k}{tag}", "384") for k in (512, 768))
+            jobs.extend((f"broad-{k}{tag}", "1536") for k in (512, 640, 768, 1024))
+        group, anchor, seeds = "energy", "energy", (57801, 57802)
+        primary, controls = {"energy"}, {"two", "cols"}
+    elif args.parity:
+        base = base / "parity"
+        names = ["dense", "two", "cols", "three", "restart", "parity", "fit"]
+        jobs = []
+        for tag in ("", "-a", "-b"):
+            jobs.extend((f"parity-{k}{tag}", "384") for k in (224, 288, 320, 352))
+            jobs.extend((f"large-{k}{tag}", "1536") for k in (288, 320))
+        group, anchor, seeds = "parity", "fit", (57701, 57702)
+        primary, controls = {"fit"}, {"two", "cols", "three"}
+    elif args.word:
+        base = base / "word"
+        names = ["dense", "cols", "unit", "full", "guarded", "staged"]
+        jobs = [(f"word-{n}{tag}", str(n)) for tag in ("", "-a", "-b") for n in (384, 1024)]
+        group, anchor, seeds = "word", "guarded", (57601, 57602)
+        primary, controls = {"guarded"}, {"unit"}
+    elif args.scatter:
+        base = base / "scatter"
+        names = ["dense", "three", "wide", "scatter", "levels"]
+        jobs = [(f"scatter-{k}{tag}", "384") for tag in ("", "-a", "-b") for k in (192, 216, 220, 224, 228)]
+        jobs += [("fresh-224" + tag, "384") for tag in ("", "-a", "-b")]
+        group, anchor, seeds = "scatter", "scatter", (57401, 57402)
+        primary, controls = {"scatter"}, {"wide"}
+    elif args.strides or args.confirm:
+        group, seeds = ("confirm", (57501, 57502)) if args.confirm else ("strides", (57301, 57302))
+        base = base / group
+        names = ["dense", "split", "rows", "cols", "plain5", "rows5", "cols5"]
+        jobs = [(f"{group}-{n}{tag}", str(n)) for tag in ("", "-a", "-b") for n in (768, 1001, 1024)]
+        anchor = "cols5"
+        primary, controls = {"cols5"}, {"plain5"}
+    elif args.widths:
+        base = base / "widths"
+        names = ["dense", "rows", "cols"]
+        jobs = [(f"width-{n}{tag}", str(n)) for tag in ("", "-a", "-b") for n in (32, 64, 72, 80, 96, 128, 192)]
+        group, anchor, seeds = "widths", "cols", (57201, 57202)
+        primary, controls = {"cols"}, {"rows"}
+    elif args.long:
+        base = base / "long"
+        names = ["dense", "power", "wide"]
+        jobs = [(s + tag, "256") for tag in ("", "-a", "-b")
+                for s in ("uniform-2047", "uniform-2048", "uniform-2895", "rich-2895")]
+        jobs.append(("positive-2895", "256"))
+        group, anchor, seeds = "long", "wide", (57101, 57102)
+        primary, controls = {"wide"}, {"dense"}
+    elif args.range:
+        base = base / "range"
+        names = ["dense", "two", "three", "wide"]
+        jobs = [(f"range-{k}{tag}", "384") for tag in ("", "-a", "-b") for k in (160, 176, 192, 208, 224)]
+        group, anchor, seeds = "range", "wide", (57001, 57002)
+        primary, controls = {"wide"}, {"three"}
+    elif args.columns:
+        base = base / "columns"
+        names = ["dense", "go", "rows", "cols"]
+        jobs = [(f"columns-{n}{tag}", str(n)) for tag in ("", "-a", "-b") for n in (128, 256, 512, 1024)]
+        group, anchor, seeds = "columns", "dense", (56901, 56902)
+        primary, controls = {"rows"}, {"dense"}
+    elif args.axis:
+        base = base / "axis"
+        names = ["dense", "rows", "cols"]
+        jobs = [(f"axis-{n}{tag}", str(n)) for tag in ("", "-a", "-b") for n in (192, 64, 191, 127)]
+        group, anchor, seeds = "axis", "cols", (56801, 56802)
+        primary, controls = {"cols"}, {"rows"}
+    elif args.cross:
+        base = base / "cross"
+        names = ["dense", "apart", "middle", "one", "five"]
+        jobs = [(f"cross-{n}{tag}", str(n)) for tag in ("", "-a", "-b") for n in (32, 128, 512, 1024)]
+        group, anchor, seeds = "cross", "one", (56701, 56702)
+        primary, controls = {"one"}, {"apart"}
+    elif args.sequence:
+        base = base / "sequence"
+        names = ["dense", "go", "two", "three"]
+        jobs = [(f"panel-{k}{tag}", "384") for tag in ("","-a","-b") for k in (176,256,272)]
+        group, anchor, seeds = "sequence", "three", (56601, 56602)
+        primary, controls = {"three"}, {"dense"}
+    elif args.calls:
+        base = base / "calls"
+        names = ["dense", "four", "loop"]
+        jobs = [("small","128"), ("dense384","384"), ("dense512","512"),
+                ("packed512","512"), ("panel512","512")]
+        group, anchor, seeds = "calls", "loop", (56501, 56502)
+        primary, controls = {"loop"}, {"dense"}
+    elif args.tile:
+        base = base / "tile"
+        names = ["dense", "tilebase", "two", "tile", "denseRaw", "twoRaw", "tileRaw"]
+        jobs = [(f"tile-{n}", str(n)) for n in (256,384,512,1024)]
+        jobs += [(f"tile-{n}-{tag}", str(n)) for tag in ("a","b") for n in (512,1024)]
+        group, anchor, seeds = "tile", "tile", (56401, 56402)
+        primary, controls = {"tile"}, {"dense"}
+    elif args.storage:
+        base = base / "storage"
+        names = ["dense", "five", "four", "panel", "denseRaw", "twoRaw"]
+        jobs = [(f"store-{n}", str(n)) for n in (128,256,512,1024)]
+        jobs += [(f"store-{n}-{tag}", str(n)) for tag in ("a","b") for n in (128,256,512)]
+        group, anchor, seeds = "storage", "five", (56301, 56302)
+        primary, controls = {"five"}, {"dense"}
+    elif args.triple:
+        base = base / "triple"
+        names = ["dense", "two", "fixed3", "three"]
+        jobs = [(f"panel-{k}", "384") for k in (128,176,192,256,272,288,320)]
+        jobs += [(f"panel-{k}-{tag}", "384") for tag in ("a","b") for k in (176,256,272)]
+        group, anchor, seeds = "triple", "three", (56201, 56202)
+        primary, controls = {"three"}, {"two"}
+    elif args.rows:
+        base = base / "rows"
+        names = ["dense", "two", "denseRaw", "twoRaw"]
+        jobs = [(f"square-{n}", str(n)) for n in (96,128,192,256,384,512,768,1024)]
+        jobs += [(f"square-{n}-{tag}", str(n)) for tag in ("a","b") for n in (128,256,512)]
+        group, anchor, seeds = "rows", "two", (56101, 56102)
+        primary, controls = {"two"}, {"dense"}
+    elif args.post:
+        base = base / "post"
+        names = ["dense", "post"]
+        depths = ("176", "184", "192", "200", "208", "184-a", "184-b", "192-a", "192-b")
+        jobs = [("depth-" + k, "128") for k in depths]
+        group, anchor, seeds = "post", "post", (56001, 56002)
+        primary, controls = {"post"}, {"dense"}
+    elif args.overlap:
+        base = base / "overlap"
+        names = ["dense", "inplace", "overlap", "limited"]
+        jobs = [("depth-" + k, "128") for k in ("160", "168", "176", "184", "192", "176-a", "176-b")]
+        group, anchor, seeds = "overlap", "limited", (55901, 55902)
+        primary, controls = {"limited"}, {"dense"}
+    elif args.depth:
+        base = base / "depth"
+        names = ["dense", "separate", "inplace"]
+        jobs = [("depth-" + k, "128") for k in ("96", "128", "144", "160", "168", "176", "192", "160-a", "160-b")]
+        group, anchor, seeds = "depth", "inplace", (55801, 55802)
+        primary, controls = {"inplace"}, {"dense"}
+    elif args.fp_pairs:
+        base = base / "fp"
+        names = ["dense", "paired"]
+        jobs += [("cap63-128", "128"), ("full-128", "128")]
+        group, anchor, seeds = "fp-pairs", "paired", (55401, 55402)
+        primary, controls = {"paired"}, {"dense"}
+    elif args.layout or args.vector or args.raw:
+        checks = (3, 4) if args.raw else (1, 2)
+        jobs += [(f"check{j}-{n}", n) for j in checks for n in ("96", "128")]
+        jobs += [("carry-128", "128")]
+        if args.layout:
+            names = ["dense", "paired", "shift", "native"]
+            group, anchor, seeds = "layout", "shift", (55501, 55502)
+            primary, controls = {"shift"}, {"dense", "paired"}
+        elif args.vector:
+            names = ["dense", "shift", "native", "shiftfp"]
+            group, anchor, seeds = "vector", "shift", (55601, 55602)
+            primary, controls = {"shift"}, {"dense"}
+        else:
+            names = ["dense", "shift", "fixed", "fixedshift"]
+            group, anchor, seeds = "inputs", "shift", (55701, 55702)
+            primary, controls = {"shift"}, {"dense"}
+        base = base / group
+    cases = {}
+    audit = pairs.table(base / "audit.csv")
+    pairs.require(len(audit) == len(jobs) * len(names), "audit size")
+    for j, r in enumerate(audit):
+        key, side = jobs[j // len(names)]
+        name = names[j % len(names)]
+        variable_k = args.depth or args.overlap or args.post or args.triple or args.sequence or args.range or args.long or args.scatter or args.parity or args.energy or args.carry or args.stripe or args.peak
+        depth = key.split("-")[1] if variable_k else side
+        height = {"packed512": "256", "panel512": "64"}.get(key, side) if args.calls else side
+        if args.cross:
+            height = depth = str(max(512, int(side)))
+        if args.axis:
+            height, depth = {"192": ("64", "512"), "64": ("192", "512"),
+                             "191": ("63", "127"), "127": ("63", "2047")}[side]
+        if args.widths:
+            height, depth = "64", "512"
+        if args.word:
+            depth = "224" if side == "384" else "1024"
+        if args.chain or args.geometry:
+            depth = "1024"
+        loop_ref = args.sequence or args.columns or args.range or args.long or args.strides or args.scatter or args.confirm or args.word or args.parity or args.energy or args.carry or args.chain or args.stripe or args.peak or args.geometry
+        repeated = (args.calls and name == "loop") or (loop_ref and name == "dense")
+        batch = "true" if repeated or ((args.strides or args.confirm) and name == "split") else "false"
+        pairs.require(r == dict(case=key, group=group, m=height, k=depth, n=side,
+                                method=name, batch=batch, cap="0"), r)
+        cases.setdefault(key, {})[name] = r
+    comparisons = {"primary": (primary, controls)}
+    if args.geometry:
+        for method in ("square", "diamond", "octet"):
+            for control in ("two", "cols", "peak", "dense", "retry"):
+                comparisons[method + "_" + control] = ({method}, {control})
+        comparisons["diamond_square"] = ({"diamond"}, {"square"})
+        comparisons["octet_square"] = ({"octet"}, {"square"})
+        comparisons["octet_diamond"] = ({"octet"}, {"diamond"})
+        comparisons["rebuild_dense"] = ({"rebuild"}, {"dense"})
+        comparisons["diamond_rebuild"] = ({"diamond"}, {"rebuild"})
+        comparisons["cols_dense"] = ({"cols"}, {"dense"})
+    if args.peak:
+        for method in ("peak", "room"):
+            for control in ("two", "cols", "spare", "stripe", "dense"):
+                comparisons[method + "_" + control] = ({method}, {control})
+        comparisons["peak_room"] = ({"peak"}, {"room"})
+        comparisons["spare_cols"] = ({"spare"}, {"cols"})
+        comparisons["stripe_cols"] = ({"stripe"}, {"cols"})
+        comparisons["cols_dense"] = ({"cols"}, {"dense"})
+    if args.stripe:
+        for method in ("stripe", "four"):
+            for control in ("two", "cols", "fit", "spare", "dense"):
+                comparisons[method + "_" + control] = ({method}, {control})
+        comparisons["stripe_four"] = ({"stripe"}, {"four"})
+        comparisons["spare_cols"] = ({"spare"}, {"cols"})
+        comparisons["fit_cols"] = ({"fit"}, {"cols"})
+        comparisons["cols_dense"] = ({"cols"}, {"dense"})
+    if args.chain:
+        for method in ("chain", "fixed", "spare"):
+            for control in ("two", "cols", "dense"):
+                comparisons[method + "_" + control] = ({method}, {control})
+        comparisons["chain_spare"] = ({"chain"}, {"spare"})
+        comparisons["spare_fixed"] = ({"spare"}, {"fixed"})
+    if args.carry:
+        for method in ("carry", "fit", "energy", "spare", "fresh"):
+            for control in ("two", "cols", "dense"):
+                comparisons[method + "_" + control] = ({method}, {control})
+        for control in ("fit", "energy", "checkrow", "fresh"):
+            comparisons["carry_" + control] = ({"carry"}, {control})
+        comparisons["spare_carry"] = ({"spare"}, {"carry"})
+    if args.energy:
+        for method in ("energy", "checkrow", "rebuild"):
+            for control in ("two", "cols", "dense", "restart" if method == "energy" else "energy"):
+                comparisons[method + "_" + control] = ({method}, {control})
+    if args.parity:
+        for control in ("two", "cols", "three", "dense", "restart"):
+            comparisons[control] = ({"parity"}, {control})
+        for control in ("two", "cols", "three", "dense", "parity"):
+            comparisons["fit_" + control] = ({"fit"}, {control})
+    if args.word:
+        for control in ("full", "dense", "cols"):
+            comparisons[control] = ({"guarded"}, {control})
+        for control in ("unit", "full", "guarded", "dense", "cols"):
+            comparisons["staged_" + control] = ({"staged"}, {control})
+    if args.scatter:
+        comparisons["dense"] = ({"scatter"}, {"dense"})
+        comparisons["previous"] = ({"scatter"}, {"three"})
+        comparisons["restore"] = ({"wide"}, {"three"})
+        comparisons["levels"] = ({"levels"}, {"scatter"})
+        comparisons["levels_dense"] = ({"levels"}, {"dense"})
+        comparisons["levels_previous"] = ({"levels"}, {"three"})
+    if args.strides or args.confirm:
+        comparisons["stored"] = ({"cols5"}, {"rows5"})
+        comparisons["storedrows"] = ({"rows5"}, {"plain5"})
+        comparisons["dense"] = ({"cols"}, {"dense"})
+        comparisons["split"] = ({"cols"}, {"split"})
+        comparisons["two"] = ({"split"}, {"dense"})
+        comparisons["direction"] = ({"cols"}, {"rows"})
+        comparisons["rows"] = ({"rows"}, {"dense"})
+    if args.long:
+        comparisons["power"] = ({"wide"}, {"power"})
+        comparisons["guard"] = ({"power"}, {"dense"})
+    if args.range:
+        comparisons["dense"] = ({"wide"}, {"dense"})
+        comparisons["two"] = ({"wide"}, {"two"})
+        comparisons["previous"] = ({"three"}, {"dense"})
+    if args.columns:
+        comparisons["cols"] = ({"cols"}, {"dense"})
+        comparisons["axis"] = ({"cols"}, {"rows"})
+        comparisons["go"] = ({"rows"}, {"go"})
+        comparisons["call"] = ({"dense"}, {"go"})
+    if args.axis or args.widths:
+        comparisons["cols"] = ({"cols"}, {"dense"})
+        comparisons["rows"] = ({"rows"}, {"dense"})
+    if args.cross:
+        comparisons["middle"] = ({"one"}, {"middle"})
+        comparisons["half"] = ({"middle"}, {"apart"})
+        comparisons["stride"] = ({"five"}, {"one"})
+        comparisons["apart"] = ({"five"}, {"apart"})
+        comparisons["dense"] = ({"five"}, {"dense"})
+        comparisons["rows"] = ({"apart"}, {"dense"})
+    if args.sequence:
+        comparisons["two"] = ({"two"}, {"dense"})
+        comparisons["vs_two"] = ({"three"}, {"two"})
+        comparisons["call"] = ({"dense"}, {"go"})
+    if args.calls:
+        comparisons["four"] = ({"four"}, {"dense"})
+    if args.tile:
+        comparisons["raw"] = ({"tileRaw"}, {"denseRaw"})
+        comparisons["same"] = ({"tile"}, {"tilebase"})
+        comparisons["original"] = ({"two"}, {"dense"})
+        comparisons["originalraw"] = ({"twoRaw"}, {"denseRaw"})
+        comparisons["split"] = ({"tile"}, {"two"})
+        comparisons["splitraw"] = ({"tileRaw"}, {"twoRaw"})
+    if args.storage:
+        comparisons["four"] = ({"five"}, {"four"})
+        comparisons["panel"] = ({"panel"}, {"five"})
+        comparisons["panelbase"] = ({"panel"}, {"dense"})
+        comparisons["uncompressed"] = ({"five"}, {"twoRaw"})
+        comparisons["raw"] = ({"five"}, {"denseRaw"})
+    if args.rows:
+        comparisons["raw"] = ({"twoRaw"}, {"denseRaw"})
+    if args.triple:
+        comparisons["order"] = ({"three"}, {"fixed3"})
+        comparisons["dense"] = ({"three"}, {"dense"})
+    if args.vector:
+        comparisons["float"] = ({"shiftfp"}, {"native"})
+    if args.raw:
+        comparisons["fixed"] = ({"fixedshift"}, {"fixed"})
+    if args.depth:
+        comparisons["storage"] = ({"inplace"}, {"separate"})
+    if args.overlap:
+        comparisons["full"] = ({"overlap"}, {"dense"})
+        comparisons["guard"] = ({"limited"}, {"inplace"})
+    study = Simultaneous(base, "simul", seeds, anchor, set(names), comparisons, set())
+    for name, rows in study.analyze(cases, "product", False):
+        pairs.emit(rows, base / f"product_{name}.csv", args.check)
+    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long", "widths", "strides", "scatter", "confirm", "word", "parity", "energy", "carry", "chain", "stripe", "peak", "geometry"}:
+        pairs.emit(clocks(base, seeds), base / "product_clocks.csv", args.check)
+
+
+if __name__ == "__main__":
+    main()

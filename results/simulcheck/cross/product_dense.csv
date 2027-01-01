@@ -1,0 +1,13 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+cross-1024,cross,1024,1024,1024,five,dense,1.56502357,dense,1.56016077,faster,1,1,faster
+cross-1024-a,cross,1024,1024,1024,five,dense,1.55046944,dense,1.54474241,faster,1,1,faster
+cross-1024-b,cross,1024,1024,1024,five,dense,1.54167851,dense,1.54626868,faster,1,1,faster
+cross-128,cross,512,512,128,five,dense,1.37115208,dense,1.36887026,faster,1,1,faster
+cross-128-a,cross,512,512,128,five,dense,1.37967059,dense,1.34847842,faster,1,1,faster
+cross-128-b,cross,512,512,128,five,dense,1.36833677,dense,1.38165709,faster,1,1,faster
+cross-32,cross,512,512,32,five,dense,1.28098613,dense,1.27530005,faster,1,1,faster
+cross-32-a,cross,512,512,32,five,dense,1.31417359,dense,1.27533026,faster,1,1,faster
+cross-32-b,cross,512,512,32,five,dense,1.29579943,dense,1.27741103,faster,1,1,faster
+cross-512,cross,512,512,512,five,dense,1.36836095,dense,1.36261992,faster,1,1,faster
+cross-512-a,cross,512,512,512,five,dense,1.37696358,dense,1.35797321,faster,1,1,faster
+cross-512-b,cross,512,512,512,five,dense,1.36037086,dense,1.36831916,held,1,1,held

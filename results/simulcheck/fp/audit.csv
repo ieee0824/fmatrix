@@ -1,0 +1,9 @@
+case,group,m,k,n,method,batch,cap
+six-96,fp-pairs,96,96,96,dense,false,0
+six-96,fp-pairs,96,96,96,paired,false,0
+six-128,fp-pairs,128,128,128,dense,false,0
+six-128,fp-pairs,128,128,128,paired,false,0
+cap63-128,fp-pairs,128,128,128,dense,false,0
+cap63-128,fp-pairs,128,128,128,paired,false,0
+full-128,fp-pairs,128,128,128,dense,false,0
+full-128,fp-pairs,128,128,128,paired,false,0

@@ -1,0 +1,6 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+dense384,calls,384,384,384,loop,dense,1.13298341,dense,1.14138595,held,1,1,held
+dense512,calls,512,512,512,loop,dense,1.05729419,dense,1.05912129,faster,1,1,faster
+packed512,calls,256,512,512,loop,dense,1.11390331,dense,1.12083638,held,1,1,held
+panel512,calls,64,512,512,loop,dense,1.23482864,dense,1.24117755,held,1,1,held
+small,calls,128,128,128,loop,dense,1.30381618,dense,1.30671731,faster,1,1,faster

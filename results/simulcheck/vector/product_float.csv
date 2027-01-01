@@ -1,0 +1,8 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+carry-128,vector,128,128,128,shiftfp,native,0.64562879,native,0.64369661,slower,1,1,slower
+check1-128,vector,128,128,128,shiftfp,native,0.97917002,native,0.97490521,held,1,1,held
+check1-96,vector,96,96,96,shiftfp,native,0.89733962,native,0.89410782,slower,1,1,slower
+check2-128,vector,128,128,128,shiftfp,native,0.98008082,native,0.97494546,held,1,1,held
+check2-96,vector,96,96,96,shiftfp,native,0.89734265,native,0.89674267,slower,1,1,slower
+six-128,vector,128,128,128,shiftfp,native,0.97617694,native,0.97904792,held,1,1,held
+six-96,vector,96,96,96,shiftfp,native,0.89547915,native,0.90124398,slower,1,1,slower
