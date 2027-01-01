@@ -254,18 +254,23 @@ func main() {
 	carry := flag.Bool("carry", false, "verify both carries from a single weighted row for up to twelve triples")
 	chain := flag.Bool("chain", false, "compare linked checks and independent fixed checks on 128 triples")
 	stripe := flag.Bool("stripe", false, "share check columns across equally spaced right triples")
-	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter, -confirm, -word, -parity, -energy, -carry, -chain or -stripe")
+	peak := flag.Bool("peak", false, "certify packed integer sums after multiplication")
+	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter, -confirm, -word, -parity, -energy, -carry, -chain, -stripe or -peak")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm, *word, *parity, *energy, *carry, *chain, *stripe} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm, *word, *parity, *energy, *carry, *chain, *stripe, *peak} {
 		if selected {
 			modes++
 		}
 	}
-	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm || *word || *parity || *energy || *carry || *chain || *stripe) {
+	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm || *word || *parity || *energy || *carry || *chain || *stripe || *peak) {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *peak {
+		runSettled(cmd, *settle, peakJobs(), "peak")
+		return
+	}
 	if *stripe {
 		runSettled(cmd, *settle, stripeJobs(), "stripe")
 		return

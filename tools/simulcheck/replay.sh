@@ -7,7 +7,7 @@ work=$(go test -count=1 -v ./tools/digitwork) || { printf '%s\n' "$work"; exit 1
 printf '%s\n' "$work" | sed -n 's/^word-work,//p' | cmp - results/simulcheck/word/work.csv
 plan=$(FMATRIX_CHECK_PLAN=1 go test -count=1 -v -run '^TestPortableCarryPlan$' ./tools/simulcheck) || { printf '%s\n' "$plan"; exit 1; }
 printf '%s\n' "$plan" | sed -n 's/^plan,//p' | cmp - results/simulcheck/carry/packets.csv
-for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word parity energy carry chain stripe; do
+for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word parity energy carry chain stripe peak; do
     base=results/simulcheck
     case "$group" in
         initial) mode=; series=553 ;;
@@ -39,6 +39,7 @@ for group in initial fp layout vector inputs depth overlap post rows triple stor
         carry) mode=--carry; series=579 ;;
         chain) mode=--chain; series=580 ;;
         stripe) mode=--stripe; series=581 ;;
+        peak) mode=--peak; series=582 ;;
     esac
     if [ "$group" != initial ]; then base="$base/$group"; fi
     printf '%s\n' "$group"
@@ -57,6 +58,7 @@ python3 -B tools/simulcheck/settle.py --energy
 python3 -B tools/simulcheck/settle.py --carry
 python3 -B tools/simulcheck/settle.py --chain
 python3 -B tools/simulcheck/settle.py --stripe
+python3 -B tools/simulcheck/settle.py --peak
 python3 -B tools/simulcheck/choose.py --check
 python3 -B tools/simulcheck/test_sensitivity.py
 python3 -B tools/simulcheck/sensitivity.py --check
@@ -66,3 +68,4 @@ python3 -B tools/simulcheck/sensitivity.py --energy --check
 python3 -B tools/simulcheck/sensitivity.py --carry --check
 python3 -B tools/simulcheck/sensitivity.py --chain --check
 python3 -B tools/simulcheck/sensitivity.py --stripe --check
+python3 -B tools/simulcheck/sensitivity.py --peak --check

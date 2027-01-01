@@ -66,13 +66,20 @@ def main():
     mode.add_argument("--carry", action="store_true")
     mode.add_argument("--chain", action="store_true")
     mode.add_argument("--stripe", action="store_true")
+    mode.add_argument("--peak", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
     jobs = [("six-96", "96"), ("six-128", "128")]
     group, anchor, seeds = "ternary", "radix", (55301, 55302)
     primary, controls = {"radix", "pan"}, {"bits", "dense", "blas32"}
-    if args.stripe:
+    if args.peak:
+        base = base / "peak"
+        names = ["dense", "two", "cols", "spare", "stripe", "room", "peak"]
+        jobs = [(f"peak-{k}{tag}", "1536") for tag in ("", "-a", "-b") for k in (512, 768, 1024, 1152)]
+        group, anchor, seeds = "peak", "peak", (58201, 58202)
+        primary, controls = {"peak"}, {"two", "cols", "spare", "stripe"}
+    elif args.stripe:
         base = base / "stripe"
         names = ["dense", "two", "cols", "fit", "spare", "four", "stripe"]
         jobs = [(f"stripe-{k}{tag}", "1536") for tag in ("", "-a", "-b") for k in (288, 320, 512, 640, 768, 1024)]
@@ -255,7 +262,7 @@ def main():
     for j, r in enumerate(audit):
         key, side = jobs[j // len(names)]
         name = names[j % len(names)]
-        variable_k = args.depth or args.overlap or args.post or args.triple or args.sequence or args.range or args.long or args.scatter or args.parity or args.energy or args.carry or args.stripe
+        variable_k = args.depth or args.overlap or args.post or args.triple or args.sequence or args.range or args.long or args.scatter or args.parity or args.energy or args.carry or args.stripe or args.peak
         depth = key.split("-")[1] if variable_k else side
         height = {"packed512": "256", "panel512": "64"}.get(key, side) if args.calls else side
         if args.cross:
@@ -269,13 +276,21 @@ def main():
             depth = "224" if side == "384" else "1024"
         if args.chain:
             depth = "1024"
-        loop_ref = args.sequence or args.columns or args.range or args.long or args.strides or args.scatter or args.confirm or args.word or args.parity or args.energy or args.carry or args.chain or args.stripe
+        loop_ref = args.sequence or args.columns or args.range or args.long or args.strides or args.scatter or args.confirm or args.word or args.parity or args.energy or args.carry or args.chain or args.stripe or args.peak
         repeated = (args.calls and name == "loop") or (loop_ref and name == "dense")
         batch = "true" if repeated or ((args.strides or args.confirm) and name == "split") else "false"
         pairs.require(r == dict(case=key, group=group, m=height, k=depth, n=side,
                                 method=name, batch=batch, cap="0"), r)
         cases.setdefault(key, {})[name] = r
     comparisons = {"primary": (primary, controls)}
+    if args.peak:
+        for method in ("peak", "room"):
+            for control in ("two", "cols", "spare", "stripe", "dense"):
+                comparisons[method + "_" + control] = ({method}, {control})
+        comparisons["peak_room"] = ({"peak"}, {"room"})
+        comparisons["spare_cols"] = ({"spare"}, {"cols"})
+        comparisons["stripe_cols"] = ({"stripe"}, {"cols"})
+        comparisons["cols_dense"] = ({"cols"}, {"dense"})
     if args.stripe:
         for method in ("stripe", "four"):
             for control in ("two", "cols", "fit", "spare", "dense"):
@@ -384,7 +399,7 @@ def main():
     study = Simultaneous(base, "simul", seeds, anchor, set(names), comparisons, set())
     for name, rows in study.analyze(cases, "product", False):
         pairs.emit(rows, base / f"product_{name}.csv", args.check)
-    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long", "widths", "strides", "scatter", "confirm", "word", "parity", "energy", "carry", "chain", "stripe"}:
+    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long", "widths", "strides", "scatter", "confirm", "word", "parity", "energy", "carry", "chain", "stripe", "peak"}:
         pairs.emit(clocks(base, seeds), base / "product_clocks.csv", args.check)
 
 
