@@ -44,6 +44,7 @@ go run ./tools/columncheck | cmp - results/simulcheck/column-packing.csv
 go run ./tools/columncheck -chain | cmp - results/simulcheck/column-chain.csv
 go run ./tools/columncheck -five | cmp - results/simulcheck/column-five.csv
 go run ./tools/columncheck -digits | cmp - results/simulcheck/column-digits.csv
+go run ./tools/columncheck -approx | cmp - results/simulcheck/column-approx.csv
 python3 -B tools/simulcheck/preflight.py
 work=$(go test -count=1 -v ./tools/digitwork) || { printf '%s\n' "$work"; exit 1; }
 printf '%s\n' "$work" | sed -n 's/^word-work,//p' | cmp - results/simulcheck/word/work.csv
