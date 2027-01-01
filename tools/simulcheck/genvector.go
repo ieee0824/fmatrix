@@ -45,7 +45,7 @@ func main() {
 		Triples []string
 		Splits  []string
 		Wide    []string
-	}{unroll, slots, pairs, []checkLoop{{"splitCheckRow", unroll, pairs}, {"splitStripe", 4, pairs[:2]}}, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo", "checkedLong"}, []string{"splitWide2", "splitWide3", "splitWide3To"}}
+	}{unroll, slots, pairs, []checkLoop{{"splitCheckRow", unroll, pairs}, {"splitStripe", 4, pairs[:2]}, {"splitPeak", unroll, pairs}, {"splitGuard", 8, pairs[:4]}}, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo", "checkedLong"}, []string{"splitWide2", "splitWide3", "splitWide3To"}}
 	var src bytes.Buffer
 	if err := template.Must(template.New("vectors").Parse(source)).Execute(&src, data); err != nil {
 		panic(err)
@@ -234,10 +234,11 @@ func {{$name}}(lo,{{if ne $name "splitWide2"}}mid,{{end}}hi{{if eq $name "splitW
 {{end}}	}
 }
 {{end}}
-{{range .Checks}}
+{{range .Checks}}{{$peak:=or (eq .Name "splitPeak") (eq .Name "splitGuard")}}{{$guard:=eq .Name "splitGuard"}}
 // Sum a second linear form of the provisional digits while storing them.
-// Each coefficient and every partial result are integers in [-2^24,2^24].
-func {{.Name}}(lo,mid,hi,src,verify []float32,radix,lowWeight,midWeight int) {
+// Only certified lanes may use these verification sums. Their partial
+// results are all exact integers in [-2^24,2^24].
+func {{.Name}}(lo,mid,hi,src,verify []float32,radix,lowWeight,midWeight int{{if $peak}},lim peakLimit{{end}}){{if $peak}} bool{{end}} {
     w:=simd.Float32s{}.Len()
     end:=len(src)-len(src)%({{.Unroll}}*w)
     lo,mid,hi,verify=lo[:len(src)],mid[:len(src)],hi[:len(src)],verify[:len(src)]
@@ -246,7 +247,9 @@ func {{.Name}}(lo,mid,hi,src,verify []float32,radix,lowWeight,midWeight int) {
     u:=simd.BroadcastFloat32s(1.0/float32(radix))
     v:=simd.BroadcastFloat32s(1.0/float32(radix*radix))
     low,high:=simd.BroadcastFloat32s(float32(lowWeight)),simd.BroadcastFloat32s(float32(midWeight))
-    i:=0
+{{if $peak}}    var f,g simd.Float32s
+{{if $guard}}    var a,b,c,e simd.Float32s
+{{end}}{{end}}    i:=0
     for ;i<end;i+={{.Unroll}}*w {
         l,m:=lo[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w],mid[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w]
         h,in:=hi[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w],src[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w]
@@ -265,16 +268,30 @@ func {{.Name}}(lo,mid,hi,src,verify []float32,radix,lowWeight,midWeight int) {
         s.Store(h{{.Right}})
         rr.MulAdd(high,xx.MulAdd(low,simd.LoadFloat32s(t{{.Left}}))).Store(t{{.Left}})
         ss.MulAdd(high,yy.MulAdd(low,simd.LoadFloat32s(t{{.Right}}))).Store(t{{.Right}})
-{{end}}    }
-    for ;i<len(src);i++ {
+{{if $peak}}        f,g=f.Max(x.Abs()),g.Max(y.Abs())
+{{if $guard}}        a,b=a.Max(xx.Abs()),b.Max(yy.Abs())
+        c,e=c.Max(rr.Abs()),e.Max(ss.Abs())
+{{end}}{{end}}{{end}}    }
+{{if $peak}}    var maximum [16]float32
+    f.Max(g).Store(maximum[:])
+{{if $guard}}    var left,right [16]float32
+    a.Max(b).Store(left[:])
+    c.Max(e).Store(right[:])
+{{end}}    failed:=false
+    for j:=range w {
+        failed=failed || int(maximum[j])>lim.raw{{if $guard}} || int(left[j])>lim.low || int(right[j])>lim.mid{{end}}
+    }
+{{end}}    for ;i<len(src);i++ {
         z:=int(src[i])
         x:=centeredOdd(z,radix)
         p:=(z-x)/radix
         y:=centeredOdd(p,radix)
         lo[i],mid[i],hi[i]=float32(x),float32(y),float32((p-y)/radix)
         verify[i]+=float32(lowWeight*x+midWeight*y)
-    }
-}
+{{if $peak}}        failed=failed || oddAbs(z)>lim.raw{{if $guard}} || oddAbs(x)>lim.low || oddAbs(y)>lim.mid{{end}}
+{{end}}    }
+{{if $peak}}    return failed
+{{end}}}
 
 {{end}}
 // Accumulate squared lower and middle residues while writing all outputs.
