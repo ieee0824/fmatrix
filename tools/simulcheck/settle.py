@@ -64,6 +64,7 @@ if __name__ == "__main__":
     mode.add_argument("--duet", action="store_true")
     mode.add_argument("--powers", action="store_true")
     mode.add_argument("--octets", action="store_true")
+    mode.add_argument("--ladders", action="store_true")
     selection = parser.parse_args()
     group, series, n = ("confirm", 57500, 9) if selection.confirm else ("scatter", 57400, 18)
     if selection.word:
@@ -110,5 +111,7 @@ if __name__ == "__main__":
         group, series, n = "powers", 59600, 12
     if selection.octets:
         group, series, n = "octets", 59700, 12
+    if selection.ladders:
+        group, series, n = "ladders", 59800, 12
     for s in (series + 1, series + 2):
         audit(Path(__file__).resolve().parents[2] / "results/simulcheck" / group / "raw", s, n)
