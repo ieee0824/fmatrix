@@ -3646,6 +3646,211 @@ func splitLadderCube(p *ladderPlan, dst, src []float32, bound int) bool {
 	return bad
 }
 
+func splitTwist(p *twistPlan, dst []float32, src [][]float32) bool {
+	h, w := p.h, simd.Int32s{}.Len()
+	var zero simd.Int32s
+	half := simd.BroadcastInt32s(128)
+	mask := simd.BroadcastInt32s(1792)
+	k := simd.BroadcastInt32s(992)
+	if p.chain {
+		k = simd.BroadcastInt32s(-32)
+	}
+	inv, limit := simd.BroadcastFloat32s(scaledBack), simd.BroadcastFloat32s(1<<24-1)
+	all := simd.BroadcastInt32s(-1)
+	i := 0
+	for ; i+w <= h; i += w {
+		ok := simd.BroadcastInt32s(-1)
+		var check simd.Int32s
+		var a, b simd.Int32s
+		for _, s := range src {
+			f := simd.LoadFloat32s(s[i:]).Mul(inv)
+			g := simd.LoadFloat32s(s[h+i:]).Mul(inv)
+			// Keep the ordered floating point checks independent of conversion.
+			finite := f.Abs().LessEqual(limit).And(g.Abs().LessEqual(limit))
+			ok = ok.And(finite.ToInt32s())
+			m, n := f.Masked(finite).ConvertToInt32(), g.Masked(finite).ConvertToInt32()
+			c, d := m.Add(half), n.Add(half)
+			r, v := c.ShiftAllRight(11), d.ShiftAllRight(11)
+			t := r.Add(k.Mul(v))
+			check = check.Or(c).Or(d).Or(t.Add(half))
+			a = a.Add(m)
+			b = b.Add(n)
+
+		}
+		ok = ok.And(check.And(mask).Equal(zero).ToInt32s())
+		ok.Store(p.good[i:])
+		all = all.And(ok)
+		mid := simd.BroadcastInt32s(1024)
+		r := a.Add(mid).ShiftAllRight(11)
+		v := b.Add(mid).ShiftAllRight(11)
+		t := r.Add(k.Mul(v))
+		high := t.Add(mid).ShiftAllRight(11)
+		x, u := a.Sub(r.ShiftAllLeft(11)), b.Sub(v.ShiftAllLeft(11))
+		low := t.Sub(high.ShiftAllLeft(11))
+		var y, last simd.Int32s
+		if p.chain {
+			y = v.Add(high.ShiftAllLeft(6))
+			last = zero.Sub(high)
+		} else {
+			base := high.ShiftAllLeft(5).Sub(v.ShiftAllLeft(4))
+			y = base.Sub(high).Add(v)
+			last = base.Add(high)
+		}
+		x.ConvertToFloat32().Store(dst[i:])
+		u.ConvertToFloat32().Store(dst[h+i:])
+		low.ConvertToFloat32().Store(dst[2*h+i:])
+		y.ConvertToFloat32().Store(dst[3*h+i:])
+		last.ConvertToFloat32().Store(dst[4*h+i:])
+	}
+	var lanes [16]int32
+	all.Store(lanes[:])
+	bad := false
+	for j := range w {
+		bad = bad || lanes[j] == 0
+	}
+	for ; i < h; i++ {
+		p.good[i] = 1
+		if !p.tail(dst, src, i) {
+			p.good[i] = 0
+			bad = true
+		}
+	}
+	return bad
+}
+
+func splitTwistEager(p *twistPlan, dst []float32, src [][]float32) bool {
+	h, w := p.h, simd.Int32s{}.Len()
+	var zero simd.Int32s
+	half := simd.BroadcastInt32s(128)
+	mask := simd.BroadcastInt32s(1792)
+	k := simd.BroadcastInt32s(992)
+	if p.chain {
+		k = simd.BroadcastInt32s(-32)
+	}
+	inv, limit := simd.BroadcastFloat32s(scaledBack), simd.BroadcastFloat32s(1<<24-1)
+	all := simd.BroadcastInt32s(-1)
+	i := 0
+	for ; i+w <= h; i += w {
+		ok := simd.BroadcastInt32s(-1)
+		var check simd.Int32s
+		var x, u, low, y, last simd.Int32s
+		for _, s := range src {
+			f := simd.LoadFloat32s(s[i:]).Mul(inv)
+			g := simd.LoadFloat32s(s[h+i:]).Mul(inv)
+			// Keep the ordered floating point checks independent of conversion.
+			finite := f.Abs().LessEqual(limit).And(g.Abs().LessEqual(limit))
+			ok = ok.And(finite.ToInt32s())
+			m, n := f.Masked(finite).ConvertToInt32(), g.Masked(finite).ConvertToInt32()
+			c, d := m.Add(half), n.Add(half)
+			r, v := c.ShiftAllRight(11), d.ShiftAllRight(11)
+			t := r.Add(k.Mul(v))
+			check = check.Or(c).Or(d).Or(t.Add(half))
+			high := t.Add(half).ShiftAllRight(11)
+			x = x.Add(m.Sub(r.ShiftAllLeft(11)))
+			u = u.Add(n.Sub(v.ShiftAllLeft(11)))
+			low = low.Add(t.Sub(high.ShiftAllLeft(11)))
+			if p.chain {
+				y = y.Add(v.Add(high.ShiftAllLeft(6)))
+				last = last.Sub(high)
+			} else {
+				base := high.ShiftAllLeft(5).Sub(v.ShiftAllLeft(4))
+				y = y.Add(base.Sub(high).Add(v))
+				last = last.Add(base.Add(high))
+			}
+
+		}
+		ok = ok.And(check.And(mask).Equal(zero).ToInt32s())
+		ok.Store(p.good[i:])
+		all = all.And(ok)
+		x.ConvertToFloat32().Store(dst[i:])
+		u.ConvertToFloat32().Store(dst[h+i:])
+		low.ConvertToFloat32().Store(dst[2*h+i:])
+		y.ConvertToFloat32().Store(dst[3*h+i:])
+		last.ConvertToFloat32().Store(dst[4*h+i:])
+	}
+	var lanes [16]int32
+	all.Store(lanes[:])
+	bad := false
+	for j := range w {
+		bad = bad || lanes[j] == 0
+	}
+	for ; i < h; i++ {
+		p.good[i] = 1
+		if !p.tail(dst, src, i) {
+			p.good[i] = 0
+			bad = true
+		}
+	}
+	return bad
+}
+
+func twistPairsAdd(lo, hi, src []float32) {
+	w := simd.Float32s{}.Len()
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 35))
+	scale := simd.BroadcastFloat32s(1.0 / 4096)
+	i := 0
+	for ; i+w <= len(src); i += w {
+		z := simd.LoadFloat32s(src[i:])
+		h := z.Add(bias).Sub(bias)
+		x, y := z.Sub(h), h.Mul(scale)
+		x = x.Add(simd.LoadFloat32s(lo[i:]))
+		y = y.Add(simd.LoadFloat32s(hi[i:]))
+		x.Store(lo[i:])
+		y.Store(hi[i:])
+	}
+	for ; i < len(src); i++ {
+		z := int32(src[i])
+		y := (z + 2048) >> 12
+		x := z - 4096*y
+		lo[i] += float32(x)
+		hi[i] += float32(y)
+	}
+
+}
+
+func twistPairsChecked(lo, hi, src []float32, add bool) bool {
+	w := simd.Float32s{}.Len()
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 35))
+	scale := simd.BroadcastFloat32s(1.0 / 4096)
+	bound := simd.BroadcastFloat32s(512)
+	all := simd.BroadcastInt32s(-1)
+	i := 0
+	for ; i+w <= len(src); i += w {
+		z := simd.LoadFloat32s(src[i:])
+		h := z.Add(bias).Sub(bias)
+		x, y := z.Sub(h), h.Mul(scale)
+		all = all.And(x.Abs().LessEqual(bound).ToInt32s())
+		if add {
+			x = x.Add(simd.LoadFloat32s(lo[i:]))
+			y = y.Add(simd.LoadFloat32s(hi[i:]))
+		}
+		x.Store(lo[i:])
+		y.Store(hi[i:])
+	}
+	var lanes [16]int32
+	all.Store(lanes[:])
+	for j := range w {
+		if lanes[j] == 0 {
+			return true
+		}
+	}
+	for ; i < len(src); i++ {
+		z := int32(src[i])
+		y := (z + 2048) >> 12
+		x := z - 4096*y
+		if x < -512 || x > 512 {
+			return true
+		}
+		if !add {
+			lo[i], hi[i] = float32(x), float32(y)
+			continue
+		}
+		lo[i] += float32(x)
+		hi[i] += float32(y)
+	}
+	return false
+}
+
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.
 func threeDirect(lo, mid, hi []float32) bool {
