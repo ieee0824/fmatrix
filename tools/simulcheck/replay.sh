@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")/../.."
 go test -count=1 ./tools/simulcheck ./tools/schedulecheck ./internal/benchpair
-for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm; do
+for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word; do
     base=results/simulcheck
     case "$group" in
         initial) mode=; series=553 ;;
@@ -29,6 +29,7 @@ for group in initial fp layout vector inputs depth overlap post rows triple stor
         strides) mode=--strides; series=573 ;;
         scatter) mode=--scatter; series=574 ;;
         confirm) mode=--confirm; series=575 ;;
+        word) mode=--word; series=576 ;;
     esac
     if [ "$group" != initial ]; then base="$base/$group"; fi
     printf '%s\n' "$group"
@@ -41,6 +42,7 @@ for group in initial fp layout vector inputs depth overlap post rows triple stor
 done
 python3 -B tools/simulcheck/settle.py
 python3 -B tools/simulcheck/settle.py --confirm
+python3 -B tools/simulcheck/settle.py --word
 python3 -B tools/simulcheck/choose.py --check
 python3 -B tools/simulcheck/test_sensitivity.py
 python3 -B tools/simulcheck/sensitivity.py --check

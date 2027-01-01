@@ -248,18 +248,23 @@ func main() {
 	strides := flag.Bool("strides", false, "measure stored right-column pairs and a split dense reference")
 	scatter := flag.Bool("scatter", false, "write the three digits to their final rows without a restoring copy")
 	confirm := flag.Bool("confirm", false, "repeat the entire split and compressed comparison with independent inputs")
-	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter or -confirm")
+	word := flag.Bool("word", false, "compare signed five-trit tables with one-trit updates on packed columns")
+	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter, -confirm or -word")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm, *word} {
 		if selected {
 			modes++
 		}
 	}
-	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm) {
+	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm || *word) {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *word {
+		runSettled(cmd, *settle, wordJobs(), "guarded")
+		return
+	}
 	if *scatter {
 		runSettled(cmd, *settle, scatterJobs(), "scatter")
 		return
