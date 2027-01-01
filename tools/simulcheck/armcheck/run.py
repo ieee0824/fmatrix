@@ -69,7 +69,9 @@ def main():
     opt = parser.parse_args()
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
-    out = Path(tempfile.mkdtemp(prefix="simul-arm.", dir=build))
+    # The guest combines a subset of Go sources with ARM-only types.
+    # Keep its explicit "go build ." out of the host's "go test ./...".
+    out = Path(tempfile.mkdtemp(prefix="_simul-arm.", dir=build))
     print(out, file=sys.stderr)
     fixtures = "wide_fixtures.go" if opt.wide or opt.levels else "fixtures.go"
     stem = "arm-levels" if opt.levels else "arm-wide" if opt.wide else "arm"
