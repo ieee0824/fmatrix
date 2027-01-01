@@ -71,6 +71,7 @@ def main():
     mode.add_argument("--scaled", action="store_true", help="check scaled triples and nonfinite partial sums")
     mode.add_argument("--adjacent", action="store_true", help="check three adjacent observations, overflow and repair")
     mode.add_argument("--octets", action="store_true", help="test five and eight digits at exact FP32 limits")
+    mode.add_argument("--couple", action="store_true", help="test long products, two-word sums and shared checks")
     opt = parser.parse_args()
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
@@ -82,7 +83,17 @@ def main():
     stem = "arm-levels" if opt.levels else "arm-wide" if opt.wide else "arm"
     shared = [HERE / "vfp_arm.s", ROOT / "tools/armprobe/guest/boot_arm.s"]
     tags = "armprobe"
-    if opt.octets:
+    if opt.couple:
+        stem, tags = "arm-couple", "armprobe,coupleprobe"
+        files = [HERE / "couple_fixtures.go", HERE / "couple_guest_arm.go",
+                 HERE.parent / "digitcore.go",
+                 HERE.parent / "middle_core.go",
+                 HERE.parent / "scaled_core.go",
+                 HERE.parent / "ladders_core.go",
+                 HERE.parent / "twist_core.go",
+                 HERE.parent / "couple_core.go"]
+        command = ["go", "run", "couple_fixtures.go"]
+    elif opt.octets:
         stem, tags = "arm-octets", "armprobe,octetsprobe"
         files = [HERE / "octets_fixtures.go", HERE / "octets_guest_arm.go",
                  HERE.parent / "storage.go",
