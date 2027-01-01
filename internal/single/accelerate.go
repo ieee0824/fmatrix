@@ -40,6 +40,12 @@ var SGEMM = func(c, a, b []float32, m, k, n, lda int) {
 	C.cblas_sgemm(C.CblasRowMajor, C.CblasNoTrans, C.CblasNoTrans, C.int(m), C.int(n), C.int(k), 1, (*C.float)(unsafe.Pointer(&a[0])), C.int(lda), (*C.float)(unsafe.Pointer(&b[0])), C.int(n), 0, (*C.float)(unsafe.Pointer(&c[0])), C.int(n))
 }
 
+// SGEMMAdd computes C += A B with the same layout as SGEMM.
+// It is used only for explicit accumulation across depth panels.
+var SGEMMAdd = func(c, a, b []float32, m, k, n, lda int) {
+	C.cblas_sgemm(C.CblasRowMajor, C.CblasNoTrans, C.CblasNoTrans, C.int(m), C.int(n), C.int(k), 1, (*C.float)(unsafe.Pointer(&a[0])), C.int(lda), (*C.float)(unsafe.Pointer(&b[0])), C.int(n), 1, (*C.float)(unsafe.Pointer(&c[0])), C.int(n))
+}
+
 // SGEMV computes y = A x allowing padding after each row of A.
 var SGEMV = func(y, a, x []float32, m, k, lda int) {
 	C.cblas_sgemv(C.CblasRowMajor, C.CblasNoTrans, C.int(m), C.int(k), 1, (*C.float)(unsafe.Pointer(&a[0])), C.int(lda), (*C.float)(unsafe.Pointer(&x[0])), 1, 0, (*C.float)(unsafe.Pointer(&y[0])), 1)
