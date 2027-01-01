@@ -37,7 +37,7 @@ def comparisons(path):
         label = table.stem[len("product_"):]
         if label in {"times", "clocks", "paired", "windows"}:
             continue
-        if path.name in ("parity", "energy", "carry") and label == "primary":
+        if path.name in ("parity", "energy", "carry", "stripe") and label == "primary":
             # The fastest baseline can change between orders. Bound the
             # fixed comparisons separately in their dedicated rows.
             continue
@@ -79,9 +79,11 @@ def main():
     mode.add_argument("--energy", action="store_true", help="report each fixed comparison for digit checks")
     mode.add_argument("--carry", action="store_true", help="report each fixed comparison for carry compression")
     mode.add_argument("--chain", action="store_true", help="report comparisons for linked checks")
+    mode.add_argument("--stripe", action="store_true", help="report comparisons for right check columns")
     args = parser.parse_args()
-    if args.word or args.parity or args.energy or args.carry or args.chain:
-        path = BASE / ("chain" if args.chain else "carry" if args.carry else "energy" if args.energy else "parity" if args.parity else "word")
+    if args.word or args.parity or args.energy or args.carry or args.chain or args.stripe:
+        chosen = next(k for k in ("word", "parity", "energy", "carry", "chain", "stripe") if getattr(args, k))
+        path = BASE / chosen
         pairs.emit(list(comparisons(path)), path / "sensitivity.csv", args.check)
         return
     out = [r for group in GROUPS for r in comparisons(BASE / group)]
