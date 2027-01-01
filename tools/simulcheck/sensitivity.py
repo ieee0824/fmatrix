@@ -69,7 +69,11 @@ def comparisons(path):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--word", action="store_true", help="report signed table comparisons separately")
     args = parser.parse_args()
+    if args.word:
+        pairs.emit(list(comparisons(BASE / "word")), BASE / "word/sensitivity.csv", args.check)
+        return
     out = [r for group in GROUPS for r in comparisons(BASE / group)]
     pairs.emit(out, BASE / "sensitivity.csv", args.check)
 

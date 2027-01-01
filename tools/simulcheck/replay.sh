@@ -3,6 +3,8 @@
 set -eu
 cd "$(dirname "$0")/../.."
 go test -count=1 ./tools/simulcheck ./tools/schedulecheck ./internal/benchpair
+work=$(go test -count=1 -v ./tools/digitwork) || { printf '%s\n' "$work"; exit 1; }
+printf '%s\n' "$work" | sed -n 's/^word-work,//p' | cmp - results/simulcheck/word/work.csv
 for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word; do
     base=results/simulcheck
     case "$group" in
@@ -46,3 +48,4 @@ python3 -B tools/simulcheck/settle.py --word
 python3 -B tools/simulcheck/choose.py --check
 python3 -B tools/simulcheck/test_sensitivity.py
 python3 -B tools/simulcheck/sensitivity.py --check
+python3 -B tools/simulcheck/sensitivity.py --word --check
