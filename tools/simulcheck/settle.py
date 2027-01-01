@@ -58,6 +58,7 @@ if __name__ == "__main__":
     mode.add_argument("--middle", action="store_true")
     mode.add_argument("--slab", action="store_true")
     mode.add_argument("--scaled", action="store_true")
+    mode.add_argument("--nines", action="store_true")
     selection = parser.parse_args()
     group, series, n = ("confirm", 57500, 9) if selection.confirm else ("scatter", 57400, 18)
     if selection.word:
@@ -92,5 +93,7 @@ if __name__ == "__main__":
         group, series, n = "slab", 59000, 12
     if selection.scaled:
         group, series, n = "scaled", 59100, 12
+    if selection.nines:
+        group, series, n = "nines", 59200, 12
     for s in (series + 1, series + 2):
         audit(Path(__file__).resolve().parents[2] / "results/simulcheck" / group / "raw", s, n)

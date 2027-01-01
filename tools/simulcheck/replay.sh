@@ -41,11 +41,12 @@ recompute_answers() {
 go test -count=1 ./tools/simulcheck ./tools/schedulecheck ./internal/benchpair ./tools/endpointcheck ./tools/columncheck
 go run ./tools/endpointcheck | cmp - results/simulcheck/endpoint.csv
 go run ./tools/columncheck | cmp - results/simulcheck/column-packing.csv
+go run ./tools/columncheck -chain | cmp - results/simulcheck/column-chain.csv
 work=$(go test -count=1 -v ./tools/digitwork) || { printf '%s\n' "$work"; exit 1; }
 printf '%s\n' "$work" | sed -n 's/^word-work,//p' | cmp - results/simulcheck/word/work.csv
 plan=$(FMATRIX_CHECK_PLAN=1 go test -count=1 -v -run '^TestPortableCarryPlan$' ./tools/simulcheck) || { printf '%s\n' "$plan"; exit 1; }
 printf '%s\n' "$plan" | sed -n 's/^plan,//p' | cmp - results/simulcheck/carry/packets.csv
-for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word parity energy carry chain stripe peak geometry margin lanes quartet envelope bands middle slab scaled; do
+for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word parity energy carry chain stripe peak geometry margin lanes quartet envelope bands middle slab scaled nines; do
     base=results/simulcheck
     case "$group" in
         initial) mode=; series=553 ;;
@@ -87,6 +88,7 @@ for group in initial fp layout vector inputs depth overlap post rows triple stor
         middle) mode=--middle; series=589 ;;
         slab) mode=--slab; series=590 ;;
         scaled) mode=--scaled; series=591 ;;
+        nines) mode=--nines; series=592 ;;
     esac
     if [ "$group" != initial ]; then base="$base/$group"; fi
     printf '%s\n' "$group"
@@ -116,6 +118,7 @@ python3 -B tools/simulcheck/settle.py --bands
 python3 -B tools/simulcheck/settle.py --middle
 python3 -B tools/simulcheck/settle.py --slab
 python3 -B tools/simulcheck/settle.py --scaled
+python3 -B tools/simulcheck/settle.py --nines
 python3 -B tools/simulcheck/choose.py --check
 python3 -B tools/simulcheck/test_sensitivity.py
 python3 -B tools/simulcheck/sensitivity.py --check
@@ -135,3 +138,4 @@ python3 -B tools/simulcheck/sensitivity.py --bands --check
 python3 -B tools/simulcheck/sensitivity.py --middle --check
 python3 -B tools/simulcheck/sensitivity.py --slab --check
 python3 -B tools/simulcheck/sensitivity.py --scaled --check
+python3 -B tools/simulcheck/sensitivity.py --nines --check
