@@ -37,6 +37,10 @@ def comparisons(path):
         label = table.stem[len("product_"):]
         if label in {"times", "clocks", "paired", "windows"}:
             continue
+        if path.name == "parity" and label == "primary":
+            # The fastest baseline can change between orders. Bound the
+            # three fixed comparisons separately in the fit_* rows.
+            continue
         rows = pairs.table(table)
         pairs.require(len(cases) == len(rows) and {r["case"] for r in rows} == cases, table)
         grouped = defaultdict(list)
@@ -69,10 +73,13 @@ def comparisons(path):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("--word", action="store_true", help="report signed table comparisons separately")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--word", action="store_true", help="report signed table comparisons separately")
+    mode.add_argument("--parity", action="store_true", help="report each fixed comparison for odd radices")
     args = parser.parse_args()
-    if args.word:
-        pairs.emit(list(comparisons(BASE / "word")), BASE / "word/sensitivity.csv", args.check)
+    if args.word or args.parity:
+        path = BASE / ("parity" if args.parity else "word")
+        pairs.emit(list(comparisons(path)), path / "sensitivity.csv", args.check)
         return
     out = [r for group in GROUPS for r in comparisons(BASE / group)]
     pairs.emit(out, BASE / "sensitivity.csv", args.check)

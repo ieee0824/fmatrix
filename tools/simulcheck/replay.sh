@@ -5,7 +5,7 @@ cd "$(dirname "$0")/../.."
 go test -count=1 ./tools/simulcheck ./tools/schedulecheck ./internal/benchpair
 work=$(go test -count=1 -v ./tools/digitwork) || { printf '%s\n' "$work"; exit 1; }
 printf '%s\n' "$work" | sed -n 's/^word-work,//p' | cmp - results/simulcheck/word/work.csv
-for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word; do
+for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word parity; do
     base=results/simulcheck
     case "$group" in
         initial) mode=; series=553 ;;
@@ -32,6 +32,7 @@ for group in initial fp layout vector inputs depth overlap post rows triple stor
         scatter) mode=--scatter; series=574 ;;
         confirm) mode=--confirm; series=575 ;;
         word) mode=--word; series=576 ;;
+        parity) mode=--parity; series=577 ;;
     esac
     if [ "$group" != initial ]; then base="$base/$group"; fi
     printf '%s\n' "$group"
@@ -45,7 +46,9 @@ done
 python3 -B tools/simulcheck/settle.py
 python3 -B tools/simulcheck/settle.py --confirm
 python3 -B tools/simulcheck/settle.py --word
+python3 -B tools/simulcheck/settle.py --parity
 python3 -B tools/simulcheck/choose.py --check
 python3 -B tools/simulcheck/test_sensitivity.py
 python3 -B tools/simulcheck/sensitivity.py --check
 python3 -B tools/simulcheck/sensitivity.py --word --check
+python3 -B tools/simulcheck/sensitivity.py --parity --check
