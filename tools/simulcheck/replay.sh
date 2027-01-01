@@ -50,12 +50,13 @@ go run ./tools/columncheck -half | cmp - results/simulcheck/column-half.csv
 go run ./tools/columncheck -peel | cmp - results/simulcheck/column-peel.csv
 go run ./tools/columncheck -stairs | cmp - results/simulcheck/column-stairs.csv
 go run ./tools/columncheck -seven | cmp - results/simulcheck/column-seven.csv
+go run ./tools/columncheck -slope | cmp - results/simulcheck/column-slope.csv
 python3 -B tools/simulcheck/preflight.py
 work=$(go test -count=1 -v ./tools/digitwork) || { printf '%s\n' "$work"; exit 1; }
 printf '%s\n' "$work" | sed -n 's/^word-work,//p' | cmp - results/simulcheck/word/work.csv
 plan=$(FMATRIX_CHECK_PLAN=1 go test -count=1 -v -run '^TestPortableCarryPlan$' ./tools/simulcheck) || { printf '%s\n' "$plan"; exit 1; }
 printf '%s\n' "$plan" | sed -n 's/^plan,//p' | cmp - results/simulcheck/carry/packets.csv
-for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word parity energy carry chain stripe peak geometry margin lanes quartet envelope bands middle slab scaled nines adjacent fifth duet powers octets ladders; do
+for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word parity energy carry chain stripe peak geometry margin lanes quartet envelope bands middle slab scaled nines adjacent fifth duet powers octets ladders twist; do
     base=results/simulcheck
     case "$group" in
         initial) mode=; series=553 ;;
@@ -104,6 +105,7 @@ for group in initial fp layout vector inputs depth overlap post rows triple stor
         powers) mode=--powers; series=596 ;;
         octets) mode=--octets; series=597 ;;
         ladders) mode=--ladders; series=598 ;;
+        twist) mode=--twist; series=599 ;;
     esac
     if [ "$group" != initial ]; then base="$base/$group"; fi
     printf '%s\n' "$group"
@@ -140,6 +142,7 @@ python3 -B tools/simulcheck/settle.py --duet
 python3 -B tools/simulcheck/settle.py --powers
 python3 -B tools/simulcheck/settle.py --octets
 python3 -B tools/simulcheck/settle.py --ladders
+python3 -B tools/simulcheck/settle.py --twist
 python3 -B tools/simulcheck/choose.py --check
 python3 -B tools/simulcheck/test_sensitivity.py
 python3 -B tools/simulcheck/sensitivity.py --check
@@ -166,3 +169,4 @@ python3 -B tools/simulcheck/sensitivity.py --duet --check
 python3 -B tools/simulcheck/sensitivity.py --powers --check
 python3 -B tools/simulcheck/sensitivity.py --octets --check
 python3 -B tools/simulcheck/sensitivity.py --ladders --check
+python3 -B tools/simulcheck/sensitivity.py --twist --check
