@@ -24,7 +24,7 @@ func TestOddResidualDomain(t *testing.T) {
 		}
 		// Include a non-aligned tail and the in-place top digit.
 		lowLimit, midLimit := 1+count%256, 1+(count/7)%256
-		alarm := splitOdd(lo[:n], mid[:n], hi[:n], hi[:n], lowLimit, midLimit)
+		alarm := splitOdd(lo[:n], mid[:n], hi[:n], hi[:n], fixedOdd, lowLimit, midLimit)
 		detected := false
 		for j := range n {
 			z := start + j
@@ -66,11 +66,57 @@ func TestOddSignalLanes(t *testing.T) {
 			if pos >= 0 {
 				h[pos] = float32(factor * 67)
 			}
-			if got := splitOdd(l, m, h, h, 67, 67); got != (pos >= 0) {
+			if got := splitOdd(l, m, h, h, fixedOdd, 67, 67); got != (pos >= 0) {
 				t.Fatal(pos, factor, got)
 			}
 		}
 	}
+}
+
+func TestOddMixedCorners(t *testing.T) {
+	const n = 263
+	checked := 0
+	for _, a := range []int{0, 1, 63, 127, 149, 192, 216, 249, 256, 257, 329, 510} {
+		for _, b := range []int{0, 22, 128, 200, 239, 253, 257, 390, 510} {
+			for _, c := range []int{0, 1, 137, 183, 213, 238, 245, 253, 254, 275, 490, 880, 2047} {
+				q := widestOdd(a, b, c)
+				if q.low == 0 {
+					continue
+				}
+				plan := parityPlan{height: 1, words: 1, weight: []int{a, b, c}, radix: []oddRadix{q}, rows: []uint64{1, 2}}
+				plan.cols[0] = make([]uint64, n)
+				l, m, h := make([]float32, n), make([]float32, n), make([]float32, n)
+				var expected [n][3]int
+				for i := range n {
+					var z int
+					for d, w := range []int{a, b, c} {
+						x := max(0, w-(i/8>>d)&3)
+						if i&(1<<d) != 0 {
+							x = -x
+						}
+						expected[i][d] = x
+						z += x * [3]int{1, q.low, q.low * q.middle}[d]
+						plan.cols[0][i] |= uint64(x&1) << d
+					}
+					h[i] = float32(z)
+				}
+				if splitOdd(l, m, h, h, q, q.low-a, q.middle-b) {
+					var s parityStats
+					plan.repairRow(l, m, h, 0, 0, &s)
+				}
+				for i, v := range expected {
+					if l[i] != float32(v[0]) || m[i] != float32(v[1]) || h[i] != float32(v[2]) {
+						t.Fatal(a, b, c, q, i, v, l[i], m[i], h[i])
+					}
+				}
+				checked += n
+			}
+		}
+	}
+	if checked < 100000 {
+		t.Fatal(checked)
+	}
+	t.Logf("%d legal mixed triples including SIMD tails", checked)
 }
 
 func TestOddProducts(t *testing.T) {
@@ -98,7 +144,7 @@ func TestOddProducts(t *testing.T) {
 			}
 			r.reference()
 		}
-		p := r.parityPlan()
+		p := r.parityPlan(false)
 		if c.name == "mixed" && (p.split != 1 || p.split == p.height) {
 			t.Fatal(p.split)
 		}
@@ -124,29 +170,31 @@ func TestOddStudyWork(t *testing.T) {
 		t.Skip("opt-in Accelerate input audit")
 	}
 	defer single.Start()()
-	fmt.Println("odd-work,case,seed,m,k,n,right,triples,split,packed_macs,pair_macs,aux_bytes,rescans,suspect,queries,corrected,restart")
+	fmt.Println("odd-work,case,seed,m,k,n,right,method,triples,split,packed_macs,pair_macs,mask_bytes,rescans,suspect,queries,corrected,would_restart")
 	for _, c := range parityCases() {
 		r := drawRows(c)
-		p := r.parityPlan()
 		w := r.tripleWork()
-		for j, ref := range r.want {
-			stats := p.run(r, w, j, false)
-			for i, x := range ref {
-				if w.dst[i] != float32(x) {
-					t.Fatal(c, j, i)
+		for _, name := range []string{"parity", "fit"} {
+			p := r.parityPlan(name == "fit")
+			for j, ref := range r.want {
+				stats := p.run(r, w, j, false)
+				for i, x := range ref {
+					if w.dst[i] != float32(x) {
+						t.Fatal(c, j, i)
+					}
 				}
-			}
-			restarted := p.run(r, w, j, true).restart
-			if restarted != (stats.rescans > 0) {
-				t.Fatal(c, j, stats)
-			}
-			for i, x := range ref {
-				if w.dst[i] != float32(x) {
-					t.Fatal(c, j, i)
+				restarted := p.run(r, w, j, true).restart
+				if restarted != (stats.rescans > 0) {
+					t.Fatal(c, j, stats)
 				}
+				for i, x := range ref {
+					if w.dst[i] != float32(x) {
+						t.Fatal(c, j, i)
+					}
+				}
+				fmt.Printf("odd-work,%s,%d,%d,%d,%d,%d,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%t\n", c.name, c.seed, r.m, r.k, r.n, j, name, p.height-p.split, p.split,
+					(p.height+p.split)*r.k*r.n, ((r.m+1)/2)*r.k*r.n, 8*(len(p.rows)+len(p.cols[j])), stats.rescans, stats.suspect, stats.queries, stats.corrected, restarted)
 			}
-			fmt.Printf("odd-work,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%t\n", c.name, c.seed, r.m, r.k, r.n, j, p.height-p.split, p.split,
-				(p.height+p.split)*r.k*r.n, ((r.m+1)/2)*r.k*r.n, 8*(len(p.rows)+len(p.cols[j])), stats.rescans, stats.suspect, stats.queries, stats.corrected, restarted)
 		}
 	}
 }

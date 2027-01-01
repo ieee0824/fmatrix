@@ -12,10 +12,35 @@ import (
 // can ever need a parity query. The high digit has a stricter FP32 cap.
 const oddBase = 257
 
+type oddRadix struct{ low, middle int }
+
+var fixedOdd = oddRadix{oddBase, oddBase}
+
+// For fixed row positions, maximize the smaller of b-W0 and c-W1.
+// For each target gap choose the two smallest admissible odd spacings.
+// Any larger pair needs at least as much room. Reserve 512 for rounding
+// in an intermediate b*q when multiplication and subtraction are separate.
+func widestOdd(x, y, z int) oddRadix {
+	var best oddRadix
+	lo, hi := 1, 511
+	for lo <= hi {
+		gap := (lo + hi) / 2
+		b, c := max(129, x+gap)|1, max(129, y+gap)|1
+		if b > 511 || c > 511 || x+b*(y+c*z) > (1<<24)-512 {
+			hi = gap - 1
+		} else {
+			best = oddRadix{b, c}
+			lo = gap + 1
+		}
+	}
+	return best
+}
+
 type parityPlan struct {
 	left, extra          []float32
 	height, words, split int
 	weight               []int
+	radix                []oddRadix
 	extraRow             []int // 0 for an admitted triple, one-based for a split
 	rows                 []uint64
 	cols                 [benchpair.Changes][]uint64
@@ -26,10 +51,10 @@ type parityStats struct {
 	restart                              bool
 }
 
-func (r *rowData) parityPlan() *parityPlan {
+func (r *rowData) parityPlan(fit bool) *parityPlan {
 	h, words := (r.m+2)/3, (r.k+63)/64
 	p := &parityPlan{height: h, words: words, weight: make([]int, 3*h), extraRow: make([]int, h),
-		rows: make([]uint64, 2*h*words)}
+		rows: make([]uint64, 2*h*words), radix: make([]oddRadix, h)}
 	for i := range r.m {
 		for k, v := range r.a[i*r.k:][:r.k] {
 			if v == 0 {
@@ -52,7 +77,13 @@ func (r *rowData) parityPlan() *parityPlan {
 		}
 	}
 	for i := range h {
-		if p.weight[i] >= oddBase || p.weight[i+h] >= oddBase || p.weight[i+2*h] > 253 {
+		x, y, z := p.weight[i], p.weight[i+h], p.weight[i+2*h]
+		if fit {
+			p.radix[i] = widestOdd(x, y, z)
+		} else if x < oddBase && y < oddBase && z <= 253 {
+			p.radix[i] = fixedOdd
+		}
+		if p.radix[i].low == 0 {
 			p.split++
 			p.extraRow[i] = p.split
 		}
@@ -65,7 +96,8 @@ func (r *rowData) parityPlan() *parityPlan {
 	}
 	for i := range r.m {
 		group, digit := i%h, i/h
-		row, factor := group, [3]int{1, oddBase, oddBase * oddBase}[digit]
+		q := p.radix[group]
+		row, factor := group, [3]int{1, q.low, q.low * q.middle}[digit]
 		if extra := p.extraRow[group]; extra != 0 {
 			if digit == 2 {
 				row = h + extra - 1
@@ -94,15 +126,15 @@ func oddSign(x int) int {
 
 // The only two possible signed representatives differ by an odd number.
 // An overlap of the nonzero masks gives the missing parity bit.
-func oddDigit(z, weight int, a, b []uint64, counts *parityStats) int {
-	x := z % oddBase
-	if x > 128 {
-		x -= oddBase
+func oddDigit(z, weight, base int, a, b []uint64, counts *parityStats) int {
+	x := z % base
+	if x > base/2 {
+		x -= base
 	}
-	if x < -128 {
-		x += oddBase
+	if x < -base/2 {
+		x += base
 	}
-	if oddAbs(x)+weight < oddBase {
+	if oddAbs(x)+weight < base {
 		return x
 	}
 	counts.queries++
@@ -113,9 +145,9 @@ func oddDigit(z, weight int, a, b []uint64, counts *parityStats) int {
 	if bits.OnesCount64(v)&1 != x&1 {
 		counts.corrected++
 		if x < 0 {
-			return x + oddBase
+			return x + base
 		}
-		return x - oddBase
+		return x - base
 	}
 	return x
 }
@@ -126,20 +158,21 @@ func oddDigit(z, weight int, a, b []uint64, counts *parityStats) int {
 func (p *parityPlan) repairRow(lo, mid, hi []float32, i, j int, counts *parityStats) {
 	counts.rescans++
 	w, h := p.words, p.height
+	q := p.radix[i]
 	lower, middle := p.weight[i], p.weight[i+h]
 	a, b := p.rows[i*w:][:w], p.rows[(i+h)*w:][:w]
 	for col := range hi {
 		x, y := int(lo[col]), int(mid[col])
-		if oddAbs(x)+lower < oddBase && oddAbs(y)+middle < oddBase {
+		if oddAbs(x)+lower < q.low && oddAbs(y)+middle < q.middle {
 			continue
 		}
 		counts.suspect++
-		z := x + oddBase*(y+oddBase*int(hi[col]))
+		z := x + q.low*(y+q.middle*int(hi[col]))
 		mask := p.cols[j][col*w:][:w]
-		x = oddDigit(z, lower, a, mask, counts)
-		z = (z - x) / oddBase
-		y = oddDigit(z, middle, b, mask, counts)
-		lo[col], mid[col], hi[col] = float32(x), float32(y), float32((z-y)/oddBase)
+		x = oddDigit(z, lower, q.low, a, mask, counts)
+		z = (z - x) / q.low
+		y = oddDigit(z, middle, q.middle, b, mask, counts)
+		lo[col], mid[col], hi[col] = float32(x), float32(y), float32((z-y)/q.middle)
 	}
 }
 

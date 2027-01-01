@@ -27,7 +27,8 @@ func (p *parityPlan) run(r *rowData, w *rowWork, j int, restart bool) (stats par
 			copy(hi, packed[(height+extra-1)*n:][:n])
 			continue
 		}
-		if splitOdd(lo, mid, hi, src, oddBase-p.weight[i], oddBase-p.weight[i+height]) {
+		q := p.radix[i]
+		if splitOdd(lo, mid, hi, src, q, q.low-p.weight[i], q.middle-p.weight[i+height]) {
 			if restart {
 				r.product2(dst, w.pair, w.b[j])
 				stats.restart = true
@@ -43,7 +44,7 @@ func makeParity(r *rowData) []single.Method {
 	w := r.tripleWork()
 	ref := r.referenceLoop(w)
 	old := r.triple(true)
-	p := r.parityPlan()
+	p, fit := r.parityPlan(false), r.parityPlan(true)
 	var cols [benchpair.Changes][]float32
 	for j := range cols {
 		cols[j] = axisFold(w.b[j], r.k, r.n)
@@ -58,5 +59,6 @@ func makeParity(r *rowData) []single.Method {
 		r.verify("three", w.dst, func(j int) { old.run(r, w, j) }),
 		r.verify("restart", w.dst, func(j int) { p.run(r, w, j, true) }),
 		r.verify("parity", w.dst, func(j int) { p.run(r, w, j, false) }),
+		r.verify("fit", w.dst, func(j int) { fit.run(r, w, j, false) }),
 	}
 }

@@ -231,14 +231,15 @@ func {{$name}}(lo,{{if ne $name "splitWide2"}}mid,{{end}}hi{{if eq $name "splitW
 // Check the actual residuals, including non-fused multiply/add rounding.
 // A wrong trit sum differs by at least one radix, hence the support
 // threshold forces a rescan before such a value can escape.
-func splitOdd(lo,mid,hi,src []float32,lowLimit,midLimit int) bool {
+func splitOdd(lo,mid,hi,src []float32,radix oddRadix,lowLimit,midLimit int) bool {
     w:=simd.Float32s{}.Len()
     end:=len(src)-len(src)%({{.Unroll}}*w)
     lo,mid,hi=lo[:len(src)],mid[:len(src)],hi[:len(src)]
     const bias=float32(1.5*(1<<23))
-    d,neg:=simd.BroadcastFloat32s(bias),simd.BroadcastFloat32s(-oddBase)
-    u:=simd.BroadcastFloat32s(1.0/oddBase)
-    v:=simd.BroadcastFloat32s(1.0/(oddBase*oddBase))
+    d:=simd.BroadcastFloat32s(bias)
+    neg,neg2:=simd.BroadcastFloat32s(-float32(radix.low)),simd.BroadcastFloat32s(-float32(radix.middle))
+    u:=simd.BroadcastFloat32s(1.0/float32(radix.low))
+    v:=simd.BroadcastFloat32s(1.0/float32(radix.low*radix.middle))
     var f,g,a,b simd.Float32s
     i:=0
     for ;i<end;i+={{.Unroll}}*w {
@@ -249,7 +250,7 @@ func splitOdd(lo,mid,hi,src []float32,lowLimit,midLimit int) bool {
         p,q {{.Bind}} x.MulAdd(u,d).Sub(d),y.MulAdd(u,d).Sub(d)
         r,s {{.Bind}} x.MulAdd(v,d).Sub(d),y.MulAdd(v,d).Sub(d)
         xx,yy {{.Bind}} p.MulAdd(neg,x),q.MulAdd(neg,y)
-        rr,ss {{.Bind}} r.MulAdd(neg,p),s.MulAdd(neg,q)
+        rr,ss {{.Bind}} r.MulAdd(neg2,p),s.MulAdd(neg2,q)
         xx.Store(l{{.Left}})
         yy.Store(l{{.Right}})
         rr.Store(m{{.Left}})
@@ -268,9 +269,9 @@ func splitOdd(lo,mid,hi,src []float32,lowLimit,midLimit int) bool {
     }
     for ;i<len(src);i++ {
         z:=int(src[i])
-        p:=(z+128*oddSign(z))/oddBase
-        q:=(p+128*oddSign(p))/oddBase
-        x,y:=z-oddBase*p,p-oddBase*q
+        p:=(z+(radix.low/2)*oddSign(z))/radix.low
+        q:=(p+(radix.middle/2)*oddSign(p))/radix.middle
+        x,y:=z-radix.low*p,p-radix.middle*q
         lo[i],mid[i],hi[i]=float32(x),float32(y),float32(q)
         failed=failed || oddAbs(x)>=lowLimit || oddAbs(y)>=midLimit
     }

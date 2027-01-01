@@ -838,14 +838,15 @@ func splitWide3To(lo, mid, hi, src []float32, base float32) {
 // Check the actual residuals, including non-fused multiply/add rounding.
 // A wrong trit sum differs by at least one radix, hence the support
 // threshold forces a rescan before such a value can escape.
-func splitOdd(lo, mid, hi, src []float32, lowLimit, midLimit int) bool {
+func splitOdd(lo, mid, hi, src []float32, radix oddRadix, lowLimit, midLimit int) bool {
 	w := simd.Float32s{}.Len()
 	end := len(src) - len(src)%(16*w)
 	lo, mid, hi = lo[:len(src)], mid[:len(src)], hi[:len(src)]
 	const bias = float32(1.5 * (1 << 23))
-	d, neg := simd.BroadcastFloat32s(bias), simd.BroadcastFloat32s(-oddBase)
-	u := simd.BroadcastFloat32s(1.0 / oddBase)
-	v := simd.BroadcastFloat32s(1.0 / (oddBase * oddBase))
+	d := simd.BroadcastFloat32s(bias)
+	neg, neg2 := simd.BroadcastFloat32s(-float32(radix.low)), simd.BroadcastFloat32s(-float32(radix.middle))
+	u := simd.BroadcastFloat32s(1.0 / float32(radix.low))
+	v := simd.BroadcastFloat32s(1.0 / float32(radix.low*radix.middle))
 	var f, g, a, b simd.Float32s
 	i := 0
 	for ; i < end; i += 16 * w {
@@ -856,7 +857,7 @@ func splitOdd(lo, mid, hi, src []float32, lowLimit, midLimit int) bool {
 		p, q := x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
 		r, s := x.MulAdd(v, d).Sub(d), y.MulAdd(v, d).Sub(d)
 		xx, yy := p.MulAdd(neg, x), q.MulAdd(neg, y)
-		rr, ss := r.MulAdd(neg, p), s.MulAdd(neg, q)
+		rr, ss := r.MulAdd(neg2, p), s.MulAdd(neg2, q)
 		xx.Store(l)
 		yy.Store(l[1*w:])
 		rr.Store(m)
@@ -870,7 +871,7 @@ func splitOdd(lo, mid, hi, src []float32, lowLimit, midLimit int) bool {
 		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
 		r, s = x.MulAdd(v, d).Sub(d), y.MulAdd(v, d).Sub(d)
 		xx, yy = p.MulAdd(neg, x), q.MulAdd(neg, y)
-		rr, ss = r.MulAdd(neg, p), s.MulAdd(neg, q)
+		rr, ss = r.MulAdd(neg2, p), s.MulAdd(neg2, q)
 		xx.Store(l[2*w:])
 		yy.Store(l[3*w:])
 		rr.Store(m[2*w:])
@@ -884,7 +885,7 @@ func splitOdd(lo, mid, hi, src []float32, lowLimit, midLimit int) bool {
 		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
 		r, s = x.MulAdd(v, d).Sub(d), y.MulAdd(v, d).Sub(d)
 		xx, yy = p.MulAdd(neg, x), q.MulAdd(neg, y)
-		rr, ss = r.MulAdd(neg, p), s.MulAdd(neg, q)
+		rr, ss = r.MulAdd(neg2, p), s.MulAdd(neg2, q)
 		xx.Store(l[4*w:])
 		yy.Store(l[5*w:])
 		rr.Store(m[4*w:])
@@ -898,7 +899,7 @@ func splitOdd(lo, mid, hi, src []float32, lowLimit, midLimit int) bool {
 		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
 		r, s = x.MulAdd(v, d).Sub(d), y.MulAdd(v, d).Sub(d)
 		xx, yy = p.MulAdd(neg, x), q.MulAdd(neg, y)
-		rr, ss = r.MulAdd(neg, p), s.MulAdd(neg, q)
+		rr, ss = r.MulAdd(neg2, p), s.MulAdd(neg2, q)
 		xx.Store(l[6*w:])
 		yy.Store(l[7*w:])
 		rr.Store(m[6*w:])
@@ -912,7 +913,7 @@ func splitOdd(lo, mid, hi, src []float32, lowLimit, midLimit int) bool {
 		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
 		r, s = x.MulAdd(v, d).Sub(d), y.MulAdd(v, d).Sub(d)
 		xx, yy = p.MulAdd(neg, x), q.MulAdd(neg, y)
-		rr, ss = r.MulAdd(neg, p), s.MulAdd(neg, q)
+		rr, ss = r.MulAdd(neg2, p), s.MulAdd(neg2, q)
 		xx.Store(l[8*w:])
 		yy.Store(l[9*w:])
 		rr.Store(m[8*w:])
@@ -926,7 +927,7 @@ func splitOdd(lo, mid, hi, src []float32, lowLimit, midLimit int) bool {
 		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
 		r, s = x.MulAdd(v, d).Sub(d), y.MulAdd(v, d).Sub(d)
 		xx, yy = p.MulAdd(neg, x), q.MulAdd(neg, y)
-		rr, ss = r.MulAdd(neg, p), s.MulAdd(neg, q)
+		rr, ss = r.MulAdd(neg2, p), s.MulAdd(neg2, q)
 		xx.Store(l[10*w:])
 		yy.Store(l[11*w:])
 		rr.Store(m[10*w:])
@@ -940,7 +941,7 @@ func splitOdd(lo, mid, hi, src []float32, lowLimit, midLimit int) bool {
 		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
 		r, s = x.MulAdd(v, d).Sub(d), y.MulAdd(v, d).Sub(d)
 		xx, yy = p.MulAdd(neg, x), q.MulAdd(neg, y)
-		rr, ss = r.MulAdd(neg, p), s.MulAdd(neg, q)
+		rr, ss = r.MulAdd(neg2, p), s.MulAdd(neg2, q)
 		xx.Store(l[12*w:])
 		yy.Store(l[13*w:])
 		rr.Store(m[12*w:])
@@ -954,7 +955,7 @@ func splitOdd(lo, mid, hi, src []float32, lowLimit, midLimit int) bool {
 		p, q = x.MulAdd(u, d).Sub(d), y.MulAdd(u, d).Sub(d)
 		r, s = x.MulAdd(v, d).Sub(d), y.MulAdd(v, d).Sub(d)
 		xx, yy = p.MulAdd(neg, x), q.MulAdd(neg, y)
-		rr, ss = r.MulAdd(neg, p), s.MulAdd(neg, q)
+		rr, ss = r.MulAdd(neg2, p), s.MulAdd(neg2, q)
 		xx.Store(l[14*w:])
 		yy.Store(l[15*w:])
 		rr.Store(m[14*w:])
@@ -973,9 +974,9 @@ func splitOdd(lo, mid, hi, src []float32, lowLimit, midLimit int) bool {
 	}
 	for ; i < len(src); i++ {
 		z := int(src[i])
-		p := (z + 128*oddSign(z)) / oddBase
-		q := (p + 128*oddSign(p)) / oddBase
-		x, y := z-oddBase*p, p-oddBase*q
+		p := (z + (radix.low/2)*oddSign(z)) / radix.low
+		q := (p + (radix.middle/2)*oddSign(p)) / radix.middle
+		x, y := z-radix.low*p, p-radix.middle*q
 		lo[i], mid[i], hi[i] = float32(x), float32(y), float32(q)
 		failed = failed || oddAbs(x) >= lowLimit || oddAbs(y) >= midLimit
 	}
