@@ -1,4 +1,4 @@
-//go:build arm && armprobe
+//go:build arm && armprobe && !wordprobe
 
 // Go/ARMv6 check under QEMU only. The fixed stack and UART come from
 // armprobe's boot code. No heap, OS or Go package initialization.

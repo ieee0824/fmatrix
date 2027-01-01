@@ -1,4 +1,4 @@
-"""Check five-trit storage and exact two- and three-row products on raspi0.
+"""Check five-trit storage, packed products and signed tables on raspi0.
 
 All generated files stay in a fresh build directory. Only our ARM ELF and
 generated input go into QEMU. We compare every single-precision output bit.
@@ -62,6 +62,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--wide", action="store_true", help="exercise the nonbinary bases and extreme digits")
     mode.add_argument("--levels", action="store_true", help="check every certified three-digit base")
+    mode.add_argument("--word", action="store_true", help="check the signed table kernel and word repair counts")
     opt = parser.parse_args()
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
@@ -69,11 +70,18 @@ def main():
     print(out, file=sys.stderr)
     fixtures = "wide_fixtures.go" if opt.wide or opt.levels else "fixtures.go"
     stem = "arm-levels" if opt.levels else "arm-wide" if opt.wide else "arm"
-    for p in [HERE / fixtures, HERE / "guest_arm.go", HERE / "wide_guest_arm.go", HERE / "vfp_arm.s",
-              HERE.parent / "storage.go", ROOT / "tools/armprobe/guest/boot_arm.s"]:
+    shared = [HERE / "vfp_arm.s", ROOT / "tools/armprobe/guest/boot_arm.s"]
+    tags = "armprobe"
+    if opt.word:
+        stem, tags = "arm-word", "armprobe,wordprobe"
+        files = [HERE / "word_fixtures.go", HERE / "word_guest_arm.go"]
+        command = ["go", "run", "-tags=armprobe", "word_fixtures.go"]
+    else:
+        files = [HERE / fixtures, HERE / "guest_arm.go", HERE / "wide_guest_arm.go", HERE.parent / "storage.go"]
+        command = ["go", "run", fixtures, "storage.go"]
+    for p in shared + files:
         shutil.copyfile(p, out / p.name)
     env = dict(os.environ, GOEXPERIMENT="")
-    command = ["go", "run", fixtures, "storage.go"]
     if opt.wide or opt.levels:
         for name in ("wide.go", "levels.go"):
             shutil.copyfile(HERE.parent / name, out / name)
@@ -82,7 +90,7 @@ def main():
         command.append("levels")
     table = subprocess.check_output(command, cwd=out, env=env)
     env.update(GOOS="linux", GOARCH="arm", GOARM="6", CGO_ENABLED="0")
-    subprocess.run(["go", "build", "-trimpath", "-buildvcs=false", "-tags=armprobe",
+    subprocess.run(["go", "build", "-trimpath", "-buildvcs=false", "-tags=" + tags,
                     "-ldflags=-E main.boot -T 0x101000", "-o", "guest.elf", "."],
                    cwd=out, env=env, check=True)
     expected = (out / "expected.bin").read_bytes()

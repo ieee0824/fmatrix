@@ -1,4 +1,4 @@
-//go:build arm && armprobe
+//go:build arm && armprobe && !wordprobe
 
 package main
 
