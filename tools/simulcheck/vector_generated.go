@@ -4327,6 +4327,275 @@ func coupleMismatch(y, check []float32, m int) bool {
 	return false
 }
 
+func splitNormFive(p *normPlan, out []float32, input [][]float32, limit int) bool {
+	h, w := p.h, simd.Float32s{}.Len()
+	unit := simd.BroadcastFloat32s(scaledBack)
+	q, g := p.v.digit.q, p.v.digit.g
+	inv := simd.BroadcastFloat32s(scaledBack / float32(q))
+	iq := simd.BroadcastFloat32s(1 / float32(q))
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	nq := simd.BroadcastFloat32s(-float32(q))
+	ng := simd.BroadcastFloat32s(-float32(g))
+	threshold := simd.BroadcastFloat32s(float32(limit))
+	all := simd.BroadcastInt32s(-1)
+	i := 0
+	for ; i+w <= h; i += w {
+		var energy simd.Float32s
+		var sx, su, sw, sb, sr simd.Float32s
+		for _, pair := range input {
+			f, k := simd.LoadFloat32s(pair[i:]), simd.LoadFloat32s(pair[h+i:])
+			a := f.MulAdd(inv, bias).Sub(bias)
+			b := k.MulAdd(inv, bias).Sub(bias)
+			z, u := f.Mul(unit), k.Mul(unit)
+			xx := a.MulAdd(nq, z)
+			uu := b.MulAdd(nq, u)
+			diff := b.MulAdd(ng, a)
+			r := diff.MulAdd(iq, bias).Sub(bias)
+			low := r.MulAdd(nq, diff)
+			energy = xx.MulAdd(xx, energy)
+			energy = uu.MulAdd(uu, energy)
+			energy = low.MulAdd(low, energy)
+			sx = sx.Add(xx)
+			su = su.Add(uu)
+			sw = sw.Add(low)
+			sb = sb.Add(b)
+			sr = sr.Add(r)
+
+		}
+
+		ok := energy.Less(threshold).ToInt32s()
+		ok.Store(p.good[i:])
+		all = all.And(ok)
+		sx.Store(out[i:])
+		su.Store(out[h+i:])
+		sw.Store(out[2*h+i:])
+		top := simd.Float32s{}.Sub(sr)
+		top.MulAdd(ng, sb).Store(out[3*h+i:])
+		top.Store(out[4*h+i:])
+	}
+	var lane [16]int32
+	all.Store(lane[:])
+	alert := false
+	for j := range w {
+		if lane[j] == 0 {
+			alert = true
+		}
+	}
+	for ; i < h; i++ {
+		p.good[i] = 1
+		if !p.tail(input, out, i, limit, normFive) {
+			p.good[i] = 0
+			alert = true
+		}
+	}
+	return alert
+}
+
+func splitNormRecoded(p *normPlan, out []float32, input [][]float32, limit int) bool {
+	h, w := p.h, simd.Float32s{}.Len()
+	unit := simd.BroadcastFloat32s(scaledBack)
+	q, g := p.v.digit.q, p.v.digit.g
+	inv := simd.BroadcastFloat32s(scaledBack / float32(q))
+	iq := simd.BroadcastFloat32s(1 / float32(q))
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	nq := simd.BroadcastFloat32s(-float32(q))
+	ng := simd.BroadcastFloat32s(-float32(g))
+	threshold := simd.BroadcastFloat32s(float32(limit))
+	all := simd.BroadcastInt32s(-1)
+	delta := simd.BroadcastFloat32s(float32(p.v.base - q))
+	inverse := simd.BroadcastFloat32s(1 / float32(p.v.base))
+	negative := simd.BroadcastFloat32s(-float32(p.v.base))
+	i := 0
+	for ; i+w <= h; i += w {
+		var energy simd.Float32s
+		var sa, sc simd.Float32s
+		for _, pair := range input {
+			f, k := simd.LoadFloat32s(pair[i:]), simd.LoadFloat32s(pair[h+i:])
+			a := f.MulAdd(inv, bias).Sub(bias)
+			b := k.MulAdd(inv, bias).Sub(bias)
+			z, u := f.Mul(unit), k.Mul(unit)
+			xx := a.MulAdd(nq, z)
+			uu := b.MulAdd(nq, u)
+			diff := b.MulAdd(ng, a)
+			r := diff.MulAdd(iq, bias).Sub(bias)
+			low := r.MulAdd(nq, diff)
+			energy = xx.MulAdd(xx, energy)
+			energy = uu.MulAdd(uu, energy)
+			energy = low.MulAdd(low, energy)
+			sa = sa.Add(a.MulAdd(delta, z))
+			sc = sc.Add(b.MulAdd(delta, u))
+
+		}
+
+		ok := energy.Less(threshold).ToInt32s()
+		a := sa.MulAdd(inverse, bias).Sub(bias)
+		sb := sc.MulAdd(inverse, bias).Sub(bias)
+		sx := a.MulAdd(negative, sa)
+		su := sb.MulAdd(negative, sc)
+		d := sb.MulAdd(ng, a)
+		sr := d.MulAdd(iq, bias).Sub(bias)
+		sw := sr.MulAdd(nq, d)
+		ok.Store(p.good[i:])
+		all = all.And(ok)
+		sx.Store(out[i:])
+		su.Store(out[h+i:])
+		sw.Store(out[2*h+i:])
+		top := simd.Float32s{}.Sub(sr)
+		top.MulAdd(ng, sb).Store(out[3*h+i:])
+		top.Store(out[4*h+i:])
+	}
+	var lane [16]int32
+	all.Store(lane[:])
+	alert := false
+	for j := range w {
+		if lane[j] == 0 {
+			alert = true
+		}
+	}
+	for ; i < h; i++ {
+		p.good[i] = 1
+		if !p.tail(input, out, i, limit, normRecoded) {
+			p.good[i] = 0
+			alert = true
+		}
+	}
+	return alert
+}
+
+func splitNormRaw(p *normPlan, out []float32, input [][]float32, limit int) bool {
+	h, w := p.h, simd.Float32s{}.Len()
+	unit := simd.BroadcastFloat32s(scaledBack)
+	q, g := p.v.digit.q, p.v.digit.g
+	inv := simd.BroadcastFloat32s(scaledBack / float32(q))
+	iq := simd.BroadcastFloat32s(1 / float32(q))
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	nq := simd.BroadcastFloat32s(-float32(q))
+	ng := simd.BroadcastFloat32s(-float32(g))
+	threshold := simd.BroadcastFloat32s(float32(limit))
+	all := simd.BroadcastInt32s(-1)
+	inverse, negative := iq, nq
+	maxWord := simd.BroadcastFloat32s(1 << 24)
+	i := 0
+	for ; i+w <= h; i += w {
+		var energy simd.Float32s
+		var sa, sc simd.Float32s
+		for _, pair := range input {
+			f, k := simd.LoadFloat32s(pair[i:]), simd.LoadFloat32s(pair[h+i:])
+			a := f.MulAdd(inv, bias).Sub(bias)
+			b := k.MulAdd(inv, bias).Sub(bias)
+			z, u := f.Mul(unit), k.Mul(unit)
+			xx := a.MulAdd(nq, z)
+			uu := b.MulAdd(nq, u)
+			diff := b.MulAdd(ng, a)
+			r := diff.MulAdd(iq, bias).Sub(bias)
+			low := r.MulAdd(nq, diff)
+			energy = xx.MulAdd(xx, energy)
+			energy = uu.MulAdd(uu, energy)
+			energy = low.MulAdd(low, energy)
+			sa = sa.Add(f)
+			sc = sc.Add(k)
+
+		}
+
+		ok := energy.Less(threshold).ToInt32s()
+		sa = sa.Mul(unit)
+		sc = sc.Mul(unit)
+		ok = ok.And(sa.Abs().Less(maxWord).And(sc.Abs().Less(maxWord)).ToInt32s())
+		a := sa.MulAdd(inverse, bias).Sub(bias)
+		sb := sc.MulAdd(inverse, bias).Sub(bias)
+		sx := a.MulAdd(negative, sa)
+		su := sb.MulAdd(negative, sc)
+		d := sb.MulAdd(ng, a)
+		sr := d.MulAdd(iq, bias).Sub(bias)
+		sw := sr.MulAdd(nq, d)
+		ok.Store(p.good[i:])
+		all = all.And(ok)
+		sx.Store(out[i:])
+		su.Store(out[h+i:])
+		sw.Store(out[2*h+i:])
+		top := simd.Float32s{}.Sub(sr)
+		top.MulAdd(ng, sb).Store(out[3*h+i:])
+		top.Store(out[4*h+i:])
+	}
+	var lane [16]int32
+	all.Store(lane[:])
+	alert := false
+	for j := range w {
+		if lane[j] == 0 {
+			alert = true
+		}
+	}
+	for ; i < h; i++ {
+		p.good[i] = 1
+		if !p.tail(input, out, i, limit, normRaw) {
+			p.good[i] = 0
+			alert = true
+		}
+	}
+	return alert
+}
+
+func splitNormEach(p *normPlan, out []float32, input [][]float32, limit int) bool {
+	h, w := p.h, simd.Float32s{}.Len()
+	unit := simd.BroadcastFloat32s(scaledBack)
+	q, g := p.v.digit.q, p.v.digit.g
+	inv := simd.BroadcastFloat32s(scaledBack / float32(q))
+	iq := simd.BroadcastFloat32s(1 / float32(q))
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	nq := simd.BroadcastFloat32s(-float32(q))
+	ng := simd.BroadcastFloat32s(-float32(g))
+	threshold := simd.BroadcastFloat32s(float32(limit))
+	all := simd.BroadcastInt32s(-1)
+	i := 0
+	for ; i+w <= h; i += w {
+		ok := simd.BroadcastInt32s(-1)
+		var sx, su, sw, sb, sr simd.Float32s
+		for _, pair := range input {
+			f, k := simd.LoadFloat32s(pair[i:]), simd.LoadFloat32s(pair[h+i:])
+			a := f.MulAdd(inv, bias).Sub(bias)
+			b := k.MulAdd(inv, bias).Sub(bias)
+			z, u := f.Mul(unit), k.Mul(unit)
+			xx := a.MulAdd(nq, z)
+			uu := b.MulAdd(nq, u)
+			diff := b.MulAdd(ng, a)
+			r := diff.MulAdd(iq, bias).Sub(bias)
+			low := r.MulAdd(nq, diff)
+			ok = ok.And(xx.Abs().Less(threshold).And(uu.Abs().Less(threshold)).And(low.Abs().Less(threshold)).ToInt32s())
+			sx = sx.Add(xx)
+			su = su.Add(uu)
+			sw = sw.Add(low)
+			sb = sb.Add(b)
+			sr = sr.Add(r)
+
+		}
+
+		ok.Store(p.good[i:])
+		all = all.And(ok)
+		sx.Store(out[i:])
+		su.Store(out[h+i:])
+		sw.Store(out[2*h+i:])
+		top := simd.Float32s{}.Sub(sr)
+		top.MulAdd(ng, sb).Store(out[3*h+i:])
+		top.Store(out[4*h+i:])
+	}
+	var lane [16]int32
+	all.Store(lane[:])
+	alert := false
+	for j := range w {
+		if lane[j] == 0 {
+			alert = true
+		}
+	}
+	for ; i < h; i++ {
+		p.good[i] = 1
+		if !p.tail(input, out, i, limit, normEach) {
+			p.good[i] = 0
+			alert = true
+		}
+	}
+	return alert
+}
+
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.
 func threeDirect(lo, mid, hi []float32) bool {

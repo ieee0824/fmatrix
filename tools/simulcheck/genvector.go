@@ -55,7 +55,8 @@ func main() {
 		Switches []bool
 		Adjacent []bandLoop
 		Couple   []bandLoop
-	}{unroll, slots, pairs, []checkLoop{{"splitCheckRow", unroll, pairs}, {"splitStripe", 4, pairs[:2]}, {"splitPeak", unroll, pairs}, {"splitGuard", 8, pairs[:4]}}, []checkLoop{{"splitOdd", unroll, pairs}, {"splitMargin", 8, pairs[:4]}, {"splitEnvelope", unroll, pairs}}, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo", "checkedLong"}, []string{"splitWide2", "splitWide3", "splitWide3To"}, []bandLoop{{"splitBands1", 1, slots[:1]}, {"splitBands4", 4, slots[:4]}}, []bool{false, true}, []bandLoop{{"splitAdjacent1", 1, slots[:1]}, {"splitAdjacent2", 2, slots[:2]}}, []bandLoop{{"Max", 2, slots[:2]}, {"One", 1, slots[:1]}, {"Square", 2, slots[:2]}}}
+		Norms    []string
+	}{unroll, slots, pairs, []checkLoop{{"splitCheckRow", unroll, pairs}, {"splitStripe", 4, pairs[:2]}, {"splitPeak", unroll, pairs}, {"splitGuard", 8, pairs[:4]}}, []checkLoop{{"splitOdd", unroll, pairs}, {"splitMargin", 8, pairs[:4]}, {"splitEnvelope", unroll, pairs}}, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo", "checkedLong"}, []string{"splitWide2", "splitWide3", "splitWide3To"}, []bandLoop{{"splitBands1", 1, slots[:1]}, {"splitBands4", 4, slots[:4]}}, []bool{false, true}, []bandLoop{{"splitAdjacent1", 1, slots[:1]}, {"splitAdjacent2", 2, slots[:2]}}, []bandLoop{{"Max", 2, slots[:2]}, {"One", 1, slots[:1]}, {"Square", 2, slots[:2]}}, []string{"Five", "Recoded", "Raw", "Each"}}
 	var src bytes.Buffer
 	if err := template.Must(template.New("vectors").Parse(source)).Execute(&src, data); err != nil {
 		panic(err)
@@ -1371,6 +1372,86 @@ func coupleMismatch(y,check []float32,m int)bool{
     return false
 }
 
+{{range $name:=.Norms}}
+func splitNorm{{$name}}(p *normPlan,out []float32,input [][]float32,limit int)bool{
+    h,w:=p.h,simd.Float32s{}.Len()
+    unit:=simd.BroadcastFloat32s(scaledBack)
+    q,g:=p.v.digit.q,p.v.digit.g
+    inv:=simd.BroadcastFloat32s(scaledBack/float32(q))
+    iq:=simd.BroadcastFloat32s(1/float32(q))
+    bias:=simd.BroadcastFloat32s(1.5*(1<<23))
+    nq:=simd.BroadcastFloat32s(-float32(q))
+    ng:=simd.BroadcastFloat32s(-float32(g))
+    threshold:=simd.BroadcastFloat32s(float32(limit))
+    all:=simd.BroadcastInt32s(-1)
+    {{if eq $name "Recoded"}}delta:=simd.BroadcastFloat32s(float32(p.v.base-q))
+    inverse:=simd.BroadcastFloat32s(1/float32(p.v.base))
+    negative:=simd.BroadcastFloat32s(-float32(p.v.base))
+    {{else if eq $name "Raw"}}inverse,negative:=iq,nq
+    maxWord:=simd.BroadcastFloat32s(1<<24)
+    {{end}}i:=0
+    for ;i+w<=h;i+=w{
+        {{if eq $name "Each"}}ok:=simd.BroadcastInt32s(-1)
+        {{else}}var energy simd.Float32s
+        {{end}}{{if or (eq $name "Five") (eq $name "Each")}}var sx,su,sw,sb,sr simd.Float32s
+        {{else}}var sa,sc simd.Float32s
+        {{end}}for _,pair:=range input{
+            f,k:=simd.LoadFloat32s(pair[i:]),simd.LoadFloat32s(pair[h+i:])
+            a:=f.MulAdd(inv,bias).Sub(bias)
+            b:=k.MulAdd(inv,bias).Sub(bias)
+            z,u:=f.Mul(unit),k.Mul(unit)
+            xx:=a.MulAdd(nq,z)
+            uu:=b.MulAdd(nq,u)
+            diff:=b.MulAdd(ng,a)
+            r:=diff.MulAdd(iq,bias).Sub(bias)
+            low:=r.MulAdd(nq,diff)
+            {{if eq $name "Each"}}ok=ok.And(xx.Abs().Less(threshold).And(uu.Abs().Less(threshold)).And(low.Abs().Less(threshold)).ToInt32s())
+            {{else}}energy=xx.MulAdd(xx,energy)
+            energy=uu.MulAdd(uu,energy)
+            energy=low.MulAdd(low,energy)
+            {{end}}{{if eq $name "Recoded"}}sa=sa.Add(a.MulAdd(delta,z))
+            sc=sc.Add(b.MulAdd(delta,u))
+            {{else if eq $name "Raw"}}sa=sa.Add(f)
+            sc=sc.Add(k)
+            {{else}}sx=sx.Add(xx)
+            su=su.Add(uu)
+            sw=sw.Add(low)
+            sb=sb.Add(b)
+            sr=sr.Add(r)
+            {{end}}
+        }
+
+        {{if ne $name "Each"}}ok:=energy.Less(threshold).ToInt32s()
+        {{end}}{{if eq $name "Raw"}}sa=sa.Mul(unit)
+        sc=sc.Mul(unit)
+        ok=ok.And(sa.Abs().Less(maxWord).And(sc.Abs().Less(maxWord)).ToInt32s())
+        {{end}}{{if or (eq $name "Recoded") (eq $name "Raw")}}a:=sa.MulAdd(inverse,bias).Sub(bias)
+        sb:=sc.MulAdd(inverse,bias).Sub(bias)
+        sx:=a.MulAdd(negative,sa)
+        su:=sb.MulAdd(negative,sc)
+        d:=sb.MulAdd(ng,a)
+        sr:=d.MulAdd(iq,bias).Sub(bias)
+        sw:=sr.MulAdd(nq,d)
+        {{end}}ok.Store(p.good[i:])
+        all=all.And(ok)
+        sx.Store(out[i:])
+        su.Store(out[h+i:])
+        sw.Store(out[2*h+i:])
+        top:=simd.Float32s{}.Sub(sr)
+        top.MulAdd(ng,sb).Store(out[3*h+i:])
+        top.Store(out[4*h+i:])
+    }
+    var lane [16]int32
+    all.Store(lane[:])
+    alert:=false
+    for j:=range w{if lane[j]==0{alert=true}}
+    for ;i<h;i++{
+        p.good[i]=1
+        if !p.tail(input,out,i,limit,norm{{$name}}){p.good[i]=0;alert=true}
+    }
+    return alert
+}
+{{end}}
 {{range $name:=.Triples}}
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.
