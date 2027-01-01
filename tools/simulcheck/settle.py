@@ -67,6 +67,7 @@ if __name__ == "__main__":
     mode.add_argument("--ladders", action="store_true")
     mode.add_argument("--twist", action="store_true")
     mode.add_argument("--couple", action="store_true")
+    mode.add_argument("--joined", action="store_true")
     selection = parser.parse_args()
     group, series, n = ("confirm", 57500, 9) if selection.confirm else ("scatter", 57400, 18)
     if selection.word:
@@ -119,5 +120,7 @@ if __name__ == "__main__":
         group, series, n = "twist", 59900, 12
     if selection.couple:
         group, series, n = "couple", 60000, 15
+    if selection.joined:
+        group, series, n = "joined", 60100, 12
     for s in (series + 1, series + 2):
         audit(Path(__file__).resolve().parents[2] / "results/simulcheck" / group / "raw", s, n)
