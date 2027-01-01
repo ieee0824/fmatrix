@@ -1,0 +1,7 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+word-1024,word,1024,1024,1024,staged,unit,5.67461716,unit,5.68299441,faster,1,1,faster
+word-1024-a,word,1024,1024,1024,staged,unit,5.71151116,unit,5.71759322,faster,1,1,faster
+word-1024-b,word,1024,1024,1024,staged,unit,5.70721543,unit,5.64426123,faster,1,1,faster
+word-384,word,384,224,384,staged,unit,4.46731690,unit,4.43657854,held,1,1,held
+word-384-a,word,384,224,384,staged,unit,4.55165574,unit,4.44347196,faster,1,1,faster
+word-384-b,word,384,224,384,staged,unit,4.60460824,unit,4.52504561,faster,1,1,faster
