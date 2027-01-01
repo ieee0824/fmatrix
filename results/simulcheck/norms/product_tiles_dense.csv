@@ -1,0 +1,10 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+norms-4096,norms,960,4096,960,tiles,dense,1.51351340,dense,1.56546200,faster,1,1,faster
+norms-4096-a,norms,960,4096,960,tiles,dense,1.47853040,dense,1.45199519,faster,1,1,faster
+norms-4096-b,norms,960,4096,960,tiles,dense,1.52911002,dense,1.52665836,faster,1,1,faster
+norms-5376,norms,960,5376,960,tiles,dense,1.68359351,dense,1.70238680,faster,1,1,faster
+norms-5376-a,norms,960,5376,960,tiles,dense,1.72153519,dense,1.72730258,faster,1,1,faster
+norms-5376-b,norms,960,5376,960,tiles,dense,1.69105701,dense,1.68644586,faster,1,1,faster
+norms-8192,norms,960,8192,960,tiles,dense,1.49866243,dense,1.41142881,faster,1,1,faster
+norms-8192-a,norms,960,8192,960,tiles,dense,1.42922588,dense,1.43679506,faster,1,1,faster
+norms-8192-b,norms,960,8192,960,tiles,dense,1.40141763,dense,1.48280584,faster,1,1,faster
