@@ -41,6 +41,8 @@ func makeCarry(r *rowData) []single.Method {
 	check := r.checkRows()
 	fit := r.parityPlan(true)
 	carry, fresh := r.carryRows(), r.carryRows()
+	spare := r.carryRows()
+	spare.widen(r)
 	gram, rep := p.setupScratch(), p.scratchRepair()
 	p.prepareLeft(r, w, gram)
 	var cols [benchpair.Changes][]float32
@@ -59,6 +61,7 @@ func makeCarry(r *rowData) []single.Method {
 		r.verify("checkrow", w.dst, func(j int) { check.run(r, w, j) }),
 		r.verify("energy", w.dst, func(j int) { p.run(r, w, j, rep, true) }),
 		r.verify("carry", w.dst, func(j int) { carry.run(r, w, j) }),
+		r.verify("spare", w.dst, func(j int) { spare.run(r, w, j) }),
 		r.verify("fresh", w.dst, func(j int) { fresh.pack(r); fresh.run(r, w, j) }),
 	}
 }

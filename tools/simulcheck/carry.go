@@ -131,6 +131,27 @@ func (p *carryRows) pack(r *rowData) {
 	}
 }
 
+// Without changing a single group boundary, spend slack in the check
+// row to make the aggregate C unique, i.e. P >= 2*T-1. A failed trial
+// may have written a prefix, so restore the original row in that case.
+func (p *carryRows) widen(r *rowData) (changed int) {
+	for j, old := range p.packets {
+		next := old
+		next.u = (2*(old.t-1) + old.b - 1) / old.b
+		if next.u <= old.u || (old.t-1)/(old.m-1) > (1<<24)/((old.b/2+4)*(next.u+1)) {
+			continue
+		}
+		row := p.left[(p.h+j)*r.k:][:r.k]
+		if next.auxiliary(row, r, p.h) {
+			p.packets[j] = next
+			changed++
+		} else if !old.auxiliary(row, r, p.h) {
+			panic("failed to restore original carry check")
+		}
+	}
+	return changed
+}
+
 func carryDot(r *rowData, j, row, col int, st *carryStats) int {
 	if row >= r.m {
 		return 0

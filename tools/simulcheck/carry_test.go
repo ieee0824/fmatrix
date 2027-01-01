@@ -2,8 +2,36 @@ package main
 
 import (
 	"math/rand/v2"
+	"slices"
 	"testing"
 )
+
+func TestCarryWidenLimits(t *testing.T) {
+	for _, k := range []int{512, 1024} {
+		r := &rowData{m: 18, k: k, n: 1, a: make([]int8, 18*k)}
+		for i := range r.a {
+			r.a[i] = 1
+		}
+		p := r.carryRows()
+		left := slices.Clone(p.left)
+		before := slices.Clone(p.packets)
+		changed := p.widen(r)
+		if k == 512 && (changed != 0 || !slices.Equal(left, p.left) || !slices.Equal(before, p.packets)) {
+			t.Fatal("failed restoration", before, p.packets)
+		}
+		if k == 1024 && changed == 0 {
+			t.Fatal("missed slack", before)
+		}
+		for g, q := range p.packets {
+			if q.u != before[g].u && q.b*q.u+1 < 2*q.t-1 {
+				t.Fatal(q)
+			}
+		}
+		if p.widen(r) != 0 {
+			t.Fatal("not idempotent")
+		}
+	}
+}
 
 func TestCarrySums(t *testing.T) {
 	var ambiguous, total int
