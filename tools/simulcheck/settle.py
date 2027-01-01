@@ -49,6 +49,7 @@ if __name__ == "__main__":
     mode.add_argument("--chain", action="store_true")
     mode.add_argument("--stripe", action="store_true")
     mode.add_argument("--peak", action="store_true")
+    mode.add_argument("--geometry", action="store_true")
     selection = parser.parse_args()
     group, series, n = ("confirm", 57500, 9) if selection.confirm else ("scatter", 57400, 18)
     if selection.word:
@@ -65,5 +66,7 @@ if __name__ == "__main__":
         group, series, n = "stripe", 58100, 18
     if selection.peak:
         group, series, n = "peak", 58200, 12
+    if selection.geometry:
+        group, series, n = "geometry", 58300, 9
     for s in (series + 1, series + 2):
         audit(Path(__file__).resolve().parents[2] / "results/simulcheck" / group / "raw", s, n)
