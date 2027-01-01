@@ -250,18 +250,23 @@ func main() {
 	confirm := flag.Bool("confirm", false, "repeat the entire split and compressed comparison with independent inputs")
 	word := flag.Bool("word", false, "compare signed five-trit tables with one-trit updates on packed columns")
 	parity := flag.Bool("parity", false, "repair individual ternary digits using the parity of the support intersection")
-	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter, -confirm, -word or -parity")
+	energy := flag.Bool("energy", false, "compare exact lower-digit squared norms and auxiliary check rows")
+	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter, -confirm, -word, -parity or -energy")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm, *word, *parity} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm, *word, *parity, *energy} {
 		if selected {
 			modes++
 		}
 	}
-	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm || *word || *parity) {
+	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm || *word || *parity || *energy) {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *energy {
+		runSettled(cmd, *settle, energyJobs(), "energy")
+		return
+	}
 	if *parity {
 		runSettled(cmd, *settle, parityJobs(), "fit")
 		return
