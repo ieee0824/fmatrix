@@ -1,0 +1,13 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+duet-1024,duet,1440,1024,1440,fixed,duet,1.25612728,duet,1.24136071,faster,1,1,faster
+duet-1024-a,duet,1440,1024,1440,fixed,duet,1.23567931,duet,1.23334204,faster,1,1,faster
+duet-1024-b,duet,1440,1024,1440,fixed,duet,1.24387185,duet,1.23608214,faster,1,1,faster
+duet-1152,duet,1440,1152,1440,fixed,duet,1.25541933,duet,1.24975471,faster,1,1,faster
+duet-1152-a,duet,1440,1152,1440,fixed,duet,1.26413691,duet,1.25806386,faster,1,1,faster
+duet-1152-b,duet,1440,1152,1440,fixed,duet,1.25867327,duet,1.25142087,faster,1,1,faster
+duet-512,duet,1440,512,1440,fixed,duet,1.20113893,duet,1.20076668,held,1,1,held
+duet-512-a,duet,1440,512,1440,fixed,duet,1.20976324,duet,1.21091612,faster,1,1,faster
+duet-512-b,duet,1440,512,1440,fixed,duet,1.22486593,duet,1.20691334,faster,1,1,faster
+duet-768,duet,1440,768,1440,fixed,duet,1.23691520,duet,1.23485925,faster,1,1,faster
+duet-768-a,duet,1440,768,1440,fixed,duet,1.23846274,duet,1.22781663,faster,1,1,faster
+duet-768-b,duet,1440,768,1440,fixed,duet,1.24030435,duet,1.22242804,faster,1,1,faster
