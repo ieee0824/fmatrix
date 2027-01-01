@@ -223,6 +223,10 @@ var shapes = [][2]int{{3, 2}, {4, 2}, {5, 2}, {5, 3}, {7, 3}, {8, 3}, {9, 4}, {1
 var lengths = []int{512, 768, 1024, 1152, 1536, 2048, 4096}
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "-aux" {
+		showAux()
+		return
+	}
 	if len(os.Args) == 2 && os.Args[1] == "-slope" {
 		showSlope()
 		return
@@ -264,7 +268,7 @@ func main() {
 		return
 	}
 	if len(os.Args) != 1 {
-		fmt.Fprintln(os.Stderr, "usage: columncheck [-chain|-five|-digits|-approx|-lift|-half|-peel|-stairs|-seven|-slope]")
+		fmt.Fprintln(os.Stderr, "usage: columncheck [-chain|-five|-digits|-approx|-lift|-half|-peel|-stairs|-seven|-slope|-aux]")
 		os.Exit(2)
 	}
 	fmt.Println("k,columns,observations,private,shared,moduli,lower,constructed")
