@@ -631,6 +631,55 @@ func splitSlab{{if $indexed}}Bits{{end}}(blocks []slabBlock,raw,dst []float32,st
     return failed
 }
 {{end}}
+{{range $plain:= .Switches}}
+// Scaling the check accumulator all the way through the subtraction
+// converts every precision failure into a non-zero or unordered delta.
+// The alternative normalizes the check and sums bounded predictions.
+func splitScaled{{if $plain}}Normal{{else}}Top{{end}}(p *scaledPlan,dst,src []float32)bool{
+    w:=simd.Float32s{}.Len()
+    step:=4*w
+    h,q,v:=p.h,p.q,p.rule
+    bias:=simd.BroadcastFloat32s(1.5*(1<<23))
+    u:=simd.BroadcastFloat32s(scaledBack/float32(v.b))
+    uv:=simd.BroadcastFloat32s(scaledBack/float32(v.b*v.c))
+    inv:=simd.BroadcastFloat32s(scaledBack)
+    nb,nc:=simd.BroadcastFloat32s(-float32(v.b)),simd.BroadcastFloat32s(-float32(v.c))
+    var any simd.Float32s
+    failed:=false
+    for first:=0;first<q;{
+        end:=q
+        if first<h%q{end=h%q}
+        lane:=first
+        count:=1+(h-1-first)/q
+        for ;lane+step<=end;lane+=step{
+            checks,delta:=src[h+lane:h+lane+step],p.delta[lane:lane+step]
+{{range $i,$off:=slice $.Slots 0 4}}            {{if $plain}}var pred{{$i}} simd.Float32s{{else}}pred{{$i}}:=simd.LoadFloat32s(checks{{$off}}){{end}}
+{{end}}            for pos:=range count{
+                i:=lane+pos*q
+                raw:=src[i:i+step:i+step]
+                lo,mid,hi:=dst[i:i+step:i+step],dst[h+i:h+i+step:h+i+step],dst[2*h+i:2*h+i+step:2*h+i+step]
+                beta:=simd.BroadcastFloat32s({{if $plain}}float32(v.weights[pos]){{else}}p.beta[pos]{{end}})
+{{range $i,$off:=slice $.Slots 0 4}}                z{{$i}}:=simd.LoadFloat32s(raw{{$off}})
+                a{{$i}},b{{$i}}:=z{{$i}}.MulAdd(u,bias).Sub(bias),z{{$i}}.MulAdd(uv,bias).Sub(bias)
+                x{{$i}},y{{$i}}:=a{{$i}}.MulAdd(nb,z{{$i}}.Mul(inv)),b{{$i}}.MulAdd(nc,a{{$i}})
+                x{{$i}}.Store(lo{{$off}})
+                y{{$i}}.Store(mid{{$off}})
+                b{{$i}}.Store(hi{{$off}})
+                pred{{$i}}=y{{$i}}.MulAdd(beta,pred{{$i}})
+{{end}}            }
+{{range $i,$off:=slice $.Slots 0 4}}            {{if $plain}}diff{{$i}}:=simd.LoadFloat32s(checks{{$off}}).Mul(inv).Sub(pred{{$i}}){{else}}diff{{$i}}:=pred{{$i}}{{end}}
+            diff{{$i}}.Store(delta{{$off}})
+            any=any.Add(diff{{$i}}.Abs())
+{{end}}        }
+        for ;lane<end;lane++{failed=scaledScalar(p,dst,src,lane,{{$plain}})||failed}
+        first=end
+    }
+    var alerts [16]float32
+    any.Store(alerts[:])
+    for i:=range w{failed=failed||alerts[i]!=0}
+    return failed
+}
+{{end}}
 {{range $name:=.Triples}}
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.

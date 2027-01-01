@@ -2514,6 +2514,180 @@ func splitSlabBits(blocks []slabBlock, raw, dst []float32, stride, h int, marks 
 	return failed
 }
 
+// Scaling the check accumulator all the way through the subtraction
+// converts every precision failure into a non-zero or unordered delta.
+// The alternative normalizes the check and sums bounded predictions.
+func splitScaledTop(p *scaledPlan, dst, src []float32) bool {
+	w := simd.Float32s{}.Len()
+	step := 4 * w
+	h, q, v := p.h, p.q, p.rule
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	u := simd.BroadcastFloat32s(scaledBack / float32(v.b))
+	uv := simd.BroadcastFloat32s(scaledBack / float32(v.b*v.c))
+	inv := simd.BroadcastFloat32s(scaledBack)
+	nb, nc := simd.BroadcastFloat32s(-float32(v.b)), simd.BroadcastFloat32s(-float32(v.c))
+	var any simd.Float32s
+	failed := false
+	for first := 0; first < q; {
+		end := q
+		if first < h%q {
+			end = h % q
+		}
+		lane := first
+		count := 1 + (h-1-first)/q
+		for ; lane+step <= end; lane += step {
+			checks, delta := src[h+lane:h+lane+step], p.delta[lane:lane+step]
+			pred0 := simd.LoadFloat32s(checks)
+			pred1 := simd.LoadFloat32s(checks[1*w:])
+			pred2 := simd.LoadFloat32s(checks[2*w:])
+			pred3 := simd.LoadFloat32s(checks[3*w:])
+			for pos := range count {
+				i := lane + pos*q
+				raw := src[i : i+step : i+step]
+				lo, mid, hi := dst[i:i+step:i+step], dst[h+i:h+i+step:h+i+step], dst[2*h+i:2*h+i+step:2*h+i+step]
+				beta := simd.BroadcastFloat32s(p.beta[pos])
+				z0 := simd.LoadFloat32s(raw)
+				a0, b0 := z0.MulAdd(u, bias).Sub(bias), z0.MulAdd(uv, bias).Sub(bias)
+				x0, y0 := a0.MulAdd(nb, z0.Mul(inv)), b0.MulAdd(nc, a0)
+				x0.Store(lo)
+				y0.Store(mid)
+				b0.Store(hi)
+				pred0 = y0.MulAdd(beta, pred0)
+				z1 := simd.LoadFloat32s(raw[1*w:])
+				a1, b1 := z1.MulAdd(u, bias).Sub(bias), z1.MulAdd(uv, bias).Sub(bias)
+				x1, y1 := a1.MulAdd(nb, z1.Mul(inv)), b1.MulAdd(nc, a1)
+				x1.Store(lo[1*w:])
+				y1.Store(mid[1*w:])
+				b1.Store(hi[1*w:])
+				pred1 = y1.MulAdd(beta, pred1)
+				z2 := simd.LoadFloat32s(raw[2*w:])
+				a2, b2 := z2.MulAdd(u, bias).Sub(bias), z2.MulAdd(uv, bias).Sub(bias)
+				x2, y2 := a2.MulAdd(nb, z2.Mul(inv)), b2.MulAdd(nc, a2)
+				x2.Store(lo[2*w:])
+				y2.Store(mid[2*w:])
+				b2.Store(hi[2*w:])
+				pred2 = y2.MulAdd(beta, pred2)
+				z3 := simd.LoadFloat32s(raw[3*w:])
+				a3, b3 := z3.MulAdd(u, bias).Sub(bias), z3.MulAdd(uv, bias).Sub(bias)
+				x3, y3 := a3.MulAdd(nb, z3.Mul(inv)), b3.MulAdd(nc, a3)
+				x3.Store(lo[3*w:])
+				y3.Store(mid[3*w:])
+				b3.Store(hi[3*w:])
+				pred3 = y3.MulAdd(beta, pred3)
+			}
+			diff0 := pred0
+			diff0.Store(delta)
+			any = any.Add(diff0.Abs())
+			diff1 := pred1
+			diff1.Store(delta[1*w:])
+			any = any.Add(diff1.Abs())
+			diff2 := pred2
+			diff2.Store(delta[2*w:])
+			any = any.Add(diff2.Abs())
+			diff3 := pred3
+			diff3.Store(delta[3*w:])
+			any = any.Add(diff3.Abs())
+		}
+		for ; lane < end; lane++ {
+			failed = scaledScalar(p, dst, src, lane, false) || failed
+		}
+		first = end
+	}
+	var alerts [16]float32
+	any.Store(alerts[:])
+	for i := range w {
+		failed = failed || alerts[i] != 0
+	}
+	return failed
+}
+
+// Scaling the check accumulator all the way through the subtraction
+// converts every precision failure into a non-zero or unordered delta.
+// The alternative normalizes the check and sums bounded predictions.
+func splitScaledNormal(p *scaledPlan, dst, src []float32) bool {
+	w := simd.Float32s{}.Len()
+	step := 4 * w
+	h, q, v := p.h, p.q, p.rule
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	u := simd.BroadcastFloat32s(scaledBack / float32(v.b))
+	uv := simd.BroadcastFloat32s(scaledBack / float32(v.b*v.c))
+	inv := simd.BroadcastFloat32s(scaledBack)
+	nb, nc := simd.BroadcastFloat32s(-float32(v.b)), simd.BroadcastFloat32s(-float32(v.c))
+	var any simd.Float32s
+	failed := false
+	for first := 0; first < q; {
+		end := q
+		if first < h%q {
+			end = h % q
+		}
+		lane := first
+		count := 1 + (h-1-first)/q
+		for ; lane+step <= end; lane += step {
+			checks, delta := src[h+lane:h+lane+step], p.delta[lane:lane+step]
+			var pred0 simd.Float32s
+			var pred1 simd.Float32s
+			var pred2 simd.Float32s
+			var pred3 simd.Float32s
+			for pos := range count {
+				i := lane + pos*q
+				raw := src[i : i+step : i+step]
+				lo, mid, hi := dst[i:i+step:i+step], dst[h+i:h+i+step:h+i+step], dst[2*h+i:2*h+i+step:2*h+i+step]
+				beta := simd.BroadcastFloat32s(float32(v.weights[pos]))
+				z0 := simd.LoadFloat32s(raw)
+				a0, b0 := z0.MulAdd(u, bias).Sub(bias), z0.MulAdd(uv, bias).Sub(bias)
+				x0, y0 := a0.MulAdd(nb, z0.Mul(inv)), b0.MulAdd(nc, a0)
+				x0.Store(lo)
+				y0.Store(mid)
+				b0.Store(hi)
+				pred0 = y0.MulAdd(beta, pred0)
+				z1 := simd.LoadFloat32s(raw[1*w:])
+				a1, b1 := z1.MulAdd(u, bias).Sub(bias), z1.MulAdd(uv, bias).Sub(bias)
+				x1, y1 := a1.MulAdd(nb, z1.Mul(inv)), b1.MulAdd(nc, a1)
+				x1.Store(lo[1*w:])
+				y1.Store(mid[1*w:])
+				b1.Store(hi[1*w:])
+				pred1 = y1.MulAdd(beta, pred1)
+				z2 := simd.LoadFloat32s(raw[2*w:])
+				a2, b2 := z2.MulAdd(u, bias).Sub(bias), z2.MulAdd(uv, bias).Sub(bias)
+				x2, y2 := a2.MulAdd(nb, z2.Mul(inv)), b2.MulAdd(nc, a2)
+				x2.Store(lo[2*w:])
+				y2.Store(mid[2*w:])
+				b2.Store(hi[2*w:])
+				pred2 = y2.MulAdd(beta, pred2)
+				z3 := simd.LoadFloat32s(raw[3*w:])
+				a3, b3 := z3.MulAdd(u, bias).Sub(bias), z3.MulAdd(uv, bias).Sub(bias)
+				x3, y3 := a3.MulAdd(nb, z3.Mul(inv)), b3.MulAdd(nc, a3)
+				x3.Store(lo[3*w:])
+				y3.Store(mid[3*w:])
+				b3.Store(hi[3*w:])
+				pred3 = y3.MulAdd(beta, pred3)
+			}
+			diff0 := simd.LoadFloat32s(checks).Mul(inv).Sub(pred0)
+			diff0.Store(delta)
+			any = any.Add(diff0.Abs())
+			diff1 := simd.LoadFloat32s(checks[1*w:]).Mul(inv).Sub(pred1)
+			diff1.Store(delta[1*w:])
+			any = any.Add(diff1.Abs())
+			diff2 := simd.LoadFloat32s(checks[2*w:]).Mul(inv).Sub(pred2)
+			diff2.Store(delta[2*w:])
+			any = any.Add(diff2.Abs())
+			diff3 := simd.LoadFloat32s(checks[3*w:]).Mul(inv).Sub(pred3)
+			diff3.Store(delta[3*w:])
+			any = any.Add(diff3.Abs())
+		}
+		for ; lane < end; lane++ {
+			failed = scaledScalar(p, dst, src, lane, true) || failed
+		}
+		first = end
+	}
+	var alerts [16]float32
+	any.Store(alerts[:])
+	for i := range w {
+		failed = failed || alerts[i] != 0
+	}
+	return failed
+}
+
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.
 func threeDirect(lo, mid, hi []float32) bool {
