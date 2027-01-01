@@ -12,6 +12,11 @@ import (
 )
 
 type pair struct{ Left, Right, Bind string }
+type bandLoop struct {
+	Name   string
+	Unroll int
+	Slots  []string
+}
 type checkLoop struct {
 	Name   string
 	Unroll int
@@ -46,7 +51,8 @@ func main() {
 		Triples []string
 		Splits  []string
 		Wide    []string
-	}{unroll, slots, pairs, []checkLoop{{"splitCheckRow", unroll, pairs}, {"splitStripe", 4, pairs[:2]}, {"splitPeak", unroll, pairs}, {"splitGuard", 8, pairs[:4]}}, []checkLoop{{"splitOdd", unroll, pairs}, {"splitMargin", 8, pairs[:4]}, {"splitEnvelope", unroll, pairs}}, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo", "checkedLong"}, []string{"splitWide2", "splitWide3", "splitWide3To"}}
+		Bands   []bandLoop
+	}{unroll, slots, pairs, []checkLoop{{"splitCheckRow", unroll, pairs}, {"splitStripe", 4, pairs[:2]}, {"splitPeak", unroll, pairs}, {"splitGuard", 8, pairs[:4]}}, []checkLoop{{"splitOdd", unroll, pairs}, {"splitMargin", 8, pairs[:4]}, {"splitEnvelope", unroll, pairs}}, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo", "checkedLong"}, []string{"splitWide2", "splitWide3", "splitWide3To"}, []bandLoop{{"splitBands1", 1, slots[:1]}, {"splitBands4", 4, slots[:4]}}}
 	var src bytes.Buffer
 	if err := template.Must(template.New("vectors").Parse(source)).Execute(&src, data); err != nil {
 		panic(err)
@@ -462,6 +468,66 @@ func splitMarks(lo,mid,hi []float32,radix oddRadix,full int,marks *[16]uint32) (
     }
     return n,w
 }
+{{range $v:=.Bands}}
+// Complete one or more vectors of checks in registers, without a
+// read/write of the partial check after each digit. At most one
+// scalar tail occurs at each of the two possible group lengths.
+func {{.Name}}(p *bandPlan, out, src []float32) bool {
+    h,q:=p.h,p.q
+    rule:=&p.r
+    w:=simd.Float32s{}.Len()
+    step:={{.Unroll}}*w
+    bias:=simd.BroadcastFloat32s(1.5*(1<<23))
+    neg,neg2:=simd.BroadcastFloat32s(-float32(rule.b)),simd.BroadcastFloat32s(-float32(rule.c))
+    u,v:=simd.BroadcastFloat32s(1/float32(rule.b)),simd.BroadcastFloat32s(1/float32(rule.b*rule.c))
+    var any simd.Float32s
+    failed:=false
+    for lane,split:=0,h%q; lane<q; {
+        limit:=q
+        if lane<split {limit=split}
+        if lane+step>limit {
+            failed=bandScalar(p,out,src,lane)||failed
+            lane++
+            continue
+        }
+{{range $i,$offset:=.Slots}}        var pred{{$i}},flag{{$i}} simd.Float32s
+{{end}}        for i,g:=lane,0; i<h; i,g=i+q,g+1 {
+            raw,cap:=src[i:i+step:i+step],p.thresholds[i:i+step:i+step]
+            lo,mid,hi:=out[i:i+step:i+step],out[h+i:h+i+step:h+i+step],out[2*h+i:2*h+i+step:2*h+i+step]
+{{range $i,$offset:=.Slots}}            x{{$i}}:=simd.LoadFloat32s(raw{{$offset}})
+            a{{$i}},t{{$i}}:=x{{$i}}.MulAdd(u,bias).Sub(bias),x{{$i}}.MulAdd(v,bias).Sub(bias)
+            r{{$i}},s{{$i}}:=a{{$i}}.MulAdd(neg,x{{$i}}),t{{$i}}.MulAdd(neg2,a{{$i}})
+            r{{$i}}.Store(lo{{$offset}})
+            s{{$i}}.Store(mid{{$offset}})
+            t{{$i}}.Store(hi{{$offset}})
+{{end}}            if p.fixedDigits {
+{{range $i,$offset:=.Slots}}                flag{{$i}}=flag{{$i}}.Max(x{{$i}}.Abs().Sub(simd.LoadFloat32s(cap{{$offset}})))
+{{end}}            }else{
+{{range $i,$offset:=.Slots}}                flag{{$i}}=flag{{$i}}.Max(r{{$i}}.Abs().Max(s{{$i}}.Abs()).Max(t{{$i}}.Abs()).Sub(simd.LoadFloat32s(cap{{$offset}})))
+{{end}}            }
+            if g==0 {
+{{range $i,$offset:=.Slots}}                pred{{$i}}=s{{$i}}
+{{end}}            }else{
+                beta:=simd.BroadcastFloat32s(float32(rule.mid[g]))
+{{range $i,$offset:=.Slots}}                pred{{$i}}=s{{$i}}.MulAdd(beta,pred{{$i}})
+{{end}}            }
+            if rule.low[g]!=0 {
+                alpha:=simd.BroadcastFloat32s(float32(rule.low[g]))
+{{range $i,$offset:=.Slots}}                pred{{$i}}=r{{$i}}.MulAdd(alpha,pred{{$i}})
+{{end}}            }
+        }
+        checks,flags:=src[h+lane:h+lane+step],p.flags[lane:lane+step]
+{{range $i,$offset:=.Slots}}        flag{{$i}}=flag{{$i}}.Max(pred{{$i}}.Sub(simd.LoadFloat32s(checks{{$offset}})).Abs())
+        flag{{$i}}.Store(flags{{$offset}})
+        any=any.Max(flag{{$i}})
+{{end}}        lane+=step
+    }
+    var alarms [16]float32
+    any.Store(alarms[:])
+    for i:=range w {failed=failed||alarms[i]>0}
+    return failed
+}
+{{end}}
 {{range $name:=.Triples}}
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.

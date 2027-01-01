@@ -2006,6 +2006,177 @@ func splitMarks(lo, mid, hi []float32, radix oddRadix, full int, marks *[16]uint
 	return n, w
 }
 
+// Complete one or more vectors of checks in registers, without a
+// read/write of the partial check after each digit. At most one
+// scalar tail occurs at each of the two possible group lengths.
+func splitBands1(p *bandPlan, out, src []float32) bool {
+	h, q := p.h, p.q
+	rule := &p.r
+	w := simd.Float32s{}.Len()
+	step := 1 * w
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	neg, neg2 := simd.BroadcastFloat32s(-float32(rule.b)), simd.BroadcastFloat32s(-float32(rule.c))
+	u, v := simd.BroadcastFloat32s(1/float32(rule.b)), simd.BroadcastFloat32s(1/float32(rule.b*rule.c))
+	var any simd.Float32s
+	failed := false
+	for lane, split := 0, h%q; lane < q; {
+		limit := q
+		if lane < split {
+			limit = split
+		}
+		if lane+step > limit {
+			failed = bandScalar(p, out, src, lane) || failed
+			lane++
+			continue
+		}
+		var pred0, flag0 simd.Float32s
+		for i, g := lane, 0; i < h; i, g = i+q, g+1 {
+			raw, cap := src[i:i+step:i+step], p.thresholds[i:i+step:i+step]
+			lo, mid, hi := out[i:i+step:i+step], out[h+i:h+i+step:h+i+step], out[2*h+i:2*h+i+step:2*h+i+step]
+			x0 := simd.LoadFloat32s(raw)
+			a0, t0 := x0.MulAdd(u, bias).Sub(bias), x0.MulAdd(v, bias).Sub(bias)
+			r0, s0 := a0.MulAdd(neg, x0), t0.MulAdd(neg2, a0)
+			r0.Store(lo)
+			s0.Store(mid)
+			t0.Store(hi)
+			if p.fixedDigits {
+				flag0 = flag0.Max(x0.Abs().Sub(simd.LoadFloat32s(cap)))
+			} else {
+				flag0 = flag0.Max(r0.Abs().Max(s0.Abs()).Max(t0.Abs()).Sub(simd.LoadFloat32s(cap)))
+			}
+			if g == 0 {
+				pred0 = s0
+			} else {
+				beta := simd.BroadcastFloat32s(float32(rule.mid[g]))
+				pred0 = s0.MulAdd(beta, pred0)
+			}
+			if rule.low[g] != 0 {
+				alpha := simd.BroadcastFloat32s(float32(rule.low[g]))
+				pred0 = r0.MulAdd(alpha, pred0)
+			}
+		}
+		checks, flags := src[h+lane:h+lane+step], p.flags[lane:lane+step]
+		flag0 = flag0.Max(pred0.Sub(simd.LoadFloat32s(checks)).Abs())
+		flag0.Store(flags)
+		any = any.Max(flag0)
+		lane += step
+	}
+	var alarms [16]float32
+	any.Store(alarms[:])
+	for i := range w {
+		failed = failed || alarms[i] > 0
+	}
+	return failed
+}
+
+// Complete one or more vectors of checks in registers, without a
+// read/write of the partial check after each digit. At most one
+// scalar tail occurs at each of the two possible group lengths.
+func splitBands4(p *bandPlan, out, src []float32) bool {
+	h, q := p.h, p.q
+	rule := &p.r
+	w := simd.Float32s{}.Len()
+	step := 4 * w
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	neg, neg2 := simd.BroadcastFloat32s(-float32(rule.b)), simd.BroadcastFloat32s(-float32(rule.c))
+	u, v := simd.BroadcastFloat32s(1/float32(rule.b)), simd.BroadcastFloat32s(1/float32(rule.b*rule.c))
+	var any simd.Float32s
+	failed := false
+	for lane, split := 0, h%q; lane < q; {
+		limit := q
+		if lane < split {
+			limit = split
+		}
+		if lane+step > limit {
+			failed = bandScalar(p, out, src, lane) || failed
+			lane++
+			continue
+		}
+		var pred0, flag0 simd.Float32s
+		var pred1, flag1 simd.Float32s
+		var pred2, flag2 simd.Float32s
+		var pred3, flag3 simd.Float32s
+		for i, g := lane, 0; i < h; i, g = i+q, g+1 {
+			raw, cap := src[i:i+step:i+step], p.thresholds[i:i+step:i+step]
+			lo, mid, hi := out[i:i+step:i+step], out[h+i:h+i+step:h+i+step], out[2*h+i:2*h+i+step:2*h+i+step]
+			x0 := simd.LoadFloat32s(raw)
+			a0, t0 := x0.MulAdd(u, bias).Sub(bias), x0.MulAdd(v, bias).Sub(bias)
+			r0, s0 := a0.MulAdd(neg, x0), t0.MulAdd(neg2, a0)
+			r0.Store(lo)
+			s0.Store(mid)
+			t0.Store(hi)
+			x1 := simd.LoadFloat32s(raw[1*w:])
+			a1, t1 := x1.MulAdd(u, bias).Sub(bias), x1.MulAdd(v, bias).Sub(bias)
+			r1, s1 := a1.MulAdd(neg, x1), t1.MulAdd(neg2, a1)
+			r1.Store(lo[1*w:])
+			s1.Store(mid[1*w:])
+			t1.Store(hi[1*w:])
+			x2 := simd.LoadFloat32s(raw[2*w:])
+			a2, t2 := x2.MulAdd(u, bias).Sub(bias), x2.MulAdd(v, bias).Sub(bias)
+			r2, s2 := a2.MulAdd(neg, x2), t2.MulAdd(neg2, a2)
+			r2.Store(lo[2*w:])
+			s2.Store(mid[2*w:])
+			t2.Store(hi[2*w:])
+			x3 := simd.LoadFloat32s(raw[3*w:])
+			a3, t3 := x3.MulAdd(u, bias).Sub(bias), x3.MulAdd(v, bias).Sub(bias)
+			r3, s3 := a3.MulAdd(neg, x3), t3.MulAdd(neg2, a3)
+			r3.Store(lo[3*w:])
+			s3.Store(mid[3*w:])
+			t3.Store(hi[3*w:])
+			if p.fixedDigits {
+				flag0 = flag0.Max(x0.Abs().Sub(simd.LoadFloat32s(cap)))
+				flag1 = flag1.Max(x1.Abs().Sub(simd.LoadFloat32s(cap[1*w:])))
+				flag2 = flag2.Max(x2.Abs().Sub(simd.LoadFloat32s(cap[2*w:])))
+				flag3 = flag3.Max(x3.Abs().Sub(simd.LoadFloat32s(cap[3*w:])))
+			} else {
+				flag0 = flag0.Max(r0.Abs().Max(s0.Abs()).Max(t0.Abs()).Sub(simd.LoadFloat32s(cap)))
+				flag1 = flag1.Max(r1.Abs().Max(s1.Abs()).Max(t1.Abs()).Sub(simd.LoadFloat32s(cap[1*w:])))
+				flag2 = flag2.Max(r2.Abs().Max(s2.Abs()).Max(t2.Abs()).Sub(simd.LoadFloat32s(cap[2*w:])))
+				flag3 = flag3.Max(r3.Abs().Max(s3.Abs()).Max(t3.Abs()).Sub(simd.LoadFloat32s(cap[3*w:])))
+			}
+			if g == 0 {
+				pred0 = s0
+				pred1 = s1
+				pred2 = s2
+				pred3 = s3
+			} else {
+				beta := simd.BroadcastFloat32s(float32(rule.mid[g]))
+				pred0 = s0.MulAdd(beta, pred0)
+				pred1 = s1.MulAdd(beta, pred1)
+				pred2 = s2.MulAdd(beta, pred2)
+				pred3 = s3.MulAdd(beta, pred3)
+			}
+			if rule.low[g] != 0 {
+				alpha := simd.BroadcastFloat32s(float32(rule.low[g]))
+				pred0 = r0.MulAdd(alpha, pred0)
+				pred1 = r1.MulAdd(alpha, pred1)
+				pred2 = r2.MulAdd(alpha, pred2)
+				pred3 = r3.MulAdd(alpha, pred3)
+			}
+		}
+		checks, flags := src[h+lane:h+lane+step], p.flags[lane:lane+step]
+		flag0 = flag0.Max(pred0.Sub(simd.LoadFloat32s(checks)).Abs())
+		flag0.Store(flags)
+		any = any.Max(flag0)
+		flag1 = flag1.Max(pred1.Sub(simd.LoadFloat32s(checks[1*w:])).Abs())
+		flag1.Store(flags[1*w:])
+		any = any.Max(flag1)
+		flag2 = flag2.Max(pred2.Sub(simd.LoadFloat32s(checks[2*w:])).Abs())
+		flag2.Store(flags[2*w:])
+		any = any.Max(flag2)
+		flag3 = flag3.Max(pred3.Sub(simd.LoadFloat32s(checks[3*w:])).Abs())
+		flag3.Store(flags[3*w:])
+		any = any.Max(flag3)
+		lane += step
+	}
+	var alarms [16]float32
+	any.Store(alarms[:])
+	for i := range w {
+		failed = failed || alarms[i] > 0
+	}
+	return failed
+}
+
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.
 func threeDirect(lo, mid, hi []float32) bool {
