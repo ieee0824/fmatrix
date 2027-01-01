@@ -63,13 +63,20 @@ def main():
     mode.add_argument("--word", action="store_true")
     mode.add_argument("--parity", action="store_true")
     mode.add_argument("--energy", action="store_true")
+    mode.add_argument("--carry", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
     jobs = [("six-96", "96"), ("six-128", "128")]
     group, anchor, seeds = "ternary", "radix", (55301, 55302)
     primary, controls = {"radix", "pan"}, {"bits", "dense", "blas32"}
-    if args.energy:
+    if args.carry:
+        base = base / "carry"
+        names = ["dense", "two", "cols", "fit", "checkrow", "energy", "carry", "spare", "fresh"]
+        jobs = [(f"carry-{k}{tag}", "1536") for tag in ("", "-a", "-b") for k in (288, 320, 512, 640, 768, 1024)]
+        group, anchor, seeds = "carry", "carry", (57901, 57902)
+        primary, controls = {"carry"}, {"two", "cols"}
+    elif args.energy:
         base = base / "energy"
         names = ["dense", "two", "cols", "restart", "energy", "checkrow", "rebuild"]
         jobs = []
@@ -234,7 +241,7 @@ def main():
     for j, r in enumerate(audit):
         key, side = jobs[j // len(names)]
         name = names[j % len(names)]
-        variable_k = args.depth or args.overlap or args.post or args.triple or args.sequence or args.range or args.long or args.scatter or args.parity or args.energy
+        variable_k = args.depth or args.overlap or args.post or args.triple or args.sequence or args.range or args.long or args.scatter or args.parity or args.energy or args.carry
         depth = key.split("-")[1] if variable_k else side
         height = {"packed512": "256", "panel512": "64"}.get(key, side) if args.calls else side
         if args.cross:
@@ -246,13 +253,20 @@ def main():
             height, depth = "64", "512"
         if args.word:
             depth = "224" if side == "384" else "1024"
-        loop_ref = args.sequence or args.columns or args.range or args.long or args.strides or args.scatter or args.confirm or args.word or args.parity or args.energy
+        loop_ref = args.sequence or args.columns or args.range or args.long or args.strides or args.scatter or args.confirm or args.word or args.parity or args.energy or args.carry
         repeated = (args.calls and name == "loop") or (loop_ref and name == "dense")
         batch = "true" if repeated or ((args.strides or args.confirm) and name == "split") else "false"
         pairs.require(r == dict(case=key, group=group, m=height, k=depth, n=side,
                                 method=name, batch=batch, cap="0"), r)
         cases.setdefault(key, {})[name] = r
     comparisons = {"primary": (primary, controls)}
+    if args.carry:
+        for method in ("carry", "fit", "energy", "spare", "fresh"):
+            for control in ("two", "cols", "dense"):
+                comparisons[method + "_" + control] = ({method}, {control})
+        for control in ("fit", "energy", "checkrow", "fresh"):
+            comparisons["carry_" + control] = ({"carry"}, {control})
+        comparisons["spare_carry"] = ({"spare"}, {"carry"})
     if args.energy:
         for method in ("energy", "checkrow", "rebuild"):
             for control in ("two", "cols", "dense", "restart" if method == "energy" else "energy"):
@@ -340,7 +354,7 @@ def main():
     study = Simultaneous(base, "simul", seeds, anchor, set(names), comparisons, set())
     for name, rows in study.analyze(cases, "product", False):
         pairs.emit(rows, base / f"product_{name}.csv", args.check)
-    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long", "widths", "strides", "scatter", "confirm", "word", "parity", "energy"}:
+    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long", "widths", "strides", "scatter", "confirm", "word", "parity", "energy", "carry"}:
         pairs.emit(clocks(base, seeds), base / "product_clocks.csv", args.check)
 
 

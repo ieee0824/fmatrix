@@ -37,7 +37,7 @@ def comparisons(path):
         label = table.stem[len("product_"):]
         if label in {"times", "clocks", "paired", "windows"}:
             continue
-        if path.name in ("parity", "energy") and label == "primary":
+        if path.name in ("parity", "energy", "carry") and label == "primary":
             # The fastest baseline can change between orders. Bound the
             # fixed comparisons separately in their dedicated rows.
             continue
@@ -77,9 +77,10 @@ def main():
     mode.add_argument("--word", action="store_true", help="report signed table comparisons separately")
     mode.add_argument("--parity", action="store_true", help="report each fixed comparison for odd radices")
     mode.add_argument("--energy", action="store_true", help="report each fixed comparison for digit checks")
+    mode.add_argument("--carry", action="store_true", help="report each fixed comparison for carry compression")
     args = parser.parse_args()
-    if args.word or args.parity or args.energy:
-        path = BASE / ("energy" if args.energy else "parity" if args.parity else "word")
+    if args.word or args.parity or args.energy or args.carry:
+        path = BASE / ("carry" if args.carry else "energy" if args.energy else "parity" if args.parity else "word")
         pairs.emit(list(comparisons(path)), path / "sensitivity.csv", args.check)
         return
     out = [r for group in GROUPS for r in comparisons(BASE / group)]

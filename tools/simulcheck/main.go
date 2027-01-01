@@ -251,18 +251,23 @@ func main() {
 	word := flag.Bool("word", false, "compare signed five-trit tables with one-trit updates on packed columns")
 	parity := flag.Bool("parity", false, "repair individual ternary digits using the parity of the support intersection")
 	energy := flag.Bool("energy", false, "compare exact lower-digit squared norms and auxiliary check rows")
-	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter, -confirm, -word, -parity or -energy")
+	carry := flag.Bool("carry", false, "verify both carries from a single weighted row for up to twelve triples")
+	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter, -confirm, -word, -parity, -energy or -carry")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm, *word, *parity, *energy} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm, *word, *parity, *energy, *carry} {
 		if selected {
 			modes++
 		}
 	}
-	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm || *word || *parity || *energy) {
+	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm || *word || *parity || *energy || *carry) {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *carry {
+		runSettled(cmd, *settle, carryJobs(), "carry")
+		return
+	}
 	if *energy {
 		runSettled(cmd, *settle, energyJobs(), "energy")
 		return
