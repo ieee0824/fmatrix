@@ -2313,6 +2313,207 @@ func splitMiddle4(p *middlePlan, out, raw []float32) bool {
 	return failed
 }
 
+// Sum every other digit, then recover the other two in one division.
+// Per-lane OR reports which columns of this output row require repair.
+func splitSlab(blocks []slabBlock, raw, dst []float32, stride, h int, marks []int32) bool {
+	w := simd.Int32s{}.Len()
+	bias := simd.BroadcastInt32s(slabBias)
+	even := simd.BroadcastInt32s(slabEven)
+	cross := simd.BroadcastInt32s(slabCross)
+	mask := simd.BroadcastInt32s(4095)
+	mid := simd.BroadcastInt32s(int32(32 * len(blocks)))
+	var any simd.Int32s
+	i := 0
+	for ; i+4*w <= h; i += 4 * w {
+		var total0, low0, flags0 simd.Int32s
+		var total1, low1, flags1 simd.Int32s
+		var total2, low2, flags2 simd.Int32s
+		var total3, low3, flags3 simd.Int32s
+		for b := range blocks {
+			src := raw[b*stride+i : b*stride+i+4*w : b*stride+i+4*w]
+			g := blocks[b].guard
+			v0 := simd.LoadFloat32s(src).ConvertToInt32().Add(bias)
+			total0 = total0.Add(v0)
+			low0 = low0.Add(v0.And(even))
+			v1 := simd.LoadFloat32s(src[1*w:]).ConvertToInt32().Add(bias)
+			total1 = total1.Add(v1)
+			low1 = low1.Add(v1.And(even))
+			v2 := simd.LoadFloat32s(src[2*w:]).ConvertToInt32().Add(bias)
+			total2 = total2.Add(v2)
+			low2 = low2.Add(v2.And(even))
+			v3 := simd.LoadFloat32s(src[3*w:]).ConvertToInt32().Add(bias)
+			total3 = total3.Add(v3)
+			low3 = low3.Add(v3.And(even))
+			if g.minus != 0 {
+
+				if g.force() {
+					flags0 = cross
+					flags1 = cross
+					flags2 = cross
+					flags3 = cross
+					continue
+				}
+				plus, minus := simd.BroadcastInt32s(g.plus), simd.BroadcastInt32s(g.minus)
+				flip := plus.Xor(minus)
+				check0 := v0.Add(plus).Xor(v0.Sub(minus)).Xor(flip)
+				flags0 = flags0.Or(check0)
+				check1 := v1.Add(plus).Xor(v1.Sub(minus)).Xor(flip)
+				flags1 = flags1.Or(check1)
+				check2 := v2.Add(plus).Xor(v2.Sub(minus)).Xor(flip)
+				flags2 = flags2.Or(check2)
+				check3 := v3.Add(plus).Xor(v3.Sub(minus)).Xor(flip)
+				flags3 = flags3.Or(check3)
+			}
+		}
+		a, b := dst[i:i+4*w], dst[i+h:i+h+4*w]
+		c, d := dst[i+2*h:i+2*h+4*w], dst[i+3*h:i+3*h+4*w]
+		f := marks[i : i+4*w]
+		odd0 := total0.Sub(low0).ShiftAllRight(6)
+		low0.And(mask).Sub(mid).ConvertToFloat32().Store(a)
+		odd0.And(mask).Sub(mid).ConvertToFloat32().Store(b)
+		low0.ShiftAllRight(12).Sub(mid).ConvertToFloat32().Store(c)
+		odd0.ShiftAllRight(12).ConvertToFloat32().Store(d)
+		hit0 := flags0.And(cross)
+		hit0.Store(f)
+		any = any.Or(hit0)
+		odd1 := total1.Sub(low1).ShiftAllRight(6)
+		low1.And(mask).Sub(mid).ConvertToFloat32().Store(a[1*w:])
+		odd1.And(mask).Sub(mid).ConvertToFloat32().Store(b[1*w:])
+		low1.ShiftAllRight(12).Sub(mid).ConvertToFloat32().Store(c[1*w:])
+		odd1.ShiftAllRight(12).ConvertToFloat32().Store(d[1*w:])
+		hit1 := flags1.And(cross)
+		hit1.Store(f[1*w:])
+		any = any.Or(hit1)
+		odd2 := total2.Sub(low2).ShiftAllRight(6)
+		low2.And(mask).Sub(mid).ConvertToFloat32().Store(a[2*w:])
+		odd2.And(mask).Sub(mid).ConvertToFloat32().Store(b[2*w:])
+		low2.ShiftAllRight(12).Sub(mid).ConvertToFloat32().Store(c[2*w:])
+		odd2.ShiftAllRight(12).ConvertToFloat32().Store(d[2*w:])
+		hit2 := flags2.And(cross)
+		hit2.Store(f[2*w:])
+		any = any.Or(hit2)
+		odd3 := total3.Sub(low3).ShiftAllRight(6)
+		low3.And(mask).Sub(mid).ConvertToFloat32().Store(a[3*w:])
+		odd3.And(mask).Sub(mid).ConvertToFloat32().Store(b[3*w:])
+		low3.ShiftAllRight(12).Sub(mid).ConvertToFloat32().Store(c[3*w:])
+		odd3.ShiftAllRight(12).ConvertToFloat32().Store(d[3*w:])
+		hit3 := flags3.And(cross)
+		hit3.Store(f[3*w:])
+		any = any.Or(hit3)
+	}
+	var lanes [16]int32
+	any.Store(lanes[:])
+	failed := false
+	for j := range w {
+		failed = failed || lanes[j] != 0
+	}
+	for ; i < h; i++ {
+		failed = slabScalar(i, stride, h, blocks, raw, dst, marks, false) || failed
+	}
+	return failed
+}
+
+// Sum every other digit, then recover the other two in one division.
+// Per-lane OR reports which columns of this output row require repair.
+func splitSlabBits(blocks []slabBlock, raw, dst []float32, stride, h int, marks []int32) bool {
+	w := simd.Int32s{}.Len()
+	bias := simd.BroadcastInt32s(slabBias)
+	even := simd.BroadcastInt32s(slabEven)
+	cross := simd.BroadcastInt32s(slabCross)
+	mask := simd.BroadcastInt32s(4095)
+	mid := simd.BroadcastInt32s(int32(32 * len(blocks)))
+	var any simd.Int32s
+	i := 0
+	for ; i+4*w <= h; i += 4 * w {
+		var total0, low0, flags0 simd.Int32s
+		var total1, low1, flags1 simd.Int32s
+		var total2, low2, flags2 simd.Int32s
+		var total3, low3, flags3 simd.Int32s
+		for b := range blocks {
+			src := raw[b*stride+i : b*stride+i+4*w : b*stride+i+4*w]
+			g := blocks[b].guard
+			v0 := simd.LoadFloat32s(src).ConvertToInt32().Add(bias)
+			total0 = total0.Add(v0)
+			low0 = low0.Add(v0.And(even))
+			v1 := simd.LoadFloat32s(src[1*w:]).ConvertToInt32().Add(bias)
+			total1 = total1.Add(v1)
+			low1 = low1.Add(v1.And(even))
+			v2 := simd.LoadFloat32s(src[2*w:]).ConvertToInt32().Add(bias)
+			total2 = total2.Add(v2)
+			low2 = low2.Add(v2.And(even))
+			v3 := simd.LoadFloat32s(src[3*w:]).ConvertToInt32().Add(bias)
+			total3 = total3.Add(v3)
+			low3 = low3.Add(v3.And(even))
+			if g.minus != 0 {
+				bit := simd.BroadcastInt32s(int32(1) << b)
+
+				if g.force() {
+					flags0 = flags0.Or(bit)
+					flags1 = flags1.Or(bit)
+					flags2 = flags2.Or(bit)
+					flags3 = flags3.Or(bit)
+					continue
+				}
+				plus, minus := simd.BroadcastInt32s(g.plus), simd.BroadcastInt32s(g.minus)
+				flip := plus.Xor(minus)
+				check0 := v0.Add(plus).Xor(v0.Sub(minus)).Xor(flip)
+				flags0 = flags0.Or(bit.Masked(check0.And(cross).NotEqual(simd.Int32s{})))
+				check1 := v1.Add(plus).Xor(v1.Sub(minus)).Xor(flip)
+				flags1 = flags1.Or(bit.Masked(check1.And(cross).NotEqual(simd.Int32s{})))
+				check2 := v2.Add(plus).Xor(v2.Sub(minus)).Xor(flip)
+				flags2 = flags2.Or(bit.Masked(check2.And(cross).NotEqual(simd.Int32s{})))
+				check3 := v3.Add(plus).Xor(v3.Sub(minus)).Xor(flip)
+				flags3 = flags3.Or(bit.Masked(check3.And(cross).NotEqual(simd.Int32s{})))
+			}
+		}
+		a, b := dst[i:i+4*w], dst[i+h:i+h+4*w]
+		c, d := dst[i+2*h:i+2*h+4*w], dst[i+3*h:i+3*h+4*w]
+		f := marks[i : i+4*w]
+		odd0 := total0.Sub(low0).ShiftAllRight(6)
+		low0.And(mask).Sub(mid).ConvertToFloat32().Store(a)
+		odd0.And(mask).Sub(mid).ConvertToFloat32().Store(b)
+		low0.ShiftAllRight(12).Sub(mid).ConvertToFloat32().Store(c)
+		odd0.ShiftAllRight(12).ConvertToFloat32().Store(d)
+		hit0 := flags0
+		hit0.Store(f)
+		any = any.Or(hit0)
+		odd1 := total1.Sub(low1).ShiftAllRight(6)
+		low1.And(mask).Sub(mid).ConvertToFloat32().Store(a[1*w:])
+		odd1.And(mask).Sub(mid).ConvertToFloat32().Store(b[1*w:])
+		low1.ShiftAllRight(12).Sub(mid).ConvertToFloat32().Store(c[1*w:])
+		odd1.ShiftAllRight(12).ConvertToFloat32().Store(d[1*w:])
+		hit1 := flags1
+		hit1.Store(f[1*w:])
+		any = any.Or(hit1)
+		odd2 := total2.Sub(low2).ShiftAllRight(6)
+		low2.And(mask).Sub(mid).ConvertToFloat32().Store(a[2*w:])
+		odd2.And(mask).Sub(mid).ConvertToFloat32().Store(b[2*w:])
+		low2.ShiftAllRight(12).Sub(mid).ConvertToFloat32().Store(c[2*w:])
+		odd2.ShiftAllRight(12).ConvertToFloat32().Store(d[2*w:])
+		hit2 := flags2
+		hit2.Store(f[2*w:])
+		any = any.Or(hit2)
+		odd3 := total3.Sub(low3).ShiftAllRight(6)
+		low3.And(mask).Sub(mid).ConvertToFloat32().Store(a[3*w:])
+		odd3.And(mask).Sub(mid).ConvertToFloat32().Store(b[3*w:])
+		low3.ShiftAllRight(12).Sub(mid).ConvertToFloat32().Store(c[3*w:])
+		odd3.ShiftAllRight(12).ConvertToFloat32().Store(d[3*w:])
+		hit3 := flags3
+		hit3.Store(f[3*w:])
+		any = any.Or(hit3)
+	}
+	var lanes [16]int32
+	any.Store(lanes[:])
+	failed := false
+	for j := range w {
+		failed = failed || lanes[j] != 0
+	}
+	for ; i < h; i++ {
+		failed = slabScalar(i, stride, h, blocks, raw, dst, marks, true) || failed
+	}
+	return failed
+}
+
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.
 func threeDirect(lo, mid, hi []float32) bool {

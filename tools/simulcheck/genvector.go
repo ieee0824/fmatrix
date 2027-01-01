@@ -42,17 +42,18 @@ func main() {
 		}
 	}
 	data := struct {
-		Unroll  int
-		Slots   []string
-		Pairs   []pair
-		Checks  []checkLoop
-		Mixed   []checkLoop
-		Readers []string
-		Triples []string
-		Splits  []string
-		Wide    []string
-		Bands   []bandLoop
-	}{unroll, slots, pairs, []checkLoop{{"splitCheckRow", unroll, pairs}, {"splitStripe", 4, pairs[:2]}, {"splitPeak", unroll, pairs}, {"splitGuard", 8, pairs[:4]}}, []checkLoop{{"splitOdd", unroll, pairs}, {"splitMargin", 8, pairs[:4]}, {"splitEnvelope", unroll, pairs}}, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo", "checkedLong"}, []string{"splitWide2", "splitWide3", "splitWide3To"}, []bandLoop{{"splitBands1", 1, slots[:1]}, {"splitBands4", 4, slots[:4]}}}
+		Unroll   int
+		Slots    []string
+		Pairs    []pair
+		Checks   []checkLoop
+		Mixed    []checkLoop
+		Readers  []string
+		Triples  []string
+		Splits   []string
+		Wide     []string
+		Bands    []bandLoop
+		Switches []bool
+	}{unroll, slots, pairs, []checkLoop{{"splitCheckRow", unroll, pairs}, {"splitStripe", 4, pairs[:2]}, {"splitPeak", unroll, pairs}, {"splitGuard", 8, pairs[:4]}}, []checkLoop{{"splitOdd", unroll, pairs}, {"splitMargin", 8, pairs[:4]}, {"splitEnvelope", unroll, pairs}}, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo", "checkedLong"}, []string{"splitWide2", "splitWide3", "splitWide3To"}, []bandLoop{{"splitBands1", 1, slots[:1]}, {"splitBands4", 4, slots[:4]}}, []bool{false, true}}
 	var src bytes.Buffer
 	if err := template.Must(template.New("vectors").Parse(source)).Execute(&src, data); err != nil {
 		panic(err)
@@ -574,6 +575,59 @@ func splitMiddle{{.Unroll}}(p *middlePlan,out,raw []float32)bool {
     var alerts [16]float32
     any.Store(alerts[:])
     for i:=range w{failed=failed||alerts[i]!=0}
+    return failed
+}
+{{end}}
+{{range $indexed:=.Switches}}
+// Sum every other digit, then recover the other two in one division.
+// Per-lane OR reports which columns of this output row require repair.
+func splitSlab{{if $indexed}}Bits{{end}}(blocks []slabBlock,raw,dst []float32,stride,h int,marks []int32)bool{
+    w:=simd.Int32s{}.Len()
+    bias:=simd.BroadcastInt32s(slabBias)
+    even:=simd.BroadcastInt32s(slabEven)
+    cross:=simd.BroadcastInt32s(slabCross)
+    mask:=simd.BroadcastInt32s(4095)
+    mid:=simd.BroadcastInt32s(int32(32*len(blocks)))
+    var any simd.Int32s
+    i:=0
+    for ;i+4*w<=h;i+=4*w{
+{{range $j,$x:=slice $.Slots 0 4}}        var total{{$j}},low{{$j}},flags{{$j}} simd.Int32s
+{{end}}        for b:=range blocks{
+            src:=raw[b*stride+i:b*stride+i+4*w:b*stride+i+4*w]
+            g:=blocks[b].guard
+{{range $j,$x:=slice $.Slots 0 4}}            v{{$j}}:=simd.LoadFloat32s(src{{$x}}).ConvertToInt32().Add(bias)
+            total{{$j}}=total{{$j}}.Add(v{{$j}})
+            low{{$j}}=low{{$j}}.Add(v{{$j}}.And(even))
+{{end}}            if g.minus!=0 {
+{{if $indexed}}                bit:=simd.BroadcastInt32s(int32(1)<<b)
+{{end}}
+                if g.force(){
+{{range $j,$x:=slice $.Slots 0 4}}                    flags{{$j}}={{if $indexed}}flags{{$j}}.Or(bit){{else}}cross{{end}}
+{{end}}                    continue
+                }
+                plus,minus:=simd.BroadcastInt32s(g.plus),simd.BroadcastInt32s(g.minus)
+                flip:=plus.Xor(minus)
+{{range $j,$x:=slice $.Slots 0 4}}                check{{$j}}:=v{{$j}}.Add(plus).Xor(v{{$j}}.Sub(minus)).Xor(flip)
+                flags{{$j}}=flags{{$j}}.Or({{if $indexed}}bit.Masked(check{{$j}}.And(cross).NotEqual(simd.Int32s{})){{else}}check{{$j}}{{end}})
+{{end}}            }
+        }
+        a,b:=dst[i:i+4*w],dst[i+h:i+h+4*w]
+        c,d:=dst[i+2*h:i+2*h+4*w],dst[i+3*h:i+3*h+4*w]
+        f:=marks[i:i+4*w]
+{{range $j,$x:=slice $.Slots 0 4}}        odd{{$j}}:=total{{$j}}.Sub(low{{$j}}).ShiftAllRight(6)
+        low{{$j}}.And(mask).Sub(mid).ConvertToFloat32().Store(a{{$x}})
+        odd{{$j}}.And(mask).Sub(mid).ConvertToFloat32().Store(b{{$x}})
+        low{{$j}}.ShiftAllRight(12).Sub(mid).ConvertToFloat32().Store(c{{$x}})
+        odd{{$j}}.ShiftAllRight(12).ConvertToFloat32().Store(d{{$x}})
+        hit{{$j}}:=flags{{$j}}{{if not $indexed}}.And(cross){{end}}
+        hit{{$j}}.Store(f{{$x}})
+        any=any.Or(hit{{$j}})
+{{end}}    }
+    var lanes [16]int32
+    any.Store(lanes[:])
+    failed:=false
+    for j:=range w{failed=failed||lanes[j]!=0}
+    for ;i<h;i++{failed=slabScalar(i,stride,h,blocks,raw,dst,marks,{{$indexed}})||failed}
     return failed
 }
 {{end}}
