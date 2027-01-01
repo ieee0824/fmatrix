@@ -1,0 +1,78 @@
+"""Aggregate the planned single-product comparisons without dropping held runs.
+
+The last two columns combine extremes across the two orders of the SAME
+input as a sensitivity check. They never promote a held primary decision.
+"""
+import argparse
+from collections import Counter, defaultdict
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from sumbench import report as pairs
+
+
+GROUPS = ("rows", "triple", "storage", "tile", "sequence", "cross", "axis", "columns", "range", "long", "widths", "strides", "scatter", "confirm")
+BASE = pairs.ROOT / "results" / "simulcheck"
+
+
+def extremes(a, b):
+    """Candidate a, reference b. Never combine different machines, clocks or inputs."""
+    lows, highs = [], []
+    for clock in ("wall", "cpu", "thread"):
+        candidate = [float(a[clock + suffix]) for suffix in ("1", "2")]
+        reference = [float(b[clock + suffix]) for suffix in ("1", "2")]
+        pairs.require(min(candidate + reference) > 0, (a, b))
+        lows.append(min(reference) / max(candidate))
+        highs.append(max(reference) / min(candidate))
+    return min(lows), max(highs)
+
+
+def comparisons(path):
+    times = {(x["case"], x["method"]): x for x in pairs.table(path / "product_times.csv")}
+    paired = {(x["case"], x["method"], x["reference"]): x
+              for x in pairs.table(path / "product_paired.csv")}
+    cases = {c for c, _ in times}
+    for table in sorted(path.glob("product_*.csv")):
+        label = table.stem[len("product_"):]
+        if label in {"times", "clocks", "paired", "windows"}:
+            continue
+        rows = pairs.table(table)
+        pairs.require(len(cases) == len(rows) and {r["case"] for r in rows} == cases, table)
+        grouped = defaultdict(list)
+        for r in rows:
+            case, method, ref = r["case"], r["method"], r["best1"]
+            pairs.require(r["best2"] == ref and r["group"] == path.name, r)
+            p = paired[case, method, ref]
+            pairs.require(p["result"] == r["result"], (p, r))
+            for suffix in ("1", "2"):
+                pairs.require(p["wall" + suffix] == r["ratio" + suffix], (p, r))
+            bounds = extremes(times[case, method], times[case, ref])
+            key = (case.split("-")[0], int(r["m"]), int(r["k"]), int(r["n"]), method, ref)
+            grouped[key].append((p, bounds))
+        for (family, m, k, n, method, ref), values in sorted(grouped.items()):
+            votes = Counter(p["result"] for p, _ in values)
+            decision = next(iter(votes)) if len(votes) == 1 else "held"
+            observations = [(p, suffix) for p, _ in values for suffix in ("1", "2")]
+            ratios = [float(p["wall" + suffix]) for p, suffix in observations]
+            yield dict(group=path.name, family=family, comparison=label, m=m, k=k, n=n, method=method,
+                       reference=ref, inputs=len(values), faster=votes["faster"],
+                       slower=votes["slower"], held=votes["held"], joint=decision,
+                       min_pairs=min(int(p["kept" + s]) for p, s in observations),
+                       guard_failures=sum(p["guard" + s] != "1" for p, s in observations),
+                       window_failures=sum(p["window" + s] != "1" for p, s in observations),
+                       paired_wall_min=min(ratios), paired_wall_max=max(ratios),
+                       extreme_min=min(lo for _, (lo, _) in values),
+                       extreme_max=max(hi for _, (_, hi) in values))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    out = [r for group in GROUPS for r in comparisons(BASE / group)]
+    pairs.emit(out, BASE / "sensitivity.csv", args.check)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,46 @@
+#!/bin/sh
+# Validate the archived measurements. Does not run a new benchmark.
+set -eu
+cd "$(dirname "$0")/../.."
+go test -count=1 ./tools/simulcheck ./tools/schedulecheck ./internal/benchpair
+for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm; do
+    base=results/simulcheck
+    case "$group" in
+        initial) mode=; series=553 ;;
+        fp) mode=--fp-pairs; series=554 ;;
+        layout) mode=--layout; series=555 ;;
+        vector) mode=--vector; series=556 ;;
+        inputs) mode=--raw; series=557 ;;
+        depth) mode=--depth; series=558 ;;
+        overlap) mode=--overlap; series=559 ;;
+        post) mode=--post; series=560 ;;
+        rows) mode=--rows; series=561 ;;
+        triple) mode=--triple; series=562 ;;
+        storage) mode=--storage; series=563 ;;
+        tile) mode=--tile; series=564 ;;
+        calls) mode=--calls; series=565 ;;
+        sequence) mode=--sequence; series=566 ;;
+        cross) mode=--cross; series=567 ;;
+        axis) mode=--axis; series=568 ;;
+        columns) mode=--columns; series=569 ;;
+        range) mode=--range; series=570 ;;
+        long) mode=--long; series=571 ;;
+        widths) mode=--widths; series=572 ;;
+        strides) mode=--strides; series=573 ;;
+        scatter) mode=--scatter; series=574 ;;
+        confirm) mode=--confirm; series=575 ;;
+    esac
+    if [ "$group" != initial ]; then base="$base/$group"; fi
+    printf '%s\n' "$group"
+    python3 tools/simulcheck/report.py --check $mode
+    for i in 01 02; do
+        seed="$series$i"
+        go run ./tools/schedulecheck -phase product -roster "$base/audit.csv" \
+            -series "$seed" "$base/raw/product-$seed.csv.gz"
+    done
+done
+python3 -B tools/simulcheck/settle.py
+python3 -B tools/simulcheck/settle.py --confirm
+python3 -B tools/simulcheck/choose.py --check
+python3 -B tools/simulcheck/test_sensitivity.py
+python3 -B tools/simulcheck/sensitivity.py --check
