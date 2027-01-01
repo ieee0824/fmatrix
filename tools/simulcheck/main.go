@@ -259,18 +259,23 @@ func main() {
 	margin := flag.Bool("margin", false, "use an a posteriori margin to avoid extra check rows")
 	lanes := flag.Bool("lanes", false, "confirm questionable carry bounds using partial supports on either side")
 	quartet := flag.Bool("quartet", false, "combine four ternary rows with packed carry words")
-	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter, -confirm, -word, -parity, -energy, -carry, -chain, -stripe, -peak, -geometry, -margin, -lanes or -quartet")
+	envelope := flag.Bool("envelope", false, "reuse the output for the primary and choose an interval from ternary tails")
+	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter, -confirm, -word, -parity, -energy, -carry, -chain, -stripe, -peak, -geometry, -margin, -lanes, -quartet or -envelope")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm, *word, *parity, *energy, *carry, *chain, *stripe, *peak, *geometry, *margin, *lanes, *quartet} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm, *word, *parity, *energy, *carry, *chain, *stripe, *peak, *geometry, *margin, *lanes, *quartet, *envelope} {
 		if selected {
 			modes++
 		}
 	}
-	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm || *word || *parity || *energy || *carry || *chain || *stripe || *peak || *geometry || *margin || *lanes || *quartet) {
+	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm || *word || *parity || *energy || *carry || *chain || *stripe || *peak || *geometry || *margin || *lanes || *quartet || *envelope) {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *envelope {
+		runSettled(cmd, *settle, envelopeJobs(), "envelope")
+		return
+	}
 	if *quartet {
 		runSettled(cmd, *settle, quartetJobs(), "quartet")
 		return
