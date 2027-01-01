@@ -227,7 +227,56 @@ func {{$name}}(lo,{{if ne $name "splitWide2"}}mid,{{end}}hi{{if eq $name "splitW
 {{else}}		hi[i]=p
 {{end}}	}
 }
-{{end}}{{range $name:=.Triples}}
+{{end}}
+// Check the actual residuals, including non-fused multiply/add rounding.
+// A wrong trit sum differs by at least one radix, hence the support
+// threshold forces a rescan before such a value can escape.
+func splitOdd(lo,mid,hi,src []float32,lowLimit,midLimit int) bool {
+    w:=simd.Float32s{}.Len()
+    end:=len(src)-len(src)%({{.Unroll}}*w)
+    lo,mid,hi=lo[:len(src)],mid[:len(src)],hi[:len(src)]
+    const bias=float32(1.5*(1<<23))
+    d,neg:=simd.BroadcastFloat32s(bias),simd.BroadcastFloat32s(-oddBase)
+    u:=simd.BroadcastFloat32s(1.0/oddBase)
+    v:=simd.BroadcastFloat32s(1.0/(oddBase*oddBase))
+    var f,g,a,b simd.Float32s
+    i:=0
+    for ;i<end;i+={{.Unroll}}*w {
+        l,m:=lo[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w],mid[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w]
+        h,in:=hi[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w],src[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w]
+{{range .Pairs}}
+        x,y {{.Bind}} simd.LoadFloat32s(in{{.Left}}),simd.LoadFloat32s(in{{.Right}})
+        p,q {{.Bind}} x.MulAdd(u,d).Sub(d),y.MulAdd(u,d).Sub(d)
+        r,s {{.Bind}} x.MulAdd(v,d).Sub(d),y.MulAdd(v,d).Sub(d)
+        xx,yy {{.Bind}} p.MulAdd(neg,x),q.MulAdd(neg,y)
+        rr,ss {{.Bind}} r.MulAdd(neg,p),s.MulAdd(neg,q)
+        xx.Store(l{{.Left}})
+        yy.Store(l{{.Right}})
+        rr.Store(m{{.Left}})
+        ss.Store(m{{.Right}})
+        r.Store(h{{.Left}})
+        s.Store(h{{.Right}})
+        f,g=f.Max(xx.Abs()),g.Max(yy.Abs())
+        a,b=a.Max(rr.Abs()),b.Max(ss.Abs())
+{{end}}    }
+    var left,right [16]float32
+    f.Max(g).Store(left[:])
+    a.Max(b).Store(right[:])
+    failed:=false
+    for j:=range w {
+        failed=failed || int(left[j])>=lowLimit || int(right[j])>=midLimit
+    }
+    for ;i<len(src);i++ {
+        z:=int(src[i])
+        p:=(z+128*oddSign(z))/oddBase
+        q:=(p+128*oddSign(p))/oddBase
+        x,y:=z-oddBase*p,p-oddBase*q
+        lo[i],mid[i],hi[i]=float32(x),float32(y),float32(q)
+        failed=failed || oddAbs(x)>=lowLimit || oddAbs(y)>=midLimit
+    }
+    return failed
+}
+{{range $name:=.Triples}}
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.
 func {{$name}}(lo,mid,hi []float32) bool {
