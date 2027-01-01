@@ -53,7 +53,8 @@ func main() {
 		Wide     []string
 		Bands    []bandLoop
 		Switches []bool
-	}{unroll, slots, pairs, []checkLoop{{"splitCheckRow", unroll, pairs}, {"splitStripe", 4, pairs[:2]}, {"splitPeak", unroll, pairs}, {"splitGuard", 8, pairs[:4]}}, []checkLoop{{"splitOdd", unroll, pairs}, {"splitMargin", 8, pairs[:4]}, {"splitEnvelope", unroll, pairs}}, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo", "checkedLong"}, []string{"splitWide2", "splitWide3", "splitWide3To"}, []bandLoop{{"splitBands1", 1, slots[:1]}, {"splitBands4", 4, slots[:4]}}, []bool{false, true}}
+		Adjacent []bandLoop
+	}{unroll, slots, pairs, []checkLoop{{"splitCheckRow", unroll, pairs}, {"splitStripe", 4, pairs[:2]}, {"splitPeak", unroll, pairs}, {"splitGuard", 8, pairs[:4]}}, []checkLoop{{"splitOdd", unroll, pairs}, {"splitMargin", 8, pairs[:4]}, {"splitEnvelope", unroll, pairs}}, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo", "checkedLong"}, []string{"splitWide2", "splitWide3", "splitWide3To"}, []bandLoop{{"splitBands1", 1, slots[:1]}, {"splitBands4", 4, slots[:4]}}, []bool{false, true}, []bandLoop{{"splitAdjacent1", 1, slots[:1]}, {"splitAdjacent2", 2, slots[:2]}}}
 	var src bytes.Buffer
 	if err := template.Must(template.New("vectors").Parse(source)).Execute(&src, data); err != nil {
 		panic(err)
@@ -678,6 +679,66 @@ func splitScaled{{if $plain}}Normal{{else}}Top{{end}}(p *scaledPlan,dst,src []fl
     any.Store(alerts[:])
     for i:=range w{failed=failed||alerts[i]!=0}
     return failed
+}
+{{end}}
+{{range $u:=.Adjacent}}
+// The first provisional upper digit certifies all eight outputs. A
+// nonfinite input necessarily gives an unordered or out-of-range test.
+func splitAdjacent{{$u.Unroll}}(p *adjacentPlan,x,y,src []float32,limit int)bool{
+    w:=simd.Float32s{}.Len()
+    step:={{$u.Unroll}}*w
+    h,v:=p.h,p.v
+    a,b:=v.a,v.b
+    bound:=simd.BroadcastFloat32s(float32(limit))
+    bias:=simd.BroadcastFloat32s(1.5*(1<<23))
+    inv:=simd.BroadcastFloat32s(scaledBack)
+    ia:=simd.BroadcastFloat32s(1/float32(a))
+    c1:=simd.BroadcastFloat32s(1/float32(b))
+    c2:=simd.BroadcastFloat32s(-1/float32(b*b))
+    c3:=simd.BroadcastFloat32s(1/float32(b*b*b))
+    na,nb:=simd.BroadcastFloat32s(-float32(a)),simd.BroadcastFloat32s(-float32(b))
+    all:=simd.BroadcastInt32s(-1)
+    i:=0
+    for ;i+step<=h;i+=step{
+        r0,r1,r2:=src[i:i+step],src[h+i:h+i+step],src[2*h+i:2*h+i+step]
+        x0,x1:=x[i:i+step],x[h+i:h+i+step]
+        x2,x3:=x[2*h+i:2*h+i+step],x[3*h+i:3*h+i+step]
+        y0,y1:=y[i:i+step],y[h+i:h+i+step]
+        y2,y3:=y[2*h+i:2*h+i+step],y[3*h+i:3*h+i+step]
+        good:=p.good[i:i+step]
+{{range $j,$off:=$u.Slots}}        z0_{{$j}}:=simd.LoadFloat32s(r0{{$off}}).Mul(inv)
+        z1_{{$j}}:=simd.LoadFloat32s(r1{{$off}}).Mul(inv)
+        z2_{{$j}}:=simd.LoadFloat32s(r2{{$off}}).Mul(inv)
+{{end}}{{range $j,$off:=$u.Slots}}        z3_{{$j}}:=z2_{{$j}}.MulAdd(c1,z1_{{$j}}.MulAdd(c2,z0_{{$j}}.Mul(c3))).Add(bias).Sub(bias)
+        z2_{{$j}}=z3_{{$j}}.MulAdd(nb,z2_{{$j}})
+        z1_{{$j}}=z2_{{$j}}.MulAdd(nb,z1_{{$j}})
+        z0_{{$j}}=z1_{{$j}}.MulAdd(nb,z0_{{$j}})
+{{end}}{{range $j,$off:=$u.Slots}}
+        hi0_{{$j}}:=z0_{{$j}}.MulAdd(ia,bias).Sub(bias)
+        hi0_{{$j}}.Store(y0{{$off}})
+        hi0_{{$j}}.MulAdd(na,z0_{{$j}}).Store(x0{{$off}})
+        hi1_{{$j}}:=z1_{{$j}}.MulAdd(ia,bias).Sub(bias)
+        hi1_{{$j}}.Store(y1{{$off}})
+        hi1_{{$j}}.MulAdd(na,z1_{{$j}}).Store(x1{{$off}})
+        hi2_{{$j}}:=z2_{{$j}}.MulAdd(ia,bias).Sub(bias)
+        hi2_{{$j}}.Store(y2{{$off}})
+        hi2_{{$j}}.MulAdd(na,z2_{{$j}}).Store(x2{{$off}})
+        hi3_{{$j}}:=z3_{{$j}}.MulAdd(ia,bias).Sub(bias)
+        hi3_{{$j}}.Store(y3{{$off}})
+        hi3_{{$j}}.MulAdd(na,z3_{{$j}}).Store(x3{{$off}})
+        valid{{$j}}:=hi0_{{$j}}.Abs().LessEqual(bound).ToInt32s()
+        valid{{$j}}.Store(good{{$off}})
+        all=all.And(valid{{$j}})
+{{end}}    }
+    var lanes [16]int32
+    all.Store(lanes[:])
+    bad:=false
+    for j:=range w{bad=bad||lanes[j]==0}
+    for ;i<h;i++{
+        p.good[i]=1
+        if !adjacentScalar(v,h,limit,i,x,y,src){p.good[i]=0;bad=true}
+    }
+    return bad
 }
 {{end}}
 {{range $name:=.Triples}}
