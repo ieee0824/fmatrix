@@ -78,9 +78,10 @@ def main():
     mode.add_argument("--parity", action="store_true", help="report each fixed comparison for odd radices")
     mode.add_argument("--energy", action="store_true", help="report each fixed comparison for digit checks")
     mode.add_argument("--carry", action="store_true", help="report each fixed comparison for carry compression")
+    mode.add_argument("--chain", action="store_true", help="report comparisons for linked checks")
     args = parser.parse_args()
-    if args.word or args.parity or args.energy or args.carry:
-        path = BASE / ("carry" if args.carry else "energy" if args.energy else "parity" if args.parity else "word")
+    if args.word or args.parity or args.energy or args.carry or args.chain:
+        path = BASE / ("chain" if args.chain else "carry" if args.carry else "energy" if args.energy else "parity" if args.parity else "word")
         pairs.emit(list(comparisons(path)), path / "sensitivity.csv", args.check)
         return
     out = [r for group in GROUPS for r in comparisons(BASE / group)]

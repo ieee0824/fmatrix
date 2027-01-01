@@ -64,13 +64,20 @@ def main():
     mode.add_argument("--parity", action="store_true")
     mode.add_argument("--energy", action="store_true")
     mode.add_argument("--carry", action="store_true")
+    mode.add_argument("--chain", action="store_true")
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
     jobs = [("six-96", "96"), ("six-128", "128")]
     group, anchor, seeds = "ternary", "radix", (55301, 55302)
     primary, controls = {"radix", "pan"}, {"bits", "dense", "blas32"}
-    if args.carry:
+    if args.chain:
+        base = base / "chain"
+        names = ["dense", "two", "cols", "fixed", "spare", "chain"]
+        jobs = [(f"chain-{n}{tag}", str(n)) for tag in ("", "-a", "-b") for n in (384, 1536)]
+        group, anchor, seeds = "chain", "chain", (58001, 58002)
+        primary, controls = {"chain"}, {"fixed"}
+    elif args.carry:
         base = base / "carry"
         names = ["dense", "two", "cols", "fit", "checkrow", "energy", "carry", "spare", "fresh"]
         jobs = [(f"carry-{k}{tag}", "1536") for tag in ("", "-a", "-b") for k in (288, 320, 512, 640, 768, 1024)]
@@ -253,13 +260,21 @@ def main():
             height, depth = "64", "512"
         if args.word:
             depth = "224" if side == "384" else "1024"
-        loop_ref = args.sequence or args.columns or args.range or args.long or args.strides or args.scatter or args.confirm or args.word or args.parity or args.energy or args.carry
+        if args.chain:
+            depth = "1024"
+        loop_ref = args.sequence or args.columns or args.range or args.long or args.strides or args.scatter or args.confirm or args.word or args.parity or args.energy or args.carry or args.chain
         repeated = (args.calls and name == "loop") or (loop_ref and name == "dense")
         batch = "true" if repeated or ((args.strides or args.confirm) and name == "split") else "false"
         pairs.require(r == dict(case=key, group=group, m=height, k=depth, n=side,
                                 method=name, batch=batch, cap="0"), r)
         cases.setdefault(key, {})[name] = r
     comparisons = {"primary": (primary, controls)}
+    if args.chain:
+        for method in ("chain", "fixed", "spare"):
+            for control in ("two", "cols", "dense"):
+                comparisons[method + "_" + control] = ({method}, {control})
+        comparisons["chain_spare"] = ({"chain"}, {"spare"})
+        comparisons["spare_fixed"] = ({"spare"}, {"fixed"})
     if args.carry:
         for method in ("carry", "fit", "energy", "spare", "fresh"):
             for control in ("two", "cols", "dense"):
@@ -354,7 +369,7 @@ def main():
     study = Simultaneous(base, "simul", seeds, anchor, set(names), comparisons, set())
     for name, rows in study.analyze(cases, "product", False):
         pairs.emit(rows, base / f"product_{name}.csv", args.check)
-    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long", "widths", "strides", "scatter", "confirm", "word", "parity", "energy", "carry"}:
+    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long", "widths", "strides", "scatter", "confirm", "word", "parity", "energy", "carry", "chain"}:
         pairs.emit(clocks(base, seeds), base / "product_clocks.csv", args.check)
 
 
