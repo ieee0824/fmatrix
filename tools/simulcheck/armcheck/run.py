@@ -68,6 +68,7 @@ def main():
     mode.add_argument("--geometry", action="store_true", help="verify mixed triples, a posteriori bounds and exact score checks")
     mode.add_argument("--quartet", action="store_true", help="check four rows with 5-bit or mixed-width carries")
     mode.add_argument("--middle", action="store_true", help="check right triples using only middle digits")
+    mode.add_argument("--scaled", action="store_true", help="check scaled triples and nonfinite partial sums")
     opt = parser.parse_args()
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
@@ -79,7 +80,13 @@ def main():
     stem = "arm-levels" if opt.levels else "arm-wide" if opt.wide else "arm"
     shared = [HERE / "vfp_arm.s", ROOT / "tools/armprobe/guest/boot_arm.s"]
     tags = "armprobe"
-    if opt.middle:
+    if opt.scaled:
+        stem, tags = "arm-scaled", "armprobe,scaledprobe"
+        files = [HERE / "scaled_fixtures.go", HERE / "scaled_guest_arm.go",
+                 HERE.parent / "digitcore.go", HERE.parent / "middle_core.go",
+                 HERE.parent / "scaled_core.go", HERE.parent / "scaled.go"]
+        command = ["go", "run", "scaled_fixtures.go", "middle_core.go", "scaled_core.go"]
+    elif opt.middle:
         stem, tags = "arm-middle", "armprobe,middleprobe"
         files = [HERE / "middle_fixtures.go", HERE / "middle_guest_arm.go",
                  HERE.parent / "digitcore.go", HERE.parent / "middle_core.go", HERE.parent / "middle.go"]
