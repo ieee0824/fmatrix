@@ -1,0 +1,13 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+nines-1536,nines,1536,512,1536,nines,two,1.14826472,two,1.18007526,faster,1,1,faster
+nines-1536-a,nines,1536,512,1536,nines,two,1.13918356,two,1.18255346,held,1,0,held
+nines-1536-b,nines,1536,512,1536,nines,two,1.20664755,two,1.14663874,held,1,0,held
+nines-1728,nines,1728,512,1728,nines,two,1.13242562,two,1.14820496,faster,1,1,faster
+nines-1728-a,nines,1728,512,1728,nines,two,1.19273440,two,1.17485082,held,1,1,held
+nines-1728-b,nines,1728,512,1728,nines,two,1.14397427,two,1.14867786,held,1,0,held
+nines-432,nines,432,512,432,nines,two,0.99753406,two,1.02985092,held,1,1,held
+nines-432-a,nines,432,512,432,nines,two,1.00178347,two,1.02838495,held,1,1,held
+nines-432-b,nines,432,512,432,nines,two,1.01074042,two,1.00719353,held,1,0,held
+nines-864,nines,864,512,864,nines,two,1.02696443,two,1.03737415,held,1,0,held
+nines-864-a,nines,864,512,864,nines,two,1.01307747,two,1.04999310,held,1,1,held
+nines-864-b,nines,864,512,864,nines,two,1.03461177,two,1.01686335,held,1,0,held

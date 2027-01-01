@@ -1,0 +1,13 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+twist-2560,twist,960,2560,960,tiles,pair,1.06876184,pair,1.03386340,held,1,1,held
+twist-2560-a,twist,960,2560,960,tiles,pair,0.99219725,pair,1.02760840,held,1,1,held
+twist-2560-b,twist,960,2560,960,tiles,pair,0.98189679,pair,1.03694497,held,1,1,held
+twist-4096,twist,960,4096,960,tiles,pair,1.03031432,pair,1.06669614,held,1,1,held
+twist-4096-a,twist,960,4096,960,tiles,pair,1.02785812,pair,1.03885239,held,1,1,held
+twist-4096-b,twist,960,4096,960,tiles,pair,0.98146548,pair,1.04735770,held,1,1,held
+twist-5376,twist,960,5376,960,tiles,pair,1.07572126,pair,1.11944640,held,1,1,held
+twist-5376-a,twist,960,5376,960,tiles,pair,1.06292036,pair,1.07981912,held,1,1,held
+twist-5376-b,twist,960,5376,960,tiles,pair,1.06133977,pair,1.07859507,held,1,1,held
+twist-8192,twist,960,8192,960,tiles,pair,0.98747233,pair,1.00390626,held,1,1,held
+twist-8192-a,twist,960,8192,960,tiles,pair,0.98025012,pair,1.01941017,held,1,1,held
+twist-8192-b,twist,960,8192,960,tiles,pair,0.98863442,pair,0.99414063,held,1,1,held

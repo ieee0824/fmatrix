@@ -1,0 +1,13 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+ladders-1536,ladders,1120,1536,1120,cube,power,1.34495208,power,1.39465450,held,1,1,held
+ladders-1536-a,ladders,1120,1536,1120,cube,power,1.35958155,power,1.35770131,held,1,1,held
+ladders-1536-b,ladders,1120,1536,1120,cube,power,1.38332157,power,1.39080785,faster,1,1,faster
+ladders-2048,ladders,1120,2048,1120,cube,power,1.39407171,power,1.43888603,faster,1,1,faster
+ladders-2048-a,ladders,1120,2048,1120,cube,power,1.38885423,power,1.43324680,faster,1,1,faster
+ladders-2048-b,ladders,1120,2048,1120,cube,power,1.44239269,power,1.49112782,faster,1,1,faster
+ladders-2560,ladders,1120,2560,1120,cube,power,0.90637311,power,0.91189176,slower,1,1,slower
+ladders-2560-a,ladders,1120,2560,1120,cube,power,0.91611572,power,0.92940429,slower,1,1,slower
+ladders-2560-b,ladders,1120,2560,1120,cube,power,0.91082616,power,0.92126832,slower,1,1,slower
+ladders-2895,ladders,1120,2895,1120,cube,power,1.04177537,power,1.06660731,held,1,1,held
+ladders-2895-a,ladders,1120,2895,1120,cube,power,1.04270197,power,1.04699975,held,1,1,held
+ladders-2895-b,ladders,1120,2895,1120,cube,power,1.04595834,power,1.04743703,held,1,1,held

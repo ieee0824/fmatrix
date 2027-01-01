@@ -1,0 +1,13 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+room-1024,room,1440,1024,1440,cols5,plain5,1.51489962,plain5,1.52724347,faster,1,1,faster
+room-1024-a,room,1440,1024,1440,cols5,plain5,1.49434700,plain5,1.48665736,faster,1,1,faster
+room-1024-b,room,1440,1024,1440,cols5,plain5,1.52256940,plain5,1.48951759,faster,1,1,faster
+room-1536,room,1440,1536,1440,cols5,plain5,1.75367542,plain5,1.75575191,faster,1,1,faster
+room-1536-a,room,1440,1536,1440,cols5,plain5,1.71555142,plain5,1.72942510,faster,1,1,faster
+room-1536-b,room,1440,1536,1440,cols5,plain5,1.77702131,plain5,1.70098835,faster,1,1,faster
+room-1920,room,1440,1920,1440,cols5,plain5,1.79239101,plain5,1.78607711,faster,1,1,faster
+room-1920-a,room,1440,1920,1440,cols5,plain5,1.77976971,plain5,1.73662113,faster,1,1,faster
+room-1920-b,room,1440,1920,1440,cols5,plain5,1.81826148,plain5,1.80495397,held,1,1,held
+room-2047,room,1440,2047,1440,cols5,plain5,1.71193186,plain5,1.65499260,faster,1,1,faster
+room-2047-a,room,1440,2047,1440,cols5,plain5,1.68475417,plain5,1.65288783,faster,1,1,faster
+room-2047-b,room,1440,2047,1440,cols5,plain5,1.68172155,plain5,1.62280046,faster,1,1,faster

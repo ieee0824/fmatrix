@@ -1,0 +1,13 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+adjacent-1024,adjacent,1536,1024,1536,adjacent,one,1.02742238,one,1.01269054,held,1,1,held
+adjacent-1024-a,adjacent,1536,1024,1536,adjacent,one,1.02972857,one,1.04027084,held,1,1,held
+adjacent-1024-b,adjacent,1536,1024,1536,adjacent,one,1.01134017,one,1.07868929,held,1,1,held
+adjacent-1152,adjacent,1536,1152,1536,adjacent,one,1.02112244,one,0.98608099,held,1,1,held
+adjacent-1152-a,adjacent,1536,1152,1536,adjacent,one,1.01243231,one,1.01781856,held,1,1,held
+adjacent-1152-b,adjacent,1536,1152,1536,adjacent,one,0.98416944,one,1.02611919,held,1,1,held
+adjacent-512,adjacent,1536,512,1536,adjacent,one,1.08047890,one,1.00464953,held,1,1,held
+adjacent-512-a,adjacent,1536,512,1536,adjacent,one,1.04582670,one,1.04032496,held,1,1,held
+adjacent-512-b,adjacent,1536,512,1536,adjacent,one,1.04583917,one,1.03985049,held,1,1,held
+adjacent-768,adjacent,1536,768,1536,adjacent,one,0.98404358,one,0.99787287,held,1,1,held
+adjacent-768-a,adjacent,1536,768,1536,adjacent,one,0.99800055,one,1.01024175,held,1,1,held
+adjacent-768-b,adjacent,1536,768,1536,adjacent,one,1.02442273,one,1.01012868,held,1,1,held

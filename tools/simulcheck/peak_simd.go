@@ -33,7 +33,7 @@ func (p *peakPlan) run(r *rowData, w *rowWork, j int) (st peakStats) {
 				suspect = splitPeak(lo, mid, hi, src, p.verify, pk.b, -pk.u*power, power, v)
 			}
 			if suspect {
-				p.flag(i, src, lo, mid, &st)
+				p.flag(i, j, src, lo, mid, &st)
 				problem = true
 			}
 			power *= pk.m

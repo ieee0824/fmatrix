@@ -80,13 +80,22 @@ func (r *rowData) stripe(j, overall int) *stripePlan {
 }
 
 func (p *stripePlan) pack(src []int8, k, n int) bool {
+	return p.packBounded(src, k, n, nil, make([]int, p.q), 1<<24)
+}
+
+// mass is optional for the original pre-certified stripe policy.
+func (p *stripePlan) packBounded(src []int8, k, n int, mass, totals []int, cap int) bool {
 	h, q, pk := p.h, p.q, p.packet
-	totals := make([]int, q)
+	clear(mass)
+	clear(totals)
 	for l := range k {
 		w := src[l*n:][:n]
 		row := p.packed[l*p.width:][:p.width]
 		for i := range h {
 			row[i] = float32(int(w[i]) + pk.b*(int(w[i+h])+pk.b*int(w[i+2*h])))
+			if mass != nil {
+				mass[i] += oddAbs(int(row[i]))
+			}
 		}
 		for c := range q {
 			a := 0
@@ -97,7 +106,7 @@ func (p *stripePlan) pack(src []int8, k, n int) bool {
 				}
 			}
 			totals[c] += oddAbs(a)
-			if totals[c] > 1<<24 {
+			if totals[c] > cap {
 				return false
 			}
 			row[h+c] = float32(a)

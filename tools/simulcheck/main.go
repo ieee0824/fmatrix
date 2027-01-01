@@ -256,18 +256,123 @@ func main() {
 	stripe := flag.Bool("stripe", false, "share check columns across equally spaced right triples")
 	peak := flag.Bool("peak", false, "certify packed integer sums after multiplication")
 	geometry := flag.Bool("geometry", false, "compare independent and coupled lower digits with global energy checks")
-	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter, -confirm, -word, -parity, -energy, -carry, -chain, -stripe, -peak or -geometry")
+	margin := flag.Bool("margin", false, "use an a posteriori margin to avoid extra check rows")
+	lanes := flag.Bool("lanes", false, "confirm questionable carry bounds using partial supports on either side")
+	quartet := flag.Bool("quartet", false, "combine four ternary rows with packed carry words")
+	envelope := flag.Bool("envelope", false, "reuse the output for the primary and choose an interval from ternary tails")
+	bands := flag.Bool("bands", false, "sparse checks shared by interleaved right triples")
+	middle := flag.Bool("middle", false, "right triple checks using middle digits only")
+	slab := flag.Bool("slab", false, "four-column products with bounded inner panels")
+	scaled := flag.Bool("scaled", false, "turn inexact integer accumulation into detectable overflow")
+	nines := flag.Bool("nines", false, "compare eight and nine triples per check at fixed depth")
+	adjacent := flag.Bool("adjacent", false, "pack a pair of rows and overlapping right columns")
+	fifth := flag.Bool("fifth", false, "recover ten outputs from four products and five-trit bytes")
+	duet := flag.Bool("duet", false, "recover five outputs from two products of a shared column")
+	powers := flag.Bool("powers", false, "compare five-column shifts with exact power-of-two remainders")
+	octets := flag.Bool("octets", false, "recover eight columns from three exact observations at depth 331")
+	ladders := flag.Bool("ladders", false, "compare chained projections and selective recovery at larger inner dimensions")
+	twist := flag.Bool("twist", false, "compare two-word accumulation with separate decoding over long inner dimensions")
+	couple := flag.Bool("couple", false, "compare shared checks and local recovery for two rows by three columns")
+	joined := flag.Bool("joined", false, "compare scalar checks placed in the same product as six outputs")
+	room := flag.Bool("room", false, "compare in-place panel schedules with compressed inputs on each call")
+	norms := flag.Bool("norms", false, "compare two compact sums and a common check across long intervals")
+	waves := flag.Bool("waves", false, "add compressed products in their final destination with depth panels")
+	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter, -confirm, -word, -parity, -energy, -carry, -chain, -stripe, -peak, -geometry, -margin, -lanes, -quartet, -envelope, -bands, -middle, -slab, -scaled, -nines, -adjacent, -fifth, -duet, -powers, -octets, -ladders, -twist, -couple, -joined, -room, -norms or -waves")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm, *word, *parity, *energy, *carry, *chain, *stripe, *peak, *geometry} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm, *word, *parity, *energy, *carry, *chain, *stripe, *peak, *geometry, *margin, *lanes, *quartet, *envelope, *bands, *middle, *slab, *scaled, *nines, *adjacent, *fifth, *duet, *powers, *octets, *ladders, *twist, *couple, *joined, *room, *norms, *waves} {
 		if selected {
 			modes++
 		}
 	}
-	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm || *word || *parity || *energy || *carry || *chain || *stripe || *peak || *geometry) {
+	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm || *word || *parity || *energy || *carry || *chain || *stripe || *peak || *geometry || *margin || *lanes || *quartet || *envelope || *bands || *middle || *slab || *scaled || *nines || *adjacent || *fifth || *duet || *powers || *octets || *ladders || *twist || *couple || *joined || *room || *norms || *waves) {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *waves {
+		runSettled(cmd, *settle, wavesJobs(), "waves")
+		return
+	}
+	if *norms {
+		runSettled(cmd, *settle, normsJobs(), "norms")
+		return
+	}
+	if *room {
+		runSettled(cmd, *settle, roomJobs(), "room")
+		return
+	}
+	if *joined {
+		runSettled(cmd, *settle, joinedJobs(), "joined")
+		return
+	}
+	if *couple {
+		runSettled(cmd, *settle, coupleJobs(), "couple")
+		return
+	}
+	if *twist {
+		runSettled(cmd, *settle, twistJobs(), "twist")
+		return
+	}
+	if *ladders {
+		runSettled(cmd, *settle, laddersJobs(), "ladders")
+		return
+	}
+	if *octets {
+		runSettled(cmd, *settle, octetsJobs(), "octets")
+		return
+	}
+	if *powers {
+		runSettled(cmd, *settle, powersJobs(), "powers")
+		return
+	}
+	if *duet {
+		runSettled(cmd, *settle, duetJobs(), "duet")
+		return
+	}
+	if *fifth {
+		runSettled(cmd, *settle, fifthJobs(), "fifth")
+		return
+	}
+	if *adjacent {
+		runSettled(cmd, *settle, adjacentJobs(), "adjacent")
+		return
+	}
+	if *nines {
+		runSettled(cmd, *settle, ninesJobs(), "nines")
+		return
+	}
+	if *scaled {
+		runSettled(cmd, *settle, scaledJobs(), "scaled")
+		return
+	}
+	if *slab {
+		runSettled(cmd, *settle, slabJobs(), "slab")
+		return
+	}
+	if *middle {
+		runSettled(cmd, *settle, middleJobs(), "middle")
+		return
+	}
+	if *bands {
+		runSettled(cmd, *settle, bandsJobs(), "bands")
+		return
+	}
+	if *envelope {
+		runSettled(cmd, *settle, envelopeJobs(), "envelope")
+		return
+	}
+	if *quartet {
+		runSettled(cmd, *settle, quartetJobs(), "quartet")
+		return
+	}
+	if *lanes {
+		runSettled(cmd, *settle, lanesJobs(), "lanes")
+		return
+	}
+	if *margin {
+		runSettled(cmd, *settle, marginJobs(), "margin")
+		return
+	}
 	if *geometry {
 		runSettled(cmd, *settle, geometryJobs(), "diamond")
 		return

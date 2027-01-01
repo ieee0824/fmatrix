@@ -37,7 +37,7 @@ def comparisons(path):
         label = table.stem[len("product_"):]
         if label in {"times", "clocks", "paired", "windows"}:
             continue
-        if path.name in ("parity", "energy", "carry", "stripe", "peak", "geometry") and label == "primary":
+        if path.name in ("parity", "energy", "carry", "stripe", "peak", "geometry", "margin", "lanes", "quartet", "envelope", "bands", "middle", "slab", "scaled", "nines", "adjacent", "fifth", "duet", "powers", "octets", "ladders", "twist", "couple", "joined", "room", "norms", "waves") and label == "primary":
             # The fastest baseline can change between orders. Bound the
             # fixed comparisons separately in their dedicated rows.
             continue
@@ -82,9 +82,30 @@ def main():
     mode.add_argument("--stripe", action="store_true", help="report comparisons for right check columns")
     mode.add_argument("--peak", action="store_true", help="certify packed integer sums after multiplication")
     mode.add_argument("--geometry", action="store_true", help="compare independent and coupled lower digits with global energy checks")
+    mode.add_argument("--margin", action="store_true", help="use an a posteriori margin to avoid extra check rows")
+    mode.add_argument("--lanes", action="store_true", help="confirm questionable carry bounds using partial supports on either side")
+    mode.add_argument("--quartet", action="store_true", help="combine four ternary rows with packed carry words")
+    mode.add_argument("--envelope", action="store_true", help="reuse the output for the primary and choose an interval from ternary tails")
+    mode.add_argument("--bands", action="store_true", help="sparse checks shared by interleaved right triples")
+    mode.add_argument("--middle", action="store_true", help="right triple checks using middle digits only")
+    mode.add_argument("--slab", action="store_true", help="four-column products with bounded inner panels")
+    mode.add_argument("--scaled", action="store_true", help="turn inexact integer accumulation into detectable overflow")
+    mode.add_argument("--nines", action="store_true", help="compare eight and nine triples per check at fixed depth")
+    mode.add_argument("--adjacent", action="store_true", help="pack a pair of rows and overlapping right columns")
+    mode.add_argument("--fifth", action="store_true", help="recover ten outputs from four products and five-trit bytes")
+    mode.add_argument("--duet", action="store_true", help="recover five outputs from two products of a shared column")
+    mode.add_argument("--powers", action="store_true", help="compare five-column shifts with exact power-of-two remainders")
+    mode.add_argument("--octets", action="store_true", help="recover eight columns from three exact observations at depth 331")
+    mode.add_argument("--ladders", action="store_true", help="compare chained projections and selective recovery at larger inner dimensions")
+    mode.add_argument("--twist", action="store_true", help="compare two-word accumulation with separate decoding over long inner dimensions")
+    mode.add_argument("--couple", action="store_true", help="compare shared checks and local recovery for two rows by three columns")
+    mode.add_argument("--joined", action="store_true", help="compare scalar checks placed in the same product as six outputs")
+    mode.add_argument("--room", action="store_true", help="compare in-place panel schedules with compressed inputs on each call")
+    mode.add_argument("--norms", action="store_true", help="compare two compact sums and a common check across long intervals")
+    mode.add_argument("--waves", action="store_true", help="add compressed products in their final destination with depth panels")
     args = parser.parse_args()
-    if args.word or args.parity or args.energy or args.carry or args.chain or args.stripe or args.peak or args.geometry:
-        chosen = next(k for k in ("word", "parity", "energy", "carry", "chain", "stripe", "peak", "geometry") if getattr(args, k))
+    if args.word or args.parity or args.energy or args.carry or args.chain or args.stripe or args.peak or args.geometry or args.margin or args.lanes or args.quartet or args.envelope or args.bands or args.middle or args.slab or args.scaled or args.nines or args.adjacent or args.fifth or args.duet or args.powers or args.octets or args.ladders or args.twist or args.couple or args.joined or args.room or args.norms or args.waves:
+        chosen = next(k for k in ("word", "parity", "energy", "carry", "chain", "stripe", "peak", "geometry", "margin", "lanes", "quartet", "envelope", "bands", "middle", "slab", "scaled", "nines", "adjacent", "fifth", "duet", "powers", "octets", "ladders", "twist", "couple", "joined", "room", "norms", "waves") if getattr(args, k))
         path = BASE / chosen
         pairs.emit(list(comparisons(path)), path / "sensitivity.csv", args.check)
         return

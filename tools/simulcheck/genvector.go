@@ -12,6 +12,11 @@ import (
 )
 
 type pair struct{ Left, Right, Bind string }
+type bandLoop struct {
+	Name   string
+	Unroll int
+	Slots  []string
+}
 type checkLoop struct {
 	Name   string
 	Unroll int
@@ -37,15 +42,21 @@ func main() {
 		}
 	}
 	data := struct {
-		Unroll  int
-		Slots   []string
-		Pairs   []pair
-		Checks  []checkLoop
-		Readers []string
-		Triples []string
-		Splits  []string
-		Wide    []string
-	}{unroll, slots, pairs, []checkLoop{{"splitCheckRow", unroll, pairs}, {"splitStripe", 4, pairs[:2]}, {"splitPeak", unroll, pairs}, {"splitGuard", 8, pairs[:4]}}, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo", "checkedLong"}, []string{"splitWide2", "splitWide3", "splitWide3To"}}
+		Unroll   int
+		Slots    []string
+		Pairs    []pair
+		Checks   []checkLoop
+		Mixed    []checkLoop
+		Readers  []string
+		Triples  []string
+		Splits   []string
+		Wide     []string
+		Bands    []bandLoop
+		Switches []bool
+		Adjacent []bandLoop
+		Couple   []bandLoop
+		Norms    []string
+	}{unroll, slots, pairs, []checkLoop{{"splitCheckRow", unroll, pairs}, {"splitStripe", 4, pairs[:2]}, {"splitPeak", unroll, pairs}, {"splitGuard", 8, pairs[:4]}}, []checkLoop{{"splitOdd", unroll, pairs}, {"splitMargin", 8, pairs[:4]}, {"splitEnvelope", unroll, pairs}}, []string{"vectorReadFloat", "postRead"}, []string{"threeDirect", "threeChecked"}, []string{"twoRows", "twoRowsTo", "checkedLong"}, []string{"splitWide2", "splitWide3", "splitWide3To"}, []bandLoop{{"splitBands1", 1, slots[:1]}, {"splitBands4", 4, slots[:4]}}, []bool{false, true}, []bandLoop{{"splitAdjacent1", 1, slots[:1]}, {"splitAdjacent2", 2, slots[:2]}}, []bandLoop{{"Max", 2, slots[:2]}, {"One", 1, slots[:1]}, {"Square", 2, slots[:2]}}, []string{"Five", "Recoded", "Raw", "Each"}}
 	var src bytes.Buffer
 	if err := template.Must(template.New("vectors").Parse(source)).Execute(&src, data); err != nil {
 		panic(err)
@@ -348,10 +359,11 @@ func splitEnergy(lo,mid,hi []float32,radix int) (int64,bool) {
     return total,false
 }
 
+{{range .Mixed}}{{$margin:=eq .Name "splitMargin"}}{{$one:=eq .Name "splitEnvelope"}}
 // Check the actual residuals, including non-fused multiply/add rounding.
 // A wrong trit sum differs by at least one radix, hence the support
 // threshold forces a rescan before such a value can escape.
-func splitOdd(lo,mid,hi,src []float32,radix oddRadix,lowLimit,midLimit int) bool {
+func {{.Name}}(lo,mid,hi,src []float32,radix oddRadix,{{if $one}}full int{{else}}lowLimit,midLimit int{{end}}{{if $margin}},rawLimit int{{end}}) bool {
     w:=simd.Float32s{}.Len()
     end:=len(src)-len(src)%({{.Unroll}}*w)
     lo,mid,hi=lo[:len(src)],mid[:len(src)],hi[:len(src)]
@@ -360,8 +372,10 @@ func splitOdd(lo,mid,hi,src []float32,radix oddRadix,lowLimit,midLimit int) bool
     neg,neg2:=simd.BroadcastFloat32s(-float32(radix.low)),simd.BroadcastFloat32s(-float32(radix.middle))
     u:=simd.BroadcastFloat32s(1.0/float32(radix.low))
     v:=simd.BroadcastFloat32s(1.0/float32(radix.low*radix.middle))
-    var f,g,a,b simd.Float32s
-    i:=0
+{{if $one}}    var f,g simd.Float32s
+{{else}}    var f,g,a,b simd.Float32s
+{{end}}{{if $margin}}    var topA,topB simd.Float32s
+{{end}}    i:=0
     for ;i<end;i+={{.Unroll}}*w {
         l,m:=lo[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w],mid[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w]
         h,in:=hi[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w],src[i:i+{{.Unroll}}*w:i+{{.Unroll}}*w]
@@ -377,26 +391,1067 @@ func splitOdd(lo,mid,hi,src []float32,radix oddRadix,lowLimit,midLimit int) bool
         ss.Store(m{{.Right}})
         r.Store(h{{.Left}})
         s.Store(h{{.Right}})
-        f,g=f.Max(xx.Abs()),g.Max(yy.Abs())
+{{if $one}}        f=f.Max(xx.Abs().Max(rr.Abs()).Max(r.Abs()))
+        g=g.Max(yy.Abs().Max(ss.Abs()).Max(s.Abs()))
+{{else}}{{if $margin}}        topA,topB=topA.Max(x.Abs()),topB.Max(y.Abs())
+{{end}}        f,g=f.Max(xx.Abs()),g.Max(yy.Abs())
         a,b=a.Max(rr.Abs()),b.Max(ss.Abs())
-{{end}}    }
-    var left,right [16]float32
+{{end}}{{end}}    }
+{{if $one}}    var peaks [16]float32
+    f.Max(g).Store(peaks[:])
+    failed:=false
+    for j:=range w{failed=failed||int(peaks[j])>full}
+{{else}}    var left,right [16]float32
     f.Max(g).Store(left[:])
     a.Max(b).Store(right[:])
-    failed:=false
+{{if $margin}}    var raw [16]float32
+    topA.Max(topB).Store(raw[:])
+{{end}}    failed:=false
     for j:=range w {
-        failed=failed || int(left[j])>=lowLimit || int(right[j])>=midLimit
+        failed=failed || int(left[j])>=lowLimit || int(right[j])>=midLimit{{if $margin}} || int(raw[j])>rawLimit{{end}}
     }
-    for ;i<len(src);i++ {
+{{end}}    for ;i<len(src);i++ {
         z:=int(src[i])
         p:=(z+(radix.low/2)*oddSign(z))/radix.low
         q:=(p+(radix.middle/2)*oddSign(p))/radix.middle
         x,y:=z-radix.low*p,p-radix.middle*q
         lo[i],mid[i],hi[i]=float32(x),float32(y),float32(q)
-        failed=failed || oddAbs(x)>=lowLimit || oddAbs(y)>=midLimit
+{{if $one}}        failed=failed||max(oddAbs(x),oddAbs(y),oddAbs(q))>full
+{{else}}        failed=failed || oddAbs(x)>=lowLimit || oddAbs(y)>=midLimit{{if $margin}} || oddAbs(z)>rawLimit{{end}}
+{{end}}    }
+    return failed
+}
+{{end}}
+
+// Pack up to 32 alarms per component, keeping strided sets of
+// {{.Unroll}} columns separate. Return the number of columns consumed.
+func splitMarks(lo,mid,hi []float32,radix oddRadix,full int,marks *[16]uint32) (int,int) {
+    w:=simd.Float32s{}.Len()
+    width:={{.Unroll}}*w
+    n:=min(len(hi),32*width)
+    end:=n-n%width
+    lo,mid,hi=lo[:n],mid[:n],hi[:n]
+    d:=simd.BroadcastFloat32s(1.5*(1<<23))
+    neg,neg2:=simd.BroadcastFloat32s(-float32(radix.low)),simd.BroadcastFloat32s(-float32(radix.middle))
+    u:=simd.BroadcastFloat32s(1.0/float32(radix.low))
+    v:=simd.BroadcastFloat32s(1.0/float32(radix.low*radix.middle))
+    target:=simd.BroadcastFloat32s(float32(full))
+    one:=simd.BroadcastInt32s(1)
+    var trace simd.Int32s
+    for i:=0;i<end;i+=width{
+        l,m,h:=lo[i:i+width:i+width],mid[i:i+width:i+width],hi[i:i+width:i+width]
+        var f,g simd.Float32s
+{{range .Pairs}}
+        x,y {{.Bind}} simd.LoadFloat32s(h{{.Left}}),simd.LoadFloat32s(h{{.Right}})
+        p,q {{.Bind}} x.MulAdd(u,d).Sub(d),y.MulAdd(u,d).Sub(d)
+        r,s {{.Bind}} x.MulAdd(v,d).Sub(d),y.MulAdd(v,d).Sub(d)
+        xx,yy {{.Bind}} p.MulAdd(neg,x),q.MulAdd(neg,y)
+        rr,ss {{.Bind}} r.MulAdd(neg2,p),s.MulAdd(neg2,q)
+        xx.Store(l{{.Left}})
+        yy.Store(l{{.Right}})
+        rr.Store(m{{.Left}})
+        ss.Store(m{{.Right}})
+        r.Store(h{{.Left}})
+        s.Store(h{{.Right}})
+        f=f.Max(xx.Abs().Max(rr.Abs()).Max(r.Abs()))
+        g=g.Max(yy.Abs().Max(ss.Abs()).Max(s.Abs()))
+{{end}}
+        trace=trace.Add(trace).Or(one.Masked(f.Max(g).Greater(target)))
+    }
+    trace.ToBits().Store(marks[:])
+    if end<n{
+        for lane:=range w {marks[lane]<<=1}
+        for i:=end;i<n;i++ {
+            z:=int(hi[i])
+            p:=(z+(radix.low/2)*oddSign(z))/radix.low
+            q:=(p+(radix.middle/2)*oddSign(p))/radix.middle
+            x,y:=z-radix.low*p,p-radix.middle*q
+            lo[i],mid[i],hi[i]=float32(x),float32(y),float32(q)
+            if max(oddAbs(x),oddAbs(y),oddAbs(q))>full {marks[(i-end)%w]|=1}
+        }
+    }
+    return n,w
+}
+{{range $v:=.Bands}}
+// Complete one or more vectors of checks in registers, without a
+// read/write of the partial check after each digit. At most one
+// scalar tail occurs at each of the two possible group lengths.
+func {{.Name}}(p *bandPlan, out, src []float32) bool {
+    h,q:=p.h,p.q
+    rule:=&p.r
+    w:=simd.Float32s{}.Len()
+    step:={{.Unroll}}*w
+    bias:=simd.BroadcastFloat32s(1.5*(1<<23))
+    neg,neg2:=simd.BroadcastFloat32s(-float32(rule.b)),simd.BroadcastFloat32s(-float32(rule.c))
+    u,v:=simd.BroadcastFloat32s(1/float32(rule.b)),simd.BroadcastFloat32s(1/float32(rule.b*rule.c))
+    var any simd.Float32s
+    failed:=false
+    for lane,split:=0,h%q; lane<q; {
+        limit:=q
+        if lane<split {limit=split}
+        if lane+step>limit {
+            failed=bandScalar(p,out,src,lane)||failed
+            lane++
+            continue
+        }
+{{range $i,$offset:=.Slots}}        var pred{{$i}},flag{{$i}} simd.Float32s
+{{end}}        for i,g:=lane,0; i<h; i,g=i+q,g+1 {
+            raw,cap:=src[i:i+step:i+step],p.thresholds[i:i+step:i+step]
+            lo,mid,hi:=out[i:i+step:i+step],out[h+i:h+i+step:h+i+step],out[2*h+i:2*h+i+step:2*h+i+step]
+{{range $i,$offset:=.Slots}}            x{{$i}}:=simd.LoadFloat32s(raw{{$offset}})
+            a{{$i}},t{{$i}}:=x{{$i}}.MulAdd(u,bias).Sub(bias),x{{$i}}.MulAdd(v,bias).Sub(bias)
+            r{{$i}},s{{$i}}:=a{{$i}}.MulAdd(neg,x{{$i}}),t{{$i}}.MulAdd(neg2,a{{$i}})
+            r{{$i}}.Store(lo{{$offset}})
+            s{{$i}}.Store(mid{{$offset}})
+            t{{$i}}.Store(hi{{$offset}})
+{{end}}            if p.fixedDigits {
+{{range $i,$offset:=.Slots}}                flag{{$i}}=flag{{$i}}.Max(x{{$i}}.Abs().Sub(simd.LoadFloat32s(cap{{$offset}})))
+{{end}}            }else{
+{{range $i,$offset:=.Slots}}                flag{{$i}}=flag{{$i}}.Max(r{{$i}}.Abs().Max(s{{$i}}.Abs()).Max(t{{$i}}.Abs()).Sub(simd.LoadFloat32s(cap{{$offset}})))
+{{end}}            }
+            if g==0 {
+{{range $i,$offset:=.Slots}}                pred{{$i}}=s{{$i}}
+{{end}}            }else{
+                beta:=simd.BroadcastFloat32s(float32(rule.mid[g]))
+{{range $i,$offset:=.Slots}}                pred{{$i}}=s{{$i}}.MulAdd(beta,pred{{$i}})
+{{end}}            }
+            if rule.low[g]!=0 {
+                alpha:=simd.BroadcastFloat32s(float32(rule.low[g]))
+{{range $i,$offset:=.Slots}}                pred{{$i}}=r{{$i}}.MulAdd(alpha,pred{{$i}})
+{{end}}            }
+        }
+        checks,flags:=src[h+lane:h+lane+step],p.flags[lane:lane+step]
+{{range $i,$offset:=.Slots}}        flag{{$i}}=flag{{$i}}.Max(pred{{$i}}.Sub(simd.LoadFloat32s(checks{{$offset}})).Abs())
+        flag{{$i}}.Store(flags{{$offset}})
+        any=any.Max(flag{{$i}})
+{{end}}        lane+=step
+    }
+    var alarms [16]float32
+    any.Store(alarms[:])
+    for i:=range w {failed=failed||alarms[i]>0}
+    return failed
+}
+{{end}}
+{{range .Bands}}
+// One right check for each interleaved group. The first middle
+// coefficient is one. Only a mismatch requires a second pass.
+func splitMiddle{{.Unroll}}(p *middlePlan,out,raw []float32)bool {
+    h,q:=p.h,p.q
+    w:=simd.Float32s{}.Len()
+    step:={{.Unroll}}*w
+    bias:=simd.BroadcastFloat32s(1.5*(1<<23))
+    var any simd.Float32s
+    failed:=false
+    for a:=range p.spans{
+        span:=&p.spans[a]
+        lane:=span.first
+        for ;lane+step<=span.end;lane+=step{
+{{range $i,$off:=.Slots}}            var pred{{$i}} simd.Float32s
+{{end}}            for pos:=range span.count{
+                i,d:=lane+pos*q,&span.step[pos]
+                u,v:=simd.BroadcastFloat32s(d.u),simd.BroadcastFloat32s(d.v)
+                neg,neg2:=simd.BroadcastFloat32s(d.negB),simd.BroadcastFloat32s(d.negC)
+                src:=raw[i:i+step:i+step]
+                lo,mid,hi:=out[i:i+step:i+step],out[h+i:h+i+step:h+i+step],out[2*h+i:2*h+i+step:2*h+i+step]
+{{range $i,$offset:=.Slots}}                x{{$i}}:=simd.LoadFloat32s(src{{$offset}})
+                a{{$i}},t{{$i}}:=x{{$i}}.MulAdd(u,bias).Sub(bias),x{{$i}}.MulAdd(v,bias).Sub(bias)
+                r{{$i}},s{{$i}}:=a{{$i}}.MulAdd(neg,x{{$i}}),t{{$i}}.MulAdd(neg2,a{{$i}})
+                r{{$i}}.Store(lo{{$offset}})
+                s{{$i}}.Store(mid{{$offset}})
+                t{{$i}}.Store(hi{{$offset}})
+{{end}}                if pos==0{
+{{range $i,$offset:=.Slots}}                    pred{{$i}}=s{{$i}}
+{{end}}                }else{
+                    beta:=simd.BroadcastFloat32s(d.scale)
+{{range $i,$offset:=.Slots}}                    pred{{$i}}=s{{$i}}.MulAdd(beta,pred{{$i}})
+{{end}}                }
+            }
+            checks,delta:=raw[h+lane:h+lane+step],p.delta[lane:lane+step]
+{{range $i,$offset:=.Slots}}            diff{{$i}}:=simd.LoadFloat32s(checks{{$offset}}).Sub(pred{{$i}})
+            diff{{$i}}.Store(delta{{$offset}})
+            any=any.Max(diff{{$i}}.Abs())
+{{end}}        }
+        for ;lane<span.end;lane++{
+            failed=middleScalar(p,span,out,raw,lane)||failed
+        }
+    }
+    var alerts [16]float32
+    any.Store(alerts[:])
+    for i:=range w{failed=failed||alerts[i]!=0}
+    return failed
+}
+{{end}}
+{{range $indexed:=.Switches}}
+// Sum every other digit, then recover the other two in one division.
+// Per-lane OR reports which columns of this output row require repair.
+func splitSlab{{if $indexed}}Bits{{end}}(blocks []slabBlock,raw,dst []float32,stride,h int,marks []int32)bool{
+    w:=simd.Int32s{}.Len()
+    bias:=simd.BroadcastInt32s(slabBias)
+    even:=simd.BroadcastInt32s(slabEven)
+    cross:=simd.BroadcastInt32s(slabCross)
+    mask:=simd.BroadcastInt32s(4095)
+    mid:=simd.BroadcastInt32s(int32(32*len(blocks)))
+    var any simd.Int32s
+    i:=0
+    for ;i+4*w<=h;i+=4*w{
+{{range $j,$x:=slice $.Slots 0 4}}        var total{{$j}},low{{$j}},flags{{$j}} simd.Int32s
+{{end}}        for b:=range blocks{
+            src:=raw[b*stride+i:b*stride+i+4*w:b*stride+i+4*w]
+            g:=blocks[b].guard
+{{range $j,$x:=slice $.Slots 0 4}}            v{{$j}}:=simd.LoadFloat32s(src{{$x}}).ConvertToInt32().Add(bias)
+            total{{$j}}=total{{$j}}.Add(v{{$j}})
+            low{{$j}}=low{{$j}}.Add(v{{$j}}.And(even))
+{{end}}            if g.minus!=0 {
+{{if $indexed}}                bit:=simd.BroadcastInt32s(int32(1)<<b)
+{{end}}
+                if g.force(){
+{{range $j,$x:=slice $.Slots 0 4}}                    flags{{$j}}={{if $indexed}}flags{{$j}}.Or(bit){{else}}cross{{end}}
+{{end}}                    continue
+                }
+                plus,minus:=simd.BroadcastInt32s(g.plus),simd.BroadcastInt32s(g.minus)
+                flip:=plus.Xor(minus)
+{{range $j,$x:=slice $.Slots 0 4}}                check{{$j}}:=v{{$j}}.Add(plus).Xor(v{{$j}}.Sub(minus)).Xor(flip)
+                flags{{$j}}=flags{{$j}}.Or({{if $indexed}}bit.Masked(check{{$j}}.And(cross).NotEqual(simd.Int32s{})){{else}}check{{$j}}{{end}})
+{{end}}            }
+        }
+        a,b:=dst[i:i+4*w],dst[i+h:i+h+4*w]
+        c,d:=dst[i+2*h:i+2*h+4*w],dst[i+3*h:i+3*h+4*w]
+        f:=marks[i:i+4*w]
+{{range $j,$x:=slice $.Slots 0 4}}        odd{{$j}}:=total{{$j}}.Sub(low{{$j}}).ShiftAllRight(6)
+        low{{$j}}.And(mask).Sub(mid).ConvertToFloat32().Store(a{{$x}})
+        odd{{$j}}.And(mask).Sub(mid).ConvertToFloat32().Store(b{{$x}})
+        low{{$j}}.ShiftAllRight(12).Sub(mid).ConvertToFloat32().Store(c{{$x}})
+        odd{{$j}}.ShiftAllRight(12).ConvertToFloat32().Store(d{{$x}})
+        hit{{$j}}:=flags{{$j}}{{if not $indexed}}.And(cross){{end}}
+        hit{{$j}}.Store(f{{$x}})
+        any=any.Or(hit{{$j}})
+{{end}}    }
+    var lanes [16]int32
+    any.Store(lanes[:])
+    failed:=false
+    for j:=range w{failed=failed||lanes[j]!=0}
+    for ;i<h;i++{failed=slabScalar(i,stride,h,blocks,raw,dst,marks,{{$indexed}})||failed}
+    return failed
+}
+{{end}}
+{{range $plain:= .Switches}}
+// Scaling the check accumulator all the way through the subtraction
+// converts every precision failure into a non-zero or unordered delta.
+// The alternative normalizes the check and sums bounded predictions.
+func splitScaled{{if $plain}}Normal{{else}}Top{{end}}(p *scaledPlan,dst,src []float32)bool{
+    w:=simd.Float32s{}.Len()
+    step:=4*w
+    h,q,v:=p.h,p.q,p.rule
+    bias:=simd.BroadcastFloat32s(1.5*(1<<23))
+    u:=simd.BroadcastFloat32s(scaledBack/float32(v.b))
+    uv:=simd.BroadcastFloat32s(scaledBack/float32(v.b*v.c))
+    inv:=simd.BroadcastFloat32s(scaledBack)
+    nb,nc:=simd.BroadcastFloat32s(-float32(v.b)),simd.BroadcastFloat32s(-float32(v.c))
+    var any simd.Float32s
+    failed:=false
+    for first:=0;first<q;{
+        end:=q
+        if first<h%q{end=h%q}
+        lane:=first
+        count:=1+(h-1-first)/q
+        for ;lane+step<=end;lane+=step{
+            checks,delta:=src[h+lane:h+lane+step],p.delta[lane:lane+step]
+{{range $i,$off:=slice $.Slots 0 4}}            {{if $plain}}var pred{{$i}} simd.Float32s{{else}}pred{{$i}}:=simd.LoadFloat32s(checks{{$off}}){{end}}
+{{end}}            for pos:=range count{
+                i:=lane+pos*q
+                raw:=src[i:i+step:i+step]
+                lo,mid,hi:=dst[i:i+step:i+step],dst[h+i:h+i+step:h+i+step],dst[2*h+i:2*h+i+step:2*h+i+step]
+                beta:=simd.BroadcastFloat32s({{if $plain}}float32(v.weights[pos]){{else}}p.beta[pos]{{end}})
+{{range $i,$off:=slice $.Slots 0 4}}                z{{$i}}:=simd.LoadFloat32s(raw{{$off}})
+                a{{$i}},b{{$i}}:=z{{$i}}.MulAdd(u,bias).Sub(bias),z{{$i}}.MulAdd(uv,bias).Sub(bias)
+                x{{$i}},y{{$i}}:=a{{$i}}.MulAdd(nb,z{{$i}}.Mul(inv)),b{{$i}}.MulAdd(nc,a{{$i}})
+                x{{$i}}.Store(lo{{$off}})
+                y{{$i}}.Store(mid{{$off}})
+                b{{$i}}.Store(hi{{$off}})
+                pred{{$i}}=y{{$i}}.MulAdd(beta,pred{{$i}})
+{{end}}            }
+{{range $i,$off:=slice $.Slots 0 4}}            {{if $plain}}diff{{$i}}:=simd.LoadFloat32s(checks{{$off}}).Mul(inv).Sub(pred{{$i}}){{else}}diff{{$i}}:=pred{{$i}}{{end}}
+            diff{{$i}}.Store(delta{{$off}})
+            any=any.Add(diff{{$i}}.Abs())
+{{end}}        }
+        for ;lane<end;lane++{failed=scaledScalar(p,dst,src,lane,{{$plain}})||failed}
+        first=end
+    }
+    var alerts [16]float32
+    any.Store(alerts[:])
+    for i:=range w{failed=failed||alerts[i]!=0}
+    return failed
+}
+{{end}}
+{{range $u:=.Adjacent}}
+// The first provisional upper digit certifies all eight outputs. A
+// nonfinite input necessarily gives an unordered or out-of-range test.
+func splitAdjacent{{$u.Unroll}}(p *adjacentPlan,x,y,src []float32,limit int)bool{
+    w:=simd.Float32s{}.Len()
+    step:={{$u.Unroll}}*w
+    h,v:=p.h,p.v
+    a,b:=v.a,v.b
+    bound:=simd.BroadcastFloat32s(float32(limit))
+    bias:=simd.BroadcastFloat32s(1.5*(1<<23))
+    inv:=simd.BroadcastFloat32s(scaledBack)
+    ia:=simd.BroadcastFloat32s(1/float32(a))
+    c1:=simd.BroadcastFloat32s(1/float32(b))
+    c2:=simd.BroadcastFloat32s(-1/float32(b*b))
+    c3:=simd.BroadcastFloat32s(1/float32(b*b*b))
+    na,nb:=simd.BroadcastFloat32s(-float32(a)),simd.BroadcastFloat32s(-float32(b))
+    all:=simd.BroadcastInt32s(-1)
+    i:=0
+    for ;i+step<=h;i+=step{
+        r0,r1,r2:=src[i:i+step],src[h+i:h+i+step],src[2*h+i:2*h+i+step]
+        x0,x1:=x[i:i+step],x[h+i:h+i+step]
+        x2,x3:=x[2*h+i:2*h+i+step],x[3*h+i:3*h+i+step]
+        y0,y1:=y[i:i+step],y[h+i:h+i+step]
+        y2,y3:=y[2*h+i:2*h+i+step],y[3*h+i:3*h+i+step]
+        good:=p.good[i:i+step]
+{{range $j,$off:=$u.Slots}}        z0_{{$j}}:=simd.LoadFloat32s(r0{{$off}}).Mul(inv)
+        z1_{{$j}}:=simd.LoadFloat32s(r1{{$off}}).Mul(inv)
+        z2_{{$j}}:=simd.LoadFloat32s(r2{{$off}}).Mul(inv)
+{{end}}{{range $j,$off:=$u.Slots}}        z3_{{$j}}:=z2_{{$j}}.MulAdd(c1,z1_{{$j}}.MulAdd(c2,z0_{{$j}}.Mul(c3))).Add(bias).Sub(bias)
+        z2_{{$j}}=z3_{{$j}}.MulAdd(nb,z2_{{$j}})
+        z1_{{$j}}=z2_{{$j}}.MulAdd(nb,z1_{{$j}})
+        z0_{{$j}}=z1_{{$j}}.MulAdd(nb,z0_{{$j}})
+{{end}}{{range $j,$off:=$u.Slots}}
+        hi0_{{$j}}:=z0_{{$j}}.MulAdd(ia,bias).Sub(bias)
+        hi0_{{$j}}.Store(y0{{$off}})
+        hi0_{{$j}}.MulAdd(na,z0_{{$j}}).Store(x0{{$off}})
+        hi1_{{$j}}:=z1_{{$j}}.MulAdd(ia,bias).Sub(bias)
+        hi1_{{$j}}.Store(y1{{$off}})
+        hi1_{{$j}}.MulAdd(na,z1_{{$j}}).Store(x1{{$off}})
+        hi2_{{$j}}:=z2_{{$j}}.MulAdd(ia,bias).Sub(bias)
+        hi2_{{$j}}.Store(y2{{$off}})
+        hi2_{{$j}}.MulAdd(na,z2_{{$j}}).Store(x2{{$off}})
+        hi3_{{$j}}:=z3_{{$j}}.MulAdd(ia,bias).Sub(bias)
+        hi3_{{$j}}.Store(y3{{$off}})
+        hi3_{{$j}}.MulAdd(na,z3_{{$j}}).Store(x3{{$off}})
+        valid{{$j}}:=hi0_{{$j}}.Abs().LessEqual(bound).ToInt32s()
+        valid{{$j}}.Store(good{{$off}})
+        all=all.And(valid{{$j}})
+{{end}}    }
+    var lanes [16]int32
+    all.Store(lanes[:])
+    bad:=false
+    for j:=range w{bad=bad||lanes[j]==0}
+    for ;i<h;i++{
+        p.good[i]=1
+        if !adjacentScalar(v,h,limit,i,x,y,src){p.good[i]=0;bad=true}
+    }
+    return bad
+}
+{{end}}
+{{range $u:=.Adjacent}}
+// Four adjacent products from one byte. Any invalid upper endpoint,
+// including NaN, is repaired after the vector loop.
+func splitFifth{{$u.Unroll}}(p *fifthPlan,x,y,src []float32)bool{
+    w:=simd.Float32s{}.Len()
+    step:={{$u.Unroll}}*w
+    h,v:=p.h,p.table.rule
+    a,b:=v.a,v.b
+    bound:=simd.BroadcastFloat32s(float32(p.k))
+    bias:=simd.BroadcastFloat32s(1.5*(1<<23))
+    inv:=simd.BroadcastFloat32s(scaledBack)
+    ia:=simd.BroadcastFloat32s(1/float32(a))
+    c1:=simd.BroadcastFloat32s(1/float32(b))
+    c2:=simd.BroadcastFloat32s(-1/float32(b*b))
+    c3:=simd.BroadcastFloat32s(1/float32(b*b*b))
+    c4:=simd.BroadcastFloat32s(-1/float32(b*b*b*b))
+    na,nb:=simd.BroadcastFloat32s(-float32(a)),simd.BroadcastFloat32s(-float32(b))
+    all:=simd.BroadcastInt32s(-1)
+    i:=0
+    for ;i+step<=h;i+=step{
+        r0,r1:=src[i:i+step],src[h+i:h+i+step]
+        r2,r3:=src[2*h+i:2*h+i+step],src[3*h+i:3*h+i+step]
+        x0,x1:=x[i:i+step],x[h+i:h+i+step]
+        x2,x3,x4:=x[2*h+i:2*h+i+step],x[3*h+i:3*h+i+step],x[4*h+i:4*h+i+step]
+        y0,y1:=y[i:i+step],y[h+i:h+i+step]
+        y2,y3,y4:=y[2*h+i:2*h+i+step],y[3*h+i:3*h+i+step],y[4*h+i:4*h+i+step]
+        good:=p.good[i:i+step]
+{{range $j,$off:=$u.Slots}}        z0_{{$j}}:=simd.LoadFloat32s(r0{{$off}}).Mul(inv)
+        z1_{{$j}}:=simd.LoadFloat32s(r1{{$off}}).Mul(inv)
+        z2_{{$j}}:=simd.LoadFloat32s(r2{{$off}}).Mul(inv)
+        z3_{{$j}}:=simd.LoadFloat32s(r3{{$off}}).Mul(inv)
+{{end}}{{range $j,$off:=$u.Slots}}        z4_{{$j}}:=z3_{{$j}}.MulAdd(c1,z2_{{$j}}.MulAdd(c2,z1_{{$j}}.MulAdd(c3,z0_{{$j}}.Mul(c4)))).Add(bias).Sub(bias)
+        z3_{{$j}}=z4_{{$j}}.MulAdd(nb,z3_{{$j}})
+        z2_{{$j}}=z3_{{$j}}.MulAdd(nb,z2_{{$j}})
+        z1_{{$j}}=z2_{{$j}}.MulAdd(nb,z1_{{$j}})
+        z0_{{$j}}=z1_{{$j}}.MulAdd(nb,z0_{{$j}})
+{{end}}{{range $j,$off:=$u.Slots}}
+        hi0_{{$j}}:=z0_{{$j}}.MulAdd(ia,bias).Sub(bias)
+        hi0_{{$j}}.Store(y0{{$off}})
+        hi0_{{$j}}.MulAdd(na,z0_{{$j}}).Store(x0{{$off}})
+        hi1_{{$j}}:=z1_{{$j}}.MulAdd(ia,bias).Sub(bias)
+        hi1_{{$j}}.Store(y1{{$off}})
+        hi1_{{$j}}.MulAdd(na,z1_{{$j}}).Store(x1{{$off}})
+        hi2_{{$j}}:=z2_{{$j}}.MulAdd(ia,bias).Sub(bias)
+        hi2_{{$j}}.Store(y2{{$off}})
+        hi2_{{$j}}.MulAdd(na,z2_{{$j}}).Store(x2{{$off}})
+        hi3_{{$j}}:=z3_{{$j}}.MulAdd(ia,bias).Sub(bias)
+        hi3_{{$j}}.Store(y3{{$off}})
+        hi3_{{$j}}.MulAdd(na,z3_{{$j}}).Store(x3{{$off}})
+        hi4_{{$j}}:=z4_{{$j}}.MulAdd(ia,bias).Sub(bias)
+        hi4_{{$j}}.Store(y4{{$off}})
+        hi4_{{$j}}.MulAdd(na,z4_{{$j}}).Store(x4{{$off}})
+        valid{{$j}}:=hi0_{{$j}}.Abs().LessEqual(bound).ToInt32s()
+        valid{{$j}}.Store(good{{$off}})
+        all=all.And(valid{{$j}})
+{{end}}    }
+    var lanes [16]int32
+    all.Store(lanes[:])
+    bad:=false
+    for j:=range w{bad=bad||lanes[j]==0}
+    for ;i<h;i++{
+        p.good[i]=1
+        if !v.scalar(p.k,h,i,x,y,src){p.good[i]=0;bad=true}
+    }
+    return bad
+}
+{{end}}
+{{range $u:=.Adjacent}}
+func splitDuet{{$u.Unroll}}(v duetRule,dst,src []float32,h int)bool{
+    w:=simd.Float32s{}.Len()
+    step:={{$u.Unroll}}*w
+    bias:=simd.BroadcastFloat32s(1.5*(1<<23))
+    inv:=simd.BroadcastFloat32s(scaledBack)
+    low:=simd.BroadcastFloat32s(scaledBack/float32(v.q))
+    minusQ:=simd.BroadcastFloat32s(-float32(v.q))
+    plusG:=simd.BroadcastFloat32s(float32(v.g))
+    minusG:=simd.BroadcastFloat32s(-float32(v.g))
+    upper:=simd.BroadcastFloat32s(1/float32(v.g*(v.g+1)))
+    minusH:=simd.BroadcastFloat32s(-float32(v.g*(v.g+1)))
+    var all simd.Float32s
+    i:=0
+    for ;i+step<=h;i+=step{
+        lo,hi:=src[i:i+step],src[h+i:h+i+step]
+        x,y:=dst[i:i+step],dst[h+i:h+i+step]
+        u,z,outW:=dst[2*h+i:2*h+i+step],dst[3*h+i:3*h+i+step],dst[4*h+i:4*h+i+step]
+{{range $j,$off:=$u.Slots}}        a{{$j}},b{{$j}}:=simd.LoadFloat32s(lo{{$off}}),simd.LoadFloat32s(hi{{$off}})
+        p{{$j}},s{{$j}}:=a{{$j}}.MulAdd(low,bias).Sub(bias),b{{$j}}.MulAdd(low,bias).Sub(bias)
+{{end}}{{range $j,$off:=$u.Slots}}        gap{{$j}}:=s{{$j}}.Sub(p{{$j}})
+        e{{$j}}:=gap{{$j}}.MulAdd(minusG,p{{$j}})
+        p{{$j}}.MulAdd(minusQ,a{{$j}}.Mul(inv)).Store(x{{$off}})
+        s{{$j}}.MulAdd(minusQ,b{{$j}}.Mul(inv)).Store(u{{$off}})
+{{end}}{{range $j,$off:=$u.Slots}}        d{{$j}}:=e{{$j}}.MulAdd(upper,bias).Sub(bias)
+        shared{{$j}}:=d{{$j}}.MulAdd(minusH,e{{$j}})
+        v{{$j}}:=d{{$j}}.MulAdd(plusG,gap{{$j}})
+        shared{{$j}}.Store(outW{{$off}})
+        v{{$j}}.Store(z{{$off}})
+        v{{$j}}.Add(d{{$j}}).Store(y{{$off}})
+        all=all.Add(shared{{$j}})
+{{end}}    }
+    var sums [16]float32
+    all.Store(sums[:])
+    failed:=false
+    for j:=range w{failed=failed||!scaledFinite(sums[j])}
+    for ;i<h;i++{
+        a,b:=src[i],src[h+i]
+        if !scaledFinite(a)||!scaledFinite(b){
+            dst[4*h+i]=a+b
+            failed=true
+            continue
+        }
+        values:=v.decode(int(a*scaledBack),int(b*scaledBack))
+        for j,x:=range values{dst[i+j*h]=float32(x)}
     }
     return failed
 }
+{{end}}
+{{range $guard:=.Switches}}
+func splitPowers{{if $guard}}Guarded{{end}}(dst,src []float32,h int)bool{
+    w:=simd.Float32s{}.Len()
+    step:=2*w
+    bias:=simd.BroadcastFloat32s(1.5*(1<<23))
+    ia:=simd.BroadcastFloat32s(1.0/32)
+    ib:=simd.BroadcastFloat32s(1.0/1024)
+    a:=simd.BroadcastFloat32s(32)
+    na:=simd.BroadcastFloat32s(-32)
+    nb:=simd.BroadcastFloat32s(-1024)
+{{if $guard}}    inv:=simd.BroadcastFloat32s(scaledBack)
+    var all simd.Float32s
+{{end}}    i:=0
+    for ;i+step<=h;i+=step{
+        lo,hi:=src[i:i+step],src[h+i:h+i+step]
+        x,y:=dst[i:i+step],dst[h+i:h+i+step]
+        u,v,outW:=dst[2*h+i:2*h+i+step],dst[3*h+i:3*h+i+step],dst[4*h+i:4*h+i+step]
+{{range $j,$off:=slice $.Slots 0 2}}        r{{$j}}:=simd.LoadFloat32s(lo{{$off}}){{if $guard}}.Mul(inv){{end}}
+        s{{$j}}:=simd.LoadFloat32s(hi{{$off}}){{if $guard}}.Mul(inv){{end}}
+        h{{$j}}:=s{{$j}}.MulAdd(ia,bias).Sub(bias)
+{{end}}{{range $j,$off:=slice $.Slots 0 2}}        t{{$j}}:=h{{$j}}.MulAdd(na,s{{$j}})
+        f{{$j}}:=t{{$j}}.MulAdd(na,r{{$j}})
+        k{{$j}}:=f{{$j}}.MulAdd(ib,bias).Sub(bias)
+        k{{$j}}.MulAdd(nb,f{{$j}}).Store(x{{$off}})
+{{end}}{{range $j,$off:=slice $.Slots 0 2}}        p{{$j}}:=k{{$j}}.MulAdd(a,t{{$j}})
+        yy{{$j}}:=p{{$j}}.MulAdd(ib,bias).Sub(bias)
+        ww{{$j}}:=yy{{$j}}.MulAdd(nb,p{{$j}})
+        yy{{$j}}.Store(y{{$off}})
+        ww{{$j}}.Store(outW{{$off}})
+{{if $guard}}        all=all.Add(ww{{$j}})
+{{end}}        b{{$j}}:=yy{{$j}}.MulAdd(a,h{{$j}}.Sub(k{{$j}}))
+        vv{{$j}}:=b{{$j}}.MulAdd(ib,bias).Sub(bias)
+        vv{{$j}}.Store(v{{$off}})
+        vv{{$j}}.MulAdd(nb,b{{$j}}).Store(u{{$off}})
+{{end}}    }
+    failed:=false
+{{if $guard}}    var sums [16]float32
+    all.Store(sums[:])
+    for j:=range w{failed=failed||!scaledFinite(sums[j])}
+{{end}}    for ;i<h;i++{
+        r,s:=src[i],src[h+i]
+{{if $guard}}        if !scaledFinite(r)||!scaledFinite(s){
+            dst[4*h+i]=r+s
+            failed=true
+            continue
+        }
+        r*=scaledBack
+        s*=scaledBack
+{{end}}        for j,z:=range decodePowers(int(r),int(s)){dst[i+j*h]=float32(z)}
+    }
+    return failed
+}
+{{end}}
+func splitPowersShift(dst,src []float32,h int){
+    w:=simd.Int32s{}.Len()
+    step:=2*w
+    bias:=simd.BroadcastInt32s(512*32801)
+    mask:=simd.BroadcastInt32s(1023)
+    mid:=simd.BroadcastInt32s(512)
+    i:=0
+    for ;i+step<=h;i+=step{
+        lo,hi:=src[i:i+step],src[h+i:h+i+step]
+        x,y:=dst[i:i+step],dst[h+i:h+i+step]
+        u,v,outW:=dst[2*h+i:2*h+i+step],dst[3*h+i:3*h+i+step],dst[4*h+i:4*h+i+step]
+{{range $j,$off:=slice $.Slots 0 2}}        r{{$j}}:=simd.LoadFloat32s(lo{{$off}}).ConvertToInt32().Add(bias)
+        s{{$j}}:=simd.LoadFloat32s(hi{{$off}}).ConvertToInt32().Add(bias)
+{{end}}{{range $j,$off:=slice $.Slots 0 2}}        xx{{$j}}:=r{{$j}}.Sub(s{{$j}}.ShiftAllLeft(5)).And(mask)
+        p{{$j}}:=r{{$j}}.Sub(xx{{$j}}).ShiftAllRight(5)
+        ww{{$j}}:=p{{$j}}.And(mask)
+        b{{$j}}:=s{{$j}}.Sub(ww{{$j}}).ShiftAllRight(5)
+{{end}}{{range $j,$off:=slice $.Slots 0 2}}        xx{{$j}}.Sub(mid).ConvertToFloat32().Store(x{{$off}})
+        p{{$j}}.ShiftAllRight(10).Sub(mid).ConvertToFloat32().Store(y{{$off}})
+        b{{$j}}.And(mask).Sub(mid).ConvertToFloat32().Store(u{{$off}})
+        b{{$j}}.ShiftAllRight(10).Sub(mid).ConvertToFloat32().Store(v{{$off}})
+        ww{{$j}}.Sub(mid).ConvertToFloat32().Store(outW{{$off}})
+{{end}}    }
+    for ;i<h;i++{
+        for j,z:=range decodePowers(int(src[i]),int(src[h+i])){dst[i+j*h]=float32(z)}
+    }
+}
+{{range $full:=.Switches}}
+// The full loop needs no exceptional lanes. The short loop checks
+// only the three high digits. Integer repair consumes the same input.
+func splitOctets{{if $full}}Full{{end}}(dst,src []float32,h int,valid []int32)int{
+    w:=simd.Float32s{}.Len()
+    bias:=simd.BroadcastFloat32s(1.5*(1<<23))
+    i76:=simd.BroadcastFloat32s(1.0/76)
+    i663:=simd.BroadcastFloat32s(1.0/663)
+    n76:=simd.BroadcastFloat32s(-76)
+    n663:=simd.BroadcastFloat32s(-663)
+    n439:=simd.BroadcastFloat32s(-439584)
+    i439:=simd.BroadcastFloat32s(1.0/439584)
+    pos9:=simd.BroadcastFloat32s(9)
+    p5784:=simd.BroadcastFloat32s(5784)
+{{if $full}}    n5784:=simd.BroadcastFloat32s(-5784)
+    i5784:=simd.BroadcastFloat32s(1.0/5784)
+    i440:=simd.BroadcastFloat32s(1.0/440199)
+    n70:=simd.BroadcastFloat32s(-70)
+    pos663:=simd.BroadcastFloat32s(663)
+{{else}}    i0:=simd.BroadcastFloat32s(1.0/50460)
+    i1:=simd.BroadcastFloat32s(1.0/50458)
+    i2:=simd.BroadcastFloat32s(1.0/50388)
+    n0:=simd.BroadcastFloat32s(-50460)
+    n1:=simd.BroadcastFloat32s(-50458)
+    n2:=simd.BroadcastFloat32s(-50388)
+    lim0:=simd.BroadcastFloat32s(50460-122*331-1)
+    lim1:=simd.BroadcastFloat32s(50458-107*331-1)
+    lim2:=simd.BroadcastFloat32s(50388-107*331-1)
+    neg16:=simd.BroadcastFloat32s(-16)
+    pos21:=simd.BroadcastFloat32s(21)
+    all:=simd.BroadcastInt32s(-1)
+{{end}}    i:=0
+    for ;i+w<=h;i+=w{
+        a:=simd.LoadFloat32s(src[i:])
+        b:=simd.LoadFloat32s(src[h+i:])
+        c:=simd.LoadFloat32s(src[2*h+i:])
+{{if $full}}        g:=a.MulAdd(i439,bias).Sub(bias)
+        j:=b.MulAdd(i5784,bias).Sub(bias)
+        k:=c.MulAdd(i76,bias).Sub(bias)
+        A:=g.MulAdd(n439,a)
+        B:=j.MulAdd(n5784,b)
+        C:=k.MulAdd(n76,c)
+        // F=A-76*B+5784*C.
+        f:=C.MulAdd(p5784,B.MulAdd(n76,A))
+        m:=f.MulAdd(i439,bias).Sub(bias)
+        p:=m.MulAdd(n439,f)
+        x1:=p.MulAdd(i663,bias).Sub(bias)
+        r2:=g.Sub(j).Add(k).Add(m)
+        r1:=r2.MulAdd(n76,c)
+        r0:=x1.MulAdd(pos9,r1.MulAdd(n76,b))
+        q:=r0.MulAdd(pos9,r1.Mul(pos663))
+        t:=q.MulAdd(i440,bias).Sub(bias)
+        y:=t.MulAdd(n70,r0).MulAdd(i663,bias).Sub(bias)
+        residual:=t.MulAdd(n663,y.MulAdd(pos9,r1))
+        change:=residual.MulAdd(i663,bias).Sub(bias)
+        y1:=t.Add(change)
+        lo0:=y1.MulAdd(n70,r0)
+        lo2:=y1.MulAdd(pos9,r2)
+        y0:=lo0.MulAdd(i663,bias).Sub(bias)
+        y2:=lo2.MulAdd(i663,bias).Sub(bias)
+        u0:=y0.MulAdd(n663,lo0)
+        u1:=y1.MulAdd(n663,y0.MulAdd(pos9,r1))
+        u2:=y2.MulAdd(n663,lo2)
+{{else}}        y0:=a.MulAdd(i0,bias).Sub(bias)
+        y1:=b.MulAdd(i1,bias).Sub(bias)
+        y2:=c.MulAdd(i2,bias).Sub(bias)
+        e0:=y0.MulAdd(n0,a)
+        e1:=y1.MulAdd(n1,b)
+        e2:=y2.MulAdd(n2,c)
+        ok0:=e0.Abs().LessEqual(lim0).ToInt32s()
+        ok1:=e1.Abs().LessEqual(lim1).ToInt32s()
+        ok2:=e2.Abs().LessEqual(lim2).ToInt32s()
+        ok:=ok0.And(ok1).And(ok2)
+        ok.Store(valid[i:])
+        all=all.And(ok)
+        A:=y1.MulAdd(neg16,e0)
+        B:=y0.MulAdd(pos21,e1)
+        C:=y1.MulAdd(pos21,y0.MulAdd(pos9,e2))
+        k:=C.MulAdd(i76,bias).Sub(bias)
+        s:=k.MulAdd(n76,C)
+        f:=s.MulAdd(p5784,B.MulAdd(n76,A))
+        m:=f.MulAdd(i439,bias).Sub(bias)
+        p:=m.MulAdd(n439,f)
+        x1:=p.MulAdd(i663,bias).Sub(bias)
+        u1:=m.MulAdd(n76,s)
+        u2:=k.Add(m)
+        u0:=x1.MulAdd(pos9,u1.MulAdd(n76,B))
+{{end}}        u0.Store(dst[i:])
+        u1.Store(dst[h+i:])
+        u2.Store(dst[2*h+i:])
+        y0.Store(dst[3*h+i:])
+        y1.Store(dst[4*h+i:])
+        y2.Store(dst[5*h+i:])
+        x1.MulAdd(n663,p).Store(dst[6*h+i:])
+        x1.Store(dst[7*h+i:])
+    }
+    for ;i<h;i++{
+        octetAt(dst,src,i,h)
+{{if not $full}}        valid[i]=1
+{{end}}    }
+{{if not $full}}    var lanes [16]int32
+    all.Store(lanes[:])
+    for j:=range w{
+        if lanes[j]==0{return octetRepair(dst,src,h,valid)}
+    }
+{{end}}    return 0
+}
+{{end}}
+{{range $u:=.Adjacent}}
+
+func splitLadder{{$u.Unroll}}(p *ladderPlan,dst,src []float32,bound int)bool{
+    w:=simd.Float32s{}.Len()
+    step:={{$u.Unroll}}*w
+    h,g,q:=p.h,p.v.g,p.v.q
+    lim:=simd.BroadcastFloat32s(float32(q-1-bound))
+    inv:=simd.BroadcastFloat32s(scaledBack)
+    r:=simd.BroadcastFloat32s(scaledBack/float32(q))
+    t:=simd.BroadcastFloat32s(1/float32(q))
+    n:=simd.BroadcastFloat32s(-float32(q))
+    a:=simd.BroadcastFloat32s(-float32(g))
+    bias:=simd.BroadcastFloat32s(1.5*(1<<23))
+    all:=simd.BroadcastInt32s(-1)
+    i:=0
+    for ;i+step<=h;i+=step{
+        s0:=src[0*h+i:0*h+i+step]
+        s1:=src[1*h+i:1*h+i+step]
+        d0:=dst[0*h+i:0*h+i+step]
+        d1:=dst[1*h+i:1*h+i+step]
+        d2:=dst[2*h+i:2*h+i+step]
+        d3:=dst[3*h+i:3*h+i+step]
+        d4:=dst[4*h+i:4*h+i+step]
+        good:=p.good[i:i+step]
+{{range $j,$off:=$u.Slots}}        y0_{{$j}}:=simd.LoadFloat32s(s0{{$off}})
+        y1_{{$j}}:=simd.LoadFloat32s(s1{{$off}})
+        v0_{{$j}}:=y0_{{$j}}.MulAdd(r,bias).Sub(bias)
+        v1_{{$j}}:=y1_{{$j}}.MulAdd(r,bias).Sub(bias)
+{{end}}{{range $j,$off:=$u.Slots}}        e{{$j}}:=v1_{{$j}}.MulAdd(a,v0_{{$j}})
+        top{{$j}}:=e{{$j}}.MulAdd(t,bias).Sub(bias)
+        x0_{{$j}}:=v0_{{$j}}.MulAdd(n,y0_{{$j}}.Mul(inv))
+        x0_{{$j}}.Store(d0{{$off}})
+        x1_{{$j}}:=v1_{{$j}}.MulAdd(n,y1_{{$j}}.Mul(inv))
+        x1_{{$j}}.Store(d1{{$off}})
+        low{{$j}}:=top{{$j}}.MulAdd(n,e{{$j}})
+        low{{$j}}.Store(d2{{$off}})
+        last{{$j}}:=simd.Float32s{}.Sub(top{{$j}})
+        last{{$j}}.Store(d4{{$off}})
+        last{{$j}}.MulAdd(a,v1_{{$j}}).Store(d3{{$off}})
+        ok{{$j}}:=low{{$j}}.Abs().LessEqual(lim).ToInt32s()
+        ok{{$j}}=ok{{$j}}.And(x0_{{$j}}.Abs().LessEqual(lim).ToInt32s())
+        ok{{$j}}=ok{{$j}}.And(x1_{{$j}}.Abs().LessEqual(lim).ToInt32s())
+        ok{{$j}}.Store(good{{$off}})
+        all=all.And(ok{{$j}})
+{{end}}    }
+    var lanes [16]int32
+    all.Store(lanes[:])
+    bad:=false
+    for j:=range w{bad=bad||lanes[j]==0}
+    for ;i<h;i++{
+        p.good[i]=1
+        if !p.tail(dst,src,bound,i){p.good[i]=0;bad=true}
+    }
+    return bad
+}
+{{end}}
+
+func splitLadderCube(p *ladderPlan,dst,src []float32,bound int)bool{
+    w:=simd.Float32s{}.Len()
+    step:=w
+    h,g,q:=p.h,p.v.g,p.v.q
+    lim:=simd.BroadcastFloat32s(float32(q-1-bound))
+    inv:=simd.BroadcastFloat32s(scaledBack)
+    r:=simd.BroadcastFloat32s(scaledBack/float32(q))
+    t:=simd.BroadcastFloat32s(1/float32(q))
+    n:=simd.BroadcastFloat32s(-float32(q))
+    a:=simd.BroadcastFloat32s(-float32(g))
+    bias:=simd.BroadcastFloat32s(1.5*(1<<23))
+    all:=simd.BroadcastInt32s(-1)
+    i:=0
+    for ;i+step<=h;i+=step{
+        s0:=src[0*h+i:0*h+i+step]
+        s1:=src[1*h+i:1*h+i+step]
+        s2:=src[2*h+i:2*h+i+step]
+        d0:=dst[0*h+i:0*h+i+step]
+        d1:=dst[1*h+i:1*h+i+step]
+        d2:=dst[2*h+i:2*h+i+step]
+        d3:=dst[3*h+i:3*h+i+step]
+        d4:=dst[4*h+i:4*h+i+step]
+        d5:=dst[5*h+i:5*h+i+step]
+        d6:=dst[6*h+i:6*h+i+step]
+        good:=p.good[i:i+step]
+        y0:=simd.LoadFloat32s(s0)
+        y1:=simd.LoadFloat32s(s1)
+        y2:=simd.LoadFloat32s(s2)
+        v0:=y0.MulAdd(r,bias).Sub(bias)
+        v1:=y1.MulAdd(r,bias).Sub(bias)
+        v2:=y2.MulAdd(r,bias).Sub(bias)
+        e:=v2.MulAdd(a,v1).MulAdd(a,v0)
+        top:=e.MulAdd(t,bias).Sub(bias)
+        x0:=v0.MulAdd(n,y0.Mul(inv))
+        x0.Store(d0)
+        x1:=v1.MulAdd(n,y1.Mul(inv))
+        x1.Store(d1)
+        x2:=v2.MulAdd(n,y2.Mul(inv))
+        x2.Store(d2)
+        low:=top.MulAdd(n,e)
+        low.Store(d3)
+        last:=top
+        last.Store(d6)
+        pen:=last.MulAdd(a,v2)
+        pen.Store(d5)
+        pen.MulAdd(a,v1).Store(d4)
+        ok:=low.Abs().LessEqual(lim).ToInt32s()
+        ok=ok.And(x0.Abs().LessEqual(lim).ToInt32s())
+        ok=ok.And(x1.Abs().LessEqual(lim).ToInt32s())
+        ok=ok.And(x2.Abs().LessEqual(lim).ToInt32s())
+        ok.Store(good)
+        all=all.And(ok)
+    }
+    var lanes [16]int32
+    all.Store(lanes[:])
+    bad:=false
+    for j:=range w{bad=bad||lanes[j]==0}
+    for ;i<h;i++{
+        p.good[i]=1
+        if !p.tail(dst,src,bound,i){p.good[i]=0;bad=true}
+    }
+    return bad
+}
+
+{{range $eager:=.Switches}}
+func splitTwist{{if $eager}}Eager{{end}}(p *twistPlan,dst []float32,src [][]float32)bool{
+    h,w:=p.h,simd.Int32s{}.Len()
+    var zero simd.Int32s
+    half:=simd.BroadcastInt32s(128)
+    mask:=simd.BroadcastInt32s(1792)
+    k:=simd.BroadcastInt32s(992)
+    if p.chain{k=simd.BroadcastInt32s(-32)}
+    inv,limit:=simd.BroadcastFloat32s(scaledBack),simd.BroadcastFloat32s(1<<24-1)
+    all:=simd.BroadcastInt32s(-1)
+    i:=0
+    for ;i+w<=h;i+=w{
+        ok:=simd.BroadcastInt32s(-1)
+        var check simd.Int32s
+        {{if $eager}}var x,u,low,y,last simd.Int32s
+        {{else}}var a,b simd.Int32s
+        {{end}}for _,s:=range src{
+            f:=simd.LoadFloat32s(s[i:]).Mul(inv)
+            g:=simd.LoadFloat32s(s[h+i:]).Mul(inv)
+            // Keep the ordered floating point checks independent of conversion.
+            finite:=f.Abs().LessEqual(limit).And(g.Abs().LessEqual(limit))
+            ok=ok.And(finite.ToInt32s())
+            m,n:=f.Masked(finite).ConvertToInt32(),g.Masked(finite).ConvertToInt32()
+            c,d:=m.Add(half),n.Add(half)
+            r,v:=c.ShiftAllRight(11),d.ShiftAllRight(11)
+            t:=r.Add(k.Mul(v))
+            check=check.Or(c).Or(d).Or(t.Add(half))
+            {{if $eager}}high:=t.Add(half).ShiftAllRight(11)
+            x=x.Add(m.Sub(r.ShiftAllLeft(11)))
+            u=u.Add(n.Sub(v.ShiftAllLeft(11)))
+            low=low.Add(t.Sub(high.ShiftAllLeft(11)))
+            if p.chain{
+                y=y.Add(v.Add(high.ShiftAllLeft(6)))
+                last=last.Sub(high)
+            }else{
+                base:=high.ShiftAllLeft(5).Sub(v.ShiftAllLeft(4))
+                y=y.Add(base.Sub(high).Add(v))
+                last=last.Add(base.Add(high))
+            }
+            {{else}}a=a.Add(m);b=b.Add(n)
+            {{end}}
+        }
+        ok=ok.And(check.And(mask).Equal(zero).ToInt32s())
+        ok.Store(p.good[i:])
+        all=all.And(ok)
+        {{if not $eager}}mid:=simd.BroadcastInt32s(1024)
+        r:=a.Add(mid).ShiftAllRight(11)
+        v:=b.Add(mid).ShiftAllRight(11)
+        t:=r.Add(k.Mul(v))
+        high:=t.Add(mid).ShiftAllRight(11)
+        x,u:=a.Sub(r.ShiftAllLeft(11)),b.Sub(v.ShiftAllLeft(11))
+        low:=t.Sub(high.ShiftAllLeft(11))
+        var y,last simd.Int32s
+        if p.chain{
+            y=v.Add(high.ShiftAllLeft(6))
+            last=zero.Sub(high)
+        }else{
+            base:=high.ShiftAllLeft(5).Sub(v.ShiftAllLeft(4))
+            y=base.Sub(high).Add(v)
+            last=base.Add(high)
+        }
+        {{end}}x.ConvertToFloat32().Store(dst[i:])
+        u.ConvertToFloat32().Store(dst[h+i:])
+        low.ConvertToFloat32().Store(dst[2*h+i:])
+        y.ConvertToFloat32().Store(dst[3*h+i:])
+        last.ConvertToFloat32().Store(dst[4*h+i:])
+    }
+    var lanes [16]int32
+    all.Store(lanes[:])
+    bad:=false
+    for j:=range w{bad=bad||lanes[j]==0}
+    for ;i<h;i++{
+        p.good[i]=1
+        if !p.tail(dst,src,i){p.good[i]=0;bad=true}
+    }
+    return bad
+}
+{{end}}
+{{range $checked:=.Switches}}
+func twistPairs{{if $checked}}Checked(lo,hi,src []float32,add bool)bool{{else}}Add(lo,hi,src []float32){{end}}{
+    w:=simd.Float32s{}.Len()
+    bias:=simd.BroadcastFloat32s(1.5*(1<<35))
+    scale:=simd.BroadcastFloat32s(1.0/4096)
+    {{if $checked}}bound:=simd.BroadcastFloat32s(512)
+    all:=simd.BroadcastInt32s(-1)
+    {{end}}i:=0
+    for ;i+w<=len(src);i+=w{
+        z:=simd.LoadFloat32s(src[i:])
+        h:=z.Add(bias).Sub(bias)
+        x,y:=z.Sub(h),h.Mul(scale)
+        {{if $checked}}all=all.And(x.Abs().LessEqual(bound).ToInt32s())
+        if add{
+        {{end}}x=x.Add(simd.LoadFloat32s(lo[i:]))
+        y=y.Add(simd.LoadFloat32s(hi[i:]))
+        {{if $checked}}}
+        {{end}}x.Store(lo[i:])
+        y.Store(hi[i:])
+    }
+    {{if $checked}}var lanes [16]int32
+    all.Store(lanes[:])
+    for j:=range w{if lanes[j]==0{return true}}
+    {{end}}for ;i<len(src);i++{
+        z:=int32(src[i])
+        y:=(z+2048)>>12
+        x:=z-4096*y
+        {{if $checked}}if x< -512||x>512{return true}
+        if !add{lo[i],hi[i]=float32(x),float32(y);continue}
+        {{end}}lo[i]+=float32(x)
+        hi[i]+=float32(y)
+    }
+    {{if $checked}}return false{{end}}
+}
+{{end}}
+
+{{range $unit:=.Switches}}{{range $cfg:= $.Couple}}
+func splitCouple{{$cfg.Name}}{{if $unit}}Unit{{end}}(p *couplePlan,x,y,raw []float32,wx,wy int)bool{
+    h,v:=p.h,p.v
+    w:=simd.Float32s{}.Len()
+    step:={{$cfg.Unroll}}*w
+    s:=simd.BroadcastFloat32s(1.5*(1<<23))
+    inv:=simd.BroadcastFloat32s(scaledBack)
+    invB:=simd.BroadcastFloat32s(scaledBack/float32(v.b))
+    invAB:=simd.BroadcastFloat32s(scaledBack/float32(v.a*v.b))
+    nb:=simd.BroadcastFloat32s(-float32(v.b))
+    na:=simd.BroadcastFloat32s(-float32(v.a))
+    {{if not $unit}}invA:=simd.BroadcastFloat32s(scaledBack/float32(v.a))
+    nbD:=simd.BroadcastFloat32s(-scaledUnit*float32(v.b))
+    nt:=simd.BroadcastFloat32s(-float32(v.t))
+    {{end}}{{if eq $cfg.Name "Square"}}cx:=simd.BroadcastFloat32s(float32((v.a-wx)*(v.a-wx)))
+    {{else}}cx:=simd.BroadcastFloat32s(float32(v.a-wx))
+    {{end}}cy:=simd.BroadcastFloat32s(float32(v.a-wy))
+    all:=simd.BroadcastInt32s(-1)
+    i:=0
+    for ;i+step<=h;i+=step{
+        p0,p1:=raw[i:i+step],raw[h+i:h+i+step]
+        x0,x1,x2:=x[i:i+step],x[h+i:h+i+step],x[2*h+i:2*h+i+step]
+        y0,y1,y2:=y[i:i+step],y[h+i:h+i+step],y[2*h+i:2*h+i+step]
+        ok:=p.good[i:i+step]
+{{range $j,$at:=$cfg.Slots}}        a{{$j}},b{{$j}}:=simd.LoadFloat32s(p0{{$at}}),simd.LoadFloat32s(p1{{$at}})
+        r{{$j}}:=b{{$j}}.MulAdd(invB,s).Sub(s)
+        top{{$j}}:=a{{$j}}.MulAdd(invAB,s).Sub(s)
+        end{{$j}}:=b{{$j}}.MulAdd(invAB,s).Sub(s)
+        {{if $unit}}q{{$j}}:=a{{$j}}.MulAdd(invB,s).Sub(s)
+        {{end}}mid{{$j}}:=r{{$j}}.MulAdd(nb,b{{$j}}.Mul(inv))
+        {{if not $unit}}u{{$j}}:=mid{{$j}}.MulAdd(nbD,a{{$j}})
+        q{{$j}}:=u{{$j}}.MulAdd(invA,s).Sub(s)
+        {{end}}{{end}}
+{{range $j,$at:=$cfg.Slots}}        first{{$j}}:=q{{$j}}.MulAdd(na,{{if $unit}}a{{$j}}{{else}}u{{$j}}{{end}}.Mul(inv))
+        low{{$j}}:=top{{$j}}.MulAdd(nb,q{{$j}}{{if $unit}}.Sub(mid{{$j}}){{end}})
+        last{{$j}}:=end{{$j}}.MulAdd(na,{{if $unit}}r{{$j}}.Sub(top{{$j}}){{else}}top{{$j}}.MulAdd(nt,r{{$j}}){{end}})
+        first{{$j}}.Store(x0{{$at}})
+        mid{{$j}}.Store(x1{{$at}})
+        last{{$j}}.Store(x2{{$at}})
+        low{{$j}}.Store(y0{{$at}})
+        top{{$j}}.Store(y1{{$at}})
+        end{{$j}}.Store(y2{{$at}})
+        {{if eq $cfg.Name "Square"}}sum{{$j}}:=first{{$j}}.Mul(first{{$j}})
+        sum{{$j}}=mid{{$j}}.MulAdd(mid{{$j}},sum{{$j}})
+        keep{{$j}}:=last{{$j}}.MulAdd(last{{$j}},sum{{$j}}).Less(cx)
+        {{else}}keep{{$j}}:=first{{$j}}.Abs().Less(cx).And(mid{{$j}}.Abs().Less(cx)).And(last{{$j}}.Abs().Less(cx))
+        {{end}}valid{{$j}}:=keep{{$j}}.And(low{{$j}}.Abs().Less(cy)).ToInt32s()
+        valid{{$j}}.Store(ok{{$at}})
+        all=all.And(valid{{$j}})
+{{end}}    }
+    var lane [16]int32
+    all.Store(lane[:])
+    bad:=false
+    for j:=range w{bad=bad||lane[j]==0}
+    for ;i<h;i++{
+        p.good[i]=1
+        if !p.tail(x,y,raw,wx,wy,i,{{if eq $cfg.Name "Square"}}true{{else}}false{{end}}){p.good[i]=0;bad=true}
+    }
+    return bad
+}
+{{end}}{{end}}
+
+// All candidate digits are now certified individually or replaced.
+// The final Horner step may overshoot the finite check. A rounded
+// value outside +/-2^24 cannot equal a finite observation below it.
+func coupleMismatch(y,check []float32,m int)bool{
+    w,h,span:=simd.Float32s{}.Len(),len(y),len(check)
+    factor:=simd.BroadcastFloat32s(float32(m))
+    inv:=simd.BroadcastFloat32s(scaledBack)
+    all:=simd.BroadcastInt32s(-1)
+    j:=0
+    common:=h%span
+    if common==0{common=span}
+    for ;j+w<=span;j+=w{
+        if j<common&&j+w>common{break}
+        a:=simd.LoadFloat32s(y[j:])
+        for i:=j+span;i<h;i+=span{a=a.MulAdd(factor,simd.LoadFloat32s(y[i:]))}
+        all=all.And(a.Equal(simd.LoadFloat32s(check[j:]).Mul(inv)).ToInt32s())
+    }
+    var lane [16]int32
+    all.Store(lane[:])
+    for i:=range w{if lane[i]==0{return true}}
+    for ;j<span;j++{
+        var p int64
+        for i:=j;i<h;i+=span{p=p*int64(m)+int64(y[i])}
+        if !scaledFinite(check[j])||p!=int64(check[j]*scaledBack){return true}
+    }
+    return false
+}
+
+{{range $name:=.Norms}}
+func splitNorm{{$name}}(p *normPlan,out []float32,input [][]float32,limit int)bool{
+    h,w:=p.h,simd.Float32s{}.Len()
+    unit:=simd.BroadcastFloat32s(scaledBack)
+    q,g:=p.v.digit.q,p.v.digit.g
+    inv:=simd.BroadcastFloat32s(scaledBack/float32(q))
+    iq:=simd.BroadcastFloat32s(1/float32(q))
+    bias:=simd.BroadcastFloat32s(1.5*(1<<23))
+    nq:=simd.BroadcastFloat32s(-float32(q))
+    ng:=simd.BroadcastFloat32s(-float32(g))
+    threshold:=simd.BroadcastFloat32s(float32(limit))
+    all:=simd.BroadcastInt32s(-1)
+    {{if eq $name "Recoded"}}delta:=simd.BroadcastFloat32s(float32(p.v.base-q))
+    inverse:=simd.BroadcastFloat32s(1/float32(p.v.base))
+    negative:=simd.BroadcastFloat32s(-float32(p.v.base))
+    {{else if eq $name "Raw"}}inverse,negative:=iq,nq
+    maxWord:=simd.BroadcastFloat32s(1<<24)
+    {{end}}i:=0
+    for ;i+w<=h;i+=w{
+        {{if eq $name "Each"}}ok:=simd.BroadcastInt32s(-1)
+        {{else}}var energy simd.Float32s
+        {{end}}{{if or (eq $name "Five") (eq $name "Each")}}var sx,su,sw,sb,sr simd.Float32s
+        {{else}}var sa,sc simd.Float32s
+        {{end}}for _,pair:=range input{
+            f,k:=simd.LoadFloat32s(pair[i:]),simd.LoadFloat32s(pair[h+i:])
+            a:=f.MulAdd(inv,bias).Sub(bias)
+            b:=k.MulAdd(inv,bias).Sub(bias)
+            z,u:=f.Mul(unit),k.Mul(unit)
+            xx:=a.MulAdd(nq,z)
+            uu:=b.MulAdd(nq,u)
+            diff:=b.MulAdd(ng,a)
+            r:=diff.MulAdd(iq,bias).Sub(bias)
+            low:=r.MulAdd(nq,diff)
+            {{if eq $name "Each"}}ok=ok.And(xx.Abs().Less(threshold).And(uu.Abs().Less(threshold)).And(low.Abs().Less(threshold)).ToInt32s())
+            {{else}}energy=xx.MulAdd(xx,energy)
+            energy=uu.MulAdd(uu,energy)
+            energy=low.MulAdd(low,energy)
+            {{end}}{{if eq $name "Recoded"}}sa=sa.Add(a.MulAdd(delta,z))
+            sc=sc.Add(b.MulAdd(delta,u))
+            {{else if eq $name "Raw"}}sa=sa.Add(f)
+            sc=sc.Add(k)
+            {{else}}sx=sx.Add(xx)
+            su=su.Add(uu)
+            sw=sw.Add(low)
+            sb=sb.Add(b)
+            sr=sr.Add(r)
+            {{end}}
+        }
+
+        {{if ne $name "Each"}}ok:=energy.Less(threshold).ToInt32s()
+        {{end}}{{if eq $name "Raw"}}sa=sa.Mul(unit)
+        sc=sc.Mul(unit)
+        ok=ok.And(sa.Abs().Less(maxWord).And(sc.Abs().Less(maxWord)).ToInt32s())
+        {{end}}{{if or (eq $name "Recoded") (eq $name "Raw")}}a:=sa.MulAdd(inverse,bias).Sub(bias)
+        sb:=sc.MulAdd(inverse,bias).Sub(bias)
+        sx:=a.MulAdd(negative,sa)
+        su:=sb.MulAdd(negative,sc)
+        d:=sb.MulAdd(ng,a)
+        sr:=d.MulAdd(iq,bias).Sub(bias)
+        sw:=sr.MulAdd(nq,d)
+        {{end}}ok.Store(p.good[i:])
+        all=all.And(ok)
+        sx.Store(out[i:])
+        su.Store(out[h+i:])
+        sw.Store(out[2*h+i:])
+        top:=simd.Float32s{}.Sub(sr)
+        top.MulAdd(ng,sb).Store(out[3*h+i:])
+        top.Store(out[4*h+i:])
+    }
+    var lane [16]int32
+    all.Store(lane[:])
+    alert:=false
+    for j:=range w{if lane[j]==0{alert=true}}
+    for ;i<h;i++{
+        p.good[i]=1
+        if !p.tail(input,out,i,limit,norm{{$name}}){p.good[i]=0;alert=true}
+    }
+    return alert
+}
+{{end}}
 {{range $name:=.Triples}}
 // The last output initially holds the packed product. No mixed
 // term occurs for three rows with a common right operand.

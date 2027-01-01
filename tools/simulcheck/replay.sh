@@ -38,12 +38,28 @@ recompute_answers() {
     fi
 }
 
-go test -count=1 ./tools/simulcheck ./tools/schedulecheck ./internal/benchpair
+go test -count=1 ./tools/simulcheck ./tools/schedulecheck ./internal/benchpair ./tools/endpointcheck ./tools/columncheck
+go run ./tools/endpointcheck | cmp - results/simulcheck/endpoint.csv
+go run ./tools/columncheck | cmp - results/simulcheck/column-packing.csv
+go run ./tools/columncheck -chain | cmp - results/simulcheck/column-chain.csv
+go run ./tools/columncheck -five | cmp - results/simulcheck/column-five.csv
+go run ./tools/columncheck -digits | cmp - results/simulcheck/column-digits.csv
+go run ./tools/columncheck -approx | cmp - results/simulcheck/column-approx.csv
+go run ./tools/columncheck -lift | cmp - results/simulcheck/column-lift.csv
+go run ./tools/columncheck -half | cmp - results/simulcheck/column-half.csv
+go run ./tools/columncheck -peel | cmp - results/simulcheck/column-peel.csv
+go run ./tools/columncheck -stairs | cmp - results/simulcheck/column-stairs.csv
+go run ./tools/columncheck -seven | cmp - results/simulcheck/column-seven.csv
+go run ./tools/columncheck -slope | cmp - results/simulcheck/column-slope.csv
+go run ./tools/columncheck -aux | cmp - results/simulcheck/column-aux.csv
+go run ./tools/columncheck -spacing | cmp - results/simulcheck/column-spacing.csv
+go run ./tools/columncheck -depth | cmp - results/simulcheck/column-depth.csv
+python3 -B tools/simulcheck/preflight.py
 work=$(go test -count=1 -v ./tools/digitwork) || { printf '%s\n' "$work"; exit 1; }
 printf '%s\n' "$work" | sed -n 's/^word-work,//p' | cmp - results/simulcheck/word/work.csv
 plan=$(FMATRIX_CHECK_PLAN=1 go test -count=1 -v -run '^TestPortableCarryPlan$' ./tools/simulcheck) || { printf '%s\n' "$plan"; exit 1; }
 printf '%s\n' "$plan" | sed -n 's/^plan,//p' | cmp - results/simulcheck/carry/packets.csv
-for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word parity energy carry chain stripe peak geometry; do
+for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word parity energy carry chain stripe peak geometry margin lanes quartet envelope bands middle slab scaled nines adjacent fifth duet powers octets ladders twist couple joined room norms waves; do
     base=results/simulcheck
     case "$group" in
         initial) mode=; series=553 ;;
@@ -77,6 +93,27 @@ for group in initial fp layout vector inputs depth overlap post rows triple stor
         stripe) mode=--stripe; series=581 ;;
         peak) mode=--peak; series=582 ;;
         geometry) mode=--geometry; series=583 ;;
+        margin) mode=--margin; series=584 ;;
+        lanes) mode=--lanes; series=585 ;;
+        quartet) mode=--quartet; series=586 ;;
+        envelope) mode=--envelope; series=587 ;;
+        bands) mode=--bands; series=588 ;;
+        middle) mode=--middle; series=589 ;;
+        slab) mode=--slab; series=590 ;;
+        scaled) mode=--scaled; series=591 ;;
+        nines) mode=--nines; series=592 ;;
+        adjacent) mode=--adjacent; series=593 ;;
+        fifth) mode=--fifth; series=594 ;;
+        duet) mode=--duet; series=595 ;;
+        powers) mode=--powers; series=596 ;;
+        octets) mode=--octets; series=597 ;;
+        ladders) mode=--ladders; series=598 ;;
+        twist) mode=--twist; series=599 ;;
+        couple) mode=--couple; series=600 ;;
+        joined) mode=--joined; series=601 ;;
+        room) mode=--room; series=602 ;;
+        norms) mode=--norms; series=603 ;;
+        waves) mode=--waves; series=604 ;;
     esac
     if [ "$group" != initial ]; then base="$base/$group"; fi
     printf '%s\n' "$group"
@@ -98,6 +135,27 @@ python3 -B tools/simulcheck/settle.py --chain
 python3 -B tools/simulcheck/settle.py --stripe
 python3 -B tools/simulcheck/settle.py --peak
 python3 -B tools/simulcheck/settle.py --geometry
+python3 -B tools/simulcheck/settle.py --margin
+python3 -B tools/simulcheck/settle.py --lanes
+python3 -B tools/simulcheck/settle.py --quartet
+python3 -B tools/simulcheck/settle.py --envelope
+python3 -B tools/simulcheck/settle.py --bands
+python3 -B tools/simulcheck/settle.py --middle
+python3 -B tools/simulcheck/settle.py --slab
+python3 -B tools/simulcheck/settle.py --scaled
+python3 -B tools/simulcheck/settle.py --nines
+python3 -B tools/simulcheck/settle.py --adjacent
+python3 -B tools/simulcheck/settle.py --fifth
+python3 -B tools/simulcheck/settle.py --duet
+python3 -B tools/simulcheck/settle.py --powers
+python3 -B tools/simulcheck/settle.py --octets
+python3 -B tools/simulcheck/settle.py --ladders
+python3 -B tools/simulcheck/settle.py --twist
+python3 -B tools/simulcheck/settle.py --couple
+python3 -B tools/simulcheck/settle.py --joined
+python3 -B tools/simulcheck/settle.py --room
+python3 -B tools/simulcheck/settle.py --norms
+python3 -B tools/simulcheck/settle.py --waves
 python3 -B tools/simulcheck/choose.py --check
 python3 -B tools/simulcheck/test_sensitivity.py
 python3 -B tools/simulcheck/sensitivity.py --check
@@ -109,3 +167,24 @@ python3 -B tools/simulcheck/sensitivity.py --chain --check
 python3 -B tools/simulcheck/sensitivity.py --stripe --check
 python3 -B tools/simulcheck/sensitivity.py --peak --check
 python3 -B tools/simulcheck/sensitivity.py --geometry --check
+python3 -B tools/simulcheck/sensitivity.py --margin --check
+python3 -B tools/simulcheck/sensitivity.py --lanes --check
+python3 -B tools/simulcheck/sensitivity.py --quartet --check
+python3 -B tools/simulcheck/sensitivity.py --envelope --check
+python3 -B tools/simulcheck/sensitivity.py --bands --check
+python3 -B tools/simulcheck/sensitivity.py --middle --check
+python3 -B tools/simulcheck/sensitivity.py --slab --check
+python3 -B tools/simulcheck/sensitivity.py --scaled --check
+python3 -B tools/simulcheck/sensitivity.py --nines --check
+python3 -B tools/simulcheck/sensitivity.py --adjacent --check
+python3 -B tools/simulcheck/sensitivity.py --fifth --check
+python3 -B tools/simulcheck/sensitivity.py --duet --check
+python3 -B tools/simulcheck/sensitivity.py --powers --check
+python3 -B tools/simulcheck/sensitivity.py --octets --check
+python3 -B tools/simulcheck/sensitivity.py --ladders --check
+python3 -B tools/simulcheck/sensitivity.py --twist --check
+python3 -B tools/simulcheck/sensitivity.py --couple --check
+python3 -B tools/simulcheck/sensitivity.py --joined --check
+python3 -B tools/simulcheck/sensitivity.py --room --check
+python3 -B tools/simulcheck/sensitivity.py --norms --check
+python3 -B tools/simulcheck/sensitivity.py --waves --check

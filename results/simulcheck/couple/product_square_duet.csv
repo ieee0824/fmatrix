@@ -1,0 +1,16 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+couple-1024,couple,1440,1024,1440,square,duet,0.82080797,duet,0.84002142,slower,1,1,slower
+couple-1024-a,couple,1440,1024,1440,square,duet,0.81558051,duet,0.82922263,slower,1,1,slower
+couple-1024-b,couple,1440,1024,1440,square,duet,0.82638820,duet,0.82586144,held,1,1,held
+couple-384,couple,1440,384,1440,square,duet,1.02191190,duet,1.03152349,held,1,1,held
+couple-384-a,couple,1440,384,1440,square,duet,1.02071960,duet,1.04187076,held,1,1,held
+couple-384-b,couple,1440,384,1440,square,duet,1.04024493,duet,1.03663632,held,1,1,held
+couple-512,couple,1440,512,1440,square,duet,1.04352804,duet,1.05732845,held,1,1,held
+couple-512-a,couple,1440,512,1440,square,duet,1.05001252,duet,1.02978488,held,1,1,held
+couple-512-b,couple,1440,512,1440,square,duet,1.03555959,duet,1.04464822,held,1,1,held
+couple-640,couple,1440,640,1440,square,duet,0.68773468,duet,0.71393244,held,1,1,held
+couple-640-a,couple,1440,640,1440,square,duet,0.65554138,duet,0.63271892,slower,1,1,slower
+couple-640-b,couple,1440,640,1440,square,duet,0.72293546,duet,0.73653827,held,1,1,held
+couple-768,couple,1440,768,1440,square,duet,0.85390222,duet,0.83366569,slower,1,1,slower
+couple-768-a,couple,1440,768,1440,square,duet,0.85477306,duet,0.87331406,slower,1,1,slower
+couple-768-b,couple,1440,768,1440,square,duet,0.84743153,duet,0.84667793,slower,1,1,slower

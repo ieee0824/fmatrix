@@ -50,6 +50,27 @@ if __name__ == "__main__":
     mode.add_argument("--stripe", action="store_true")
     mode.add_argument("--peak", action="store_true")
     mode.add_argument("--geometry", action="store_true")
+    mode.add_argument("--margin", action="store_true")
+    mode.add_argument("--lanes", action="store_true")
+    mode.add_argument("--quartet", action="store_true")
+    mode.add_argument("--envelope", action="store_true")
+    mode.add_argument("--bands", action="store_true")
+    mode.add_argument("--middle", action="store_true")
+    mode.add_argument("--slab", action="store_true")
+    mode.add_argument("--scaled", action="store_true")
+    mode.add_argument("--nines", action="store_true")
+    mode.add_argument("--adjacent", action="store_true")
+    mode.add_argument("--fifth", action="store_true")
+    mode.add_argument("--duet", action="store_true")
+    mode.add_argument("--powers", action="store_true")
+    mode.add_argument("--octets", action="store_true")
+    mode.add_argument("--ladders", action="store_true")
+    mode.add_argument("--twist", action="store_true")
+    mode.add_argument("--couple", action="store_true")
+    mode.add_argument("--joined", action="store_true")
+    mode.add_argument("--room", action="store_true")
+    mode.add_argument("--norms", action="store_true")
+    mode.add_argument("--waves", action="store_true")
     selection = parser.parse_args()
     group, series, n = ("confirm", 57500, 9) if selection.confirm else ("scatter", 57400, 18)
     if selection.word:
@@ -68,5 +89,47 @@ if __name__ == "__main__":
         group, series, n = "peak", 58200, 12
     if selection.geometry:
         group, series, n = "geometry", 58300, 9
+    if selection.margin:
+        group, series, n = "margin", 58400, 18
+    if selection.lanes:
+        group, series, n = "lanes", 58500, 12
+    if selection.quartet:
+        group, series, n = "quartet", 58600, 12
+    if selection.envelope:
+        group, series, n = "envelope", 58700, 18
+    if selection.bands:
+        group, series, n = "bands", 58800, 12
+    if selection.middle:
+        group, series, n = "middle", 58900, 12
+    if selection.slab:
+        group, series, n = "slab", 59000, 12
+    if selection.scaled:
+        group, series, n = "scaled", 59100, 12
+    if selection.nines:
+        group, series, n = "nines", 59200, 12
+    if selection.adjacent:
+        group, series, n = "adjacent", 59300, 12
+    if selection.fifth:
+        group, series, n = "fifth", 59400, 12
+    if selection.duet:
+        group, series, n = "duet", 59500, 12
+    if selection.powers:
+        group, series, n = "powers", 59600, 12
+    if selection.octets:
+        group, series, n = "octets", 59700, 12
+    if selection.ladders:
+        group, series, n = "ladders", 59800, 12
+    if selection.twist:
+        group, series, n = "twist", 59900, 12
+    if selection.couple:
+        group, series, n = "couple", 60000, 15
+    if selection.joined:
+        group, series, n = "joined", 60100, 12
+    if selection.room:
+        group, series, n = "room", 60200, 12
+    if selection.norms:
+        group, series, n = "norms", 60300, 9
+    if selection.waves:
+        group, series, n = "waves", 60400, 12
     for s in (series + 1, series + 2):
         audit(Path(__file__).resolve().parents[2] / "results/simulcheck" / group / "raw", s, n)

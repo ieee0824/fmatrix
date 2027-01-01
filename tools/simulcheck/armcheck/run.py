@@ -66,6 +66,14 @@ def main():
     mode.add_argument("--cert", action="store_true", help="check triple preparation, squared sums and row repairs")
     mode.add_argument("--chain", action="store_true", help="check linked verification and carry recovery")
     mode.add_argument("--geometry", action="store_true", help="verify mixed triples, a posteriori bounds and exact score checks")
+    mode.add_argument("--quartet", action="store_true", help="check four rows with 5-bit or mixed-width carries")
+    mode.add_argument("--middle", action="store_true", help="check right triples using only middle digits")
+    mode.add_argument("--scaled", action="store_true", help="check scaled triples and nonfinite partial sums")
+    mode.add_argument("--adjacent", action="store_true", help="check three adjacent observations, overflow and repair")
+    mode.add_argument("--octets", action="store_true", help="test five and eight digits at exact FP32 limits")
+    mode.add_argument("--couple", action="store_true", help="test long products, two-word sums and shared checks")
+    mode.add_argument("--room", action="store_true", help="check shared left inputs, panel schedules and five-answer recovery")
+    mode.add_argument("--waves", action="store_true", help="verify short-radix totals and in-place depth accumulation")
     opt = parser.parse_args()
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
@@ -77,7 +85,75 @@ def main():
     stem = "arm-levels" if opt.levels else "arm-wide" if opt.wide else "arm"
     shared = [HERE / "vfp_arm.s", ROOT / "tools/armprobe/guest/boot_arm.s"]
     tags = "armprobe"
-    if opt.geometry:
+    if opt.waves:
+        stem, tags = "arm-waves", "armprobe,wavesprobe"
+        files = [HERE / "waves_fixtures.go", HERE / "waves_guest_arm.go",
+                 HERE.parent / "storage.go",
+                 HERE.parent / "digitcore.go",
+                 HERE.parent / "middle_core.go",
+                 HERE.parent / "scaled_core.go",
+                 HERE.parent / "ladders_core.go",
+                 HERE.parent / "twist_core.go",
+                 HERE.parent / "room_core.go",
+                 HERE.parent / "norms_core.go",
+                 HERE.parent / "waves_core.go"]
+        command = ["go", "run", "waves_fixtures.go"]
+    elif opt.room:
+        stem, tags = "arm-room", "armprobe,roomprobe"
+        files = [HERE / "room_fixtures.go", HERE / "room_guest_arm.go",
+                 HERE.parent / "storage.go",
+                 HERE.parent / "digitcore.go",
+                 HERE.parent / "middle_core.go",
+                 HERE.parent / "scaled_core.go",
+                 HERE.parent / "ladders_core.go",
+                 HERE.parent / "couple_core.go",
+                 HERE.parent / "joined_core.go",
+                 HERE.parent / "room_core.go"]
+        command = ["go", "run", "room_fixtures.go"]
+    elif opt.couple:
+        stem, tags = "arm-couple", "armprobe,coupleprobe"
+        files = [HERE / "couple_fixtures.go", HERE / "couple_guest_arm.go",
+                 HERE.parent / "digitcore.go",
+                 HERE.parent / "middle_core.go",
+                 HERE.parent / "scaled_core.go",
+                 HERE.parent / "ladders_core.go",
+                 HERE.parent / "twist_core.go",
+                 HERE.parent / "couple_core.go"]
+        command = ["go", "run", "couple_fixtures.go"]
+    elif opt.octets:
+        stem, tags = "arm-octets", "armprobe,octetsprobe"
+        files = [HERE / "octets_fixtures.go", HERE / "octets_guest_arm.go",
+                 HERE.parent / "storage.go",
+                 HERE.parent / "digitcore.go",
+                 HERE.parent / "duet_core.go",
+                 HERE.parent / "powers_core.go",
+                 HERE.parent / "octets_core.go"]
+        command = ["go", "run", "octets_fixtures.go"]
+    elif opt.adjacent:
+        stem, tags = "arm-adjacent", "armprobe,adjacentprobe"
+        files = [HERE / "adjacent_fixtures.go", HERE / "adjacent_guest_arm.go",
+                 HERE.parent / "digitcore.go",
+                 HERE.parent / "adjacent_core.go",
+                 HERE.parent / "adjacent.go"]
+        command = ["go", "run", "adjacent_fixtures.go", "adjacent_core.go", "digitcore.go"]
+    elif opt.scaled:
+        stem, tags = "arm-scaled", "armprobe,scaledprobe"
+        files = [HERE / "scaled_fixtures.go", HERE / "scaled_guest_arm.go",
+                 HERE.parent / "digitcore.go", HERE.parent / "middle_core.go",
+                 HERE.parent / "scaled_core.go", HERE.parent / "scaled.go"]
+        command = ["go", "run", "scaled_fixtures.go", "middle_core.go", "scaled_core.go"]
+    elif opt.middle:
+        stem, tags = "arm-middle", "armprobe,middleprobe"
+        files = [HERE / "middle_fixtures.go", HERE / "middle_guest_arm.go",
+                 HERE.parent / "digitcore.go", HERE.parent / "middle_core.go", HERE.parent / "middle.go"]
+        command = ["go", "run", "middle_fixtures.go", "middle_core.go"]
+    elif opt.quartet:
+        stem, tags = "arm-quartet", "armprobe,quartetprobe"
+        files = [HERE / "quartet_fixtures.go", HERE / "quartet_guest_arm.go",
+                 HERE.parent / "digitcore.go", HERE.parent / "quartet_core.go",
+                 HERE.parent / "quartet_table.go", HERE.parent / "quartet.go"]
+        command = ["go", "run", "quartet_fixtures.go"]
+    elif opt.geometry:
         stem, tags = "arm-geometry", "armprobe,geometryprobe"
         files = [HERE / "geometry_fixtures.go", HERE / "geometry_guest_arm.go",
                  HERE.parent / "digitcore.go", HERE.parent / "geometry_core.go"]

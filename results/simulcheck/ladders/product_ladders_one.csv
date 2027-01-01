@@ -1,0 +1,13 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+ladders-1536,ladders,1120,1536,1120,ladders,one,0.97141837,one,1.06614962,held,1,1,held
+ladders-1536-a,ladders,1120,1536,1120,ladders,one,1.01697365,one,1.01420727,held,1,1,held
+ladders-1536-b,ladders,1120,1536,1120,ladders,one,1.04083525,one,1.02917559,held,1,1,held
+ladders-2048,ladders,1120,2048,1120,ladders,one,0.98716607,one,1.00404045,held,1,1,held
+ladders-2048-a,ladders,1120,2048,1120,ladders,one,0.97512351,one,0.99713844,held,1,1,held
+ladders-2048-b,ladders,1120,2048,1120,ladders,one,1.02633137,one,0.99529298,held,1,1,held
+ladders-2560,ladders,1120,2560,1120,ladders,one,1.00957266,one,0.99983942,held,1,1,held
+ladders-2560-a,ladders,1120,2560,1120,ladders,one,1.02848130,one,1.04224905,held,1,1,held
+ladders-2560-b,ladders,1120,2560,1120,ladders,one,1.00775214,one,1.01334787,held,1,1,held
+ladders-2895,ladders,1120,2895,1120,ladders,one,1.01695786,one,1.00757935,held,1,1,held
+ladders-2895-a,ladders,1120,2895,1120,ladders,one,1.00567039,one,1.01392780,held,1,1,held
+ladders-2895-b,ladders,1120,2895,1120,ladders,one,1.00607573,one,1.00580726,held,1,1,held

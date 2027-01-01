@@ -1,0 +1,13 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+waves-1024,waves,1440,1024,1440,waves,resident,0.96935682,resident,0.97131592,held,1,1,held
+waves-1024-a,waves,1440,1024,1440,waves,resident,0.97276761,resident,0.98133478,held,1,1,held
+waves-1024-b,waves,1440,1024,1440,waves,resident,0.98547337,resident,1.01789688,held,1,0,held
+waves-2047,waves,1440,2047,1440,waves,resident,1.01354836,resident,1.01381994,held,1,1,held
+waves-2047-a,waves,1440,2047,1440,waves,resident,1.01670716,resident,0.97927001,held,1,1,held
+waves-2047-b,waves,1440,2047,1440,waves,resident,1.01209332,resident,1.00296802,held,1,0,held
+waves-2560,waves,1440,2560,1440,waves,resident,0.99347427,resident,0.97659217,held,1,0,held
+waves-2560-a,waves,1440,2560,1440,waves,resident,0.98976397,resident,0.96559455,held,1,0,held
+waves-2560-b,waves,1440,2560,1440,waves,resident,0.98931469,resident,0.95475187,held,1,1,held
+waves-3072,waves,1440,3072,1440,waves,resident,1.02057494,resident,1.03977314,held,1,1,held
+waves-3072-a,waves,1440,3072,1440,waves,resident,1.00092001,resident,1.04399425,held,1,1,held
+waves-3072-b,waves,1440,3072,1440,waves,resident,1.00409731,resident,1.01498759,held,1,0,held
