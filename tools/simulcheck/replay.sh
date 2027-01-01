@@ -38,7 +38,9 @@ recompute_answers() {
     fi
 }
 
-go test -count=1 ./tools/simulcheck ./tools/schedulecheck ./internal/benchpair
+go test -count=1 ./tools/simulcheck ./tools/schedulecheck ./internal/benchpair ./tools/endpointcheck ./tools/columncheck
+go run ./tools/endpointcheck | cmp - results/simulcheck/endpoint.csv
+go run ./tools/columncheck | cmp - results/simulcheck/column-packing.csv
 work=$(go test -count=1 -v ./tools/digitwork) || { printf '%s\n' "$work"; exit 1; }
 printf '%s\n' "$work" | sed -n 's/^word-work,//p' | cmp - results/simulcheck/word/work.csv
 plan=$(FMATRIX_CHECK_PLAN=1 go test -count=1 -v -run '^TestPortableCarryPlan$' ./tools/simulcheck) || { printf '%s\n' "$plan"; exit 1; }
