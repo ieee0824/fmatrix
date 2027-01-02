@@ -17,11 +17,14 @@ import "math/big"
 type ExpansionBounds struct {
 	Wide, Any     *big.Rat
 	WideAt, AnyAt int
+	Threshold     int // T=1 for the original price, T>=1 for DepthBound
 }
 
 // ExpansionBound takes O(Rows) operations on bounded integers and O(1)
 // working integers. All intermediate shape products fit in int64.
-func (s Shape) ExpansionBound() *ExpansionBounds {
+func (s Shape) ExpansionBound() *ExpansionBounds { return s.expansionBound(false) }
+
+func (s Shape) expansionBound(lift bool) *ExpansionBounds {
 	if !s.possible() || s.Rows < 2 {
 		return nil
 	}
@@ -77,7 +80,13 @@ func (s Shape) ExpansionBound() *ExpansionBounds {
 	}
 	var wide, anyCol tail
 	var lowW, lowA, a, b big.Int
-	out := new(ExpansionBounds)
+	out := &ExpansionBounds{Threshold: 1}
+	if lift {
+		out.Threshold = int(s.threshold())
+	}
+	end := int64(out.Threshold - 1)
+	var fullLift, anyLift priceLift
+	limited := func(j int64) *big.Int { return capped(value(j)) }
 	for e := int64(0); e <= limit; e++ {
 		if e > 0 {
 			prefix(e - 1)
@@ -89,6 +98,17 @@ func (s Shape) ExpansionBound() *ExpansionBounds {
 		plus(&a, m*(k-e), &next)
 		b.Add(&pre, &anyCol.weighted)
 		plus(&b, m*(k-e), capped(&next))
+		if lift {
+			for end > 0 {
+				u := max(int64(0), e-end)
+				if m*(k-e-end)+e*e > u*u {
+					break
+				}
+				end--
+			}
+			fullLift.add(&a, m, k, e, end, value)
+			anyLift.add(&b, m, k, e, end, limited)
+		}
 		if e == 0 || a.Cmp(&lowW) < 0 {
 			lowW.Set(&a)
 			out.WideAt = int(e)

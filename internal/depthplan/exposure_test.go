@@ -9,14 +9,14 @@ import (
 // Build the tail count at every integer threshold independently of
 // the sweep. Use no logarithms or rounding except the documented
 // per-level downward step in the implementation comparison.
-func exposureHistogram(t *testing.T, s Shape, wide, rounded bool) *big.Rat {
+func exposureHistogram(t *testing.T, s Shape, wide, rounded bool, threshold int) *big.Rat {
 	m, k, w := s.Rows, s.Inner, s.Cols
 	f := s.Words
 	var best *big.Rat
 	for e := 0; e <= min(m/2, k); e++ {
 		last := m * k
 		q := new(big.Rat)
-		for j := 1; j <= m+max(1, e); j++ {
+		for j := 1; j <= m+max(threshold, e); j++ {
 			var remaining int
 			switch {
 			case j <= m:
@@ -25,6 +25,9 @@ func exposureHistogram(t *testing.T, s Shape, wide, rounded bool) *big.Rat {
 			default:
 				p := max(0, e-(j-m))
 				remaining = p * p
+				if j-m < threshold {
+					remaining = max(remaining, m*k-e*(m-e)-m*(j-m))
+				}
 			}
 			weight := last - remaining
 			if weight < 0 {
@@ -67,20 +70,21 @@ func TestExposureHistogram(t *testing.T) {
 			for _, w := range []int{1, 3, 6} {
 				for _, extra := range []int{0, 1, m * w / 2} {
 					s := Shape{Rows: m, Cols: w, Inner: k, Words: int64(2*m*w + extra)}
-					p := s.ExpansionBound()
-					if p.Wide.Cmp(p.Any) < 0 {
-						t.Fatal(s, p)
-					}
-					for _, wide := range []bool{false, true} {
-						x := p.Any
-						if wide {
-							x = p.Wide
+					for _, p := range []*ExpansionBounds{s.ExpansionBound(), s.DepthBound()} {
+						if p.Wide.Cmp(p.Any) < 0 {
+							t.Fatal(s, p)
 						}
-						if q := exposureHistogram(t, s, wide, true); x.Cmp(q) != 0 {
-							t.Fatal(s, wide, q, x)
-						}
-						if q := exposureHistogram(t, s, wide, false); x.Cmp(q) > 0 {
-							t.Fatal("upward round", s, wide, q, x)
+						for _, wide := range []bool{false, true} {
+							x := p.Any
+							if wide {
+								x = p.Wide
+							}
+							if q := exposureHistogram(t, s, wide, true, p.Threshold); x.Cmp(q) != 0 {
+								t.Fatal(s, wide, q, x)
+							}
+							if q := exposureHistogram(t, s, wide, false, p.Threshold); x.Cmp(q) > 0 {
+								t.Fatal("upward round", s, wide, q, x)
+							}
 						}
 					}
 				}
@@ -186,7 +190,11 @@ func TestExposureTriples(t *testing.T) {
 							continue
 						}
 						s := Shape{Rows: m, Inner: k, Cols: w, Words: int64(words)}
-						b := s.ExpansionBound()
+						b := s.DepthBound()
+						base := s.ExpansionBound()
+						if b.Any.Cmp(base.Any) < 0 || b.Wide.Cmp(base.Wide) < 0 {
+							t.Fatal("weaker", s, b, base)
+						}
 						lower := b.Any
 						if wide {
 							lower = b.Wide
