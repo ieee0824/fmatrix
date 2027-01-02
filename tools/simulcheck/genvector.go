@@ -1372,6 +1372,57 @@ func coupleMismatch(y,check []float32,m int)bool{
     return false
 }
 
+{{range $all:=.Switches}}
+// Check the residual in units of 2^104. A nonfinite observation also
+// makes the middle digit nonfinite, which propagates through the check.
+func splitSidon{{if $all}}Cubic{{end}}(p *sidonPlan,dst,src,radii []float32)bool{
+    h,q,w:=p.h,p.q,simd.Float32s{}.Len()
+    const b,c=sidonB,sidonC
+    step:=4*w
+    bias:=simd.BroadcastFloat32s(1.5*(1<<23))
+    u:=simd.BroadcastFloat32s(scaledBack/b)
+    uv:=simd.BroadcastFloat32s(scaledBack/(b*c))
+    inv:=simd.BroadcastFloat32s(scaledBack)
+    nb,nc:=simd.BroadcastFloat32s(-b),simd.BroadcastFloat32s(-c)
+    ok:=simd.BroadcastInt32s(-1)
+    lane:=0
+    for ;lane+step<=q;lane+=step {
+        checks,delta:=src[h+lane:][:step],p.delta[lane:][:step]
+        peak,limits:=p.peak[lane:][:step],radii[lane:][:step]
+{{range $i,$off:=slice $.Slots 0 4}}        pred{{$i}}:=simd.LoadFloat32s(checks{{$off}})
+        var high{{$i}} simd.Float32s
+{{end}}        for pos:=range p.span {
+            i:=lane+pos*q
+            raw:=src[i:][:step]
+            lo,mid,hi:=dst[i:][:step],dst[h+i:][:step],dst[2*h+i:][:step]
+            beta:=simd.BroadcastFloat32s(p.factors[pos][1])
+            {{if $all}}alpha:=simd.BroadcastFloat32s(p.factors[pos][0])
+            gamma:=simd.BroadcastFloat32s(p.factors[pos][2])
+            {{end}}
+{{range $i,$off:=slice $.Slots 0 4}}            z{{$i}}:=simd.LoadFloat32s(raw{{$off}})
+            a{{$i}},h{{$i}}:=z{{$i}}.MulAdd(u,bias).Sub(bias),z{{$i}}.MulAdd(uv,bias).Sub(bias)
+            x{{$i}},w{{$i}}:=a{{$i}}.MulAdd(nb,z{{$i}}.Mul(inv)),h{{$i}}.MulAdd(nc,a{{$i}})
+            x{{$i}}.Store(lo{{$off}})
+            w{{$i}}.Store(mid{{$off}})
+            h{{$i}}.Store(hi{{$off}})
+            high{{$i}}=high{{$i}}.Max(x{{$i}}.Abs().Max(w{{$i}}.Abs()))
+            {{if $all}}pred{{$i}}=x{{$i}}.MulAdd(alpha,pred{{$i}})
+            pred{{$i}}=h{{$i}}.MulAdd(gamma,pred{{$i}})
+            {{end}}pred{{$i}}=w{{$i}}.MulAdd(beta,pred{{$i}})
+{{end}}        }
+{{range $i,$off:=slice $.Slots 0 4}}        pred{{$i}}.Store(delta{{$off}})
+        high{{$i}}.Store(peak{{$off}})
+        ok=ok.And(pred{{$i}}.Equal(simd.Float32s{}).And(high{{$i}}.LessEqual(simd.LoadFloat32s(limits{{$off}}))).ToInt32s())
+{{end}}    }
+    var flags [16]int32
+    ok.Store(flags[:])
+    fail:=false
+    for i:=range w{fail=fail||flags[i]==0}
+    for ;lane<q;lane++{fail=p.scalar(dst,src,lane,radii[lane])||fail}
+    return fail
+}
+{{end}}
+
 {{range $name:=.Norms}}
 func splitNorm{{$name}}(p *normPlan,out []float32,input [][]float32,limit int)bool{
     h,w:=p.h,simd.Float32s{}.Len()

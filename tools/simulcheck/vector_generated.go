@@ -4327,6 +4327,192 @@ func coupleMismatch(y, check []float32, m int) bool {
 	return false
 }
 
+// Check the residual in units of 2^104. A nonfinite observation also
+// makes the middle digit nonfinite, which propagates through the check.
+func splitSidon(p *sidonPlan, dst, src, radii []float32) bool {
+	h, q, w := p.h, p.q, simd.Float32s{}.Len()
+	const b, c = sidonB, sidonC
+	step := 4 * w
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	u := simd.BroadcastFloat32s(scaledBack / b)
+	uv := simd.BroadcastFloat32s(scaledBack / (b * c))
+	inv := simd.BroadcastFloat32s(scaledBack)
+	nb, nc := simd.BroadcastFloat32s(-b), simd.BroadcastFloat32s(-c)
+	ok := simd.BroadcastInt32s(-1)
+	lane := 0
+	for ; lane+step <= q; lane += step {
+		checks, delta := src[h+lane:][:step], p.delta[lane:][:step]
+		peak, limits := p.peak[lane:][:step], radii[lane:][:step]
+		pred0 := simd.LoadFloat32s(checks)
+		var high0 simd.Float32s
+		pred1 := simd.LoadFloat32s(checks[1*w:])
+		var high1 simd.Float32s
+		pred2 := simd.LoadFloat32s(checks[2*w:])
+		var high2 simd.Float32s
+		pred3 := simd.LoadFloat32s(checks[3*w:])
+		var high3 simd.Float32s
+		for pos := range p.span {
+			i := lane + pos*q
+			raw := src[i:][:step]
+			lo, mid, hi := dst[i:][:step], dst[h+i:][:step], dst[2*h+i:][:step]
+			beta := simd.BroadcastFloat32s(p.factors[pos][1])
+
+			z0 := simd.LoadFloat32s(raw)
+			a0, h0 := z0.MulAdd(u, bias).Sub(bias), z0.MulAdd(uv, bias).Sub(bias)
+			x0, w0 := a0.MulAdd(nb, z0.Mul(inv)), h0.MulAdd(nc, a0)
+			x0.Store(lo)
+			w0.Store(mid)
+			h0.Store(hi)
+			high0 = high0.Max(x0.Abs().Max(w0.Abs()))
+			pred0 = w0.MulAdd(beta, pred0)
+			z1 := simd.LoadFloat32s(raw[1*w:])
+			a1, h1 := z1.MulAdd(u, bias).Sub(bias), z1.MulAdd(uv, bias).Sub(bias)
+			x1, w1 := a1.MulAdd(nb, z1.Mul(inv)), h1.MulAdd(nc, a1)
+			x1.Store(lo[1*w:])
+			w1.Store(mid[1*w:])
+			h1.Store(hi[1*w:])
+			high1 = high1.Max(x1.Abs().Max(w1.Abs()))
+			pred1 = w1.MulAdd(beta, pred1)
+			z2 := simd.LoadFloat32s(raw[2*w:])
+			a2, h2 := z2.MulAdd(u, bias).Sub(bias), z2.MulAdd(uv, bias).Sub(bias)
+			x2, w2 := a2.MulAdd(nb, z2.Mul(inv)), h2.MulAdd(nc, a2)
+			x2.Store(lo[2*w:])
+			w2.Store(mid[2*w:])
+			h2.Store(hi[2*w:])
+			high2 = high2.Max(x2.Abs().Max(w2.Abs()))
+			pred2 = w2.MulAdd(beta, pred2)
+			z3 := simd.LoadFloat32s(raw[3*w:])
+			a3, h3 := z3.MulAdd(u, bias).Sub(bias), z3.MulAdd(uv, bias).Sub(bias)
+			x3, w3 := a3.MulAdd(nb, z3.Mul(inv)), h3.MulAdd(nc, a3)
+			x3.Store(lo[3*w:])
+			w3.Store(mid[3*w:])
+			h3.Store(hi[3*w:])
+			high3 = high3.Max(x3.Abs().Max(w3.Abs()))
+			pred3 = w3.MulAdd(beta, pred3)
+		}
+		pred0.Store(delta)
+		high0.Store(peak)
+		ok = ok.And(pred0.Equal(simd.Float32s{}).And(high0.LessEqual(simd.LoadFloat32s(limits))).ToInt32s())
+		pred1.Store(delta[1*w:])
+		high1.Store(peak[1*w:])
+		ok = ok.And(pred1.Equal(simd.Float32s{}).And(high1.LessEqual(simd.LoadFloat32s(limits[1*w:]))).ToInt32s())
+		pred2.Store(delta[2*w:])
+		high2.Store(peak[2*w:])
+		ok = ok.And(pred2.Equal(simd.Float32s{}).And(high2.LessEqual(simd.LoadFloat32s(limits[2*w:]))).ToInt32s())
+		pred3.Store(delta[3*w:])
+		high3.Store(peak[3*w:])
+		ok = ok.And(pred3.Equal(simd.Float32s{}).And(high3.LessEqual(simd.LoadFloat32s(limits[3*w:]))).ToInt32s())
+	}
+	var flags [16]int32
+	ok.Store(flags[:])
+	fail := false
+	for i := range w {
+		fail = fail || flags[i] == 0
+	}
+	for ; lane < q; lane++ {
+		fail = p.scalar(dst, src, lane, radii[lane]) || fail
+	}
+	return fail
+}
+
+// Check the residual in units of 2^104. A nonfinite observation also
+// makes the middle digit nonfinite, which propagates through the check.
+func splitSidonCubic(p *sidonPlan, dst, src, radii []float32) bool {
+	h, q, w := p.h, p.q, simd.Float32s{}.Len()
+	const b, c = sidonB, sidonC
+	step := 4 * w
+	bias := simd.BroadcastFloat32s(1.5 * (1 << 23))
+	u := simd.BroadcastFloat32s(scaledBack / b)
+	uv := simd.BroadcastFloat32s(scaledBack / (b * c))
+	inv := simd.BroadcastFloat32s(scaledBack)
+	nb, nc := simd.BroadcastFloat32s(-b), simd.BroadcastFloat32s(-c)
+	ok := simd.BroadcastInt32s(-1)
+	lane := 0
+	for ; lane+step <= q; lane += step {
+		checks, delta := src[h+lane:][:step], p.delta[lane:][:step]
+		peak, limits := p.peak[lane:][:step], radii[lane:][:step]
+		pred0 := simd.LoadFloat32s(checks)
+		var high0 simd.Float32s
+		pred1 := simd.LoadFloat32s(checks[1*w:])
+		var high1 simd.Float32s
+		pred2 := simd.LoadFloat32s(checks[2*w:])
+		var high2 simd.Float32s
+		pred3 := simd.LoadFloat32s(checks[3*w:])
+		var high3 simd.Float32s
+		for pos := range p.span {
+			i := lane + pos*q
+			raw := src[i:][:step]
+			lo, mid, hi := dst[i:][:step], dst[h+i:][:step], dst[2*h+i:][:step]
+			beta := simd.BroadcastFloat32s(p.factors[pos][1])
+			alpha := simd.BroadcastFloat32s(p.factors[pos][0])
+			gamma := simd.BroadcastFloat32s(p.factors[pos][2])
+
+			z0 := simd.LoadFloat32s(raw)
+			a0, h0 := z0.MulAdd(u, bias).Sub(bias), z0.MulAdd(uv, bias).Sub(bias)
+			x0, w0 := a0.MulAdd(nb, z0.Mul(inv)), h0.MulAdd(nc, a0)
+			x0.Store(lo)
+			w0.Store(mid)
+			h0.Store(hi)
+			high0 = high0.Max(x0.Abs().Max(w0.Abs()))
+			pred0 = x0.MulAdd(alpha, pred0)
+			pred0 = h0.MulAdd(gamma, pred0)
+			pred0 = w0.MulAdd(beta, pred0)
+			z1 := simd.LoadFloat32s(raw[1*w:])
+			a1, h1 := z1.MulAdd(u, bias).Sub(bias), z1.MulAdd(uv, bias).Sub(bias)
+			x1, w1 := a1.MulAdd(nb, z1.Mul(inv)), h1.MulAdd(nc, a1)
+			x1.Store(lo[1*w:])
+			w1.Store(mid[1*w:])
+			h1.Store(hi[1*w:])
+			high1 = high1.Max(x1.Abs().Max(w1.Abs()))
+			pred1 = x1.MulAdd(alpha, pred1)
+			pred1 = h1.MulAdd(gamma, pred1)
+			pred1 = w1.MulAdd(beta, pred1)
+			z2 := simd.LoadFloat32s(raw[2*w:])
+			a2, h2 := z2.MulAdd(u, bias).Sub(bias), z2.MulAdd(uv, bias).Sub(bias)
+			x2, w2 := a2.MulAdd(nb, z2.Mul(inv)), h2.MulAdd(nc, a2)
+			x2.Store(lo[2*w:])
+			w2.Store(mid[2*w:])
+			h2.Store(hi[2*w:])
+			high2 = high2.Max(x2.Abs().Max(w2.Abs()))
+			pred2 = x2.MulAdd(alpha, pred2)
+			pred2 = h2.MulAdd(gamma, pred2)
+			pred2 = w2.MulAdd(beta, pred2)
+			z3 := simd.LoadFloat32s(raw[3*w:])
+			a3, h3 := z3.MulAdd(u, bias).Sub(bias), z3.MulAdd(uv, bias).Sub(bias)
+			x3, w3 := a3.MulAdd(nb, z3.Mul(inv)), h3.MulAdd(nc, a3)
+			x3.Store(lo[3*w:])
+			w3.Store(mid[3*w:])
+			h3.Store(hi[3*w:])
+			high3 = high3.Max(x3.Abs().Max(w3.Abs()))
+			pred3 = x3.MulAdd(alpha, pred3)
+			pred3 = h3.MulAdd(gamma, pred3)
+			pred3 = w3.MulAdd(beta, pred3)
+		}
+		pred0.Store(delta)
+		high0.Store(peak)
+		ok = ok.And(pred0.Equal(simd.Float32s{}).And(high0.LessEqual(simd.LoadFloat32s(limits))).ToInt32s())
+		pred1.Store(delta[1*w:])
+		high1.Store(peak[1*w:])
+		ok = ok.And(pred1.Equal(simd.Float32s{}).And(high1.LessEqual(simd.LoadFloat32s(limits[1*w:]))).ToInt32s())
+		pred2.Store(delta[2*w:])
+		high2.Store(peak[2*w:])
+		ok = ok.And(pred2.Equal(simd.Float32s{}).And(high2.LessEqual(simd.LoadFloat32s(limits[2*w:]))).ToInt32s())
+		pred3.Store(delta[3*w:])
+		high3.Store(peak[3*w:])
+		ok = ok.And(pred3.Equal(simd.Float32s{}).And(high3.LessEqual(simd.LoadFloat32s(limits[3*w:]))).ToInt32s())
+	}
+	var flags [16]int32
+	ok.Store(flags[:])
+	fail := false
+	for i := range w {
+		fail = fail || flags[i] == 0
+	}
+	for ; lane < q; lane++ {
+		fail = p.scalar(dst, src, lane, radii[lane]) || fail
+	}
+	return fail
+}
+
 func splitNormFive(p *normPlan, out []float32, input [][]float32, limit int) bool {
 	h, w := p.h, simd.Float32s{}.Len()
 	unit := simd.BroadcastFloat32s(scaledBack)
