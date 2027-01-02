@@ -1,0 +1,13 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+sixsum-1024,sixsum,2112,1024,2112,fixed460,maxsix,0.95543588,maxsix,0.94888956,held,1,1,held
+sixsum-1024-a,sixsum,2112,1024,2112,fixed460,maxsix,0.96345882,maxsix,0.94109612,held,1,1,held
+sixsum-1024-b,sixsum,2112,1024,2112,fixed460,maxsix,0.94284412,maxsix,0.97185092,held,1,1,held
+sixsum-1088,sixsum,2112,1088,2112,fixed460,maxsix,0.99648502,maxsix,1.00561904,held,1,1,held
+sixsum-1088-a,sixsum,2112,1088,2112,fixed460,maxsix,0.99755480,maxsix,1.00949904,held,1,1,held
+sixsum-1088-b,sixsum,2112,1088,2112,fixed460,maxsix,1.00987305,maxsix,1.01522749,held,1,1,held
+sixsum-1152,sixsum,2112,1152,2112,fixed460,maxsix,0.67112350,maxsix,0.67537596,slower,1,1,slower
+sixsum-1152-a,sixsum,2112,1152,2112,fixed460,maxsix,0.69828259,maxsix,0.68887680,slower,1,1,slower
+sixsum-1152-b,sixsum,2112,1152,2112,fixed460,maxsix,0.68972573,maxsix,0.69263087,slower,1,1,slower
+sixsum-896,sixsum,2112,896,2112,fixed460,maxsix,0.98734814,maxsix,1.00279436,held,1,1,held
+sixsum-896-a,sixsum,2112,896,2112,fixed460,maxsix,0.97837680,maxsix,1.00761932,held,1,1,held
+sixsum-896-b,sixsum,2112,896,2112,fixed460,maxsix,0.99733430,maxsix,0.98765182,held,1,1,held
