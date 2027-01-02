@@ -12,6 +12,46 @@ import (
 	"fmatrix/internal/single"
 )
 
+// Keep both orientations and all eight product controls on matching
+// operands and the same output address in both workload checks.
+func (g *leanSuite) controlWork(t *testing.T, j int, reset func(), emit func(string, int, int, int, int, leanStats)) {
+	t.Helper()
+	p := g.plan
+	m, k, n, l := g.m, g.k, g.n, g.l
+	reset()
+	g.ordinary(j)
+	common := leanStats{calls: 1, peak: k, left: m * k, right: n * k, live: m * n, external: (m + n) * k}
+	emit("plain5", m, n, len(g.left)+len(g.plain[j]), 0, common)
+	reset()
+	if g.colsProduct(j) {
+		t.Fatal("unexpected full fallback")
+	}
+	common.right = n * k / 2
+	emit("cols5", m, n/2, len(g.left)+len(g.cols[j]), 0, common)
+	reset()
+	a := g.paired(j)
+	emit("pair5", m, n/2, len(g.left)+len(g.cols[j]), 2*a.repairs, leanStats{calls: a.calls, adds: a.adds, peak: a.peak, left: m * k, right: k * n / 2, live: m*n/2 + (m+n/2)*a.peak})
+	reset()
+	q := g.runWaves(g.w.dst, nil, j, wavesBalanced)
+	size := len(g.left) + len(g.right[j])
+	emit("waves", m, l, size, 5*q.groups, leanStats{calls: q.calls, adds: q.calls - 1, peak: q.peak, left: m * k, right: l * k, live: m*l + (m+l)*q.peak, g: g.rule.v.g})
+	reset()
+	z := g.runWaves(g.w.dst, nil, j, wavesResident)
+	peak := 0
+	for rem := m; rem > 0; {
+		rows := g.residentRows(rem)
+		rem -= rows
+		peak = max(peak, (m-rem)*l+(rows+l)*k)
+	}
+	emit("resident", m, l, size, 5*z.groups, leanStats{calls: z.calls, peak: k, left: m * k, right: l * k, live: peak, g: g.rule.v.g})
+	reset()
+	u := g.apply(j, g.orders[0])
+	emit("tall", m, l, size, 5*u.groups, leanStats{calls: u.calls, adds: u.adds, peak: u.peak, left: u.left, right: u.right, live: u.peakWords, g: g.rule.v.g})
+	reset()
+	v := p.rowPair(g.w.dst, g.rowBytes, j)
+	emit("rowpair", m/2, n, len(g.rowBytes)+len(p.right[j]), 2*v.groups, v)
+}
+
 func TestLeanStudyWork(t *testing.T) {
 	if os.Getenv("FMATRIX_CHECK_LEAN") != "1" {
 		t.Skip("opt-in study")
@@ -79,38 +119,7 @@ func TestLeanStudyWork(t *testing.T) {
 				fmt.Printf("lean-work,%s,%d,%d,%d,%d,%d,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%t,%d,%d,%d\n",
 					c.name, c.seed, m, k, n, j, name, rows, cols, int64(rows)*int64(cols)*int64(k), s.calls, s.calls-s.adds, s.adds, s.peak, s.left, s.right, s.live, s.external, size, name == "bit", s.bound, s.g, redo)
 			}
-			reset()
-			g.ordinary(j)
-			common := leanStats{calls: 1, peak: k, left: m * k, right: n * k, live: m * n, external: (m + n) * k}
-			emit("plain5", m, n, len(g.left)+len(g.plain[j]), 0, common)
-			reset()
-			if g.colsProduct(j) {
-				t.Fatal("unexpected full fallback")
-			}
-			common.right = n * k / 2
-			emit("cols5", m, n/2, len(g.left)+len(g.cols[j]), 0, common)
-			reset()
-			a := g.paired(j)
-			emit("pair5", m, n/2, len(g.left)+len(g.cols[j]), 2*a.repairs, leanStats{calls: a.calls, adds: a.adds, peak: a.peak, left: m * k, right: k * n / 2, live: m*n/2 + (m+n/2)*a.peak})
-			reset()
-			q := g.runWaves(g.w.dst, nil, j, wavesBalanced)
-			size := len(g.left) + len(g.right[j])
-			emit("waves", m, l, size, 5*q.groups, leanStats{calls: q.calls, adds: q.calls - 1, peak: q.peak, left: m * k, right: l * k, live: m*l + (m+l)*q.peak, g: g.rule.v.g})
-			reset()
-			z := g.runWaves(g.w.dst, nil, j, wavesResident)
-			peak := 0
-			for rem := m; rem > 0; {
-				rows := g.residentRows(rem)
-				rem -= rows
-				peak = max(peak, (m-rem)*l+(rows+l)*k)
-			}
-			emit("resident", m, l, size, 5*z.groups, leanStats{calls: z.calls, peak: k, left: m * k, right: l * k, live: peak, g: g.rule.v.g})
-			reset()
-			u := g.apply(j, g.orders[0])
-			emit("tall", m, l, size, 5*u.groups, leanStats{calls: u.calls, adds: u.adds, peak: u.peak, left: u.left, right: u.right, live: u.peakWords, g: g.rule.v.g})
-			reset()
-			v := p.rowPair(g.w.dst, g.rowBytes, j)
-			emit("rowpair", m/2, n, len(g.rowBytes)+len(p.right[j]), 2*v.groups, v)
+			g.controlWork(t, j, reset, emit)
 			var mark, main leanStats
 			for _, mode := range p.modes() {
 				reset()
