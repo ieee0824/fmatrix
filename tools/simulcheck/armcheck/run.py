@@ -74,6 +74,14 @@ def main():
     mode.add_argument("--couple", action="store_true", help="test long products, two-word sums and shared checks")
     mode.add_argument("--room", action="store_true", help="check shared left inputs, panel schedules and five-answer recovery")
     mode.add_argument("--waves", action="store_true", help="verify short-radix totals and in-place depth accumulation")
+    mode.add_argument("--tall", action="store_true", help="verify band schedules within the final output")
+    mode.add_argument("--turn", action="store_true", help="verify reuse across increasing and decreasing panels")
+    mode.add_argument("--prefix", action="store_true", help="check tagged sums and selective long retries through 32768 terms")
+    mode.add_argument("--sidon", action="store_true", help="exercise grouped checks, Gram bounds and eleven-digit recovery")
+    mode.add_argument("--sixsum", action="store_true", help="verify cumulative bounds and selective second passes")
+    mode.add_argument("--recenter", action="store_true", help="exercise streamed corrections and the pair marker")
+    mode.add_argument("--weave", action="store_true", help="compare byte projections, separated weights and selective retries")
+    mode.add_argument("--lean", action="store_true", help="verify left row packing and guard, maximum and column prefixes")
     opt = parser.parse_args()
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
@@ -85,9 +93,76 @@ def main():
     stem = "arm-levels" if opt.levels else "arm-wide" if opt.wide else "arm"
     shared = [HERE / "vfp_arm.s", ROOT / "tools/armprobe/guest/boot_arm.s"]
     tags = "armprobe"
-    if opt.waves:
-        stem, tags = "arm-waves", "armprobe,wavesprobe"
-        files = [HERE / "waves_fixtures.go", HERE / "waves_guest_arm.go",
+    if opt.lean:
+        stem, tags = "arm-lean", "armprobe,leanprobe"
+        files = [HERE / "lean_fixtures.go", HERE / "lean_guest_arm.go",
+                 HERE.parent / "storage.go",
+                 HERE.parent / "digitcore.go",
+                 HERE.parent / "middle_core.go",
+                 HERE.parent / "scaled_core.go",
+                 HERE.parent / "ladders_core.go",
+                 HERE.parent / "twist_core.go",
+                 HERE.parent / "room_core.go",
+                 HERE.parent / "lean_head.go",
+                 HERE.parent / "lean_panel.go",
+                 HERE.parent / "lean_column.go"]
+        command = ["go", "run", "lean_fixtures.go"]
+    elif opt.weave:
+        stem, tags = "arm-weave", "armprobe,weaveprobe"
+        files = [HERE / "weave_fixtures.go", HERE / "weave_guest_arm.go",
+                 HERE.parent / "storage.go",
+                 HERE.parent / "digitcore.go",
+                 HERE.parent / "middle_core.go",
+                 HERE.parent / "scaled_core.go",
+                 HERE.parent / "weave_core.go",
+                 HERE.parent / "weave_tables.go"]
+        command = ["go", "run", "weave_fixtures.go"]
+    elif opt.recenter:
+        stem, tags = "arm-recenter", "armprobe,recenterprobe"
+        files = [HERE / "recenter_fixtures.go", HERE / "recenter_guest_arm.go",
+                 HERE.parent / "storage.go",
+                 HERE.parent / "digitcore.go",
+                 HERE.parent / "middle_core.go",
+                 HERE.parent / "scaled_core.go",
+                 HERE.parent / "twist_core.go",
+                 HERE.parent / "room_core.go",
+                 HERE.parent / "prefix_core.go",
+                 HERE.parent / "prefix_support.go",
+                 HERE.parent / "recenter_core.go",
+                 HERE.parent / "recenter_compact.go",
+                 HERE.parent / "recenter_pairs.go"]
+        command = ["go", "run", "recenter_fixtures.go"]
+    elif opt.sidon or opt.sixsum:
+        probe = "sixsum" if opt.sixsum else "sidon"
+        stem, tags = "arm-" + probe, "armprobe," + probe + "probe"
+        files = [HERE / "grampack_fixtures.go", HERE / (probe + "_guest_arm.go"),
+                 HERE / "grampack_guest_arm.go",
+                 HERE.parent / "geo_bits.go",
+                 HERE.parent / "digitcore.go",
+                 HERE.parent / "scaled_core.go",
+                 HERE.parent / "middle_core.go",
+                 HERE.parent / "sidon_core.go",
+                 HERE.parent / "sidon.go"]
+        extra = "sixsum" if opt.sixsum else "eleven"
+        files.extend([HERE.parent / (extra + "_core.go"), HERE.parent / (extra + ".go")])
+        command = ["go", "run", "grampack_fixtures.go", probe]
+    elif opt.prefix:
+        stem, tags = "arm-prefix", "armprobe,prefixprobe"
+        files = [HERE / "prefix_fixtures.go", HERE / "prefix_guest_arm.go",
+                 HERE.parent / "storage.go",
+                 HERE.parent / "digitcore.go",
+                 HERE.parent / "middle_core.go",
+                 HERE.parent / "scaled_core.go",
+                 HERE.parent / "twist_core.go",
+                 HERE.parent / "room_core.go",
+                 HERE.parent / "prefix_core.go",
+                 HERE.parent / "prefix_schedule.go",
+                 HERE.parent / "prefix_support.go"]
+        command = ["go", "run", "prefix_fixtures.go"]
+    elif opt.waves or opt.tall or opt.turn:
+        stem, tags = ("arm-tall" if opt.tall else "arm-waves"), "armprobe,wavesprobe"
+        fixtures = "tall_fixtures.go" if opt.tall else "waves_fixtures.go"
+        files = [HERE / fixtures, HERE / "waves_guest_arm.go",
                  HERE.parent / "storage.go",
                  HERE.parent / "digitcore.go",
                  HERE.parent / "middle_core.go",
@@ -97,7 +172,14 @@ def main():
                  HERE.parent / "room_core.go",
                  HERE.parent / "norms_core.go",
                  HERE.parent / "waves_core.go"]
-        command = ["go", "run", "waves_fixtures.go"]
+        files.extend([HERE / "turn_guest_arm.go", HERE.parent / "turn_core.go"])
+        command = ["go", "run", fixtures]
+        if opt.turn:
+            stem = "arm-turn"
+            files[0] = HERE / "turn_fixtures.go"
+            files.append(HERE.parent / "turn.go")
+            command = ["go", "run", "turn_fixtures.go", "turn.go", "turn_core.go",
+                       "storage.go", "room_core.go"]
     elif opt.room:
         stem, tags = "arm-room", "armprobe,roomprobe"
         files = [HERE / "room_fixtures.go", HERE / "room_guest_arm.go",

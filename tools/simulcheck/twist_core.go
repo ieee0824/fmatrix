@@ -65,7 +65,11 @@ type segment struct {
 
 // Use equal-sized consecutive intervals, with lengths differing by at most one.
 func segments(a []int8, m, k, width int) []segment {
-	if k < 1 || k > twistMax || m < 1 || len(a) != m*k || width < 1 {
+	return equalSegments(a, m, k, width, twistMax)
+}
+
+func equalSegments(a []int8, m, k, width, depthLimit int) []segment {
+	if k < 1 || k > depthLimit || m < 1 || len(a) != m*k || width < 1 {
 		panic("invalid intervals")
 	}
 	count := (k + width - 1) / width

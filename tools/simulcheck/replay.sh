@@ -33,12 +33,15 @@ recompute_answers() {
         exit 1
     }
     sed -n "s/^$prefix-work,//p" "$log" | cmp - "$base/work.csv"
+    if [ -f "$base/cuts.csv" ]; then
+        sed -n "s/^$prefix-cuts,//p" "$log" | cmp - "$base/cuts.csv"
+    fi
     if [ "$group" = carry ]; then
         sed -n 's/^carry-packets,//p' "$log" | cmp - "$base/packets.csv"
     fi
 }
 
-go test -count=1 ./tools/simulcheck ./tools/schedulecheck ./internal/benchpair ./tools/endpointcheck ./tools/columncheck
+go test -count=1 ./tools/simulcheck ./tools/schedulecheck ./internal/benchpair ./tools/endpointcheck ./tools/columncheck ./internal/depthplan ./internal/tritmeta
 go run ./tools/endpointcheck | cmp - results/simulcheck/endpoint.csv
 go run ./tools/columncheck | cmp - results/simulcheck/column-packing.csv
 go run ./tools/columncheck -chain | cmp - results/simulcheck/column-chain.csv
@@ -54,12 +57,18 @@ go run ./tools/columncheck -slope | cmp - results/simulcheck/column-slope.csv
 go run ./tools/columncheck -aux | cmp - results/simulcheck/column-aux.csv
 go run ./tools/columncheck -spacing | cmp - results/simulcheck/column-spacing.csv
 go run ./tools/columncheck -depth | cmp - results/simulcheck/column-depth.csv
+go run ./tools/columncheck -strips | cmp - results/simulcheck/column-strips.csv
+go run ./tools/columncheck -turns | cmp - results/simulcheck/column-turns.csv
+go run ./tools/columncheck -frontier | cmp - results/simulcheck/column-frontier.csv
+FMATRIX_CHECK_FRONTIER=1 go test -count=1 -run '^TestArchivedFrontierVisits$' ./internal/depthplan
+go run ./tools/columncheck -labels | cmp - results/simulcheck/column-labels.csv
+go run ./tools/columncheck -maxima | cmp - results/simulcheck/column-maxima.csv
 python3 -B tools/simulcheck/preflight.py
 work=$(go test -count=1 -v ./tools/digitwork) || { printf '%s\n' "$work"; exit 1; }
 printf '%s\n' "$work" | sed -n 's/^word-work,//p' | cmp - results/simulcheck/word/work.csv
 plan=$(FMATRIX_CHECK_PLAN=1 go test -count=1 -v -run '^TestPortableCarryPlan$' ./tools/simulcheck) || { printf '%s\n' "$plan"; exit 1; }
 printf '%s\n' "$plan" | sed -n 's/^plan,//p' | cmp - results/simulcheck/carry/packets.csv
-for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word parity energy carry chain stripe peak geometry margin lanes quartet envelope bands middle slab scaled nines adjacent fifth duet powers octets ladders twist couple joined room norms waves; do
+for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word parity energy carry chain stripe peak geometry margin lanes quartet envelope bands middle slab scaled nines adjacent fifth duet powers octets ladders twist couple joined room norms waves prefix sidon sixsum recenter weave tall; do
     base=results/simulcheck
     case "$group" in
         initial) mode=; series=553 ;;
@@ -114,6 +123,12 @@ for group in initial fp layout vector inputs depth overlap post rows triple stor
         room) mode=--room; series=602 ;;
         norms) mode=--norms; series=603 ;;
         waves) mode=--waves; series=604 ;;
+        prefix) mode=--prefix; series=605 ;;
+        sidon) mode=--sidon; series=606 ;;
+        sixsum) mode=--sixsum; series=607 ;;
+        recenter) mode=--recenter; series=608 ;;
+        weave) mode=--weave; series=609 ;;
+        tall) mode=--tall; series=610 ;;
     esac
     if [ "$group" != initial ]; then base="$base/$group"; fi
     printf '%s\n' "$group"
@@ -156,6 +171,12 @@ python3 -B tools/simulcheck/settle.py --joined
 python3 -B tools/simulcheck/settle.py --room
 python3 -B tools/simulcheck/settle.py --norms
 python3 -B tools/simulcheck/settle.py --waves
+python3 -B tools/simulcheck/settle.py --prefix
+python3 -B tools/simulcheck/settle.py --sidon
+python3 -B tools/simulcheck/settle.py --sixsum
+python3 -B tools/simulcheck/settle.py --recenter
+python3 -B tools/simulcheck/settle.py --weave
+python3 -B tools/simulcheck/settle.py --tall
 python3 -B tools/simulcheck/choose.py --check
 python3 -B tools/simulcheck/test_sensitivity.py
 python3 -B tools/simulcheck/sensitivity.py --check
@@ -188,3 +209,9 @@ python3 -B tools/simulcheck/sensitivity.py --joined --check
 python3 -B tools/simulcheck/sensitivity.py --room --check
 python3 -B tools/simulcheck/sensitivity.py --norms --check
 python3 -B tools/simulcheck/sensitivity.py --waves --check
+python3 -B tools/simulcheck/sensitivity.py --prefix --check
+python3 -B tools/simulcheck/sensitivity.py --sidon --check
+python3 -B tools/simulcheck/sensitivity.py --sixsum --check
+python3 -B tools/simulcheck/sensitivity.py --recenter --check
+python3 -B tools/simulcheck/sensitivity.py --weave --check
+python3 -B tools/simulcheck/sensitivity.py --tall --check

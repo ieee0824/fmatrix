@@ -1,0 +1,13 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+sidon-1024,sidon,2112,1024,2112,sidon,cols,0.77825788,cols,0.79838002,slower,1,1,slower
+sidon-1024-a,sidon,2112,1024,2112,sidon,cols,0.74774894,cols,0.76484248,slower,1,1,slower
+sidon-1024-b,sidon,2112,1024,2112,sidon,cols,0.77802474,cols,0.76320821,slower,1,1,slower
+sidon-1088,sidon,2112,1088,2112,sidon,cols,0.21443530,cols,0.21104995,slower,1,1,slower
+sidon-1088-a,sidon,2112,1088,2112,sidon,cols,0.23230802,cols,0.22921684,held,1,1,held
+sidon-1088-b,sidon,2112,1088,2112,sidon,cols,0.23935384,cols,0.23021195,slower,1,1,slower
+sidon-768,sidon,2112,768,2112,sidon,cols,1.12072977,cols,1.11070267,faster,1,1,faster
+sidon-768-a,sidon,2112,768,2112,sidon,cols,1.11573690,cols,1.10083983,held,1,1,held
+sidon-768-b,sidon,2112,768,2112,sidon,cols,1.09761797,cols,1.11909401,faster,1,1,faster
+sidon-896,sidon,2112,896,2112,sidon,cols,1.11110914,cols,1.13493209,held,1,1,held
+sidon-896-a,sidon,2112,896,2112,sidon,cols,1.15400805,cols,1.15791685,held,1,1,held
+sidon-896-b,sidon,2112,896,2112,sidon,cols,1.12839423,cols,1.15619673,faster,1,1,faster

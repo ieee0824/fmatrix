@@ -9,7 +9,16 @@ import (
 // Draw in the same order as the earlier studies. The integer
 // reference is safe for these depths even on a 32-bit host.
 func drawParts(c rectCase) *rowData {
-	if c.m < 1 || c.k < 1 || c.k > twistMax || c.n < 1 {
+	return drawTritProduct(c, twistMax)
+}
+
+func drawTritProduct(c rectCase, depthLimit int) *rowData {
+	r := drawTritSource(c, depthLimit)
+	r.reference()
+	return r
+}
+func drawTritSource(c rectCase, depthLimit int) *rowData {
+	if c.m < 1 || c.k < 1 || c.k > depthLimit || c.n < 1 {
 		panic("sectioned input")
 	}
 	rng := rand.New(rand.NewPCG(c.seed, uint64(c.k)))
@@ -24,7 +33,6 @@ func drawParts(c rectCase) *rowData {
 	for j := range r.b {
 		r.b[j] = draw(c.k * c.n)
 	}
-	r.reference()
 	return r
 }
 
