@@ -23,15 +23,41 @@ func main() {
 	put(&ans, uint32(0x324d4953))
 	count := uint32(0)
 	fmt.Println("case,m,k,n,answers,require_overflow,require_accept,require_repair")
-	for mode, group := range []string{"sidon", "cubic", "eleven", "cubic47"} {
-		n := []int{132, 132, 22, 141}[mode]
-		for _, k := range []int{1, 768, 896, 1024, 1088, 1152} {
+	six := len(os.Args) == 2 && os.Args[1] == "sixsum"
+	groups, cols := []string{"sidon", "cubic", "eleven", "cubic47"}, []int{132, 132, 22, 141}
+	depths, seed := []int{1, 768, 896, 1024, 1088, 1152}, 606300
+	if six {
+		groups, cols = []string{"sixsum", "maxsix", "binary", "fixed460"}, []int{132, 132, 33, 132}
+		depths[1], seed = 384, 607300
+	}
+	for mode, group := range groups {
+		n := cols[mode]
+		for _, k := range depths {
 			m := 2
-			for kind, name := range []string{"random", "aligned", "cancel", "zeros", "lower", "same", "collision"} {
-				if kind == 6 && (mode == 2 || k < 408) {
+			for kind, name := range []string{"random", "aligned", "cancel", "zeros", "lower", "same", "collision", "isolated"} {
+				base := 408
+				if six {
+					switch k {
+					case 896:
+						base = 394
+					case 1024:
+						base = 434
+					case 1088:
+						base = 460
+					case 1152:
+						base = 480
+					}
+					if mode == 3 {
+						base = 460
+					}
+				}
+				if kind == 6 && (mode == 2 || k < base) {
 					continue
 				}
-				rng := rand.New(rand.NewPCG(uint64(606300+mode), uint64(k)))
+				if kind == 7 && (!six || mode >= 2 || k != 384) {
+					continue
+				}
+				rng := rand.New(rand.NewPCG(uint64(seed+mode), uint64(k)))
 				a, b := make([]int8, m*k), make([]int8, n*k)
 				for i := range a {
 					a[i] = int8(rng.IntN(3) - 1)
@@ -84,10 +110,10 @@ func main() {
 					clear(a)
 					clear(b)
 					pos, neg := []int{1, 2, 3}, []int{0, 18, 19}
-					if mode != 0 {
+					if !six && mode != 0 {
 						pos, neg = []int{1, 4, 5, 43}, []int{0, 2, 11, 42}
 					}
-					for l := range 408 {
+					for l := range base {
 						a[l], a[k+l] = 1, -1
 						for _, col := range pos {
 							b[l*n+col] = 1
@@ -99,6 +125,18 @@ func main() {
 						}
 					}
 					redo = 1
+				case 7:
+					clear(b)
+					for l := range k {
+						a[l], a[k+l] = 1, -1
+						for j := range 6 {
+							b[l*n+j] = int8(1 - 2*(2*l/k))
+						}
+						if l < 100 {
+							b[l*n+6] = 1
+						}
+					}
+					accept = 1
 				}
 				put(&src, [8]uint32{uint32(mode), uint32(m), uint32(k), uint32(n), uint32(kind), uint32(over), uint32(accept), uint32(redo)})
 				put(&src, a)
