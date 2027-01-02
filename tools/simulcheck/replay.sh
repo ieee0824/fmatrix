@@ -58,6 +58,7 @@ go run ./tools/columncheck -aux | cmp - results/simulcheck/column-aux.csv
 go run ./tools/columncheck -spacing | cmp - results/simulcheck/column-spacing.csv
 go run ./tools/columncheck -depth | cmp - results/simulcheck/column-depth.csv
 go run ./tools/columncheck -strips | cmp - results/simulcheck/column-strips.csv
+go run ./tools/columncheck -turns | cmp - results/simulcheck/column-turns.csv
 go run ./tools/columncheck -labels | cmp - results/simulcheck/column-labels.csv
 go run ./tools/columncheck -maxima | cmp - results/simulcheck/column-maxima.csv
 python3 -B tools/simulcheck/preflight.py

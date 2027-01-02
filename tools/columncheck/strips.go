@@ -133,6 +133,10 @@ func showStrips() {
 			m, l, k, f, v.r, v.spare/v.r, d > 0, whole, s.Bound().FloatString(12), n, s.Certified(n),
 			len(upper), len(few), len(more), depthplan.Calls(root), len(root), stripRate(s, root), bands, cost, j, count, four)
 	}
+	stripGrid(emit)
+}
+
+func stripGrid(emit func(m, l, k int, f int64)) {
 	for _, l := range []int{8, 32, 64, 128} {
 		for _, r := range []int{2, 4, 5, 6, 7, 8, 12, 16, 32, 64, 96, 128, 256, 512, 1024} {
 			m := l * r
