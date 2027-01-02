@@ -30,7 +30,6 @@ func (s Shape) ExpansionBound() *ExpansionBounds {
 	if f < 2*m*w {
 		return nil
 	}
-	slack := f - m*w
 	limit := min(m/2, k)
 	var scale, tmp, den, inv big.Int
 	scale.Lsh(big.NewInt(1), 96)
@@ -38,8 +37,18 @@ func (s Shape) ExpansionBound() *ExpansionBounds {
 		den.SetInt64(f - x*w)
 		return inv.Quo(&scale, &den)
 	}
-	var base, next, step, pre big.Int
-	base.Set(value(m))
+	var capPrice, next, step, pre big.Int
+	// Each A entry carried past a call provides at least 1/F in
+	// slack, enough to cover one missing count at every threshold
+	// above M when prices are capped at g(M)+1/F.
+	capPrice.Set(value(m))
+	capPrice.Add(&capPrice, value(0))
+	capped := func(v *big.Int) *big.Int {
+		if v.Cmp(&capPrice) > 0 {
+			return &capPrice
+		}
+		return v
+	}
 	next.Set(value(m + 1))
 	for j := int64(2); j <= m; j++ {
 		step.Add(&step, value(j))
@@ -59,37 +68,27 @@ func (s Shape) ExpansionBound() *ExpansionBounds {
 		v.Add(v, tmp.Mul(&count, r))
 	}
 	// sum h(i) and sum (2(z-i)+1)*h(i) for h(i)=g(M+i)
-	// over i=1..z. z=e for Wide and max(e-root,0) for Any.
+	// over i=1..e, for both ordinary and capped prices.
 	type tail struct{ sum, weighted big.Int }
-	add := func(a *tail, z int64) *big.Int {
-		h := value(m + z)
+	add := func(a *tail, h *big.Int) {
 		plus(&a.weighted, 2, &a.sum)
 		a.weighted.Add(&a.weighted, h)
 		a.sum.Add(&a.sum, h)
-		return h
 	}
-	root := new(big.Int).Sqrt(big.NewInt(slack)).Int64()
-	residue := slack - root*root
 	var wide, anyCol tail
 	var lowW, lowA, a, b big.Int
 	out := new(ExpansionBounds)
 	for e := int64(0); e <= limit; e++ {
 		if e > 0 {
 			prefix(e - 1)
-			add(&wide, e)
+			h := value(m + e)
+			add(&wide, h)
+			add(&anyCol, capped(h))
 		}
 		a.Add(&pre, &wide.weighted)
 		plus(&a, m*(k-e), &next)
-		b.Set(&pre)
-		q := max(int64(0), e*e-slack)
-		plus(&b, m*k-e*(m-e)-q, &base)
-		if e > root {
-			h := add(&anyCol, e-root)
-			b.Add(&b, &anyCol.weighted)
-			plus(&b, 2*root, &anyCol.sum)
-			// The last coefficient is 1+2*root-residue >= 1.
-			plus(&b, -residue, h)
-		}
+		b.Add(&pre, &anyCol.weighted)
+		plus(&b, m*(k-e), capped(&next))
 		if e == 0 || a.Cmp(&lowW) < 0 {
 			lowW.Set(&a)
 			out.WideAt = int(e)

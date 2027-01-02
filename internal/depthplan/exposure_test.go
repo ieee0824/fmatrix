@@ -19,16 +19,12 @@ func exposureHistogram(t *testing.T, s Shape, wide, rounded bool) *big.Rat {
 		for j := 1; j <= m+max(1, e); j++ {
 			var remaining int
 			switch {
-			case j < m || j == m && wide:
+			case j <= m:
 				y := min(j/2, e)
 				remaining = m*k - y*(j-y)
 			default:
 				p := max(0, e-(j-m))
-				if wide {
-					remaining = p * p
-				} else {
-					remaining = max(0, p*p-int(f)+m*w)
-				}
+				remaining = p * p
 			}
 			weight := last - remaining
 			if weight < 0 {
@@ -39,10 +35,19 @@ func exposureHistogram(t *testing.T, s Shape, wide, rounded bool) *big.Rat {
 				continue
 			}
 			d := f - int64(w*j)
-			g := big.NewRat(1, d)
-			if rounded {
+			price := func(den int64) *big.Rat {
+				if !rounded {
+					return big.NewRat(1, den)
+				}
 				scale := new(big.Int).Lsh(big.NewInt(1), 96)
-				g.SetFrac(new(big.Int).Quo(scale, big.NewInt(d)), scale)
+				return new(big.Rat).SetFrac(new(big.Int).Quo(scale, big.NewInt(den)), scale)
+			}
+			g := price(d)
+			if !wide {
+				cap := new(big.Rat).Add(price(f-int64(m*w)), price(f))
+				if g.Cmp(cap) > 0 {
+					g = cap
+				}
 			}
 			q.Add(q, g.Mul(g, big.NewRat(int64(weight), 1)))
 		}
@@ -199,8 +204,12 @@ func TestExposureTriples(t *testing.T) {
 }
 
 func TestExposureCounts(t *testing.T) {
-	for _, s := range []Shape{{5120, 96, 1536, 1228800}, {5120, 96, 1792, 1228800}, {5120, 96, 1920, 1228800}, {5120, 96, 2048, 1228800}, {1024, 128, 1024, 327680}, {4096, 8, 2048, 65536}, {8192, 64, 3072, 1310720}} {
+	want := []int{10, 12, 13, 14, 6, 235, 30}
+	for i, s := range []Shape{{5120, 96, 1536, 1228800}, {5120, 96, 1792, 1228800}, {5120, 96, 1920, 1228800}, {5120, 96, 2048, 1228800}, {1024, 128, 1024, 327680}, {4096, 8, 2048, 65536}, {8192, 64, 3072, 1310720}} {
 		b := s.ExpansionBound()
+		if b.Any.Cmp(big.NewRat(int64(want[i]-1), 1)) <= 0 || b.Wide.Cmp(big.NewRat(int64(want[i]), 1)) > 0 || b.Wide.Cmp(b.Any) != 0 {
+			t.Fatal(s, b)
+		}
 		t.Log(s, b.Any.FloatString(8), b.Wide.FloatString(8), b.WideAt)
 	}
 }
