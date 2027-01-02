@@ -1,0 +1,13 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+prefix-16384,prefix,640,16384,640,fixed,dense,1.43369498,dense,1.48261416,faster,1,1,faster
+prefix-16384-a,prefix,640,16384,640,fixed,dense,1.42472786,dense,1.41754488,faster,1,1,faster
+prefix-16384-b,prefix,640,16384,640,fixed,dense,1.41664689,dense,1.48138550,faster,1,1,faster
+prefix-32768,prefix,640,32768,640,fixed,dense,1.26597532,dense,1.33528208,held,1,0,held
+prefix-32768-a,prefix,640,32768,640,fixed,dense,1.32852081,dense,1.32414076,faster,1,1,faster
+prefix-32768-b,prefix,640,32768,640,fixed,dense,1.32325542,dense,1.35679359,faster,1,1,faster
+prefix-4096,prefix,640,4096,640,fixed,dense,1.54740632,dense,1.52267172,faster,1,1,faster
+prefix-4096-a,prefix,640,4096,640,fixed,dense,1.53739710,dense,1.58940958,faster,1,1,faster
+prefix-4096-b,prefix,640,4096,640,fixed,dense,1.50627804,dense,1.55462019,held,1,0,held
+prefix-8192,prefix,640,8192,640,fixed,dense,1.46230982,dense,1.49691662,held,1,1,held
+prefix-8192-a,prefix,640,8192,640,fixed,dense,1.46133473,dense,1.49895102,faster,1,1,faster
+prefix-8192-b,prefix,640,8192,640,fixed,dense,1.49887553,dense,1.51644416,faster,1,1,faster
