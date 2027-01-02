@@ -278,18 +278,23 @@ func main() {
 	norms := flag.Bool("norms", false, "compare two compact sums and a common check across long intervals")
 	waves := flag.Bool("waves", false, "add compressed products in their final destination with depth panels")
 	prefix := flag.Bool("prefix", false, "carry two certified running sums through long ternary dot products")
-	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter, -confirm, -word, -parity, -energy, -carry, -chain, -stripe, -peak, -geometry, -margin, -lanes, -quartet, -envelope, -bands, -middle, -slab, -scaled, -nines, -adjacent, -fifth, -duet, -powers, -octets, -ladders, -twist, -couple, -joined, -room, -norms, -waves or -prefix")
+	sidon := flag.Bool("sidon", false, "certify one check per 44 triples with bounds from the right columns")
+	settle := flag.String("settle", "", "optional pre-run reference warmup log for -scatter, -confirm, -word, -parity, -energy, -carry, -chain, -stripe, -peak, -geometry, -margin, -lanes, -quartet, -envelope, -bands, -middle, -slab, -scaled, -nines, -adjacent, -fifth, -duet, -powers, -octets, -ladders, -twist, -couple, -joined, -room, -norms, -waves, -prefix or -sidon")
 	flag.Parse()
 	modes := 0
-	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm, *word, *parity, *energy, *carry, *chain, *stripe, *peak, *geometry, *margin, *lanes, *quartet, *envelope, *bands, *middle, *slab, *scaled, *nines, *adjacent, *fifth, *duet, *powers, *octets, *ladders, *twist, *couple, *joined, *room, *norms, *waves, *prefix} {
+	for _, selected := range []bool{*fpPairs, *layout, *vector, *raw, *depth, *overlap, *post, *rows, *triple, *storage, *tile, *calls, *sequence, *cross, *axis, *columns, *radixRange, *long, *widths, *strides, *scatter, *confirm, *word, *parity, *energy, *carry, *chain, *stripe, *peak, *geometry, *margin, *lanes, *quartet, *envelope, *bands, *middle, *slab, *scaled, *nines, *adjacent, *fifth, *duet, *powers, *octets, *ladders, *twist, *couple, *joined, *room, *norms, *waves, *prefix, *sidon} {
 		if selected {
 			modes++
 		}
 	}
-	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm || *word || *parity || *energy || *carry || *chain || *stripe || *peak || *geometry || *margin || *lanes || *quartet || *envelope || *bands || *middle || *slab || *scaled || *nines || *adjacent || *fifth || *duet || *powers || *octets || *ladders || *twist || *couple || *joined || *room || *norms || *waves || *prefix) {
+	if flag.NArg() != 0 || modes > 1 || *settle != "" && !(*scatter || *confirm || *word || *parity || *energy || *carry || *chain || *stripe || *peak || *geometry || *margin || *lanes || *quartet || *envelope || *bands || *middle || *slab || *scaled || *nines || *adjacent || *fifth || *duet || *powers || *octets || *ladders || *twist || *couple || *joined || *room || *norms || *waves || *prefix || *sidon) {
 		panic("unexpected arguments")
 	}
 	var jobs []benchpair.Job
+	if *sidon {
+		runSettled(cmd, *settle, sidonJobs(), "sidon")
+		return
+	}
 	if *prefix {
 		runSettled(cmd, *settle, prefixJobs(), "prefix")
 		return

@@ -35,6 +35,10 @@ STUDIES = (
                  ("pair", "screen", "norms", "each"),
                  ("prefix", "fixed", "mix", "shortcut", "stack"),
                  (("mix", "shortcut"), ("norms", "each"))),
+    ProductStudy("sidon", 606, 2112, (768, 896, 1024, 1088),
+                 ("two", "cols", "scaled", "adjacent"),
+                 ("sidon", "cubic", "eleven", "whole", "rebound", "fresh", "scalein", "elevenin"),
+                 (("fresh", "scalein"), ("fresh", "elevenin"), ("elevenin", "scalein"), ("eleven", "elevenin"), ("scaled", "scalein"), ("eleven", "cubic"))),
 )
 NAMES = tuple(item.name for item in STUDIES)
 

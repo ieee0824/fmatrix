@@ -62,7 +62,7 @@ work=$(go test -count=1 -v ./tools/digitwork) || { printf '%s\n' "$work"; exit 1
 printf '%s\n' "$work" | sed -n 's/^word-work,//p' | cmp - results/simulcheck/word/work.csv
 plan=$(FMATRIX_CHECK_PLAN=1 go test -count=1 -v -run '^TestPortableCarryPlan$' ./tools/simulcheck) || { printf '%s\n' "$plan"; exit 1; }
 printf '%s\n' "$plan" | sed -n 's/^plan,//p' | cmp - results/simulcheck/carry/packets.csv
-for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word parity energy carry chain stripe peak geometry margin lanes quartet envelope bands middle slab scaled nines adjacent fifth duet powers octets ladders twist couple joined room norms waves prefix; do
+for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word parity energy carry chain stripe peak geometry margin lanes quartet envelope bands middle slab scaled nines adjacent fifth duet powers octets ladders twist couple joined room norms waves prefix sidon; do
     base=results/simulcheck
     case "$group" in
         initial) mode=; series=553 ;;
@@ -118,6 +118,7 @@ for group in initial fp layout vector inputs depth overlap post rows triple stor
         norms) mode=--norms; series=603 ;;
         waves) mode=--waves; series=604 ;;
         prefix) mode=--prefix; series=605 ;;
+        sidon) mode=--sidon; series=606 ;;
     esac
     if [ "$group" != initial ]; then base="$base/$group"; fi
     printf '%s\n' "$group"
@@ -161,6 +162,7 @@ python3 -B tools/simulcheck/settle.py --room
 python3 -B tools/simulcheck/settle.py --norms
 python3 -B tools/simulcheck/settle.py --waves
 python3 -B tools/simulcheck/settle.py --prefix
+python3 -B tools/simulcheck/settle.py --sidon
 python3 -B tools/simulcheck/choose.py --check
 python3 -B tools/simulcheck/test_sensitivity.py
 python3 -B tools/simulcheck/sensitivity.py --check
@@ -194,3 +196,4 @@ python3 -B tools/simulcheck/sensitivity.py --room --check
 python3 -B tools/simulcheck/sensitivity.py --norms --check
 python3 -B tools/simulcheck/sensitivity.py --waves --check
 python3 -B tools/simulcheck/sensitivity.py --prefix --check
+python3 -B tools/simulcheck/sensitivity.py --sidon --check
