@@ -40,6 +40,16 @@ func storeRows(src []int8, m, k int) storedRows {
 	if m < 1 || k < 1 || k > 2047 || len(src) != m*k {
 		panic("storage shape")
 	}
+	return packRowBytes(src, m, k)
+}
+
+// The storage layout does not depend on the allowed depth. Callers
+// must enforce the bound for their own pair decoder. In particular,
+// plain separation needs k<=2047 whereas checked pairs can go further.
+func packRowBytes(src []int8, m, k int) storedRows {
+	if m < 1 || k < 1 || len(src) != m*k {
+		panic("paired byte layout")
+	}
 	n := (m + 1) / 2 * k
 	l, h := src[:n], src[n:]
 	out := storedRows{storePlain(src), make([]byte, 2*((n+4)/5)), make([]byte, (n+1)/2)}
