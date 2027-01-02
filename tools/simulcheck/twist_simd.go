@@ -57,18 +57,22 @@ type partPairs struct {
 }
 
 func (r *rowData) partPairs(w *rowWork) *partPairs {
+	return r.pairsWithin(w, twistMax)
+}
+
+func (r *rowData) pairsWithin(w *rowWork, depthLimit int) *partPairs {
 	if r.n%2 != 0 {
 		panic("two-column sections")
 	}
 	p := &partPairs{k: r.k, m: r.m, n: r.n, raw: make([]float32, r.m*r.n/2)}
-	p.simple = segments(r.a, r.m, r.k, twistDepth)
+	p.simple = equalSegments(r.a, r.m, r.k, twistDepth, depthLimit)
 	for _, d := range p.simple {
 		if d.peak > 2047 {
-			p.simple = segments(r.a, r.m, r.k, 2047)
+			p.simple = equalSegments(r.a, r.m, r.k, 2047, depthLimit)
 			break
 		}
 	}
-	p.screen = segments(r.a, r.m, r.k, 4096)
+	p.screen = equalSegments(r.a, r.m, r.k, 4096, depthLimit)
 	for _, d := range p.screen {
 		if d.peak > 3583 {
 			p.screen = nil
