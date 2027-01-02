@@ -43,6 +43,10 @@ STUDIES = (
                  ("cols", "scaled", "cubic", "sidon"),
                  ("sixsum", "maxsix", "base408", "fixed460", "eachsix", "binary"),
                  (("maxsix", "base408"), ("base408", "eachsix"), ("fixed460", "maxsix"))),
+    ProductStudy("recenter", 608, 1440, (4096, 8192, 16384, 32768),
+                 ("plain5", "pair5", "reset", "resetout"),
+                 ("recenter", "support", "mixed", "outside", "tight"),
+                 (("pair5", "plain5"), ("pair5", "resetout"), ("reset", "resetout"), ("resetout", "plain5"))),
 )
 NAMES = tuple(item.name for item in STUDIES)
 
