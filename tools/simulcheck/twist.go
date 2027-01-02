@@ -13,6 +13,11 @@ func drawParts(c rectCase) *rowData {
 }
 
 func drawTritProduct(c rectCase, depthLimit int) *rowData {
+	r := drawTritSource(c, depthLimit)
+	r.reference()
+	return r
+}
+func drawTritSource(c rectCase, depthLimit int) *rowData {
 	if c.m < 1 || c.k < 1 || c.k > depthLimit || c.n < 1 {
 		panic("sectioned input")
 	}
@@ -28,7 +33,6 @@ func drawTritProduct(c rectCase, depthLimit int) *rowData {
 	for j := range r.b {
 		r.b[j] = draw(c.k * c.n)
 	}
-	r.reference()
 	return r
 }
 
