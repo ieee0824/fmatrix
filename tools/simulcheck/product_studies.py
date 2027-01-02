@@ -39,6 +39,10 @@ STUDIES = (
                  ("two", "cols", "scaled", "adjacent"),
                  ("sidon", "cubic", "eleven", "whole", "rebound", "fresh", "scalein", "elevenin"),
                  (("fresh", "scalein"), ("fresh", "elevenin"), ("elevenin", "scalein"), ("eleven", "elevenin"), ("scaled", "scalein"), ("eleven", "cubic"))),
+    ProductStudy("sixsum", 607, 2112, (896, 1024, 1088, 1152),
+                 ("cols", "scaled", "cubic", "sidon"),
+                 ("sixsum", "maxsix", "base408", "fixed460", "eachsix", "binary"),
+                 (("maxsix", "base408"), ("base408", "eachsix"), ("fixed460", "maxsix"))),
 )
 NAMES = tuple(item.name for item in STUDIES)
 

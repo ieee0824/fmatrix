@@ -1423,6 +1423,51 @@ func splitSidon{{if $all}}Cubic{{end}}(p *sidonPlan,dst,src,radii []float32)bool
 }
 {{end}}
 
+{{range $energy:=.Switches}}
+func splitSix{{if $energy}}Energy{{else}}Max{{end}}(p *sixPlan,dst,src,limits []float32)bool{
+    h,q,w:=p.h,p.q,simd.Float32s{}.Len()
+    b,c:=p.rule.b,p.rule.c
+    step:=4*w
+    bias:=simd.BroadcastFloat32s(1.5*(1<<23))
+    u:=simd.BroadcastFloat32s(scaledBack/float32(b))
+    uv:=simd.BroadcastFloat32s(scaledBack/float32(b*c))
+    inv:=simd.BroadcastFloat32s(scaledBack)
+    nb,nc:=simd.BroadcastFloat32s(-float32(b)),simd.BroadcastFloat32s(-float32(c))
+    ok:=simd.BroadcastInt32s(-1)
+    lane:=0
+    for ;lane+step<=q;lane+=step {
+        checks,delta:=src[h+lane:][:step],p.delta[lane:][:step]
+        scores,bounds:=p.score[lane:][:step],limits[lane:][:step]
+{{range $i,$off:=slice $.Slots 0 4}}        pred{{$i}}:=simd.LoadFloat32s(checks{{$off}})
+        var total{{$i}} simd.Float32s
+{{end}}        for pos:=range p.rule.span {
+            i:=lane+pos*q
+            raw:=src[i:][:step]
+            lo,mid,hi:=dst[i:][:step],dst[h+i:][:step],dst[2*h+i:][:step]
+            beta:=simd.BroadcastFloat32s(p.beta[pos])
+{{range $i,$off:=slice $.Slots 0 4}}            z{{$i}}:=simd.LoadFloat32s(raw{{$off}})
+            a{{$i}},h{{$i}}:=z{{$i}}.MulAdd(u,bias).Sub(bias),z{{$i}}.MulAdd(uv,bias).Sub(bias)
+            x{{$i}},w{{$i}}:=a{{$i}}.MulAdd(nb,z{{$i}}.Mul(inv)),h{{$i}}.MulAdd(nc,a{{$i}})
+            x{{$i}}.Store(lo{{$off}})
+            w{{$i}}.Store(mid{{$off}})
+            h{{$i}}.Store(hi{{$off}})
+            {{if $energy}}total{{$i}}=x{{$i}}.MulAdd(x{{$i}},total{{$i}})
+            total{{$i}}=w{{$i}}.MulAdd(w{{$i}},total{{$i}}){{else}}total{{$i}}=total{{$i}}.Max(x{{$i}}.Abs().Max(w{{$i}}.Abs())){{end}}
+            pred{{$i}}=w{{$i}}.MulAdd(beta,pred{{$i}})
+{{end}}        }
+{{range $i,$off:=slice $.Slots 0 4}}        pred{{$i}}.Store(delta{{$off}})
+        total{{$i}}.Store(scores{{$off}})
+        ok=ok.And(pred{{$i}}.Equal(simd.Float32s{}).And(total{{$i}}.LessEqual(simd.LoadFloat32s(bounds{{$off}}))).ToInt32s())
+{{end}}    }
+    var flags [16]int32
+    ok.Store(flags[:])
+    fail:=false
+    for i:=range w{fail=fail||flags[i]==0}
+    for ;lane<q;lane++{fail=p.scalar(dst,src,lane,limits[lane],{{$energy}})||fail}
+    return fail
+}
+{{end}}
+
 {{range $name:=.Norms}}
 func splitNorm{{$name}}(p *normPlan,out []float32,input [][]float32,limit int)bool{
     h,w:=p.h,simd.Float32s{}.Len()
