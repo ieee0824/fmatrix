@@ -1,0 +1,13 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+recenter-16384,recenter,1440,16384,1440,recenter,pair5,1.02356396,pair5,0.99843315,held,1,1,held
+recenter-16384-a,recenter,1440,16384,1440,recenter,pair5,1.01529079,pair5,0.93911435,held,1,1,held
+recenter-16384-b,recenter,1440,16384,1440,recenter,pair5,1.02402251,pair5,1.03669121,held,1,1,held
+recenter-32768,recenter,1440,32768,1440,recenter,pair5,0.97484582,pair5,0.94304193,held,1,1,held
+recenter-32768-a,recenter,1440,32768,1440,recenter,pair5,0.98162940,pair5,1.01029084,held,1,1,held
+recenter-32768-b,recenter,1440,32768,1440,recenter,pair5,0.98029865,pair5,1.04456461,held,1,1,held
+recenter-4096,recenter,1440,4096,1440,recenter,pair5,1.00885181,pair5,1.02935577,held,1,1,held
+recenter-4096-a,recenter,1440,4096,1440,recenter,pair5,1.02969815,pair5,1.03462343,held,1,1,held
+recenter-4096-b,recenter,1440,4096,1440,recenter,pair5,1.02717755,pair5,0.98527913,held,1,1,held
+recenter-8192,recenter,1440,8192,1440,recenter,pair5,1.01173278,pair5,1.03231967,held,1,1,held
+recenter-8192-a,recenter,1440,8192,1440,recenter,pair5,1.01181086,pair5,1.01767448,held,1,1,held
+recenter-8192-b,recenter,1440,8192,1440,recenter,pair5,1.03650533,pair5,1.05547076,held,1,1,held
