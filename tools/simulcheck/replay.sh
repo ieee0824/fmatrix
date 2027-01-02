@@ -65,7 +65,7 @@ work=$(go test -count=1 -v ./tools/digitwork) || { printf '%s\n' "$work"; exit 1
 printf '%s\n' "$work" | sed -n 's/^word-work,//p' | cmp - results/simulcheck/word/work.csv
 plan=$(FMATRIX_CHECK_PLAN=1 go test -count=1 -v -run '^TestPortableCarryPlan$' ./tools/simulcheck) || { printf '%s\n' "$plan"; exit 1; }
 printf '%s\n' "$plan" | sed -n 's/^plan,//p' | cmp - results/simulcheck/carry/packets.csv
-for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word parity energy carry chain stripe peak geometry margin lanes quartet envelope bands middle slab scaled nines adjacent fifth duet powers octets ladders twist couple joined room norms waves prefix sidon sixsum recenter weave; do
+for group in initial fp layout vector inputs depth overlap post rows triple storage tile calls sequence cross axis columns range long widths strides scatter confirm word parity energy carry chain stripe peak geometry margin lanes quartet envelope bands middle slab scaled nines adjacent fifth duet powers octets ladders twist couple joined room norms waves prefix sidon sixsum recenter weave tall; do
     base=results/simulcheck
     case "$group" in
         initial) mode=; series=553 ;;
@@ -125,6 +125,7 @@ for group in initial fp layout vector inputs depth overlap post rows triple stor
         sixsum) mode=--sixsum; series=607 ;;
         recenter) mode=--recenter; series=608 ;;
         weave) mode=--weave; series=609 ;;
+        tall) mode=--tall; series=610 ;;
     esac
     if [ "$group" != initial ]; then base="$base/$group"; fi
     printf '%s\n' "$group"
@@ -172,6 +173,7 @@ python3 -B tools/simulcheck/settle.py --sidon
 python3 -B tools/simulcheck/settle.py --sixsum
 python3 -B tools/simulcheck/settle.py --recenter
 python3 -B tools/simulcheck/settle.py --weave
+python3 -B tools/simulcheck/settle.py --tall
 python3 -B tools/simulcheck/choose.py --check
 python3 -B tools/simulcheck/test_sensitivity.py
 python3 -B tools/simulcheck/sensitivity.py --check
@@ -209,3 +211,4 @@ python3 -B tools/simulcheck/sensitivity.py --sidon --check
 python3 -B tools/simulcheck/sensitivity.py --sixsum --check
 python3 -B tools/simulcheck/sensitivity.py --recenter --check
 python3 -B tools/simulcheck/sensitivity.py --weave --check
+python3 -B tools/simulcheck/sensitivity.py --tall --check

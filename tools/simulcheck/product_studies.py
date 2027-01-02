@@ -1,4 +1,4 @@
-"""Matched square-output studies with three independent inputs per depth."""
+"""Matched product studies with three independent inputs per depth."""
 from dataclasses import dataclass
 
 
@@ -11,6 +11,7 @@ class ProductStudy:
     controls: tuple
     candidates: tuple
     extra: tuple = ()
+    height: int = 0
 
     def jobs(self):
         return [(f"{self.name}-{k}{tag}", str(self.side))
@@ -51,6 +52,10 @@ STUDIES = (
                  ("plain5", "cols5", "pair5", "waves", "planes"),
                  ("weave", "padded", "flat", "flat8", "checked", "single5", "blind", "scaled"),
                  (("padded", "flat"), ("padded", "flat8"), ("flat", "flat8"), ("checked", "blind"), ("cols5", "pair5"), ("waves", "pair5"), ("checked", "scaled"), ("single5", "scaled"))),
+    ProductStudy("tall", 610, 160, (1024, 1536, 2048, 3072),
+                 ("plain5", "cols5", "pair5", "waves", "resident"),
+                 ("tall", "first", "more", "roots", "grid16", "grid32", "grid64", "retain"),
+                 (("more", "first"), ("roots", "more"), ("grid16", "grid32"), ("grid32", "grid64"), ("retain", "more"), ("waves", "resident"), ("waves", "pair5"), ("resident", "pair5")), height=8192),
 )
 NAMES = tuple(item.name for item in STUDIES)
 

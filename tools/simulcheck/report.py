@@ -433,6 +433,8 @@ def main():
         if args.octets:
             depth = "331"
         height = {"packed512": "256", "panel512": "64"}.get(key, side) if args.calls else side
+        if args.product and args.product.height:
+            height = str(args.product.height)
         if args.cross:
             height = depth = str(max(512, int(side)))
         if args.axis:
