@@ -75,6 +75,7 @@ def main():
     mode.add_argument("--room", action="store_true", help="check shared left inputs, panel schedules and five-answer recovery")
     mode.add_argument("--waves", action="store_true", help="verify short-radix totals and in-place depth accumulation")
     mode.add_argument("--tall", action="store_true", help="verify band schedules within the final output")
+    mode.add_argument("--turn", action="store_true", help="verify reuse across increasing and decreasing panels")
     mode.add_argument("--prefix", action="store_true", help="check tagged sums and selective long retries through 32768 terms")
     mode.add_argument("--sidon", action="store_true", help="exercise grouped checks, Gram bounds and eleven-digit recovery")
     mode.add_argument("--sixsum", action="store_true", help="verify cumulative bounds and selective second passes")
@@ -158,7 +159,7 @@ def main():
                  HERE.parent / "prefix_schedule.go",
                  HERE.parent / "prefix_support.go"]
         command = ["go", "run", "prefix_fixtures.go"]
-    elif opt.waves or opt.tall:
+    elif opt.waves or opt.tall or opt.turn:
         stem, tags = ("arm-tall" if opt.tall else "arm-waves"), "armprobe,wavesprobe"
         fixtures = "tall_fixtures.go" if opt.tall else "waves_fixtures.go"
         files = [HERE / fixtures, HERE / "waves_guest_arm.go",
@@ -171,7 +172,14 @@ def main():
                  HERE.parent / "room_core.go",
                  HERE.parent / "norms_core.go",
                  HERE.parent / "waves_core.go"]
+        files.extend([HERE / "turn_guest_arm.go", HERE.parent / "turn_core.go"])
         command = ["go", "run", fixtures]
+        if opt.turn:
+            stem = "arm-turn"
+            files[0] = HERE / "turn_fixtures.go"
+            files.append(HERE.parent / "turn.go")
+            command = ["go", "run", "turn_fixtures.go", "turn.go", "turn_core.go",
+                       "storage.go", "room_core.go"]
     elif opt.room:
         stem, tags = "arm-room", "armprobe,roomprobe"
         files = [HERE / "room_fixtures.go", HERE / "room_guest_arm.go",

@@ -49,6 +49,12 @@ func guestWaves(out []float32, a, b []int8, m, k, n int, bands []uint32, unit in
 	compact := out[spare:]
 
 	rem := m
+	if unit == -1 {
+		if !guestTurn(out, left, right, m, k, n, bands, rule) {
+			return false
+		}
+		rem, bands = 0, nil
+	}
 	for rem > 0 {
 		rows, steps := rem, 0
 		if unit > 0 {
@@ -222,7 +228,7 @@ func run() {
 		hdr := (*[8]uint32)(unsafe.Pointer(&data[offset]))
 		offset += 32
 		mode, m, k, n := int(hdr[0]), int(hdr[1]), int(hdr[2]), int(hdr[3])
-		if m < 1 || m > 512 || k < 1 || k > 8192 || n < 5 || n > 25 || n%5 != 0 || (mode == 0 || mode == 3) && (k > 3072 || k*n/5 > len(waveGuest.right) || (m*k+4)/5 > len(waveGuest.left)) || m*n > len(waveGuest.dst) || offset+(m+n)*k > len(data) {
+		if m < 1 || m > 512 || k < 1 || k > 8192 || n < 5 || n > 25 || n%5 != 0 || (mode == 0 || mode == 3 || mode == 4) && (k > 3072 || k*n/5 > len(waveGuest.right) || (m*k+4)/5 > len(waveGuest.left)) || m*n > len(waveGuest.dst) || offset+(m+n)*k > len(data) {
 			return
 		}
 		a := unsafe.Slice((*int8)(unsafe.Pointer(&data[offset])), m*k)
@@ -236,6 +242,19 @@ func run() {
 		waveGuest.over, waveGuest.accept, waveGuest.repair = false, false, false
 		var bands []uint32
 		unit := 0
+		if mode == 4 {
+			if offset+4 > len(data) {
+				return
+			}
+			calls := int(*(*uint32)(unsafe.Pointer(&data[offset])))
+			offset += 4
+			if calls < 1 || calls > (len(data)-offset)/40 {
+				return
+			}
+			bands = unsafe.Slice((*uint32)(unsafe.Pointer(&data[offset])), calls*10)
+			offset += 40 * calls
+			unit = -1
+		}
 		if mode == 3 {
 			if offset+8 > len(data) {
 				return
