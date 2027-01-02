@@ -231,6 +231,10 @@ func main() {
 		showLabels()
 		return
 	}
+	if len(os.Args) == 2 && os.Args[1] == "-frontier" {
+		showFrontier()
+		return
+	}
 	if len(os.Args) == 2 && os.Args[1] == "-turns" {
 		showTurns()
 		return
@@ -292,7 +296,7 @@ func main() {
 		return
 	}
 	if len(os.Args) != 1 {
-		fmt.Fprintln(os.Stderr, "usage: columncheck [-chain|-five|-digits|-approx|-lift|-half|-peel|-stairs|-seven|-slope|-aux|-spacing|-depth|-strips|-turns|-labels|-maxima]")
+		fmt.Fprintln(os.Stderr, "usage: columncheck [-chain|-five|-digits|-approx|-lift|-half|-peel|-stairs|-seven|-slope|-aux|-spacing|-depth|-strips|-turns|-frontier|-labels|-maxima]")
 		os.Exit(2)
 	}
 	fmt.Println("k,columns,observations,private,shared,moduli,lower,constructed")
