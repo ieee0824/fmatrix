@@ -1,0 +1,13 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+tall-1024,tall,8192,1024,160,resident,dense,0.61281619,dense,0.60591822,slower,1,1,slower
+tall-1024-a,tall,8192,1024,160,resident,dense,0.60100912,dense,0.64163346,slower,1,1,slower
+tall-1024-b,tall,8192,1024,160,resident,dense,0.62116170,dense,0.62127715,slower,1,1,slower
+tall-1536,tall,8192,1536,160,resident,dense,0.64697256,dense,0.66292286,slower,1,1,slower
+tall-1536-a,tall,8192,1536,160,resident,dense,0.65259693,dense,0.66062427,slower,1,1,slower
+tall-1536-b,tall,8192,1536,160,resident,dense,0.65438801,dense,0.66081308,slower,1,1,slower
+tall-2048,tall,8192,2048,160,resident,dense,0.73292313,dense,0.73748263,slower,1,1,slower
+tall-2048-a,tall,8192,2048,160,resident,dense,0.77195837,dense,0.72547811,held,1,1,held
+tall-2048-b,tall,8192,2048,160,resident,dense,0.72739751,dense,0.75401573,slower,1,1,slower
+tall-3072,tall,8192,3072,160,resident,dense,0.73849966,dense,0.72351038,slower,1,1,slower
+tall-3072-a,tall,8192,3072,160,resident,dense,0.73919160,dense,0.74238759,slower,1,1,slower
+tall-3072-b,tall,8192,3072,160,resident,dense,0.74451938,dense,0.74741460,slower,1,1,slower
