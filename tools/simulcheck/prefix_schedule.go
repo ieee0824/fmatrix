@@ -12,7 +12,12 @@ func prefixSteps(a []int8, m, k int, fixed, mixed, shortcut bool) []prefixStep {
 	if m < 1 || k < 1 || k > prefixMax || len(a) != m*k {
 		panic("prefix input")
 	}
-	rules := make([]prefixRule, k+1)
+	return prefixSchedule(a, m, k, fixed, mixed, shortcut, make([]prefixRule, k+1), make([]prefixStep, 0, 64))
+}
+
+func prefixSchedule(a []int8, m, k int, fixed, mixed, shortcut bool, rules []prefixRule, steps []prefixStep) []prefixStep {
+	rules[0] = prefixRule{}
+	steps = steps[:0]
 	for i := 1; i <= k; i++ {
 		t := i
 		if fixed {
@@ -20,7 +25,6 @@ func prefixSteps(a []int8, m, k int, fixed, mixed, shortcut bool) []prefixStep {
 		}
 		rules[i] = prefixChoice(t, mixed, shortcut)
 	}
-	var steps []prefixStep
 	for at := 0; at < k; {
 		end := min(k, at+prefixCap)
 		for i := range m {

@@ -74,6 +74,7 @@ def main():
     mode.add_argument("--couple", action="store_true", help="test long products, two-word sums and shared checks")
     mode.add_argument("--room", action="store_true", help="check shared left inputs, panel schedules and five-answer recovery")
     mode.add_argument("--waves", action="store_true", help="verify short-radix totals and in-place depth accumulation")
+    mode.add_argument("--prefix", action="store_true", help="check tagged sums and selective long retries through 32768 terms")
     opt = parser.parse_args()
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
@@ -85,7 +86,20 @@ def main():
     stem = "arm-levels" if opt.levels else "arm-wide" if opt.wide else "arm"
     shared = [HERE / "vfp_arm.s", ROOT / "tools/armprobe/guest/boot_arm.s"]
     tags = "armprobe"
-    if opt.waves:
+    if opt.prefix:
+        stem, tags = "arm-prefix", "armprobe,prefixprobe"
+        files = [HERE / "prefix_fixtures.go", HERE / "prefix_guest_arm.go",
+                 HERE.parent / "storage.go",
+                 HERE.parent / "digitcore.go",
+                 HERE.parent / "middle_core.go",
+                 HERE.parent / "scaled_core.go",
+                 HERE.parent / "twist_core.go",
+                 HERE.parent / "room_core.go",
+                 HERE.parent / "prefix_core.go",
+                 HERE.parent / "prefix_schedule.go",
+                 HERE.parent / "prefix_support.go"]
+        command = ["go", "run", "prefix_fixtures.go"]
+    elif opt.waves:
         stem, tags = "arm-waves", "armprobe,wavesprobe"
         files = [HERE / "waves_fixtures.go", HERE / "waves_guest_arm.go",
                  HERE.parent / "storage.go",
