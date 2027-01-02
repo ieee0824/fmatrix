@@ -78,6 +78,7 @@ def main():
     mode.add_argument("--sidon", action="store_true", help="exercise grouped checks, Gram bounds and eleven-digit recovery")
     mode.add_argument("--sixsum", action="store_true", help="verify cumulative bounds and selective second passes")
     mode.add_argument("--recenter", action="store_true", help="exercise streamed corrections and the pair marker")
+    mode.add_argument("--weave", action="store_true", help="compare byte projections, separated weights and selective retries")
     opt = parser.parse_args()
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
@@ -89,7 +90,17 @@ def main():
     stem = "arm-levels" if opt.levels else "arm-wide" if opt.wide else "arm"
     shared = [HERE / "vfp_arm.s", ROOT / "tools/armprobe/guest/boot_arm.s"]
     tags = "armprobe"
-    if opt.recenter:
+    if opt.weave:
+        stem, tags = "arm-weave", "armprobe,weaveprobe"
+        files = [HERE / "weave_fixtures.go", HERE / "weave_guest_arm.go",
+                 HERE.parent / "storage.go",
+                 HERE.parent / "digitcore.go",
+                 HERE.parent / "middle_core.go",
+                 HERE.parent / "scaled_core.go",
+                 HERE.parent / "weave_core.go",
+                 HERE.parent / "weave_tables.go"]
+        command = ["go", "run", "weave_fixtures.go"]
+    elif opt.recenter:
         stem, tags = "arm-recenter", "armprobe,recenterprobe"
         files = [HERE / "recenter_fixtures.go", HERE / "recenter_guest_arm.go",
                  HERE.parent / "storage.go",
