@@ -41,7 +41,7 @@ recompute_answers() {
     fi
 }
 
-go test -count=1 ./tools/simulcheck ./tools/schedulecheck ./internal/benchpair ./tools/endpointcheck ./tools/columncheck
+go test -count=1 ./tools/simulcheck ./tools/schedulecheck ./internal/benchpair ./tools/endpointcheck ./tools/columncheck ./internal/depthplan
 go run ./tools/endpointcheck | cmp - results/simulcheck/endpoint.csv
 go run ./tools/columncheck | cmp - results/simulcheck/column-packing.csv
 go run ./tools/columncheck -chain | cmp - results/simulcheck/column-chain.csv
@@ -57,6 +57,7 @@ go run ./tools/columncheck -slope | cmp - results/simulcheck/column-slope.csv
 go run ./tools/columncheck -aux | cmp - results/simulcheck/column-aux.csv
 go run ./tools/columncheck -spacing | cmp - results/simulcheck/column-spacing.csv
 go run ./tools/columncheck -depth | cmp - results/simulcheck/column-depth.csv
+go run ./tools/columncheck -strips | cmp - results/simulcheck/column-strips.csv
 python3 -B tools/simulcheck/preflight.py
 work=$(go test -count=1 -v ./tools/digitwork) || { printf '%s\n' "$work"; exit 1; }
 printf '%s\n' "$work" | sed -n 's/^word-work,//p' | cmp - results/simulcheck/word/work.csv
