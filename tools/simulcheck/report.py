@@ -1,5 +1,6 @@
 """Validate packed products with the two-series rules and report clock discrepancies."""
 import argparse
+import product_studies
 from collections import defaultdict
 from pathlib import Path
 from statistics import median
@@ -89,13 +90,22 @@ def main():
     mode.add_argument("--room", action="store_true")
     mode.add_argument("--norms", action="store_true")
     mode.add_argument("--waves", action="store_true")
+    product_studies.register(mode)
     args = p.parse_args()
     base = pairs.ROOT / "results" / "simulcheck"
     names = ["dense", "pan", "radix", "bits", "blas32"]
     jobs = [("six-96", "96"), ("six-128", "128")]
     group, anchor, seeds = "ternary", "radix", (55301, 55302)
     primary, controls = {"radix", "pan"}, {"bits", "dense", "blas32"}
-    if args.waves:
+    if args.product:
+        plan = args.product
+        base = base / plan.name
+        names = ["dense", *plan.controls, *plan.candidates]
+        jobs = plan.jobs()
+        group = anchor = plan.name
+        seeds = (100*plan.series+1, 100*plan.series+2)
+        primary, controls = {plan.name}, set(plan.controls)
+    elif args.waves:
         base = base / "waves"
         names = ["dense", "plain5", "cols5", "waves", "aligned", "small", "outside", "single", "resident"]
         jobs = [(f"waves-{k}{tag}", "1440") for tag in ("", "-a", "-b") for k in (1024, 2047, 2560, 3072)]
@@ -416,7 +426,7 @@ def main():
     for j, r in enumerate(audit):
         key, side = jobs[j // len(names)]
         name = names[j % len(names)]
-        variable_k = args.depth or args.overlap or args.post or args.triple or args.sequence or args.range or args.long or args.scatter or args.parity or args.energy or args.carry or args.stripe or args.peak or args.margin or args.lanes or args.quartet or args.envelope or args.bands or args.middle or args.slab or args.scaled or args.nines or args.adjacent or args.fifth or args.duet or args.powers or args.octets or args.ladders or args.twist or args.couple or args.joined or args.room or args.norms or args.waves
+        variable_k = args.product or args.depth or args.overlap or args.post or args.triple or args.sequence or args.range or args.long or args.scatter or args.parity or args.energy or args.carry or args.stripe or args.peak or args.margin or args.lanes or args.quartet or args.envelope or args.bands or args.middle or args.slab or args.scaled or args.nines or args.adjacent or args.fifth or args.duet or args.powers or args.octets or args.ladders or args.twist or args.couple or args.joined or args.room or args.norms or args.waves
         depth = key.split("-")[1] if variable_k else side
         if args.nines:
             depth = "512"
@@ -434,13 +444,15 @@ def main():
             depth = "224" if side == "384" else "1024"
         if args.chain or args.geometry:
             depth = "1024"
-        loop_ref = args.sequence or args.columns or args.range or args.long or args.strides or args.scatter or args.confirm or args.word or args.parity or args.energy or args.carry or args.chain or args.stripe or args.peak or args.geometry or args.margin or args.lanes or args.quartet or args.envelope or args.bands or args.middle or args.slab or args.scaled or args.nines or args.adjacent or args.fifth or args.duet or args.powers or args.octets or args.ladders or args.twist or args.couple or args.joined or args.room or args.norms or args.waves
+        loop_ref = args.product or args.sequence or args.columns or args.range or args.long or args.strides or args.scatter or args.confirm or args.word or args.parity or args.energy or args.carry or args.chain or args.stripe or args.peak or args.geometry or args.margin or args.lanes or args.quartet or args.envelope or args.bands or args.middle or args.slab or args.scaled or args.nines or args.adjacent or args.fifth or args.duet or args.powers or args.octets or args.ladders or args.twist or args.couple or args.joined or args.room or args.norms or args.waves
         repeated = (args.calls and name == "loop") or (loop_ref and name == "dense")
         batch = "true" if repeated or ((args.strides or args.confirm) and name == "split") else "false"
         pairs.require(r == dict(case=key, group=group, m=height, k=depth, n=side,
                                 method=name, batch=batch, cap="0"), r)
         cases.setdefault(key, {})[name] = r
     comparisons = {"primary": (primary, controls)}
+    if args.product:
+        comparisons.update(args.product.comparisons())
     if args.waves:
         for method in ("waves", "aligned", "small", "outside", "single", "resident"):
             for control in ("dense", "plain5", "cols5"):
@@ -788,7 +800,7 @@ def main():
     study = Simultaneous(base, "simul", seeds, anchor, set(names), comparisons, set())
     for name, rows in study.analyze(cases, "product", False):
         pairs.emit(rows, base / f"product_{name}.csv", args.check)
-    if group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long", "widths", "strides", "scatter", "confirm", "word", "parity", "energy", "carry", "chain", "stripe", "peak", "geometry", "margin", "lanes", "quartet", "envelope", "bands", "middle", "slab", "scaled", "nines", "adjacent", "fifth", "duet", "powers", "octets", "ladders", "twist", "couple", "joined", "room", "norms", "waves"}:
+    if args.product or group in {"rows", "triple", "storage", "tile", "calls", "sequence", "cross", "axis", "columns", "range", "long", "widths", "strides", "scatter", "confirm", "word", "parity", "energy", "carry", "chain", "stripe", "peak", "geometry", "margin", "lanes", "quartet", "envelope", "bands", "middle", "slab", "scaled", "nines", "adjacent", "fifth", "duet", "powers", "octets", "ladders", "twist", "couple", "joined", "room", "norms", "waves"}:
         pairs.emit(clocks(base, seeds), base / "product_clocks.csv", args.check)
 
 

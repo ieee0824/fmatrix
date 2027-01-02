@@ -4,6 +4,7 @@ The last two columns combine extremes across the two orders of the SAME
 input as a sensitivity check. They never promote a held primary decision.
 """
 import argparse
+import product_studies
 from collections import Counter, defaultdict
 from pathlib import Path
 import sys
@@ -37,7 +38,7 @@ def comparisons(path):
         label = table.stem[len("product_"):]
         if label in {"times", "clocks", "paired", "windows"}:
             continue
-        if path.name in ("parity", "energy", "carry", "stripe", "peak", "geometry", "margin", "lanes", "quartet", "envelope", "bands", "middle", "slab", "scaled", "nines", "adjacent", "fifth", "duet", "powers", "octets", "ladders", "twist", "couple", "joined", "room", "norms", "waves") and label == "primary":
+        if path.name in ("parity", "energy", "carry", "stripe", "peak", "geometry", "margin", "lanes", "quartet", "envelope", "bands", "middle", "slab", "scaled", "nines", "adjacent", "fifth", "duet", "powers", "octets", "ladders", "twist", "couple", "joined", "room", "norms", "waves", *product_studies.NAMES) and label == "primary":
             # The fastest baseline can change between orders. Bound the
             # fixed comparisons separately in their dedicated rows.
             continue
@@ -103,7 +104,12 @@ def main():
     mode.add_argument("--room", action="store_true", help="compare in-place panel schedules with compressed inputs on each call")
     mode.add_argument("--norms", action="store_true", help="compare two compact sums and a common check across long intervals")
     mode.add_argument("--waves", action="store_true", help="add compressed products in their final destination with depth panels")
+    product_studies.register(mode)
     args = parser.parse_args()
+    if args.product:
+        path = BASE / args.product.name
+        pairs.emit(list(comparisons(path)), path / "sensitivity.csv", args.check)
+        return
     if args.word or args.parity or args.energy or args.carry or args.chain or args.stripe or args.peak or args.geometry or args.margin or args.lanes or args.quartet or args.envelope or args.bands or args.middle or args.slab or args.scaled or args.nines or args.adjacent or args.fifth or args.duet or args.powers or args.octets or args.ladders or args.twist or args.couple or args.joined or args.room or args.norms or args.waves:
         chosen = next(k for k in ("word", "parity", "energy", "carry", "chain", "stripe", "peak", "geometry", "margin", "lanes", "quartet", "envelope", "bands", "middle", "slab", "scaled", "nines", "adjacent", "fifth", "duet", "powers", "octets", "ladders", "twist", "couple", "joined", "room", "norms", "waves") if getattr(args, k))
         path = BASE / chosen
