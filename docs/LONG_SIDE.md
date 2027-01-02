@@ -130,13 +130,15 @@ $Z_0,Z_1$ の下位の桁を取り、商を $R_0,R_1$ とする。それぞれ�
 
 ここで変化する展開量は、行列積を呼ぶ前に用意する単精度の要素数である。[GEMMFIP](https://arxiv.org/abs/2302.08417)は最初に入力を計算に使う時点で配置の変換を同時に進める。[COSMA](https://arxiv.org/abs/1908.09606) はメモリ容量や行列形状に応じて通信量を抑える処理順序を研究している。本実験では呼び出した行列積の内部でも行列が並べ直されることがある。その内側の通信量を表の語数からは推定できない。
 
-[入力パネルと再計算](../tools/simulcheck/lean_panel.go) ・ [全出力と作業量の検査](../tools/simulcheck/lean_work_test.go) ・ [測定条件](SIMUL_CHECK.md) ・ [結果の第59節](../results/simulcheck/README.md)
+[入力パネルと再計算](../tools/simulcheck/lean_panel.go) ・ [全出力と作業量の検査](../tools/simulcheck/lean_work_test.go) ・ [ARMv6での検算](../results/simulcheck/arm-lean.csv)
+
+この方式の時間はまだ測っていない。[第58節](../results/simulcheck/README.md)で実測したのは右の列をまとめた場合である。
 
 ~~~sh
 go test -count=1 ./internal/depthplan ./internal/tritmeta
 go test -count=1 -run '^TestLean' ./tools/simulcheck
 GOEXPERIMENT=simd go test -count=1 -tags accelerate -run '^TestLean' ./tools/simulcheck
-python3 -B tools/simulcheck/armcheck/run.py --lean
+python3 -B tools/simulcheck/armcheck/run.py --lean --check
 ~~~
 
 三つ目の検査にはAccelerateを使う。ARMv6の検査はホストで作った切れ目と、1ビットの判定または正確な最大値を含む右入力を使い、VFPによる積和と圧縮した値からのやり直しを調べる。木の復元は固定領域に組み直せる64ビットの分割を使う。速度は測らない。
