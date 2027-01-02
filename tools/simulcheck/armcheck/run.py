@@ -80,6 +80,7 @@ def main():
     mode.add_argument("--sixsum", action="store_true", help="verify cumulative bounds and selective second passes")
     mode.add_argument("--recenter", action="store_true", help="exercise streamed corrections and the pair marker")
     mode.add_argument("--weave", action="store_true", help="compare byte projections, separated weights and selective retries")
+    mode.add_argument("--lean", action="store_true", help="verify left row packing and guard, maximum and column prefixes")
     opt = parser.parse_args()
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
@@ -91,7 +92,21 @@ def main():
     stem = "arm-levels" if opt.levels else "arm-wide" if opt.wide else "arm"
     shared = [HERE / "vfp_arm.s", ROOT / "tools/armprobe/guest/boot_arm.s"]
     tags = "armprobe"
-    if opt.weave:
+    if opt.lean:
+        stem, tags = "arm-lean", "armprobe,leanprobe"
+        files = [HERE / "lean_fixtures.go", HERE / "lean_guest_arm.go",
+                 HERE.parent / "storage.go",
+                 HERE.parent / "digitcore.go",
+                 HERE.parent / "middle_core.go",
+                 HERE.parent / "scaled_core.go",
+                 HERE.parent / "ladders_core.go",
+                 HERE.parent / "twist_core.go",
+                 HERE.parent / "room_core.go",
+                 HERE.parent / "lean_head.go",
+                 HERE.parent / "lean_panel.go",
+                 HERE.parent / "lean_column.go"]
+        command = ["go", "run", "lean_fixtures.go"]
+    elif opt.weave:
         stem, tags = "arm-weave", "armprobe,weaveprobe"
         files = [HERE / "weave_fixtures.go", HERE / "weave_guest_arm.go",
                  HERE.parent / "storage.go",
