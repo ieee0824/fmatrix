@@ -1,0 +1,13 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+weave-1024,weave,1920,1024,1920,weave,blind,0.94430686,blind,0.95937039,held,1,1,held
+weave-1024-a,weave,1920,1024,1920,weave,blind,0.94117845,blind,0.89244599,held,1,0,held
+weave-1024-b,weave,1920,1024,1920,weave,blind,0.97063629,blind,0.94638875,held,1,0,held
+weave-1152,weave,1920,1152,1920,weave,blind,2.21546483,blind,2.07797353,held,1,1,held
+weave-1152-a,weave,1920,1152,1920,weave,blind,2.14860224,blind,1.74364968,held,1,1,held
+weave-1152-b,weave,1920,1152,1920,weave,blind,2.13589455,blind,1.88693758,held,1,1,held
+weave-800,weave,1920,800,1920,weave,blind,1.00666899,blind,1.01592870,held,1,1,held
+weave-800-a,weave,1920,800,1920,weave,blind,1.07258750,blind,1.02390817,held,1,0,held
+weave-800-b,weave,1920,800,1920,weave,blind,0.99125404,blind,0.94509549,held,1,1,held
+weave-896,weave,1920,896,1920,weave,blind,0.92334503,blind,0.93138834,held,1,1,held
+weave-896-a,weave,1920,896,1920,weave,blind,0.94220867,blind,0.98413051,held,1,0,held
+weave-896-b,weave,1920,896,1920,weave,blind,0.95733910,blind,0.89232161,held,1,1,held

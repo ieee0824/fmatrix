@@ -1,0 +1,13 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+weave-1024,weave,1920,1024,1920,flat,planes,1.16380859,planes,1.10702140,held,1,1,held
+weave-1024-a,weave,1920,1024,1920,flat,planes,1.13734001,planes,1.06064261,held,1,0,held
+weave-1024-b,weave,1920,1024,1920,flat,planes,1.15496028,planes,1.03802805,held,1,0,held
+weave-1152,weave,1920,1152,1920,flat,planes,1.11208960,planes,1.28370815,held,1,1,held
+weave-1152-a,weave,1920,1152,1920,flat,planes,1.15032565,planes,1.15330530,held,1,1,held
+weave-1152-b,weave,1920,1152,1920,flat,planes,1.15479324,planes,1.07426569,held,1,1,held
+weave-800,weave,1920,800,1920,flat,planes,1.17409078,planes,1.16377301,held,1,1,held
+weave-800-a,weave,1920,800,1920,flat,planes,1.01762691,planes,1.11714393,held,1,0,held
+weave-800-b,weave,1920,800,1920,flat,planes,1.15820761,planes,1.07055614,held,1,1,held
+weave-896,weave,1920,896,1920,flat,planes,1.07669626,planes,1.17787054,held,1,1,held
+weave-896-a,weave,1920,896,1920,flat,planes,1.14078566,planes,1.16953743,held,1,0,held
+weave-896-b,weave,1920,896,1920,flat,planes,1.16350411,planes,1.17176146,held,1,1,held

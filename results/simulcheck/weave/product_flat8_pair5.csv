@@ -1,0 +1,13 @@
+case,group,m,k,n,method,best1,ratio1,best2,ratio2,result,window1,window2,without_window
+weave-1024,weave,1920,1024,1920,flat8,pair5,1.41512850,pair5,1.29396513,held,1,1,held
+weave-1024-a,weave,1920,1024,1920,flat8,pair5,1.39980441,pair5,1.32872469,held,1,0,held
+weave-1024-b,weave,1920,1024,1920,flat8,pair5,1.39327110,pair5,1.29583281,held,1,0,held
+weave-1152,weave,1920,1152,1920,flat8,pair5,1.31880460,pair5,1.43727065,held,1,1,held
+weave-1152-a,weave,1920,1152,1920,flat8,pair5,1.37835061,pair5,1.19913932,held,1,1,held
+weave-1152-b,weave,1920,1152,1920,flat8,pair5,1.35054747,pair5,1.32577772,held,1,1,held
+weave-800,weave,1920,800,1920,flat8,pair5,1.59188321,pair5,1.64448201,held,1,1,held
+weave-800-a,weave,1920,800,1920,flat8,pair5,1.58259393,pair5,1.51196265,held,1,0,held
+weave-800-b,weave,1920,800,1920,flat8,pair5,1.64062458,pair5,1.50557314,held,1,1,held
+weave-896,weave,1920,896,1920,flat8,pair5,1.41520298,pair5,1.37228747,held,1,1,held
+weave-896-a,weave,1920,896,1920,flat8,pair5,1.43413334,pair5,1.11939181,held,1,0,held
+weave-896-b,weave,1920,896,1920,flat8,pair5,1.44406833,pair5,1.51821458,held,1,1,held
