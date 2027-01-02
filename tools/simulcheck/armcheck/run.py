@@ -74,6 +74,7 @@ def main():
     mode.add_argument("--couple", action="store_true", help="test long products, two-word sums and shared checks")
     mode.add_argument("--room", action="store_true", help="check shared left inputs, panel schedules and five-answer recovery")
     mode.add_argument("--waves", action="store_true", help="verify short-radix totals and in-place depth accumulation")
+    mode.add_argument("--tall", action="store_true", help="verify band schedules within the final output")
     mode.add_argument("--prefix", action="store_true", help="check tagged sums and selective long retries through 32768 terms")
     mode.add_argument("--sidon", action="store_true", help="exercise grouped checks, Gram bounds and eleven-digit recovery")
     mode.add_argument("--sixsum", action="store_true", help="verify cumulative bounds and selective second passes")
@@ -142,9 +143,10 @@ def main():
                  HERE.parent / "prefix_schedule.go",
                  HERE.parent / "prefix_support.go"]
         command = ["go", "run", "prefix_fixtures.go"]
-    elif opt.waves:
-        stem, tags = "arm-waves", "armprobe,wavesprobe"
-        files = [HERE / "waves_fixtures.go", HERE / "waves_guest_arm.go",
+    elif opt.waves or opt.tall:
+        stem, tags = ("arm-tall" if opt.tall else "arm-waves"), "armprobe,wavesprobe"
+        fixtures = "tall_fixtures.go" if opt.tall else "waves_fixtures.go"
+        files = [HERE / fixtures, HERE / "waves_guest_arm.go",
                  HERE.parent / "storage.go",
                  HERE.parent / "digitcore.go",
                  HERE.parent / "middle_core.go",
@@ -154,7 +156,7 @@ def main():
                  HERE.parent / "room_core.go",
                  HERE.parent / "norms_core.go",
                  HERE.parent / "waves_core.go"]
-        command = ["go", "run", "waves_fixtures.go"]
+        command = ["go", "run", fixtures]
     elif opt.room:
         stem, tags = "arm-room", "armprobe,roomprobe"
         files = [HERE / "room_fixtures.go", HERE / "room_guest_arm.go",

@@ -17,14 +17,14 @@ func scaledFinite(v float32) bool {
 }
 
 var waveGuest struct {
-	dst                  [2000]float32
-	left                 [15000]byte
-	right                [12000]byte
+	dst                  [4096]float32
+	left                 [80000]byte
+	right                [16000]byte
 	fix                  roomRepair
 	over, accept, repair bool
 }
 
-func guestWaves(out []float32, a, b []int8, m, k, n int) bool {
+func guestWaves(out []float32, a, b []int8, m, k, n int, bands []uint32, unit int) bool {
 	h, l := n/5, 2*(n/5)
 	rule := ladderChoice(k, 2, false)
 	board := waveBoard{m, l, m * n}
@@ -47,39 +47,67 @@ func guestWaves(out []float32, a, b []int8, m, k, n int) bool {
 	}
 	spare := m * (n - l)
 	compact := out[spare:]
-	for at := 0; at < k; {
-		d := waveChunk(k-at, cap, true)
-		if d*(m+l) > spare {
+
+	rem := m
+	for rem > 0 {
+		rows, steps := rem, 0
+		if unit > 0 {
+			if len(bands) < 2 || k%unit != 0 {
+				return false
+			}
+			rows, steps = int(bands[0]), int(bands[1])
+			if rows <= 0 || rows > rem || steps < 1 || steps > k/unit {
+				return false
+			}
+			bands = bands[2:]
+		}
+		rem -= rows
+		start := spare + rem*l
+		raw := compact[rem*l:][:rows*l]
+		for at := 0; at < k; {
+			d := waveChunk(k-at, cap, true)
+			if unit > 0 {
+				d = unit * (1 + ((k-at)/unit-1)/steps)
+				steps--
+			}
+			if d*(rows+l) > start {
+				return false
+			}
+			x, y := out[:rows*d], out[rows*d:][:d*l]
+			for i := range rows {
+				readRoomPanel(x[i*d:][:d], left, (rem+i)*k+at)
+			}
+			for j := range d {
+				for col := range h {
+					var u [7]int
+					for r, z := range tritTable[right[(at+j)*h+col]] {
+						u[r] = int(z)
+					}
+					pair := rule.encode(u)
+					y[j*l+col] = float32(pair[0]) * scaledUnit
+					y[j*l+col+h] = float32(pair[1]) * scaledUnit
+				}
+			}
+			for i := range rows {
+				for col := range l {
+					var sum float32
+					if at > 0 {
+						sum = raw[i*l+col]
+					}
+					for z := range d {
+						sum += x[i*d+z] * y[z*l+col]
+					}
+					raw[i*l+col] = sum
+				}
+			}
+			at += d
+		}
+		if steps != 0 {
 			return false
 		}
-		x, y := out[:m*d], out[m*d:][:d*l]
-		for i := range m {
-			readRoomPanel(x[i*d:][:d], left, i*k+at)
-		}
-		for j := range d {
-			for col := range h {
-				var u [7]int
-				for r, z := range tritTable[right[(at+j)*h+col]] {
-					u[r] = int(z)
-				}
-				pair := rule.encode(u)
-				y[j*l+col] = float32(pair[0]) * scaledUnit
-				y[j*l+col+h] = float32(pair[1]) * scaledUnit
-			}
-		}
-		for i := range m {
-			for col := range l {
-				var sum float32
-				if at > 0 {
-					sum = compact[i*l+col]
-				}
-				for z := range d {
-					sum += x[i*d+z] * y[z*l+col]
-				}
-				compact[i*l+col] = sum
-			}
-		}
-		at += d
+	}
+	if len(bands) != 0 {
+		return false
 	}
 	for i := range m {
 		weight := 0
@@ -194,7 +222,7 @@ func run() {
 		hdr := (*[8]uint32)(unsafe.Pointer(&data[offset]))
 		offset += 32
 		mode, m, k, n := int(hdr[0]), int(hdr[1]), int(hdr[2]), int(hdr[3])
-		if m < 1 || m > 28 || k < 1 || k > 8192 || n < 5 || n > 25 || n%5 != 0 || mode == 0 && (k > 3072 || k*n/5 > len(waveGuest.right) || (m*k+4)/5 > len(waveGuest.left)) || m*n > len(waveGuest.dst) || offset+(m+n)*k > len(data) {
+		if m < 1 || m > 512 || k < 1 || k > 8192 || n < 5 || n > 25 || n%5 != 0 || (mode == 0 || mode == 3) && (k > 3072 || k*n/5 > len(waveGuest.right) || (m*k+4)/5 > len(waveGuest.left)) || m*n > len(waveGuest.dst) || offset+(m+n)*k > len(data) {
 			return
 		}
 		a := unsafe.Slice((*int8)(unsafe.Pointer(&data[offset])), m*k)
@@ -206,9 +234,25 @@ func run() {
 			dst[i] = 99999
 		}
 		waveGuest.over, waveGuest.accept, waveGuest.repair = false, false, false
-		if mode != 0 {
+		var bands []uint32
+		unit := 0
+		if mode == 3 {
+			if offset+8 > len(data) {
+				return
+			}
+			head := (*[2]uint32)(unsafe.Pointer(&data[offset]))
+			count := int(head[0])
+			unit = int(head[1])
+			offset += 8
+			if count < 1 || count > m || unit < 1 || unit > k || offset+8*count > len(data) {
+				return
+			}
+			bands = unsafe.Slice((*uint32)(unsafe.Pointer(&data[offset])), 2*count)
+			offset += 8 * count
+		}
+		if mode == 1 || mode == 2 {
 			guestNorms(dst, a, b, m, k, n, mode == 2)
-		} else if !guestWaves(dst, a, b, m, k, n) {
+		} else if !guestWaves(dst, a, b, m, k, n, bands, unit) {
 			put(0xbad)
 			return
 		}
