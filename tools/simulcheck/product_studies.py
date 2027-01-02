@@ -47,6 +47,10 @@ STUDIES = (
                  ("plain5", "pair5", "reset", "resetout"),
                  ("recenter", "support", "mixed", "outside", "tight"),
                  (("pair5", "plain5"), ("pair5", "resetout"), ("reset", "resetout"), ("resetout", "plain5"))),
+    ProductStudy("weave", 609, 1920, (800, 896, 1024, 1152),
+                 ("plain5", "cols5", "pair5", "waves", "planes"),
+                 ("weave", "padded", "flat", "flat8", "checked", "single5", "blind", "scaled"),
+                 (("padded", "flat"), ("padded", "flat8"), ("flat", "flat8"), ("checked", "blind"), ("cols5", "pair5"), ("waves", "pair5"), ("checked", "scaled"), ("single5", "scaled"))),
 )
 NAMES = tuple(item.name for item in STUDIES)
 
