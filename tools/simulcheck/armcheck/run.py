@@ -75,6 +75,7 @@ def main():
     mode.add_argument("--room", action="store_true", help="check shared left inputs, panel schedules and five-answer recovery")
     mode.add_argument("--waves", action="store_true", help="verify short-radix totals and in-place depth accumulation")
     mode.add_argument("--prefix", action="store_true", help="check tagged sums and selective long retries through 32768 terms")
+    mode.add_argument("--sidon", action="store_true", help="exercise grouped checks, Gram bounds and eleven-digit recovery")
     opt = parser.parse_args()
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
@@ -86,7 +87,20 @@ def main():
     stem = "arm-levels" if opt.levels else "arm-wide" if opt.wide else "arm"
     shared = [HERE / "vfp_arm.s", ROOT / "tools/armprobe/guest/boot_arm.s"]
     tags = "armprobe"
-    if opt.prefix:
+    if opt.sidon:
+        stem, tags = "arm-sidon", "armprobe,sidonprobe"
+        files = [HERE / "grampack_fixtures.go", HERE / "sidon_guest_arm.go",
+                 HERE / "grampack_guest_arm.go",
+                 HERE.parent / "geo_bits.go",
+                 HERE.parent / "digitcore.go",
+                 HERE.parent / "scaled_core.go",
+                 HERE.parent / "middle_core.go",
+                 HERE.parent / "sidon_core.go",
+                 HERE.parent / "eleven_core.go",
+                 HERE.parent / "sidon.go",
+                 HERE.parent / "eleven.go"]
+        command = ["go", "run", "grampack_fixtures.go"]
+    elif opt.prefix:
         stem, tags = "arm-prefix", "armprobe,prefixprobe"
         files = [HERE / "prefix_fixtures.go", HERE / "prefix_guest_arm.go",
                  HERE.parent / "storage.go",

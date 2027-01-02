@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmatrix/internal/benchpair"
-	"math/bits"
 )
 
 type geoPlan struct {
@@ -68,9 +67,6 @@ func (p *geoPlan) pack(r *rowData) {
 	}
 }
 
-// Interleaved nonzero and negative masks. A probe gives the exact
-// signed dot, even on inputs for which the packed sum was rounded.
-type geoMask struct{ nonzero, negative uint64 }
 type geoInputs struct {
 	words     int
 	a         []geoMask
@@ -90,31 +86,10 @@ func (r *rowData) geoInputs() *geoInputs {
 	return p
 }
 
-func geoMaskLine(dst []geoMask, x []int8, k, stride int) {
-	for i := range dst {
-		var m geoMask
-		for j := 64 * i; j < min(k, 64*i+64); j++ {
-			v := int(x[j*stride])
-			m.nonzero |= uint64(v&1) << (j & 63)
-			m.negative |= uint64((v>>1)&1) << (j & 63)
-		}
-		dst[i] = m
-	}
-}
-
 func (in *geoInputs) dot(j, row, col int) int {
 	w := in.words
 	a, b := in.a[row*w:][:w], in.b[j][col*w:][:w]
 	return geoDot(a, b)
-}
-
-func geoDot(a, b []geoMask) int {
-	v := 0
-	for i, x := range a {
-		z := x.nonzero & b[i].nonzero
-		v += bits.OnesCount64(z) - 2*bits.OnesCount64(z&(x.negative^b[i].negative))
-	}
-	return v
 }
 
 func (in *geoInputs) direct(j, i, q, c, col int) (v geoAnswer) {
