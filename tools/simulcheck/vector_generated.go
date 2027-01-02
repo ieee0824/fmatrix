@@ -4687,6 +4687,125 @@ func splitSixEnergy(p *sixPlan, dst, src, limits []float32) bool {
 	return fail
 }
 
+// Each vector handles two disjoint column ranges sharing a 32-bit
+// correction word. No carries can cross the biased byte fields.
+func reUpdate(tags, raw []float32, v prefixRule) {
+	h, q, w := len(raw)/2, len(tags), simd.Int32s{}.Len()
+	inv, limit := simd.BroadcastFloat32s(scaledBack), simd.BroadcastFloat32s(1<<24-1)
+	b, mask := simd.BroadcastInt32s(v.half), simd.BroadcastInt32s(2047)
+	k, flag := simd.BroadcastInt32s(992), simd.BroadcastInt32s(reBad)
+	half, scale := simd.BroadcastInt32s(reHalf), simd.BroadcastFloat32s(scaledUnit)
+	i := 0
+	for ; i+w <= h-q; i += w {
+		tag := simd.LoadFloat32s(tags[i:]).ToBits().BitsToInt32()
+		pbuf0, rbuf0 := raw[i:][:w], raw[h+i:][:w]
+		f0, g0 := simd.LoadFloat32s(pbuf0).Mul(inv), simd.LoadFloat32s(rbuf0).Mul(inv)
+		finite0 := f0.Abs().LessEqual(limit).And(g0.Abs().LessEqual(limit))
+		p0, r0 := f0.Masked(finite0).ConvertToInt32(), g0.Masked(finite0).ConvertToInt32()
+		x0, y0 := p0.Add(b), r0.Add(b)
+		u0, v0 := x0.ShiftAllRight(11), y0.ShiftAllRight(11)
+		var t0 simd.Int32s
+		if v.mixed {
+			t0 = u0.Sub(u0.Sub(v0).ShiftAllLeft(5))
+		} else {
+			t0 = u0.Add(k.Mul(v0))
+		}
+		max0 := x0.And(mask).Max(y0.And(mask)).Max(t0.Add(b).And(mask))
+		ok0 := finite0.And(max0.Less(b.Add(b)))
+		bad0 := flag.AndNot(ok0.ToInt32s())
+		cp0 := p0.Add(half).ShiftAllRight(reShift)
+		cr0 := r0.Add(half).ShiftAllRight(reShift)
+		p0.Sub(cp0.ShiftAllLeft(reShift)).ConvertToFloat32().Mul(scale).Store(pbuf0)
+		r0.Sub(cr0.ShiftAllLeft(reShift)).ConvertToFloat32().Mul(scale).Store(rbuf0)
+		delta0 := cp0.Add(cr0.ShiftAllLeft(8))
+
+		pbuf1, rbuf1 := raw[q+i:][:w], raw[h+q+i:][:w]
+		f1, g1 := simd.LoadFloat32s(pbuf1).Mul(inv), simd.LoadFloat32s(rbuf1).Mul(inv)
+		finite1 := f1.Abs().LessEqual(limit).And(g1.Abs().LessEqual(limit))
+		p1, r1 := f1.Masked(finite1).ConvertToInt32(), g1.Masked(finite1).ConvertToInt32()
+		x1, y1 := p1.Add(b), r1.Add(b)
+		u1, v1 := x1.ShiftAllRight(11), y1.ShiftAllRight(11)
+		var t1 simd.Int32s
+		if v.mixed {
+			t1 = u1.Sub(u1.Sub(v1).ShiftAllLeft(5))
+		} else {
+			t1 = u1.Add(k.Mul(v1))
+		}
+		max1 := x1.And(mask).Max(y1.And(mask)).Max(t1.Add(b).And(mask))
+		ok1 := finite1.And(max1.Less(b.Add(b)))
+		bad1 := flag.AndNot(ok1.ToInt32s())
+		cp1 := p1.Add(half).ShiftAllRight(reShift)
+		cr1 := r1.Add(half).ShiftAllRight(reShift)
+		p1.Sub(cp1.ShiftAllLeft(reShift)).ConvertToFloat32().Mul(scale).Store(pbuf1)
+		r1.Sub(cr1.ShiftAllLeft(reShift)).ConvertToFloat32().Mul(scale).Store(rbuf1)
+		delta1 := cp1.Add(cr1.ShiftAllLeft(8))
+
+		tag.Add(delta0).Add(delta1.ShiftAllLeft(16)).Or(bad0).Or(bad1.ShiftAllLeft(16)).ToBits().BitsToFloat32().Store(tags[i:])
+
+	}
+	reTail(tags, raw, i, v, false)
+}
+
+// Each vector handles two disjoint column ranges sharing a 32-bit
+// correction word. No carries can cross the biased byte fields.
+func reFinish(tags, raw []float32, v prefixRule) {
+	h, q, w := len(raw)/2, len(tags), simd.Int32s{}.Len()
+	inv, limit := simd.BroadcastFloat32s(scaledBack), simd.BroadcastFloat32s(1<<24-1)
+	b, mask := simd.BroadcastInt32s(v.half), simd.BroadcastInt32s(2047)
+	k, flag := simd.BroadcastInt32s(992), simd.BroadcastInt32s(reBad)
+	low, bias := simd.BroadcastInt32s(127), simd.BroadcastInt32s(reBias)
+	offset := simd.BroadcastInt32s(prefixOffset)
+	i := 0
+	for ; i+w <= h-q; i += w {
+		tag := simd.LoadFloat32s(tags[i:]).ToBits().BitsToInt32()
+		pbuf0, rbuf0 := raw[i:][:w], raw[h+i:][:w]
+		f0, g0 := simd.LoadFloat32s(pbuf0).Mul(inv), simd.LoadFloat32s(rbuf0).Mul(inv)
+		finite0 := f0.Abs().LessEqual(limit).And(g0.Abs().LessEqual(limit))
+		p0, r0 := f0.Masked(finite0).ConvertToInt32(), g0.Masked(finite0).ConvertToInt32()
+		x0, y0 := p0.Add(b), r0.Add(b)
+		u0, v0 := x0.ShiftAllRight(11), y0.ShiftAllRight(11)
+		var t0 simd.Int32s
+		if v.mixed {
+			t0 = u0.Sub(u0.Sub(v0).ShiftAllLeft(5))
+		} else {
+			t0 = u0.Add(k.Mul(v0))
+		}
+		max0 := x0.And(mask).Max(y0.And(mask)).Max(t0.Add(b).And(mask))
+		ok0 := finite0.And(max0.Less(b.Add(b)))
+		bad0 := flag.AndNot(ok0.ToInt32s())
+		z0 := tag
+		cp0 := z0.And(low).Sub(bias)
+		cr0 := z0.ShiftAllRight(8).And(low).Sub(bias)
+		fail0 := bad0.Or(z0.And(flag)).ShiftAllLeft(24)
+		p0.Add(cp0.ShiftAllLeft(reShift)).Add(offset).Or(fail0).ToBits().BitsToFloat32().Store(pbuf0)
+		r0.Add(cr0.ShiftAllLeft(reShift)).ToBits().BitsToFloat32().Store(rbuf0)
+
+		pbuf1, rbuf1 := raw[q+i:][:w], raw[h+q+i:][:w]
+		f1, g1 := simd.LoadFloat32s(pbuf1).Mul(inv), simd.LoadFloat32s(rbuf1).Mul(inv)
+		finite1 := f1.Abs().LessEqual(limit).And(g1.Abs().LessEqual(limit))
+		p1, r1 := f1.Masked(finite1).ConvertToInt32(), g1.Masked(finite1).ConvertToInt32()
+		x1, y1 := p1.Add(b), r1.Add(b)
+		u1, v1 := x1.ShiftAllRight(11), y1.ShiftAllRight(11)
+		var t1 simd.Int32s
+		if v.mixed {
+			t1 = u1.Sub(u1.Sub(v1).ShiftAllLeft(5))
+		} else {
+			t1 = u1.Add(k.Mul(v1))
+		}
+		max1 := x1.And(mask).Max(y1.And(mask)).Max(t1.Add(b).And(mask))
+		ok1 := finite1.And(max1.Less(b.Add(b)))
+		bad1 := flag.AndNot(ok1.ToInt32s())
+		z1 := tag.ShiftAllRight(16)
+		cp1 := z1.And(low).Sub(bias)
+		cr1 := z1.ShiftAllRight(8).And(low).Sub(bias)
+		fail1 := bad1.Or(z1.And(flag)).ShiftAllLeft(24)
+		p1.Add(cp1.ShiftAllLeft(reShift)).Add(offset).Or(fail1).ToBits().BitsToFloat32().Store(pbuf1)
+		r1.Add(cr1.ShiftAllLeft(reShift)).ToBits().BitsToFloat32().Store(rbuf1)
+
+	}
+	reTail(tags, raw, i, v, true)
+}
+
 func splitNormFive(p *normPlan, out []float32, input [][]float32, limit int) bool {
 	h, w := p.h, simd.Float32s{}.Len()
 	unit := simd.BroadcastFloat32s(scaledBack)

@@ -1468,6 +1468,54 @@ func splitSix{{if $energy}}Energy{{else}}Max{{end}}(p *sixPlan,dst,src,limits []
 }
 {{end}}
 
+{{range $last:=.Switches}}
+// Each vector handles two disjoint column ranges sharing a 32-bit
+// correction word. No carries can cross the biased byte fields.
+func re{{if $last}}Finish{{else}}Update{{end}}(tags,raw []float32,v prefixRule) {
+    h,q,w:=len(raw)/2,len(tags),simd.Int32s{}.Len()
+    inv,limit:=simd.BroadcastFloat32s(scaledBack),simd.BroadcastFloat32s(1<<24-1)
+    b,mask:=simd.BroadcastInt32s(v.half),simd.BroadcastInt32s(2047)
+    k,flag:=simd.BroadcastInt32s(992),simd.BroadcastInt32s(reBad)
+    {{if $last}}low,bias:=simd.BroadcastInt32s(127),simd.BroadcastInt32s(reBias)
+    offset:=simd.BroadcastInt32s(prefixOffset)
+    {{else}}half,scale:=simd.BroadcastInt32s(reHalf),simd.BroadcastFloat32s(scaledUnit)
+    {{end}}i:=0
+    for ;i+w<=h-q;i+=w{
+        tag:=simd.LoadFloat32s(tags[i:]).ToBits().BitsToInt32()
+{{range $j,$isHigh:= $.Switches}}        pbuf{{$j}},rbuf{{$j}}:=raw[{{if $isHigh}}q+{{end}}i:][:w],raw[h+{{if $isHigh}}q+{{end}}i:][:w]
+        f{{$j}},g{{$j}}:=simd.LoadFloat32s(pbuf{{$j}}).Mul(inv),simd.LoadFloat32s(rbuf{{$j}}).Mul(inv)
+        finite{{$j}}:=f{{$j}}.Abs().LessEqual(limit).And(g{{$j}}.Abs().LessEqual(limit))
+        p{{$j}},r{{$j}}:=f{{$j}}.Masked(finite{{$j}}).ConvertToInt32(),g{{$j}}.Masked(finite{{$j}}).ConvertToInt32()
+        x{{$j}},y{{$j}}:=p{{$j}}.Add(b),r{{$j}}.Add(b)
+        u{{$j}},v{{$j}}:=x{{$j}}.ShiftAllRight(11),y{{$j}}.ShiftAllRight(11)
+        var t{{$j}} simd.Int32s
+        if v.mixed{
+            t{{$j}}=u{{$j}}.Sub(u{{$j}}.Sub(v{{$j}}).ShiftAllLeft(5))
+        }else{
+            t{{$j}}=u{{$j}}.Add(k.Mul(v{{$j}}))
+        }
+        max{{$j}}:=x{{$j}}.And(mask).Max(y{{$j}}.And(mask)).Max(t{{$j}}.Add(b).And(mask))
+        ok{{$j}}:=finite{{$j}}.And(max{{$j}}.Less(b.Add(b)))
+        bad{{$j}}:=flag.AndNot(ok{{$j}}.ToInt32s())
+        {{if $last}}z{{$j}}:=tag{{if $isHigh}}.ShiftAllRight(16){{end}}
+        cp{{$j}}:=z{{$j}}.And(low).Sub(bias)
+        cr{{$j}}:=z{{$j}}.ShiftAllRight(8).And(low).Sub(bias)
+        fail{{$j}}:=bad{{$j}}.Or(z{{$j}}.And(flag)).ShiftAllLeft(24)
+        p{{$j}}.Add(cp{{$j}}.ShiftAllLeft(reShift)).Add(offset).Or(fail{{$j}}).ToBits().BitsToFloat32().Store(pbuf{{$j}})
+        r{{$j}}.Add(cr{{$j}}.ShiftAllLeft(reShift)).ToBits().BitsToFloat32().Store(rbuf{{$j}})
+        {{else}}cp{{$j}}:=p{{$j}}.Add(half).ShiftAllRight(reShift)
+        cr{{$j}}:=r{{$j}}.Add(half).ShiftAllRight(reShift)
+        p{{$j}}.Sub(cp{{$j}}.ShiftAllLeft(reShift)).ConvertToFloat32().Mul(scale).Store(pbuf{{$j}})
+        r{{$j}}.Sub(cr{{$j}}.ShiftAllLeft(reShift)).ConvertToFloat32().Mul(scale).Store(rbuf{{$j}})
+        delta{{$j}}:=cp{{$j}}.Add(cr{{$j}}.ShiftAllLeft(8))
+        {{end}}
+{{end}}        {{if not $last}}tag.Add(delta0).Add(delta1.ShiftAllLeft(16)).Or(bad0).Or(bad1.ShiftAllLeft(16)).ToBits().BitsToFloat32().Store(tags[i:])
+        {{end}}
+    }
+    reTail(tags,raw,i,v,{{$last}})
+}
+{{end}}
+
 {{range $name:=.Norms}}
 func splitNorm{{$name}}(p *normPlan,out []float32,input [][]float32,limit int)bool{
     h,w:=p.h,simd.Float32s{}.Len()
