@@ -77,6 +77,7 @@ def main():
     mode.add_argument("--prefix", action="store_true", help="check tagged sums and selective long retries through 32768 terms")
     mode.add_argument("--sidon", action="store_true", help="exercise grouped checks, Gram bounds and eleven-digit recovery")
     mode.add_argument("--sixsum", action="store_true", help="verify cumulative bounds and selective second passes")
+    mode.add_argument("--recenter", action="store_true", help="exercise streamed corrections and the pair marker")
     opt = parser.parse_args()
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
@@ -88,7 +89,22 @@ def main():
     stem = "arm-levels" if opt.levels else "arm-wide" if opt.wide else "arm"
     shared = [HERE / "vfp_arm.s", ROOT / "tools/armprobe/guest/boot_arm.s"]
     tags = "armprobe"
-    if opt.sidon or opt.sixsum:
+    if opt.recenter:
+        stem, tags = "arm-recenter", "armprobe,recenterprobe"
+        files = [HERE / "recenter_fixtures.go", HERE / "recenter_guest_arm.go",
+                 HERE.parent / "storage.go",
+                 HERE.parent / "digitcore.go",
+                 HERE.parent / "middle_core.go",
+                 HERE.parent / "scaled_core.go",
+                 HERE.parent / "twist_core.go",
+                 HERE.parent / "room_core.go",
+                 HERE.parent / "prefix_core.go",
+                 HERE.parent / "prefix_support.go",
+                 HERE.parent / "recenter_core.go",
+                 HERE.parent / "recenter_compact.go",
+                 HERE.parent / "recenter_pairs.go"]
+        command = ["go", "run", "recenter_fixtures.go"]
+    elif opt.sidon or opt.sixsum:
         probe = "sixsum" if opt.sixsum else "sidon"
         stem, tags = "arm-" + probe, "armprobe," + probe + "probe"
         files = [HERE / "grampack_fixtures.go", HERE / (probe + "_guest_arm.go"),
